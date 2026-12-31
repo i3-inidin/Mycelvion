@@ -1,0 +1,153 @@
+{
+  "uid": "overview", "title": "Overview", "tags": ["k15"],
+  "description": "Does the platform work, and what does not?",
+  "schemaVersion": 41, "editable": false, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-1h", "to": "now"},
+  "links": [{"type": "dashboards", "title": "Dashboards", "tags": ["k15"], "keepTime": true}],
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Units that work",
+      "description": "At least half of their instances are ready",
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "count(avg by (service_name) ({__name__=~'mycelvion_k.._ready'}) >= 0.5) or vector(0)", "instant": true, "range": false}
+      ]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Units that do not work",
+      "description": "Fewer than half of their instances are ready",
+      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "count(avg by (service_name) ({__name__=~'mycelvion_k.._ready'}) < 0.5) or vector(0)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 3, "type": "stat", "title": "Alerts for now",
+      "description": "Alerts of the level page",
+      "gridPos": {"x": 8, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "count(ALERTS{alertstate='firing', level='page'}) or vector(0)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 4, "type": "stat", "title": "Alerts for later",
+      "description": "Alerts of the level warning",
+      "gridPos": {"x": 12, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "count(ALERTS{alertstate='firing', level='warning'}) or vector(0)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}}
+    },
+    {
+      "id": 5, "type": "stat", "title": "Halts in force",
+      "description": "Halts of K14, of every scope",
+      "gridPos": {"x": 16, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum(max by (kind) (mycelvion_k14_halts_in_force)) or vector(0)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 6, "type": "stat", "title": "Requests with an error",
+      "description": "Share of all requests with an error of the level page or warning",
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "(sum(rate({__name__=~'mycelvion_k.._requests_duration_seconds_count', alert=~'page|warning'}[5m])) or vector(0)) / sum(rate({__name__=~'mycelvion_k.._requests_duration_seconds_count'}[5m]))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "decimals": 2, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.001}, {"color": "red", "value": 0.01}]}}}
+    },
+    {
+      "id": 7, "type": "table", "title": "Alerts",
+      "description": "What fires now. The README of k15-metrics says for every alert what to look at first",
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "ALERTS{alertstate='firing', level!='none'}", "instant": true, "range": false, "format": "table"}
+      ],
+      "fieldConfig": {"overrides": [{"matcher": {"id": "byName", "options": "service_name"}, "properties": [{"id": "links", "value": [{"title": "Look at this unit", "url": "/d/unit?var-unit=${__value.raw}"}]}]}]},
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "Value": true, "__name__": true, "alertstate": true}, "indexByName": {"level": 0, "alertname": 1, "service_name": 2, "code": 3}, "renameByName": {"alertname": "alert"}}}]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Requests per second",
+      "description": "Requests that every unit answers",
+      "gridPos": {"x": 0, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (service_name) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_count'}[$__rate_interval]))", "legendFormat": "{{service_name}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Time to answer",
+      "description": "95 of 100 requests are answered in this time",
+      "gridPos": {"x": 8, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (service_name, le) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_bucket'}[$__rate_interval])))", "legendFormat": "{{service_name}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Errors per second",
+      "description": "Errors of the level page or warning, by their code",
+      "gridPos": {"x": 16, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (code) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_count', alert=~'page|warning'}[$__rate_interval]))", "legendFormat": "{{code}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 11, "type": "bargauge", "title": "Budgets of areas",
+      "description": "Used share of the running period, as K16 reports it",
+      "gridPos": {"x": 0, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (area, kind) (mycelvion_k16_budgets_used_ratio)", "legendFormat": "{{area}} {{kind}}", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.9}, {"color": "red", "value": 1}]}}},
+      "options": {"orientation": "horizontal"}
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Time left on certificates",
+      "description": "A unit renews its certificate when eight hours are left",
+      "gridPos": {"x": 8, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "min by (service_name) ({__name__=~'mycelvion_k.._certificate_remaining_seconds'})", "legendFormat": "{{service_name}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Memory",
+      "description": "Memory of all instances of a unit",
+      "gridPos": {"x": 16, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (service_name) ({__name__=~'mycelvion_k.._process_memory_bytes'})", "legendFormat": "{{service_name}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "bytes"}}
+    },
+    {
+      "id": 14, "type": "stat", "title": "Days to compare with",
+      "description": "k15-anomaly compares with the same hour of up to seven days. With fewer than three it finds nothing",
+      "gridPos": {"x": 0, "y": 28, "w": 4, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max(mycelvion_k15_baseline_days)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "orange", "value": null}, {"color": "green", "value": 3}]}}}
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Unusually many errors",
+      "description": "Findings of k15-anomaly in an hour, by what they are about: refused or failed",
+      "gridPos": {"x": 4, "y": 28, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (kind, outcome) (increase(mycelvion_k15_anomalies_found_total[1h]))", "legendFormat": "{{kind}} {{outcome}}"}
+      ],
+      "fieldConfig": {"defaults": {"decimals": 0}}
+    },
+    {
+      "id": 16, "type": "logs", "title": "What was unusual",
+      "description": "One line for every finding; a click shows what it is about",
+      "gridPos": {"x": 12, "y": 28, "w": 12, "h": 8}, "datasource": {"type": "loki", "uid": "logs"},
+      "targets": [
+        {"refId": "A", "expr": "{service_name=\"k15-anomaly\"} |= \"anomaly found\" | line_format \"{{.agent}}{{.tool}}{{.action_type}}{{.provider}} {{.outcome}} {{.count}} times, mostly {{.code}}\""}
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending"}
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+// Package deletions takes out of kept answers what rests on originals and statements that K09 has deleted
+// (I-09, K05 LLD 3.4).
+package deletions
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
+)
+
+const (
+	// batch is how many answers are read at a time.
+	batch = 100
+	// memory is how long the unit remembers what is gone. It is longer than any answer takes: one that was in
+	// work when an original was deleted can still cite it.
+	memory = 10 * time.Minute
+	// patience is how many answers may fail in a round. When there are more, it is not about the answers.
+	patience = 3
+)
+
+// Citing is a kept answer that cites something that is gone.
+type Citing struct {
+	Conversation, Answer wire.ID
+	// Gone are the originals and statements in question.
+	Gone []wire.ID
+}
+
+// Part is a part of the deletion log of K09.
+type Part struct {
+	// Gone are the originals, and the statements that became invalid with them.
+	Gone []wire.ID
+	// Last is the number of the last deletion in the part, and End that of the last one in the log.
+	Last, End int64
+}
+
+// Store keeps the answers, and what is gone.
+type Store interface {
+	// Reached returns the number of the last deletion of K09 that the store knows.
+	Reached(ctx context.Context) (int64, error)
+	// Learn remembers what is gone, and the number that is reached with it.
+	Learn(ctx context.Context, gone []wire.ID, reached int64) error
+	// Citing returns answers that cite something it remembers, in the order of their IDs and after one.
+	Citing(ctx context.Context, after wire.ID, most int) ([]Citing, error)
+	// Change replaces an answer by what change makes of it, as long as it is there.
+	Change(ctx context.Context, which Citing, change func(answers.Answer) (answers.Answer, error)) error
+	// Forget forgets what it has learnt before a time.
+	Forget(ctx context.Context, before time.Time) error
+}
+
+// Log is the deletion log of K09.
+type Log interface {
+	// After returns the next deletions after a number.
+	After(ctx context.Context, number int64) (Part, error)
+}
+
+// Chain is the evidence chain (K13).
+type Chain interface {
+	// ClaimsRemoved writes that claims of a conversation go because an original is gone.
+	ClaimsRemoved(ctx context.Context, conversation, original wire.ID, claims int) error
+}
+
+// Cleaner follows the deletions of K09.
+type Cleaner struct {
+	// Now is the clock: time.Now outside of tests.
+	Now func() time.Time
+
+	store Store
+	log   Log
+	chain Chain
+
+	mu    sync.Mutex
+	fault error
+}
+
+// New returns a cleaner.
+func New(store Store, log Log, chain Chain) *Cleaner {
+	return &Cleaner{Now: time.Now, store: store, log: log, chain: chain}
+}
+
+// Round learns what K09 has deleted, and takes out what rests on it. What is known already goes also when K09
+// does not answer.
+func (c *Cleaner) Round(ctx context.Context) error {
+	err := c.round(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fault = err
+	return err
+}
+
+// Fault returns why the last round has not done everything, or nil.
+func (c *Cleaner) Fault() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.fault
+}
+
+// round is Round without its note.
+func (c *Cleaner) round(ctx context.Context) error {
+	begun := c.Now()
+	learnt := c.learn(ctx)
+	if err := c.clean(ctx); err != nil {
+		return errors.Join(learnt, err)
+	}
+	return errors.Join(learnt, c.store.Forget(ctx, begun.Add(-memory)))
+}
+
+// learn reads the deletion log from where the last round has stopped.
+func (c *Cleaner) learn(ctx context.Context) error {
+	reached, err := c.store.Reached(ctx)
+	if err != nil {
+		return err
+	}
+	for {
+		part, err := c.log.After(ctx, reached)
+		if err != nil {
+			return err
+		}
+		if part.End < reached {
+			// K09 was restored, and its log has become shorter. All of it counts again.
+			part = Part{}
+		} else if len(part.Gone) == 0 {
+			return nil
+		}
+		if err := c.store.Learn(ctx, part.Gone, part.Last); err != nil {
+			return err
+		}
+		reached = part.Last
+	}
+}
+
+// clean takes out of every answer what rests on something that is gone. One that cannot be changed does not
+// hold up the others.
+func (c *Cleaner) clean(ctx context.Context) error {
+	var faults []error
+	for after := wire.ID(""); ; {
+		found, err := c.store.Citing(ctx, after, batch)
+		if err != nil {
+			return errors.Join(append(faults, err)...)
+		}
+		for _, each := range found {
+			after = each.Answer
+			if err := c.store.Change(ctx, each, c.without(ctx, each)); err != nil {
+				faults = append(faults, err)
+			}
+			if len(faults) > patience {
+				return errors.Join(faults...)
+			}
+		}
+		if len(found) < batch {
+			return errors.Join(faults...)
+		}
+	}
+}
+
+// without returns the change of one answer. Everything that goes is in the evidence chain before.
+func (c *Cleaner) without(ctx context.Context, which Citing) func(answers.Answer) (answers.Answer, error) {
+	return func(answer answers.Answer) (answers.Answer, error) {
+		for _, gone := range which.Gone {
+			left, removed := answer.Without(gone)
+			if err := c.chain.ClaimsRemoved(ctx, which.Conversation, gone, removed); err != nil {
+				return answer, err
+			}
+			answer = left
+		}
+		return answer, nil
+	}
+}

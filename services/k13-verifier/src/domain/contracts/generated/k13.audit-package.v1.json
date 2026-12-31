@@ -1,0 +1,422 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-audit-package.schema.yaml contracts/k13-checkpoints.openapi.yaml contracts/k13-evidence.schemas.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k13.audit-package.v1",
+ "version": "",
+ "consumers": [
+  "k13",
+  "k17"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k13-audit-package.Package": {
+    "type": "object",
+    "required": [
+     "contract",
+     "id",
+     "installation",
+     "created",
+     "selection",
+     "keys"
+    ],
+    "properties": {
+     "contract": {
+      "const": "k13.audit-package.v1"
+     },
+     "id": {
+      "description": "Number of the package; the entry k13.audit-package about it has the same",
+      "$ref": "#/$defs/common.Id"
+     },
+     "installation": {
+      "description": "Name of the installation. It is part of the name of each of its trees (K13 LLD 4.1).",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$"
+     },
+     "created": {
+      "description": "When K13 made the package, by its own clock",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "selection": {
+      "$ref": "#/$defs/k13-audit-package.Selection"
+     },
+     "keys": {
+      "description": "The public keys of K18 for the purpose k13.checkpoint, in every version that signed a checkpoint of the package. They show that the package fits together. Who has signed it is certain only after a comparison with keys that came another way.\n",
+      "$ref": "#/$defs/k18-key-service.JwkSet"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k13-audit-package.Selection": {
+    "description": "What was asked for (AuditPackageRequest of k13.evidence.v1). Without a member that is the whole evidence chain, and every entry of every epoch is in the package. With a time alone the entries of an epoch have no gap. With a run or an area nobody can see from the package whether there are more.\n",
+    "type": "object",
+    "properties": {
+     "from": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "to": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k18-key-service.JwkSet": {
+    "type": "object",
+    "required": [
+     "keys"
+    ],
+    "properties": {
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kty",
+        "kid",
+        "alg",
+        "use"
+       ],
+       "properties": {
+        "kty": {
+         "type": "string"
+        },
+        "kid": {
+         "description": "Key reference with version",
+         "type": "string"
+        },
+        "alg": {
+         "type": "string"
+        },
+        "use": {
+         "type": "string",
+         "const": "sig"
+        },
+        "crv": {
+         "type": "string"
+        },
+        "x": {
+         "type": "string"
+        },
+        "y": {
+         "type": "string"
+        },
+        "pub": {
+         "description": "Public key for ML-DSA (kty AKP, RFC 9964)",
+         "type": "string"
+        },
+        "x-mycelvion-state": {
+         "type": "string",
+         "enum": [
+          "active",
+          "verify_only"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "k13-checkpoints.Checkpoint": {
+    "type": "object",
+    "required": [
+     "note",
+     "epoch",
+     "size",
+     "root",
+     "created"
+    ],
+    "properties": {
+     "note": {
+      "description": "Signed note per C2SP tlog-checkpoint, unchanged. Only what it says and what both its signatures cover counts; the other fields are for finding it.\n",
+      "type": "string"
+     },
+     "epoch": {
+      "description": "Epoch of the tree",
+      "type": "integer",
+      "minimum": 1
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "root": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "created": {
+      "description": "When K13 signed it, by its own clock. Only a time stamp proves a time.",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "timestamp_token": {
+      "description": "Time stamp per RFC 3161 over the note (DER, base64), if this checkpoint has one",
+      "type": "string",
+      "contentEncoding": "base64"
+     },
+     "timestamp_provider": {
+      "description": "Host name of the authority that gave the time stamp",
+      "type": "string"
+     },
+     "witnessed_by": {
+      "description": "Size of the next checkpoint with a time stamp, if this one has none. That time stamp counts for this one too: a consistency proof shows that its tree contains this one. Absent as long as no later checkpoint of the epoch has one for which there is such a proof. After a restore there is none across the entries that are lost.\n",
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "k13-audit-package.Hashes": {
+    "description": "Hashes of a proof (RFC 9162, 2.1.3 and 2.1.4)",
+    "type": "array",
+    "maxItems": 128,
+    "items": {
+     "$ref": "#/$defs/common.Hash"
+    }
+   },
+   "k13-evidence.StoredEntry": {
+    "type": "object",
+    "required": [
+     "sequence",
+     "leaf",
+     "type",
+     "version",
+     "time",
+     "source",
+     "fields",
+     "previous"
+    ],
+    "properties": {
+     "epoch": {
+      "description": "Epoch of the tree the sequence number belongs to",
+      "type": "integer",
+      "minimum": 1
+     },
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "leaf": {
+      "$ref": "#/$defs/k13-evidence.Leaf"
+     },
+     "type": {
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "source": {
+      "type": "string"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "principal": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "actor": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "fields": {
+      "type": "object"
+     },
+     "personal_parts": {
+      "description": "Only in audit packages with the corresponding approval, also those for K17; absent in every other answer\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k13-evidence.PersonalPart"
+      }
+     },
+     "previous": {
+      "description": "Leaf of the entry before; for the first entry of an epoch the hash of the empty tree",
+      "$ref": "#/$defs/common.Hash"
+     }
+    }
+   },
+   "k13-evidence.Leaf": {
+    "description": "Leaf hash per RFC 9162, section 2.1.1: SHA-256 over a zero byte and the canonical form of the entry (RFC 8785). Sequence, epoch and leaf are not part of that form.\n",
+    "$ref": "#/$defs/common.Hash"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k13-evidence.PersonalPart": {
+    "description": "What an entry says about one person, encrypted with AES-256-GCM (K13 LLD 2.3). The plaintext is the canonical form (RFC 8785) of the person's `fields`.\n",
+    "type": "object",
+    "required": [
+     "ring",
+     "key",
+     "ciphertext",
+     "wrapped_key"
+    ],
+    "properties": {
+     "ring": {
+      "description": "Ring of the person, `k13.person/<pseudonym>/<year>/<retention class>`",
+      "type": "string"
+     },
+     "key": {
+      "description": "Key of the ring that wraps the data key",
+      "$ref": "#/$defs/common.KeyRef"
+     },
+     "ciphertext": {
+      "description": "Nonce (12 bytes), ciphertext and tag (16 bytes). The additional data are the canonical form of an object with `previous` and `type` of the entry.\n",
+      "type": "string",
+      "contentEncoding": "base64"
+     },
+     "wrapped_key": {
+      "description": "The data key as K18 has wrapped it, with the type of the entry as its `context`",
+      "type": "string",
+      "contentEncoding": "base64"
+     }
+    }
+   },
+   "common.KeyRef": {
+    "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
+   },
+   "k13-audit-package.End": {
+    "type": "object",
+    "required": [
+     "checkpoints",
+     "entries"
+    ],
+    "properties": {
+     "checkpoints": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "entries": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "additionalProperties": false
+   },
+   "document": {
+    "title": "K13 audit package (contract k13.audit-package.v1)",
+    "description": "What K13 gives to people outside of an installation, so that they can check its evidence chain without access to it (K13 LLD 5.2). A package is a ZIP archive with the file package.jsonl: one JSON object on every line, and this schema describes a line. Other files in the archive are for people and prove nothing. The lines have an order. First comes the one with `package`. Then come the epochs in ascending order, each with its checkpoints by size and after them its entries by sequence number. The one with `end` is the last. Whoever checks a package needs to remember only the line before. Gaps of the time stamps and restores are no lists that somebody would have to believe. They are entries of the types system.timestamp.gap and system.restore with a proof like every other one, and a package has those of its time whatever else was asked for. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k13.audit-package.v1",
+    "x-mycelvion-consumers": [
+     "k13",
+     "k17"
+    ],
+    "type": "object",
+    "properties": {
+     "package": {
+      "description": "What the package is about",
+      "$ref": "#/$defs/k13-audit-package.Package"
+     },
+     "checkpoint": {
+      "description": "A signed checkpoint, as k13.checkpoints.v1 gives it, with its time stamp if it has one\n",
+      "$ref": "#/$defs/k13-checkpoints.Checkpoint"
+     },
+     "consistency": {
+      "description": "Proof that the tree of this checkpoint contains that of the checkpoint on the line before. It is absent for the first checkpoint of an epoch and for a lost one.\n",
+      "$ref": "#/$defs/k13-audit-package.Hashes"
+     },
+     "lost": {
+      "description": "The checkpoint covers entries that a restore has lost (K13 LLD 6.1), so that no proof about it can be made any more. Lost ones come after the other checkpoints of their epoch, and the last one before them has the size that was restored.\n",
+      "const": true
+     },
+     "entry": {
+      "description": "An entry, as k13.evidence.v1 gives it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k13-evidence.StoredEntry"
+       },
+       {
+        "required": [
+         "epoch"
+        ]
+       }
+      ]
+     },
+     "inclusion": {
+      "description": "Proof that the entry stands at its place in the tree of the last checkpoint of its epoch in this package, lost ones aside\n",
+      "$ref": "#/$defs/k13-audit-package.Hashes"
+     },
+     "withheld": {
+      "description": "The entry has personal parts, and the approval of the package does not cover them. Its leaf covers them too, so nobody can prove with this package that the rest of the entry is what was written.\n",
+      "const": true
+     },
+     "end": {
+      "description": "How many lines there were, so that a package that was cut off is noticed",
+      "$ref": "#/$defs/k13-audit-package.End"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "required": [
+       "package"
+      ]
+     },
+     {
+      "required": [
+       "checkpoint"
+      ]
+     },
+     {
+      "required": [
+       "entry",
+       "inclusion"
+      ]
+     },
+     {
+      "required": [
+       "end"
+      ]
+     }
+    ],
+    "dependentRequired": {
+     "consistency": [
+      "checkpoint"
+     ],
+     "lost": [
+      "checkpoint"
+     ],
+     "inclusion": [
+      "entry"
+     ],
+     "withheld": [
+      "entry"
+     ]
+    }
+   }
+  }
+ }
+}

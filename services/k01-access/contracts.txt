@@ -1,0 +1,14 @@
+contracts/k01-api.openapi.yaml -> src/api/generated/k01.api.v1.json
+contracts/k01-internal.openapi.yaml -> src/api/generated/k01.internal.v1.json
+contracts/k01-web.openapi.yaml -> src/api/generated/k01.web.v1.json
+contracts/k01-errors.yaml -> src/api/generated/k01.errors.v1.json
+contracts/k02-scim.openapi.yaml -> src/api/generated/k02.scim.v1.json
+contracts/k04-registry.openapi.yaml -> src/api/generated/k04.registry.v1.json
+contracts/k05-assistant.openapi.yaml -> src/api/generated/k05.assistant.v1.json
+contracts/k09-retrieval.openapi.yaml -> src/api/generated/k09.retrieval.v1.json
+contracts/k11-action.openapi.yaml -> src/api/generated/k11.action.v1.json
+contracts/k12-experience.openapi.yaml -> src/api/generated/k12.experience.v1.json
+contracts/k16-budget.openapi.yaml -> src/api/generated/k16.budget.v1.json
+contracts/k17-privacy.openapi.yaml -> src/api/generated/k17.privacy.v1.json
+contracts/k21-incidents.openapi.yaml -> src/api/generated/k21.incidents.v1.json
+contracts/k02-id-token.schema.yaml -> src/adapters/openid/generated/k02.id-token.v1.json

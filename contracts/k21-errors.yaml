@@ -1,0 +1,98 @@
+# Errors of K21 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k21.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.4.0
+description: >
+  Errors of reporting and incidents (K21 LLD 2). Codes that every component has are in
+  error-reasons.yaml. The codes of a consequence that failed are noted on the incident as well.
+errors:
+  - code: invalid.no_agent
+    status: 400
+    title: The incident is not about an agent
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      Only an agent can be revalidated. Halt a tool or an action type at K14, or close the incident.
+    alert: none
+  - code: invalid.no_entry
+    status: 400
+    title: The registry does not have the agent
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      K02 does not know the agent, or names no entry of the registry for it, so K04 cannot block it until
+      it has passed its tests. The agent may still run: halt it at K14 if it must not, and correct its
+      registration.
+    evidence: true
+    alert: page
+  - code: invalid.no_tests
+    status: 400
+    title: The agent has no tests here
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The agent runs outside the platform, for example as the AI client of a person. K08 has no tests for
+      it, so K04 does not block it, and it may still run. Suspend its admission at K04 or halt it at K14 if
+      it must not.
+    evidence: true
+    alert: none
+  - code: invalid.rule
+    status: 400
+    title: The rule cannot work
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The rule asks for a halt without saying what to halt, for something its signals never name, or
+      for a halt or a revalidation because K21 itself reported something. The detail names the member.
+    alert: none
+  - code: invalid.target
+    status: 400
+    title: The signal does not name what to halt
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      A rule asked for a halt or a revalidation, but the signals of this incident do not name the agent,
+      tool or action type. Nothing was halted. Decide at K14, and see with the source of the signal why
+      it did not name it.
+    evidence: true
+    alert: page
+  - code: conflict.state
+    status: 409
+    title: The state does not allow this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The incident is closed, acknowledged already or in revalidation. Load the current state and decide
+      again.
+    alert: none
+  - code: conflict.not_admitted
+    status: 409
+    title: The agent is not admitted
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The admission of the agent is suspended or over, or it never had one. So the agent does not run, K04
+      leaves it as it is, and nothing was tested. Look at this incident before you admit the agent again;
+      after that somebody can ask for the revalidation once more.
+    evidence: true
+    alert: none
+  - code: conflict.rule_exists
+    status: 409
+    title: Another rule has this ID
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      A rule with this ID counts or watches already. Choose another ID, or change the rule in the
+      configuration of the installation.
+    alert: none
+  - code: unavailable.not_confirmed
+    status: 503
+    title: The consequence was not confirmed in time
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      K04 did not put the agent into revalidation in the time the configuration allows, so it may still
+      run. Halt the agent at K14 if it must not, and look for the fault at K04 and the event transport.
+    evidence: true
+    alert: page

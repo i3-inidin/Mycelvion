@@ -1,0 +1,49 @@
+{
+  "unit": "k07-temporal",
+  "workload": "k07-temporal",
+  "provides": [],
+  "calls": [],
+  "database": true,
+  "program": {
+    "image": "temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518",
+    "user": "1000:1000",
+    "port": 7243,
+    "paths": {
+      "/temporal.api.workflowservice.v1.WorkflowService": 7233,
+      "/grpc.health.v1.Health": 7233
+    },
+    "health": "/api/v1/namespaces/temporal-system",
+    "arguments": [
+      "temporal-server", "--config-file", "/etc/k07-temporal/server.yaml", "--allow-no-auth", "start"
+    ],
+    "files": "/etc/k07-temporal",
+    "checks": [
+      ["temporal-server", "--config", "/etc/k07-temporal", "--env", "server", "render-config"],
+      ["temporal-server", "validate-dynamic-config", "/etc/k07-temporal/dynamic.yaml"]
+    ],
+    "prepares": {
+      "image": "temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f",
+      "commands": [
+        [
+          "temporal-sql-tool", "--plugin", "postgres12_pgx", "--endpoint", "companion", "--port", "5432",
+          "--user", "temporal", "--database", "temporal", "setup-schema", "--version", "0.0"
+        ],
+        [
+          "temporal-sql-tool", "--plugin", "postgres12_pgx", "--endpoint", "companion", "--port", "5432",
+          "--user", "temporal", "--database", "temporal", "update-schema",
+          "--schema-name", "postgresql/v12/temporal"
+        ],
+        [
+          "temporal-sql-tool", "--plugin", "postgres12_pgx", "--endpoint", "companion", "--port", "5432",
+          "--user", "temporal", "--database", "temporal_visibility", "setup-schema", "--version", "0.0"
+        ],
+        [
+          "temporal-sql-tool", "--plugin", "postgres12_pgx", "--endpoint", "companion", "--port", "5432",
+          "--user", "temporal", "--database", "temporal_visibility", "update-schema",
+          "--schema-name", "postgresql/v12/visibility"
+        ]
+      ]
+    },
+    "memory": 1024
+  }
+}

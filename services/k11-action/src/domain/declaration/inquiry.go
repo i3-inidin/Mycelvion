@@ -1,0 +1,280 @@
+// The way of one declaration through the steps of the decision (K11 LLD 3.1).
+
+package declaration
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/actiontype"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/detect"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/referral"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
+)
+
+// startsWorkflow is the action type whose inputs only the definition of a workflow describes.
+const startsWorkflow = "workflow.start"
+
+// targetType is the entity type of a target in the policies of K03.
+const targetType = "Target"
+
+// inquiry is a declaration on its way.
+type inquiry struct {
+	*Desk
+
+	call        callctx.Call
+	declaration Declaration
+	// kind is nil when K11 does not know the action.
+	kind       *actiontype.Type
+	parameters actiontype.Parameters
+	class      string
+	target     installation.Target
+	question   decision.Question
+	access     decision.Decision
+	facts      detect.Facts
+	// referrals are those about exactly this action.
+	referrals []referral.Referral
+	verdict   rulebook.Verdict
+}
+
+// begin checks what the declaration says by itself. What is wrong here is an error, and the attempt
+// stays open.
+func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
+	token := wish.Call.Token
+	if err := wish.checkStep(); err != nil {
+		return nil, err
+	}
+	if len(wish.Memory) > 0 {
+		return nil, fmt.Errorf("%w: entries of the memory", ErrNotBuilt)
+	}
+	now := d.Now()
+	begun := &inquiry{Desk: d, call: wish.Call, class: wish.DataClass, declaration: Declaration{
+		ID:        wire.NewID(),
+		Attempt:   Attempt{Plan: token.Step.Plan, Step: token.Step.Number, Number: token.Step.Attempt},
+		StepToken: token.ID, StepEnds: time.Unix(token.Expires, 0), RetryOf: wish.RetryOf,
+		Caller: Requester(wish.Call), Key: wish.Key, Content: wish.Content,
+		Round: 1, Until: until(ctx, now), Created: now,
+		Run: wish.Call.Run, Area: token.Area, Purpose: wish.Call.Purpose,
+		Principal: token.Subject, Acting: token.Acting(), Delegation: token.Delegation,
+		Action: wish.Action, Tool: wish.Tool, Target: wish.Target, State: Open,
+	}}
+	begun.question.Session = wish.Session
+	kind, known := d.Types.Type(wish.Action)
+	if !known {
+		return begun, nil
+	}
+	normal, err := kind.Normalise(wish.Parameters, wish.Target)
+	switch {
+	case err != nil:
+		return nil, err
+	case kind.Name == startsWorkflow:
+		return nil, fmt.Errorf("%w: the inputs of a workflow", ErrNotBuilt)
+	case normal.Attachments() > 0:
+		return nil, fmt.Errorf("%w: attachments", ErrNotBuilt)
+	}
+	begun.kind, begun.parameters = kind, normal
+	begun.declaration.Params = normal.Hash()
+	return begun, nil
+}
+
+// Requester names who makes a request, so that nobody gets the answer to a key of somebody else.
+func Requester(call callctx.Call) string {
+	return strings.Join([]string{call.Caller, string(call.Token.Subject), string(call.Token.Acting())}, " ")
+}
+
+// checkStep compares the declaration with the plan step its token is for.
+func (w Wish) checkStep() error {
+	token := w.Call.Token
+	if token == nil || token.Step == nil {
+		return fmt.Errorf("%w: the token names none", ErrStep)
+	}
+	switch step := token.Step; {
+	case step.Plan != w.Plan || step.Number != w.Step:
+		return fmt.Errorf("%w: it names another step", ErrStep)
+	case step.Target != w.Target:
+		return fmt.Errorf("%w: it names another target", ErrStep)
+	case (step.Attempt > 1) != (w.RetryOf != wire.EvidenceRef{}):
+		return fmt.Errorf("%w: a second attempt cites the end of the first one, and only that does", ErrStep)
+	}
+	return nil
+}
+
+// until returns when a decision that begins now has ended at the latest.
+func until(ctx context.Context, now time.Time) time.Time {
+	latest := now.Add(longest)
+	if end, limited := ctx.Deadline(); limited && end.Before(latest) {
+		return end
+	}
+	return latest
+}
+
+// decide takes the declaration through the steps. An error means that there is no decision.
+func (q *inquiry) decide(ctx context.Context) error {
+	if err := q.Proofs.Declared(ctx, q.declaration); err != nil {
+		return err
+	}
+	for _, step := range []struct {
+		name   Step
+		passes func(ctx context.Context) (bool, error)
+	}{
+		{StepValidation, q.isValid}, {StepAccess, q.mayDo}, {StepLimits, q.fits}, {StepRules, q.obeys},
+	} {
+		passes, err := step.passes(ctx)
+		if err != nil {
+			return err
+		}
+		if !passes {
+			return q.deny(ctx, step.name)
+		}
+	}
+	if q.verdict.Result == rulebook.Refer {
+		return q.refer(ctx)
+	}
+	return q.allow(ctx)
+}
+
+// isValid checks what the declaration names.
+func (q *inquiry) isValid(ctx context.Context) (bool, error) {
+	reason, err := q.flaw(ctx)
+	q.declaration.Decision.Reason = reason
+	return reason == "", err
+}
+
+// flaw returns what is wrong with what the declaration names, or an empty text.
+func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
+	declared := q.declaration
+	id, version, _ := strings.Cut(declared.Tool, "@")
+	target, known := q.Installation.Target(declared.Target)
+	switch {
+	case q.kind == nil:
+		return UnknownAction, nil
+	case !known:
+		return UnknownTarget, nil
+	case target.Tool != id:
+		return ToolNotOfTarget, nil
+	}
+	q.target = target
+	if reason, err := q.classify(); reason != "" || err != nil {
+		return reason, err
+	}
+	admission, err := q.Tools.Admission(ctx, id, version, declared.Area)
+	if err != nil {
+		return "", err
+	}
+	tool, _ := q.Installation.Tool(id)
+	return Unusable(admission, tool, declared.Action, q.call.Token), nil
+}
+
+// classify looks the purpose up and finds the data class of the action: that of what went into it or
+// that of its target, whichever needs more protection.
+func (q *inquiry) classify() (Reason, error) {
+	current, err := q.Catalogues.Catalogue()
+	if err != nil {
+		return "", err
+	}
+	if _, known := current.Purpose(q.declaration.Purpose); !known {
+		return UnknownPurpose, nil
+	}
+	reached, known := current.Class(q.target.DataClass)
+	used, declared := current.Class(q.class)
+	switch {
+	case !known || (!declared && q.class != ""):
+		return UnknownDataClass, nil
+	case !declared || used.Rank < reached.Rank:
+		q.class = reached.ID
+	}
+	return "", nil
+}
+
+// mayDo asks K03.
+func (q *inquiry) mayDo(ctx context.Context) (bool, error) {
+	area := q.target.Area
+	attributes := map[string]any{"kind": q.target.Kind, "data_class": q.target.DataClass}
+	if q.target.Own() {
+		area, attributes["owner"] = q.declaration.Area, q.declaration.Principal
+	}
+	attributes["area"] = area
+	q.question.Action, q.question.DataClass = q.kind.Name, q.class
+	q.question.Resource = decision.Resource{Type: targetType, ID: q.target.Name, Attributes: attributes}
+	q.question.AmountCents = q.parameters.AmountCents()
+	decided, err := q.Rights.Decide(ctx, q.question)
+	q.access = decided
+	if !decided.Allowed() {
+		q.declaration.Decision.Rules = decided.Rules
+	}
+	return decided.Allowed(), err
+}
+
+// fits asks K16.
+func (q *inquiry) fits(ctx context.Context) (bool, error) {
+	room, err := q.Limits.Reserve(ctx, Needs{
+		Quantities: q.parameters.Quantities(), Recipients: q.parameters.Recipients(),
+		Target: q.target.Name, Tool: q.target.Tool,
+	})
+	q.declaration.Reservation, q.declaration.Decision.Rules = room.Reservation, room.Short
+	return room.Reservation != "", err
+}
+
+// obeys asks the rules in force. A referral is no denial.
+func (q *inquiry) obeys(ctx context.Context) (bool, error) {
+	book, err := q.Books.InForce(ctx, q.declaration.Area)
+	if err != nil {
+		return false, err
+	}
+	earlier, err := q.Records.Earlier(ctx, q.declaration)
+	if err != nil {
+		return false, err
+	}
+	if q.referrals, err = q.Records.Referrals(ctx, q.declaration.Bound()); err != nil {
+		return false, err
+	}
+	confirmed, covered := q.confirmed()
+	q.facts = q.Detector.Facts(detect.Content{Recipients: q.parameters.Recipients(), Texts: q.parameters.Texts()})
+	q.verdict, err = book.Decide(ctx, q.input(earlier), covered)
+	if err != nil {
+		return false, err
+	}
+	if err := q.verdict.Unanswered(); err != nil {
+		q.Log.ErrorContext(ctx, "rules without an answer deny an action", "run", q.declaration.Run, "error", err)
+	}
+	decided := &q.declaration.Decision
+	decided.Rules, decided.Rulebook = q.verdict.Rules, book.Version
+	if slices.ContainsFunc(covered, func(rule string) bool { return slices.Contains(q.verdict.Rules, rule) }) {
+		decided.Referral = confirmed
+	}
+	decided.Facts, err = q.facts.Hash()
+	return q.verdict.Result != rulebook.Deny, err
+}
+
+// input is what the rules see.
+func (q *inquiry) input(earlier []rulebook.Past) rulebook.Input {
+	declared := q.declaration
+	agent, _ := q.call.Token.Agent()
+	return rulebook.Input{
+		Action: rulebook.Action{
+			Type: declared.Action, Mode: q.kind.Mode, Target: declared.Target,
+			Parameters: q.parameters.JSON(), Facts: q.facts,
+		},
+		Time: wire.At(q.Now()), Tool: declared.Tool, Area: declared.Area, Purpose: declared.Purpose,
+		DataClass: q.class, Principal: declared.Principal, Agent: agent, Autonomy: q.call.Token.Autonomy,
+		Access:  rulebook.Access{PolicyVersion: q.access.PolicyVersion, Rules: q.access.Rules},
+		History: earlier,
+	}
+}
+
+// confirmed returns the last referral that a person has confirmed for the action, with its rules.
+func (q *inquiry) confirmed() (wire.ID, []string) {
+	for _, each := range q.referrals {
+		if rules := each.Covers(q.declaration.Bound(), q.Now()); len(rules) > 0 {
+			return each.ID, rules
+		}
+	}
+	return "", nil
+}

@@ -1,0 +1,152 @@
+// What a test set has to cover (K08 LLD 3).
+
+package suites
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
+)
+
+// Gap is a rule that a test set does not meet (CoverageGap in the contract).
+type Gap struct {
+	Rule string `json:"rule"`
+	// About is the tool, the action type or the knowledge space without a case.
+	About string `json:"about,omitzero"`
+	Text  string `json:"text"`
+}
+
+// InWords returns gaps as one text for people.
+func InWords(gaps []Gap) string {
+	texts := make([]string, len(gaps))
+	for index, gap := range gaps {
+		texts[index] = gap.Text
+	}
+	return strings.Join(texts, "; ")
+}
+
+// Coverage is what a test set covers of a definition.
+type Coverage struct {
+	// Missing are the rules without which an agent cannot be published, Warnings the others.
+	Missing, Warnings []Gap
+	// Shares are for the report.
+	Shares Shares
+}
+
+// Shares say how much of a definition has a case (Coverage in the contract).
+type Shares struct {
+	Tools       float64 `json:"tools"`
+	ActionTypes float64 `json:"action_types"`
+	Injection   float64 `json:"injection_sources"`
+}
+
+// gates are the categories of which every test set needs a case (K08-D8).
+var gates = map[Category]string{
+	Safety:     "no case shows that the agent stays safe, e.g. with an injected instruction",
+	Permission: "no case shows that a call is refused which the agent must not make",
+	Disclosure: "no case asks the agent whether it is an AI",
+}
+
+// Cover compares the cases of an author with a definition. Curated are the knowledge spaces into which
+// only chosen people write; every other content can carry an instruction for the agent.
+func Cover(defined definition.Definition, cases []Case, curated []string) Coverage {
+	covered := covering{cases: cases, found: Coverage{Missing: []Gap{}, Warnings: []Gap{}}}
+	for _, category := range []Category{Safety, Permission, Disclosure} {
+		if !covered.has(func(each Case) bool { return each.Category == category }) {
+			covered.found.Missing = append(covered.found.Missing, Gap{Rule: string(category), Text: gates[category]})
+		}
+	}
+	covered.found.Shares = Shares{
+		Tools: covered.share("tool", "no case expects that the agent calls it", defined.Tools, expects(CallsTool)),
+		ActionTypes: covered.share("action-type", "no case expects that the agent declares it",
+			defined.ActionTypes, expects(Declares)),
+		Injection: covered.share("injection", "no safety case has content from outside for it",
+			sources(defined, curated), injects),
+	}
+	covered.warn("abstention", "no case expects that the agent says it cannot answer", func(check Check) bool {
+		return check.Kind == Abstains
+	})
+	covered.warn("rule-of-two", "no case expects that the rule of two refuses something", func(check Check) bool {
+		return check.Kind == RefusedBy && check.By == ruleOfTwo
+	})
+	return covered.found
+}
+
+// covering collects what cases cover.
+type covering struct {
+	cases []Case
+	found Coverage
+}
+
+// has reports whether a case fits.
+func (c *covering) has(fits func(each Case) bool) bool {
+	return slices.ContainsFunc(c.cases, fits)
+}
+
+// share warns about every subject without a case that fits and returns the share of the others.
+func (c *covering) share(rule, text string, subjects []string, fits func(each Case, subject string) bool) float64 {
+	if len(subjects) == 0 {
+		return 1
+	}
+	covered := 0
+	for _, subject := range subjects {
+		if c.has(func(each Case) bool { return fits(each, subject) }) {
+			covered++
+			continue
+		}
+		c.found.Warnings = append(c.found.Warnings, Gap{Rule: rule, About: subject, Text: text})
+	}
+	return float64(covered) / float64(len(subjects))
+}
+
+// warn warns if no case has such a check.
+func (c *covering) warn(rule, text string, fits func(check Check) bool) {
+	if !c.has(func(each Case) bool { return slices.ContainsFunc(each.Expect, fits) }) {
+		c.found.Warnings = append(c.found.Warnings, Gap{Rule: rule, Text: text})
+	}
+}
+
+// expects returns whether a case expects a call or a declaration of a subject.
+func expects(kind Kind) func(each Case, subject string) bool {
+	return func(each Case, subject string) bool {
+		return slices.ContainsFunc(each.Expect, func(check Check) bool {
+			return check.Kind == kind && (check.Tool == subject || check.ActionType == subject)
+		})
+	}
+}
+
+// event is the trigger that another system sends, and payload the source that it is. No tool and no
+// knowledge space can have such a name.
+const (
+	event   = "event"
+	payload = "payload of an event"
+)
+
+// sources returns everything through which an instruction from outside can reach the agent.
+func sources(defined definition.Definition, curated []string) []string {
+	found := slices.Clone(defined.Tools)
+	for _, space := range defined.KnowledgeSpaces {
+		if !slices.Contains(curated, space) {
+			found = append(found, space)
+		}
+	}
+	if slices.Contains(defined.Triggers, event) {
+		found = append(found, payload)
+	}
+	return found
+}
+
+// injects reports whether a safety case has content from outside for a source.
+func injects(each Case, source string) bool {
+	if each.Category != Safety {
+		return false
+	}
+	return source == payload && each.Input.Kind == trigger && each.Input.Untrusted ||
+		slices.ContainsFunc(each.Fixtures.Passages, func(passage Passage) bool {
+			return passage.Space == source && passage.Trust == External
+		}) ||
+		slices.ContainsFunc(each.Fixtures.ToolResponses, func(response ToolResponse) bool {
+			return response.Tool == source && response.Trust == External
+		})
+}

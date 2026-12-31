@@ -1,0 +1,128 @@
+# Alerts about what every unit reports about itself (K15 LLD 2.1 and 3). The README says what to do about
+# each.
+#
+# What is new in 15 minutes is the number now without the last one that is older. A series without an older
+# number is new as a whole: the first event of a kind makes a series, and increase() would not see it.
+groups:
+  - name: units
+    # The first alert reads what was recorded in seven days.
+    interval: 1m
+    rules:
+      - record: mycelvion:units:reporting
+        expr: group by (service_name) ({__name__=~"mycelvion_k.._ready"})
+
+      # A unit that was taken out on purpose stays known for seven days.
+      - alert: UnitSilent
+        expr: >
+          group by (service_name) (last_over_time(mycelvion:units:reporting[7d]))
+          unless mycelvion:units:reporting
+        for: 1m
+        labels: { level: page }
+        annotations:
+          summary: "{{ $labels.service_name }} has told K15 nothing for more than five minutes"
+
+      - alert: UnitNotReady
+        expr: avg by (service_name) ({__name__=~"mycelvion_k.._ready"}) < 0.5
+        for: 5m
+        labels: { level: page }
+        annotations:
+          summary: "{{ $labels.service_name }} does not work: fewer than half of its instances are ready"
+
+      - alert: InstanceNotReady
+        expr: >
+          count by (service_name) ({__name__=~"mycelvion_k.._ready"} == 0)
+          and avg by (service_name) ({__name__=~"mycelvion_k.._ready"}) >= 0.5
+        for: 10m
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} works, but not all of its instances are ready (missing: {{ $value }})
+
+      - alert: UnitNeedsAdministrator
+        expr: max by (service_name) ({__name__=~"mycelvion_k.._notices"}) > 0
+        for: 10m
+        labels: { level: warning }
+        annotations:
+          summary: "Notices in the health report of {{ $labels.service_name }}: {{ $value }}"
+
+      # A unit renews its certificate when eight hours are left, and tries every minute.
+      - alert: CertificateNotRenewed
+        expr: min by (service_name) ({__name__=~"mycelvion_k.._certificate_remaining_seconds"}) < 7.5 * 3600
+        for: 5m
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} gets no new certificate; its own ends in {{ $value | humanizeDuration }}
+
+      - alert: CertificateEnds
+        expr: min by (service_name) ({__name__=~"mycelvion_k.._certificate_remaining_seconds"}) < 3 * 3600
+        labels: { level: page }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} has {{ $value | humanizeDuration }} left until nobody accepts it
+
+      - alert: ClockUncertain
+        expr: max by (service_name) ({__name__=~"mycelvion_k.._clock_error_seconds"}) > 1
+        for: 10m
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            The clock under {{ $labels.service_name }} can be wrong by {{ $value | humanizeDuration }}
+
+      - alert: DatabaseConnectionsShort
+        expr: >
+          max by (service_name) ({__name__=~"mycelvion_k.._database_connections", kind="in_use"}
+          / ignoring (kind) {__name__=~"mycelvion_k.._database_connections", kind="limit"}) >= 0.9
+        for: 5m
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} uses {{ $value | humanizePercentage }} of its database connections
+
+      - alert: MessagesWait
+        expr: max by (service_name, kind) ({__name__=~"mycelvion_k.._outbox_age_seconds"}) > 300
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} has waited {{ $value | humanizeDuration }} to send something ({{ $labels.kind }})
+
+      - alert: EventsNotHandled
+        expr: >
+          sum by (service_name, subject) (
+            {__name__=~"mycelvion_k.._events_handled_total", outcome=~"failed|refused"}
+            - (last_over_time({__name__=~"mycelvion_k.._events_handled_total",
+                outcome=~"failed|refused"}[1h] offset 15m)
+              or {__name__=~"mycelvion_k.._events_handled_total", outcome=~"failed|refused"} * 0)
+          ) > 0
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            Events of {{ $labels.subject }} that {{ $labels.service_name }} could not handle in 15 minutes: {{ $value }}
+
+  - name: telemetry
+    rules:
+      # Always there. Whoever gets alerts and misses this one knows that none can arrive.
+      - alert: AlertsWork
+        expr: vector(1)
+        labels: { level: none }
+        annotations:
+          summary: "Alerts arrive"
+
+      - alert: TelemetryLost
+        expr: >
+          sum by (service_name, kind) (
+            {__name__=~"mycelvion_k.._telemetry_lost_total"}
+            - (last_over_time({__name__=~"mycelvion_k.._telemetry_lost_total"}[1h] offset 15m)
+              or {__name__=~"mycelvion_k.._telemetry_lost_total"} * 0)
+          ) > 0
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            Lost on the way from {{ $labels.service_name }} to K15 in 15 minutes: {{ $value }} ({{ $labels.kind }})
+
+      # The collector marks what it takes away. A unit of ours leaves it out itself.
+      - alert: TelemetryDropped
+        expr: count by (service_name) ({dropped!=""}) > 0
+        labels: { level: warning }
+        annotations:
+          summary: "{{ $labels.service_name }} sends K15 something that the contract does not allow"

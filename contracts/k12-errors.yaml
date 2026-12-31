@@ -1,0 +1,28 @@
+# Errors of K12 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k12.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.3.0
+description: >
+  Errors of the learning loop (K12 LLD). Codes that every component has are in error-reasons.yaml.
+errors:
+  - code: forbidden.origin
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      A component has sent a run record with a part whose origin it cannot produce (K12 LLD 3.1). The
+      record was not kept, because it could turn content that was read into something to learn from.
+      Check the version of the calling component.
+    alert: warning
+  - code: conflict.full
+    status: 409
+    title: The store is full
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The person has 100 entries in their personal store, which is the most. They can delete entries
+      they no longer need in K01, under My data.
+    alert: none

@@ -1,0 +1,31 @@
+[package]
+name = "mycelvion-pqc-compat"
+description = "Tests that the TLS and signature stacks of this repository work together post-quantum"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+# The other sides of the tests; named here so that a change to one of them runs these tests again.
+[package.metadata.go-side]
+path = "../pqc-compat-go"
+
+[package.metadata.node-side]
+path = "../pqc-compat-node"
+
+[dependencies]
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["aws-lc-rs", "std"] }
+
+[dev-dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = "0.23.1"
+mycelvion-mldsa-mu = { path = "../../libs/rust-mldsa-mu" }
+serde_json = "1.0.157"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"

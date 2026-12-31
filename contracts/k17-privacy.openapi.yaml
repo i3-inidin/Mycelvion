@@ -5,353 +5,355 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
-  description: "Data subject requests with confirmations from every holder and proof packages, AI fact\
-    \ sheet, records of processing, pilot mode and legal holds (K17 LLD).\n"
+  version: "0.8.0"
+  description: >
+    Data requests of people with the confirmations of all holders and proof packages, legal holds, AI fact
+    sheet, records of processing and pilot mode (K17 LLD). People use the purpose audit, holders of
+    personal data the purpose system.data-requests.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k17.privacy.v1
-  x-mycelvion-consumers:
-  - k01
-  - k02
-  - k05
-  - k09
-  - k12
-  - k13
-  - k16
-  - k18
+  x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18, k21]
 servers:
-- url: "https://k17-privacy.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k17-privacy.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Requests
-- name: Transparency
-- name: Pilot
-- name: Legal holds
+  - name: Requests
+  - name: Legal holds
+  - name: Transparency
+  - name: Pilot
 paths:
   /v1/requests:
     get:
-      tags:
-      - Requests
+      tags: [Requests]
       operationId: listRequests
-      description: "List requests. Returns: own requests, or all for the data protection officer."
+      x-mycelvion-consumers: [k01]
+      summary: The caller's own requests, or all of the area (privacy.manage)
+      description: >
+        Requests about the caller, the newest first. With all, those about anybody in the area of the
+        caller, for the data protection officer (K03 action privacy.manage).
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: all
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: All requests of the area
+        - name: after
+          in: query
+          required: false
+          schema: { $ref: "common.yaml#/$defs/Id" }
+          description: The next of the answer before
       responses:
         "200":
-          description: "Own requests, or all for the data protection officer"
+          description: At most 100 requests
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Request"
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestList" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Requests
+      tags: [Requests]
       operationId: openRequest
-      description: "Open request. Returns: opened."
+      x-mycelvion-consumers: [k01]
+      summary: Open a request about own data, or for somebody else (privacy.manage)
+      description: >
+        Open a request. The holders of personal data learn of it at once and act, so an erasure cannot be
+        taken back. Only the data protection officer can name somebody else, a person in the area whom K02
+        knows (k17.invalid.person). A second request of the same kind while one is open is k17.conflict.open.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - kind
-              properties:
-                kind:
-                  type: string
-                  enum:
-                  - access
-                  - erasure
-                  - rectification
-                  - objection
-                subject:
-                  type: string
-                  description: Pseudonym; only the DPO may name another person
-                note:
-                  type: string
-                  maxLength: 2000
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestNew" }
       responses:
         "201":
           description: Opened
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Request"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Request" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/requests/{request}":
-    get:
-      tags:
-      - Requests
-      operationId: getRequest
-      description: "Get request. Returns: request with confirmations."
-      parameters:
+    parameters:
       - $ref: "#/components/parameters/Request"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+    get:
+      tags: [Requests]
+      operationId: getRequest
+      x-mycelvion-consumers: [k01]
+      summary: A request with what every holder has confirmed
+      description: >
+        A request about the caller, or one of the area for the data protection officer. Every other one is
+        answered like one that does not exist.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Request with confirmations
+          description: The request
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Request"
-        "404":
-          $ref: "#/components/responses/Invalid"
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Request" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/requests/{request}/confirmations":
-    post:
-      tags:
-      - Requests
-      operationId: confirm
-      summary: A holder confirms its part (export or erasure) with evidence
-      description: "A holder confirms its part (export or erasure) with evidence."
-      parameters:
+    parameters:
       - $ref: "#/components/parameters/Request"
-      - $ref: "#/components/parameters/Run"
+    post:
+      tags: [Requests]
+      operationId: confirm
+      x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k21]
+      summary: A holder confirms its part of a request
+      description: >
+        A holder confirms what it has handed over or erased. It acts on the event k17.request.opened, so
+        nobody is signed in: the certificate names it, the purpose is system.data-requests. done and
+        nothing_held are final until K17 asks again (k17.request.resumed); partial and refused_legal_hold
+        can be followed by another result. The same confirmation again is no error. Another one after a
+        final result or for an earlier round is k17.conflict.confirmed, one of a component that was not
+        asked k17.forbidden.holder.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/Confirmation"
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Confirmation" }
       responses:
         "201":
-          description: Recorded
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  "/v1/requests/{request}/proof":
-    get:
-      tags:
-      - Requests
-      operationId: getProofPackage
-      description: "Get proof package. Returns: signed proof package (request, confirmations, destruction certificates, audit package)."
-      parameters:
-      - $ref: "#/components/parameters/Request"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: "Signed proof package (request, confirmations, destruction certificates, audit\
-            \ package)"
+          description: Recorded, with its entry in the evidence chain
           content:
-            application/zip:
-              schema:
-                type: string
-                contentMediaType: application/zip
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /v1/fact-sheet:
-    get:
-      tags:
-      - Transparency
-      operationId: getFactSheet
-      description: "Get fact sheet. Returns: aI fact sheet generated from the current configuration."
-      parameters:
-      - name: format
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - markdown
-          - pdf
-          - json
-          default: markdown
-      responses:
-        "200":
-          description: AI fact sheet generated from the current configuration
-          content:
-            text/markdown:
-              schema:
-                type: string
-            application/pdf:
-              schema:
-                type: string
-                contentMediaType: application/pdf
             application/json:
               schema:
                 type: object
-  /v1/records-of-processing:
-    get:
-      tags:
-      - Transparency
-      operationId: getRecords
-      description: "Get records. Returns: one record per purpose (GDPR Art. 30)."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: One record per purpose (GDPR Art. 30)
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    purpose:
-                      type: string
-                    legal_basis:
-                      type: string
-                    data_classes:
-                      type: array
-                      items:
-                        type: string
-                    recipients:
-                      type: array
-                      items:
-                        type: string
-                    retention:
-                      type: string
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  /v1/pilot:
-    get:
-      tags:
-      - Pilot
-      operationId: getPilot
-      description: "Get pilot. Returns: pilot mode setting."
-      responses:
-        "200":
-          description: Pilot mode setting
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Pilot"
-    put:
-      tags:
-      - Pilot
-      operationId: setPilot
-      description: "Set pilot. Returns: changed (evidenced)."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Pilot"
-      responses:
-        "200":
-          description: Changed (evidenced)
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  /v1/legal-holds:
+                required: [evidence]
+                properties:
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/requests/{request}/decisions":
+    parameters:
+      - $ref: "#/components/parameters/Request"
     post:
-      tags:
-      - Legal holds
-      operationId: proposeLegalHold
-      summary: "Propose a legal hold for persons or a case (K17 LLD 3.1); takes effect on confirmation by a second person"
-      description: "Propose a legal hold for persons or a case (K17 LLD 3.1); takes effect on confirmation by a second person."
+      tags: [Requests]
+      operationId: decideRequest
+      x-mycelvion-consumers: [k01]
+      summary: Decide what a holder left open, or refuse a request (privacy.manage)
+      description: >
+        A decision of the controller. settle closes the part of a holder that confirmed partial; for an
+        erasure it names the objects of K09 to be erased, which K17 then has erased. reject ends the request.
+        Whatever does not fit the state is k17.conflict.state.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/LegalHoldNew"
-      responses:
-        "201":
-          description: Proposed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LegalHold"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-    get:
-      tags:
-      - Legal holds
-      operationId: checkLegalHolds
-      summary: "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends"
-      description: "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: pseudonym
-        in: query
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: Active holds (empty list when none); only id, scope and since, never the case text
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/LegalHoldRef"
-  "/v1/legal-holds/{hold}/decisions":
-    post:
-      tags:
-      - Legal holds
-      operationId: decideLegalHold
-      summary: "Confirm a proposed hold, or release an active one; always a second person, never the proposer"
-      description: "Confirm a proposed hold, or release an active one; always a second person, never the proposer."
-      parameters:
-      - name: hold
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - decision
-              - justification
-              properties:
-                decision:
-                  type: string
-                  enum:
-                  - confirm
-                  - reject
-                  - propose_release
-                  - confirm_release
-                justification:
-                  type: string
-                  minLength: 3
-                  maxLength: 2000
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestDecision" }
       responses:
         "200":
           description: Decided
           content:
             application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Request" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/requests/{request}/exports/{holder}":
+    parameters:
+      - $ref: "#/components/parameters/Request"
+      - name: holder
+        in: path
+        required: true
+        schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }
+    get:
+      tags: [Requests]
+      operationId: getExport
+      x-mycelvion-consumers: [k01]
+      summary: What one holder has about the person of an access request
+      description: >
+        One page of what a holder has about the person. K17 gets it from the holder in this moment and keeps
+        nothing of it. Only the person concerned gets it, or the data protection officer who opened the
+        request for them; from the completion of the request on for seven days, then k17.conflict.export_over.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+          description: The next of the page before
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/ExportPage" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/requests/{request}/proof":
+    parameters:
+      - $ref: "#/components/parameters/Request"
+    get:
+      tags: [Requests]
+      operationId: getProofPackage
+      x-mycelvion-consumers: [k01]
+      summary: The signed proof package of a complete request
+      description: >
+        The proof package: request, confirmations, destruction certificates and the entries of the evidence
+        chain with their proofs, signed with k17.proof (K17 LLD 3.4). For the person concerned and the data
+        protection officer. Before the request is complete there is none (k17.conflict.state).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Proof package
+          content:
+            application/zip:
+              schema: { type: string, contentMediaType: application/zip }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/legal-holds:
+    $ref: "k17-privacy.holds.yaml#/legal-holds"
+  "/v1/legal-holds/{hold}":
+    $ref: "k17-privacy.holds.yaml#/legal-holds-hold"
+  "/v1/legal-holds/{hold}/decisions":
+    $ref: "k17-privacy.holds.yaml#/legal-holds-hold-decisions"
+  /v1/legal-hold-register:
+    $ref: "k17-privacy.holds.yaml#/legal-hold-register"
+  /v1/fact-sheet:
+    get:
+      tags: [Transparency]
+      operationId: getFactSheet
+      x-mycelvion-consumers: [k01]
+      summary: What the installation is set up to do, for everybody who uses it
+      description: >
+        The fact sheet, made from the catalogues of K03, the providers and models of K10 and the registry
+        of holders (K17 LLD 4). It says since when it reads this way and when it was last compared with
+        the configuration. K01 shows the JSON form in the language of the reader; the texts themselves
+        are in English.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [markdown, pdf, json]
+            default: markdown
+      responses:
+        "200":
+          description: The fact sheet in the chosen form; markdown is in UTF-8
+          content:
+            text/markdown:
+              schema: { type: string }
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/FactSheet" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/records-of-processing:
+    get:
+      tags: [Transparency]
+      operationId: getRecords
+      x-mycelvion-consumers: [k01]
+      summary: What the controller needs for its records of processing (privacy.read)
+      description: >
+        One record per purpose of the catalogue of K03 (GDPR Art. 30), for the data protection officer and
+        the review role (K03 action privacy.read). What a target system of an action receives is not in
+        it.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: One record per purpose, as the fact sheet has them
+          content:
+            application/json:
               schema:
-                $ref: "#/components/schemas/LegalHold"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
+                type: array
+                items: { $ref: "k17-privacy.schemas.yaml#/$defs/ProcessingRecord" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/pilot:
+    get:
+      tags: [Pilot]
+      operationId: getPilot
+      x-mycelvion-consumers: [k01]
+      summary: The pilot mode of the area of the caller
+      description: "For everybody in the area: K01 shows a banner while the pilot runs."
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The setting of the area; off if nobody has ever set it
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Pilot" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+    put:
+      tags: [Pilot]
+      operationId: setPilot
+      x-mycelvion-consumers: [k01]
+      summary: Set or end the pilot mode of the area of the caller (pilot.manage)
+      description: >
+        Every change is in the evidence chain; the same setting again changes nothing. The setting limits
+        nobody: only a rule in the policy set of the area keeps others than the pilot groups out (K17
+        LLD 5).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/PilotSetting" }
+      responses:
+        "200":
+          description: The setting as it is now
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Pilot" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -367,219 +369,42 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
     Request:
       name: request
       in: path
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
       description: Invalid request or not found
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
       description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+      description: >
+        Halted, or a component that K17 needs (K02, K03, K13, K18, a holder) does not answer; the caller must
+        halt, not retry blindly
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Confirmation:
-      type: object
-      required:
-      - component
-      - result
-      properties:
-        component:
-          type: string
-          pattern: "^k[0-9]{2}$"
-        result:
-          type: string
-          enum:
-          - done
-          - nothing_held
-          - partial
-          - refused_legal_hold
-        export_ref:
-          type: string
-          description: "Reference to an encrypted export, for access requests"
-        evidence:
-          type: array
-          items:
-            $ref: "common.yaml#/$defs/EvidenceRef"
-        destruction_certificates:
-          type: array
-          items:
-            type: string
-        note:
-          type: string
-          maxLength: 500
-    Request:
-      type: object
-      required:
-      - id
-      - kind
-      - subject
-      - state
-      - opened
-      - due
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        kind:
-          type: string
-          enum:
-          - access
-          - erasure
-          - rectification
-          - objection
-        subject:
-          type: string
-        state:
-          type: string
-          enum:
-          - open
-          - waiting_for_holders
-          - complete
-          - rejected
-        opened:
-          $ref: "common.yaml#/$defs/Timestamp"
-        due:
-          $ref: "common.yaml#/$defs/Timestamp"
-        holders:
-          type: array
-          items:
-            type: object
-            properties:
-              component:
-                type: string
-              confirmed:
-                type: boolean
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
-    Pilot:
-      type: object
-      required:
-      - enabled
-      properties:
-        enabled:
-          type: boolean
-        groups:
-          type: array
-          items:
-            type: string
-        start:
-          $ref: "common.yaml#/$defs/Timestamp"
-        end:
-          $ref: "common.yaml#/$defs/Timestamp"
-    LegalHoldNew:
-      type: object
-      required:
-      - case_reference
-      - persons
-      - holders
-      properties:
-        case_reference:
-          type: string
-          maxLength: 200
-          description: "The controller's case or matter reference; kept in K17 only, never in K13 plain text"
-        persons:
-          type: array
-          minItems: 1
-          items:
-            type: string
-            description: Pseudonym (K02)
-        holders:
-          type: array
-          minItems: 1
-          description: Holders whose data the hold keeps (K17 LLD 2)
-          items:
-            type: string
-            enum:
-            - k02
-            - k05
-            - k06
-            - k07
-            - k09
-            - k11
-            - k12
-            - k13
-            - k16
-            - k21
-        from:
-          $ref: "common.yaml#/$defs/Timestamp"
-        review_due:
-          $ref: "common.yaml#/$defs/Timestamp"
-    LegalHoldRef:
-      type: object
-      required:
-      - id
-      - holders
-      - since
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        holders:
-          type: array
-          items:
-            type: string
-        since:
-          $ref: "common.yaml#/$defs/Timestamp"
-    LegalHold:
-      allOf:
-      - $ref: "#/components/schemas/LegalHoldNew"
-      - type: object
-        required:
-        - id
-        - state
-        - proposed_by
-        properties:
-          id:
-            $ref: "common.yaml#/$defs/Id"
-          state:
-            type: string
-            enum:
-            - proposed
-            - active
-            - release_proposed
-            - released
-            - rejected
-          proposed_by:
-            type: string
-          confirmed_by:
-            type: string
-          released_by:
-            type: array
-            items:
-              type: string
+          schema: { $ref: "common.yaml#/$defs/Problem" }

@@ -1,0 +1,15 @@
+contracts/k11-action.openapi.yaml -> src/api/generated/k11.action.v1.json
+contracts/k11-events.asyncapi.yaml -> src/api/generated/k11.events.v1.json
+contracts/k11-errors.yaml -> src/api/generated/k11.errors.v1.json
+contracts/k11-action-types.yaml -> src/domain/actiontype/generated/k11.action-types.v1.json
+contracts/k11-configuration.schema.yaml -> src/config/generated/k11.configuration.v1.json
+contracts/k11-parameter-corpus.yaml -> src/domain/actiontype/testdata/generated/k11.parameter-corpus.v1.json
+contracts/k11-detector-corpus.yaml -> src/domain/detect/testdata/generated/k11.detector-corpus.v1.json
+contracts/k11-rulebook.schema.yaml -> src/domain/rulebook/generated/k11.rulebook.v1.json
+contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
+contracts/k04-events.asyncapi.yaml -> src/adapters/registry/generated/k04.events.v1.json
+contracts/k16-budget.openapi.yaml -> src/adapters/budget/generated/k16.budget.v1.json
+contracts/k16-errors.yaml -> src/adapters/neighbourstest/generated/k16.errors.v1.json
+contracts/k11-decision.schema.yaml -> src/adapters/tokens/generated/k11.decision.v1.json
+contracts/k19-action-token.openapi.yaml -> src/adapters/tokens/generated/k19.action-token.v1.json
+contracts/k19-errors.yaml -> src/adapters/neighbourstest/generated/k19.errors.v1.json

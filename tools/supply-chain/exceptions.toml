@@ -1,0 +1,254 @@
+# What we live with for a time (guideline 6.4). The summary of every run shows these entries.
+# Licence: AGPL-3.0-only
+#
+# "target" is how the names of the targets begin for which an entry holds.
+# [[vulnerability]]  some findings ("names"), or everything found in one file of an image ("path");
+#                    "until" is at most 90 days away
+# [[unread]]         files of an image that the scanner cannot tell what they are made of ("path", in
+#                    which * stands for any text); "until" as above
+# [[licence]]        a licence text the scanner does not know, by its digest, and what a person read;
+#                    or, without "text", a licence that one package may have although it is not in
+#                    the list (ADR-0041)
+
+[[vulnerability]]
+target = "postgres:"
+path = "/usr/local/bin/gosu"
+reason = "gosu gives up root when the image starts and reads nothing from outside, so nobody can reach the faults of its Go library. The stand starts the image without root, so gosu runs only in tests"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "apache/tika:"
+path = "/usr/bin/pebble"
+reason = "pebble starts the services of an Ubuntu image; this image starts Java itself and never runs it"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "apache/tika:"
+names = ["CVE-2026-109518"]
+reason = "apt installs packages; the running container has no way to a package server, no root and a file system that nobody can write to"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "apache/tika:"
+names = ["CVE-2026-136270", "CVE-2026-150246"]
+reason = "whoever uses them needs a program that has more rights than its caller; the container runs without rights and can get none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/loki:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"]
+reason = "only units of K15 reach the program, through a companion that limits what a request may hold. The program calls nobody, so it meets no foreign host name and no foreign server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "as for grafana/loki"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/grafana:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "only the plugins for data sources have them. grafana.ini leaves three switched on, which ask only the stores of K15, at the addresses in stores.yaml. A request can come only from K01, through a companion that limits what it may hold, and K01 has no way for people yet"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/grafana:"
+names = ["CVE-2026-21728", "CVE-2026-28377"]
+reason = "a false alarm: the plugin for Tempo uses the library as it was in September 2026, with both corrections (of February and March), but with the number 1.5.1. Both are faults of the server, which the plugin is not"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/alertmanager:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "only the metrics store reaches the program, through a companion that limits what a request may hold. The program can send messages, but its only receiver in alertmanager.yaml has no address, so it calls nobody. The first real receiver ends this reason"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/alertmanager:"
+names = ["CVE-2026-78661", "GO-2026-5932"]
+reason = "only the receiver for Telegram reads HTML, and alertmanager.yaml has none. Of the library for cryptography the program does not contain the part for OpenPGP"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/prometheus:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"]
+reason = "only units of K15 reach the program, through a companion that limits what a request may hold. It calls only the alert manager of K15, through the same companion, so it meets no foreign host name and no foreign server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/prometheus:"
+names = ["CVE-2026-85280", "GO-2026-5932"]
+reason = "Prometheus reads YAML only from its own files, and nothing that is signed or sealed with OpenPGP"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["CVE-2026-63772", "CVE-2026-66055", "CVE-2026-82458", "CVE-2026-83663", "CVE-2026-94637"]
+reason = "only the receivers for Jaeger read Thrift, and tempo.yaml has none of them"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["GHSA-vf52-ppm4-c35w"]
+reason = "a fault of the receiver for gRPC; tempo.yaml has only the one for HTTP"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["GO-2026-6911"]
+reason = "a fault of the client for MCP servers; Tempo calls none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-102554"]
+reason = "needs a sender of objects in the serialization of Java; the single node gets only JSON from the units of K09, through its companion"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-77422", "CVE-2026-77423"]
+reason = "a console for people, which nobody can open in the container"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-111108", "CVE-2026-111115"]
+reason = "the library belongs to the security plugin, which is off; nothing here talks to a Kafka server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-9563"]
+reason = "plugins read the answers of other services with it, and the program has no way to any"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "dxflrs/garage:"
+names = ["GHSA-82j2-j2ch-gfr8"]
+reason = "only the tests of Garage need this version of the library; the lock file of its source names them as well"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-115557", "CVE-2026-84786"]
+reason = "only a program that opens TLS connections meets them (compromised certificates in Python, DANE in OpenSSL). This one speaks HTTP with its companion, and its network has nobody else in it and no way out"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-95691", "CVE-2026-107494", "CVE-2026-124709"]
+reason = "faults of QUIC in OpenSSL, which the library of Python does not offer"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-88823", "CVE-2026-95692", "CVE-2026-107493", "CVE-2026-107496", "CVE-2026-121482"]
+reason = "AES-GCM-SIV, CMS and a list of certificates that the caller of OpenSSL hands in: the library of Python uses none of them, and no package in the image has another way to OpenSSL"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-5435", "CVE-2026-19499"]
+reason = "functions of the C library that write DNS records and amounts of money; the program does neither"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-84243"]
+reason = "needs somebody who sets the environment of the program; it comes only from unit.json"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-85091"]
+reason = "only writing compressed files with gzwrite and its like meets it; Python compresses without these functions"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-136270", "CVE-2026-150246"]
+reason = "as for apache/tika: whoever uses them needs a program that has more rights than its caller; the container runs without rights and can get none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-109518"]
+reason = "as for apache/tika: apt installs packages; the running container has no way to a package server, no root and a file system that nobody can write to"
+until = 2027-03-30
+
+[[unread]]
+target = "opensearchproject/opensearch:"
+path = "/usr/share/opensearch/plugins/opensearch-knn/lib/*"
+reason = "libraries for the search with vectors, which K09 does in another program; no index here has a vector"
+until = 2027-03-30
+
+[[unread]]
+target = "opensearchproject/opensearch:"
+path = "/usr/share/opensearch/plugins/opensearch-neural-search/lib/*"
+reason = "as for opensearch-knn"
+until = 2027-03-30
+
+[[unread]]
+target = "quay.io/keycloak/keycloak:"
+path = "/opt/keycloak/lib/quarkus/*-bytecode.jar"
+reason = "classes that Keycloak makes from its own libraries when its image is built; the scanner knows these libraries"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/libpython3.so"
+reason = "a part of Python, whose version the scanner reads from its program"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/python3.12/lib-dynload/*"
+reason = "modules of Python itself, as libpython3.so"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/python3.12/site-packages/*"
+reason = "compiled parts of 14 packages that the scanner knows with their versions, such as numpy and spacy. What they carry inside (OpenBLAS in numpy, the crates of pydantic-core) it does not see; the container has no rights and reaches nobody but its companion"
+until = 2027-03-30
+
+[[licence]]
+target = ""
+package = "github.com/jackc/pgx/v5"
+text = "sha256:4b9071daf5f9975eb936c370200709bb7433862c5d4a32d21db65620133f4a8e"
+licence = "MIT"
+reason = "pgproto3/notice_response.go of 5.11.0: source code under the licence of the module, which the scanner takes for a licence because of its name"
+
+[[licence]]
+target = ""
+package = "github.com/cedar-policy/cedar-go"
+text = "sha256:1655edcbb2f7a4304842eab37a9c4df680835aa7b3f1c1da7823601a868f16ac"
+licence = "Apache-2.0"
+reason = "NOTICE of 1.9.5: only the line with the copyright, which belongs to the licence"
+
+[[licence]]
+target = ""
+package = "github.com/open-policy-agent/opa"
+text = "sha256:d64678da511cc3c76e1b20cd7074c102a62de0685d486eba144e3ff7b3ee60f3"
+licence = "Apache-2.0"
+reason = "internal/providers/aws/NOTICE.txt of 1.23.3: only the lines with the copyright of the AWS SDK for Go, from which this part of the module comes. They belong to its licence"
+
+[[licence]]
+target = ""
+package = "github.com/segmentio/asm"
+licence = "MIT-0"
+reason = "the licence MIT without its only condition (ADR-0041, point 5). OPA needs the package for its functions about tokens"
+
+[[licence]]
+target = "repository"
+package = "minimatch"
+licence = "BlueOak-1.0.0"
+reason = "a permissive licence with a grant of patents. Only the linter of tools/typescript uses the package, so it is in no program of ours"
+
+[[licence]]
+target = "repository"
+package = "@isaacs/nonrecursive-glob-match"
+licence = "BlueOak-1.0.0"
+reason = "as for minimatch, which uses it"

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.7 (credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; front holder row; review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
+| **Version** | 31 Dec 2026, draft 0.20 (how long K17 keeps its own records 2; where the code differs 9; what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
+| **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 
@@ -12,8 +12,9 @@
 
 | Building block | Task | Technology |
 |---|---|---|
-| Request service | Data subject requests, state, deadlines, proof packages | Go, PostgreSQL |
-| Holder registry | Which components hold personal data of which kind, and how they erase | Configuration, versioned |
+| Request service | Data requests, their states and deadlines, legal holds, proof packages | Go, PostgreSQL |
+| Holder registry | Which components hold personal data of which kind, and how they erase | Contract `k17.holders.v1`, versioned, part of the image |
+| Holder side | What every holder does the same way: follow requests, ask for legal holds, confirm (3.2) | Go library [`libs/go-privacy`](../../../libs/go-privacy/README.md) |
 | Fact sheet generator | AI fact sheet and records of processing from configuration | Go; Markdown and PDF output |
 | Review views | Read-only views for the review role | Served through K01 |
 
@@ -21,16 +22,25 @@
 
 ## 2. Holder registry
 
+The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.yaml). K17 asks every holder in it in every request, and a request is never complete without the confirmation of each. Who is asked is fixed when a request is opened. A component that begins to keep personal data adds itself to the registry, and its row here, in the same pull request; the library of the holders does not start in a component that is missing there.
+
 | Component | Personal data | Access (Art. 15) | Erasure (Art. 17) |
 |---|---|---|---|
-| K02 | Directory entry, names, delegations, standing orders, order key | Export of the person's directory entry, delegations, standing orders, agents | Row data key destroyed, order key ring `k02.order/<pseudonym>` destroyed, standing orders ended; pseudonym kept as tombstone |
-| K01 | Sessions | Active sessions | Sessions deleted |
+| K02 | Directory entry, names, delegations, standing orders, order key | Export of the person's directory entry, delegations, standing orders, agents | Row data key destroyed, standing orders ended; pseudonym kept as tombstone. Ring `k02.order/<pseudonym>` (3.4) |
+| K01 | Sessions, messages to the person | Active sessions, and the messages that are still there (K01 LLD 5.2) | Sessions ended; pseudonym removed from the messages, so that only numbers stay |
 | K05 | Conversations | Export of conversations | Conversation keys destroyed |
 | K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
-| K12 | Personal store, run records | Export of personal entries | User ring destroyed; run records' references removed |
-| K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Person-year keys destroyed (destruction certificates) |
-| K16 | Usage records | Own usage | Rows deleted after budget period |
-| K18 | Keys only | Certificates | Executes destructions, issues certificates |
+| K12 | Personal store, run records, feedback | Run records with the person's feedback. Of the personal store only the number of entries: nobody but the person can open them (I-13), and K01 shows them to the person | Personal store deleted; run records stay as numbers without person, run, agent and references. Ring `k12.user/<pseudonym>` (3.4) |
+| K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Index of the person removed. Rings `k13.person/<pseudonym>/<year>/<class>` (3.4) |
+| K16 | Usage records, reservations, counters | Own usage | Rows deleted at once; sums without a person stay |
+
+Three components have data of people and are not asked. The registry names them under `not_asked`, each with the reason:
+
+- **K18** holds keys only. K17 has it destroy the rings of the person after all holders have confirmed; its destruction certificates are the proof (3.4).
+- **K17** itself keeps the requests of a person with their notes, and the legal holds that name them. A person sees their requests in K01. The note is deleted when a request ends. The request with its confirmations and its proof package is the controller's proof that it has answered, and a legal hold that is over the proof of why data was kept: both are deleted three years after their end (setting `KEEP_DAYS`, L17-8), but nothing about a person whom a hold in force names.
+- **K19** keeps every action token in its ledger until a day after its end, with the pseudonym of the person for whom the action was authorised, hashes, and names of tools and targets (K19 LLD 7). The rows go by themselves, long before a request is due; without them a step could get a second token.
+
+A component in neither list keeps no data of people. For some of them that is not true yet (L17-10).
 
 From stage 2 (each new LLD adds its row here in the same pull request):
 
@@ -41,46 +51,147 @@ From stage 2 (each new LLD adds its row here in the same pull request):
 | K06 | Session records (input, plan, answer hash, delivered results) | Export of own sessions | Session payloads deleted; hashes in K13 stay |
 | K07 | Run state and step outputs of runs the person started or took a task in | Export of own runs and tasks | Outputs of own runs deleted; tasks in others' runs pseudonymised |
 | K11 | Declarations with content (e.g. mail text) where the person is principal or recipient | Export of own declarations | Content deleted after the evidence period; parameter hashes stay |
-| K21 | Incidents naming the person (reporter, affected) | Incidents about or by the person | Personal fields removed; incident stays for the agent's record |
+| K21 | Reports of the person about agents and tools, notes of the person on incidents, incidents and obligations that the person answers for (K21 LLD 2.5) | These records, without anybody else who is named there | The words and the pseudonym of the person are removed; the incident stays for the agent's record |
 | K01 front (stage 3, ADR-0027) | Conversations, transcripts and voice recordings of external parties; bound customer reference | On request by reference after E1 verification | Deleted at retention end (default 90 days, call audio 30 days) or on request; partners' registrations kept for the contract term. Call transcripts and audio exist only with the caller's consent and `front.call-recording` on (ADR-0029); caller numbers only as keyed hashes, except in a callback task. Credential bindings (reference, public key, name, dates; ADR-0031) in the platform store are listed and erased by reference after E1; bindings in the CRM store belong to the operator's CRM |
 
-Third-party documents that merely mention a person are not erased automatically; they are listed for the controller's decision (K09 erasure on request).
+Third-party documents that merely mention a person are not erased automatically; K09 lists them for the controller's decision (3.3).
 
 ---
 
 ## 3. Request flow
 
-1. The person (via K01) or the data protection officer (on behalf of a person) opens a request; identity is the person's K02 identity; requests by others need the DPO role.
-2. K17 writes `k17.request` to K13 and publishes `k17.request.opened` with the person's pseudonym and the kind.
-3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (export file reference, or erasure with evidence references and destruction certificates).
-4. When all holders have confirmed, K17 assembles the **proof package**: request, confirmations, destruction certificates, K13 evidence references and an audit package covering them; signed via K18. For access requests, the export is delivered to the person in K01 (encrypted download, 7 days).
-5. Deadline: one month (GDPR Art. 12(3)); K17 alerts after 14 days if holders are missing.
+1. **Opening.** A person opens a request about themselves in K01. The data protection officer opens one for somebody else of their area, e.g. for a person who cannot sign in any more: K03 action `privacy.manage` on the `PrivacyScope` of the area, in the default policy set the group `privacy-officers`. K02 must know the person and must not have erased them. An agent can neither open nor see nor decide a request. A person has at most one open request of each kind. An erasure does not wait for an access request: what a holder has erased, it can no longer hand over, and K01 says so before.
+2. K17 writes `k17.request` to K13, keeps the request and publishes `k17.request.opened` with the person's pseudonym, the kind, the holders and the due date. In an erasure K02 comes first (3.3).
+3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (3.2). Nobody is signed in then, so holders call on their own account with purpose `system.data-requests`.
+4. When all holders have confirmed, K17 has the keys of the person destroyed (erasure) and assembles the **proof package** (3.4). For access requests, the data is delivered to the person in K01 for seven days: K17 gets each page from its holder in the moment in which it is asked for and keeps nothing of it, so there is no copy that would need a key of its own. Whoever opened the request for somebody else gets the data in their place, because that person cannot sign in; another data protection officer does not get it. The entry `k17.access-request` with the name of the holder is in the evidence chain before anybody gets a page.
+5. Deadline: one month (GDPR Art. 12(3)); K17 alerts after 14 days if holders are missing (3.3).
+
+A request belongs to the area in which it is opened, and the data protection officer of that area handles it. What is handed over or erased is not limited to the area: a person has one pseudonym and one set of keys in all areas (K02 LLD 3).
 
 ### 3.1 Legal hold
 
 A legal hold keeps a person's data that the controller needs for the establishment, exercise or defence of legal claims (GDPR Art. 17(3)(e)), e.g. during litigation or an authority's investigation.
 
-1. A person with the K03 role `k17.legal-hold` (typically legal counsel or the DPO) proposes a hold: case reference, persons, holders, review date (`POST /v1/legal-holds`). A **second** person with the same role confirms; never the proposer. Release works the same way with two people. Each change is evidenced (`k17.legal-hold`); the case reference stays in K17.
-2. While a hold is active, K18 refuses destructions of the held persons' rings (`k12.user/<p>`, `k13.person/<p>/<year>/<class>`) for reasons `data_subject_erasure` and `retention_end`; K13 skips retention destruction of held person rings; holders listed in the hold do not delete under retention rules.
-3. An erasure request for a held person is answered within the deadline: data outside the hold is erased; for held data the person is told that it is kept under Art. 17(3)(e), without the case details. When the hold is released, the erasure completes and the proof package follows.
-4. Holds have a review date (default 6 months); K21 raises an obligation when it passes.
+1. A person with the K03 action `legal-hold.manage` on the `PrivacyScope` of the area (default group `legal-hold-officers`, typically legal counsel) proposes a hold: case reference, persons of the area, holders, review date (`POST /v1/legal-holds`). A **second** person with the same right confirms; never the proposer. Release works the same way with two people. Whoever has the right can reject a proposal, also their own; a rejected release leaves the hold in force. K02 must know the persons and must not have erased them. Those who have left the organisation belong to no area any more and can be named in each (L17-9). Each change is evidenced (`k17.legal-hold`) with the number of persons; the case reference, the persons and the justifications stay in K17. The data protection officers see the register of the holds (`legal-hold.read`).
+2. A hold in force keeps the data of the holders it names; the ring of a person counts as data of the component in its purpose, e.g. `k12.user` of K12. K18 refuses destructions of held rings (`k02.order/<p>`, `k12.user/<p>`, `k13.person/<p>/<year>/<class>`) for reasons `data_subject_erasure` and `retention_end`; K13 skips retention destruction of held person rings; holders named in the hold do not delete under retention rules. Every holder asks `GET /v1/legal-holds?pseudonym=` before it deletes; the answer is good for that one deletion, and without an answer it keeps the data.
+3. An erasure request for a held person is answered within the deadline: data outside the hold is erased; for held data the person is told that it is kept under Art. 17(3)(e), without the case details. As soon as no hold in force names a holder and the person any more, K17 publishes `k17.request.resumed` for that holder: it goes on, the erasure completes and the proof package follows. If K18 or a holder still sees a hold that K17 does not know, K17 asks once an hour and not more often.
+4. Holds have a review date (default 6 months). When it passes, K17 publishes `k17.legal-hold.review-due` and says so in its health report; from stage 2 on K21 raises an obligation. The hold stays in force until two people release it. Who still needs it proposes the release and has it rejected with the reason: that is the review, and the next one is six months later.
 5. Deletions in source systems (e.g. mail in Microsoft 365) are the source's matter; a hold in Mycelvion does not stop them, and the guide tells the customer to set the source's own hold.
+
+### 3.2 What a holder does
+
+Every holder does the same, so units in Go use the library [`libs/go-privacy`](../../../libs/go-privacy/README.md); the holder itself only says what it has, hands over and erases. The library brings the cases that every holder has to pass in its tests.
+
+1. It follows `mycelvion.k17.requests` and keeps every request that names it in its own database, in the same step in which it accepts the event.
+2. **Access:** it answers `done` with the address of the export, or `nothing_held`. An export is an operation of the holder's own contract under `GET /v1/data-requests/{request}/…`, only for K17 and with purpose `system.data-requests`: it knows the request from the event, gives at most 1,000 records at a time, the oldest first, and names the following page as `next`, which the caller sends as `after`. The holder registry names the operation; K17 calls no address that a confirmation names. A holder whose entry names no operation yet cannot confirm that it has data: K17 refuses that, because the person would never get it. K17 has the contract of every operation that the registry names; without it, it does not start.
+3. **Erasure:** it asks K17 for legal holds. If one keeps its data, nothing is erased and the result is `refused_legal_hold`; it asks again after `k17.request.resumed`. Otherwise it erases and confirms `done` with its evidence, or `nothing_held`. K17 can ask a second time (3.3): then it erases what has come since and confirms again. Objects of others that mention the person are named in a `partial` confirmation for the controller (3.3).
+4. **Rectification and objection:** what a holder cannot decide itself, it confirms as `partial` with a note in fixed words, e.g. that names come from the customer's IDM.
+5. Before it deletes data of a person at the end of retention, it asks for legal holds in the same way.
+
+Events can come twice and a confirmation can be repeated: acting twice changes nothing, and K17 records the same confirmation once. If K17 cannot be reached, the request waits in the holder and is tried again, nothing is deleted, and the health report of the holder says so.
+
+The event transport keeps an event for seven days (ADR-0036). A holder that does not run for longer would never learn of a request, so K17 publishes its last event again every six days for the holders that have not confirmed yet: `k17.request.opened`, or `k17.request.resumed` for those that it has asked a second time. Each asking has a number (`round`), which the holder names in its confirmation. In a round that it has confirmed already it only sends its confirmation again; in a new one, after `k17.request.resumed`, it acts again. A result of an earlier round does not count, so a confirmation that was late never stands for an erasure that has still to come.
+
+A holder keeps a request until 30 days after `k17.request.completed`, because K17 fetches the export then, at the longest until a year after the due date. After `k17.request.rejected` it drops it at once.
+
+### 3.3 States, deadline and decisions of the controller
+
+| State | Meaning |
+|---|---|
+| `open` | Recorded; the event is not out yet |
+| `waiting_for_holders` | At least one holder has not confirmed |
+| `waiting_for_decision` | All have confirmed, at least one left a part to the controller (`partial`) |
+| `kept_by_legal_hold` | All that is left is kept by a legal hold |
+| `closing` | Everything is confirmed; K17 has keys destroyed and makes the proof package (3.4) |
+| `complete` | Nothing is left to do; the proof package exists |
+| `rejected` | The controller has refused the request |
+
+The state follows from the parts of the holders and is not set by anybody. There is no way to complete a request without a holder: what a holder does not confirm stays visible as `waiting`, also after the due date.
+
+**Order of an erasure.** Somebody who can still sign in goes on leaving something under their pseudonym in every component, also in those that have erased already. So K17 asks K02 first and alone (`first` in the registry): it erases the person in the directory and ends their sessions, delegations and tokens, and from then on nobody acts under the pseudonym. One hour after K02 has confirmed, K17 asks all others; by then every call, task grant and reservation of the person is over. If a legal hold keeps the directory entry, K17 asks the others at once, because what no hold keeps is erased within the deadline. When K02 has erased the person at last, what the others have confirmed does not count any more, and K17 asks them a second time with `k17.request.resumed`. No request is complete with a confirmation from before the erasure in K02.
+
+**Deadline.** The request is due one month after its opening, on the last day of the month if the day does not exist. After 14 days K17 publishes `k17.request.delayed` once if holders are missing or K18 has not destroyed every key, writes it to K13 and marks the request. Its health report names the number of delayed requests and the missing components, and the measurement `k17.data-requests.delayed` counts them by kind and component.
+
+**Decisions** need `privacy.manage` and a justification, which the person concerned can read:
+
+- `settle` closes the `partial` part of a holder. For an erasure the data protection officer names those of the listed objects that are to be erased; K17 has K09 erase them on behalf of that person (`POST /v1/erasures`) and settles the part when K09 has accepted. All others stay. No other holder erases single objects, and nothing is erased that K09 has not listed.
+- `reject` ends a request that still waits for a holder, a decision or the end of a legal hold (GDPR Art. 12(4)). What holders have done until then stays done; those that have not acted drop the request (`k17.request.rejected`). When everything is confirmed, there is nothing left to refuse.
+
+Who has decided is in the evidence chain; the request shows the decision and its justification.
+
+### 3.4 Keys and proof package
+
+**Keys.** For an erasure the registry names rings: `k02.order` and `k12.user` per person, `k13.person` per person, year and retention class. For the evidence chain K17 names every year since 2026 and every class, because an installation can change how long a class lasts. K17 has K18 destroy the rings after the last holder has confirmed, because an entry about the person that comes later would create a ring again.
+
+- **Order.** Reason `data_subject_erasure`, the time at which K17 has looked for legal holds, and the ID of the request as the process. K18 destroys nothing more for the same process and ring and returns the same certificate (K18 LLD 4.8). So K17 asks again every minute until the certificate says `executed`; that there is no such ring is an answer too (`nothing_held`).
+- **Second order.** If K02 erases the person only after others have confirmed (3.3), something can have created a ring again since its destruction. K17 then orders the destruction once more, with a process ID of its own, and keeps the first certificate too.
+- **Legal holds.** K17 orders nothing for the rings of a component whose data a hold keeps; they are ordered when it ends. K18 asks K17 itself before it destroys. If it sees a hold that K17 has not seen, K17 asks again after an hour. Until then the request is `kept_by_legal_hold`.
+- **End.** A certificate names the time from which no backup has the key any more (`backup_free_from`); K17 shows both times, and an erasure can be complete when the keys are destroyed in the store. Then K17 writes `k17.erasure` with the certificates to K13, once.
+
+**Proof package.** When nothing else is left to do, K17 makes the package, and with it the request is `complete`. It is a ZIP archive that K17 makes once and keeps with the request:
+
+| File | Content |
+|---|---|
+| `request.json` | The request: what every holder has confirmed, with the references and certificates that it has named; how far each key is; what the controller has decided, without the words; the components that are not asked, with the reason (2); all entries of K17 about it |
+| `certificates.json` | Destruction certificates of K18, as K18 has sent them; only if there are any |
+| `package.jsonl` | K17's entries about the request with their inclusion proofs, and the checkpoint of K13 to which these lead. It has the form of the audit packages of K13 (K13 LLD 5.2), so the verifier of K13 checks it |
+| `manifest.json` | Request, installation, time and the SHA-256 of every file above |
+| `signature.json` | `SignatureSet` with `k17.proof` (Ed25519 and ML-DSA-65) over a statement with the request, the installation and the hash of the manifest |
+
+- **Checkpoint.** The proofs need a checkpoint over the last entry. K13 signs one every minute (K13 LLD 4.1); until then the request stays `closing`. If there is none after an hour, the health report says so.
+- **Check before use.** K17 checks both signatures of the checkpoint, every proof, and that the content of each entry leads to its leaf. If something does not hold, the request does not end.
+- **What the package does not prove is named in it.** K13 gives nobody the personal part of an entry, and the leaf covers it too: the opening of a request for somebody else is `withheld` in part. After a restore the tree of K13 begins anew (K13 LLD 6.1): entries of an earlier epoch stand under `without_proof`.
+- **End.** The entry about the end has the hash of the manifest (`proof_hash`). So it is no part of the package, and nobody can replace a package later.
+
+The package has nobody's words, no content and no objects of others. It names people only by their pseudonym: the person concerned, and in an entry whoever has acted. Whoever verifies it needs only the public keys of K17, K18 and K13.
+
+### 3.5 Evidence, events and errors
+
+- **Evidence before effect:** the entry of a change is written before the change is kept. If K13 does not answer, nothing is opened, confirmed, decided or held.
+- **Who is named:** the principal of an entry is the person who acts. Somebody for whom the data protection officer opens a request has a personal part in that entry. All later entries name only the request.
+- **Events** go out after the entry they carry, at least once, from the unit's own outbox.
+- **Free texts** (notes, case references, justifications) are sealed with the purpose `k17.data` in the unit's database.
+- **Halts:** K17 asks for no halt itself, because requests and holds carry out a legal duty and call no agent and no tool. During a halt of the whole installation K03 decides nothing and K18 opens no key for K17: officers cannot act then, nobody can write a text, and no key is destroyed. Holders still learn which holds there are and can confirm. What waits goes on after the halt; deadlines go on during it.
 
 ---
 
 ## 4. Review role and fact sheet
 
-- **Review role** (`k17.reviewer`): K03 role with `audit.read` on configuration objects only: policy sets, purposes, data classes, model catalogue and routing rules, budgets and limits, retention settings, dashboards (aggregated, minimum 5 people), fact sheet, change history of these objects. Baseline policy forbids access to conversations, personal stores, usage per person and personal parts of evidence.
+### 4.1 Review role
+
+The members of the IDM group `reviewers`, e.g. a works council, see how their area is set up, and never what somebody does with it. K03 gives them four rights in their area (`default.review.reviewers-read`); the baseline has no exception for them.
+
+| The review role sees | Where | Right in K03 |
+|---|---|---|
+| Policy sets with all their versions, and how a proposed one would have decided | K03 | `policy.read` |
+| Rule documents for actions, with their versions | K11 | `rule.read` |
+| Agents, models, connectors and their admissions, with their versions | K04 | `registry.read` |
+| Purposes, data classes, providers and models with their location, retention, holders of personal data | K17: fact sheet and records of processing | `privacy.read` |
+| Routing rules, budgets and limits, dashboards (aggregated, at least 5 people) | K10, K16, K15 | none yet (8, L17-12) |
+
+The role does not have `audit.read`: K03 knows the area of an entry in the evidence chain, not its type, so the right would open every entry of the area with the pseudonyms in it. The history of a change comes from the versions of the object itself.
+
 - **People-related agents** (ADR-0026): admission waits for the review role's approval (works council, employees' trustee or equivalent) and a completed DPIA from the K17 template; the fact sheet lists the agent, its availability-only purpose and the boundary.
 - **Change notification:** configuration changes flagged `co_determination` (K03 LLD 5.2) notify the review role and can require its approval before activation (installation setting).
-- **AI fact sheet:** generated on every configuration change: purpose of the system, models and providers (with location), data classes per provider, human oversight (delegations, autonomy levels, approvals), limits of the assistant (abstention, status), retention, contacts. Serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts wording.
-- **Records of processing:** one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients (providers from K10), retention.
+
+### 4.2 Fact sheet and records of processing
+
+- **AI fact sheet** (`getFactSheet`): for everybody who uses the installation. It has what is true for every installation (what the system is for, how people keep control over agents, what the assistant cannot do), the purposes, the data classes, the providers of models with their location, the data classes each may receive at most, where data about people is kept and what an erasure does to it, and whom to ask (setting `CONTACT`; without it the sheet says that nobody is named). It serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts the wording.
+  - **Sources:** the catalogues of K03, the providers and models of K10 that are not withdrawn, the registry of holders (2). K17 reads them on its own account and copies what they say. Where a source says nothing, e.g. whether a provider trains with the data, the sheet says that it is not stated.
+  - **Current:** every ten minutes K17 compares the sheet with its sources. If it reads differently, the change goes to the evidence chain (`k17.configuration`, with the hash of the new sheet) and then to `k17.fact-sheet.changed`. If a source does not answer, the sheet stays as it is, its date of the last comparison stays too, and health says why. The first sheet is made when somebody asks for it, if no round has made it yet; without the sources there is none, and the answer is an error.
+  - **Forms:** JSON for K01, which can show the statements in the language of the reader by their ID, and markdown in English.
+- **Records of processing** (`getRecords`): one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients and retention, from the same comparison as the sheet. Recipients are the providers with a model that may receive at least one of these data classes, with their location; one with the location `local` is part of the installation. For the data protection officer and the review role (`privacy.read`).
 
 ---
 
 ## 5. Pilot mode
 
-Installation setting with start and end date and pilot groups. Effects: K03 policy limits access to pilot groups; K01 banner and fact sheet link; K15 measures pilot targets daily. Leaving pilot mode is a configuration change with evidence.
+A setting of an area with start, end and the groups that take part (`setPilot`, right `pilot.manage`, by default for the group `feature-admins`). It belongs to an area because the policy set that limits access does too (K03 LLD 5.1), and because nobody decides for another area (I-15).
+
+- **What it does:** it tells people. K01 shows a banner and the way to the fact sheet (K01 LLD 4), and K15 measures the pilot targets daily.
+- **What it does not do:** keep anybody out. For that the policy set of the area has a rule that forbids what people outside the pilot groups may not do. K17 does not write this rule and does not check that it is there; the README has an example.
+- **States:** `planned` until the start, `running` until the end, then `over`: the pilot does not end by itself, because leaving it is a decision. Health says that a pilot is over until somebody ends it or moves the end.
+- **Changes** are configuration changes with evidence (`k17.configuration`, `enabled`, `changed` or `disabled`, with the hash of the setting), written before the change counts. The same setting again changes nothing.
 
 ---
 
@@ -94,7 +205,7 @@ Mycelvion is built by INIDIN OÜ under Estonian and EU law. Relevant: GDPR, the 
 
 ## 7. Tests
 
-Complete erasure across all holders with proof package verification by the K13 verifier; legal hold blocks destruction and retention, needs two people for set and release, erasure during a hold answers in time; access export completeness; review role cannot reach individual data; fact sheet changes with configuration; deadline alerts.
+Complete erasure across all holders with proof package verification by the K13 verifier; no request completes without the confirmation of every holder; legal hold blocks destruction and retention, needs two people for set and release, erasure during a hold answers in time; access export completeness; no pseudonym, name or free text in logs, measurements and evidence; review role cannot reach individual data; fact sheet changes with configuration; deadline alerts.
 
 ---
 
@@ -104,3 +215,27 @@ Complete erasure across all holders with proof package verification by the K13 v
 |---|---|---|
 | L17-1 | Identifying documents "about" a person in K09 | Own items automatically; others listed for decision |
 | L17-2 | Approval workflow for personal parts in audit packages | Two people (DPO and one other role), evidenced |
+| L17-3 | An erasure begins when the person opens it, and cannot be taken back. Nobody looks first whether the controller must keep something (GDPR Art. 17(3)) except through a legal hold | Setting that holds back erasures until the data protection officer releases them |
+| L17-4 | The deadline can be extended by two months (GDPR Art. 12(3)) | Decision `extend` of the data protection officer, of which K17 tells the holders |
+| L17-5 | The data protection officer has to know the pseudonym of a person; no contract finds it by name | Search in the directory of K02 with `privacy.manage` |
+| L17-6 | As soon as K02 has erased the person, they have a new pseudonym and does not find the old request in K01 | The data protection officer hands over the proof package |
+| L17-7 | A person in several areas is erased in all of them, although only one controller was asked | Data protection officers of all areas of the person agree first |
+| L17-8 | How long K17 keeps its own requests, proof packages and legal holds that are over | Three years, like the class `standard` of the evidence chain; the operator can change it |
+| L17-9 | K02 takes all groups, and with them the areas, from people who leave. So every area can hold their data and open requests for them | K02 keeps the areas that a person had last until it erases them |
+| L17-10 | K03 (versions of the policies), K04 (owners of agents, versions, admissions) and K18 (feature switches) keep who has proposed, approved or changed something, and are not in the registry yet | Under `not_asked`: these pseudonyms belong to an office and prove who has decided; after the erasure in K02 they have no name any more |
+| L17-11 | Wording, language and contact of the fact sheet belong to the customer. The statements are in English, and another wording needs another version of K17 | K01 translates the statements by their ID; a text of the customer beside the sheet when one asks for it |
+| L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
+| L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
+| L17-14 | A legal hold names people of the area only. Nobody can hold the data of an external party (`x-…`, ADR-0027), e.g. in a dispute with a customer whose conversation is in the evidence chain; it ends with its retention | Decide with the front of K01 (stage 3): a hold also takes the reference of an external party |
+
+---
+
+## 9. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| 4.2, contract: the fact sheet as PDF | `format=pdf` answers `k17.unavailable.not_built`; markdown and JSON are there | Making a PDF needs a library that no ADR allows yet. K01 can print the sheet |
+| 4.1: people-related agents wait for the review role and a data protection impact assessment, and stand in the fact sheet | Not built. The sheet has no agents | The contracts have no place for the approval (L17-13), and the template of the assessment is a legal text that nobody has written yet |
+| 4.1: changes flagged `co_determination` notify the review role and can wait for its approval | Not built | L17-13 |

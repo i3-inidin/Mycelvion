@@ -1,0 +1,118 @@
+# k17-privacy
+
+## Purpose
+
+Handles requests of data subjects, keeps legal holds, and gives works councils and data protection their views. Design: [HLD](../../docs/components/K17-codetermination-privacy/hld.md), [LLD](../../docs/components/K17-codetermination-privacy/lld.md).
+
+| Part of the design | State |
+|---|---|
+| Legal holds with two people, register, answers to holders, reviews (LLD 3.1) | built |
+| Requests of people: opening, the order of the holders, confirmations, deadline (LLD 3, 3.3) | built |
+| Decisions of the controller (LLD 3.3) | built |
+| Handing over the data of an access request (LLD 3) | built |
+| Destruction of keys, proof package (LLD 3.4) | built |
+| Fact sheet and records of processing (LLD 4.2); as PDF not yet | built |
+| Pilot mode of an area (LLD 5) | built |
+
+## Contracts
+
+| Contract | Version | Role |
+|---|---|---|
+| `k17.privacy.v1` | 0.8 | provided |
+| `k17.events.v1` | 0.3 | published |
+| `k17.holders.v1` | 0.3 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k02.identity.v1` | – | called: whether a person can be named in an area |
+| `k09.retrieval.v1` | 0.13 | called: erases the objects that the controller has chosen |
+| `k01.internal.v1`, `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
+| `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
+| `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
+| `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); the catalogues of K03 also for the fact sheet |
+
+## Run locally
+
+The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13 and K18, a PostgreSQL database and the event transport.
+
+## Test
+
+`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel, for the directory of K02, for K09, for the exports of the holders, for the catalogue of K10 and for the checkpoints of K13, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. A proof package is checked as somebody would who has nothing but the package and the public keys. One test checks every operation of the contracts.
+
+## Configuration
+
+The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the database ([go-store](../../libs/go-store/README.md)), with the prefix `MYCELVION_K17_`, and:
+
+| Setting | Meaning |
+|---|---|
+| `FACTS_ADDRESS` | Where K02 answers questions about people, if its directory is a unit of its own; otherwise `K02_ADDRESS` |
+| `K09_ADDRESS` | Where K09 erases objects that the controller has chosen |
+| `K13_CHECKPOINT_ADDRESS` | Where K13 gives its signed checkpoints |
+| `K01_ADDRESS`, `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS`, `K21_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
+| `K10_ADDRESS` | Where K10 has its providers and models, for the fact sheet |
+| `KEEP_DAYS` | How many days requests and legal holds stay after their end, between 30 and 3653; without it 1096, i.e. three years (LLD 2) |
+| `CONTACT` | Whom people can ask about the platform, for the fact sheet, at most 500 characters. Without it the sheet says that nobody has been named |
+
+## Fact sheet
+
+Everybody who is signed in can read what the installation is set up to do (`getFactSheet`), as markdown in English or as JSON for K01. K17 makes it from the catalogues of K03, the providers and models of K10 and the registry of holders, and compares it with them every ten minutes. Wording that only the customer knows, e.g. for the information of employees, belongs beside it; the sheet is an input for that and no legal text.
+
+`getRecords` gives the data protection officer and the review role one record per purpose for the records of processing (GDPR Art. 30). What target systems of actions receive is not in them.
+
+## Pilot mode
+
+Somebody with the right `pilot.manage` sets a start, an end and the groups that take part, for their area. K01 shows a banner while the pilot runs. The setting itself keeps nobody out. For that the policy set of the area needs a rule of its own (K03 LLD 5.1), for example in a set named `sales`:
+
+```
+@id("sales.pilot-only")
+@reason("pilot mode: only the pilot group works with models")
+forbid (principal is Mycelvion::Person, action == Mycelvion::Action::"model.use", resource)
+unless { principal in Mycelvion::Group::"<object ID of the group in the IDM>" };
+```
+
+Without models neither the assistant nor an agent works for anybody else in the area. When the pilot has been ended, two people take the rule out again.
+
+## Proof package
+
+The person concerned and the data protection officer get a ZIP archive about a complete request (LLD 3.4). To verify it:
+
+1. Verify `signature.json` with the public keys that K18 publishes for `k17.proof`. It signs the hash of `manifest.json`.
+2. Compare the hashes in `manifest.json` with the files.
+3. Check `package.jsonl` with the verifier of K13 and the public keys for `k13.checkpoint`: the entries of K17 stand unchanged in the evidence chain of the installation.
+4. Verify the certificates of K18 in `certificates.json`; each has its own signature.
+
+The hash of the manifest is also in the entry `k17.request` with the change `completed`.
+
+## Operations
+
+Health as in every unit. Notices that need somebody although the unit works:
+
+| Notice | Meaning |
+|---|---|
+| `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
+| `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
+| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
+| `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
+| `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
+| `comparisons of the fact sheet: they wait: <reason>` | K03, K10 or K13 has not answered. The sheet stays as it is and says when it was last compared; the next comparison follows after a minute |
+| `pilots: over, and nobody has ended them: <n>` | The end of so many pilots has passed. Somebody ends the pilot or sets another end; until then K01 is told that it is over |
+| `deletions at the end of retention: they wait: <reason>` | Requests and legal holds stay longer than they should. The next look follows after a minute |
+| `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
+
+Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
+
+A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date. An erasure is `closing` as long as K18 has not destroyed every key of the person; `keys` in the request says how far it is. Every request is `closing` until its proof package is there, usually for a minute.
+
+One log line per request, without content.
+
+## Security notes
+
+- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`, `privacy.manage`, `privacy.read`, `pilot.manage`), always for the area of the token. A hold of another area is answered like one that does not exist, and so is every request that the caller may not see.
+- Everybody can open and see their own requests without a right. So the unit itself refuses agents and every other purpose than `audit` there.
+- A holder confirms only its own part: the certificate names it. It confirms a round, so a late confirmation from before the erasure in K02 counts for nothing.
+- Nobody can complete a request without a holder. K17 signs a proof package only after it has checked the checkpoint and the proof of every entry itself.
+- The data of an access request is only for the person concerned and for the data protection officer who has opened the request for them. K17 gets each page from its holder in that moment, writes the entry `k17.access-request` before anybody gets it, and keeps and logs nothing of it.
+- A decision about a request needs `privacy.manage` in its area. K09 erases objects in the name of the person who decides, and only those that it has listed itself.
+- Nobody confirms their own proposal, neither of a hold nor of its release. An attempt is in the evidence chain.
+- A change takes effect only after K13 has taken its entry. The entry has the holders, the number of people and the hash of the justification, never the case or a person.
+- Case references, justifications and the notes of people are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.
+- A holder learns the ID of a hold, its holders and since when, and only with the purpose `system.data-requests`.
+- An answer to a repeated request is read from the database again and shows the state of now; only the ID of the hold or the request is remembered.
+- No log line and no measurement names a person.

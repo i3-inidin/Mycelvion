@@ -1,0 +1,5 @@
+contracts/k13-evidence.openapi.yaml -> src/api/generated/k13.evidence.v1.json
+contracts/k13-event-types.yaml -> src/api/generated/k13.event-types.v1.json
+contracts/k13-errors.yaml -> src/api/generated/k13.errors.v1.json
+contracts/k13-events.asyncapi.yaml -> src/api/generated/k13.events.v1.json
+contracts/k13-checkpoints.openapi.yaml -> src/adapters/signed/generated/k13.checkpoints.v1.json

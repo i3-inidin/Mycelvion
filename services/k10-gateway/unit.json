@@ -1,0 +1,32 @@
+{
+  "unit": "k10-gateway",
+  "workload": "k10",
+  "provides": [
+    "k10.model.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k03.decision.v1",
+    "k04.registry.v1",
+    "k10.provider.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1",
+    "k16.budget.v1"
+  ],
+  "programs": [
+    "k10-masking"
+  ],
+  "publishes": "k10.events.v1",
+  "configuration": "k10.configuration.v1",
+  "watches": [
+    {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.admissions"
+    },
+    {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.entries"
+    }
+  ],
+  "database": true
+}

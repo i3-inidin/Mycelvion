@@ -1,0 +1,31 @@
+{
+  "unit": "k15-metrics",
+  "workload": "k15-metrics",
+  "provides": [],
+  "calls": [],
+  "programs": ["k15-alerts"],
+  "program": {
+    "image": "prom/prometheus:v3.13.7-distroless@sha256:48b64edc324c1b4120066d9ebb27d9378568418efc2da198dfd121654756078c",
+    "user": "65534:65534",
+    "port": 9090,
+    "health": "/-/ready",
+    "arguments": [
+      "--config.file=/etc/prometheus/prometheus.yml",
+      "--storage.tsdb.path=/prometheus",
+      "--web.enable-otlp-receiver",
+      "--web.external-url=https://k15-metrics:8443",
+      "--log.format=json"
+    ],
+    "data": "/prometheus",
+    "temporary": ["/tmp"],
+    "files": "/etc/prometheus",
+    "checks": [
+      ["/bin/promtool", "check", "config", "--lint=all", "--lint-fatal", "/etc/prometheus/prometheus.yml"],
+      [
+        "/bin/promtool", "test", "rules", "/etc/prometheus/alerts/tests/units.yaml",
+        "/etc/prometheus/alerts/tests/requests.yaml", "/etc/prometheus/alerts/tests/components.yaml"
+      ]
+    ],
+    "memory": 512
+  }
+}

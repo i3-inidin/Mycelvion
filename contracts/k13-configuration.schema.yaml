@@ -1,0 +1,92 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k13.configuration:0.2"
+title: "K13 configuration of an installation (contract k13.configuration.v1)"
+description: >
+  What the operator decides for K13: who says from outside when the evidence chain existed (K13 LLD
+  4.2), and what is known outside about how long it was (6.1). One JSON document per installation,
+  kept in version control and read when k13-checkpoint starts. {} is a configuration: an installation
+  without time stamps, which says so in its evidence chain. The document never contains a secret.
+  Version 0.2.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k13.configuration.v1
+x-mycelvion-consumers: [k13]
+type: object
+properties:
+  time_stamps:
+    description: >
+      Where time stamps come from (RFC 3161). Without it nobody is asked: checkpoints are signed all the
+      same, the readiness report of the unit names what is missing, and the evidence chain gets a
+      system.timestamp.gap.
+    $ref: "#/$defs/TimeStamps"
+  known_checkpoints:
+    description: >
+      Checkpoints that were kept outside of the installation, for the start after a restore: the last
+      one, and the last one with a time stamp if that is another one. K13 takes no entry and signs
+      nothing unless its evidence chain contains them, because otherwise entries are lost (K13 LLD 6.1).
+      After a restore of log and checkpoints from the same backup nothing else shows that. They may stay
+      here: one that K13 knows already changes nothing.
+    type: array
+    minItems: 1
+    maxItems: 2
+    items: { $ref: "#/$defs/KnownCheckpoint" }
+additionalProperties: false
+$defs:
+  KnownCheckpoint:
+    description: >
+      What latestCheckpoint of k13.checkpoints.v1 has answered, as it was. Its note counts only with both
+      signatures by keys that K18 publishes, its time stamp only with the certificates of this document.
+    $ref: "k13-checkpoints.openapi.yaml#/components/schemas/Checkpoint"
+    dependentRequired:
+      timestamp_token: [timestamp_provider]
+      timestamp_provider: [timestamp_token]
+  TimeStamps:
+    type: object
+    required: [authorities, certificates]
+    properties:
+      authorities:
+        description: >
+          The time-stamping services in the order in which they are asked. The second one is asked only
+          when the first one gave no time stamp.
+        type: array
+        minItems: 1
+        maxItems: 2
+        items: { $ref: "#/$defs/Authority" }
+      certificates:
+        description: >
+          The certificates, in PEM, of the time-stamping services or of those who certify them. A time
+          stamp counts only with one of these. The administrator takes them from the trusted list of the
+          EU, and takes one out when its service leaves that list.
+        $ref: "#/$defs/Certificates"
+      interval_minutes:
+        description: Time between two time stamps; default 15.
+        type: integer
+        minimum: 5
+        maximum: 60
+    additionalProperties: false
+  Authority:
+    type: object
+    required: [address]
+    properties:
+      address:
+        description: >
+          Where the service takes questions (RFC 3161 over HTTP). Its host name is the name of the provider
+          in the evidence chain. A question is a hash and a random number, and the answer proves itself by
+          its signature, so HTTP without TLS is enough; services that offer TLS mostly have a classical
+          one. With https only a service with post-quantum TLS answers.
+        type: string
+        format: uri
+        pattern: "^https?://[A-Za-z0-9][A-Za-z0-9.-]{0,63}(:[0-9]{1,5})?(/[^#]*)?$"
+        maxLength: 1024
+      trust_anchor:
+        description: >
+          Only with https, and needed there: the certificates, in PEM, of the only authorities whose word
+          K13 takes for the TLS certificate of the service. They say nothing about its time stamps.
+        $ref: "#/$defs/Certificates"
+    if: { properties: { address: { pattern: "^https:" } } }
+    then: { required: [trust_anchor] }
+    else: { properties: { trust_anchor: false } }
+    additionalProperties: false
+  Certificates:
+    description: One certificate in PEM, or several one after the other
+    type: string
+    pattern: "^-----BEGIN CERTIFICATE-----"
+    maxLength: 65536

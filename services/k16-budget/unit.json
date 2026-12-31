@@ -1,0 +1,21 @@
+{
+  "unit": "k16-budget",
+  "workload": "k16",
+  "provides": [
+    "k16.budget.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k03.decision.v1",
+    "k13.evidence.v1",
+    "k17.privacy.v1"
+  ],
+  "publishes": "k16.events.v1",
+  "follows": [
+    {
+      "contract": "k17.events.v1",
+      "subject": "mycelvion.k17.requests"
+    }
+  ],
+  "database": true
+}

@@ -1,0 +1,63 @@
+# Alerts about what single components do (K15 LLD 3).
+groups:
+  - name: components
+    rules:
+      # K13 sends a heartbeat every five seconds. The nodes of K14 watch for it and halt without it.
+      - alert: EvidenceHeartbeatMissing
+        expr: >
+          sum(increase({__name__=~"mycelvion_k.._events_handled_total",
+            subject="mycelvion.k13.state", outcome="done"}[3m])) == 0
+        labels: { level: page }
+        annotations:
+          summary: "Nobody has heard the evidence chain (K13) for three minutes"
+
+      # Every node of K14 that vouches reports the same halts.
+      - alert: HaltActive
+        expr: max by (kind) (mycelvion_k14_halts_in_force) > 0
+        labels: { level: page }
+        annotations:
+          summary: "Halts in force with the scope {{ $labels.kind }}: {{ $value }}"
+
+      # Two people have to agree within ten minutes, and nobody else tells the second one (K14 LLD 3.3, 3.4).
+      - alert: SecondPersonNeeded
+        expr: max by (kind) (mycelvion_k14_confirmations_waiting) > 0
+        labels: { level: page }
+        annotations:
+          summary: "The {{ $labels.kind }} of the installation waits for a second person, at most ten minutes"
+
+      - alert: AreaBudgetNearlyUsed
+        expr: max by (area, kind) (mycelvion_k16_budgets_used_ratio) >= 0.9
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            The area {{ $labels.area }} has used {{ $value | humanizePercentage }} of its budget {{ $labels.kind }}
+
+      # The 95th percentile is above 2.5 s when more than one search in 20 takes longer.
+      - alert: SearchSlow
+        expr: >
+          1 - sum by (service_name)
+            (rate(mycelvion_k09_requests_duration_seconds_bucket{operation="retrieve", le="2.5"}[15m]))
+          / sum by (service_name)
+            (rate(mycelvion_k09_requests_duration_seconds_count{operation="retrieve"}[15m])) > 0.05
+          and sum by (service_name)
+            (increase(mycelvion_k09_requests_duration_seconds_count{operation="retrieve"}[15m])) >= 20
+        labels: { level: warning }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of all searches take longer than 2.5 seconds"
+
+      # K05 counts the answers that miss their target. Every question class has one for the first checked claim
+      # and one for the whole answer, and 95 of 100 have to reach it (ADR-0040).
+      - alert: AnswersLate
+        expr: >
+          sum by (kind, question_class) (increase(mycelvion_k05_answers_late_total{kind="complete"}[15m]))
+          / on (question_class) group_left ()
+          (sum by (question_class) (increase(mycelvion_k05_answers_duration_seconds_count[15m])) >= 20) > 0.05
+          or
+          sum by (kind, question_class) (increase(mycelvion_k05_answers_late_total{kind="first_claim"}[15m]))
+          / on (question_class) group_left ()
+          (sum by (question_class) (increase(mycelvion_k05_answers_first_claim_seconds_count[15m])) >= 20) > 0.05
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $value | humanizePercentage }} of all {{ $labels.question_class }} questions wait too long for the
+            {{ if eq $labels.kind "complete" }}answer{{ else }}first claim{{ end }}

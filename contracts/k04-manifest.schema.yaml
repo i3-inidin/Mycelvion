@@ -1,0 +1,267 @@
+# K04 manifest (contract k04.manifest.v1), K04 LLD 2.1.
+# What a version in the registry says about itself, per kind. K04 checks it when a version is
+# registered and refuses members it does not know. Version 0.3.0. Licence: AGPL-3.0-only
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://mycelvion.dev/contracts/k04-manifest.schema.yaml
+title: K04 manifest
+description: >
+  Kind, origin and manifest of a version, as k04.registry.v1 returns them. A manifest names everything
+  the entry may use; an admission can only narrow it (K04 LLD 3).
+x-mycelvion-contract: k04.manifest.v1
+x-mycelvion-consumers: [k04, k06, k07, k08, k11, k12, k20]
+type: object
+required: [kind, origin, manifest]
+additionalProperties: false
+properties:
+  kind: { $ref: "k04-registry.schemas.yaml#/$defs/Kind" }
+  origin: { type: string, enum: [human, generated, marketplace, external] }
+  manifest: { type: object }
+allOf:
+  - description: Only agents run outside the platform
+    if: { properties: { origin: { const: external } } }
+    then: { properties: { kind: { const: agent }, manifest: { $ref: "#/$defs/Client" } } }
+  - if: { properties: { kind: { const: agent }, origin: { not: { const: external } } } }
+    then: { properties: { manifest: { $ref: "#/$defs/Agent" } } }
+  - if: { properties: { kind: { const: tool } } }
+    then: { properties: { manifest: { $ref: "#/$defs/Tool" } } }
+  - if: { properties: { kind: { const: skill } } }
+    then: { properties: { manifest: { $ref: "#/$defs/Skill" } } }
+  - if: { properties: { kind: { const: knowledge_space } } }
+    then: { properties: { manifest: { $ref: "#/$defs/KnowledgeSpace" } } }
+  - if: { properties: { kind: { const: model } } }
+    then: { properties: { manifest: { $ref: "#/$defs/Model" } } }
+  - if: { properties: { kind: { const: app } } }
+    then: { properties: { manifest: { $ref: "#/$defs/App" } } }
+  - description: Name and version of the definition are the subject of the entry and its version
+    if: { properties: { kind: { const: workflow } } }
+    then: { properties: { manifest: { $ref: "k07-definition.schema.yaml" } } }
+$defs:
+  Description:
+    description: What it does, in words that the people who meet it understand
+    type: string
+    minLength: 1
+    maxLength: 500
+  Names: { $ref: "k04-registry.schemas.yaml#/$defs/Names" }
+  SomeNames:
+    minItems: 1
+    allOf: [{ $ref: "#/$defs/Names" }]
+  ActionTypes:
+    description: Action types from k11.action-types.v1 or from an admitted package of the installation
+    type: array
+    maxItems: 200
+    uniqueItems: true
+    items: { type: string, pattern: "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$" }
+  Autonomy: { type: string, enum: [assist, supervised, unattended] }
+  AboutPeople:
+    description: >
+      What it computes or shows about people other than the one it works for (ADR-0026). K04 takes only
+      the first four; the others are named here so that they are refused for what they are
+      (k04.invalid.purpose), and no setting allows them.
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items:
+      type: string
+      enum:
+        - availability
+        - absence
+        - working_time
+        - stated_wishes
+        - ranking
+        - scoring
+        - assessment
+        - allocation_by_person
+        - history_statistics
+        - emotion
+  Agent:
+    description: Definition of an agent of the platform (K08 LLD 2)
+    type: object
+    required: [description, instructions, models, data_classes, autonomy, rule_of_two]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      instructions: { type: string, minLength: 1, maxLength: 100000 }
+      models:
+        description: Models it is tested with; K10 chooses among them for every call
+        allOf: [{ $ref: "#/$defs/SomeNames" }]
+      data_classes:
+        description: Data classes from k03.catalogues.v1 that it may touch
+        allOf: [{ $ref: "#/$defs/SomeNames" }]
+      tools: { $ref: "#/$defs/Names" }
+      action_types: { $ref: "#/$defs/ActionTypes" }
+      knowledge_spaces: { $ref: "#/$defs/Names" }
+      skills:
+        description: Skills it loads by name
+        type: array
+        maxItems: 100
+        uniqueItems: true
+        items: { $ref: "k04-registry.schemas.yaml#/$defs/SkillName" }
+      skill_slots:
+        description: Also loads every skill with this scope that is admitted when a session starts (K04 LLD 4)
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [personal, team, area] }
+      autonomy:
+        description: The highest autonomy it is made for
+        allOf: [{ $ref: "#/$defs/Autonomy" }]
+      rule_of_two:
+        description: The properties a session may combine; at most two (I-07)
+        type: array
+        maxItems: 2
+        uniqueItems: true
+        items: { type: string, enum: [untrusted_input, sensitive_data, external_effect] }
+      triggers:
+        description: Ways to start it besides a person's own start (K06 LLD 5)
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [schedule, event] }
+      extraction_schemas:
+        description: Forms in which it takes over facts from untrusted content; no free text (K06 LLD 4.1)
+        type: object
+        maxProperties: 20
+        propertyNames: { pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" }
+        additionalProperties: { $ref: "k07-definition.schema.yaml#/$defs/StructuredObject" }
+      max_runtime:
+        description: Of one session
+        allOf: [{ $ref: "k07-definition.schema.yaml#/$defs/Duration" }]
+      max_steps: { type: integer, minimum: 1, maximum: 1000, description: Of one session }
+      max_sessions: { type: integer, minimum: 1, maximum: 1000, description: At the same time }
+      personal:
+        description: Every person of the area may activate an instance of their own (K01 LLD 2.7)
+        type: boolean
+      organisational:
+        description: Runs under a service account (ADR-0025); the risk class is at least limited
+        type: boolean
+      people_related:
+        description: Shows or plans with information about other people (ADR-0026); the risk class is high
+        type: boolean
+      about_people: { $ref: "#/$defs/AboutPeople" }
+    allOf:
+      - description: An agent belongs to one person or to the organisation
+        not:
+          required: [personal, organisational]
+          properties: { personal: { const: true }, organisational: { const: true } }
+      - if: { required: [people_related], properties: { people_related: { const: true } } }
+        then: { required: [about_people] }
+        else: { properties: { about_people: false } }
+  Client:
+    description: >
+      AI application of a person that plans and calls tools itself (K01 LLD 2.3). It runs outside the
+      platform, so there are no instructions and no tests; it can only read.
+    type: object
+    required: [description, provider, client_id, tools, data_classes]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      provider: { type: string, minLength: 1, maxLength: 200, description: Who makes the application }
+      client_id: { type: string, minLength: 1, maxLength: 200, description: Client under which K02 knows it }
+      tools:
+        description: Tools of k01.mcp-tools.v1 that it may call
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { type: string, enum: [ask, search, cite] }
+      data_classes: { $ref: "#/$defs/SomeNames" }
+  Tool:
+    description: A target system or service that K11 and the agent runtime reach (K11 LLD 2)
+    type: object
+    required: [description, protocol, endpoint, tool_class, action_types, outcome]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      protocol: { type: string, enum: [mcp, rest, microsoft-graph, smtp] }
+      endpoint: { type: string, format: uri, maxLength: 500, pattern: "^(https|smtp)://" }
+      tool_class: { type: string, enum: [A, B, C], description: What the target can prove (K11 LLD 2.1) }
+      guardian: { type: boolean, description: A guardian of K20 stands in front of the target }
+      action_types:
+        description: Action types it offers
+        minItems: 1
+        allOf: [{ $ref: "#/$defs/ActionTypes" }]
+      outcome: { $ref: "#/$defs/Outcome" }
+      about_people: { $ref: "#/$defs/AboutPeople" }
+    allOf:
+      - description: Nothing can be reconciled with a target of class C (ADR-0034)
+        if: { properties: { tool_class: { const: C } } }
+        then: { properties: { outcome: { properties: { guarantee: { const: unverifiable } } } } }
+      - description: With class B the log of the target is the proof, so K11 has to know how to read it
+        if:
+          properties:
+            tool_class: { const: B }
+            outcome: { properties: { guarantee: { const: verifiable } } }
+        then: { properties: { outcome: { required: [correlation_field, log_max_lag_s] } } }
+  Outcome:
+    description: What K11 may conclude when the answer of the target is lost (ADR-0034, K11 LLD 2.4)
+    type: object
+    required: [guarantee]
+    additionalProperties: false
+    properties:
+      guarantee: { type: string, enum: [idempotent, verifiable, unverifiable] }
+      idempotency_header: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }
+      correlation_field: { type: string, minLength: 1, maxLength: 100 }
+      log_max_lag_s: { type: integer, minimum: 1, maximum: 86400 }
+    if: { properties: { guarantee: { const: idempotent } } }
+    then: { required: [idempotency_header] }
+  Skill:
+    description: A learned or written procedure as text; it never widens what an agent may do (K04 LLD 4)
+    type: object
+    required: [body, scope]
+    additionalProperties: false
+    properties:
+      body:
+        description: >
+          SKILL.md text: front matter with exactly the members name, which is the subject of the entry,
+          and description, in this order and each on one line, and then the instructions
+        type: string
+        minLength: 1
+        maxLength: 200000
+      scope: { type: string, enum: [personal, team, area] }
+      expires: { type: string, format: date, description: Last day }
+      tools:
+        description: Tools the text mentions; each agent needs its own admission for them
+        allOf: [{ $ref: "#/$defs/Names" }]
+      sources:
+        description: Entries of K12 or of the evidence chain from which it was learned
+        type: array
+        maxItems: 100
+        items: { type: string, minLength: 1, maxLength: 200 }
+  KnowledgeSpace:
+    type: object
+    required: [description, data_class, writers]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      data_class: { type: string, minLength: 1, maxLength: 64, description: Highest class from k03.catalogues.v1 }
+      writers: { type: string, enum: [curated, organisation, external], description: Who can write into it (ADR-0037) }
+  Model:
+    type: object
+    required: [description, provider, location, data_classes]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      provider: { type: string, minLength: 1, maxLength: 200, description: Provider in the catalogue of K10 }
+      version: { type: string, minLength: 1, maxLength: 100, description: Version the provider names }
+      location: { type: string, enum: [eu, eea, adequate, other, local] }
+      data_classes:
+        description: Data classes from k03.catalogues.v1 that it may receive (I-19)
+        allOf: [{ $ref: "#/$defs/SomeNames" }]
+      model_card: { type: string, format: uri, maxLength: 500 }
+  App:
+    description: A standard application connected with the platform (K07 LLD 5)
+    type: object
+    required: [description, system]
+    additionalProperties: false
+    properties:
+      description: { $ref: "#/$defs/Description" }
+      system: { type: string, minLength: 1, maxLength: 200, description: "Product, e.g. the ERP system" }
+      connectors: { $ref: "#/$defs/Names", description: Connectors of K09 that read from it }
+      action_types: { $ref: "#/$defs/ActionTypes" }
+      package:
+        description: Action types of the installation itself, admitted with the app (ADR-0023)
+        allOf: [{ $ref: "k11-action-package.schema.yaml" }]
+      events:
+        description: "Types of the events it sends, e.g. invoice.received"
+        type: array
+        maxItems: 100
+        uniqueItems: true
+        items: { type: string, pattern: "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$", maxLength: 128 }
+      workflows: { $ref: "#/$defs/Names", description: Workflow templates }

@@ -1,0 +1,600 @@
+# Path items of k01-api.openapi.yaml (k01.api.v1) for what belongs to a person, and for what they answer
+# for: delegations, budgets, messages, data requests, memory, unresolved actions, reports, incidents and
+# obligations.
+# Kept here because of the size target (guideline 2.2). Versioned with k01-api.openapi.yaml. The component
+# behind each operation is in the K01 LLD part 4, 1.1. Licence: AGPL-3.0-only
+me-delegations:
+  get:
+    tags: [Self-service]
+    operationId: myDelegations
+    security:
+      - session: []
+      - accessToken: []
+    description: "My delegations. Returns: own delegations."
+    responses:
+      "200":
+        description: Own delegations
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+  post:
+    tags: [Self-service]
+    operationId: delegate
+    summary: "Delegate for oneself to an agent; only people, never with an agent token"
+    description: "Delegate for oneself to an agent; only people, never with an agent token."
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+me-delegations-delegation:
+  delete:
+    tags: [Self-service]
+    operationId: revokeMyDelegation
+    description: "Revoke my delegation. Returns: revoked."
+    parameters:
+      - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    responses:
+      "204": { description: Revoked }
+me-delegations-reviews:
+  post:
+    tags: [Self-service]
+    operationId: reviewMyDelegations
+    summary: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)"
+    description: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)."
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [decisions]
+            properties:
+              decisions:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [delegation, decision]
+                  properties:
+                    delegation: { $ref: "common.yaml#/$defs/Id" }
+                    decision: { type: string, enum: [confirm, end] }
+    responses:
+      "200":
+        description: Updated delegations
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+me-budgets:
+  get:
+    tags: [Self-service]
+    operationId: myBudgets
+    security:
+      - session: []
+      - accessToken: []
+    summary: Budgets that apply to the person, with their own usage
+    description: >
+      The budgets that apply to the person in the running period, each with what the person has used of it.
+      What others have used is in none of them (K16 LLD 4).
+    responses:
+      "200":
+        description: "Budgets that apply to the caller, with own usage"
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-messages:
+  get:
+    tags: [Self-service]
+    operationId: myMessages
+    security:
+      - session: []
+      - accessToken: []
+    summary: What the platform has to tell the person, the newest first
+    description: >
+      Messages to the person (K01 LLD 5.1) that belong to the area in which they work, or to none. A
+      message counts as delivered as soon as it was in an answer. What it is about has an operation of its
+      own, and only that one says whether the person may see it.
+    parameters:
+      - name: language
+        in: query
+        description: >
+          What the person reads, e.g. de. A text that does not have this language comes in the one that its
+          sender has chosen
+        schema: { type: string, pattern: "^[a-z]{2,3}(-[A-Z]{2})?$" }
+      - name: before
+        in: query
+        description: Go on after this message, the last one of the page before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Messages; fewer than the limit means that these are the last ones
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/MessageList" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-messages-seen:
+  post:
+    tags: [Self-service]
+    operationId: seenMessages
+    summary: The person has seen some of their messages
+    description: >
+      Marks messages of the person as seen. One that is not there any more is left out. K01 tells nobody
+      who has seen what.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [messages]
+            additionalProperties: false
+            properties:
+              messages:
+                type: array
+                minItems: 1
+                maxItems: 200
+                uniqueItems: true
+                items: { $ref: "common.yaml#/$defs/Id" }
+    responses:
+      "204": { description: Noted }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-requests:
+  get:
+    tags: [Self-service]
+    operationId: myPrivacyRequests
+    security:
+      - session: []
+      - accessToken: []
+    summary: The person's requests about their own data, the newest first
+    description: >
+      Requests for access, erasure, rectification or objection about the person, with what every component
+      that has data of them has done so far (K17 LLD 3).
+    parameters:
+      - name: after
+        in: query
+        description: The next of the answer before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+    responses:
+      "200":
+        description: At most 100 requests
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestList" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Self-service]
+    operationId: privacyRequest
+    summary: Request access to or erasure of own data (K17)
+    description: >
+      Opens a request about the person's own data. The components that have data of the person learn of it
+      at once and act, so an erasure cannot be taken back. What is erased can no longer be handed over:
+      whoever wants a copy asks for access first. A second request of the same kind while one is open is a
+      conflict.
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [kind]
+            additionalProperties: false
+            properties:
+              kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
+              note: { type: string, maxLength: 2000, description: What the person wants to say about it }
+    responses:
+      "201":
+        description: Request opened
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Request" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-requests-request:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Request"
+  get:
+    tags: [Self-service]
+    operationId: getPrivacyRequest
+    security:
+      - session: []
+      - accessToken: []
+    summary: One request about own data with what every component has confirmed
+    description: >
+      One request about own data. A request about somebody else is not found, unless the person is the data
+      protection officer of its area.
+    responses:
+      "200":
+        description: The request
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Request" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-requests-request-exports-holder:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Request"
+    - name: holder
+      in: path
+      required: true
+      description: Component that has the data, as the request names it
+      schema: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }
+  get:
+    tags: [Self-service]
+    operationId: getPrivacyExport
+    security:
+      - session: []
+      - accessToken: []
+    summary: What one component has about the person of an access request
+    description: >
+      One page of what a component has about the person. Nobody keeps a copy of it: it is fetched in this
+      moment, from the completion of the request on for seven days.
+    parameters:
+      - { name: after, in: query, description: The next of the page before, schema: { type: string, maxLength: 200 } }
+    responses:
+      "200":
+        description: A page
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/ExportPage" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-requests-request-proof:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Request"
+  get:
+    tags: [Self-service]
+    operationId: getPrivacyProof
+    security:
+      - session: []
+      - accessToken: []
+    summary: The signed proof package of a complete request
+    description: >
+      The proof that the request was carried out, signed by the installation, for the person to keep (K17
+      LLD 3.4). Before the request is complete there is none.
+    responses:
+      "200":
+        description: Proof package
+        content:
+          application/zip:
+            schema: { type: string, contentMediaType: application/zip }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-memory:
+  get:
+    tags: [Self-service]
+    operationId: myMemory
+    security:
+      - session: []
+      - accessToken: []
+    summary: What the platform remembers for the person
+    description: >
+      Every entry in the person's own store, the newest first. Nobody else can open it (I-13).
+    responses:
+      "200":
+        description: All own entries
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Self-service]
+    operationId: remember
+    summary: Something that the platform is to remember for the person
+    description: >
+      What the person wants to be remembered; it counts from the next question on. A person has at most 100
+      entries.
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k12-experience.schemas.yaml#/$defs/Instruction" }
+    responses:
+      "201":
+        description: Stored
+        content:
+          application/json:
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-memory-entry:
+  parameters:
+    - { name: entry, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  patch:
+    tags: [Self-service]
+    operationId: changeMemory
+    summary: Change an own entry
+    description: "Change an own entry. An entry of somebody else is not found."
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k12-experience.schemas.yaml#/$defs/EntryChange" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+  delete:
+    tags: [Self-service]
+    operationId: forget
+    summary: Delete an own entry
+    description: "Delete an own entry. An entry of somebody else is not found."
+    responses:
+      "204": { description: Deleted }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+executions:
+  get:
+    tags: [Agents]
+    operationId: listUnresolved
+    security:
+      - session: []
+      - accessToken: []
+    summary: Actions of which nobody knows whether they took place, the oldest first
+    description: >
+      Actions whose answer was lost and whose tool proves nothing. The person in whose name they were
+      started, or who answers for the tool, has to find out (K11 LLD 2.4, ADR-0034).
+    responses:
+      "200":
+        description: Unresolved actions
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 200
+              items: { $ref: "k11-action.schemas.yaml#/$defs/Execution" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+executions-execution:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Execution"
+  get:
+    tags: [Agents]
+    operationId: getExecution
+    security:
+      - session: []
+      - accessToken: []
+    summary: An action with its state
+    description: >
+      An action for the person in whose name it was started, or who answers for the tool. One of somebody
+      else is not found.
+    responses:
+      "200":
+        description: The action
+        content:
+          application/json:
+            schema: { $ref: "k11-action.schemas.yaml#/$defs/Execution" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+executions-execution-resolution:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Execution"
+  post:
+    tags: [Agents]
+    operationId: resolveExecution
+    summary: Say what became of an unresolved action
+    description: >
+      The person has looked into the target system and says whether the action took place there (ADR-0034).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k11-action.schemas.yaml#/$defs/ExecutionResolution" }
+    responses:
+      "200":
+        description: The action, resolved
+        content:
+          application/json:
+            schema: { $ref: "k11-action.schemas.yaml#/$defs/Execution" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+reports:
+  post:
+    tags: [Incidents]
+    operationId: reportBehaviour
+    summary: Report the behaviour of an agent or a tool
+    description: >
+      Everybody who is signed in may report what an agent or a tool has done. The answer does not say
+      whether there is such an agent or tool, and nobody is shown who reported it (K21 LLD 2.4).
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k21-incidents.schemas.yaml#/$defs/ReportNew" }
+    responses:
+      "201":
+        description: Taken
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { $ref: "common.yaml#/$defs/Id", description: "Of the report, for questions about it" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+incidents:
+  get:
+    tags: [Incidents]
+    operationId: listIncidents
+    security:
+      - session: []
+      - accessToken: []
+    summary: Incidents of what the person answers for, the newest first
+    description: >
+      Incidents about agents, tools and the platform in the area of the person, never about people (I-12).
+      Whoever answers for an agent or a tool sees those about it; operations and auditors see all (K21 LLD
+      2.4).
+    parameters:
+      - { name: state, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentState" } }
+      - { name: severity, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Severity" } }
+      - { name: kind, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Kind" } }
+      - { name: agent, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Agent" } }
+      - { name: tool, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Name" } }
+      - name: after
+        in: query
+        description: "Continue after this ID, the last one of the page before"
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Incidents; fewer than the limit means that these are the last ones
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+incidents-incident:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Incident"
+  get:
+    tags: [Incidents]
+    operationId: getIncident
+    security:
+      - session: []
+      - accessToken: []
+    summary: One incident with its signals
+    description: "One incident with its signals. One that the person may not see is not found."
+    responses:
+      "200":
+        description: Incident and signals
+        content:
+          application/json:
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentDetail" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+  patch:
+    tags: [Incidents]
+    operationId: updateIncident
+    summary: Acknowledge or close an incident
+    description: >
+      Acknowledging says that the person takes care of it. Closing needs a resolution. It releases no halt:
+      people do that where the halt is (K14).
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentChange" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+incidents-incident-revalidation:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Incident"
+  post:
+    tags: [Incidents]
+    operationId: revalidateIncident
+    summary: Send the agent of an incident to its tests again
+    description: >
+      Blocks the agent until its tests have passed with the cases of this incident and the responsible
+      person has confirmed (K21 LLD 2.2). The answer says that it was asked for; the state of the
+      consequence says when it is in force.
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    responses:
+      "202":
+        description: Asked for
+        content:
+          application/json:
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+obligations:
+  get:
+    tags: [Incidents]
+    operationId: listObligations
+    security:
+      - session: []
+      - accessToken: []
+    summary: "What has to be done until when, the most urgent first"
+    description: >
+      Obligations of what the person answers for, e.g. to acknowledge an incident or to renew an admission.
+      Operations and auditors see all of their area (K21 LLD 2.3).
+    parameters:
+      - name: state
+        in: query
+        schema: { type: string, enum: [open, met, missed], default: open }
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Obligations by the day they are due
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k21-incidents.schemas.yaml#/$defs/Obligation" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }

@@ -1,0 +1,42 @@
+//! The tables of the unit (K18 LLD 1). The library `rust-store` has the way to the database; here
+//! is what the unit keeps there, and what a fault of the database means for a call.
+
+mod destructions;
+mod journal;
+mod keys;
+mod sections;
+
+use mycelvion_store::{Fault, Step};
+
+pub use journal::Entries;
+
+use crate::domain::Refusal;
+
+/// The steps of the schema in their order. One that has run anywhere never changes.
+pub const STEPS: [Step; 4] = [
+    (
+        "0001_keys.sql",
+        include_str!("database/migrations/0001_keys.sql"),
+    ),
+    (
+        "0002_rotation.sql",
+        include_str!("database/migrations/0002_rotation.sql"),
+    ),
+    (
+        "0003_sections.sql",
+        include_str!("database/migrations/0003_sections.sql"),
+    ),
+    (
+        "0004_destructions.sql",
+        include_str!("database/migrations/0004_destructions.sql"),
+    ),
+];
+
+impl From<Fault> for Refusal {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::Away(cause) => Self::Journal(cause),
+            Fault::Defect(cause) => Self::Defect(cause),
+        }
+    }
+}

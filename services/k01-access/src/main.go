@@ -1,0 +1,156 @@
+// Command k01-access is K01, the only component that people and their programs reach from outside (K01
+// LLD). It has two doors: units of the platform come in at one, with a certificate of the installation,
+// everybody else at the other.
+package main
+
+import (
+	"context"
+	"os"
+	"strings"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/door"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/datarequests"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
+)
+
+// dataPurpose is the key purpose of what the unit keeps in its database.
+const dataPurpose = "k01.data"
+
+// version is set when the image is built.
+var version = "development"
+
+func main() {
+	os.Exit(unit.Main(component(), os.Args[1:]))
+}
+
+// component describes the unit.
+func component() unit.Component {
+	return unit.Component{Workload: "k01", Version: version, Catalogue: api.Catalogue, Build: build}
+}
+
+// build connects the unit and opens both doors.
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	kernel, err := trust.Connect(base)
+	if err != nil {
+		return nil, err
+	}
+	outer, err := door.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	made, err := connect(ctx, base, kernel)
+	if err != nil {
+		return nil, err
+	}
+	requests, err := made.requests()
+	if err != nil {
+		return nil, err
+	}
+	inside := kernel.Guarded(kernel.Halts(false), api.Inside(requests)...)
+	services, err := made.services(inside.Verifier)
+	if err != nil {
+		return nil, err
+	}
+	outside := inside
+	outside.Log, outside.Provided = outer.Log(), api.Outside(services)
+	answering, err := base.Serve(outside)
+	if err != nil {
+		return nil, err
+	}
+	outer.Serve(api.Front(answering))
+	return base.Serve(inside)
+}
+
+// parts is what the unit works with at both doors.
+type parts struct {
+	base     *unit.Base
+	kernel   *trust.Kernel
+	database *store.Store
+	// box seals what the unit keeps, calls asks K02, and entries writes about sessions into the evidence
+	// chain.
+	box     *keys.Box
+	calls   *client.Client
+	entries *journal.Sessions
+	// signedIn has the sessions of everybody.
+	signedIn *postgres.Sessions
+}
+
+// connect prepares them. The others hear of the end of a session as long as the unit runs.
+func connect(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, error) {
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	made := &parts{
+		base: base, kernel: kernel, database: database, box: kernel.Keys(false).Box(dataPurpose),
+		calls:   kernel.Client(tokens.Provider(base.Settings.Address("K02_ADDRESS"))),
+		entries: journal.NewSessions(kernel.Evidence()),
+	}
+	ends := announce.NewEnds(database, made.entries, made.calls, base.Log)
+	ends.Attach(base)
+	made.signedIn = postgres.NewSessions(database, made.box, ends)
+	return made, nil
+}
+
+// requests lets the unit carry out the requests of people about their own data.
+func (p *parts) requests() (*datarequests.Requests, error) {
+	bus, err := events.Connect(p.base, nil)
+	if err != nil {
+		return nil, err
+	}
+	return datarequests.Follow(p.base, privacy.Parts{
+		Calls:    p.kernel.Client(privacy.Provider(p.base.Settings.Address("K17_ADDRESS"))),
+		Database: p.database, Bus: bus, Own: api.Internal,
+	}, postgres.NewPeople(p.signedIn))
+}
+
+// services returns what the outer door works with.
+func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
+	settings, k02 := p.base.Settings, p.base.Settings.Address("K02_ADDRESS")
+	limits := limit.New(postgres.NewCounts(p.database), map[limit.Kind]int{
+		limit.Calls:     settings.Number("CALLS_PER_MINUTE", 600, 1, 100_000),
+		limit.Questions: settings.Number("QUESTIONS_PER_MINUTE", 60, 1, 10_000),
+	})
+	provider, err := openid.New(tokens.Endpoint{Calls: p.calls, Address: k02}, verifier, api.Catalogue)
+	if err != nil {
+		return api.Services{}, err
+	}
+	sessions := session.New(p.signedIn, provider, p.entries)
+	p.base.Go("sweep", func(ctx context.Context) error {
+		report := func(err error) { p.base.Log.Warn("what is over is still there", "error", err) }
+		return sweep(ctx, report, sessions.Expire, limits.Forget)
+	})
+	return api.Services{
+		Identity:   p.kernel.Client(api.IdentityProvider(k02)),
+		Directory:  p.kernel.Client(api.DirectoryProvider(settings.Address("K02_DIRECTORY_ADDRESS"))),
+		Components: components(p.base, p.kernel),
+		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(p.database, p.box), sessions),
+		Sessions:   sessions, Limits: limits,
+	}, nil
+}
+
+// components returns a client for each component that answers people, by its number.
+func components(base *unit.Base, kernel *trust.Kernel) map[string]*client.Client {
+	clients := map[string]*client.Client{}
+	for _, provider := range api.Components {
+		provider.Address = base.Settings.Address(strings.ToUpper(provider.Workload) + "_ADDRESS")
+		clients[provider.Workload] = kernel.Client(provider)
+	}
+	return clients
+}

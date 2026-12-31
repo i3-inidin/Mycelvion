@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.4 (name of the readiness check, 3; names of the units of K10, 3; first enrolment checks K22 before it sends the credential, 4) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k22-certificates.openapi.yaml`](../../../contracts/k22-certificates.openapi.yaml); evidence types `k22.certificate`, `k22.trust-bundle` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 | **Upstream** | Catenarch repository (Go 1.27, AGPL-3.0): `contracts/openapi.yaml`, `profiles/`, design documents 10, 15, 17, 18 |
@@ -56,15 +56,15 @@ flowchart LR
 
 Profile **`mycelvion-component`** (a variant of Catenarch's `workload` profile; Catenarch's own `workload` profile allows only classical keys): subject empty; exactly one URI name `spiffe://<installation>/<component>`, optionally the component's DNS service names; key ML-DSA-65 only; key usage `digitalSignature`; extended key usage `clientAuth`, `serverAuth`; default 86,400 s, maximum 86,400 s. The profile is pinned in the RA, so a request cannot ask for another.
 
-Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k20-<translator>`). The list ships with the package and is signed with it.
+Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k10-adapter`, `k10-quality-runner`, `k11-adapter-<protocol>`, `k11-observer`, `k18-installer` for the readiness check, `k20-<translator>`; for the companion of a program that is not ours the name of the program, `k10-masking` or one per model server such as `k10-vllm`). The list ships with the package and is signed with it.
 
 ## 4. Enrolment and renewal
 
 **First enrolment.**
 
 1. At installation, and when a component is added, the installer asks the RA for a **single-use enrolment credential** per component name (valid ≤ 1 week, Catenarch limit), and puts it into that component's Kubernetes secret.
-2. At start the component generates its ML-DSA-65 key in memory, builds a CSR for its own name and calls `enrolWithCredential`. The credential is consumed; the secret is deleted by the component's init step.
-3. The answer carries certificate and chain; the component also fetches the trust bundle and verifies its manifest with the bundle key shipped in the package.
+2. At start the component fetches the trust bundle, which is readable without a certificate, and verifies its manifest with the bundle key shipped in the package. It accepts K22's own certificate only if it chains to this bundle, is not on K22's list and names `k22`. Only then does it send anything else.
+3. It generates its ML-DSA-65 key in memory, builds a CSR for its own name and calls `enrolWithCredential`. The credential is consumed; the secret is deleted by the component's init step. The answer carries certificate and chain.
 
 **Renewal.** After 16 hours the component calls `issueCertificate` over mTLS with its current certificate; the RA accepts a CSR only for the name in that certificate and only with a new key. A component whose certificate has expired or was revoked cannot renew; it needs a new enrolment credential, which needs an administrator (L22-1).
 

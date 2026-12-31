@@ -1,30 +1,54 @@
-# Path items /v1/delegations* of k02-identity.openapi.yaml (k02.identity.v1), moved here to keep the
-# contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Path items /v1/delegations* and /v1/task-grants* of k02-identity.openapi.yaml (k02.identity.v1), moved
+# here to keep the contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
 # Licence: AGPL-3.0-only
 delegations:
   get:
     tags: [Delegations]
     operationId: listDelegations
-    description: "List delegations. Returns: delegations visible to the caller."
+    x-mycelvion-consumers: [k01]
+    summary: Delegations in the area of the token that the caller may see
+    description: >
+      People see what they have delegated themselves. Owner and responsible person of an agent see what
+      others let it do, and whoever K03 lets read the agents of the area (identity.read) sees all; both
+      without the text of the reason.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
       - { name: delegator, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
       - { name: agent, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
-      - { name: active, in: query, required: false, schema: { type: boolean, default: true } }
+      - name: active
+        in: query
+        required: false
+        description: Only those that have not ended; those that wait for a review are among them
+        schema: { type: boolean, default: true }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this delegation, the last one of the page before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Limit"
     responses:
       "200":
-        description: Delegations visible to the caller
+        description: Delegations; fewer than the limit means that these are the last ones
         content:
           application/json:
             schema:
               type: array
               items: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   post:
     tags: [Delegations]
     operationId: createDelegation
-    summary: A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)
-    description: "A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)."
+    x-mycelvion-consumers: [k01]
+    summary: A person lets one agent act for them; tokens with an act claim are refused (I-06)
+    description: >
+      Only for the caller, who has signed in at the IDM at most 5 minutes ago; no second person confirms.
+      The agent is active in the area of the token, every scope is covered by one that the agent is allowed,
+      and the autonomy is at most the agent's ceiling. For an organisational agent the owner of its service
+      account calls; the delegation is then the account's (mode standing) and never carries the owner's own
+      rights (K02 LLD part 5, 2).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -33,7 +57,9 @@ delegations:
       required: true
       content:
         application/json:
-          schema: { $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew" }
+          schema:
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew" }]
+            unevaluatedProperties: false
     responses:
       "201":
         description: Created
@@ -42,15 +68,24 @@ delegations:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
       "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 delegations-delegation:
   parameters:
-    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Delegation"
   get:
     tags: [Delegations]
     operationId: getDelegation
-    description: "Get delegation. Returns: delegation."
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k07]
+    summary: One delegation and its state
+    description: >
+      For people as in the list; a delegation the caller may not see is not found. Without a token K06 and
+      K07 ask to run a session on it (purpose system.agent-sessions).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -60,30 +95,44 @@ delegations-delegation:
         content:
           application/json:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   delete:
     tags: [Delegations]
     operationId: revokeDelegation
-    description: "Revoke delegation. Returns: revoked; on the revocation list at once."
+    x-mycelvion-consumers: [k01]
+    summary: Revoke a delegation; its grants, plans and tokens end with it
+    description: >
+      The reason says in which role the caller does it: the person who has given it, the responsible person
+      of the agent or its owner, or an administrator of the area (K03, identity.manage). All other reasons
+      are K02's own. A delegation that has ended already is no error.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
       - name: reason
         in: query
         required: true
-        schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationReason" }
+        schema: { type: string, enum: [delegator, responsible, admin] }
     responses:
       "204": { description: Revoked; on the revocation list at once }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 delegations-delegation-confirmations:
   parameters:
-    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Delegation"
   post:
     tags: [Delegations]
     operationId: confirmDelegation
-    summary: Periodic review by the delegator
-    description: "Periodic review by the delegator."
+    x-mycelvion-consumers: [k01]
+    summary: Periodic review by the person who delegated
+    description: >
+      The person has signed in at the IDM at most 5 minutes ago; for the delegation of a service account it
+      is the account's owner. A delegation whose review was missed works again from now on; its end stays
+      where it is.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -94,6 +143,7 @@ delegations-delegation-confirmations:
           schema:
             type: object
             required: [kind]
+            additionalProperties: false
             properties:
               kind: { type: string, enum: [review] }
     responses:
@@ -102,21 +152,31 @@ delegations-delegation-confirmations:
         content:
           application/json:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 delegations-delegation-task-grants:
   parameters:
-    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Delegation"
   post:
     tags: [Delegations]
     operationId: createTaskGrant
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k05, k06, k07]
     summary: Issue the task grant for exactly one mandate (at most 1 hour, closed with the task)
     description: >
-      Only the K06 controller, K07 and K05 may create grants, recognised by their K22 certificate.
-      K02 checks that the mandate exists, belongs to this delegation and its person, and is due now
-      (a standing order fire from its lead time, default 2 minutes, up to max_lateness). One grant per
-      mandate. The grant's scopes are the intersection of the requested scopes, the delegation and
-      the agent's admission. A delegation alone never yields a token (ADR-0020).
+      Only components ask, never agents. For the request of a person, K05 or the controller of K06 brings
+      the token of this person, here and never again: K02 keeps the sign-in behind it. The request has to
+      come from the person who has delegated or, with a service account, from somebody on its user list. For
+      every other mandate they and K07 come with their certificate only (purpose system.agent-sessions). A
+      mandate gets one grant. Its scopes are what is asked for, as far as the delegation covers it; anything
+      else is refused, never left out. A delegation alone never yields a token (ADR-0020, K02 LLD part 2,
+      3).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -127,15 +187,22 @@ delegations-delegation-task-grants:
         application/json:
           schema:
             type: object
-            required: [mandate, runtime, scopes, expires]
+            required: [mandate, purpose, runtime, scopes, expires]
+            additionalProperties: false
             properties:
               mandate: { $ref: "k02-identity.plans.schemas.yaml#/$defs/Mandate" }
+              purpose:
+                description: >
+                  What the agent works for (K03 purpose catalogue); its plans have the same. The header
+                  says only what this call is for.
+                type: string
+                minLength: 1
+                maxLength: 64
               runtime: { $ref: "common.yaml#/$defs/Id" }
-              scopes:
-                type: array
-                minItems: 1
-                items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
-              expires: { $ref: "common.yaml#/$defs/Timestamp" }
+              scopes: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Scopes" }
+              expires:
+                description: At most 1 hour ahead; the grant never outlives its runtime or its delegation
+                allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
     responses:
       "201":
         description: Created
@@ -144,6 +211,8 @@ delegations-delegation-task-grants:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/TaskGrant" }
       "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 task-grants-grant:
   parameters:
@@ -151,7 +220,11 @@ task-grants-grant:
   get:
     tags: [Delegations]
     operationId: getTaskGrant
-    description: "Get task grant. Returns: task grant."
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k05, k06, k07]
+    summary: One task grant and its state
+    description: For the components that ask for grants (purpose system.agent-sessions).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -161,16 +234,26 @@ task-grants-grant:
         content:
           application/json:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/TaskGrant" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   delete:
     tags: [Delegations]
     operationId: closeTaskGrant
-    summary: Close the grant when its session ends or its workflow step completes; its plans and tokens end with it
-    description: Called by the K06 controller or K07. A closed grant can never be used again; a new run needs a new mandate.
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k05, k06, k07]
+    summary: Close the grant when its session ends or its workflow step completes
+    description: >
+      Its plans and tokens end with it. A closed grant can never be used again; a new run needs a new
+      mandate. Closing it twice is no error (purpose system.agent-sessions).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
     responses:
       "204": { description: Closed; its tokens are on the revocation list }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

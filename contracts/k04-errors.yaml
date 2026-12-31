@@ -1,0 +1,121 @@
+# Errors of K04 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k04.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.3.0
+description: >
+  Errors of the registry (K04 LLD 6). Codes that every component has are in error-reasons.yaml.
+errors:
+  - code: invalid.kind_not_enabled
+    status: 400
+    title: This kind of entry is not available
+    reaction: abort
+    person_message: not_available_yet
+    admin_message: >
+      The kind is not switched on in this installation (setting MYCELVION_K04_KINDS). The operator
+      switches it on once the components that use this kind are installed.
+    alert: none
+  - code: invalid.manifest
+    status: 400
+    title: The manifest is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The manifest does not match the schema of its kind, its entry or the catalogues of the
+      installation; the place is in the detail. The author corrects the manifest.
+    alert: none
+  - code: invalid.purpose
+    status: 400
+    title: The purpose is not allowed
+    reaction: abort
+    evidence: true
+    person_message: check_input
+    admin_message: >
+      The manifest declares a purpose outside the boundary of ADR-0026, e.g. an assessment of
+      people. No setting allows it.
+    alert: none
+  - code: invalid.limits
+    status: 400
+    title: The limits are wider than allowed
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      An admission can only narrow what the manifest declares, a reviewer only what was asked for, and
+      it lasts at most 12 months, 6 with risk class high. The field is in the detail.
+    alert: none
+  - code: conflict.subject_taken
+    status: 409
+    title: This is registered already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      Another active entry of the same kind and area stands for the same subject. Register a version
+      there, or retire that entry first.
+    alert: none
+  - code: conflict.namespace_taken
+    status: 409
+    title: Another application uses these names already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The names of action types have one meaning in the whole installation, so only one admitted
+      application can have the namespace of a package. Its author chooses another one, or the admission of
+      the other application is revoked first.
+    alert: none
+  - code: conflict.state
+    status: 409
+    title: The state does not allow this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The entry is retired, the admission is decided already or has ended, the version is proposed for
+      this area already, or purpose and risk class would change under an admission. Load the current
+      state and decide again.
+    alert: none
+  - code: conflict.not_passed
+    status: 409
+    title: The version has not passed its tests
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      An agent of the platform is admitted only after K08 has tested exactly this manifest. The version
+      names no run, or its run failed or tested something else. Publish the version from K08.
+    alert: none
+  - code: conflict.version_exists
+    status: 409
+    title: This version exists already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The version is registered with other content. The author registers a new version; a
+      registered one never changes.
+    alert: none
+  - code: conflict.revalidation_open
+    status: 409
+    title: A check is still open
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      An incident blocks the agent. It comes back when K08 has passed it with the cases of the incident,
+      and the responsible person confirms that run. See the open run in K08.
+    alert: none
+  - code: forbidden.feature_off
+    status: 403
+    title: Not offered
+    reaction: abort
+    evidence: true
+    person_message: not_available_yet
+    admin_message: >
+      The feature people.availability-agents is off in this area, so no people-related agent can be
+      admitted there (K18 LLD part 2). An administrator of the features switches it on.
+    alert: none
+  - code: forbidden.self_admission
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The owner of the entry, the author of the version or whoever asked for the admission tried to
+      decide about it. Another person with the right to admit has to decide (four eyes).
+    alert: none

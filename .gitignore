@@ -1,0 +1,8 @@
+# Python byte code
+__pycache__/
+
+# Rust build output
+target/
+
+# Packages that pnpm installs
+node_modules/

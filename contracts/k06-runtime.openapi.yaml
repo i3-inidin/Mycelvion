@@ -5,18 +5,17 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.0"
-  description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
-    \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
-    \ sensitive data and external effect (I-07).\n"
+  version: "0.7.0"
+  description: >
+    Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on behalf of one
+    person, with a delegation that person granted, and with at most two of untrusted input, sensitive
+    data and external effect (I-07). Tests of agents that nobody has admitted yet have operations of
+    their own. What the agent in its sandbox calls is k06.session.v1.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k06.runtime.v1
-  x-mycelvion-consumers:
-  - k01
-  - k07
-  - k15
+  x-mycelvion-consumers: [k01, k07, k08, k15]
 servers:
 - url: "https://k06-runtime.{namespace}.svc"
   variables:
@@ -27,14 +26,24 @@ security:
   accessToken: []
 tags:
 - name: Sessions
+- name: Tests
 - name: Triggers
 paths:
   /v1/sessions:
     post:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: startSession
-      description: "Start session. Returns: started."
+      security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers: [k01, k07]
+      summary: Start a session after all checks of K06 LLD 2
+      description: >
+        Start a session after all checks of K06 LLD 2. The purpose and the run of the call are those of the
+        session. K01 comes with the token of the person who asks; for an inbound request it comes on its own
+        account and names the standing order that covers it. K07 starts a step of a workflow on its own
+        account. The answer comes when the agent runs, or when it is certain that it does not.
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -43,95 +52,63 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - agent
-              - mode
-              - input
-              properties:
-                agent:
-                  type: string
-                  description: Agent pseudonym (K02)
-                mode:
-                  type: string
-                  enum:
-                  - interactive
-                  - workflow
-                  - test
-                  description: test only from K08
-                delegation:
-                  $ref: "common.yaml#/$defs/Id"
-                workflow_step:
-                  type: string
-                  description: "K07 step reference, for mode workflow"
-                test_run:
-                  $ref: "common.yaml#/$defs/Id"
-                  description: "K08 test run, for mode test"
-                inherited_flags:
-                  $ref: "k06-runtime.schemas.yaml#/$defs/Flags"
-                  description: "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD\
-                    \ 4)"
-                input:
-                  type: string
-                  maxLength: 20000
-                attachments:
-                  type: array
-                  items:
-                    type: string
-                    description: K09 object or passage reference
+            schema: { $ref: "k06-runtime.schemas.yaml#/$defs/SessionNew" }
       responses:
         "201":
           description: Started
           content:
             application/json:
-              schema:
-                $ref: "k06-runtime.schemas.yaml#/$defs/Session"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
     get:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: listSessions
-      description: "List sessions. Returns: sessions of the caller (or of the agents they own or are responsible for)."
+      x-mycelvion-consumers: [k01]
+      summary: Sessions of the caller, or of an agent the caller answers for, newest first
+      description: >
+        Sessions of the caller, or of an agent the caller answers for, newest first. Without an agent they are
+        those that work for the caller. With an agent its owner and its responsible person see all of its
+        sessions, but not what was said in those of others.
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
-      - name: agent
+      - { name: agent, in: query, schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Agent" } }
+      - { name: state, in: query, schema: { $ref: "k06-runtime.schemas.yaml#/$defs/SessionState" } }
+      - name: before
         in: query
-        required: false
-        schema:
-          type: string
-      - name: state
-        in: query
-        required: false
-        schema:
-          $ref: "k06-runtime.schemas.yaml#/$defs/SessionState"
+        description: Last session of the page before; without it the list starts with the newest
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
         "200":
-          description: Sessions of the caller (or of the agents they own or are responsible for)
+          description: Sessions; an empty list when there are none (left)
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k06-runtime.schemas.yaml#/$defs/Session"
+                items: { $ref: "k06-runtime.schemas.yaml#/$defs/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/sessions/{session}":
+    parameters:
+    - $ref: "#/components/parameters/Session"
     get:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: getSession
-      description: "Get session. Returns: session."
+      security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers: [k01, k07]
+      summary: One session with its state, its open question and its answer
+      description: >
+        One session with its state, its open question and its answer. People see their own sessions; on
+        their own account K01 and K07 see those they have started so. Any other is not found.
       parameters:
-      - name: session
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
@@ -139,21 +116,25 @@ paths:
           description: Session
           content:
             application/json:
-              schema:
-                $ref: "k06-runtime.schemas.yaml#/$defs/Session"
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Session" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/sessions/{session}/messages":
+    parameters:
+    - $ref: "#/components/parameters/Session"
     post:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: sendMessage
-      summary: "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)"
-      description: "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)."
+      security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers: [k01]
+      summary: Answer a question of the agent or add an instruction
+      description: >
+        Answer a question of the agent or add an instruction; mode interactive only. In a session for an
+        inbound request, such as a call, K01 passes the next turn of whoever asks, which is untrusted input.
       parameters:
-      - name: session
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       - $ref: "#/components/parameters/Idempotency"
@@ -161,82 +142,84 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - text
-              properties:
-                text:
-                  type: string
-                  maxLength: 20000
+            schema: { $ref: "k06-runtime.schemas.yaml#/$defs/MessageNew" }
       responses:
         "202":
-          description: Accepted
-        "409":
-          $ref: "#/components/responses/Conflict"
+          description: Accepted; the agent gets it before its next step
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/sessions/{session}/steps":
+    parameters:
+    - $ref: "#/components/parameters/Session"
     get:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: streamSteps
-      summary: Steps and messages as server-sent events
-      description: "Steps and messages as server-sent events."
+      security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers: [k01]
+      summary: What happens in a session, as server-sent events
+      description: >
+        What happens in a session, as server-sent events. The stream begins with the session and its steps so
+        far. After that every change of a step and of the session follows. It ends after the event of the
+        ended session, and also when the token it was opened with ends: K01 then opens it with a new one.
       parameters:
-      - name: session
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: text/event-stream; each event data is a Step
+          description: Events
           content:
             text/event-stream:
-              schema:
-                type: string
+              schema: { type: string }
+              x-mycelvion-events:
+                session: { $ref: "#/components/schemas/Session" }
+                step: { $ref: "#/components/schemas/Step" }
+                error: { $ref: "#/components/schemas/Problem" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/sessions/{session}/stop":
+    parameters:
+    - $ref: "#/components/parameters/Session"
     post:
-      tags:
-      - Sessions
+      tags: [Sessions]
       operationId: stopSession
-      description: "Stop session. Returns: stopping."
+      security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers: [k01, k07]
+      summary: End a session at once
+      description: >
+        End a session at once, whatever it does. The person it works for and whoever answers for the agent
+        may do so, and K01 and K07 for a session they have started on their own account. A session that has
+        ended stays as it is.
       parameters:
-      - name: session
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
         "202":
           description: Stopping
-  /v1/triggers:
-    get:
-      tags:
-      - Triggers
-      operationId: listTriggers
-      description: "List triggers. Returns: triggers of the caller."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Triggers of the caller
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/tests:
     post:
-      tags:
-      - Triggers
-      operationId: createTrigger
-      summary: "Only the person the agent acts for, authenticated directly (no agent token)"
-      description: "Only the person the agent acts for, authenticated directly (no agent token)."
+      tags: [Tests]
+      operationId: startTest
+      summary: Run one case of a test once
+      description: >
+        K08 hands over the definition, the input and all data of the case, because nobody else has them:
+        the agent is neither admitted nor known at K02. The session has mode test (K06 LLD 3.1). It has
+        no person, no delegation and no effect; K06 takes it only from K08, on its own account
+        (purpose system.agent-test). The same key returns the same test. Without a free place the
+        answer is unavailable.overloaded, and K08 asks again.
+      x-mycelvion-consumers: [k08]
+      security:
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -245,31 +228,119 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
+            schema: { $ref: "k06-runtime.schemas.yaml#/$defs/TestNew" }
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Test" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/tests/{test}":
+    parameters:
+    - $ref: "#/components/parameters/Test"
+    get:
+      tags: [Tests]
+      operationId: getTest
+      summary: State of a test, and its transcript once it has ended
+      description: >
+        State of a test, and its transcript once it has ended. K06 keeps a transcript for a day; K08
+        fetches it as soon as the test has ended.
+      x-mycelvion-consumers: [k08]
+      security:
+      - mtls: []
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Test
+          content:
+            application/json:
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Test" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/tests/{test}/stop":
+    parameters:
+    - $ref: "#/components/parameters/Test"
+    post:
+      tags: [Tests]
+      operationId: stopTest
+      summary: Stop a test that nobody needs any more
+      description: Stop a test that nobody needs any more. A test that has ended stays as it is.
+      x-mycelvion-consumers: [k08]
+      security:
+      - mtls: []
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "202":
+          description: Stopping
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/triggers:
+    get:
+      tags: [Triggers]
+      operationId: listTriggers
+      x-mycelvion-consumers: [k01]
+      summary: Triggers of the caller
+      description: Triggers of the caller, newest first.
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Triggers; an empty list when there are none
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k06-runtime.schemas.yaml#/$defs/Trigger" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Triggers]
+      operationId: createTrigger
+      x-mycelvion-consumers: [k01]
+      summary: Create a trigger under a standing delegation of the caller
+      description: >
+        Create a trigger under a standing delegation of the caller. Only the person the agent acts for may do
+        so, with a token of their own and no agent in between. A standing order has one trigger, which K06
+        also creates by itself when K02 reports the order; the call then sets what the order does not say,
+        such as the purpose (K06 LLD 5).
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-runtime.schemas.yaml#/$defs/TriggerNew" }
       responses:
         "201":
           description: Created
           content:
             application/json:
-              schema:
-                $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Trigger" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/triggers/{trigger}":
+    parameters:
+    - $ref: "#/components/parameters/Trigger"
     patch:
-      tags:
-      - Triggers
+      tags: [Triggers]
       operationId: updateTrigger
-      description: "Update trigger. Returns: updated."
+      x-mycelvion-consumers: [k01]
+      summary: Pause or resume a trigger
+      description: >
+        Pause or resume a trigger. Resuming makes the same checks as creating. Times that passed while it was
+        paused are not made up for, unless its schedule says so.
       parameters:
-      - name: trigger
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       requestBody:
@@ -278,35 +349,82 @@ paths:
           application/json:
             schema:
               type: object
+              required: [state]
+              additionalProperties: false
               properties:
-                state:
-                  type: string
-                  enum:
-                  - active
-                  - paused
+                state: { type: string, enum: [active, paused] }
       responses:
         "200":
           description: Updated
           content:
             application/json:
-              schema:
-                $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Trigger" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
     delete:
-      tags:
-      - Triggers
+      tags: [Triggers]
       operationId: deleteTrigger
-      description: "Delete trigger. Returns: deleted."
+      x-mycelvion-consumers: [k01]
+      summary: Delete a trigger
+      description: Delete a trigger. Sessions it has started go on.
       parameters:
-      - name: trigger
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
         "204":
           description: Deleted
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/triggers/{trigger}/fires":
+    parameters:
+    - $ref: "#/components/parameters/Trigger"
+    get:
+      tags: [Triggers]
+      operationId: listFires
+      x-mycelvion-consumers: [k01]
+      summary: The latest fires of a trigger, also those that did not start a session
+      description: >
+        The latest fires of a trigger, newest first, also those that did not start a session, with the reason.
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Fires; an empty list when there are none
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k06-runtime.schemas.yaml#/$defs/Fire" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Triggers]
+      operationId: fireTrigger
+      x-mycelvion-consumers: [k01]
+      summary: Run a trigger now
+      description: >
+        Run a trigger now, because its person asks for it. All checks of any other start are made. The answer
+        comes when the agent runs, or when it is certain that it does not; the session then goes on without
+        the person.
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Fire" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -322,44 +440,56 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
+    Session:
+      name: session
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Test:
+      name: test
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Trigger:
+      name: trigger
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
       description: Invalid request or not found
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
       description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry blindly"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    # The bundler of the linter follows references to other files only in places it knows, and an
+    # extension such as x-mycelvion-events is none.
+    Session: { $ref: "k06-runtime.schemas.yaml#/$defs/Session" }
+    Step: { $ref: "k06-runtime.schemas.yaml#/$defs/Step" }
+    Problem: { $ref: "common.yaml#/$defs/Problem" }

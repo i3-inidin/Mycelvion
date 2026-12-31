@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 31 Dec 2026, draft 0.3 (requests of people about their data; interfaces as in the contracts) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K21, I-12; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.6, 3.7; [K11 LLD](../K11-action-gateway/lld.md), [K20 LLD](../K20-guardians/lld.md), [K15 LLD](../K15-observability-quality/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -26,13 +26,18 @@ K21 does not decide permissions or block actions itself; it asks K14 to halt and
 
 | Direction | Interface | Contract |
 |---|---|---|
-| Provided | Incidents, rules, obligations | `k21.incidents.v1` (OpenAPI) |
-| Consumed | Signals | `k21.report.v1` (AsyncAPI: the events of K11, K15, K20, K12 plus direct reports) |
-| Provided | Events: incident opened, escalated, closed | `k21.events.v1` (AsyncAPI) |
+| Provided | Incidents, rules, obligations; for K17 what names a person | `k21.incidents.v1` (OpenAPI) |
+| Provided | Events: incident opened, escalated, consequence, closed | `k21.report.v1` (AsyncAPI) |
+| Consumed | Signals, each as an event of the component that noticed it | `k02.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k15.events.v1`, `k20.events.v1` |
+| Consumed | What became of a consequence | `k04.events.v1`, `k08.events.v1`, `k14.events.v1` |
+| Consumed | Requests of people about their data | `k17.events.v1` |
 | Used | Halts | `k14.halt.v1` |
-| Used | Admission suspension, revalidation | `k04.registry.v1`, `k08.builder.v1` |
 | Used | Owners | `k02.identity.v1`, `k04.registry.v1` |
+| Used | Rights of people | `k03.decision.v1` |
 | Used | Evidence | `k13.evidence.v1` |
+| Used | Legal holds, and the confirmation of what was handed over or erased | `k17.privacy.v1` |
+
+K04 and K08 take a revalidation from the events of K21 and K04; K21 only asks the check of K04 whether there is something to block. Only K21 publishes under its own subjects (ADR-0036), so other components report with their own events.
 
 ## 5. Key design decisions
 

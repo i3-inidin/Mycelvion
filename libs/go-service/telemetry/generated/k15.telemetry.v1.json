@@ -1,0 +1,531 @@
+{
+ "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
+ "contract": "k15.telemetry.v1",
+ "version": "0.17.0",
+ "consumers": [
+  "all"
+ ],
+ "content": {
+  "title": "K15 names in telemetry",
+  "x-mycelvion-contract": "k15.telemetry.v1",
+  "version": "0.17.0",
+  "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
+  "sender": [
+   {
+    "name": "service.namespace",
+    "holds": "The word mycelvion"
+   },
+   {
+    "name": "service.name",
+    "holds": "Workload of the sender; the collector takes it from the certificate of the sender"
+   },
+   {
+    "name": "service.version",
+    "holds": "Version of the unit"
+   },
+   {
+    "name": "service.instance.id",
+    "holds": "Random name of this start of the unit"
+   },
+   {
+    "name": "mycelvion.installation",
+    "holds": "Name of the installation"
+   }
+  ],
+  "collector": [
+   {
+    "name": "dropped",
+    "holds": "Number of attributes that the collector has taken away here"
+   }
+  ],
+  "names": [
+   {
+    "name": "operation",
+    "place": "all",
+    "holds": "Operation of a contract, or unknown"
+   },
+   {
+    "name": "caller",
+    "place": "all",
+    "holds": "Workload that sent a request"
+   },
+   {
+    "name": "provider",
+    "place": "all",
+    "holds": "Workload that got a request, or a provider of models by its name in the catalogue of K10"
+   },
+   {
+    "name": "code",
+    "place": "all",
+    "holds": "Error code, or ok"
+   },
+   {
+    "name": "alert",
+    "place": "all",
+    "holds": "What K15 does with the error code, from the error catalogue: none, warning or page"
+   },
+   {
+    "name": "origin",
+    "place": "all",
+    "holds": "Error code of the first cause in another component"
+   },
+   {
+    "name": "run",
+    "place": "steps",
+    "holds": "Identifier of the run"
+   },
+   {
+    "name": "kind",
+    "place": "all",
+    "holds": "Kind of a thing that is counted, in a word of the code"
+   },
+   {
+    "name": "outcome",
+    "place": "all",
+    "holds": "How something ended, in a word of the code"
+   },
+   {
+    "name": "subject",
+    "place": "all",
+    "holds": "Subject on the event transport, never a person"
+   },
+   {
+    "name": "purpose",
+    "place": "all",
+    "holds": "Purpose of a call, from the catalogue of K03"
+   },
+   {
+    "name": "area",
+    "place": "all",
+    "holds": "Area of the installation"
+   },
+   {
+    "name": "agent",
+    "place": "all",
+    "holds": "Pseudonym of an agent"
+   },
+   {
+    "name": "tool",
+    "place": "all",
+    "holds": "Tool, by its name in the registry"
+   },
+   {
+    "name": "action_type",
+    "place": "all",
+    "holds": "Action type, from the catalogue of K11"
+   },
+   {
+    "name": "model",
+    "place": "all",
+    "holds": "Model, by its name in the registry"
+   },
+   {
+    "name": "task_type",
+    "place": "all",
+    "holds": "Task type of K05"
+   },
+   {
+    "name": "question_class",
+    "place": "all",
+    "holds": "Class of a question for the latency targets of K05 (ADR-0040)"
+   },
+   {
+    "name": "data_class",
+    "place": "all",
+    "holds": "Data class, from the catalogue of K03"
+   },
+   {
+    "name": "component",
+    "place": "logs",
+    "holds": "Workload that writes the line"
+   },
+   {
+    "name": "version",
+    "place": "logs",
+    "holds": "Version of a unit, a contract, a catalogue or a state"
+   },
+   {
+    "name": "profile",
+    "place": "logs",
+    "holds": "Profile of the installation"
+   },
+   {
+    "name": "address",
+    "place": "logs",
+    "holds": "Address inside the platform, never that of a person's device"
+   },
+   {
+    "name": "contract",
+    "place": "logs",
+    "holds": "Name of a contract"
+   },
+   {
+    "name": "node",
+    "place": "logs",
+    "holds": "Number of an instance"
+   },
+   {
+    "name": "term",
+    "place": "logs",
+    "holds": "Term of the instances that know each other"
+   },
+   {
+    "name": "cluster",
+    "place": "logs",
+    "holds": "Identifier of a group of instances"
+   },
+   {
+    "name": "error",
+    "place": "logs",
+    "holds": "Cause of an error in the words of our code; it names a field that does not fit, never the value"
+   },
+   {
+    "name": "reason",
+    "place": "logs",
+    "holds": "Why something was done, in the words of the code"
+   },
+   {
+    "name": "rule",
+    "place": "logs",
+    "holds": "Rule of a policy or a rulebook, by its identifier"
+   },
+   {
+    "name": "stack",
+    "place": "logs",
+    "holds": "Place in the code"
+   },
+   {
+    "name": "waits_for",
+    "place": "logs",
+    "holds": "Component a unit waits for"
+   },
+   {
+    "name": "trace",
+    "place": "logs",
+    "holds": "Identifier of the trace"
+   },
+   {
+    "name": "status",
+    "place": "logs",
+    "holds": "Status of an answer"
+   },
+   {
+    "name": "ms",
+    "place": "logs",
+    "holds": "Duration in milliseconds"
+   },
+   {
+    "name": "id",
+    "place": "logs",
+    "holds": "Identifier of an event, a message or a halt"
+   },
+   {
+    "name": "size",
+    "place": "logs",
+    "holds": "Size in bytes"
+   },
+   {
+    "name": "entries",
+    "place": "logs",
+    "holds": "Number of entries of the evidence chain"
+   },
+   {
+    "name": "indexed",
+    "place": "logs",
+    "holds": "Number of entries in an index"
+   },
+   {
+    "name": "halts",
+    "place": "logs",
+    "holds": "Number of halts"
+   },
+   {
+    "name": "count",
+    "place": "logs",
+    "holds": "Number of things the message names"
+   },
+   {
+    "name": "attempt",
+    "place": "logs",
+    "holds": "Number of an attempt"
+   },
+   {
+    "name": "policy_version",
+    "place": "logs",
+    "holds": "Version of the policies"
+   },
+   {
+    "name": "algorithm",
+    "place": "logs",
+    "holds": "How something was signed"
+   },
+   {
+    "name": "left_out",
+    "place": "logs",
+    "holds": "Names of the attributes the unit has left out of the line"
+   }
+  ],
+  "values": {
+   "form": "^[A-Za-z0-9._:/+-]{0,128}(@[0-9]+)?$",
+   "person": "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+"
+  },
+  "measurements": [
+   {
+    "name": "requests.duration",
+    "form": "timer",
+    "unit": "s",
+    "attributes": [
+     "operation",
+     "caller",
+     "code",
+     "alert"
+    ],
+    "holds": "Requests the unit answered, by duration"
+   },
+   {
+    "name": "calls.duration",
+    "form": "timer",
+    "unit": "s",
+    "attributes": [
+     "operation",
+     "provider",
+     "code"
+    ],
+    "holds": "Requests the unit sent, by duration"
+   },
+   {
+    "name": "refusals",
+    "form": "counter",
+    "unit": "{refusal}",
+    "attributes": [
+     "agent",
+     "tool",
+     "action_type",
+     "code"
+    ],
+    "when": "Agents call the unit",
+    "holds": "What agents wanted and did not get, because it was refused, halted or failed. Tool and type of the action are empty where the unit does not know them"
+   },
+   {
+    "name": "ready",
+    "form": "level",
+    "unit": "{unit}",
+    "attributes": [],
+    "holds": "1 when the unit is ready"
+   },
+   {
+    "name": "notices",
+    "form": "level",
+    "unit": "{notice}",
+    "attributes": [],
+    "holds": "Faults that need an administrator although the unit still does its work"
+   },
+   {
+    "name": "certificate.remaining",
+    "form": "level",
+    "unit": "s",
+    "attributes": [],
+    "holds": "Time until the certificate of the unit ends"
+   },
+   {
+    "name": "clock.error",
+    "form": "level",
+    "unit": "s",
+    "attributes": [],
+    "when": "The unit runs on Linux",
+    "holds": "Largest error the clock of the machine can have; it grows while no time server is heard"
+   },
+   {
+    "name": "process.memory",
+    "form": "level",
+    "unit": "By",
+    "attributes": [],
+    "holds": "Memory of the process"
+   },
+   {
+    "name": "process.tasks",
+    "form": "level",
+    "unit": "{task}",
+    "attributes": [],
+    "holds": "Tasks of the process"
+   },
+   {
+    "name": "telemetry.lost",
+    "form": "counter",
+    "unit": "1",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Measurements, steps and lines the collector never got"
+   },
+   {
+    "name": "database.connections",
+    "form": "level",
+    "unit": "{connection}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit has a database",
+    "holds": "Connections in use, and how many there can be"
+   },
+   {
+    "name": "outbox.age",
+    "form": "level",
+    "unit": "s",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit keeps messages until somebody takes them",
+    "holds": "Time for which the oldest message waits that could not be sent"
+   },
+   {
+    "name": "events.published",
+    "form": "counter",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit publishes events",
+    "holds": "Events the unit has given to the transport"
+   },
+   {
+    "name": "events.handled",
+    "form": "counter",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit follows events",
+    "holds": "Events of other units, by what became of them"
+   },
+   {
+    "name": "events.delay",
+    "form": "timer",
+    "unit": "s",
+    "attributes": [
+     "subject"
+    ],
+    "when": "The unit follows events",
+    "holds": "Time from an event until the unit has handled it"
+   },
+   {
+    "name": "data-requests.waiting",
+    "form": "level",
+    "unit": "{request}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Requests of people that K17 still waits for, by what they wait for"
+   },
+   {
+    "name": "data-requests.confirmed",
+    "form": "counter",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Confirmations that K17 has taken, by the kind of the request and by the result"
+   }
+  ],
+  "own": [
+   {
+    "name": "k05.answers.duration",
+    "form": "timer",
+    "unit": "s",
+    "attributes": [
+     "question_class",
+     "outcome"
+    ],
+    "holds": "Questions by the time until the whole answer, whatever came of them. The class is unknown for a question that did not get a plan"
+   },
+   {
+    "name": "k05.answers.first_claim",
+    "form": "timer",
+    "unit": "s",
+    "attributes": [
+     "question_class"
+    ],
+    "holds": "Answers by the time until their first checked claim"
+   },
+   {
+    "name": "k05.answers.late",
+    "form": "counter",
+    "unit": "{answer}",
+    "attributes": [
+     "kind",
+     "question_class"
+    ],
+    "holds": "Answers that took longer than the targets of ADR-0040 for their class. The kind says which one: that for the first_claim or that for the complete answer"
+   },
+   {
+    "name": "k14.halts.in-force",
+    "form": "level",
+    "unit": "{halt}",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Halts in force, also those that are only observed; the kind is their scope. An instance that cannot vouch for the halts does not report any number"
+   },
+   {
+    "name": "k14.halts.age",
+    "form": "level",
+    "unit": "s",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Time since the oldest halt in force of a scope was ordered, 0 without one"
+   },
+   {
+    "name": "k15.baseline.days",
+    "form": "level",
+    "unit": "{day}",
+    "attributes": [],
+    "holds": "Days before this one that k15-anomaly can compare with; it finds nothing with fewer than three"
+   },
+   {
+    "name": "k15.anomalies.found",
+    "form": "counter",
+    "unit": "{anomaly}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "holds": "Findings of k15-anomaly, by their dimension (agent, tool, action_type, component) and by what there was too much of (refused, failed)"
+   },
+   {
+    "name": "k14.confirmations.waiting",
+    "form": "level",
+    "unit": "{confirmation}",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Halts and releases of the installation that take effect only when a second person confirms them; the kind is halt or release. An instance that cannot vouch for the halts does not report any number"
+   },
+   {
+    "name": "k16.budgets.used",
+    "form": "level",
+    "unit": "1",
+    "attributes": [
+     "area",
+     "kind"
+    ],
+    "holds": "Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not measured"
+   },
+   {
+    "name": "k17.data-requests.delayed",
+    "form": "level",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "provider"
+    ],
+    "holds": "Requests of people that a holder has not confirmed after 14 days, by the kind of the request and by the holder"
+   }
+  ]
+ }
+}

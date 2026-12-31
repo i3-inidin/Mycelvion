@@ -1,0 +1,293 @@
+{
+ "$comment": "@generated from contracts/error-reasons.yaml contracts/k18-errors.yaml by tools/contracts/generate.py",
+ "contract": "k18.errors.v1",
+ "version": "0.2.1",
+ "consumers": [
+  "all"
+ ],
+ "errors": [
+  {
+   "code": "forbidden.rule",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "person_message": "not_allowed",
+   "admin_message": "The key rules do not allow this use: the purpose belongs to another component, the operation is not one of the purpose, or the access token is not that of the person of the ring. The journal of K18 names the reason under the run.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.state",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "person_message": "not_allowed",
+   "admin_message": "The key is locked, destroyed or replaced. A locked key was halted in K14 or is suspected to be known to somebody else; a new version signs instead. A component that names an old version reads the verification keys again.",
+   "alert": "warning"
+  },
+  {
+   "code": "halted.store",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The key store does not answer, or it cannot do what the purpose needs. There is no other key to use instead. Check the store and the health of K18, which names what the store has proven.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.journal",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The journal of K18 cannot be written, so no key is used. Check the database of K18: connection, free space, rights. K18 goes on by itself as soon as entries can be written.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.rate",
+   "status": 429,
+   "title": "Too many uses",
+   "retryable": true,
+   "reaction": "wait_once",
+   "wait_ms": 1000,
+   "person_message": "try_again_later",
+   "admin_message": "A component uses a purpose more often per second than its key rule allows. If the load is expected, raise max_per_second with the next version of the key rules.",
+   "alert": "warning"
+  },
+  {
+   "code": "conflict.exists",
+   "status": 409,
+   "title": "Exists already",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The ring or key exists already. The component goes on with the one that exists; no action.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.legal_hold",
+   "status": 409,
+   "title": "Kept by a legal hold",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "K17 has an active legal hold on the person of the ring, so it is not destroyed (K17 LLD 3.1). K17 completes the erasure when two people have released the hold.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.sign_in_age",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "person",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "Switching a feature on and changing a credential need a sign-in at the IDM that is at most five minutes old. The person signs in again and repeats the step.",
+   "alert": "none"
+  },
+  {
+   "code": "invalid.confirmation",
+   "status": 422,
+   "title": "The confirmation does not match",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "check_input",
+   "admin_message": "The phrase, the warning or the person is not the one the activation was prepared with or needs; the detail names which. The third refusal ends the preparation.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.challenge_ended",
+   "status": 409,
+   "title": "The preparation has ended",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "changed_meanwhile",
+   "admin_message": "The activation was prepared too long ago, is finished, or was refused three times. The person prepares it again.",
+   "alert": "none"
+  },
+  {
+   "code": "invalid.context",
+   "status": 400,
+   "title": "The mandatory context of the call is missing or malformed",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The caller sent no or a malformed purpose, run or trace header (interface catalogue 3). Check the version of the calling component.",
+   "alert": "warning"
+  },
+  {
+   "code": "invalid.request",
+   "status": 400,
+   "title": "The request does not match the contract",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The body, a parameter or a header does not match the contract; the field path is in the detail. Check that caller and provider run versions that fit together.",
+   "alert": "warning"
+  },
+  {
+   "code": "invalid.not_found",
+   "status": 404,
+   "title": "Not found",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The object does not exist, or the caller may not know that it exists.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.identity",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "The certificate or the access token did not pass the checks. The exact check is in the log and the evidence entry of the refusing component.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.edge",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The calling component is not a consumer of this operation (contract, x-mycelvion-consumers). Either the package is wired wrongly or a component is misused.",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.denied",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "A right, a rule or a decision does not allow this. The exact reason is in the evidence entry of the refusing component; the caller learns only the class.",
+   "alert": "none"
+  },
+  {
+   "code": "halted.halt",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "A halt of the kill switch covers this call. See the active halts in K14.",
+   "alert": "none"
+  },
+  {
+   "code": "halted.halt_state",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "There has been no fresh halt state from K14 for 30 seconds, so the component halted itself. Check K14 and the network path to it.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.evidence",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The evidence chain (K13) did not confirm the entry in time, so nothing took effect (I-03). Check K13 first, then the network path.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.keys",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The key service (K18) did not answer or is halted. Check K18 and its key store.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.provider",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "A component this one depends on is halted, or something needed to check a call is missing, e.g. the verification keys or the list of revoked identities. The origin is in the error itself.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.provider",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
+  },
+  {
+   "code": "unavailable.overloaded",
+   "status": 429,
+   "title": "Busy",
+   "retryable": true,
+   "reaction": "wait_once",
+   "wait_ms": 1000,
+   "person_message": "try_again_later",
+   "admin_message": "The queue of the component is full; the request was refused at once instead of waiting. Check load, queue length and the number of instances.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.deadline",
+   "status": 503,
+   "title": "Not enough time left",
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The remaining time of the run was too short for this operation, so it was not started. Look for the slow step earlier in the same run.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.not_built",
+   "status": 501,
+   "title": "Not available yet",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_available_yet",
+   "admin_message": "The operation is part of the contract, but this version of the component does not contain it yet.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.idempotency",
+   "status": 409,
+   "title": "The same key was used for something else",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The caller sent an Idempotency-Key it had already used for a request with another content. The first request stands, the second had no effect. This is a fault of the calling component.",
+   "alert": "warning"
+  },
+  {
+   "code": "internal.bad_response",
+   "status": 502,
+   "title": "An answer inside the platform was not valid",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "A provider's answer did not match its contract and was not used. Provider, operation and field path are in the log. Check that the versions of both components fit together.",
+   "alert": "page"
+  },
+  {
+   "code": "internal.unexpected",
+   "status": 500,
+   "title": "Unexpected error",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "An error the component does not know by name. Its text is in the component's log under the same run ID; please report it.",
+   "alert": "page"
+  }
+ ]
+}

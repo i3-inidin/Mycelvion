@@ -1,0 +1,145 @@
+# Path items /v1/rulebook/* of k11-action.openapi.yaml (k11.action.v1), kept here because of the size
+# target (guideline 2.2). Versioned with k11-action.openapi.yaml. K03 decides rule.read, rule.manage and
+# rule.approve on the RuleSet of the area (K11 LLD 3.2). Licence: AGPL-3.0-only
+documents:
+  get:
+    tags: [Rulebook]
+    operationId: listRuleDocuments
+    x-mycelvion-consumers: [k01, k08, k20]
+    summary: Rule documents with state (people; rule.read) or those in force (K20)
+    description: >
+      Versions of the rule documents of the area of the token, newest first, together with the shipped
+      ones. A component without a token gets the active documents of all areas with their signatures;
+      K20 takes the prohibitions from it (K20 LLD 2). These are all of them, or the answer is an error:
+      nobody can see that a rule is missing. Tests are left out.
+    security:
+      - { mtls: [] }
+      - { mtls: [], accessToken: [] }
+    parameters:
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Rule documents with state
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleDocument" }
+      "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Rulebook]
+    operationId: proposeRuleDocument
+    x-mycelvion-consumers: [k01]
+    summary: Propose a version of a rule document of the area (rule.manage)
+    description: >
+      Propose a version of a rule document of the area. It is stored only when the module compiles, keeps
+      to what its type allows and gives the expected result in every test (invalid.rule_document).
+    parameters:
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleProposal" }
+    responses:
+      "201":
+        description: Proposed
+        content:
+          application/json:
+            schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleDocument" }
+      "400": { $ref: "k11-action.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k11-action.openapi.yaml#/components/responses/Conflict" }
+      "422": { $ref: "k11-action.openapi.yaml#/components/responses/Unprocessable" }
+      "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }
+documents-rule-version:
+  parameters:
+    - { name: rule, in: path, required: true, schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleId" } }
+    - { name: version, in: path, required: true, schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleVersion" } }
+  get:
+    tags: [Rulebook]
+    operationId: getRuleDocument
+    x-mycelvion-consumers: [k01, k08]
+    summary: One version with its tests, as a second person reads it before approving (rule.read)
+    description: "One version with its tests, as a second person reads it before approving (rule.read)."
+    parameters:
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Version with its content
+        content:
+          application/json:
+            schema: { $ref: "k11-rulebook.schema.yaml#/$defs/TestedRuleDocument" }
+      "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k11-action.openapi.yaml#/components/responses/NotFound" }
+      "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }
+documents-rule-approvals:
+  parameters:
+    - { name: rule, in: path, required: true, schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleId" } }
+  post:
+    tags: [Rulebook]
+    operationId: approveRuleDocument
+    x-mycelvion-consumers: [k01]
+    summary: Next step of a version - approve, reject, shadow, activate or roll back
+    description: >
+      Next step of a version. A second person approves (never the proposer); a version comes into force
+      only when K18 has signed it and its K13 entry exists. If one of them fails, nothing changes.
+    parameters:
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleStep" }
+    responses:
+      "200":
+        description: Done; active only after its K13 entry
+        content:
+          application/json:
+            schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleDocument" }
+      "400": { $ref: "k11-action.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k11-action.openapi.yaml#/components/responses/NotFound" }
+      "409": { $ref: "k11-action.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }
+evaluate:
+  post:
+    tags: [Rulebook]
+    operationId: evaluateDeclaration
+    x-mycelvion-consumers: [k01, k02, k06, k08]
+    summary: "Dry run: what the rulebook would say; no state, no token, no execution"
+    description: >
+      Runs schema, detectors and rulebook on an action, optionally with a proposed version of a rule
+      document. For test runs (K06 in test mode, with the token of the test), for K08 and for the check of
+      a task plan before K02 signs it (ADR-0020), both on their own account and with the people of the plan
+      in the body, and for people who propose rules (rule.read). Without parameters only type, tool and
+      target are checked and complete is false; the full check runs when the action is declared. Writes no
+      evidence: K08 evidences the test run as a whole, K02 the plan.
+    security:
+      - { mtls: [] }
+      - { mtls: [], accessToken: [] }
+    parameters:
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k11-action.schemas.yaml#/$defs/DryRun" }
+    responses:
+      "200":
+        description: Result as it would be
+        content:
+          application/json:
+            schema: { $ref: "k11-action.schemas.yaml#/$defs/DryRunResult" }
+      "400": { $ref: "k11-action.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k11-action.openapi.yaml#/components/responses/NotFound" }
+      "422": { $ref: "k11-action.openapi.yaml#/components/responses/Unprocessable" }
+      "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }

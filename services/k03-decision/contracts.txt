@@ -1,0 +1,7 @@
+contracts/k03-decision.openapi.yaml -> src/api/generated/k03.decision.v1.json
+contracts/k03-events.asyncapi.yaml -> src/api/generated/k03.events.v1.json
+contracts/k03-errors.yaml -> src/api/generated/k03.errors.v1.json
+contracts/k02-events.asyncapi.yaml -> src/adapters/identity/generated/k02.events.v1.json
+contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
+contracts/k04-events.asyncapi.yaml -> src/adapters/registry/generated/k04.events.v1.json
+contracts/k03-catalogues.yaml -> src/domain/catalogue/generated/k03.catalogues.v1.json

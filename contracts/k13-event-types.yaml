@@ -2,13 +2,19 @@
 # K13 LLD, section 2.2. K13 rejects fields not listed here.
 # Types of platform operations (K13, K14, K17, K18, system) are in k13-event-types.operations.yaml;
 # both files together form the catalogue.
-# Types: id, timestamp, hash, ref (component reference with version), code (fixed value),
-#        number, boolean, short_text (max. 64 characters, no free text), ref_list
-# personal: true = may only appear under "persons" and is encrypted.
+# Types: id, timestamp, hash, number, boolean, and
+#   code: a fixed value or an identifier, max. 64 characters;
+#   ref: a component reference with version, max. 256 characters, "@" only before a version number
+#     or a hash; ref_list: up to 200 of them;
+#   short_text: an identifier or a version, max. 64 characters, without spaces and "@".
+#   None of them is free text: all are ASCII without spaces, so names and addresses do not fit.
+# writers: the components that may write the type; "all" means every component.
+# personal: true = may only appear under "persons" and is encrypted; there short_text is any text up
+#   to 64 characters.
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.33.0
+version: 0.56.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -26,6 +32,7 @@ types:
     version: 1
     writers: [k03]
     fields:
+      decision_id: { type: id, note: "ID in the answer of K03" }
       decision: { type: code, values: [allowed, denied] }
       action: { type: code }
       step: { type: number, note: "step of the fixed order that ended the decision (K03 LLD 3.1)" }
@@ -39,10 +46,13 @@ types:
     version: 1
     writers: [k03]
     fields:
+      decision_id: { type: id, note: "ID in the answer of K03; batch of f.retrieval.evidence" }
       action: { type: code }
       items: { type: number }
       allowed: { type: number }
       items_hash: { type: hash, note: "hash over resource ids and results in request order" }
+      step: { type: number, note: "only when a step before the policies denied every item" }
+      reason: { type: code, note: "with step" }
       policy_version: { type: short_text }
       delegation: { type: id }
   k03.policy-set:
@@ -52,9 +62,13 @@ types:
       set: { type: short_text }
       tier: { type: code, values: [baseline, default, area] }
       version: { type: number }
-      change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
+      change:
+        type: code
+        values: [proposed, approved, shadow, active, rollback, in_force, rejected]
+        note: "active and rollback are written before the rules change, in_force afterwards with what holds"
+      switch_ref: { type: hash, note: "with in_force: leaf of the entry active or rollback that it follows" }
       policy_hash: { type: hash }
-      policy_version: { type: short_text }
+      policy_version: { type: short_text, note: "absent with in_force" }
   k03.catalogue:
     version: 1
     writers: [k03]
@@ -76,36 +90,56 @@ types:
       rights_age_s: { type: number, note: "age of the indexed rights at release; only with rights_check index" }
       index_generation: { type: number }
   f.model:
-    version: 1
+    version: 2
     writers: [k10]
     fields:
-      model: { type: ref }
+      model: { type: ref, note: "absent only when no model was called (result refused)" }
       provider: { type: short_text }
       data_class: { type: code }
-      routing_rule: { type: ref }
+      routing_rule: { type: ref, note: "area whose rules applied, with their revision, e.g. sales@12" }
+      result: { type: code, values: [complete, broken, stopped, failed, refused], note: "one entry per provider that received the call. broken: the answer broke off; stopped: ended by the caller, its deadline or a halt; failed: no answer; refused: no model may or can take the call, so nothing left K10" }
+      reason: { type: code, note: "error code, unless the result is complete" }
+      left_out: { type: ref_list, note: "models that could not be used, as reason:model, e.g. location:large-2" }
       tokens_in: { type: number }
       tokens_out: { type: number }
-      cost_cents: { type: number }
+      estimated: { type: boolean, note: "the provider gave no number of tokens; K10 counted them itself" }
+      cost_cents: { type: number, note: "exact, with fractions of a cent" }
       task: { type: code }
       masked: { type: boolean }
-      fallbacks: { type: number }
+      fallbacks: { type: number, note: "attempts of the same call with other models before this one" }
       prompt_hash: { type: hash }
       output_hash: { type: hash }
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
-    version: 1
+    version: 3
     writers: [k05]
     fields:
-      answer_hash: { type: hash }
-      evidence: { type: ref_list }
+      question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
+      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
+      evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
-      abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      abstention: { type: code, values: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      reason: { type: code, note: "only with unavailable: error code of what was missing" }
+      task: { type: code, values: [answer, summarise] }
+      question_class: { type: code, values: [simple, complex], note: "ADR-0040" }
       claims: { type: number }
       dropped_claims: { type: number }
       status: { type: code, values: [proposal, proven, reviewed, authoritative] }
       abstained: { type: boolean }
       memory: { type: ref_list, note: "references only, never content ([R2])" }
+  k05.conversation:
+    version: 1
+    writers: [k05]
+    fields:
+      conversation: { type: id, note: "missing with erasure" }
+      conversations: { type: ref_list, note: "with erasure: those that went together" }
+      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted] }
+      questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
+      request: { type: id, note: "with erasure: the request of K17" }
+      original: { type: id, note: "with source_deleted: the object or statement of K09" }
+      claims: { type: number, note: "with claims_removed: how many were taken out" }
   w.ingest:
     version: 1
     writers: [k09]
@@ -114,9 +148,18 @@ types:
       original: { type: ref }
       revision: { type: number }
       content_hash: { type: hash }
-      rights_mode: { type: code, values: [taken_over, mapped] }
+      rights_mode: { type: code, values: [taken_over, mapped, row_owner] }
       rights_version: { type: number }
       data_class: { type: code }
+  w.rights:
+    version: 1
+    writers: [k09]
+    fields:
+      original: { type: ref }
+      rights_version: { type: number }
+      stale: { type: boolean, note: "a revocation is pending: nobody reads it from the index (ADR-0035)" }
+      readers_hash: { type: hash, note: "over the readers by group and person and the owner (K09 LLD 3.2)" }
+      confirmed: { type: timestamp, note: "when the source said so" }
   w.derivative:
     version: 1
     writers: [k09]
@@ -146,14 +189,23 @@ types:
       text_hash: { type: hash }
       sources: { type: ref_list }
   k09.source:
-    version: 1
+    version: 2
     writers: [k09]
     fields:
       source: { type: id }
-      change: { type: code, values: [configured, mapping_changed, stopped] }
+      change: { type: code, values: [configured, mapping_changed, changed, stopped, started] }
       standard: { type: code }
       rights_mode: { type: code, values: [taken_over, mapped, live_only, row_owner] }
       mapping_hash: { type: hash }
+      writers: { type: code, values: [curated, organisation, external], note: "ADR-0037" }
+  k09.space:
+    version: 1
+    writers: [k09]
+    fields:
+      space: { type: ref }
+      change: { type: code, values: [created, changed] }
+      data_class: { type: code }
+      groups_hash: { type: hash, note: "over the groups that write and read there" }
   l.recorded:
     version: 1
     writers: [k12]
@@ -170,6 +222,15 @@ types:
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  l.deletion:
+    version: 1
+    writers: [k12]
+    fields:
+      cause: { type: code, values: [original_deleted, statement_invalidated, erasure, retention, left] }
+      object: { type: id, note: "the original or statement K09 has deleted" }
+      request: { type: id, note: "the request of K17, or the process with which K18 destroys the ring of somebody who has left" }
+      records: { type: number, note: "run records that lost references or were deleted" }
+      personal_store: { type: boolean, note: "the personal store of the person went as well" }
   l.entry:
     version: 1
     writers: [k12]
@@ -192,7 +253,7 @@ types:
     fields:
       grant: { type: code, values: [authorization_code, token_exchange, client_credentials] }
       result: { type: code, values: [issued, refused] }
-      reason: { type: code, note: "number of the failed check in K02 LLD 5.3, never shown to the caller" }
+      reason: { type: code, note: "number of the failed check in K02 LLD part 5, 3, never shown to the caller" }
       audience: { type: code }
       scope_hash: { type: hash }
       delegation: { type: id }
@@ -210,28 +271,55 @@ types:
       change: { type: code, values: [provisioned, changed, suspended, deprovisioned, erased] }
       source: { type: code, values: [scim, jit, reconcile, admin, k17] }
   k02.agent:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
-      change: { type: code, values: [created, changed, activated, suspended, retired, review, orphaned, reassignment_proposed, reassigned] }
+      agent: { type: short_text }
+      service_account: { type: short_text, note: "of an organisational agent" }
+      change: { type: code, values: [created, changed, activated, suspended, retired, review, orphaned, restored, grace_ended, reassignment_proposed, reassignment_rejected, reassignment_expired, reassigned] }
       review_kind: { type: code, values: [qualification, oversight] }
       review_result: { type: code, values: [passed, conditions, failed] }
       autonomy_ceiling: { type: code, values: [assist, supervised, unattended] }
-  k02.service-account:
+      admission: { type: id, note: "entry at K04" }
+      scope_hash: { type: hash, note: "allowed scopes after the change" }
+      reason: { type: code, note: "why K02 itself changed the state" }
+    persons:
+      owner: { type: short_text, personal: true }
+      responsible: { type: short_text, personal: true }
+  k02.deployment:
     version: 1
     writers: [k02]
     fields:
+      deployment: { type: id }
+      agent: { type: short_text }
+      change: { type: code, values: [created, listed, unlisted, version_set, withdrawn] }
+      environment: { type: code, values: [test, production] }
+      personal: { type: boolean }
+      manifest_hash: { type: hash, note: "only when the deployment stays with one version" }
+      reason: { type: code, note: "why K02 itself withdrew it" }
+    persons:
+      person: { type: short_text, personal: true, note: "whose personal instance it is" }
+  k02.service-account:
+    version: 2
+    writers: [k02]
+    fields:
       account: { type: short_text }
-      change: { type: code, values: [requested, approved, rejected, activated, users_changed, owner_changed, deputy_changed, rights_changed, reviewed, suspended, retired] }
+      change: { type: code, values: [requested, change_requested, approved, rejected, activated, users_changed, owner_changed, deputy_changed, rights_changed, reviewed, suspended, retired] }
       rights_ref: { type: ref }
       approvals: { type: number }
+      users_hash: { type: hash, note: "user list after the change" }
+      reason: { type: code, note: "why K02 itself changed the state" }
+    persons:
+      owner: { type: short_text, personal: true }
+      deputy: { type: short_text, personal: true }
   k02.delegation:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       delegation: { type: id }
       change: { type: code, values: [created, confirmed, revoked, expired, closed] }
       agent: { type: short_text }
+      service_account: { type: short_text, note: "whose delegation it is, for an organisational agent" }
       scope_hash: { type: hash }
       mode: { type: code, values: [once, interactive, standing] }
       sign_in_hash: { type: hash, note: "hash of the fresh IDM sign-in assertion (ADR-0020)" }
@@ -239,12 +327,15 @@ types:
       expires: { type: timestamp }
       reason: { type: code }
   k02.runtime:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       runtime: { type: id }
       deployment: { type: id }
-      change: { type: code, values: [started, stopped, killed, expired] }
+      agent: { type: short_text }
+      change: { type: code, values: [started, refused, stopped, killed, expired] }
+      manifest_hash: { type: hash, note: "version the runtime runs" }
+      reason: { type: code, note: "check that refused it, or why K02 itself killed it" }
   k02.user-assertion:
     version: 1
     writers: [k02]
@@ -255,16 +346,20 @@ types:
       step: { type: number }
       reason: { type: code, values: [no_live_session, step_not_open, not_interactive] }
   k02.task-grant:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       grant: { type: id }
       delegation: { type: id }
-      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
-      mandate_ref: { type: id, note: "run, standing order or workflow run" }
+      runtime: { type: id }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step, agent_request] }
+      mandate_ref: { type: id, note: "run, standing order, workflow run or inbound request" }
+      purpose: { type: code, note: "what the agent works for" }
       change: { type: code, values: [issued, refused, closed, expired] }
       reason: { type: code }
       scope_hash: { type: hash }
+    persons:
+      instructor: { type: short_text, personal: true, note: "who instructs the agent of a service account" }
   k02.standing-order:
     version: 1
     writers: [k02]
@@ -296,12 +391,12 @@ types:
       order: { type: id, note: "inbound standing order, if covered" }
       disclosed: { type: ref_list, note: "data classes and source references released with the answer" }
   t.plan:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       plan: { type: id }
       grant: { type: id }
-      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step, agent_request] }
       change: { type: code, values: [signed, refused, closed, failed, expired] }
       steps: { type: number }
       plan_hash: { type: hash }
@@ -328,27 +423,42 @@ types:
       result: { type: code, values: [complete, partial, unreachable] }
       finding: { type: code, values: [none, mapped_group_missing, standing_orders_scope_drift] }
   k10.catalogue:
-    version: 1
+    version: 2
     writers: [k10]
     fields:
       object: { type: code, values: [provider, model, routing_rule] }
-      id: { type: short_text }
-      change: { type: code, values: [added, changed, withdrawn] }
+      id: { type: short_text, note: "of a routing rule the area; its rules change together" }
+      change: { type: code, values: [added, changed, withdrawn, measured], note: "measured: a quality result that the routing uses from now on" }
+      revision: { type: number, note: "of the entry after the change; f.model names that of the rules" }
       config_hash: { type: hash }
   k16.limit:
-    version: 1
+    version: 2
     writers: [k16]
     fields:
       result: { type: code, values: [allow, deny] }
-      limits: { type: ref_list }
+      limits: { type: ref_list, note: "with allow those that were checked, with deny those that denied" }
+      undefined: { type: ref_list, note: "with deny those that the area has not defined" }
       reservation: { type: id }
   k16.budget:
-    version: 1
+    version: 2
     writers: [k16]
     fields:
       budget: { type: id }
       change: { type: code, values: [created, changed, deleted, exhausted] }
       scope: { type: code, values: [area, group, user, agent] }
+      kind: { type: code, values: [hard, soft] }
+      period: { type: code, values: [day, week, month] }
+      amount_cents: { type: number, note: "after the change" }
+  k16.limit-definition:
+    version: 1
+    writers: [k16]
+    fields:
+      limit: { type: id }
+      name: { type: short_text }
+      change: { type: code, values: [created, changed, deleted] }
+      unit: { type: code, values: [count, amount_cents] }
+      period: { type: code, values: [hour, day, week, month] }
+      maximum: { type: number, note: "after the change" }
   k01.external:
     version: 2
     writers: [k01]
@@ -405,22 +515,27 @@ types:
       change: { type: code, values: [started, ended, expired] }
       client: { type: short_text }
   h.declaration:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       action: { type: code }
       tool: { type: ref }
-      target: { type: short_text }
+      target: { type: ref }
       params_hash: { type: hash }
       delegation: { type: id }
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
   h.decision:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       result: { type: code, values: [allow, deny, refer] }
-      step: { type: code, values: [validation, k03, k16, rulebook, approval] }
+      step: { type: code, values: [validation, k03, k16, rulebook, approval], note: "the step that ended the decision; missing on allow" }
+      reason: { type: code, note: "for validation, what was wrong, e.g. tool_not_admitted; the agent never learns it" }
+      referral: { type: id, note: "on refer, the referral a person decides; on allow, the confirmed one it used" }
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
@@ -455,15 +570,18 @@ types:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
-    version: 1
+    version: 2
     writers: [k19]
     fields:
-      jti: { type: id }
-      scope: { type: code }
-      reason: { type: code }
+      jti: { type: id, note: "for one token; several have scope and count" }
+      scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
+      target: { type: ref, note: "missing for token, installation and principal; K02 names the person in its own entry" }
+      reason: { type: code, values: [withdrawn, halt, delegation_revoked, runtime_stopped, plan_closed, identity_revoked, key_locked, restore, replaced] }
       count: { type: number }
+      revision: { type: number, note: "number of the revocation; a higher one here than in the ledger shows that the ledger has lost data (K19 LLD 6)" }
+      epoch: { type: number, note: "the new epoch, if this revocation began one" }
   h.execution:
-    version: 3
+    version: 4
     writers: [k11]
     fields:
       execution: { type: id }
@@ -474,16 +592,16 @@ types:
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "of the ID in the target, which can be long and can hold an address; K11 keeps the ID" }
       user_context: { type: code, values: [on_behalf_of, own_credentials] }
   h.reconciliation:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       tool: { type: ref }
       finding: { type: code, values: [matched, action_without_receipt, receipt_without_action, content_mismatch] }
       receipt: { type: id }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "as in h.execution" }
   k11.rule-document:
     version: 1
     writers: [k11]
@@ -494,25 +612,72 @@ types:
       change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
       document_hash: { type: hash }
   h.guardian:
-    version: 3
+    version: 4
     writers: [k20]
     fields:
-      guardian: { type: short_text }
-      protocol: { type: code, values: [graph, smtp, rest, ext_authz] }
+      guardian: { type: short_text, note: "name of the guardian in its certificate" }
+      protocol: { type: code, values: [graph, smtp, rest, ext_authz, library], note: "library: check of a typed action (K20-D3)" }
       source: { type: code, values: [k11, k01-code], note: "k01-code: one-time code message from k01-front without an action token (ADR-0030)" }
       result: { type: code, values: [block] }
       reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, template_mismatch, internal] }
-      jti: { type: id }
-      rules: { type: short_text }
+      check: { type: code, note: "the exact check of the reason, e.g. expired or used for token_invalid (K20 LLD 2.4)" }
+      jti: { type: id, note: "only when the signature of the action token is valid" }
+      rules: { type: ref_list, note: "prohibitions that have spoken, as id@version" }
   k21.incident:
-    version: 1
+    version: 2
     writers: [k21]
     fields:
       incident: { type: id }
       kind: { type: short_text }
       severity: { type: code, values: [low, medium, high, critical] }
-      change: { type: code, values: [opened, escalated, consequence, closed] }
+      change: { type: code, values: [opened, reported, escalated, acknowledged, consequence, closed], note: "reported: by a person" }
       consequence: { type: code, values: [none, notify, revalidate, halt] }
+      state: { type: code, values: [requested, done, failed, ended], note: "of the consequence" }
+      rule: { type: ref, note: "rule and its version that the consequence comes from" }
+      agent: { type: short_text }
+      tool: { type: ref }
+      action_type: { type: short_text }
+      halt: { type: id, note: "the halt K14 ordered" }
+      code: { type: code, note: "error code with which the consequence failed" }
+      resolution: { type: code, values: [fixed, false_positive, accepted_risk] }
+      signals: { type: ref_list, note: "evidence of the signals behind the change" }
+  k21.rule:
+    version: 1
+    writers: [k21]
+    fields:
+      rule: { type: short_text }
+      version: { type: number }
+      state: { type: code, values: [active, shadow, retired], note: "from now on" }
+      origin: { type: code, values: [product, installation, proposal] }
+      content_hash: { type: hash }
+  k21.erasure:
+    version: 1
+    writers: [k21]
+    fields:
+      request: { type: id, note: "the request of K17; the entry does not say whose it is" }
+      reports: { type: ref_list, note: "reports that have lost their words and who wrote them" }
+      notes: { type: ref_list, note: "incidents that have lost a note" }
+      incidents: { type: ref_list, note: "incidents that the person does not answer for any more" }
+      obligations: { type: ref_list, note: "the same for obligations without an incident" }
+      answers: { type: boolean, note: "answers kept for a repeat of the person's requests went as well" }
+  k04.entry:
+    version: 1
+    writers: [k04]
+    fields:
+      entry: { type: id }
+      kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
+      subject: { type: ref }
+      area: { type: short_text }
+      change: { type: code, values: [registered, version_added, changed, retired] }
+      risk_class: { type: code, values: [minimal, limited, high] }
+      purpose: { type: short_text }
+      version: { type: short_text, note: "for version_added, like the fields below" }
+      manifest_hash: { type: hash }
+      origin: { type: code, values: [human, generated, marketplace, external] }
+      test_run: { type: id }
+    persons:
+      owner: { type: short_text, personal: true }
+      responsible: { type: short_text, personal: true }
   k04.admission:
     version: 1
     writers: [k04]
@@ -522,12 +687,16 @@ types:
       kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
       version: { type: short_text }
       area: { type: short_text }
-      change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited] }
+      change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited, superseded] }
+      risk_class: { type: code, values: [minimal, limited, high] }
       limits_hash: { type: hash }
       manifest_hash: { type: hash }
+      valid_until: { type: timestamp, note: "end of the last day" }
+      reason_hash: { type: hash, note: "what the person said stays in K04" }
+      inherited_from: { type: id }
       incident: { type: id }
   k06.session:
-    version: 1
+    version: 2
     writers: [k06]
     fields:
       session: { type: id }
@@ -535,10 +704,14 @@ types:
       version: { type: short_text }
       mode: { type: code, values: [interactive, trigger, workflow, test] }
       change: { type: code, values: [started, blocked, answered, ended] }
+      delegation: { type: id }
+      isolation: { type: code, note: "for change started: how the sandbox is separated from the host, e.g. gvisor" }
+      runtime: { type: id, note: "for change ended: the runtime at K02 that worked in it" }
       answer_hash: { type: hash, note: "for change answered: written before the answer is released (K06 LLD 2)" }
       flags: { type: short_text }
       refused: { type: code, values: [untrusted_input, sensitive_data, external_effect] }
-      end_reason: { type: code, values: [done, failed, stopped, killed, limit, timeout, revoked] }
+      end_reason: { type: code, values: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left] }
+      steps: { type: number, note: "for change ended" }
       trigger: { type: id }
   k06.trigger:
     version: 1
@@ -562,19 +735,36 @@ types:
       audience_size: { type: number }
       delivered: { type: number }
       confirmed: { type: number }
-  k07.run:
+  k07.hook:
     version: 1
+    writers: [k07]
+    fields:
+      app: { type: short_text }
+      event_type: { type: short_text }
+      event_hash: { type: hash, note: "hash of the identifier that the app gave the event" }
+      content_hash: { type: hash }
+      run: { type: id, note: "run that the event has started" }
+  k07.run:
+    version: 2
     writers: [k07]
     fields:
       run: { type: id }
       definition: { type: short_text }
       version: { type: short_text }
-      change: { type: code, values: [started, step_done, task_created, task_completed, ended] }
+      definition_hash: { type: hash, note: "hash of the manifest in K04" }
+      change: { type: code, values: [started, step_started, step_done, step_failed, task_created, task_completed, task_ended, ended] }
+      trigger: { type: id, note: "event or declaration that started the run without its person" }
+      inputs_hash: { type: hash }
       step: { type: short_text }
-      outcome: { type: short_text }
+      attempt: { type: number }
+      task: { type: id }
+      outcome: { type: short_text, note: "what a person has decided, or timed_out" }
       binding_hash: { type: hash, note: "for decision tasks: hash of the bound content (K07 LLD 3.1)" }
       reason_hash: { type: hash }
+      values_hash: { type: hash, note: "what a person has filled in" }
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
+      error: { type: code, note: "code of the error that ended the step or the run" }
+      origin: { type: code, note: "code of its first cause in another component" }
   k08.test-run:
     version: 1
     writers: [k08]

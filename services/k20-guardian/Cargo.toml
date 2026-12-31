@@ -1,0 +1,58 @@
+[package]
+name = "k20-guardian"
+description = "Guardian of the platform: the last barrier before a tool, which can only block"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[dependencies]
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+bytes = "1.12.2"
+http = "1.6.0"
+http-body = "1.1.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1.23", default-features = false, features = ["tokio"] }
+mycelvion-callctx = { path = "../../libs/rust-callctx" }
+mycelvion-contract = { path = "../../libs/rust-contract" }
+mycelvion-jose-pq = { path = "../../libs/rust-jose-pq" }
+mycelvion-service = { path = "../../libs/rust-service" }
+mycelvion-store = { path = "../../libs/rust-store" }
+mycelvion-trust = { path = "../../libs/rust-trust" }
+mycelvion-wire = { path = "../../libs/rust-wire" }
+regorus = { version = "0.15.0", default-features = false, features = ["arc", "regex", "std", "time"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", default-features = false, features = ["net", "rt", "sync", "time"] }
+tokio-rustls = { version = "0.26.4", default-features = false }
+tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
+tracing = "0.1.45"
+unicode-normalization = "0.1.26"
+unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
+x509-parser = "0.18.1"
+
+[dev-dependencies]
+mycelvion-identity = { path = "../../libs/rust-identity" }
+mycelvion-service = { path = "../../libs/rust-service", features = ["local-installation"] }
+mycelvion-store = { path = "../../libs/rust-store", features = ["local-database"] }
+mycelvion-trust = { path = "../../libs/rust-trust", features = ["local-kernel"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+tokio = { version = "1.55.1", features = ["io-util", "macros"] }
+
+[profile.release]
+# A sum that does not fit ends the request instead of going on with a wrong number.
+overflow-checks = true
+strip = "symbols"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

@@ -1,0 +1,59 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Writer for the evidence chain that checks every entry against the catalogue first.
+- Follower of the halt state with stream, polling and a limit of 30 seconds.
+- Stand-ins for K13 and K14 in tests.
+- Signatures, verification keys and data keys of K18.
+- Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
+- An index for texts that are stored only in sealed form.
+- Tokens for calls to the next component, and the cut-off list for tokens of callers.
+- Access decisions of K03.
+- `trust.Connect`, which makes these connections from the settings of a unit.
+- Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
+- `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
+- Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
+- Stand-in for the collector of K15; `contracttest` checks that a unit reports to it and names nobody.
+- Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
+- Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs; all classes by rank with their descriptions.
+- Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs.
+- `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
+- `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
+- `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
+- `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
+- `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
+- `keys.Certificate` says when a ring is destroyed and when no backup has it any more, and has the certificate as K18 has sent it. In tests a legal hold can keep a ring, and the key store can be slow.
+- The stand-in for K13 gives entries back with the leaf that their content has, and passes on the proofs that a test makes.
+- The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
+- `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+- A component's own token for the area that a call names; before, it was always for the first one that K02 lists.
+- The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
+- `tokens.Endpoint` and `tokens.Refusal`: requests to K02's token endpoint of every kind, for K01.
+- `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
+
+### Changed
+
+- The conditions of readiness name the component that is missing (K02, K03, K14).
+- The stand-in for K13 names the epoch in the answer to a search, as the contract demands.
+- `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
+- Questions to K03 can name the type of an action, for packages and for approvals.
+- Questions to K03 name the action type of a package and the channel.
+- Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
+
+### Fixed
+
+- The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
+- A component finds its own entries also during the call of a person.
+- Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.
+- The stand-ins for K13 and K18 say whether they work, for components that watch them.
+
+### Fixed
+
+- The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
+- The stand-in for K18 has a key that exists only on request not before its component has asked for it.
+- When the stand-in for K02 halts, it answers no question about people either.

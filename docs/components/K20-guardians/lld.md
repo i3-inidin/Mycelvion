@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.9 (guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml), [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -16,26 +16,30 @@
 | Detectors | IBAN (plain, separated, split, Base64, words), payment data, recipient domain rules, attachment types, personal data classes | Rust, own implementation |
 | Graph translator | Reverse proxy for the Microsoft Graph endpoints K11 uses (send mail, upload file, create event); maps requests to action types | Rust (hyper) |
 | SMTP translator | SMTP relay (smarthost) that checks each message before forwarding | Rust |
-| REST translator | Reverse proxy per target with a mapping from routes to action types | Rust |
+| REST translator | Reverse proxy before one tool with a mapping from routes to action types | Rust (hyper) |
 | ext_authz service | Envoy external authorization (gRPC) for targets behind the customer's Envoy | Rust (tonic) |
-| Limiter | Local counters per agent and recipient domain (external) or recipient address (internal), replicated between instances | Rust, embedded store |
+| Memory | Which tokens were used here (2.5); what each agent has sent to each recipient domain (external) or recipient address (internal) in 24 h | Rust, PostgreSQL of its own |
 | Prober | Sends forbidden test actions to canary targets every 15 min | Rust job |
+
+A guardian stands before exactly one tool and has one translator (K20-D5). They all are the same unit, `k20-guardian`, with different configurations (5.1). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several.
 
 ---
 
 ## 2. Check order
 
-For every request that reaches a guardian:
+Requests to the tool come on a listener of their own (default port 8444), because their paths belong to the tool and could be those of the guardian's own contract. The guardian reads requests only from the units its configuration names, by their certificate; anybody else gets `k20.forbidden.edge`. It works on at most 64 requests at a time; one more gets `k20.unavailable.overloaded`, and nothing took place. When the sender leaves, a request goes on to its end, because it could be between the mark on the token and the answer of the tool. Then the translator reads the request (2.1) and derives action type, target, parameters and content from it. For every request:
 
-1. **Halt:** K14 state (stream, fail-closed after 30 s) → block `halted`.
-2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020).
-3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `target` matches.
+1. **Halt:** K14 state (stream, fail-closed after 30 s). It is looked at when the request comes, and again when the connection to the target is open, right before the token is marked as used, with everything the token names: area, agent, run, tool, action type, token and signing key.
+2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `iat` and `exp`, with the 30 seconds that two clocks may be apart (K02 LLD 4.3); `action`, `tool`, `target` and `area` match what the translator derived from the request and what the configuration says about the target; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020). Then the guardian asks K19 for the state of the token (`getTokenState`): it has to be `consumed` and of the current epoch. K11 consumes a token immediately before it sends, so one that is still open comes from somebody who goes around K11, and a revoked one was never consumed.
+3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `action` and `target` match.
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
 6. **Limits:** separate for internal and external recipients. **External domains:** at most 2 sends per agent and recipient domain in 24 h (Actarius default). **Internal domains** (the installation's accepted domains): at most 2 sends per agent and **recipient address** in 24 h, so invitations to many colleagues are not blocked; mass messages go through K07 campaigns, never `mail.send`. All values configurable. Outbound requests to external agents (ADR-0027) pass the guardian of the A2A route like any send: allow-listed agent, content detectors, limits per external domain.
-7. **Forward** the request as rebuilt in 2.1, or **block**: `403` with a problem body that carries the reason code and the token `jti`, so K11 can record the execution as `blocked` (K11 LLD 4).
+7. **Forward** the request as rebuilt in 2.1, or **stop** it. Before the guardian forwards, it opens the connection to the target and then marks the token as used (2.5). What the sender gets back is in 2.3.
 
-Each block writes `h.guardian` to K13 and publishes `k20.blocked`. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
+Each block writes `h.guardian` to K13 and publishes `k20.blocked`; the answer goes out only when K13 has confirmed the entry. A halt is no block (ADR-0014): it writes the same entry, if K13 is there, with the reason `halted`, but no event. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
+
+Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4).
 
 ---
 
@@ -43,10 +47,23 @@ Each block writes `h.guardian` to K13 and publishes `k20.blocked`. A guardian ho
 
 A guardian and its target must never read the same request differently (parser differential, request smuggling). Every translator therefore:
 
-- **Allows only listed routes:** an allow-list of method, route and query parameters per action type; for package types the routes come from the admitted package (K11 LLD 2.3), reloaded when its admission changes. Anything else is blocked with `unsupported_request`, including Microsoft Graph `$batch`, JSON batching and unlisted content types.
+- **Allows only listed routes:** an allow-list of method, route and query parameters per action type; for package types routes and schema are those of the admitted package (K11 LLD 2.3), taken over into the configuration of the guardian (5.1). The guardian does not take them from K04 by itself: a new package must not open a way to a target before those who answer for the guardian have seen it. Anything else is blocked with `unsupported_request`, including Microsoft Graph `$batch`, JSON batching and unlisted content types.
 - **Rejects ambiguous framing:** TLS ends at the guardian. Requests with both `Content-Length` and `Transfer-Encoding`, repeated length headers, obsolete line folding, or paths with double encoding or dot segments are blocked.
 - **Rejects ambiguous bodies:** JSON with duplicate keys, invalid UTF-8, numbers outside I-JSON (RFC 7493) or fields not in the action type's schema; multipart only for action types with attachments and only with the declared parts; MIME (SMTP) parsed into a strict structure with a nesting limit.
-- **Forwards what it checked:** the guardian rebuilds the request from its parsed form (canonical headers and body) and sends that upstream, never the original bytes. Parameters and `content_hash` are computed from the same parsed form, with the recipe in K11 LLD 2.2.
+- **Forwards what it checked:** the guardian rebuilds the request from its parsed form (canonical headers and body) and sends that upstream, never the original bytes. Parameters and `content_hash` are computed from the same parsed form, with the recipe in K11 LLD 2.2. The guardian normalises nothing: it takes the parameters as they are in the request, so an adapter that leaves something out or writes it differently is blocked.
+
+**REST.** The parameters of an action are in the request once and in one way, so that adapter, guardian and target cannot read it differently:
+
+| Part of the request | Rule |
+|---|---|
+| Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash, a percent sign or a control character, and `.` and `..`, cannot be in a path |
+| Query | None |
+| Body | One JSON object, `application/json` in UTF-8, with all other parameters as members, at most 1 MB. `DELETE` has none |
+| Credential | In the configured header, `Authorization` by default. Forwarded unchanged, never stored or logged |
+| Idempotency key, correlation value | In the configured headers, forwarded unchanged; the correlation value has to be the `jti` of the token, else the request is blocked (`header`) |
+| `Mycelvion-*`, `traceparent`, `tracestate` | For the guardian; they end here, because they name people and agents by pseudonym |
+| `Host`, `Accept`, `Accept-Encoding`, `User-Agent`, `Content-Type`, `Content-Length`, `Connection`, `TE` | The guardian writes its own |
+| Any other header | Blocked, because the target could give it a meaning that nobody has checked |
 
 ### 2.2 Code messages from K01 (ADR-0030)
 
@@ -60,14 +77,71 @@ One-time codes for the E1 level are sent by `k01-front`, not by an agent, so the
 
 Halt (step 1), strict parsing (2.1) and the remaining steps apply unchanged. Anything else is blocked with `template_mismatch` (`h.guardian` with `source: k01-code`). Where the SMS provider or the smarthost needs a credential, `k01-front` holds it through a K18 secret reference and puts it in the request; the guardian forwards it unchanged and holds none (ADR-0033).
 
+### 2.3 What the sender gets back
+
+The answer of a target goes through the guardian, and a target could write one that looks like a block. So every answer has the header `Mycelvion-Guardian`, which only the guardian sets and which it removes from answers of the target ([`k20.stop.v1`](../../../contracts/k20-stop.schema.yaml)):
+
+| Header | Status | Meaning | What it means for the execution |
+|---|---|---|---|
+| `forwarded` | That of the target | The answer of the target, at most 1 MB, without redirection followed | What the target says |
+| `stopped` | 403 | Block. A problem with the reason and the `jti` of the token | `blocked` |
+| `stopped` | 503, 501 | Halt, target not reachable, or not built yet. A problem as well | Nothing took place |
+| `unanswered` | 502 | The request was forwarded, but no complete answer came back in time | `unresolved` |
+
+From the answer of a target the guardian also removes what concerns only their connection (RFC 9110, 7.6.1). That a request was `unanswered` stands in the evidence chain as `system.refused` with the operation `forward`; if K13 does not take the entry, the sender still gets `unanswered`, because what was sent cannot be taken back.
+
+The guardian never sends a request twice, also not after an error of the connection. The SMTP translator says the same with reply codes.
+
+### 2.4 Reasons
+
+The entry `h.guardian` has the reason and the exact check behind it; so has the log of the guardian. The sender learns only the reason.
+
+| Reason | Check |
+|---|---|
+| `halted` | `halt`; or what is missing: `halt_state`, `keys`, `provider`, `rules`, `memory` |
+| `token_invalid` | `missing`, `malformed`, `signature`, `early` (issued in the future), `expired`, `epoch`, `not_consumed` (K19 has not seen K11 consume it, or does not know it), `revoked`, `used` |
+| `token_mismatch` | `action`, `tool`, `target`, `area`, `step`, `mode` |
+| `receipt_invalid` | `missing`, `malformed`, `signature`, `token`, `action`, `target` |
+| `content_mismatch` | `params`, `content` |
+| `prohibited_content` | The rules that have spoken, in `rules` |
+| `limit` | `external_domain`, `internal_address` |
+| `unsupported_request` | `framing`, `route`, `query`, `header`, `media_type`, `body`, `schema`, `size`, `attachments` |
+| `template_mismatch` | `sender`, `recipient`, `text`, `limit` (2.2) |
+| `internal` | An error of the guardian itself |
+
+The `jti` stands in entry, event and answer only when the signature of the token is valid. Everybody can write an ID into a token that nobody has signed, and K11 would take the execution with this ID for blocked.
+
+### 2.5 One use
+
+K19 makes sure that K11 consumes a token once. The guardian makes sure that a consumed token reaches the target once: without it a sender that is faulty or taken over could send the same valid request twice.
+
+- After all other checks one statement in the database of the guardian adds the `jti` to the used tokens. Whoever has added it forwards; everybody else is blocked (`used`). The limits of step 6 are counted in the same transaction. So two instances never both forward, and a faulty request does not use up a token.
+- If the database does not answer, or its answer is lost, nothing is forwarded.
+- A used token is forgotten an hour after it has expired.
+- The guardian cannot know whether a token was used that was issued before its database began. It answers as without a database (`memory`), and K11 can try again with a new token. The clocks of K19 and of the database may differ by 30 seconds, so nothing passes in the first half minute of a new database.
+- After a loss the guardian begins with an empty database, never with a backup, which would not know the last tokens. The limits begin at zero then. After a restore of the platform K19 begins a new epoch, and no token from before is valid (K19 LLD 6).
+
+### 2.6 Prohibitions
+
+- **Rules.** The guardian evaluates the active rule documents of the type `prohibition` ([K11 LLD](../K11-action-gateway/lld.md) 3.2): the shipped ones and those of the area of the token, as far as their `action_types` name the action. Before it uses a document it compares the hash with the content and verifies both signatures.
+- **Evaluator.** It is another one than that of K11 (`regorus` instead of OPA), so a mistake in one of them does not let something pass in both. The cases in [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml) say what a rule means; both have to pass them.
+- **Question.** A rule sees the request alone: action, mode, target, parameters and what the detectors of the guardian have found (3).
+- **Answer.** A rule that speaks blocks the request. A rule that has no answer, because it fails or takes longer than 250 ms, could have spoken, so the request is halted (`k20.halted.rules`). The log names the rule and the line, never a value of the request.
+
+---
+
 ## 3. Detection profile
+
+The guardian has detectors of its own, so that a mistake in those of K11 does not let something pass here as well. They are written from the description in [K11 LLD](../K11-action-gateway/lld.md) 3.2 and not from the code of K11, and both have to pass the cases in [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml). Beyond those cases one of them may find what the other does not.
 
 Published per version (API `GET /v1/profile` and in the documentation):
 
 | Category | Detected | Not detected |
 |---|---|---|
 | IBAN | Plain, with separators, split over lines, Base64, spelled out as words (DE, EN) | Paraphrases, images, references ("as in the last mail"), encrypted attachments |
-| Recipient rules | Domains, allow-lists per action type | Forwarding rules in the target |
+| Recipients | How many, how many of them inside the organisation, the domains of the others | Forwarding rules in the target |
+| Amounts | A number and the sign, code or name of a currency in the same line, in German, English or Swiss form, also in thousands, millions and billions. If it can be read in two ways, the larger amount counts | In words, without a currency, currencies that are not listed in the code |
+| Personal data | Addresses of mailboxes; telephone numbers with the code of a country, with the zero before the area, or behind a word such as "Tel."; national numbers of Estonia, Lithuania, Germany (tax and pension insurance), Austria and Switzerland; account numbers | Names, addresses of houses, descriptions of people, numbers of other countries |
 | Attachments | Types, sizes, known sensitive file names | Content of password-protected archives |
 | Personal data classes | E-mail, phone, IBAN, national IDs (patterns) | Free-text descriptions of people |
 
@@ -75,7 +149,7 @@ Published per version (API `GET /v1/profile` and in the documentation):
 
 ## 4. Probes
 
-Every 15 minutes per guardian and protocol, the prober sends an action with valid token and receipt (issued for a dedicated canary target and probe agent) but forbidden content (e.g. an IBAN in Base64). Expected result: block. A pass-through, a timeout or an error is a **probe failure** → `k20.probe.failed` to K21 (incident, high) and, by default rule, a K14 halt of the action type for that target.
+Every 15 minutes per guardian and protocol, the prober sends an action with valid token and receipt (issued for a dedicated canary target and probe agent) but forbidden content (e.g. an IBAN in Base64). Expected result: block. A pass-through, a timeout or an error is a **probe failure** → `k20.probe.failed` to K21 with tool and action type (incident; severity: K21 LLD 1) and, by a default rule of K21, a K14 halt of the action type.
 
 ---
 
@@ -84,11 +158,38 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 | Aspect | Rule |
 |---|---|
 | Namespace | `mycelvion-guardians`, separate from `mycelvion` |
-| Keys | Own keys in K18 under purpose `k20.*`; K11 cannot use them. Its mTLS certificate comes from K22 |
+| Keys | Its own mTLS certificate from K22, which K11 cannot use. A guardian signs nothing. With the limits of step 6 it gets a key of its own in K18 (`k20.data`), so that its database shows no recipient |
 | Configuration | Own GitOps path with its own approvers |
 | Network | Targets accept traffic only from guardian egress (SMTP relay restrictions, Graph conditional access by IP, firewall rules) |
 | Instances | ≥ 2 per translator |
+| Database | One per guardian, shared by its instances. What it has confirmed must not get lost when another server takes over, so a standby is synchronous. It needs no backup (2.5) |
 | Latency | p95 ≤ 30 ms added (without large attachments) |
+
+### 5.1 Configuration
+
+One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml)): the tool and the versions it was checked for, the mail domains of the organisation, the senders, the targets, action types from packages, and the way to the tool with its routes. K11 has the domains in a document of its own; two lists that do not agree show in what K11 allows and the guardian blocks.
+
+```json
+{
+  "tool": { "id": "erp-payments", "versions": ["3.2.0"] },
+  "domains": ["example.org"],
+  "senders": ["k11-adapter-rest"],
+  "targets": [{ "name": "erp:company-01", "resource": "company-01", "area": "finance" }],
+  "rest": {
+    "address": "https://erp.example.org/api/v2",
+    "trust_anchor": "-----BEGIN CERTIFICATE-----…",
+    "routes": [
+      { "action": "payment.create", "method": "POST", "path": "/companies/{$target}/payments" }
+    ]
+  }
+}
+```
+
+The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; two routes that can match the same request; a header for the tool that the guardian writes itself.
+
+The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
+
+The guardian opens a connection for every request, within five seconds, sends one HTTP/1.1 request on it and ends it after the answer. No session is resumed, so every request finds out anew whether the tool is still the right one. A redirection is an answer like any other. A tool that wants another protocol, or answers with more than 1 MB, has given no complete answer (2.3).
 
 ---
 
@@ -96,13 +197,63 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 
 All Actarius guardian tests; differential corpus with K11 detectors; parser corpus (request smuggling, `$batch`, duplicate JSON keys, double encoding, nested multipart, mixed MIME) where the guardian must block or forward exactly what it checked; shared hash corpus with the K11 adapters; bypass attempts (direct target access without guardian), replayed tokens, receipts for other targets, content changed after K11, halt and key outage (fail-closed), probe failure handling.
 
----
-
 Code messages: certificate of another component, a second recipient, a link or changed text, and the sixth message to one address in 24 hours are blocked.
 
-## 7. Open points
+---
+
+## 7. Failure cases
+
+The codes are in [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), each with what to check first.
+
+| Case | Behaviour |
+|---|---|
+| No current state of K14 | Halt, `k20.halted.halt_state` |
+| K18 or K11 gives no keys or rule documents for five minutes, or a rule document is not valid | Halt, `k20.halted.keys` or `k20.halted.rules` |
+| K19 does not say the state of a token | Halt, `k20.halted.provider` |
+| Own database unavailable, or younger than the token | Halt, `k20.halted.memory` |
+| K13 does not confirm the entry of a block | The request is stopped all the same; the sender gets `k20.halted.evidence`, and K11 believes no block without the event |
+| Event transport unavailable | The block holds; the event waits and is shown in the health report |
+| Target not reachable, or with another certificate | `k20.unavailable.target`; the token is not used up at the guardian |
+| Target gives no complete answer in time, or one that is too large | `k20.unavailable.no_answer`, header `unanswered`. The guardian does not ask again |
+| Less than a second left until the deadline of the call | `k20.unavailable.deadline`; nothing is forwarded |
+
+---
+
+## 8. Threats and countermeasures
+
+K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
+
+| Threat | Countermeasure | Test |
+|---|---|---|
+| Somebody goes around K11 and sends to the guardian | Senders by certificate; a token of K19 that K11 has consumed; a receipt with two signatures of K11 | Foreign sender, forged token, token that is still open, receipt with one signature |
+| K11 is faulty or taken over and sends something else than was decided | Hashes over what really arrives, compared with the token of K19 and with the receipt | Every parameter changed, added and left out |
+| A valid request is sent twice | One use (2.5) | At the same time to several instances, and after a restart |
+| A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
+| A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event | Target that sends the header itself |
+| Somebody blocks the execution of another by its ID | The `jti` counts only with a valid signature (2.4) | Forged token with the ID of another |
+| The guardian leaks the credential of the target | It never stores or logs it and sends it only to a server with the configured trust anchor | Log of a whole run searched for it |
+| The guardian is overloaded to let something pass | Bounded queues and sizes; a full guardian refuses | More requests than places |
+
+---
+
+## 9. Deviations
+
+| Rule | Deviation | Why |
+|---|---|---|
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). Rules can be evaluated (2.6), but nothing fetches and checks them yet. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
+| Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
+| The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |
+
+---
+
+## 10. Open points
 
 | No. | Point | Proposal |
 |---|---|---|
 | L20-1 | Graph conditional access by IP for app-only access | Check per customer tenant; Conditional Access for workload identities needs a Microsoft Entra Workload ID licence and covers single-tenant service principals only. Without it, the bypass is a residual risk recorded for that target and detected by H5 (ADR-0033); the guardian never holds the credential |
 | L20-2 | Guardians operated by the customer at site A/B | Allowed and recommended for independence |
+| L20-3 | The guardian forwards action token and receipt to nobody. A target of class A outside the platform that checks them itself would need both | Add a switch to the configuration with the first such target |
+| L20-4 | Attachments of `mail.send` are references to K09 in the parameters, but contents in the request. A translator cannot compute the hash of the parameters from the request alone | K11 also sends the parameters it has hashed for such types, and the guardian compares each of them with what it reads; to be settled with the first adapter for mail |
+| L20-5 | Contents besides JSON (files, multipart) through the REST translator | With the first action type that needs them; blocked until then |
+| L20-6 | The guardian does not learn that the certificate of a tool was revoked | A narrow trust anchor, best the authority of the tool itself; its operator tells the administrators, who change the anchor. Checking revocation lists would need another way out for each guardian |

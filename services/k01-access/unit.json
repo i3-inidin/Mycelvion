@@ -1,0 +1,32 @@
+{
+  "unit": "k01-access",
+  "workload": "k01",
+  "provides": [
+    "k01.api.v1",
+    "k01.internal.v1",
+    "k01.web.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k02.scim.v1",
+    "k04.registry.v1",
+    "k05.assistant.v1",
+    "k09.retrieval.v1",
+    "k11.action.v1",
+    "k12.experience.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1",
+    "k16.budget.v1",
+    "k17.privacy.v1",
+    "k18.key-service.v1",
+    "k21.incidents.v1"
+  ],
+  "follows": [
+    {
+      "contract": "k17.events.v1",
+      "subject": "mycelvion.k17.requests"
+    }
+  ],
+  "database": true,
+  "door": "people"
+}

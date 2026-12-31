@@ -1,0 +1,239 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k10-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k10.events.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k05",
+  "k09",
+  "k14",
+  "k15",
+  "k16"
+ ],
+ "events": [
+  {
+   "message": "k10.provider.state",
+   "subject": "mycelvion.k10.providers",
+   "schema": "event.providers.state"
+  },
+  {
+   "message": "k10.provider.changed",
+   "subject": "mycelvion.k10.providers",
+   "schema": "event.providers.changed"
+  },
+  {
+   "message": "k10.model.changed",
+   "subject": "mycelvion.k10.models",
+   "schema": "event.models.changed"
+  },
+  {
+   "message": "k10.model.quality",
+   "subject": "mycelvion.k10.models",
+   "schema": "event.models.quality"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k10-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k10\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "event.providers.state": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "provider",
+         "state"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "closed",
+           "half_open",
+           "open"
+          ]
+         },
+         "error_rate": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.providers.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "provider",
+         "state",
+         "evidence"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "available",
+           "withdrawn"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.models.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "model",
+         "state"
+        ],
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "measuring",
+           "available",
+           "withdrawn"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.models.quality": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "model",
+         "test_set",
+         "scores"
+        ],
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "test_set": {
+          "type": "string"
+         },
+         "scores": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "number"
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

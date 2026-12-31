@@ -1,0 +1,3 @@
+contracts/k16-budget.openapi.yaml -> src/api/generated/k16.budget.v1.json
+contracts/k16-events.asyncapi.yaml -> src/api/generated/k16.events.v1.json
+contracts/k16-errors.yaml -> src/api/generated/k16.errors.v1.json

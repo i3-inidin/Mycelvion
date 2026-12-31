@@ -1,0 +1,58 @@
+# k09-retrieval
+
+## Purpose
+
+Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
+
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), and the deletion log with the erasures that K17 decides about (LLD 3.4). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+
+## Contracts
+
+| Contract | Version | Role |
+|---|---|---|
+| `k09.retrieval.v1` | 0.14 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
+| `k09.availability.v1` | 0.2 | provided |
+| `k09.events.v1` | 0.2 | published: `k09.source.state`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
+| `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
+| `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
+| `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions |
+| `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+
+## Run locally
+
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K10, K13, K14, K18, the PostgreSQL database that it shares with `k09-ingest`, the event transport, and three programs that are not ours: the indexes [k09-search](../k09-search/README.md) and [k09-vectors](../k09-vectors/README.md) and the store [k09-originals](../k09-originals/README.md).
+
+## Test
+
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS, the indexes and the store in containers. The trust kernel are the stand-ins of [go-trust](../../libs/go-trust/README.md), and a stand-in for K10 makes vectors of the words of a text.
+
+## Configuration
+
+Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)), and of the database, the store and the indexes ([go-knowledge](../../libs/go-knowledge/README.md)), and `MYCELVION_K09_K10_ADDRESS`, the address of the model gateway. Database, store and indexes are the same as those of `k09-ingest`.
+
+Sources and knowledge spaces are not settings. A person with the right `knowledge.manage` sets them up through K01.
+
+## Operations
+
+Health as in every unit. One log line per request, without content. The unit is not ready without the database and without the catalogues of K03. The notice `events of changes` in the health report says since when events wait because the event transport does not take them; the change itself is in effect.
+
+- Health reason `deletions`: the unit compares its deletions with the evidence chain at every start, and answers `k09.halted.deletions` until none is missing. If it does not end, look whether K13 answers and whether `k09-ingest` runs: after a restore of the database each of the two units brings back its own deletions. The log line `deletions are not compared` has the reason in `code`; with `k09.halted.deletions` numbers are missing that only the other unit can bring back.
+- Health notice `k09-search`: the full-text index does not answer. Questions are then answered by meaning only (`mode: vector`, `completeness: partial`), or with `completeness: unavailable` when there are no vectors either. Single passages are refused as `k09.unavailable.provider`.
+- Health notice `k09-vectors`: the index of the vectors does not answer. Questions are then answered by words only (`mode: fulltext`), and the answer is complete.
+- Log line `full-text index does not answer` or `nothing is looked for by its meaning`: a part of a search is missing; `code` names the reason. With `forbidden.denied` or `forbidden.no_model` no model may be used for questions: look at the rules of K10 for the area.
+- Health notice `k09-originals`: the store does not answer. Originals are refused as `k09.unavailable.provider`; questions go on.
+- Log line `the index has another text than the metadata` (error): the passage with this `id` is not given out. Either the index was changed by somebody else, or K09 has a defect.
+- An answer without evidence takes until the next full half second. That is intended (see below) and no sign of load.
+
+## Security notes
+
+- A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
+- K03 decides about every item at the moment of the question, with the readers that the metadata have, and nothing is given out without its entry in the evidence chain (I-03, I-04). What the index returns is only a hint.
+- An answer never tells that something was left out: no counts, no policy version without evidence, and the same time for nothing found and nothing allowed.
+- The token limits a person as well: its scope names all knowledge of the area or single knowledge spaces.
+- Originals are given out only under the purposes `answer-question`, `act-on-behalf` and `audit`.
+- Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
+- K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
+- Only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
+- A change takes effect only with its entry in the evidence chain (I-03). If the transaction fails after the entry was written, the entry stands for a change without effect.
+- `trust` cannot be set: it follows from who can write into the source (ADR-0037), and a wish for another value is refused.

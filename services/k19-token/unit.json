@@ -1,0 +1,25 @@
+{
+  "unit": "k19-token",
+  "workload": "k19",
+  "provides": [
+    "k19.action-token.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k03.decision.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1",
+    "k16.budget.v1",
+    "k18.key-service.v1"
+  ],
+  "publishes": "k19.events.v1",
+  "follows": [
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.delegations" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.runtimes" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.task-plans" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.revocations" },
+    { "contract": "k18.events.v1", "subject": "mycelvion.k18.keys" },
+    { "contract": "k18.events.v1", "subject": "mycelvion.k18.operations" }
+  ],
+  "database": true
+}

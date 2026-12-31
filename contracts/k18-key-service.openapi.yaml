@@ -5,19 +5,20 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.6.4
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
     All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose
-    and Mycelvion-Run. K18 decides by the certificate and the key catalogue (ADR-0020). A person's
-    access token is needed only for person-bound rings (k12.user, k13.person, k02.order): its sub
-    must be the ring's holder, and for k02.order its auth_time at most 5 minutes old. K18 holds no
+    and Mycelvion-Run. K18 decides by the certificate and the key rules (k18.key-rules.v1, ADR-0020).
+    A person's access token is needed only for user-bound rings (k12.user, k02.order): its sub must be
+    the ring's holder, and for k02.order its auth_time at most 5 minutes old. The rings of the evidence
+    chain (k13.person) have a person too, but nobody is signed in when K13 uses them. K18 holds no
     workload CA; component certificates come from K22.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k18.key-service.v1
-  x-mycelvion-consumers: [k02, k09, k11, k12, k13, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k06, k07, k09, k11, k12, k13, k14, k17, k18, k19, k20]
 servers:
   - url: https://k18-keys.{namespace}.svc
     variables:
@@ -34,8 +35,10 @@ paths:
     post:
       tags: [Use]
       operationId: sign
-      summary: Signature over a hash
-      description: "Signature over a hash."
+      summary: Signature with the keys of a purpose
+      description: >
+        Signature over what the caller has prepared: a hash, the external mu of ML-DSA, or for
+        Ed25519 a short statement. K18 never gets the content that is signed.
       security:
         - mtls: []
         - mtls: []
@@ -58,14 +61,17 @@ paths:
                 $ref: "k18-key-service.schemas.yaml#/$defs/SignResult"
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "429": { $ref: "#/components/responses/Halted" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/wrap:
     post:
       tags: [Use]
       operationId: wrap
       summary: Generate a new data key or wrap an existing one
-      description: "Generate a new data key or wrap an existing one."
+      description: >
+        Generate a new data key or wrap an existing one. A caller learns only here whether a ring
+        exists: 404 means that it has to create the ring first.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -84,6 +90,8 @@ paths:
                 $ref: "k18-key-service.schemas.yaml#/$defs/WrapResult"
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/unwrap:
     post:
@@ -113,13 +121,18 @@ paths:
                 $ref: "k18-key-service.schemas.yaml#/$defs/UnwrapResult"
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/keys:
     post:
       tags: [Administration]
       operationId: createKey
       summary: Create a key or ring for a purpose from the catalogue
-      description: "Create a key or ring for a purpose from the catalogue."
+      description: >
+        Create a ring, or the key of a purpose that exists only when its owner needs it (on_request in
+        the key rules). K18 creates all other keys of the catalogue itself. What exists already is
+        409; the caller knows the ring by its identifier and goes on with it.
       security:
         - mtls: []
         - mtls: []
@@ -140,8 +153,10 @@ paths:
             application/json:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/Key"
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/keys/{ref}:
     get:
@@ -159,31 +174,45 @@ paths:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/Key"
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/keys/{ref}/rotate:
     post:
       tags: [Administration]
       operationId: rotateKey
-      summary: Create a new version; the old one moves to verify_only after the lead time
-      description: "Create a new version; the old one moves to verify_only after the lead time."
+      summary: Create the version after the named one
+      description: >
+        Create the version after the named one. K18 rotates by itself; only purposes whose rules name a
+        caller for it are rotated on request, because this caller binds a version to something of its
+        own, for example a certificate. So the new version signs at once, and the versions before it
+        still sign when the caller names them. When there is a later version that works, that one is
+        returned, so a repeat is safe.
       parameters:
         - $ref: "#/components/parameters/Ref"
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       responses:
         "202":
-          description: Rotation scheduled
+          description: The new version
           content:
             application/json:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/Key"
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/destructions:
     post:
       tags: [Administration]
       operationId: destroy
       summary: Destroy a key or ring with proof (O-04)
-      description: "Destroy a key or ring with proof (O-04)."
+      description: >
+        Destroy a ring, or after a compromise one version of its key (O-04). From the answer on nobody
+        can use it. The certificate says how far the destruction is; K18 goes on with it by itself. A
+        repeat with the same request and the same ring or key returns the same certificate as it is by
+        then. 409 means that a legal hold keeps the ring (K17 LLD 3.1). When K17 does not say so,
+        nothing is destroyed and the answer is 503.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -204,13 +233,19 @@ paths:
             application/json:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/DestructionCertificate"
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooMany" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/destructions/{id}:
     get:
       tags: [Administration]
       operationId: getDestructionCertificate
-      description: "Get destruction certificate. Returns: destruction certificate."
+      description: >
+        The certificate of a destruction as it is now, for every component that may do something with
+        the keys of the purpose.
       parameters:
         - name: id
           in: path
@@ -225,6 +260,8 @@ paths:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/DestructionCertificate"
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/health:
     get:
       tags: [Administration]
@@ -242,7 +279,9 @@ paths:
       tags: [Verification keys]
       operationId: jwksForPurpose
       summary: Verification keys of a purpose (contract k18.verification-keys.v1)
-      description: "Verification keys of a purpose (contract k18.verification-keys.v1)."
+      description: >
+        Verification keys of a purpose (contract k18.verification-keys.v1). For a purpose with rings
+        the ring has to be named: a list of all would show who has one.
       security: []
       parameters:
         - name: purpose
@@ -250,6 +289,12 @@ paths:
           required: true
           schema:
             $ref: "k18-key-service.schemas.yaml#/$defs/PurposeName"
+        - name: ring
+          in: query
+          required: false
+          description: Identifier of the ring; only for purposes with rings, and required there
+          schema:
+            $ref: "k18-key-service.schemas.yaml#/$defs/RingId"
       responses:
         "200":
           description: JWK set per RFC 7517
@@ -257,11 +302,14 @@ paths:
             application/jwk-set+json:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/JwkSet"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /.well-known/jwks.json:
     get:
       tags: [Verification keys]
       operationId: jwksAll
-      description: "Jwks all. Returns: all published verification keys."
+      description: "All published verification keys, except those of rings."
       security: []
       responses:
         "200":
@@ -270,6 +318,7 @@ paths:
             application/jwk-set+json:
               schema:
                 $ref: "k18-key-service.schemas.yaml#/$defs/JwkSet"
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -279,7 +328,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Only for person-bound rings. The person's access token from K02, audience k18, forwarded by the calling component.
+      description: Only for user-bound rings. The person's access token from K02, audience k18, forwarded by the calling component.
   parameters:
     Purpose:
       name: Mycelvion-Purpose
@@ -313,14 +362,26 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
+    NotFound:
+      description: No such ring, key, purpose or certificate
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    TooMany:
+      description: More uses per second than the key rules allow; retryable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
     Halted:
-      description: Halted (store, journal, K13, halt or rate); retryable
+      description: Halted (store, journal, K13 or halt); retryable
       content:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
     Conflict:
-      description: Already exists
+      description: Exists already, or kept by a legal hold
       content:
         application/problem+json:
           schema:

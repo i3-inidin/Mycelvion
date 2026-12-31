@@ -1,0 +1,52 @@
+[package]
+name = "mycelvion-service"
+description = "The frame every Rust component runs in: server, client, settings, start, health and end"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[features]
+# An installation inside the process. Only tests may switch it on.
+local-installation = ["mycelvion-identity/local-ca"]
+
+[[test]]
+name = "service"
+required-features = ["local-installation"]
+
+[dependencies]
+bytes = "1.12.2"
+http = "1.6.0"
+http-body = "1.1.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", default-features = false, features = ["client", "http1", "http2", "server"] }
+hyper-util = { version = "0.1.23", default-features = false, features = ["server-auto", "tokio"] }
+mycelvion-callctx = { path = "../rust-callctx" }
+mycelvion-contract = { path = "../rust-contract" }
+mycelvion-identity = { path = "../rust-identity" }
+mycelvion-wire = { path = "../rust-wire" }
+regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-gencat"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+mycelvion-callctx = { path = "../rust-callctx", features = ["local-issuer"] }
+mycelvion-identity = { path = "../rust-identity", features = ["local-ca"] }
+mycelvion-jose-pq = { path = "../rust-jose-pq" }
+tokio = { version = "1.55.1", features = ["io-util"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

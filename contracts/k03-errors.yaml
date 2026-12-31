@@ -1,0 +1,68 @@
+# Error codes of K03 beyond the reasons every component has (ADR-0042; K03 LLD 9).
+# Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
+x-mycelvion-contract: k03.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.2.0
+description: >
+  Errors of the access decision; the reasons of every component are in error-reasons.yaml. A denial is
+  no error: it is an answer with the result deny.
+errors:
+  - code: invalid.policy_set
+    status: 400
+    title: The policy set does not pass its checks
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      A policy does not match the schema, breaks a rule for policy sets, or a test case gives another
+      result than expected. The detail names every policy and case for the proposer. Nothing was stored.
+    alert: none
+  - code: conflict.version
+    status: 409
+    title: Another version of the policy set is active
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The version was based on one that is no longer the active one. Propose the change again on top of
+      the active version, so that nobody undoes it unnoticed.
+    alert: none
+  - code: conflict.state
+    status: 409
+    title: The version is not in a state that allows this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Only a proposed version can be approved, only an approved one can go into shadow mode or become
+      active, only an earlier active one can come back. Another activation may also be running.
+    alert: none
+  - code: conflict.second_person
+    status: 409
+    title: A second person has to do this
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The proposer tried to approve their own policy set. Another member of the policy administrators of
+      the area has to read and approve it.
+    alert: none
+  - code: halted.policy_version
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      This instance does not have the active policy version yet, or an instance did not load a new one
+      in time. Decisions wait instead of using old rules. Check the log and the database of K03.
+    alert: warning
+  - code: halted.consistency
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The policy sets in the database of K03 are not those of the evidence chain: somebody has changed
+      the database, or an older copy was restored. The health report names the area and what differs.
+      Nothing is decided there, the other areas go on. Find out who had access, and restore the
+      database (K03 LLD 5.4).
+    alert: page

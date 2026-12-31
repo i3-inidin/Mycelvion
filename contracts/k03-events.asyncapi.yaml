@@ -8,15 +8,16 @@ info:
   tags:
   - name: k03
     description: "K03 Access decision"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     K03 events (K03 LLD, sections 5 and 6), as CloudEvents 1.0. Crossings and K01 use
-    them to drop cached decisions and to reload catalogues. Individual decisions are
-    not published as events; they are in the evidence chain.
+    them to drop cached decisions and to reload catalogues; K08 tests proposed policy
+    sets with them (K08 LLD 6.1). Individual decisions are not published as events; they
+    are in the evidence chain.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k03.events.v1
-  x-mycelvion-consumers: [k01, k05, k09, k10, k11, k15, k17, k19]
+  x-mycelvion-consumers: [k01, k02, k05, k08, k09, k10, k11, k12, k15, k17, k19]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -59,14 +60,17 @@ components:
   messages:
     PolicySetChanged:
       name: k03.policy-set.changed
-      description: A policy set version was proposed, approved, put into shadow mode, activated or rolled back
+      description: >
+        A policy set version was proposed, approved, rejected, put into shadow mode, activated or
+        rolled back. The event of an activation follows when every running instance decides with the
+        new version.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
           - properties:
               data:
                 type: object
-                required: [set, version, state, policy_version, evidence]
+                required: [set, tier, version, state, policy_version, evidence]
                 properties:
                   set: { type: string }
                   tier: { type: string, enum: [baseline, default, area] }
@@ -74,7 +78,7 @@ components:
                   version: { type: integer }
                   state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
                   policy_version:
-                    description: Combined policy version now in effect
+                    description: Combined policy version now in effect in the area of the set
                     type: string
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     CatalogueChanged:

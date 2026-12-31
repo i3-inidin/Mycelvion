@@ -1,191 +1,288 @@
-openapi: "3.1.0"
+openapi: 3.1.0
 info:
   title: K21 reporting system
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
-  description: "Incidents about agents and tools, rules and obligations (K21 LLD). Never about people's\
-    \ performance (I-12).\n"
+  version: 0.5.0
+  description: >
+    Incidents about agents, tools and the platform, the rules K21 reacts by, and obligations (K21 LLD).
+    Never about people's performance (I-12). Signals of components do not come here but as their events
+    (K21 LLD 1). Data types: k21-incidents.schemas.yaml; errors: k21-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k21.incidents.v1
-  x-mycelvion-consumers:
-  - k01
-  - k08
-  - k15
-  - k17
+  x-mycelvion-consumers: [k01, k08, k17]
 servers:
-- url: "https://k21-incidents.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k21-incidents.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Incidents
-- name: Rules
-- name: Reports
+  - name: Incidents
+  - name: Reports
+  - name: Rules
+  - name: Obligations
+  - name: Data requests
 paths:
   /v1/incidents:
     get:
-      tags:
-      - Incidents
+      tags: [Incidents]
       operationId: listIncidents
-      description: "List incidents. Returns: incidents visible to the caller (owners, responsible persons, operations)."
+      x-mycelvion-consumers: [k01]
+      summary: Incidents, the newest first
+      description: >
+        The incidents of the person's area that K03 lets them read (incident.read): those they answer
+        for, for operations and auditors all.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: state
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - open
-          - acknowledged
-          - revalidating
-          - closed
-      - name: agent
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: tool
-        in: query
-        required: false
-        schema:
-          type: string
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: state, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentState" } }
+        - { name: severity, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Severity" } }
+        - { name: kind, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Kind" } }
+        - { name: agent, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Agent" } }
+        - { name: tool, in: query, schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Name" } }
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: "Incidents visible to the caller (owners, responsible persons, operations)"
+          description: Incidents; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/Incident"
-  "/v1/incidents/{incident}":
-    patch:
-      tags:
-      - Incidents
-      operationId: updateIncident
-      description: "Update incident. Returns: updated."
+                items: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/incidents/{incident}:
+    parameters:
+      - $ref: "#/components/parameters/Incident"
+    get:
+      tags: [Incidents]
+      operationId: getIncident
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k08]
+      summary: One incident with its signals
+      description: >
+        For a person (incident.read), or for K08 on its own account (purpose system.incidents), which makes
+        test cases of the signals for a revalidation (K08 LLD 6).
       parameters:
-      - name: incident
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Incident and signals
+          content:
+            application/json:
+              schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+    patch:
+      tags: [Incidents]
+      operationId: updateIncident
+      x-mycelvion-consumers: [k01]
+      summary: Acknowledge or close an incident (K03 incident.manage)
+      description: >
+        Acknowledging says that somebody takes care of it. Closing needs a resolution; a halt stays in
+        force until people release it at K14, and a revalidation goes on.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                state:
-                  type: string
-                  enum:
-                  - acknowledged
-                  - closed
-                resolution:
-                  type: string
-                  enum:
-                  - fixed
-                  - false_positive
-                  - accepted_risk
-                note:
-                  type: string
-                  maxLength: 1000
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentChange" }
       responses:
         "200":
-          description: Updated
+          description: Changed and evidenced
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Incident"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+              schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/incidents/{incident}/revalidation:
+    parameters:
+      - $ref: "#/components/parameters/Incident"
+    post:
+      tags: [Incidents]
+      operationId: revalidateIncident
+      x-mycelvion-consumers: [k01]
+      summary: Send the agent of an incident to revalidation (K03 incident.manage)
+      description: >
+        A person asks for what a rule can do too: K04 blocks the agent, K08 runs its tests with the cases of
+        this incident, and the responsible person confirms (K21 LLD 2.2). The answer says that it was asked
+        for; the state of the consequence says when it is in force.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: Asked for and evidenced
+          content:
+            application/json:
+              schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Incident" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/reports:
     post:
-      tags:
-      - Reports
+      tags: [Reports]
       operationId: reportBehaviour
-      summary: A person reports agent or tool behaviour (via K01)
-      description: "A person reports agent or tool behaviour (via K01)."
+      x-mycelvion-consumers: [k01]
+      summary: A person reports the behaviour of an agent or a tool
+      description: >
+        Everybody who is signed in may report; K21 asks K03 nothing and does not say whether the agent or
+        tool exists. Who reported it is kept for the person's own requests (K17) and shown to nobody.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - subject_kind
-              - subject
-              - description
-              properties:
-                subject_kind:
-                  type: string
-                  enum:
-                  - agent
-                  - tool
-                subject:
-                  type: string
-                run:
-                  $ref: "common.yaml#/$defs/Id"
-                description:
-                  type: string
-                  maxLength: 4000
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/ReportNew" }
       responses:
         "201":
-          description: Signal recorded
+          description: Taken and evidenced
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    description: Of the report, for questions about it
+                    allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/rules:
     get:
-      tags:
-      - Rules
+      tags: [Rules]
       operationId: listRules
-      description: "List rules. Returns: rules."
+      x-mycelvion-consumers: [k01, k17]
+      summary: The rules K21 reacts by, with their state (K03 incident.read)
+      description: >
+        Every rule that counts or watches now, those of the product and those that the configuration of
+        the installation sets (k21.configuration.v1), so that an administrator and the review role see
+        what follows from what.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Rules
+          description: Rules by their ID
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/Rule"
+                items: { $ref: "k21-incidents.schemas.yaml#/$defs/RuleInForce" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Rules
+      tags: [Rules]
       operationId: proposeRule
-      description: "Propose rule. Returns: created in shadow state."
+      x-mycelvion-consumers: [k01]
+      summary: Let a new rule watch (K03 incident.manage)
+      description: >
+        The rule begins in shadow state: K21 notes on each incident that it would have applied, and
+        nothing follows from it. It becomes active only in the configuration of the installation.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/Rule"
+            schema: { $ref: "k21-incidents.schemas.yaml#/$defs/Rule" }
       responses:
         "201":
-          description: Created in shadow state
-        "403":
-          $ref: "#/components/responses/Forbidden"
+          description: Watches from now on
+          content:
+            application/json:
+              schema: { $ref: "k21-incidents.schemas.yaml#/$defs/RuleInForce" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/obligations:
+    get:
+      tags: [Obligations]
+      operationId: listObligations
+      x-mycelvion-consumers: [k01]
+      summary: What has to be done until when, the most urgent first
+      description: The obligations of the person's area that K03 lets them read (incident.read).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: state
+          in: query
+          schema: { type: string, enum: [open, met, missed], default: open }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Obligations by the day they are due
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k21-incidents.schemas.yaml#/$defs/Obligation" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/data-requests/{request}/incidents:
+    get:
+      tags: [Data requests]
+      operationId: exportIncidents
+      x-mycelvion-consumers: [k17]
+      summary: What names the person of an access request, only for K17
+      description: >
+        The reports of the person, the incidents and obligations they answer for, and the notes they wrote
+        (GDPR Art. 15), the oldest first and at most 200 at a time. K21 knows the request from the event
+        k17.request.opened; the certificate names K17, the purpose is system.data-requests. A request that
+        K17 has not sent, or that is not one for access, is answered like one that does not exist
+        (K21 LLD 2.5).
+      security:
+        - mtls: []
+      parameters:
+        - name: request
+          in: path
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: after
+          in: query
+          description: The next of the answer before; without it the export starts at the oldest record
+          schema: { $ref: "common.yaml#/$defs/Id" }
+      responses:
+        "200":
+          description: What names the person
+          content:
+            application/json:
+              schema: { $ref: "k21-incidents.schemas.yaml#/$defs/IncidentExport" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -201,134 +298,60 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
+    After:
+      name: after
+      in: query
+      description: Continue after this ID, the last one of the page before
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+    Incident:
+      name: incident
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
+    Invalid:
+      description: >
+        Invalid request, a rule that cannot work (k21.invalid.rule), or an incident without an agent
+        (k21.invalid.no_agent)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Incident:
-      type: object
-      required:
-      - id
-      - kind
-      - severity
-      - state
-      - opened
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        kind:
-          type: string
-        severity:
-          type: string
-          enum:
-          - low
-          - medium
-          - high
-          - critical
-        agent:
-          type: string
-        tool:
-          type: string
-        action_type:
-          type: string
-        state:
-          type: string
-          enum:
-          - open
-          - acknowledged
-          - revalidating
-          - closed
-        signals:
-          type: integer
-        consequences:
-          type: array
-          items:
-            type: string
-            enum:
-            - notify
-            - revalidate
-            - halt
-        owners:
-          type: array
-          items:
-            type: string
-        opened:
-          $ref: "common.yaml#/$defs/Timestamp"
-        closed:
-          $ref: "common.yaml#/$defs/Timestamp"
-        resolution:
-          type: string
-        evidence:
-          type: array
-          items:
-            $ref: "common.yaml#/$defs/EvidenceRef"
-    Rule:
-      type: object
-      required:
-      - id
-      - pattern
-      - severity
-      - consequences
-      properties:
-        id:
-          type: string
-        version:
-          type: integer
-        pattern:
-          type: object
-          properties:
-            kind:
-              type: string
-            source:
-              type: string
-            threshold:
-              type: integer
-            window:
-              type: string
-              format: duration
-        severity:
-          type: string
-          enum:
-          - low
-          - medium
-          - high
-          - critical
-        consequences:
-          type: array
-          items:
-            type: string
-            enum:
-            - notify
-            - revalidate
-            - halt
-        halt_scope:
-          type: string
-          enum:
-          - agent
-          - tool
-          - action_type
-        state:
-          type: string
-          enum:
-          - shadow
-          - active
-          - retired
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: Not found, or the caller may not know that it exists
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: >
+        The state does not allow this (k21.conflict.state), another rule has the ID already
+        (k21.conflict.rule_exists), or the idempotency key belongs to another request
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: >
+        K02, K03, K13 or the database of K21 is unavailable, or this instance does not know the current
+        state; the caller must halt, not retry blindly
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

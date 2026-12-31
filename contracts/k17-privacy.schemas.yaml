@@ -1,0 +1,488 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k17-privacy.schemas"
+title: "Data types of k17.privacy.v1"
+description: >
+  Schemas of k17-privacy.openapi.yaml, kept apart from it because of the size target (guideline
+  2.2). Part of k17.privacy.v1; versioned with it.
+x-mycelvion-contract: k17.privacy.v1
+$defs:
+  Component:
+    description: A component without its unit, e.g. k16
+    type: string
+    pattern: "^k[0-9]{2}$"
+  Person:
+    description: Pseudonym of a person (K02), never a name
+    type: string
+    pattern: "^p-[0-9a-z]{26}$"
+  Justification:
+    description: Why a person decides so, in their words; it stays in K17, the evidence chain gets its hash
+    type: string
+    minLength: 3
+    maxLength: 2000
+
+  # Data requests (K17 LLD 3)
+  RequestKind:
+    description: GDPR Art. 15 (access), 17 (erasure), 16 (rectification) and 21 (objection)
+    type: string
+    enum: [access, erasure, rectification, objection]
+  RequestState:
+    description: >
+      open: recorded, the holders are being told. waiting_for_holders: at least one holder has not
+      confirmed. waiting_for_decision: a holder left a part to the controller. kept_by_legal_hold: what
+      is left is kept by a legal hold (GDPR Art. 17(3)(e)). closing: every holder has confirmed, K17 has
+      the keys of the person destroyed and makes the proof package. complete: nothing is left to do.
+      rejected: the controller has refused the request.
+    type: string
+    enum: [open, waiting_for_holders, waiting_for_decision, kept_by_legal_hold, closing, complete, rejected]
+  RequestNew:
+    type: object
+    required: [kind]
+    additionalProperties: false
+    properties:
+      kind: { $ref: "#/$defs/RequestKind" }
+      subject:
+        description: Somebody else than the caller; only with the action privacy.manage
+        $ref: "#/$defs/Person"
+      note:
+        description: What the person wants to say about it
+        type: string
+        maxLength: 2000
+  Request:
+    type: object
+    required: [id, kind, subject, on_behalf, area, state, opened, due, delayed, holders]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      kind: { $ref: "#/$defs/RequestKind" }
+      subject: { $ref: "#/$defs/Person" }
+      on_behalf: { type: boolean, description: Somebody else opened it for the person }
+      area:
+        description: Area in which it was opened; its data protection officer sees it
+        $ref: "common.yaml#/$defs/Area"
+      note: { type: string, description: What the person said; deleted when the request ends }
+      state: { $ref: "#/$defs/RequestState" }
+      opened: { $ref: "common.yaml#/$defs/Timestamp" }
+      due:
+        description: One month after it was opened (GDPR Art. 12(3))
+        $ref: "common.yaml#/$defs/Timestamp"
+      delayed: { type: boolean, description: After 14 days holders were missing }
+      holders:
+        type: array
+        items: { $ref: "#/$defs/HolderPart" }
+      keys:
+        description: For an erasure, the keys that K18 destroys after the holders have confirmed
+        type: array
+        items: { $ref: "#/$defs/DestroyedKey" }
+      decisions:
+        type: array
+        items: { $ref: "#/$defs/RequestDecided" }
+      ended:
+        description: When it was complete or rejected
+        $ref: "common.yaml#/$defs/Timestamp"
+      export_until:
+        description: Until when the person can fetch the data of an access request
+        $ref: "common.yaml#/$defs/Timestamp"
+      evidence:
+        description: Entry of the opening
+        $ref: "common.yaml#/$defs/EvidenceRef"
+  RequestList:
+    type: object
+    required: [requests]
+    properties:
+      requests:
+        type: array
+        items: { $ref: "#/$defs/Request" }
+      next: { description: Where the following page starts; missing in the last one, $ref: "common.yaml#/$defs/Id" }
+  HolderPart:
+    description: One holder of the request and what it has confirmed
+    type: object
+    required: [component, state]
+    properties:
+      component: { $ref: "#/$defs/Component" }
+      state:
+        description: >
+          waiting: no confirmation yet, or none since K17 has to ask again. settled: the controller has
+          decided about what the holder left open. All others are the result the holder confirmed.
+        type: string
+        enum: [waiting, done, nothing_held, partial, refused_legal_hold, settled]
+      asked:
+        description: When K17 asked it the last time; missing while others come first (K17 LLD 3.3)
+        $ref: "common.yaml#/$defs/Timestamp"
+      confirmed:
+        description: Time of the last confirmation
+        $ref: "common.yaml#/$defs/Timestamp"
+      export: { type: boolean, description: The holder has data for getExport }
+      evidence:
+        type: array
+        items: { $ref: "common.yaml#/$defs/EvidenceRef" }
+      destruction_certificates:
+        type: array
+        items: { $ref: "common.yaml#/$defs/Id" }
+      objects_open:
+        description: How many objects the controller still has to decide about
+        type: integer
+        minimum: 0
+      objects:
+        description: Those objects; only for the data protection officer
+        type: array
+        items: { $ref: "common.yaml#/$defs/Id" }
+      note: { type: string }
+  Confirmation:
+    description: What a holder has done for a request. The certificate of the call names the holder.
+    type: object
+    required: [result]
+    additionalProperties: false
+    properties:
+      result:
+        description: >
+          done: all of it. nothing_held: the holder has nothing about the person. partial: the rest is for
+          the controller to decide, as the note or the objects say. refused_legal_hold: only for an erasure,
+          a legal hold keeps data back; the holder goes on after k17.request.resumed.
+        type: string
+        enum: [done, nothing_held, partial, refused_legal_hold]
+      round:
+        description: >
+          The round of the event that the holder has acted on (k17.events.v1); missing means 1. A result of
+          an earlier round does not count
+        type: integer
+        minimum: 1
+      export_ref:
+        description: >
+          Only for an access request, where the data is at the holder, e.g. /v1/data-requests/<request>/usage.
+          K17 fetches it with the operation that the holder registry names (K17 LLD 3.2), never from an
+          address in a confirmation.
+        type: string
+        maxLength: 500
+      evidence:
+        type: array
+        maxItems: 100
+        items: { $ref: "common.yaml#/$defs/EvidenceRef" }
+      destruction_certificates:
+        description: Certificates of K18 for keys that the holder had destroyed itself
+        type: array
+        maxItems: 100
+        items: { $ref: "common.yaml#/$defs/Id" }
+      objects:
+        description: Only with partial, objects of others that mention the person; the controller decides about them
+        type: array
+        maxItems: 500
+        uniqueItems: true
+        items: { $ref: "common.yaml#/$defs/Id" }
+      note:
+        description: What the holder left out and why, in fixed words of its own; never content or a name
+        type: string
+        maxLength: 500
+  DestroyedKey:
+    description: >
+      An order to K18 to destroy a ring of the person. A ring is there twice when something could come under
+      the pseudonym after its first destruction (K17 LLD 3.4).
+    type: object
+    required: [purpose, state]
+    properties:
+      purpose: { type: string, description: "Purpose of the ring in the key catalogue of K18, e.g. k12.user" }
+      year:
+        description: Only for k13.person, the year of the entries in the evidence chain
+        type: integer
+      retention:
+        description: Only for k13.person, the retention class of these entries
+        type: string
+        enum: [short, standard, long]
+      state:
+        description: >
+          waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the
+          certificate: an executed key is in backups until backup_free_from, a complete one in none any
+          more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
+        type: string
+        enum: [waiting, requested, executed, complete, failed, nothing_held, refused_legal_hold]
+      certificate:
+        description: Destruction certificate of K18
+        $ref: "common.yaml#/$defs/Id"
+      executed: { $ref: "common.yaml#/$defs/Timestamp" }
+      backup_free_from: { $ref: "common.yaml#/$defs/Timestamp" }
+  RequestDecision:
+    description: What the controller decides about a request; the person concerned can read it
+    type: object
+    required: [decision, justification]
+    additionalProperties: false
+    properties:
+      decision:
+        description: >
+          settle: the part that a holder left open is dealt with. reject: the controller refuses the request
+          (GDPR Art. 12(4)); what holders have done until then stays done.
+        type: string
+        enum: [settle, reject]
+      holder:
+        description: Only with settle, whose part it is
+        $ref: "#/$defs/Component"
+      erase:
+        description: Only with settle and for an erasure, those of the holder's objects that are erased; the others stay
+        type: array
+        maxItems: 500
+        uniqueItems: true
+        items: { $ref: "common.yaml#/$defs/Id" }
+      justification: { $ref: "#/$defs/Justification" }
+  RequestDecided:
+    type: object
+    required: [decision, justification, at]
+    properties:
+      decision: { type: string, enum: [settle, reject] }
+      holder: { $ref: "#/$defs/Component" }
+      justification: { type: string }
+      at: { $ref: "common.yaml#/$defs/Timestamp" }
+  ExportPage:
+    description: A page of what one holder has about the person, as the holder gave it
+    type: object
+    required: [holder, content]
+    properties:
+      holder: { $ref: "#/$defs/Component" }
+      content: { type: object, description: The contract of the holder says what is in it }
+      next: { type: string, description: Where the following page starts; missing in the last one }
+
+  # Legal holds (K17 LLD 3.1)
+  LegalHoldNew:
+    type: object
+    required: [case_reference, persons, holders]
+    additionalProperties: false
+    properties:
+      case_reference:
+        description: "The controller's case or matter reference; kept in K17 only, never in K13"
+        type: string
+        minLength: 1
+        maxLength: 200
+      persons:
+        type: array
+        minItems: 1
+        maxItems: 500
+        uniqueItems: true
+        items: { $ref: "#/$defs/Person" }
+      holders:
+        description: Holders whose data the hold keeps (contract k17.holders.v1)
+        type: array
+        minItems: 1
+        maxItems: 50
+        uniqueItems: true
+        items: { $ref: "#/$defs/Component" }
+      review_due:
+        description: When somebody has to look whether the hold is still needed; six months from now if missing
+        $ref: "common.yaml#/$defs/Timestamp"
+  LegalHold:
+    type: object
+    required: [id, area, state, case_reference, persons, holders, review_due, steps]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      state:
+        description: active and release_proposed keep data; a rejected release makes the hold active again
+        type: string
+        enum: [proposed, active, release_proposed, released, rejected]
+      case_reference: { type: string }
+      persons:
+        type: array
+        items: { $ref: "#/$defs/Person" }
+      holders:
+        type: array
+        items: { $ref: "#/$defs/Component" }
+      since:
+        description: When the second person confirmed it
+        $ref: "common.yaml#/$defs/Timestamp"
+      review_due:
+        description: >
+          When somebody has to look whether the hold is still needed. A rejected release has done that; the
+          next review is six months after it.
+        $ref: "common.yaml#/$defs/Timestamp"
+      steps:
+        description: Every change with its person, the oldest first
+        type: array
+        items: { $ref: "#/$defs/LegalHoldStep" }
+  LegalHoldStep:
+    type: object
+    required: [change, by, at]
+    properties:
+      change: { type: string, enum: [proposed, confirmed, rejected, release_proposed, release_rejected, released] }
+      by: { $ref: "#/$defs/Person" }
+      at: { $ref: "common.yaml#/$defs/Timestamp" }
+      justification: { type: string }
+  LegalHoldDecision:
+    type: object
+    required: [decision, justification]
+    additionalProperties: false
+    properties:
+      decision:
+        description: >
+          confirm and confirm_release only by another person than the one who proposed the hold or its
+          release. reject ends a proposal, that of a hold or that of its release.
+        type: string
+        enum: [confirm, reject, propose_release, confirm_release]
+      justification: { $ref: "#/$defs/Justification" }
+  LegalHoldRef:
+    description: What a holder learns about a hold, never the case or who asked for it
+    type: object
+    required: [id, holders, since]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      holders:
+        type: array
+        items: { $ref: "#/$defs/Component" }
+      since: { $ref: "common.yaml#/$defs/Timestamp" }
+
+  # Transparency (K17 LLD 4 and 5)
+  FactSheet:
+    description: >
+      What the installation is set up to do. It names no person and says nothing about how anybody uses the
+      platform.
+    type: object
+    required: [hash, changed, checked, statements, purposes, data_classes, providers, holders]
+    properties:
+      hash:
+        description: >
+          Hash of the canonical JSON (RFC 8785) of the sheet without hash, changed and checked. The event
+          and the evidence chain name it.
+        $ref: "common.yaml#/$defs/Hash"
+      changed:
+        description: Since when the sheet reads this way
+        $ref: "common.yaml#/$defs/Timestamp"
+      checked:
+        description: When it was last compared with the configuration
+        $ref: "common.yaml#/$defs/Timestamp"
+      contact:
+        description: Whom people can ask, as the operator has set it; not there if the operator has not
+        type: string
+        minLength: 1
+        maxLength: 500
+      statements:
+        description: What is true for every installation of this version of the product
+        type: array
+        items: { $ref: "#/$defs/FactStatement" }
+      purposes:
+        type: array
+        items: { $ref: "#/$defs/ProcessingRecord" }
+      data_classes:
+        description: From lowest to highest, as K03 orders them
+        type: array
+        items:
+          type: object
+          required: [id, description]
+          properties:
+            id: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+            description: { type: string }
+      providers:
+        description: Providers and models in the catalogue of K10 that are not withdrawn
+        type: array
+        items: { $ref: "#/$defs/FactProvider" }
+      holders:
+        description: Where the platform keeps data about people, and what an erasure does to it
+        type: array
+        items:
+          type: object
+          required: [component, holds, erasure]
+          properties:
+            component: { $ref: "#/$defs/Component" }
+            holds: { type: string }
+            erasure: { type: string, description: "What an erasure does, or why it does not touch this data" }
+  FactStatement:
+    type: object
+    required: [id, topic, text]
+    properties:
+      id: { type: string, pattern: "^[a-z][a-z-]{0,31}$", description: "Name of the statement, for translations" }
+      topic:
+        description: What the system is for, how people keep control, what it cannot do
+        type: string
+        enum: [purpose, oversight, limits]
+      text: { type: string }
+  FactProvider:
+    type: object
+    required: [id, family, location, data_classes, models]
+    properties:
+      id: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+      family: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Family" }
+      location: { $ref: "k10-model.schemas.yaml#/$defs/Location" }
+      no_training:
+        description: The contract with the provider excludes training; not there if the catalogue does not say
+        type: boolean
+      retention_days:
+        description: >
+          How long the provider keeps the data by contract; not there if the catalogue does not say
+        type: integer
+        minimum: 0
+      data_classes:
+        description: Those of its models together
+        type: array
+        items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+      models:
+        type: array
+        items:
+          type: object
+          required: [id, state, capabilities, data_classes]
+          properties:
+            id: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+            state: { type: string, enum: [measuring, available] }
+            capabilities:
+              type: array
+              items: { $ref: "k10-model.schemas.yaml#/$defs/Capability" }
+            data_classes:
+              description: >
+                What the model may receive at most. The admission of the model (K04) and the rules of the area
+                (K03) can allow less, never more.
+              type: array
+              items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+  ProcessingRecord:
+    description: What the catalogue of K03 says about one purpose, with the possible recipients from K10
+    type: object
+    required: [purpose, description, agents_allowed, legal_basis, data_classes, recipients]
+    properties:
+      purpose: { type: string, pattern: "^[a-z][a-z0-9-]{1,62}$" }
+      description: { type: string }
+      agents_allowed: { type: boolean }
+      legal_basis: { type: string, description: "As the catalogue names it, e.g. gdpr-6-1-f" }
+      data_classes:
+        type: array
+        items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+      recipients:
+        description: Providers with a model that may receive at least one of these data classes
+        type: array
+        items:
+          type: object
+          required: [provider, location]
+          properties:
+            provider: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+            location: { $ref: "k10-model.schemas.yaml#/$defs/Location" }
+      retention_days:
+        description: How long the data for this purpose is kept; not there if the catalogue does not say
+        type: integer
+        minimum: 0
+  PilotSetting:
+    description: >
+      Pilot mode of an area. It tells the people of the area that the platform is on trial, and it limits
+      nobody by itself. When enabled, it needs groups, start and end; otherwise it has none of them.
+    type: object
+    required: [enabled]
+    additionalProperties: false
+    properties:
+      enabled: { type: boolean }
+      groups:
+        description: The groups that take part, by the object ID of the IDM (K02 LLD 6.3)
+        type: array
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 128 }
+      start: { $ref: "common.yaml#/$defs/Timestamp" }
+      end:
+        description: Later than the start. The pilot does not end by itself then; somebody has to end it
+        $ref: "common.yaml#/$defs/Timestamp"
+  Pilot:
+    type: object
+    required: [enabled, state]
+    properties:
+      enabled: { type: boolean }
+      state:
+        description: >
+          planned until the start, running until the end, over when the end has passed and nobody has ended
+          the pilot yet
+        type: string
+        enum: ["off", planned, running, over]
+      groups:
+        type: array
+        items: { type: string }
+      start: { $ref: "common.yaml#/$defs/Timestamp" }
+      end: { $ref: "common.yaml#/$defs/Timestamp" }

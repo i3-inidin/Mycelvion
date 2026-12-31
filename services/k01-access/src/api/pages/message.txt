@@ -1,0 +1,6 @@
+{{.German}}
+
+{{.English}}
+{{with .Run}}
+Referenz für Ihre Administration / reference for your administrator: {{.}}
+{{end -}}

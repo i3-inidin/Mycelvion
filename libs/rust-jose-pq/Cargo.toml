@@ -1,0 +1,25 @@
+[package]
+name = "mycelvion-jose-pq"
+description = "Post-quantum JWS: compact messages, JSON Web Keys and dual signature sets"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+mycelvion-wire = { path = "../rust-wire" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

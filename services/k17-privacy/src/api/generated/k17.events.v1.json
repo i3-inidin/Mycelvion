@@ -1,0 +1,364 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k17-events.asyncapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k17.events.v1",
+ "version": "0.3.1",
+ "consumers": [
+  "k01",
+  "k02",
+  "k05",
+  "k09",
+  "k12",
+  "k13",
+  "k16",
+  "k18",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k17.request.opened",
+   "subject": "mycelvion.k17.requests",
+   "schema": "event.requests.opened"
+  },
+  {
+   "message": "k17.request.resumed",
+   "subject": "mycelvion.k17.requests",
+   "schema": "event.requests.resumed"
+  },
+  {
+   "message": "k17.request.delayed",
+   "subject": "mycelvion.k17.requests",
+   "schema": "event.requests.delayed"
+  },
+  {
+   "message": "k17.request.completed",
+   "subject": "mycelvion.k17.requests",
+   "schema": "event.requests.completed"
+  },
+  {
+   "message": "k17.request.rejected",
+   "subject": "mycelvion.k17.requests",
+   "schema": "event.requests.rejected"
+  },
+  {
+   "message": "k17.legal-hold.review-due",
+   "subject": "mycelvion.k17.legal-holds",
+   "schema": "event.legalHolds.reviewDue"
+  },
+  {
+   "message": "k17.fact-sheet.changed",
+   "subject": "mycelvion.k17.configuration",
+   "schema": "event.configuration.factSheet"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k17-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k17\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k17-events.Task": {
+    "type": "object",
+    "required": [
+     "request",
+     "kind",
+     "subject",
+     "holders",
+     "due",
+     "evidence"
+    ],
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k17-privacy.RequestKind"
+     },
+     "subject": {
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "holders": {
+      "description": "Whose confirmation K17 waits for; all others have nothing to do",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Component"
+      }
+     },
+     "due": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "round": {
+      "description": "Which asking this is, from 1; every k17.request.resumed has a higher one. A holder confirms with it; missing means 1\n",
+      "type": "integer",
+      "minimum": 1
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k17-privacy.RequestKind": {
+    "description": "GDPR Art. 15 (access), 17 (erasure), 16 (rectification) and 21 (objection)",
+    "type": "string",
+    "enum": [
+     "access",
+     "erasure",
+     "rectification",
+     "objection"
+    ]
+   },
+   "k17-privacy.Person": {
+    "description": "Pseudonym of a person (K02), never a name",
+    "type": "string",
+    "pattern": "^p-[0-9a-z]{26}$"
+   },
+   "k17-privacy.Component": {
+    "description": "A component without its unit, e.g. k16",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.requests.opened": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k17-events.Task"
+       }
+      }
+     }
+    ]
+   },
+   "event.requests.resumed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k17-events.Task"
+       }
+      }
+     }
+    ]
+   },
+   "event.requests.delayed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "request",
+         "kind",
+         "due",
+         "missing",
+         "evidence"
+        ],
+        "properties": {
+         "request": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "kind": {
+          "$ref": "#/$defs/k17-privacy.RequestKind"
+         },
+         "due": {
+          "$ref": "#/$defs/common.Timestamp"
+         },
+         "missing": {
+          "description": "Holders that K17 has asked and that have not confirmed. k18 if all have, and keys of the person are not destroyed yet\n",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "$ref": "#/$defs/k17-privacy.Component"
+          }
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k17-events.Ended": {
+    "type": "object",
+    "required": [
+     "request",
+     "kind",
+     "subject",
+     "evidence"
+    ],
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k17-privacy.RequestKind"
+     },
+     "subject": {
+      "description": "For K01, which tells the person",
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "event.requests.completed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k17-events.Ended"
+       }
+      }
+     }
+    ]
+   },
+   "event.requests.rejected": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k17-events.Ended"
+       }
+      }
+     }
+    ]
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.legalHolds.reviewDue": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "hold",
+         "area",
+         "due"
+        ],
+        "properties": {
+         "hold": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "due": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.configuration.factSheet": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "hash"
+        ],
+        "properties": {
+         "hash": {
+          "$ref": "#/$defs/common.Hash"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

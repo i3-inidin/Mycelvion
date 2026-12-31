@@ -1,0 +1,64 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k18.installation:0.1"
+title: "K18 addresses of an installation (contract k18.installation.v1)"
+description: >
+  Where an installation answers, as its readiness check needs it (K18 LLD 5.5). Whoever runs the units makes
+  this JSON document from the same source as their connections, so that nobody writes an address a second
+  time. It names no runtime and no person, and it never contains a secret. What an installation does not have
+  yet is left out; the check then says that it is missing.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k18.installation.v1
+x-mycelvion-consumers: [k18]
+type: object
+required: [installation, units]
+properties:
+  installation:
+    description: Name of the installation in the certificates of its units (K22 LLD 3)
+    type: string
+    pattern: "^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$"
+  units:
+    description: >
+      Everything that answers with a certificate of K22: each unit, and each program that is not ours, at its
+      companion. The check looks at nothing that is missing here.
+    type: array
+    minItems: 1
+    maxItems: 200
+    items: { $ref: "#/$defs/Unit" }
+  database:
+    description: The server of the databases; the name in its certificate is k18-database
+    $ref: "#/$defs/Endpoint"
+  events:
+    description: The server of the event transport; the name in its certificate is k18-nats
+    $ref: "#/$defs/Endpoint"
+  edge:
+    description: The public address of the installation, as people and their programs use it
+    $ref: "#/$defs/Address"
+additionalProperties: false
+$defs:
+  Unit:
+    type: object
+    required: [workload, addresses]
+    properties:
+      workload:
+        description: Name in the certificate; each one stands here once
+        $ref: "k18-unit.schema.yaml#/$defs/Workload"
+      addresses:
+        description: >
+          The first address is the one that the other units use. Every further one leads to a single instance,
+          for example to one of the nodes of K14.
+        type: array
+        minItems: 1
+        maxItems: 20
+        uniqueItems: true
+        items: { $ref: "#/$defs/Address" }
+    additionalProperties: false
+  Address:
+    description: Scheme, host and, if it is not 443, the port
+    type: string
+    pattern: "^https://(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9._-]+)(:[0-9]{1,5})?$"
+    maxLength: 300
+  Endpoint:
+    description: Host and port
+    type: string
+    pattern: "^(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9._-]+):[0-9]{1,5}$"
+    maxLength: 300

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Version** | 31 Dec 2026, draft 0.4 (sandboxes behind a port of the controller, K06-D1; operator features among the interfaces, ADR-0028) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K06, I-07, I-16; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0019](../../decisions/ADR-0019.md); [K02 LLD](../K02-identity/lld.md) 5.3 and 5.5, [K03 LLD](../K03-access-decision/lld.md), [K04 LLD](../K04-registry-marketplace/lld.md), [K11 LLD](../K11-action-gateway/lld.md), [K14 LLD](../K14-kill-switch/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -36,15 +36,17 @@ K06 runs agent sessions. Every session runs **isolated**, on behalf of exactly o
 | Used | Runtimes, token exchange, task grants | `k02.identity.v1`, `k02.access-token.v1` |
 | Used | Admission and limits | `k04.registry.v1` |
 | Used | Knowledge, models, actions, memory | `k09.retrieval.v1`, `k10.model.v1`, `k11.action.v1`, `k12.experience.v1` |
+| Used | Data key for what a session keeps | `k18.key-service.v1` |
 | Used | Budget reservation | `k16.budget.v1` |
-| Consumed | Halts, admission changes, delegation revocations | `k14.events.v1`, `k04.events.v1`, `k02.events.v1` |
+| Used | Which operator features are on (ADR-0028) | `k18.features.v1` |
+| Consumed | Halts, admission changes, delegation revocations, switched features | `k14.events.v1`, `k04.events.v1`, `k02.events.v1`, `k18.events.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 
 ## 5. Key design decisions
 
 | No. | Decision | Rationale |
 |---|---|---|
-| K06-D1 | **Go** controller and session proxy; sandboxes with **gVisor** (`runsc` RuntimeClass), managed through **`kubernetes-sigs/agent-sandbox`** (templates, warm pools, claims); Kata Containers as an alternative per site | Strong isolation without a VM fleet; works on customer Kubernetes; no escape-class CVE for gVisor in 24 months; warm pools shorten session start (ADR-0019) |
+| K06-D1 | **Go** controller and session proxy; sandboxes with **gVisor** (`runsc`), Kata Containers as an alternative per site. The controller has **one port** that says what a sandbox has to give (LLD 1.1); behind it an adapter for the runtime of the installation, on Kubernetes **`kubernetes-sigs/agent-sandbox`** (templates, warm pools, claims) | Strong isolation without a VM fleet; no escape-class CVE for gVisor in 24 months; warm pools shorten session start (ADR-0019); the same demands on every runtime |
 | K06-D2 | **One sandbox per session**, destroyed at the end; no shared file system, no state outside K12 | Isolation, no cross-session leaks |
 | K06-D3 | **Session proxy is the only egress**; it tracks the three flags monotonically and refuses a call that would add the third | I-07 cannot rely on the model's good behaviour |
 | K06-D4 | **Flags travel to K03** in the context (`session`), with baseline forbid rules; crossings accept the header only from the proxy's SPIFFE ID | Defence in depth: proxy and K03 both enforce |

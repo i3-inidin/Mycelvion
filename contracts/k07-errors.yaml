@@ -1,0 +1,118 @@
+# Errors of K07 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k07.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.2.0
+description: >
+  Errors of the workflows (K07 LLD 6), also those that a run ends with. Codes that every component has are
+  in error-reasons.yaml.
+errors:
+  - code: invalid.definition
+    status: 400
+    title: The definition is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The definition does not match k07.definition.v1, one of its expressions does not compile, or a step
+      refers to something that is not there when it runs; the place is in the detail.
+    alert: none
+  - code: invalid.expression
+    status: 422
+    title: A step could not be prepared
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      An expression of the definition gave no value that the step can use, e.g. because an earlier step
+      brought nothing, so the run has ended. The step is in the run, the place in the log. The author
+      corrects the definition.
+    alert: warning
+  - code: invalid.hook_signature
+    status: 400
+    title: The sender is not known
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The signature or the certificate of an inbound hook could not be verified, so no run
+      started. Check the registration of the sender.
+    alert: warning
+  - code: forbidden.not_admitted
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The version of the definition is not admitted for the area. See its admission in K04.
+    alert: none
+  - code: forbidden.delegation
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      A run that no person starts needs a standing delegation, and there is none or it has ended.
+      The person renews it in K01.
+    alert: none
+  - code: forbidden.four_eyes
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The caller may not decide this task, because the run is their own or they decided an earlier
+      step of it.
+    alert: none
+  - code: conflict.task_done
+    status: 409
+    title: The task is done already
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Somebody has completed the task in the meantime. The decision that was first counts.
+    alert: none
+  - code: conflict.task_ended
+    status: 409
+    title: The task has ended
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Nobody completed the task in its time, or its run has ended. A task that has ended never counts as
+      approved.
+    alert: none
+  - code: conflict.run_ended
+    status: 409
+    title: The run has ended
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: The run has ended already, so there is nothing to cancel.
+    alert: none
+  - code: conflict.time_over
+    status: 409
+    title: The time is over
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      A run has ended because a task was not decided, an event did not come or a step did not finish in the
+      time that the definition gives, or because it reached 90 days. The step is in the run.
+    alert: none
+  - code: conflict.registered
+    status: 409
+    title: This version cannot be registered
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      K04 has this version with another content already, a newer one is registered, or the entry is
+      retired. The origin says which. The author gives the definition a new version.
+    alert: none
+  - code: conflict.binding_changed
+    status: 409
+    title: The content has changed
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The content the task is bound to has changed since the task was created, so the decision
+      would be about something else. The task is shown again with the new content.
+    alert: none

@@ -1,0 +1,6 @@
+# Only what the build needs. Tests stay, because the manifests name them.
+*
+!libs
+!services
+**/*.md
+**/target

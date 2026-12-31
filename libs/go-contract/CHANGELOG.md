@@ -1,0 +1,22 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Contracts with operations, caller classes, consumers and events, read from the generated files.
+- Checks of parameters, requests, answers and events that name the faulty fields.
+- Consumers per operation, the events of streams, and the types of the evidence chain with their writers and fields.
+- Consumers of events.
+- Package `sample`: messages that match a contract, for tests.
+
+### Security
+
+- `golang.org/x/text` 0.45.0: 0.14.0 could be made to loop for ever or to stop with crafted input (CVE-2026-56852, CVE-2026-56851). Neither function is called here.
+- Multipart bodies: their parts are checked as the fields of the request, read and written.
+- `Form`: a schema that belongs to a program and not to a contract, such as the form in which a model has to answer.
+- A file in an answer can be empty.
+- `Contract.Derive`: the operations of another component that a component passes on.
+- `Operation.Public`: what a contract gives to everybody, without any proof.

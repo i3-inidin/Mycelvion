@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.4 (ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
+| **Version** | 31 Dec 2026, draft 0.6 (secrets as a part of K18.O, 2 and 4; keys and areas, 6; ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
 | **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches), part 3 [lld-secrets.md](lld-secrets.md) (secrets, ADR-0038) |
@@ -45,6 +45,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 - Baseline observability (OpenTelemetry) on which K15 builds.
 - Access by us only time-limited, approved by the customer and recorded in the evidence chain.
 - **Feature switches** (ADR-0028): the signed feature catalogue of switchable features and hard limits; the operator's on and off state per area; easy deactivation, deliberate activation; every change evidenced in K13.
+- **Secrets** (ADR-0038): the credentials that components present to systems outside. Only the component that holds one reads it. People store, replace and destroy them and never see them again. Every read and every change is evidenced in K13.
 
 ## 3. Boundaries
 
@@ -62,6 +63,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 | Provided | Events: key created, rotated, destroyed; restore; update | `k18.events.v1` |
 | Provided | Operations: version, health, maintenance window | `k18.operations.v1` (planned) |
 | Provided | Feature switches: catalogue, state per area, activation and deactivation | `k18.features.v1`, `k18.feature-catalogue.v1` |
+| Provided | Secrets: credentials of components for systems outside, their versions and their destruction | `k18.secrets.v1` |
 | Used | Key stores: Sigillarch (REST), OpenBao (Transit), Azure Key Vault (REST), HSM (PKCS#11) | Adapters in the LLD |
 | Used | K13 evidence chain: every key use and change | `k13.evidence.v1` |
 | Used | K14 kill switch: halt of single keys or the installation | `k14.halt.v1` |
@@ -77,7 +79,7 @@ K18 is the base and needs no other component to start. There is a mutual depende
 | I-03 Nothing takes effect outside without proof | No signature leaves K18.S before the use is durably written to the journal. Without the key service nobody signs; the crossings halt. |
 | I-09 Deletion propagates | Key destruction with proof; the list of destroyed keys survives every restore. |
 | I-13 Personal store only for the user | A user's data key is unwrapped only if the access token names this user as `sub`. Administrator roles are not enough. |
-| I-15 Areas separated | Keys per installation and per area; a key belongs to exactly one area. |
+| I-15 Areas separated | Keys per installation and per person. K18 is told of no area; components keep areas apart with data keys of their own, bound to their area (LLD 2). |
 | I-20 No mandatory dependency on a cloud provider | Every key store is replaceable; each deployment site has a store without vendor lock-in. |
 | I-21 Contracts before code | All interfaces in `contracts/`. |
 

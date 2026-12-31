@@ -5,12 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.3.0
+  version: 0.6.0
   description: >
-    API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
-    retrieval service calls it for live search and fetch; the operator calls it to start
-    syncs. One worker serves one configured source. Workers reach their source through
-    their own egress list only.
+    API that every connector worker implements (K09 LLD, sections 3 and 4.1, and part 2). The
+    retrieval service calls it for live search, fetch and checks. A worker keeps its own timetable; a
+    sync can be started besides. One worker serves one configured source. Workers reach their source
+    through their own egress list only. A worker whose source cannot be asked live, or sends no
+    notifications, answers those operations with k09.unavailable.not_built.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -38,6 +39,7 @@ paths:
       summary: Search the source in the user's context; the source checks rights itself
       description: "Search the source in the user's context; the source checks rights itself."
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -50,19 +52,7 @@ paths:
                 query: { type: string, maxLength: 4000 }
                 top_k: { type: integer, minimum: 1, maximum: 50 }
                 deadline_ms: { type: integer }
-                user_context:
-                  description: How the worker acts for the user
-                  oneOf:
-                    - type: object
-                      required: [kind, assertion]
-                      properties:
-                        kind: { const: on_behalf_of }
-                        assertion: { type: string, description: User assertion released by K02; not stored }
-                    - type: object
-                      required: [kind, token]
-                      properties:
-                        kind: { const: exchanged_token }
-                        token: { type: string, description: Token exchanged for the source's audience }
+                user_context: { $ref: "#/components/schemas/UserContext" }
       responses:
         "200":
           description: Hits with passages; rights already checked by the source
@@ -75,10 +65,8 @@ paths:
                   hits:
                     type: array
                     items: { $ref: "#/components/schemas/LiveHit" }
-        "504":
-          description: Source did not answer within the deadline
-        "503":
-          description: Source unavailable or throttled
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/live/fetch:
     post:
       tags: [Live]
@@ -86,6 +74,7 @@ paths:
       summary: Fetch one item in the user's context (for citation of live hits)
       description: "Fetch one item in the user's context (for citation of live hits)."
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -95,15 +84,21 @@ paths:
               type: object
               required: [external_id, user_context]
               properties:
-                external_id: { type: string }
-                user_context: { type: object }
+                external_id: { type: string, minLength: 1, maxLength: 512 }
+                user_context: { $ref: "#/components/schemas/UserContext" }
       responses:
         "200":
           description: Content
           content:
             application/octet-stream:
               schema: { type: string, contentMediaType: application/octet-stream }
-        "404": { description: Not found or not visible to the user (indistinguishable) }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Not found or not visible to the user (indistinguishable)
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/$defs/Problem" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/live/check:
     post:
       tags: [Live]
@@ -111,6 +106,7 @@ paths:
       summary: "Check in the user's context whether the user may read these items now (ADR-0035); for confidential and restricted hits from the index"
       description: "Check in the user's context whether the user may read these items now (ADR-0035); for confidential and restricted hits from the index."
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -120,8 +116,8 @@ paths:
               type: object
               required: [external_ids, user_context]
               properties:
-                external_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
-                user_context: { type: object }
+                external_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string, minLength: 1, maxLength: 512 } }
+                user_context: { $ref: "#/components/schemas/UserContext" }
       responses:
         "200":
           description: Items the user may read; any item not listed counts as denied
@@ -132,16 +128,22 @@ paths:
                 required: [readable]
                 properties:
                   readable: { type: array, items: { type: string } }
-        "504":
-          description: Source did not answer within the deadline; all items count as denied
-        "503":
-          description: Source unavailable or throttled; all items count as denied
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/sync:
     post:
       tags: [Sync]
       operationId: startSync
-      summary: Start a delta or full sync
-      description: "Start a delta or full sync."
+      security:
+        - mtls: []
+      summary: Start a sync now instead of at its time
+      description: >
+        Start a sync now instead of at its time: of what has changed (delta), of the whole source (full),
+        or only of who may read what (rights). K09 calls with its certificate and the purpose
+        system.ingest.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -153,14 +155,23 @@ paths:
                 kind: { type: string, enum: [delta, full, rights] }
       responses:
         "202": { description: Started }
-        "409": { description: A sync is already running }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: A sync is already running
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/$defs/Problem" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/notifications:
     post:
       tags: [Sync]
       operationId: receiveNotification
       summary: Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source
-      description: "Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source."
-      security: []
+      description: >
+        Change notifications from the source (e.g. Microsoft Graph webhooks). They carry no content and no
+        rights: the worker reads what has changed itself.
+      security:
+        - sourceNotification: []
       requestBody:
         required: true
         content:
@@ -168,12 +179,21 @@ paths:
             schema: { type: object }
       responses:
         "202": { description: Accepted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/health:
     get:
       tags: [Health]
       operationId: health
-      description: "Health. Returns: state."
-      security: []
+      summary: How the worker keeps K09 in step with its source
+      description: >
+        How the worker keeps K09 in step with its source. K09 calls with its certificate and the purpose
+        system.ingest. Whether the unit itself runs is not answered here but by its own health check.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State
@@ -183,9 +203,22 @@ paths:
                 type: object
                 required: [state]
                 properties:
-                  state: { type: string, enum: [ready, syncing, throttled, degraded] }
-                  lag_seconds: { type: integer }
-                  last_delta: { $ref: "common.yaml#/$defs/Timestamp" }
+                  state:
+                    description: >
+                      ready after a sync that came to its end, syncing before the first one has, throttled
+                      while the source asks for fewer requests, degraded when the last sync ended early or
+                      K09 takes nothing
+                    type: string
+                    enum: [ready, syncing, throttled, degraded]
+                  lag_seconds:
+                    description: How long ago the last sync began that came to its end; missing before the first
+                    type: integer
+                    minimum: 0
+                  last_delta:
+                    description: When the worker last looked at the changes of the source
+                    $ref: "common.yaml#/$defs/Timestamp"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:
     mtls:
@@ -195,14 +228,55 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from K02, audience k09-connector-<source>; caller is K09 (mTLS).
+      description: >
+        Access token from K02 with the audience k09, because K02 knows components and not their units;
+        the caller is K09 (mTLS).
+    sourceNotification:
+      type: http
+      scheme: source-notification
+      description: >
+        Whoever notifies has no certificate of K22. The worker takes a notification only with the secret
+        that it gave the source for this subscription, e.g. clientState of Microsoft Graph.
   parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
       schema: { $ref: "common.yaml#/$defs/Id" }
+  responses:
+    Forbidden:
+      description: Not K09, not the source, or the user context was refused by the source
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Unavailable:
+      description: >
+        The source did not answer within the deadline, is throttled or cannot be reached. K09 counts it
+        as not answered; for a check all items count as denied.
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
   schemas:
+    UserContext:
+      description: How the worker acts for the user; never stored and never logged
+      oneOf:
+        - type: object
+          required: [kind, assertion]
+          additionalProperties: false
+          properties:
+            kind: { const: on_behalf_of }
+            assertion: { type: string, description: User assertion released by K02 }
+        - type: object
+          required: [kind, token]
+          additionalProperties: false
+          properties:
+            kind: { const: exchanged_token }
+            token: { type: string, description: Token exchanged for the source's audience }
     LiveHit:
       type: object
       required: [external_id, text]
@@ -214,4 +288,7 @@ components:
         modified: { $ref: "common.yaml#/$defs/Timestamp" }
         sensitivity_label: { type: string }
         container: { type: string }
+        external_author:
+          type: boolean
+          description: As in ItemMetadata of k09.ingest.v1; missing counts as external unless the source is curated (ADR-0037)
         score: { type: number }

@@ -13,7 +13,7 @@ Small units can be read in one sitting, reviewed in one pass and understood by a
 | Parameters per function | ≤ 4 | 5; group the rest into a typed object | linter |
 | Nesting depth | ≤ 3 | 4 | linter |
 | Cyclomatic complexity per function | ≤ 10 | 15 | linter |
-| Line length | ≤ 100 characters | 120 (prose in Markdown: no limit, one sentence per line is welcome) | formatter |
+| Line length | ≤ 100 characters | 120 (prose in Markdown: no limit, one sentence per line is welcome) | formatter; for Go the linter `lll`, because `gofmt` does not break lines |
 
 Lines are counted as physical lines, including comments and blank lines. Generated code (chapter 1.5), lock files and `LICENSE` are exempt.
 

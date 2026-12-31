@@ -44,3 +44,7 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0038](ADR-0038.md) | Caller authentication per operation, a secret interface in K18, and one retry reference | Validation of the component connections on 16 Dec 2026; option chosen by Yves on 16 Dec 2026 |
 | [ADR-0039](ADR-0039.md) | Promotion thresholds by effect class | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
 | [ADR-0040](ADR-0040.md) | Response-time targets per question class | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
+| [ADR-0041](ADR-0041.md) | Libraries, toolchains and CI for the first code (proposed) | Start of development, requested by Yves on 30 Dec 2026 |
+| [ADR-0042](ADR-0042.md) | Errors carry their origin, and every reaction is predefined (proposed) | Requirement by Yves on 17 Dec 2026 |
+| [ADR-0043](ADR-0043.md) | The skeleton before the floors, and one description per unit (proposed) | Requirement by Yves on 17 Dec 2026 |
+| [ADR-0044](ADR-0044.md) | A directory of files as a source (proposed) | First connector of stage 1 |

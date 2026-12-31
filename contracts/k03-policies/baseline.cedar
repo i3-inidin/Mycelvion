@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.2. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 9. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -59,14 +59,15 @@ when { resource has data_class && !context.purpose.data_classes.contains(resourc
 forbid (principal, action in [Mycelvion::Action::"personal.read", Mycelvion::Action::"personal.write"], resource)
 unless { resource is Mycelvion::PersonalStore && resource.owner == principal };
 
+// Without the data class of the input nobody knows whether the model may receive it.
 @id("baseline.model.data-class")
 @reason("I-19")
 forbid (principal, action == Mycelvion::Action::"model.use", resource)
-when { resource has data_classes && !resource.data_classes.contains(context.data_class) };
+unless { context has data_class && resource has data_classes && resource.data_classes.contains(context.data_class) };
 
 @id("baseline.approve.person-only")
 @reason("I-06")
-forbid (principal, action in Mycelvion::Action::"approve", resource)
+forbid (principal, action in [Mycelvion::Action::"approve", Mycelvion::Action::"task.complete"], resource)
 when { context has agent || context has intermediary };
 
 @id("baseline.execute.assist")
@@ -74,19 +75,34 @@ when { context has agent || context has intermediary };
 forbid (principal, action in Mycelvion::Action::"execute", resource)
 when { context.autonomy == "assist" };
 
+// K02, K03 and K11 say whether the caller is somebody else than whoever asked, proposed or declared.
 @id("baseline.policy.second-person")
 @reason("four-eyes")
-forbid (principal, action == Mycelvion::Action::"policy.approve", resource)
+forbid (principal, action in [
+  Mycelvion::Action::"policy.approve", Mycelvion::Action::"rule.approve", Mycelvion::Action::"action.approve",
+  Mycelvion::Action::"identity.approve"
+], resource)
 unless { !(context has agent) && context has second_person && context.second_person };
 
 @id("baseline.admin.no-agent")
 @reason("I-06")
-forbid (principal, action in [Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read", Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage"], resource)
+forbid (principal, action in [
+  Mycelvion::Action::"policy.read", Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read",
+  Mycelvion::Action::"rule.read", Mycelvion::Action::"rule.manage",
+  Mycelvion::Action::"model.manage", Mycelvion::Action::"knowledge.manage",
+  Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage",
+  Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage",
+  Mycelvion::Action::"identity.read", Mycelvion::Action::"identity.manage", Mycelvion::Action::"identity.approve",
+  Mycelvion::Action::"privacy.read", Mycelvion::Action::"privacy.manage", Mycelvion::Action::"pilot.manage",
+  Mycelvion::Action::"legal-hold.read", Mycelvion::Action::"legal-hold.manage",
+  Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage",
+  Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"
+], resource)
 when { context has agent };
 
 @id("baseline.registry.no-agent")
-@reason("I-16: agents never manage or admit registry entries")
-forbid (principal, action in [Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
+@reason("I-16: agents never read, manage or admit registry entries")
+forbid (principal, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
 when { context has agent };
 
 @id("baseline.registry.no-self-admission")

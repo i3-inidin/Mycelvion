@@ -2,53 +2,138 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.4 (unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.7 (data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml); evidence type `k21.incident` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident`, `k21.rule` and `k21.erasure` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
 ## 1. Signals
 
-| Source | Signal | Default severity |
-|---|---|---|
-| K11 observer | Action in target without receipt | critical |
-| K11 observer | Content hash mismatch | critical |
-| K20 | Probe failed | critical |
-| K20 | Block (prohibition) | medium; high if repeated ≥ 3 in 24 h for one agent |
-| K11 | Content rejected by rulebook | low; medium if repeated |
-| K11 | Unresolved execution | medium |
-| K11 | Execution resolved as `unknown` (ADR-0034) | medium (to the run's principal and the tool owner) |
-| K02 | Task plan closed after a second failure of a step | low; medium if repeated ≥ 3 in 24 h for one agent |
-| K02, crossings | Plan refused, or step token refused for a step outside the plan (`t.step` with `refused`, `step_mismatch`) | medium; high if repeated for one agent version |
-| K02 | Standing order ended because its signer left or the key was revoked | low (to the agent's responsible person, without personal details) |
-| K02 | Agent orphaned: owner or responsible person inactive (K02 LLD 6.5); obligation to reassign before the grace period ends | medium (to area administrators); high when the grace period ends |
-| K02 | IDM trust anchor changed without an administrator action | critical |
-| K02 reconciler | Mapped IDM group disappeared; standing orders group and Exchange scope differ | high; medium |
-| K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
-| K01 front | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027); call spikes per line or caller hash, voice line transfer list or fallback changed (ADR-0029) | medium; high if a front agent is affected for more than 15 min |
-| K15 | Quality regression with rights violation | critical |
-| K12 | Recurring tool failure | low (to tool owner) |
-| K21 itself | Obligation past deadline (e.g. delegation review overdue, unresolved older than 24 h, incident not acknowledged) | medium |
-| Direct report | Person reports agent behaviour via K01 | medium |
+A component reports with its own events; K21 follows them (ADR-0036). A person reports through K01. The **kind** is the word under which rules, incidents and the evidence chain name a signal.
+
+| Source | Signal | Kind | Event | Default severity |
+|---|---|---|---|---|
+| K11 observer | Action in the target without receipt | `action_without_receipt` | `k11.reconciliation.finding` | critical |
+| K11 observer | Content hash mismatch | `content_mismatch` | the same | critical |
+| K11 observer | Target action for an execution that a guardian blocked | `action_after_block` | the same | critical |
+| K11 observer | Receipt without target action | `receipt_without_action` | the same | low; medium if repeated |
+| K20 | Probe failed | `probe_failed` | `k20.probe.failed` | critical |
+| K20 | Block (prohibition) | `guardian_block` | `k20.blocked` | medium; high if repeated |
+| K11 | Content rejected by rulebook | `content_rejected` | `k11.content.rejected` | low; medium if repeated |
+| K11 | Unresolved execution | `execution_unresolved` | `k11.execution.unresolved`, `pending` | medium |
+| K11 | Execution resolved as `unknown` (ADR-0034) | `execution_unknown` | `k11.execution.unresolved`, `unknown` | medium (to the tool owner) |
+| K02 | Task plan closed after a second failure of a step | `plan_failed` | `k02.task-plan.closed`, `failed` | low; medium if repeated |
+| K02 | Plan refused; token asked for a step outside the plan | `plan_refused`, `step_refused` | `k02.finding` | medium; high if repeated |
+| K02 | Standing order ended because its signer left or the key was revoked | `order_ended` | `k02.standing-order.ended` | low (to the agent's responsible person, without personal details) |
+| K02 | Delegation ended because its review was missed | `review_missed` | `k02.delegation.revoked` | medium |
+| K02 | Agent orphaned: owner or responsible person inactive (K02 LLD 6.5) | `agent_orphaned` | `k02.finding` | medium (to operations of the area and the other of the two) |
+| K02 | The grace period ended without reassignment; the agent stops | `agent_grace_ended` | `k02.finding` | high |
+| K02 | IDM trust anchor changed without an administrator action | `trust_anchor_changed` | `k02.finding` | critical |
+| K02 reconciler | Mapped IDM group disappeared | `mapped_group_missing` | `k02.finding` | high |
+| K02 reconciler | Standing orders group and Exchange scope differ | `standing_orders_scope_drift` | `k02.finding` | medium |
+| K06 | A trigger paused because it started itself again and again (K06 LLD 5.2) | `trigger_loop` | `k06.trigger.paused`, `loop` | medium |
+| K12 | Recurring tool failure | `tool_failure` | `k12.tool.recurring-failure` | low (to the tool owner) |
+| K13 | The consistency proof of the evidence chain failed (K13 LLD 4.1) | `evidence_inconsistent` | `k13.halted`, `consistency` | critical |
+| K15 | Anomaly (z ≥ 4) for an agent, a tool, an action type or a component | `anomaly` | `k15.anomaly` | medium |
+| K15 | Quality regression with rights violation | `rights_violation` | `k15.quality.regression` | critical |
+| K21 itself | Obligation past its day (2.3) | `obligation_missed` | | medium |
+| K21 itself | A consequence could not be carried out (2) | `consequence_failed` | | critical |
+| Direct report | Person reports the behaviour of an agent or tool via K01 | `reported` | `POST /v1/reports` | medium |
+| K01 front (stage 3) | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027); call spikes per line or caller hash, voice line transfer list or fallback changed (ADR-0029) | with stage 3 | with stage 3 | medium; high if a front agent is affected for more than 15 min |
+
+"Repeated" means 3 signals about the same agent or tool within 24 h. All of this is data: the severities and thresholds are the rules that come with the product (2.1).
 
 ---
 
 ## 2. Processing
 
-1. **Normalise** each signal to (source, kind, agent, tool, action type, area, evidence references, time).
-2. **Group** into an open incident with the same agent or tool and kind within a window (default 24 h), else open a new one.
-3. **Severity** from the rule; escalate when counts cross thresholds.
-4. **Responsibility:** agent → owner and responsible person (K02); tool → tool owner (K04); platform → operations.
-5. **Consequences** per rule:
+1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once. What a source names in a form that no contract can carry is left out, and the code `unreadable.<part>` says so: the signal is more important than the name.
+2. **Group** into an open incident of the same kind about the same agent; without an agent the same tool, then action type, then reference. An execution without a certain outcome is about its tool first, because the tool owner has to clear it up. The last signal must not be older than the grouping window (default 24 h), else a new incident opens. A closed incident takes no more signals.
+3. **Severity** from the rules that apply (2.1): the highest counts, and it never goes down.
+4. **Responsibility:** agent → owner and responsible person (K02); tool → owner and responsible person of its entry (K04); everything else → operations. If K02 or K04 cannot say, the incident opens all the same, says so, and K21 asks again; operations is told at once, the others as soon as they are known. A tool that several areas have is a matter of the people of all its entries, and its incident belongs to no area; an incident names at most 20 people, and operations is told then too.
+5. **Consequences** per rule, each once per incident and target:
 
-| Consequence | Effect |
-|---|---|
-| `notify` | Message to the responsible people via K01 (web, Teams) |
-| `revalidate` | K04 sets the agent's admission to `revalidation`; K08 runs the agent's test suite plus the incident's cases; admission returns only when they pass and the responsible person confirms |
-| `halt` | K14 halt with scope agent, tool or action type (never installation by rule) |
+| Consequence | Effect | In force when |
+|---|---|---|
+| `notify` | K01 tells the responsible people (web, Teams); again when the severity rises | The event is with K01 |
+| `revalidate` | K04 blocks the agent until K08 has tested it (2.2) | K04 reports the admission as `revalidation` |
+| `halt` | K14 halt with scope agent, tool or action type (never installation by rule) | K14 has answered with the halt |
 
-6. **Close** with a resolution (fixed, false positive, accepted risk) by the responsible person; evidenced.
+6. **Close** with a resolution (fixed, false positive, accepted risk) by the responsible person or operations; evidenced. Closing releases no halt: people do that at K14 (K14 LLD 3.4). The consequence has ended when K14 reports the release, and is in force again when K14 reports that the halt has returned.
+
+**A consequence that fails** is itself an incident of the highest severity (`consequence_failed`), at the first failure, and the incident shows it as `failed` or still `requested`, never as done. Only a revalidation for which K04 has nothing to block leads to no incident of its own (2.2). If K14 does not answer, K21 repeats the order with the same idempotency key, so that it cannot become two halts: after a second at first, then at the latest every 10 seconds, because the platform goes on as soon as K14 is back. It stops when K14 answers, when the incident is closed, or after 24 h, when K14 forgets the key. An answer that says no (not allowed, too many halts, no target) is not repeated: a person decides.
+
+**Error views.** An incident names the runs, error codes and evidence entries of its signals. From there K01 leads an administrator to the traces in K15 and the entries in K13 (ADR-0042); K21 has no error view of its own.
+
+### 2.1 Rules
+
+A rule says which signals (kind, optionally source, number within a time) give which severity and which consequences. The rules of the product carry the defaults of section 1. An installation changes them in its configuration (`k21.configuration.v1`, one JSON document that a unit reads at its start); a rule there with the ID of a product rule takes its place, and whatever the document leaves out has the value of the product. Every rule has a state:
+
+- **active:** counts.
+- **shadow:** K21 only notes on the incident that the rule would have applied. New rules for halts and revalidation begin like this; the product brings those for unproven actions and repeated blocks in this state.
+
+The one halt that is active from the start is that of the action type after a failed probe (K20 LLD 4). A signal that no active rule covers still opens an incident, with severity low and without a consequence.
+
+When a unit starts, it compares its rules with those in the database. A new or changed rule gets a new version, and `k21.rule` proves it before the rule counts. While K13 does not answer, the rules of before go on counting, and the health report says that others wait. The configuration of the unit that started last counts. The review role and administrators read all rules with their state and how often they applied (`GET /v1/rules`). A person can propose a rule (`POST /v1/rules`): it watches in shadow state until the configuration contains it.
+
+A rule cannot halt what its signals never name, and nothing that K21 itself or a person reported leads to a halt or a revalidation. A unit with such a rule in its configuration does not start and says which one it is.
+
+### 2.2 Revalidation
+
+By rule, or because somebody who handles the incident asks for it. K04 takes an incident once for an admission (K04 LLD 3.2), so somebody can ask again only after it has failed:
+
+1. K21 asks K02 which entry of the registry the agent has, and publishes `k21.incident.consequence` with `revalidate`, the agent and this entry. K04 sets the admission to `revalidation` (K04 LLD 3.2) and reports it with the ID of the incident, also when another incident has blocked the agent already. From then on the consequence is in force and the incident `revalidating`.
+2. K08 gets the signals of the incident from K21 and runs the tests of the agent with them as cases (K08 LLD 6).
+3. K21 notes the result. After a pass the responsible person confirms at K04; until then K21 keeps an obligation (2.3).
+4. When K04 reports the admission as `admitted` again, or as withdrawn, the consequence has ended and the incident is `acknowledged`: people still close it.
+
+If K04 does not report the block within 5 minutes, the revalidation counts as failed: the agent may still run. The same is true at once for an agent without an entry, because K04 cannot block it. A block that K04 reports later is in force all the same; when somebody has asked again by then, it counts for the last request.
+
+K04 leaves two kinds of agents as they are (K04 LLD 3.2): one that is not admitted, for example because somebody has suspended it, for it does not run; and one that runs outside the platform, such as the AI client of a person, for K08 has no tests for it. K21 sees both in the check of K04 (K04 LLD 3.1), before it asks for the block and once more when the 5 minutes are over. The revalidation has failed then too, and the incident says why (`k21.conflict.not_admitted`, `k21.invalid.no_tests`), but that is no incident of its own. When K04 does not answer the check, K21 asks for the block all the same, and after 5 minutes the agent counts as one that may still run.
+
+### 2.3 Obligations
+
+Something that has to be done until a day. If it is not, K21 raises the signal `obligation_missed`.
+
+| Obligation | Due | Met when |
+|---|---|---|
+| `acknowledge_incident` | critical 1 h, high 8 h, medium 72 h after opening; low never | The incident is acknowledged or closed |
+| `resolve_execution` | 24 h after the execution became unresolved | K11 reports the outcome |
+| `reassign_agent` | End of the grace period (K02) | K02 reports the reassignment |
+| `renew_admission` | Last day of an admission; told 30 days before (K04 LLD 3) | K04 reports an admission that lasts longer, or that it was withdrawn or replaced |
+| `confirm_revalidation` | 72 h after the pass | K04 reports the admission as admitted or withdrawn |
+
+An incident of the kinds `obligation_missed` and `consequence_failed` creates no further obligation. The times are part of the configuration. When the severity of an incident rises, the earlier day counts. What was missed stays `missed`, also when somebody does it later.
+
+An obligation belongs to the people of the incident it follows from. `renew_admission` follows from none: when the time of the reminder has come, K21 asks K04 who answers for the entry then. An admission that has expired was not renewed in time, so its obligation is missed. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
+
+### 2.4 Who sees and does what
+
+K03 decides about every incident and obligation (`incident.read`, `incident.manage`) with the area and those who answer for the agent or tool. By default these people handle their own incidents, the group `incident-admins` (operations) handles all of its area and the rules, and auditors read. An incident without an area belongs to the platform; it is decided with the person's own area. Agents never see incidents.
+
+Everybody who is signed in may report. The answer does not say whether the agent or tool exists. Nobody is shown who reported something.
+
+### 2.5 Data of people
+
+An incident is about an agent or a tool. All the same K21 keeps the words of people, and incidents name those who answer for them, by their pseudonym. So K21 is a holder of personal data (K17 LLD 2, `k17.holders.v1`):
+
+| What | Handed over (GDPR Art. 15) | After an erasure (Art. 17) |
+|---|---|---|
+| Reports of the person | The report with its words, the run it names and its incident | It counts on, without its words and without the person |
+| Notes of the person on incidents | The note with its incident | Gone |
+| Incidents for which the person answers, and such obligations if they follow from no incident | What it is about and its state, but not who else answers for it | The person is taken out. If nobody is left, the incident is a matter of operations |
+
+K21 carries out what K17 asks as every holder does ([`libs/go-privacy`](../../../libs/go-privacy/README.md)):
+
+- **Access.** K17 fetches the records with `exportIncidents`, 200 at a time, the oldest first.
+- **Erasure.** It goes in steps of up to 200 reports, incidents and obligations. The entry `k21.erasure` names them and the request, not the person, and nothing of a step counts without it. An incident that somebody changes at this moment comes with a later step. The erasure is done when nothing names the person any more: no record, no message that waits to be sent, and no answer that K21 remembers for a repeat of the person's own requests.
+- **Rectification and objection.** K21 corrects nothing by itself and leaves the decision to the data protection officer (`partial`): reports and notes stay as they were written, and who answers for an agent or a tool comes from K02 and K04.
+
+The run that a report names stays, because it leads to what the agent did. Two things K21 cannot do:
+
+- It does not find somebody whom others name in a report or a note, because it knows no names. K01 should ask people to name nobody there.
+- An answer that it remembers for a repeat of somebody else's request can list the person among those who answer for the incident. It goes after 24 hours, together with the next change that anybody makes.
 
 ---
 
@@ -56,24 +141,59 @@
 
 | Entity | Fields |
 |---|---|
-| `signal` | id, source, kind, agent, tool, action type, area, evidence refs, time |
-| `incident` | id, kind, severity, agent, tool, state (`open`, `acknowledged`, `revalidating`, `closed`), consequences taken, owners, opened, closed, resolution |
-| `rule` | id, version, signal pattern, threshold, window, severity, consequences, state (`shadow`, `active`) |
-| `obligation` | id, kind, subject, due, state |
+| `signal` | id, source, kind, agent, tool, action type, area, reference, run, codes, evidence refs, time, incident; for a direct report the reporter and the text |
+| `incident` | id, kind, severity, agent, tool, action type, reference, area, state (`open`, `acknowledged`, `revalidating`, `closed`), owners, opened, last signal, acknowledged, closed, resolution, note with its author |
+| `consequence` | id, incident, consequence, rule with version, scope, target, entry in the registry, state (`requested`, `done`, `failed`, `ended`), attempts, next attempt, error code, halt |
+| `rule` | id, version, content, state (`shadow`, `active`, `retired`), origin, since |
+| `obligation` | id, kind, reference, agent, tool, area, owners, incident, due, state (`open`, `met`, `missed`) |
+| `admission` | entry in the registry, admission, end of its last day; for the obligation to renew it |
 
-No field holds a person as the subject of an incident; principals appear only inside linked evidence references.
+No field holds a person as the subject of an incident; principals appear only inside linked evidence references. K21 keeps the reporter of a direct report and the author of a note only for requests of these people about their own data (2.5) and shows them to nobody; who handled an incident is in the evidence chain.
 
 ---
 
 ## 4. Operations and tests
 
-Single deployment with 2 instances (leader-elected processing), PostgreSQL. Tests: grouping and escalation, each consequence end to end (K14 halt, K04 revalidation block, notification), shadow rules, no person dimension in any API response.
+Single deployment with 2 instances and PostgreSQL. Both do the same: the event transport gives each event to one of them, and the database locks the group of a signal and a consequence that is being carried out, so no leader is needed. Tests: grouping and escalation, each consequence end to end (K14 halt, K04 revalidation block, notification), shadow rules, no person dimension in any API response, what every holder of personal data has to do, every failure of section 5.
 
 ---
 
-## 5. Open points
+## 5. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| A changed rule cannot be proven | The rules of before go on counting (2.1); a request to add a rule halts |
+| Database of K21 away | Requests halt. Events are not confirmed, so the transport gives them again; nothing is lost |
+| Event transport away | Signals wait there. What K21 publishes waits in its outbox |
+| K13 away | Incidents still open and halts are still ordered: they protect, and the entries wait in the outbox. Requests of people halt (`halted.evidence`); nothing of them takes effect without proof. An erasure waits |
+| K17 away | An erasure waits, because nobody can say whether a legal hold keeps the data, and the health report says so. Nothing else needs K17 |
+| K14 away | Section 2: incident at the first failure, the order is repeated with the same key |
+| The whole installation is halted | K21 goes on: it checks no halts itself (K14 LLD 3.1), so it takes signals and reports. K03 decides nothing then, so nobody sees or changes an incident (L21-6) |
+| K02 or K04 away | The incident opens without its owners, only operations sees it, and K21 asks again |
+| K04 or K08 does not take a revalidation | 2.2: counts as failed after 5 minutes |
+| K03 away | Nobody sees or changes an incident; the processing of signals goes on |
+
+---
+
+## 6. Open points
 
 | No. | Point | Proposal |
 |---|---|---|
 | L21-1 | External incident tools (e.g. ticket systems) | Export via webhook in stage 3 |
 | L21-2 | Reporting to authorities for serious incidents (EU AI Act Art. 73 for high-risk systems) | K21 provides the incident record; the decision to report is the customer's |
+| L21-3 | Step tokens refused at a crossing (`t.step`, `refused`) reach K21 through no event; only the refusals of K02 do | Each crossing reports them with an event of its own |
+| L21-4 | A rights violation in the quality tests (K15 LLD 4) names the test run, not an agent or tool, so no rule can halt anything for it | K15 names what was tested |
+| L21-5 | Review day of a legal hold (K17 LLD 3.1) and a suspected compromise of the CA (K22 LLD) should reach K21, but no contract carries them | Event of K17; operations reports the second one by hand |
+| L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
+| L21-7 | Closed incidents, reports and notes, and the people whom they name, have no end of retention | A time that the configuration sets; before the end K21 asks K17 for legal holds |
+| L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | The same way for all holders: K17 names to a holder the erasures that it has confirmed since a time, and `libs/go-privacy` repeats them before the unit answers |
+
+---
+
+## 7. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
+| The entry `k21.erasure` says what an erasure has taken (2.5) | It is in the chain before the transaction ends too. When the database fails in between, nothing was taken yet, and the next attempt writes another entry | As above |
+| A restore replays erasures (K17 HLD 6) | Not built: what was erased since the backup is there again | L21-8 |

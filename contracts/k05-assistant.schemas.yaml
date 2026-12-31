@@ -1,0 +1,238 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k05-assistant.schemas"
+title: "Data types of k05.assistant.v1"
+description: >
+  Schemas of k05-assistant.openapi.yaml, kept apart from it because of the size target (guideline
+  2.2). Part of k05.assistant.v1; versioned with it.
+x-mycelvion-contract: k05.assistant.v1
+$defs:
+  # Requests
+  Channel:
+    description: Where the person writes
+    type: string
+    enum: [web, teams, mcp, rest, slack]
+  Language:
+    description: >
+      Language the person works in. An answer has the language of its question; this one counts when
+      the question does not show it.
+    type: string
+    pattern: "^[a-z]{2}(-[A-Z]{2})?$"
+  QuestionText:
+    description: The question, with at least one character that is not a space
+    type: string
+    minLength: 1
+    maxLength: 8000
+    pattern: "\\S"
+  Spaces:
+    description: Only knowledge of these knowledge spaces (K09); they must be within the token's scope
+    type: array
+    maxItems: 50
+    items: { $ref: "k09-retrieval.schemas.yaml#/$defs/SpaceId" }
+  ConversationNew:
+    type: object
+    properties:
+      channel: { $ref: "#/$defs/Channel" }
+      language: { $ref: "#/$defs/Language" }
+  Question:
+    type: object
+    required: [question]
+    properties:
+      question: { $ref: "#/$defs/QuestionText" }
+      stream: { type: boolean, default: false, description: Answer with a stream of events }
+      spaces: { $ref: "#/$defs/Spaces" }
+  FirstQuestion:
+    description: A question that starts a conversation
+    type: object
+    required: [question]
+    properties:
+      question: { $ref: "#/$defs/QuestionText" }
+      channel: { $ref: "#/$defs/Channel" }
+      language: { $ref: "#/$defs/Language" }
+      spaces: { $ref: "#/$defs/Spaces" }
+  Feedback:
+    type: object
+    required: [class]
+    properties:
+      class: { type: string, enum: [helpful, wrong, incomplete, outdated] }
+      correction: { type: string, maxLength: 4000, description: "What would have been right, in the person's words" }
+
+  # Conversations
+  Conversation:
+    type: object
+    required: [id, created]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      title: { type: string, description: Beginning of the first question; missing until there is one }
+      channel: { $ref: "#/$defs/Channel" }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      last_activity: { $ref: "common.yaml#/$defs/Timestamp" }
+  ConversationWithTurns:
+    allOf:
+      - $ref: "#/$defs/Conversation"
+      - type: object
+        required: [turns]
+        properties:
+          turns:
+            description: Questions with their answers, oldest first
+            type: array
+            items: { $ref: "#/$defs/Answer" }
+  ConversationExport:
+    description: One conversation of the person of an access request; empty when there is none (left)
+    type: object
+    properties:
+      conversation: { $ref: "#/$defs/ConversationWithTurns" }
+      closed:
+        description: >
+          When the conversation ended for the person. It is kept only until K17 has said that no legal
+          hold covers it.
+        $ref: "common.yaml#/$defs/Timestamp"
+      next:
+        description: The parameter after for the next conversation; missing with the last one
+        $ref: "common.yaml#/$defs/Id"
+
+  # Answers
+  Status:
+    description: The weakest status among the evidence behind it (K05 LLD 2.4)
+    type: string
+    enum: [authoritative, reviewed, proven, proposal]
+  Citation:
+    description: A passage K09 released for this answer
+    type: object
+    required: [passage, status]
+    properties:
+      passage:
+        description: K09 gives out the passage again under this ID, after a new check of the person's rights
+        $ref: "common.yaml#/$defs/Id"
+      original:
+        description: The object of K09 the passage is from; for a statement the statement itself
+        $ref: "common.yaml#/$defs/Id"
+      title: { type: string, description: Missing when the source gives none }
+      link: { type: string, format: uri }
+      quote:
+        description: >
+          The passage or its beginning. Only in the answer to the question itself; a conversation keeps
+          no text of sources.
+        type: string
+      status: { $ref: "#/$defs/Status" }
+      route: { type: string, enum: [index, live] }
+      modified:
+        description: When the original was last changed, or the statement was written
+        $ref: "common.yaml#/$defs/Timestamp"
+      valid_until:
+        description: End of the validity of a statement; it can be over
+        $ref: "common.yaml#/$defs/Timestamp"
+      evidence:
+        description: Entry with which K09 released the passage
+        $ref: "common.yaml#/$defs/EvidenceRef"
+  Claim:
+    description: One verified sentence or paragraph of an answer
+    type: object
+    required: [text, citations, status]
+    properties:
+      text: { type: string, minLength: 1 }
+      citations:
+        type: array
+        minItems: 1
+        items: { $ref: "#/$defs/Citation" }
+      status: { $ref: "#/$defs/Status" }
+  Remembered:
+    description: Something that the person wants to be remembered, and what came of it (K05 LLD 4)
+    type: object
+    required: [state]
+    properties:
+      text:
+        description: The words of the person, quoted from the question; missing with unclear
+        type: string
+        minLength: 1
+        maxLength: 1000
+      state:
+        description: >
+          stored: the person's own memory (K12) has it, and it applies from now on; full: the memory takes
+          no more entries until the person deletes some; failed: K12 has not confirmed that it has it;
+          not_here: it came through a channel in which programs can write for the person (mcp, rest), so
+          nothing was stored; unclear: the person wants something to be remembered, but K05 cannot tell
+          their exact words, so nothing was stored
+        type: string
+        enum: [stored, full, failed, not_here, unclear]
+      entry:
+        description: Only with stored; the entry, which the person can change and delete (K12)
+        $ref: "common.yaml#/$defs/Id"
+  Answer:
+    type: object
+    required: [id, question, outcome, made_by_ai, evidence]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      made_by_ai:
+        description: >
+          Always there. Whoever shows the answer to a person says with it that an AI has made it (EU AI
+          Act Art. 50(1); hard limit H-04 in k18-feature-catalogue.yaml).
+        type: boolean
+        const: true
+      question: { type: string }
+      asked: { $ref: "common.yaml#/$defs/Timestamp" }
+      outcome:
+        description: >
+          answered: with claims; abstained: the assistant does not answer, for the reason in abstention;
+          unavailable: it could not find out, because a part it needs did not work
+        type: string
+        enum: [answered, abstained, unavailable]
+      claims:
+        type: array
+        items: { $ref: "#/$defs/Claim" }
+      status: { $ref: "#/$defs/Status", description: Only with claims }
+      abstention:
+        description: >
+          The reasons of K05 LLD 2.5. no_question: the person asks nothing, for example because they only
+          say what is to be remembered
+        type: string
+        enum: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model]
+      unavailable:
+        description: >
+          With the outcome unavailable, what was missing: the knowledge (K09), the models (K10), or room
+          in a budget for them (K16). The exact error is in the evidence entry.
+        type: string
+        enum: [knowledge, model, budget]
+      conflicting:
+        description: "With contradictory, the sources that contradict each other"
+        type: array
+        items: { $ref: "#/$defs/Citation" }
+      differing:
+        description: Sources that contradict the answer but rank lower (K05 LLD 2.3); shown with status and date
+        type: array
+        items: { $ref: "#/$defs/Citation" }
+      completeness:
+        description: Whether every source that was asked has answered
+        type: string
+        enum: [complete, partial, unavailable]
+      missing_source_types:
+        description: Only with partial; source standards that did not answer, without counts
+        type: array
+        items: { type: string }
+      memory:
+        description: >
+          What the person's own memory (K12) did for the form of the answer: applied, none (it has no
+          preference that fits), or unavailable (nobody knows, because it did not answer)
+        type: string
+        enum: [applied, none, unavailable]
+      remembered:
+        description: >
+          What the person wants to be remembered from now on, as they say in the question. Whoever shows the
+          answer shows this too, because nobody else tells the person whether it was stored.
+        type: array
+        minItems: 1
+        maxItems: 5
+        items: { $ref: "#/$defs/Remembered" }
+      removed_claims:
+        description: >
+          Only in a conversation: number of claims that were taken out later, because an original or a
+          statement they rest on was deleted (I-09)
+        type: integer
+        minimum: 1
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef", description: Entry f.answer }
+  Progress:
+    description: Event status; what the assistant does from now on
+    type: object
+    required: [step]
+    properties:
+      step: { type: string, enum: [planning, retrieval, composition] }

@@ -8,14 +8,14 @@ info:
   tags:
   - name: k18
     description: "K18 Keys package operations"
-  version: 0.4.0
+  version: 0.5.0
   description: >
     K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches; part 3, secrets), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k18.events.v1
-  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11]
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11, k20]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -63,7 +63,7 @@ operations:
     channel: { $ref: "#/channels/operations" }
   publishSecrets:
     action: send
-    description: "K18 publishes these events on mycelvion.k18.secrets: changed. Only the secret's owner subscribes to its subject."
+    description: "K18 publishes these events on mycelvion.k18.secrets: changed. All holders of secrets follow this one subject; a holder passes over the secrets of others."
     channel: { $ref: "#/channels/secrets" }
 components:
   schemas:
@@ -95,11 +95,10 @@ components:
           - properties:
               data:
                 type: object
-                required: [key, purpose, area]
+                required: [key, purpose]
                 properties:
                   key: { $ref: "common.yaml#/$defs/KeyRef" }
                   purpose: { type: string }
-                  area: { $ref: "common.yaml#/$defs/Area" }
                   ring: { type: string }
     KeyRotated:
       name: k18.key.rotated
@@ -223,12 +222,15 @@ components:
                 properties:
                   feature: { type: string }
                   areas:
+                    description: Areas with the new state; empty with added, which means every area
                     type: array
                     items: { $ref: "common.yaml#/$defs/Area" }
                   change:
                     type: string
                     enum: [activated, deactivated, added]
-                  state_version: { type: integer }
+                  state_version:
+                    description: State version of the installation after the change (k18.features.v1)
+                    type: integer
                   catalogue_version: { type: string }
     SecretChanged:
       name: k18.secret.changed

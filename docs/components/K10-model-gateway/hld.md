@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.2 (interfaces, 4) |
 | **Build stage** | 1 (complete, ADR-0013) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K10, 3.1 F5, I-02, I-03, I-07, I-14, I-19, I-20; [ADR-0007](../../decisions/ADR-0007.md), [ADR-0013](../../decisions/ADR-0013.md), [ADR-0017](../../decisions/ADR-0017.md); [K03 LLD](../K03-access-decision/lld.md), [K16 HLD](../K16-costs/hld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -35,13 +35,16 @@ K10 is **crossing 2**: the only route from the platform to any model. It is prov
 | Provided | Generation, embeddings, reranking, model list | `k10.model.v1` (OpenAPI) |
 | Provided | Speech to text and text to speech for the phone agent (stage 4, ADR-0029) | `k10.model.v1` (`/v1/transcriptions`, `/v1/speech`) |
 | Provided | Catalogue and routing administration | `k10.model.v1` (admin part) |
-| Provided | Events: provider state, model added or withdrawn | `k10.events.v1` (AsyncAPI) |
+| Provided | Events: provider state, provider or model added, changed or withdrawn, quality | `k10.events.v1` (AsyncAPI) |
+| Inside | Decided calls from the gateway to the unit that calls the providers (LLD 1.1) | `k10.provider.v1` (OpenAPI) |
+| Used | Hosts of providers to which calls may go, languages and own patterns for masking, from the operator | `k10.configuration.v1` (JSON Schema) |
 | Used | `model.use` decisions | `k03.decision.v1` |
 | Used | Reservations and commits | `k16.budget.v1` |
-| Used | Model admission | `k04.registry.v1` (planned) |
+| Used | Model admission | `k04.registry.v1` |
+| Used | Groups of a person, for routing rules | `k02.identity.v1` (`getFacts`) |
 | Used | Evidence | `k13.evidence.v1` |
-| Used | Provider credentials (secrets) | K18 |
-| Used | Halt | `k14.halt.v1` (planned) |
+| Used | Provider credentials (secrets) | `k18.secrets.v1` |
+| Used | Halt | `k14.halt.v1` |
 
 ## 5. Invariants carried by K10
 

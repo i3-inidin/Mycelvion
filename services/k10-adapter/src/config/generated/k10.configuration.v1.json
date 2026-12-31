@@ -1,0 +1,119 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k10-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k10.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k10"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k10-configuration.ProviderHost": {
+    "type": "object",
+    "required": [
+     "host",
+     "trust_anchor"
+    ],
+    "properties": {
+     "host": {
+      "description": "Name of one host, with its port if that is not 443. There are no patterns. Every host is there once.\n",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+     },
+     "trust_anchor": {
+      "description": "The certificates, in PEM, of the only authorities whose word K10 takes for the TLS certificate of this host. Those of other hosts and those of the operating system do not count.\n",
+      "$ref": "#/$defs/k10-configuration.Certificates"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k10-configuration.Certificates": {
+    "description": "One certificate in PEM, or several one after the other",
+    "type": "string",
+    "pattern": "^-----BEGIN CERTIFICATE-----",
+    "maxLength": 65536
+   },
+   "k10-configuration.Masking": {
+    "type": "object",
+    "properties": {
+     "languages": {
+      "description": "The languages of the texts in the installation, as ISO 639-1 has them; default de and en. The program k10-masking has to know each of them. While it does not, a call that needs a mask is refused.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z]{2}$"
+      }
+     },
+     "patterns": {
+      "description": "What says only here who somebody is, e.g. customer numbers. Whatever fits a pattern is replaced too, besides what the program finds.\n",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k10-configuration.Pattern"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k10-configuration.Pattern": {
+    "type": "object",
+    "required": [
+     "name",
+     "pattern"
+    ],
+    "properties": {
+     "name": {
+      "description": "What it finds, for the people who read this document or a message about it",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "area": {
+      "description": "The only area whose calls it is for. Without it, it is for those of all areas.",
+      "$ref": "#/$defs/common.Area"
+     },
+     "pattern": {
+      "description": "Regular expression in the syntax of RE2, https://github.com/google/re2/wiki/Syntax. It has neither look-ahead nor references to an earlier part, so no text can make it slow. Capital and small letters differ, unless it begins with (?i). With an expression that K10 cannot read, it does not start.\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "document": {
+    "title": "K10 configuration of an installation (contract k10.configuration.v1)",
+    "description": "What the operator decides for K10: to which hosts outside of the installation calls may go, whom K10 trusts there (K10 LLD 1.2), in which languages it looks for personal data, and what else says who somebody is (4.1). One JSON document per installation, kept in version control and read when a unit starts. {} is a configuration: an installation with texts in German and English that calls only its own model servers. What the providers and their models are is not said here but in the catalogue. The document never contains a secret. Version 0.3.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k10.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k10"
+    ],
+    "type": "object",
+    "properties": {
+     "providers": {
+      "description": "The hosts of providers. A call to any other host is refused, whatever the catalogue says, so an administrator of the catalogue cannot send texts or a credential to a place of their own.\n",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k10-configuration.ProviderHost"
+      }
+     },
+     "masking": {
+      "description": "How K10 looks for personal data before a text goes to a model that must not have it",
+      "$ref": "#/$defs/k10-configuration.Masking"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

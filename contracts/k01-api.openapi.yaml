@@ -5,33 +5,47 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
-  description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
-    \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
-    \ Purpose and run are set by K01 if the client does not send them. Agent functions (personal\
-    \ instance, tasks, plans, referrals, standing orders, order keys, inbox, activity) serve the person\
-    \ only; tokens with an agent in the actor chain are refused there. Schemas are those of the internal\
-    \ contracts. Inbound agent requests (ADR-0022) are the way another agent, inside or outside the\
-    \ platform, asks a person's agent; they carry no rights of the requester.\n"
+  version: "0.12.0"
+  description: >
+    Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
+    translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K16, K17 and K21 with a token
+    exchanged per audience. The web application calls it with its session (k01.web.v1), a person's own
+    program with an access token. K01 sets purpose and run itself, whatever the client sends, and names
+    the run of every answer in the header Mycelvion-Run: it is the reference for support. Errors have
+    neither origin nor hops. Whoever has neither a session nor a token gets 401 k01.forbidden.signed_out
+    from every operation, and whoever has used up the calls of a minute 429 k01.unavailable.too_many with
+    Retry-After (k01-errors.yaml). Every operation serves the person only; a token with an agent
+    in the actor chain is refused. The only exception are inbound agent requests (ADR-0022), the way
+    another agent of the platform asks a person's agent; they carry no rights of the requester. Schemas
+    are those of the internal contracts and of k01-api.schemas.yaml; what belongs to a person is in
+    k01-api.self-service.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k01.api.v1
   x-mycelvion-consumers:
+  - web application
   - people's clients
-  - k06
 servers:
-- url: "https://k01-api.{namespace}.svc"
+- url: "https://{host}"
+  description: Address of the outer edge of the installation
+  variables:
+    host:
+      default: mycelvion.example.org
+- url: "https://k01.{namespace}.svc"
+  description: "Inside, only for inbound agent requests"
   variables:
     namespace:
       default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+- session: []
+  csrf: []
+- accessToken: []
 tags:
 - name: Assistant
 - name: Knowledge
 - name: Self-service
+- name: Incidents
 - name: Agent requests
 - name: Agents
 paths:
@@ -40,6 +54,16 @@ paths:
       tags:
       - Agent requests
       operationId: requestAgent
+      security:
+      - session: []
+        csrf: []
+      - accessToken: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers:
+      - web application
+      - people's clients
+      - k06
       summary: Ask a person's agent (inbound request, ADR-0022)
       description: "Accepted from people and\
         \ from platform agents with a disclose step token (audience k01, target k01:agent/<agent>).\
@@ -75,7 +99,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AgentRequest"
+                $ref: "k01-api.schemas.yaml#/$defs/AgentRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
         "503":
@@ -85,6 +109,15 @@ paths:
       tags:
       - Agent requests
       operationId: getAgentRequest
+      security:
+      - session: []
+      - accessToken: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers:
+      - web application
+      - people's clients
+      - k06
       summary: State of an own inbound request and, when released, the answer
       description: "State of an own inbound request and, when released, the answer."
       parameters:
@@ -99,62 +132,160 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AgentRequest"
+                $ref: "k01-api.schemas.yaml#/$defs/AgentRequest"
         "404":
           $ref: "#/components/responses/Invalid"
   /api/v1/conversations:
+    get:
+      tags: [Assistant]
+      operationId: listConversations
+      security:
+      - session: []
+      - accessToken: []
+      summary: Own conversations, newest first
+      description: >
+        The conversations of the person in the area they work in, by the time they were started, newest
+        first.
+      parameters:
+      - name: before
+        in: query
+        description: Last conversation of the page before; without it the list starts with the newest
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: Conversations; an empty list when there are none (left)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k05-assistant.schemas.yaml#/$defs/Conversation" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Assistant
+      tags: [Assistant]
       operationId: startConversation
-      description: "Start conversation. Returns: started."
+      summary: Start a conversation
+      description: "Start a conversation. K01 says to K05 where the person writes: web or rest."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language: { $ref: "k05-assistant.schemas.yaml#/$defs/Language" }
       responses:
         "201":
           description: Started
           content:
             application/json:
-              schema:
-                $ref: "k05-assistant.openapi.yaml#/components/schemas/Conversation"
+              schema: { $ref: "k05-assistant.schemas.yaml#/$defs/Conversation" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/api/v1/conversations/{conversation}":
+    parameters:
+    - $ref: "#/components/parameters/Conversation"
+    get:
+      tags: [Assistant]
+      operationId: getConversation
+      security:
+      - session: []
+      - accessToken: []
+      summary: One own conversation with its questions and answers
+      description: >
+        One own conversation with its questions and answers, without the text of sources. A
+        conversation of somebody else, or in another area, is not found.
+      responses:
+        "200":
+          description: Conversation with its turns, oldest first
+          content:
+            application/json:
+              schema: { $ref: "k05-assistant.schemas.yaml#/$defs/ConversationWithTurns" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+    delete:
+      tags: [Assistant]
+      operationId: deleteConversation
+      summary: Delete an own conversation
+      description: >
+        Delete an own conversation. From this moment nobody can open or continue it, also when the
+        answer is 202: then its content is not destroyed yet (K05 LLD 3.2).
+      responses:
+        "202":
+          description: >
+            Closed, not yet destroyed: a legal hold covers it, or nobody could say yet that none does
+        "204":
+          description: Destroyed
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/conversations/{conversation}/questions":
+    parameters:
+    - $ref: "#/components/parameters/Conversation"
     post:
-      tags:
-      - Assistant
+      tags: [Assistant]
       operationId: ask
-      description: "Ask. Returns: answer or abstention."
-      parameters:
-      - name: conversation
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
+      summary: Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)
+      description: >
+        Ask a question; JSON answer or a stream of verified claims (Server-Sent Events). The events are
+        those of K05: any number of status and claim, and then exactly one done or error. The event done
+        has the whole answer, and only that is the answer. After error, or if the stream ends without
+        either, or if the person ends it, the caller discards what it received (K05 LLD 2.6). An error
+        in a stream has the form of every other one: neither origin nor hops.
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - question
-              properties:
-                question:
-                  type: string
-                  maxLength: 8000
-                stream:
-                  type: boolean
+            schema: { $ref: "k05-assistant.schemas.yaml#/$defs/Question" }
       responses:
         "200":
-          description: Answer or abstention
+          description: Answer, abstention or why there is none (JSON), or the events of the answer
           content:
             application/json:
-              schema:
-                $ref: "k05-assistant.openapi.yaml#/components/schemas/Answer"
+              schema: { $ref: "k05-assistant.schemas.yaml#/$defs/Answer" }
             text/event-stream:
-              schema:
-                type: string
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { type: string }
+              x-mycelvion-events:
+                status: { $ref: "k05-assistant.schemas.yaml#/$defs/Progress" }
+                claim: { $ref: "k05-assistant.schemas.yaml#/$defs/Claim" }
+                done: { $ref: "k05-assistant.schemas.yaml#/$defs/Answer" }
+                error: { $ref: "common.yaml#/$defs/Problem" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/api/v1/answers/{answer}/feedback":
+    post:
+      tags: [Assistant]
+      operationId: giveFeedback
+      summary: Rate or correct an own answer
+      description: >
+        Rate or correct an own answer. It counts once the learning loop has taken it (K12); until then
+        the person gets the error.
+      parameters:
+      - name: answer
+        in: path
+        required: true
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k05-assistant.schemas.yaml#/$defs/Feedback" }
+      responses:
+        "202":
+          description: Taken
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /api/v1/search:
     post:
       tags:
@@ -166,21 +297,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalRequest"
+              $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalRequest"
       responses:
         "200":
           description: Evidence
           content:
             application/json:
               schema:
-                $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalResult"
-        "503":
-          $ref: "#/components/responses/Halted"
+                $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalResult"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/passages/{passage}":
     get:
       tags:
       - Knowledge
       operationId: cite
+      security:
+      - session: []
+      - accessToken: []
       description: "Cite. Returns: passage."
       parameters:
       - name: passage
@@ -194,120 +329,58 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "k09-retrieval.openapi.yaml#/components/schemas/Evidence"
-        "404":
-          $ref: "#/components/responses/Invalid"
+                $ref: "k09-retrieval.schemas.yaml#/$defs/Evidence"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /api/v1/me/delegations:
-    get:
-      tags:
-      - Self-service
-      operationId: myDelegations
-      description: "My delegations. Returns: own delegations."
-      responses:
-        "200":
-          description: Own delegations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-    post:
-      tags:
-      - Self-service
-      operationId: delegate
-      summary: "Delegate for oneself to an agent; only people, never with an agent token"
-      description: "Delegate for oneself to an agent; only people, never with an agent token."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew"
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k01-api.self-service.yaml#/me-delegations"
   "/api/v1/me/delegations/{delegation}":
-    delete:
-      tags:
-      - Self-service
-      operationId: revokeMyDelegation
-      description: "Revoke my delegation. Returns: revoked."
-      parameters:
-      - name: delegation
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      responses:
-        "204":
-          description: Revoked
+    $ref: "k01-api.self-service.yaml#/me-delegations-delegation"
+  /api/v1/me/delegations/reviews:
+    $ref: "k01-api.self-service.yaml#/me-delegations-reviews"
   /api/v1/me/budgets:
-    get:
-      tags:
-      - Self-service
-      operationId: myBudgets
-      description: "My budgets. Returns: budgets that apply to the caller, with own usage."
-      responses:
-        "200":
-          description: "Budgets that apply to the caller, with own usage"
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k16-budget.schemas.yaml#/$defs/Budget"
+    $ref: "k01-api.self-service.yaml#/me-budgets"
+  /api/v1/me/messages:
+    $ref: "k01-api.self-service.yaml#/me-messages"
+  /api/v1/me/messages/seen:
+    $ref: "k01-api.self-service.yaml#/me-messages-seen"
   /api/v1/me/requests:
-    post:
-      tags:
-      - Self-service
-      operationId: privacyRequest
-      summary: Request access to or erasure of own data (K17)
-      description: "Request access to or erasure of own data (K17)."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - kind
-              properties:
-                kind:
-                  type: string
-                  enum:
-                  - access
-                  - erasure
-                  - rectification
-                  - objection
-                note:
-                  type: string
-                  maxLength: 2000
-      responses:
-        "202":
-          description: Request registered
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  request:
-                    $ref: "common.yaml#/$defs/Id"
+    $ref: "k01-api.self-service.yaml#/me-requests"
+  "/api/v1/me/requests/{request}":
+    $ref: "k01-api.self-service.yaml#/me-requests-request"
+  "/api/v1/me/requests/{request}/exports/{holder}":
+    $ref: "k01-api.self-service.yaml#/me-requests-request-exports-holder"
+  "/api/v1/me/requests/{request}/proof":
+    $ref: "k01-api.self-service.yaml#/me-requests-request-proof"
+  /api/v1/me/memory:
+    $ref: "k01-api.self-service.yaml#/me-memory"
+  "/api/v1/me/memory/{entry}":
+    $ref: "k01-api.self-service.yaml#/me-memory-entry"
+  /api/v1/executions:
+    $ref: "k01-api.self-service.yaml#/executions"
+  "/api/v1/executions/{execution}":
+    $ref: "k01-api.self-service.yaml#/executions-execution"
+  "/api/v1/executions/{execution}/resolution":
+    $ref: "k01-api.self-service.yaml#/executions-execution-resolution"
+  /api/v1/reports:
+    $ref: "k01-api.self-service.yaml#/reports"
+  /api/v1/incidents:
+    $ref: "k01-api.self-service.yaml#/incidents"
+  "/api/v1/incidents/{incident}":
+    $ref: "k01-api.self-service.yaml#/incidents-incident"
+  "/api/v1/incidents/{incident}/revalidation":
+    $ref: "k01-api.self-service.yaml#/incidents-incident-revalidation"
+  /api/v1/obligations:
+    $ref: "k01-api.self-service.yaml#/obligations"
   /api/v1/me/assistant:
     get:
       tags:
       - Agents
       operationId: myAssistant
+      security:
+      - session: []
+      - accessToken: []
       summary: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)"
       description: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)."
       responses:
@@ -390,6 +463,9 @@ paths:
       tags:
       - Agents
       operationId: getTask
+      security:
+      - session: []
+      - accessToken: []
       summary: "State of an own agent session with its task plan (steps and their states)"
       description: "State of an own agent session with its task plan (steps and their states)."
       parameters:
@@ -443,6 +519,9 @@ paths:
       tags:
       - Agents
       operationId: myReferrals
+      security:
+      - session: []
+      - accessToken: []
       summary: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations"
       description: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations."
       responses:
@@ -454,48 +533,48 @@ paths:
                 type: array
                 items:
                   $ref: "k11-action.schemas.yaml#/$defs/Referral"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/me/referrals/{referral}":
     post:
-      tags:
-      - Agents
+      tags: [Agents]
       operationId: decideMyReferral
       summary: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)"
-      description: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)."
+      description: >
+        Confirm or reject a referral with a justification; forwarded to K11 (I-06). A confirmation holds only
+        for a new declaration of the agent with the same values (K11 LLD 3.4).
       parameters:
-      - name: referral
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
+      - { name: referral, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - decision
-              - justification
+              required: [result, justification]
+              additionalProperties: false
               properties:
-                decision:
-                  type: string
-                  enum:
-                  - confirm
-                  - reject
-                justification:
-                  type: string
-                  minLength: 3
-                  maxLength: 2000
+                result: { type: string, enum: [confirmed, rejected] }
+                justification: { type: string, minLength: 10, maxLength: 1000 }
       responses:
-        "204":
+        "200":
           description: Recorded
-        "403":
-          $ref: "#/components/responses/Forbidden"
+          content:
+            application/json:
+              schema: { $ref: "k11-action.schemas.yaml#/$defs/Referral" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /api/v1/me/standing-orders:
     get:
       tags:
       - Agents
       operationId: myStandingOrders
+      security:
+      - session: []
+      - accessToken: []
       description: "My standing orders. Returns: own standing orders."
       responses:
         "200":
@@ -580,6 +659,9 @@ paths:
       tags:
       - Agent requests
       operationId: myInbox
+      security:
+      - session: []
+      - accessToken: []
       summary: "Inbound requests to the caller's agents that no inbound order covers"
       description: "Inbound requests to the caller's agents that no inbound order covers."
       responses:
@@ -590,7 +672,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/InboundRequest"
+                  $ref: "k01-api.schemas.yaml#/$defs/InboundRequest"
   "/api/v1/me/inbox/{request}":
     post:
       tags:
@@ -626,6 +708,9 @@ paths:
       tags:
       - Agents
       operationId: myAgentActivity
+      security:
+      - session: []
+      - accessToken: []
       summary: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)"
       description: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)."
       parameters:
@@ -642,66 +727,23 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/ActivityItem"
-  /api/v1/me/delegations/reviews:
-    post:
-      tags:
-      - Self-service
-      operationId: reviewMyDelegations
-      summary: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)"
-      description: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - decisions
-              properties:
-                decisions:
-                  type: array
-                  minItems: 1
-                  items:
-                    type: object
-                    required:
-                    - delegation
-                    - decision
-                    properties:
-                      delegation:
-                        $ref: "common.yaml#/$defs/Id"
-                      decision:
-                        type: string
-                        enum:
-                        - confirm
-                        - end
-      responses:
-        "200":
-          description: Updated delegations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                  $ref: "k01-api.schemas.yaml#/$defs/ActivityItem"
   /api/v1/directory:
     get:
       tags:
       - Agent requests
       operationId: agentDirectory
+      security:
+      - session: []
+      - accessToken: []
       summary: "Agents the caller may ask (K04 LLD 3.3)"
       description: "Agents the caller may ask (K04 LLD 3.3)."
       parameters:
-      - name: q
+      - { name: q, in: query, schema: { type: string, maxLength: 128 }, description: Words to look for }
+      - name: accepts
         in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 200
+        schema: { type: string, maxLength: 64 }
+        description: "Kind of request that the agent has to answer, e.g. scheduling"
       responses:
         "200":
           description: Directory entries
@@ -711,23 +753,63 @@ paths:
                 type: array
                 items:
                   $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
       type: mutualTLS
-      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
+      description: "TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); only for components (ADR-0038)."
     accessToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: "OAuth 2.0 access token from K02 (audience k01-api), DPoP-bound (RFC 9449)."
+      description: "Access token from K02 (audience k01), bound to the key of the client; the header DPoP has the proof (RFC 9449)."
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-k01-session
+      description: Session of the web application (k01.web.v1)
+    csrf:
+      type: apiKey
+      in: header
+      name: Mycelvion-CSRF
+      description: "Proof that the web application itself sends a request that changes something; the value is in the session (k01.web.v1)."
   parameters:
+    Conversation:
+      name: conversation
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
     Session:
       name: session
       in: path
       required: true
       schema:
         $ref: "common.yaml#/$defs/Id"
+    Request:
+      name: request
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Execution:
+      name: execution
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Incident:
+      name: incident
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
     Idempotency:
       name: Idempotency-Key
       in: header
@@ -748,8 +830,18 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
+    Busy:
+      description: Too many questions wait already, or the person has asked for too much in this minute
+      headers:
+        Retry-After:
+          description: Seconds until there is room again, if K01 knows it
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
     Conflict:
-      description: Conflict with the current state or idempotency key
+      description: Conflict with the current state, which the detail names, or with the idempotency key
       content:
         application/problem+json:
           schema:
@@ -761,84 +853,3 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    AgentRequest:
-      type: object
-      required:
-      - id
-      - state
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        state:
-          type: string
-          enum:
-          - received
-          - waiting_for_person
-          - running
-          - answered
-          - declined
-          - expired
-        answer:
-          type: string
-          description: "Only the part released by the receiving agent's disclose step"
-        answered:
-          $ref: "common.yaml#/$defs/Timestamp"
-    InboundRequest:
-      type: object
-      required:
-      - id
-      - agent
-      - requester
-      - request
-      - received
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        agent:
-          type: string
-          description: Handle of the caller's agent that was asked
-        requester:
-          type: object
-          required:
-          - kind
-          - display
-          properties:
-            kind:
-              type: string
-              enum:
-              - person
-              - agent
-              - client
-            display:
-              type: string
-        request:
-          type: string
-        received:
-          $ref: "common.yaml#/$defs/Timestamp"
-    ActivityItem:
-      type: object
-      required:
-      - time
-      - agent
-      - kind
-      - summary
-      properties:
-        time:
-          $ref: "common.yaml#/$defs/Timestamp"
-        agent:
-          type: string
-        kind:
-          type: string
-          enum:
-          - plan
-          - step
-          - request_answered
-          - standing_order_fire
-        state:
-          type: string
-        summary:
-          type: string
-          description: "Plan summary or step action and target; never content of other people"
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"

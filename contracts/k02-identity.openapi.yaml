@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.12.0
+  version: 0.24.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -15,14 +15,14 @@ info:
     only for a mandate, through a signed task plan and single-use step tokens; the platform
     stores no refresh token of a person. Calling components are recognised by their K22
     certificate (mTLS).
-    The SCIM 2.0 server under /scim/v2 follows RFC 7643 and RFC 7644 unchanged and is not
-    repeated here. Calls require the mandatory context from the interface catalogue;
+    The SCIM 2.0 server under /scim/v2 has a contract of its own, k02.scim.v1. Calls require the
+    mandatory context from the interface catalogue;
     the OIDC endpoints follow OAuth 2.0 conventions instead (RFC 6749 errors).
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k02.identity.v1
-  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20, k21]
 servers:
   - url: https://k02-identity.{namespace}.svc
     variables:
@@ -51,14 +51,17 @@ paths:
       tags: [OIDC]
       operationId: discovery
       security: []
-      summary: OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)
-      description: "OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)."
+      summary: What a client of K02 has to know (OpenID Connect Discovery 1.0, RFC 8414)
+      description: >
+        All addresses begin with the issuer, which is the public address of K02. The components of the
+        platform do not need them: they call the operations of this contract at the address they know
+        K02 by.
       responses:
         "200":
           description: Provider metadata
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ProviderMetadata" }
   /v1/jwks:
     get:
       tags: [OIDC]
@@ -81,35 +84,142 @@ paths:
                   keys:
                     type: array
                     items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/client-keys:
+    get:
+      tags: [OIDC]
+      operationId: clientKeys
+      security: []
+      summary: Keys with which K02 proves itself at the customer's IDM (private_key_jwt)
+      description: >
+        Keys with which K02 proves itself at the customer's IDM (private_key_jwt, served from
+        k18.verification-keys.v1). An IDM that reads the keys of its clients from an address
+        (jwks_uri) reads them here, so nobody has to do anything when K18 rotates them. They verify
+        no token of the platform. Without a connection for sign-in there is none.
+      responses:
+        "200":
+          description: JWK set (RFC 7517)
+          headers:
+            Cache-Control:
+              schema: { type: string, example: "max-age=300" }
+          content:
+            application/jwk-set+json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/par:
+    post:
+      tags: [OIDC]
+      operationId: pushAuthorization
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: Push the request for a sign-in (RFC 9126), authorization code flow with PKCE
+      description: >
+        K01 sends everything about a sign-in over its own connection; the browser of the person
+        carries only the returned request_uri to authorize, so nobody can read or change the request
+        there. The client is the component in the certificate. Its redirect addresses and scopes are
+        registered in the configuration (k02.configuration.v1). Everything up to the end of the
+        sign-in belongs to the run of this call. Errors follow RFC 6749 section 5.2.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AuthorizationRequest" }
+      responses:
+        "201":
+          description: Request kept
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
+        "400":
+          description: OAuth error (RFC 6749, 5.2)
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "401":
+          description: The client is not the component in the certificate, or is not registered
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: The request cannot be kept, or no IDM is connected
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
   /v1/authorize:
     get:
       tags: [OIDC]
       operationId: authorize
       security: []
-      summary: Authorization code flow with PKCE (only client K01); redirects to the customer's IDM
-      description: "Authorization code flow with PKCE (only client K01); redirects to the customer's IDM."
+      summary: Start of a sign-in in the browser of the person; redirects to the customer's IDM
+      description: >
+        K01 redirects the browser here with the request_uri from pushAuthorization, which is good
+        once. K02 sets a cookie by which it recognises the browser when it comes back from the IDM.
+        If the IDM cannot be asked, the browser goes back to K01 with the error
+        temporarily_unavailable. K01's outer edge passes this path and that of callback on to K02.
       parameters:
-        - { name: response_type, in: query, required: true, schema: { const: code } }
         - { name: client_id, in: query, required: true, schema: { type: string } }
-        - { name: redirect_uri, in: query, required: true, schema: { type: string, format: uri } }
-        - { name: scope, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge_method, in: query, required: true, schema: { const: S256 } }
-        - { name: dpop_jkt, in: query, required: true, schema: { type: string } }
-        - { name: idp_hint, in: query, required: false, schema: { type: string } }
+        - { name: request_uri, in: query, required: true, schema: { type: string } }
       responses:
         "302":
-          description: Redirect to the IDM, or back to K01 with code or error
+          description: Redirect to the IDM, or back to K01 with an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
+  /v1/callback/{connection}:
+    get:
+      tags: [OIDC]
+      operationId: callback
+      security: []
+      summary: Return of the browser from the customer's IDM; redirects to K01
+      description: >
+        Redirect address of K02 at the IDM; every connection has its own. K02 asks the IDM who the
+        person is and sends the browser back to the address in the pushed request: with code, state
+        and iss (RFC 9207), or with error, state and iss. The errors are access_denied (the person
+        may not sign in), login_required (K01 starts again with prompt=login), temporarily_unavailable
+        and server_error. The exact reason is in K13 (entry k02.sign-in) and in K02's log. A code is
+        good once and for 60 seconds.
+      parameters:
+        - { name: connection, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: iss, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: Redirect to K01 with a code or an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
   /v1/token:
     post:
       tags: [OIDC]
       operationId: token
       security: []
+      x-mycelvion-consumers: [all]
       summary: Token endpoint (authorization code, token exchange RFC 8693, client credentials with mTLS RFC 8705)
       description: >
-        Every request carries a DPoP proof (RFC 9449). Errors follow RFC 6749 section 5.2
-        and never name the failed check; the reason is in K13 (entry k02.token.exchange).
+        Every request carries a DPoP proof (RFC 9449); the new token is bound to the key of this
+        proof. The caller is the component in the certificate. On its own account it gets a token
+        only if the configuration lists it. In an exchange the subject token must be made out to it,
+        and rights, area and lifetime never grow. A code begins the session of a person at a unit of
+        K01; the id_token stands for this session, and with it the unit gets every further token (K02
+        LLD part 4, section 4). A code that comes a second time ends the session. An agent gets a token
+        only for one step of its signed plan, over the session proxy of K06 and with a proof of its
+        runtime's key (K02 LLD part 5, section 3); such a token is exchanged only by the component that
+        works on the step, for the cases of part 2, 4.1 and 4.4. Errors follow RFC 6749 section 5.2, also
+        for a request that breaks this contract. They never name the failed check; the reason is in K13
+        (entry k02.token.exchange).
       parameters:
         - name: DPoP
           in: header
@@ -131,12 +241,12 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/TokenResponse" }
         "400":
-          description: OAuth error (invalid_request, invalid_grant, invalid_target, invalid_scope, use_dpop_nonce)
+          description: OAuth error (RFC 6749, 5.2; RFC 9449, 5)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
         "401":
-          description: Client authentication failed
+          description: Client authentication failed (no certificate)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
@@ -145,12 +255,42 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+  /v1/sessions/{session}:
+    parameters:
+      - { name: session, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    delete:
+      tags: [OIDC]
+      operationId: endSession
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: End the session of a person who signs out
+      description: >
+        From now on the id_token with this sid gives no access token any more. K01 forgets the tokens
+        it already has; they run out within 5 minutes. A session that has ended already is no error,
+        that of another unit is one. The person stays signed in at the IDM.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: The session has ended
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/revocations:
     get:
       tags: [Revocation]
       operationId: listRevocations
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [all]
       summary: Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s
-      description: "Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s."
+      description: >
+        Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s. The
+        answer is complete up to its until, which is the since of the next call. It also has entries
+        recorded a little later, so a verifier gets an entry several times. An entry stays in the
+        list as long as a token can live that it cuts off.
       parameters:
         - name: since
           in: query
@@ -162,321 +302,35 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationList" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/runtimes:
-    post:
-      tags: [Runtimes]
-      operationId: startRuntime
-      summary: Register an agent runtime with its ephemeral public key
-      description: Caller authenticates via mTLS with the deployment's K22 certificate; no access token needed.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/RuntimeStart" }
-      responses:
-        "201":
-          description: Runtime registered
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Runtime" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.agents.yaml#/runtimes"
   /v1/runtimes/{runtime}:
-    parameters:
-      - { name: runtime, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
-    get:
-      tags: [Runtimes]
-      operationId: getRuntime
-      description: "Get runtime. Returns: runtime."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Runtime
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Runtime" }
-        "404": { $ref: "#/components/responses/Invalid" }
-    delete:
-      tags: [Runtimes]
-      operationId: stopRuntime
-      summary: Stop (by the runtime itself) or kill (by K14 or the responsible person)
-      description: "Stop (by the runtime itself) or kill (by K14 or the responsible person)."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - name: reason
-          in: query
-          required: true
-          schema: { type: string, enum: [stopped, killed] }
-      responses:
-        "204": { description: Stopped; all tokens of the runtime are on the revocation list }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.agents.yaml#/runtimes-runtime"
   /v1/agents:
-    get:
-      tags: [Agents]
-      operationId: listAgents
-      description: "List agents. Returns: agent definitions visible to the caller."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - { name: area, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Area" } }
-        - { name: state, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentState" } }
-      responses:
-        "200":
-          description: Agent definitions visible to the caller
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
-    post:
-      tags: [Agents]
-      operationId: createAgent
-      summary: Create an agent definition (state draft); only people
-      description: "Create an agent definition (state draft); only people."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinitionNew" }
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.agents.yaml#/agents"
   /v1/agents/{agent}:
-    parameters:
-      - $ref: "#/components/parameters/Agent"
-    get:
-      tags: [Agents]
-      operationId: getAgent
-      description: "Get agent. Returns: agent definition."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Agent definition
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
-        "404": { $ref: "#/components/responses/Invalid" }
-    patch:
-      tags: [Agents]
-      operationId: changeAgent
-      summary: Change owner, responsible person, ceiling, scopes or state
-      description: "Change owner, responsible person, ceiling, scopes or state."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-        - { name: If-Match, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/merge-patch+json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinitionChange" }
-      responses:
-        "200":
-          description: Changed
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.agents.yaml#/agents-agent"
   /v1/agents/{agent}/deployments:
-    parameters:
-      - $ref: "#/components/parameters/Agent"
-    post:
-      tags: [Agents]
-      operationId: createDeployment
-      description: "Create deployment. Returns: created."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/DeploymentNew" }
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.agents.yaml#/agents-agent-deployments"
+  /v1/agents/{agent}/deployments/{deployment}:
+    $ref: "k02-identity.agents.yaml#/agents-agent-deployments-deployment"
+  /v1/agents/{agent}/reviews:
+    $ref: "k02-identity.agents.yaml#/agents-agent-reviews"
   /v1/agents/{agent}/reassignments:
-    parameters:
-      - $ref: "#/components/parameters/Agent"
-    post:
-      tags: [Agents]
-      operationId: proposeReassignment
-      summary: Propose a new owner or responsible person (area administrator; K02 LLD 6.5)
-      description: "Propose a new owner or responsible person (area administrator; K02 LLD 6.5)."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/ReassignmentNew" }
-      responses:
-        "201":
-          description: Proposed; takes effect when a second area administrator confirms
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Reassignment" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+    $ref: "k02-identity.agents.yaml#/agents-agent-reassignments"
   /v1/agents/{agent}/reassignments/{reassignment}/confirmation:
-    parameters:
-      - $ref: "#/components/parameters/Agent"
-      - { name: reassignment, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
-    post:
-      tags: [Agents]
-      operationId: confirmReassignment
-      summary: Confirm or reject; never by the proposer, never with an agent token
-      description: "Confirm or reject; never by the proposer, never with an agent token."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [decision]
-              properties:
-                decision: { type: string, enum: [confirm, reject] }
-      responses:
-        "200":
-          description: Decided
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Reassignment" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
+    $ref: "k02-identity.agents.yaml#/agents-agent-reassignments-reassignment-confirmation"
   /v1/service-accounts:
-    get:
-      tags: [Service accounts]
-      operationId: listServiceAccounts
-      description: "List service accounts. Returns: service accounts the caller owns, deputises, uses or administers."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Service accounts the caller owns, deputises, uses or administers
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccount" }
-    post:
-      tags: [Service accounts]
-      operationId: requestServiceAccount
-      summary: The accountable lead requests an account for an organisational agent (ADR-0025)
-      description: "The accountable lead requests an account for an organisational agent (ADR-0025)."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccountNew" }
-      responses:
-        "201":
-          description: Requested; active after two area administrators approve
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccount" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+    $ref: "k02-identity.accounts.yaml#/service-accounts"
   /v1/service-accounts/{account}:
-    parameters:
-      - { name: account, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
-    patch:
-      tags: [Service accounts]
-      operationId: changeServiceAccount
-      summary: Owner or deputy changes the user list; owner, deputy or rights need a new approval
-      description: "Owner or deputy changes the user list; owner, deputy or rights need a new approval."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-        - { name: If-Match, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/merge-patch+json:
-            schema:
-              type: object
-              properties:
-                users: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccountNew/properties/users" }
-                deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-                rights_ref: { type: string }
-                state: { type: string, enum: [suspended, retired] }
-      responses:
-        "200":
-          description: Changed, or pending approval for owner, deputy and rights changes
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccount" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
+    $ref: "k02-identity.accounts.yaml#/service-accounts-account"
   /v1/service-accounts/{account}/approvals:
-    parameters:
-      - { name: account, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
-    post:
-      tags: [Service accounts]
-      operationId: approveServiceAccount
-      summary: An area administrator approves or rejects; two different ones, never the owner or deputy
-      description: "An area administrator approves or rejects; two different ones, never the owner or deputy."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [decision, justification]
-              properties:
-                decision: { type: string, enum: [approve, reject] }
-                justification: { type: string, minLength: 3, maxLength: 2000 }
-      responses:
-        "200":
-          description: Recorded; active after the second approval
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccount" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+    $ref: "k02-identity.accounts.yaml#/service-accounts-account-approvals"
+  /v1/service-accounts/{account}/confirmations:
+    $ref: "k02-identity.accounts.yaml#/service-accounts-account-confirmations"
   /v1/partners:
     post:
       tags: [Partners]
@@ -526,31 +380,6 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/RegisteredPartner" }
         "403": { $ref: "#/components/responses/Forbidden" }
-  /v1/agents/{agent}/reviews:
-    parameters:
-      - $ref: "#/components/parameters/Agent"
-    post:
-      tags: [Agents]
-      operationId: recordReview
-      summary: Record a qualification or oversight review by a person
-      description: "Record a qualification or oversight review by a person."
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "k02-identity.schemas.yaml#/$defs/ReviewNew" }
-      responses:
-        "201":
-          description: Recorded
-          content:
-            application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Review" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
   /v1/delegations:
     $ref: "k02-identity.delegations.yaml#/delegations"
   /v1/delegations/{delegation}:
@@ -577,11 +406,21 @@ paths:
     get:
       tags: [Facts]
       operationId: getFacts
-      summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
-      description: Only for K03 and K17 (K22 certificate). Contains pseudonyms only.
+      summary: Facts about a principal for K03 decisions (state, groups, roles, areas, delegation, step)
+      description: >
+        Only for K03, K10 (rules for groups), K16 and K17 (K22 certificate). Contains pseudonyms
+        only. The services K02 knows are the components that the configuration lists. The parameters
+        are for K03 alone. They name what the token of the question names, and add it to the facts of
+        the principal (delegation with its step, requester) or of the agent (runtime).
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k03, k10, k16, k17]
       parameters:
         - { name: principal, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
         - { name: delegation, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: step, in: query, required: false, schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef" } }
+        - { name: runtime, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: requester, in: query, required: false, schema: { $ref: "k02-identity.facts.schemas.yaml#/$defs/Requester" } }
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       responses:
@@ -592,17 +431,75 @@ paths:
               schema: { type: string, example: "max-age=10" }
           content:
             application/json:
-              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
+              schema: { $ref: "k02-identity.facts.schemas.yaml#/$defs/Facts" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/people/lookups:
+    post:
+      tags: [Facts]
+      operationId: resolvePeople
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k09]
+      summary: Pseudonyms of the people a source names by their ID at the IDM (K09 LLD 3.2)
+      description: >
+        A connector of K09 reads the rights of an item with the IDs of people at the customer's IDM.
+        K09 stores and decides only with pseudonyms, so it asks here, with its certificate and the
+        purpose system.ingest. People that K02 does not know or has erased are missing in the answer;
+        K09 then stores no reader for them.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idm, subjects]
+              additionalProperties: false
+              properties:
+                idm: { type: string, minLength: 1, maxLength: 64, description: IDM connection id }
+                subjects:
+                  description: Immutable subjects at the IDM (K02 LLD 3.1), never addresses or names
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  uniqueItems: true
+                  items: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        "200":
+          description: The people K02 knows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people]
+                properties:
+                  people:
+                    type: array
+                    items:
+                      type: object
+                      required: [subject, person]
+                      properties:
+                        subject: { type: string }
+                        person: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/user-assertions:
     post:
       tags: [User assertions]
       operationId: releaseUserAssertion
-      summary: Release the person's live session token as user assertion for On-Behalf-Of, for one plan step (ADR-0015, ADR-0020)
+      x-mycelvion-consumers: [k09, k11]
+      summary: Release the person's live session token as user assertion for On-Behalf-Of (ADR-0015, ADR-0020)
       description: >
-        Only for K09 and K11 (K22 certificate), only for interactive runs. The forwarded step
-        token's sub must be the person, and its plan step must be open. K02 holds the person's
+        Only for K09 and K11 (K22 certificate), only for interactive runs. The forwarded token's
+        sub must be the person. With an agent behind the call it is a step token, and its plan
+        step must be open; a person who asks themself has no plan. K02 holds the person's
         IDM session token in memory for the session only and never stores a refresh token. If the
         session has ended, the answer is 403 with code k02.forbidden.no_live_session; the caller
         must not fall back to its own credentials. Scheduled runs never use this endpoint: they
@@ -616,10 +513,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [idm, plan_step]
+              required: [idm]
               properties:
                 idm: { type: string, description: IDM connection id }
-                plan_step: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef" }
+                plan_step:
+                  $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
+                  description: The open step; mandatory when the token names an agent
       responses:
         "200":
           description: User assertion
@@ -675,11 +574,35 @@ components:
       in: header
       required: true
       schema: { type: string, maxLength: 128 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >
+        Revision the change is based on, in double quotes. If the entry has another one by now, nothing
+        is changed (409).
+      schema:
+        type: string
+        pattern: '^"[0-9]{1,9}"$'
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
     Agent:
       name: agent
       in: path
       required: true
       schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+    Account:
+      name: account
+      in: path
+      required: true
+      schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+    Delegation:
+      name: delegation
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
       description: Invalid or not found
@@ -692,12 +615,20 @@ components:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
-      description: Same idempotency key with different content, or stale If-Match
+      description: >
+        Same idempotency key with different content, stale If-Match, or the entry is in a state that does
+        not allow it
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
+    NoSignIn:
+      description: The sign-in cannot go on here; a text for the person at the browser
+      content:
+        text/plain:
+          schema: { type: string }
     Halted:
-      description: K13 or K18 unavailable; nothing was changed (I-03)
+      description: >
+        K13, K18 or another component that has to decide does not answer; nothing was changed (I-03)
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

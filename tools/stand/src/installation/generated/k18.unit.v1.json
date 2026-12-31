@@ -1,0 +1,456 @@
+{
+ "$comment": "@generated from contracts/k18-unit.schema.yaml by tools/contracts/generate.py",
+ "contract": "k18.unit.v1",
+ "version": "",
+ "consumers": [
+  "k18"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k18-unit.Workload": {
+    "type": "string",
+    "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+   },
+   "k18-unit.Contract": {
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.[a-z0-9-]+\\.v[0-9]+$"
+   },
+   "k18-unit.Subject": {
+    "type": "object",
+    "required": [
+     "contract",
+     "subject"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "contract": {
+      "$ref": "#/$defs/k18-unit.Contract"
+     },
+     "subject": {
+      "type": "string",
+      "pattern": "^mycelvion\\.k[0-9]{2}\\.[a-z0-9-]+$"
+     }
+    }
+   },
+   "k18-unit.Volume": {
+    "type": "object",
+    "required": [
+     "setting",
+     "purpose"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "setting": {
+      "description": "Name of the setting with the directory, without the prefix MYCELVION_<KNN>_",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+     },
+     "purpose": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   },
+   "k18-unit.Program": {
+    "type": "object",
+    "required": [
+     "image",
+     "user",
+     "port",
+     "health",
+     "memory"
+    ],
+    "dependentRequired": {
+     "checks": [
+      "files"
+     ]
+    },
+    "additionalProperties": false,
+    "properties": {
+     "image": {
+      "$ref": "#/$defs/k18-unit.Image"
+     },
+     "user": {
+      "description": "User and group the program runs as, never root",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*:[0-9]+$"
+     },
+     "port": {
+      "description": "Port at which the program answers HTTP",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+     },
+     "paths": {
+      "description": "Paths that the program answers at another port, with that port, e.g. the intake of a store. A request whose path begins with one of them goes there; the longest one counts.\n",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+       "pattern": "^/[^=,]*$"
+      },
+      "additionalProperties": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 65535
+      }
+     },
+     "health": {
+      "description": "Path that answers without a server error while the program works",
+      "type": "string",
+      "pattern": "^/"
+     },
+     "arguments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "environment": {
+      "description": "Settings of the program. A secret has no place here.",
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "data": {
+      "description": "Directory in which the program keeps what must outlive its container",
+      "type": "string",
+      "pattern": "^/"
+     },
+     "temporary": {
+      "description": "Directories the program writes to and that are empty at every start",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^/"
+      }
+     },
+     "writable": {
+      "description": "Why the program has to write to its own file system. Without it the program can write only to the directories in data and temporary.\n",
+      "type": "string",
+      "maxLength": 200
+     },
+     "everyone": {
+      "description": "Every unit uses the program, like the collector of K15, and gets its address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS\n",
+      "const": true
+     },
+     "consumers": {
+      "description": "Units of other components that may use the program as well, by the names in their certificates, e.g. K01 for a program that people open there\n",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Workload"
+      }
+     },
+     "files": {
+      "description": "Directory in which the program finds what lies in the directory files/ beside this description, e.g. its configuration. It cannot change the files. A secret has no place there.\n",
+      "type": "string",
+      "pattern": "^/"
+     },
+     "checks": {
+      "description": "Commands of the image, each with its arguments, that say whether the program understands its files, e.g. tests of alert rules. Whoever runs the program runs them before it starts with changed files, and does not start it when one of them ends with an error.\n",
+      "$ref": "#/$defs/k18-unit.Commands"
+     },
+     "prepares": {
+      "description": "What makes the tables in the database of the program and brings them to its version: commands of an image, each with its arguments. Whoever runs the program runs them one after the other in its place before it starts, also when nothing has changed, and does not start it when one of them ends with an error.\n",
+      "type": "object",
+      "required": [
+       "image",
+       "commands"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "image": {
+        "$ref": "#/$defs/k18-unit.Image"
+       },
+       "commands": {
+        "$ref": "#/$defs/k18-unit.Commands"
+       }
+      }
+     },
+     "memory": {
+      "description": "Megabytes of memory the program needs",
+      "type": "integer",
+      "minimum": 64
+     }
+    }
+   },
+   "k18-unit.Image": {
+    "description": "Image with its version and its digest",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
+   },
+   "k18-unit.Commands": {
+    "type": "array",
+    "minItems": 1,
+    "items": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   },
+   "document": {
+    "title": "K18 description of a unit",
+    "x-mycelvion-contract": "k18.unit.v1",
+    "x-mycelvion-consumers": [
+     "k18"
+    ],
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.11.0.\n",
+    "type": "object",
+    "required": [
+     "unit",
+     "provides",
+     "calls"
+    ],
+    "additionalProperties": false,
+    "allOf": [
+     {
+      "if": {
+       "anyOf": [
+        {
+         "required": [
+          "companion"
+         ]
+        },
+        {
+         "required": [
+          "standalone"
+         ]
+        },
+        {
+         "required": [
+          "served_by"
+         ]
+        }
+       ]
+      },
+      "then": {
+       "properties": {
+        "workload": false
+       }
+      },
+      "else": {
+       "required": [
+        "workload"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "standalone"
+       ]
+      },
+      "then": {
+       "properties": {
+        "unit": true,
+        "provides": {
+         "maxItems": 0
+        },
+        "calls": {
+         "maxItems": 0
+        },
+        "standalone": true
+       },
+       "additionalProperties": false
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "served_by"
+       ]
+      },
+      "then": {
+       "properties": {
+        "unit": true,
+        "provides": {
+         "maxItems": 0
+        },
+        "calls": {
+         "maxItems": 0
+        },
+        "served_by": true
+       },
+       "additionalProperties": false
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "part"
+       ]
+      },
+      "then": {
+       "properties": {
+        "program": false,
+        "companion": false
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "database_of"
+       ]
+      },
+      "then": {
+       "properties": {
+        "database": false,
+        "part": false,
+        "program": false,
+        "companion": false
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "program"
+       ],
+       "properties": {
+        "program": {
+         "required": [
+          "prepares"
+         ]
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "database"
+       ],
+       "properties": {
+        "database": {
+         "const": true
+        }
+       }
+      }
+     }
+    ],
+    "properties": {
+     "unit": {
+      "description": "Name of the directory and of the image",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)+$"
+     },
+     "workload": {
+      "description": "Name in the certificate (K22 LLD 3)",
+      "$ref": "#/$defs/k18-unit.Workload"
+     },
+     "part": {
+      "description": "Which unit of its program this is. One program may run as several units, such as that of K02: they have names, contracts and rights of their own, and the database and the configuration in common. The first unit is described in unit.json and has no part, every further one beside it in unit.<part>.json. A further unit reads its part in the setting MYCELVION_<KNN>_UNIT.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+     },
+     "provides": {
+      "description": "Contracts whose operations the unit answers",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Contract"
+      }
+     },
+     "calls": {
+      "description": "Contracts whose operations the unit calls. The unit gets the address of the provider in the setting MYCELVION_<KNN>_<PROVIDER>_ADDRESS.\n",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Contract"
+      }
+     },
+     "publishes": {
+      "description": "The component's own event contract, if the unit publishes its events",
+      "$ref": "#/$defs/k18-unit.Contract"
+     },
+     "follows": {
+      "description": "Subjects of which the unit handles every event once",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Subject"
+      }
+     },
+     "watches": {
+      "description": "Subjects of which the unit only sees the events of the moment",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Subject"
+      }
+     },
+     "database": {
+      "description": "The unit has a database of its own. All units of a program have that of the first one. A program that is not ours finds its database at its companion, at companion:5432 in the protocol of PostgreSQL. It signs in with any user, without a password and without TLS, and every database that it asks for is a schema of its own in the one that it has.\n",
+      "type": "boolean"
+     },
+     "database_of": {
+      "description": "The unit works with the database of another unit of its component, named by the name in the certificate of that one. This is for units whose tables are in a library that both use, such as the two of K09. No unit reaches the database of another component.\n",
+      "$ref": "#/$defs/k18-unit.Workload"
+     },
+     "volumes": {
+      "description": "Directories of the unit that outlive its container",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Volume"
+      }
+     },
+     "configuration": {
+      "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file. The document of the test installation is tests/configuration.json beside this description.\n",
+      "$ref": "#/$defs/k18-unit.Contract"
+     },
+     "instances": {
+      "description": "The unit runs as so many instances that know each other, like the nodes of K14. Each has a certificate of its own, its number in the setting MYCELVION_<KNN>_INSTANCE and the addresses of all, in the order of their numbers, in MYCELVION_<KNN>_INSTANCES. How often a unit runs whose instances are all alike is a matter of the profile and not said here.\n",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 9
+     },
+     "outside": {
+      "description": "What the unit reaches outside the installation, in one sentence. Without it the unit has no way outside (K18 LLD 6.3).\n",
+      "type": "string",
+      "maxLength": 200
+     },
+     "door": {
+      "description": "Who comes into the unit from outside without a certificate of the installation: the people of the organisation, with browsers and programs, or external customers (K01 LLD part 4). Only units of K01 have a door, and there is one for each. Its host name and the certificate for it belong to the installation. The setting MYCELVION_<KNN>_OUTSIDE_LISTEN says where the unit waits for these callers, MYCELVION_<KNN>_OUTSIDE_CERTIFICATE_FILE names the file with the certificate.\n",
+      "enum": [
+       "people",
+       "customers"
+      ]
+     },
+     "programs": {
+      "description": "Programs that the unit uses, by the names in their certificates. They belong to the same component or name the unit among their consumers. The unit gets the address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that every unit uses is not named here.\n",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-unit.Workload"
+      }
+     },
+     "program": {
+      "description": "The unit is a program that is not ours. A companion with the certificate of the unit stands before it (K18 LLD 5.1); nothing else reaches the program. The program may call the programs in `programs` and the providers of the contracts in `calls`, but only through its companion: http://companion:8480/<workload>/<path> leads to <path> of the workload. The name `companion` has a meaning only for the program. It gets no setting; its own configuration names the addresses.\n",
+      "$ref": "#/$defs/k18-unit.Program"
+     },
+     "companion": {
+      "description": "The unit stands before programs, once for each, with the certificate of the program",
+      "const": true
+     },
+     "standalone": {
+      "description": "People start the program themselves, outside of the installation, as an auditor does with the verifier of K13. It is built and shipped like the units, but no installation runs it.\n",
+      "const": true
+     },
+     "served_by": {
+      "description": "The unit is a set of files that another unit gives out, named by its directory. An example is the web application of K01, which runs in the browsers of people. Its files are in the image of that unit, so it has no image, no certificate and no connections of its own.\n",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)+$"
+     }
+    }
+   }
+  }
+ }
+}

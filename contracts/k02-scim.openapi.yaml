@@ -1,0 +1,392 @@
+openapi: 3.1.0
+info:
+  title: "K02 provisioning"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  version: 0.2.0
+  description: >
+    The SCIM 2.0 service of K02 (RFC 7643, RFC 7644; K02 LLD 6.1). The customer's IDM pushes its
+    people and groups here, so that a change there has its effect in Mycelvion at once.
+
+
+    K02 keeps only what the platform needs: who somebody is, what they are called, whether they are
+    active, their manager and their groups. It ignores every other attribute, and every answer shows
+    what it has kept. Names of attributes and operations are compared without regard to case.
+
+
+    The IDM proves itself with the bearer token of its connection (contract
+    k02.configuration.v1) and sees only its own people and groups. It reaches K02 through the outer door
+    of K01, because K02 has no address outside. K01 passes on what this contract names, with the token,
+    which only K02 can check (K01 LLD part 4, 5). Errors have the form of RFC 7644, 3.12.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k02.scim.v1
+  x-mycelvion-consumers: [the customer's IDM, k01]
+servers:
+  - url: https://{edge}
+    description: Address of K01's outer door, which passes /scim/v2 on to K02
+    variables:
+      edge:
+        default: mycelvion.example.org
+security:
+  - scimToken: []
+tags:
+  - name: Discovery
+  - name: Users
+  - name: Groups
+paths:
+  /scim/v2/ServiceProviderConfig:
+    get:
+      tags: [Discovery]
+      operationId: getServiceProviderConfig
+      summary: What this service can do (RFC 7643, 5)
+      description: "PATCH and a filter with eq; no bulk, no sorting, no ETag."
+      responses:
+        "200":
+          description: Configuration
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/Document" }
+        "401": { $ref: "#/components/responses/NoToken" }
+  /scim/v2/ResourceTypes:
+    get:
+      tags: [Discovery]
+      operationId: listResourceTypes
+      summary: The kinds of resources (RFC 7643, 6)
+      description: "User and Group."
+      responses:
+        "200":
+          description: Resource types
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/DocumentList" }
+        "401": { $ref: "#/components/responses/NoToken" }
+  /scim/v2/Schemas:
+    get:
+      tags: [Discovery]
+      operationId: listSchemas
+      summary: The attributes K02 keeps (RFC 7643, 7)
+      description: "The attributes of people and groups that K02 keeps, and no others."
+      responses:
+        "200":
+          description: Schemas
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/DocumentList" }
+        "401": { $ref: "#/components/responses/NoToken" }
+  /scim/v2/Users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: Search people
+      description: >
+        Without a filter, all people of the IDM who have not left, in pages of at most 100. The filter
+        compares userName or externalId with eq.
+      parameters:
+        - { $ref: "#/components/parameters/Filter" }
+        - { $ref: "#/components/parameters/StartIndex" }
+        - { $ref: "#/components/parameters/Count" }
+        - { $ref: "#/components/parameters/Attributes" }
+        - { $ref: "#/components/parameters/ExcludedAttributes" }
+      responses:
+        "200":
+          description: People
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/UserList" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "503": { $ref: "#/components/responses/Later" }
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Bring in a person
+      description: >
+        externalId is mandatory: it is how K02 recognises the person when they sign in. Somebody who
+        has left comes back under the same id. For somebody whom SCIM has brought already the answer
+        is 409; that also shows two people with the same externalId, which must never become one.
+      requestBody: { $ref: "#/components/requestBodies/Resource" }
+      responses:
+        "201":
+          description: Person
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/User" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+  /scim/v2/Users/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/Attributes" }
+      - { $ref: "#/components/parameters/ExcludedAttributes" }
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: A person
+      description: "A person of this IDM who has not left."
+      responses:
+        "200":
+          description: Person
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/User" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "503": { $ref: "#/components/responses/Later" }
+    put:
+      tags: [Users]
+      operationId: replaceUser
+      summary: Replace what is known about a person
+      description: >
+        An attribute that is missing is removed; without active the person is active. Groups are not
+        part of a person and stay as they are.
+      requestBody: { $ref: "#/components/requestBodies/Resource" }
+      responses:
+        "200":
+          description: Person
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/User" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+    patch:
+      tags: [Users]
+      operationId: changeUser
+      summary: Change a person
+      description: >
+        active false suspends the person at once: their sessions end and their tokens become invalid.
+      requestBody: { $ref: "#/components/requestBodies/Patch" }
+      responses:
+        "200":
+          description: Person
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/User" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: A person has left
+      description: >
+        The person loses everything at once. Their pseudonym stays, so that the evidence chain can
+        still be read, and nobody else ever gets it.
+      responses:
+        "204":
+          description: Done
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+  /scim/v2/Groups:
+    get:
+      tags: [Groups]
+      operationId: listGroups
+      summary: Search groups
+      description: >
+        Without a filter, all groups the IDM has pushed, in pages of at most 100. The filter compares
+        externalId or displayName with eq.
+      parameters:
+        - { $ref: "#/components/parameters/Filter" }
+        - { $ref: "#/components/parameters/StartIndex" }
+        - { $ref: "#/components/parameters/Count" }
+        - { $ref: "#/components/parameters/Attributes" }
+        - { $ref: "#/components/parameters/ExcludedAttributes" }
+      responses:
+        "200":
+          description: Groups
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/GroupList" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "503": { $ref: "#/components/responses/Later" }
+    post:
+      tags: [Groups]
+      operationId: createGroup
+      summary: Bring in a group
+      description: >
+        externalId is mandatory: areas and rules name a group by it. For a group that is known already
+        the answer is 409.
+      requestBody: { $ref: "#/components/requestBodies/Resource" }
+      responses:
+        "201":
+          description: Group
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/Group" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+  /scim/v2/Groups/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/Attributes" }
+      - { $ref: "#/components/parameters/ExcludedAttributes" }
+    get:
+      tags: [Groups]
+      operationId: getGroup
+      summary: A group
+      description: "A group of this IDM with its members."
+      responses:
+        "200":
+          description: Group
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/Group" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "503": { $ref: "#/components/responses/Later" }
+    put:
+      tags: [Groups]
+      operationId: replaceGroup
+      summary: Replace a group and its members
+      description: "Whoever is not in the list is no member any more."
+      requestBody: { $ref: "#/components/requestBodies/Resource" }
+      responses:
+        "200":
+          description: Group
+          content:
+            application/scim+json:
+              schema: { $ref: "k02-scim.schemas.yaml#/$defs/Group" }
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+    patch:
+      tags: [Groups]
+      operationId: changeGroup
+      summary: Change a group or its members
+      description: >
+        A member whom K02 does not know is an error, and then nothing of the request takes effect. The
+        effect of a membership, such as an area, holds from the next token.
+      requestBody: { $ref: "#/components/requestBodies/Patch" }
+      responses:
+        "204":
+          description: Done
+        "400": { $ref: "#/components/responses/NotUnderstood" }
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+    delete:
+      tags: [Groups]
+      operationId: deleteGroup
+      summary: A group does not exist any more
+      description: "All its memberships end, and with them the areas they gave."
+      responses:
+        "204":
+          description: Done
+        "401": { $ref: "#/components/responses/NoToken" }
+        "404": { $ref: "#/components/responses/Unknown" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Later" }
+components:
+  securitySchemes:
+    scimToken:
+      type: http
+      scheme: bearer
+      description: >
+        Bearer token of an IDM connection. K02 knows only its hash. It has at least 256 random bits and
+        is valid for at most 90 days (K02 LLD 6.1).
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identifier that K02 gave the resource
+      schema: { type: string, maxLength: 64 }
+    Filter:
+      name: filter
+      in: query
+      description: 'One comparison, e.g. userName eq "ada" (RFC 7644, 3.4.2.2)'
+      schema: { type: string, maxLength: 1024 }
+    StartIndex:
+      name: startIndex
+      in: query
+      description: Number of the first result, from 1
+      schema: { type: integer }
+    Count:
+      name: count
+      in: query
+      description: Results wanted at most
+      schema: { type: integer }
+    Attributes:
+      name: attributes
+      in: query
+      description: Only these attributes, separated by commas; id and schemas are always there
+      schema: { type: string, maxLength: 1024 }
+    ExcludedAttributes:
+      name: excludedAttributes
+      in: query
+      description: Attributes to leave out, separated by commas, e.g. members
+      schema: { type: string, maxLength: 1024 }
+  headers:
+    Location:
+      description: Address of the new resource
+      schema: { type: string, format: uri }
+  requestBodies:
+    Resource:
+      required: true
+      description: The resource as the IDM knows it
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Resource" }
+        application/json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Resource" }
+    Patch:
+      required: true
+      description: Changes in their order (RFC 7644, 3.5.2)
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Patch" }
+        application/json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Patch" }
+  responses:
+    NotUnderstood:
+      description: The request cannot be understood; scimType says why. Nothing has changed.
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }
+    NoToken:
+      description: No valid token of a connection
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }
+    Unknown:
+      description: No such resource at this IDM, or the person has left
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }
+    Conflict:
+      description: >
+        The resource exists already (scimType uniqueness), or others change it at the same time; then
+        the IDM sends the request again.
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }
+    Later:
+      description: K02 cannot work at the moment. The IDM sends the request again.
+      content:
+        application/scim+json:
+          schema: { $ref: "k02-scim.schemas.yaml#/$defs/Error" }

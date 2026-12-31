@@ -9,203 +9,267 @@ x-mycelvion-contract: k04.registry.v1
 $defs:
   Kind:
     type: string
-    enum:
-    - agent
-    - tool
-    - skill
-    - knowledge_space
-    - model
-    - app
-    - workflow
-  AdmissionState:
+    enum: [agent, tool, skill, knowledge_space, model, app, workflow]
+  Subject:
+    description: >
+      Name under which the platform uses what is registered: for an agent the ID of its entry, which
+      K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in
+      K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill
+      its name; for an app the name of the system.
     type: string
-    enum:
-    - proposed
-    - admitted
-    - suspended
-    - revalidation
-    - expired
-    - revoked
-    - rejected
-  Entry:
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+  SkillName:
+    type: string
+    pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    maxLength: 64
+  SemVer:
+    description: Version of what is registered, <major>.<minor>.<patch>
+    type: string
+    pattern: "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+  RiskClass:
+    type: string
+    enum: [minimal, limited, high]
+  Reason:
+    type: string
+    minLength: 1
+    maxLength: 1000
+  EntryNew:
     type: object
-    required:
-    - kind
-    - name
-    - area
-    - owner
-    - responsible
-    - purpose
-    - risk_class
+    required: [kind, name, area, owner, responsible, purpose, risk_class]
     properties:
-      id:
-        $ref: "common.yaml#/$defs/Id"
-      kind:
-        $ref: "#/$defs/Kind"
-      name:
-        type: string
-        maxLength: 100
+      kind: { $ref: "#/$defs/Kind" }
+      name: { type: string, minLength: 1, maxLength: 100 }
       area:
-        type: string
-        description: "Area, or installation for models"
-      owner:
-        type: string
-        description: Person pseudonym (K02)
-      responsible:
-        type: string
-        description: Person pseudonym (K02)
+        description: >
+          Area that the entry belongs to. It can be admitted only there. The reserved name
+          installation is for models that every area may ask for.
+        allOf: [{ $ref: "common.yaml#/$defs/Area" }]
+      subject:
+        description: >
+          Required for every kind except agent, whose subject is the ID of the entry. Never changes;
+          one active entry per kind, area and subject.
+        allOf: [{ $ref: "#/$defs/Subject" }]
+      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       purpose:
+        description: Purpose from k03.catalogues.v1
         type: string
-        description: K03 purpose catalogue id
-      risk_class:
-        type: string
-        enum:
-        - minimal
-        - limited
-        - high
-      cost_ref:
-        type: string
-        description: K16 cost centre or budget
-      state:
-        type: string
-        enum:
-        - active
-        - retired
-  Version:
+        minLength: 1
+        maxLength: 64
+      risk_class: { $ref: "#/$defs/RiskClass" }
+      cost_ref: { type: string, minLength: 1, maxLength: 128, description: K16 cost centre or budget }
+  EntryChange:
+    description: What a member says replaces the value of the entry
     type: object
-    required:
-    - version
-    - manifest
+    minProperties: 1
     properties:
-      version:
-        type: string
-        pattern: ^\d+\.\d+\.\d+$
+      name: { type: string, minLength: 1, maxLength: 100 }
+      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      purpose: { type: string, minLength: 1, maxLength: 64 }
+      risk_class: { $ref: "#/$defs/RiskClass" }
+      cost_ref: { type: string, minLength: 1, maxLength: 128 }
+      state: { type: string, enum: [retired] }
+  Entry:
+    allOf:
+      - $ref: "#/$defs/EntryNew"
+      - type: object
+        required: [id, subject, state, created]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          state: { type: string, enum: [active, retired] }
+          created: { $ref: "common.yaml#/$defs/Timestamp" }
+  VersionNew:
+    type: object
+    required: [version, manifest]
+    properties:
+      version: { $ref: "#/$defs/SemVer" }
       manifest:
         type: object
-        description: "Per kind, see K04 LLD 2.1"
-      manifest_hash:
-        $ref: "common.yaml#/$defs/Hash"
-      change_note:
-        type: string
-        maxLength: 2000
+        description: As the contract k04.manifest.v1 says for kind and origin
+      change_note: { type: string, maxLength: 2000 }
       origin:
+        description: >
+          external is an agent that runs outside the platform, such as an AI client of a person (K01
+          LLD 2.3): it has no instructions and no tests here. marketplace is set only by an import.
         type: string
-        enum:
-        - human
-        - generated
-        - marketplace
-      created:
-        $ref: "common.yaml#/$defs/Timestamp"
+        enum: [human, generated, marketplace, external]
+        default: human
+      test_run:
+        description: Run in which K08 tested exactly this manifest; an agent of the platform needs it
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+  Version:
+    allOf:
+      - $ref: "#/$defs/VersionNew"
+      - type: object
+        required: [entry, manifest_hash, origin, created, created_by]
+        properties:
+          entry: { $ref: "common.yaml#/$defs/Id" }
+          manifest_hash:
+            description: SHA-256 over the canonical JSON (RFC 8785) of the manifest
+            allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+          created: { $ref: "common.yaml#/$defs/Timestamp" }
+          created_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          inherited_in:
+            description: Areas where the version took over an admission; only in the answer to its registration
+            type: array
+            items: { $ref: "common.yaml#/$defs/Area" }
   Limits:
+    description: >
+      What an admission allows. K04 stores every limit: one that is not given is taken from the
+      manifest, and what the manifest does not name is not allowed. Closed, so that nobody believes in
+      a limit that K04 does not know.
     type: object
+    additionalProperties: false
     properties:
-      action_types:
-        type: array
-        items:
-          type: string
-      tools:
-        type: array
-        items:
-          type: string
-      models:
-        type: array
-        items:
-          type: string
-      data_classes:
-        type: array
-        items:
-          type: string
-      autonomy_ceiling:
-        type: string
-        enum:
-        - assist
-        - supervised
-        - unattended
+      action_types: { $ref: "#/$defs/Names" }
+      tools: { $ref: "#/$defs/Names" }
+      models: { $ref: "#/$defs/Names" }
+      data_classes: { $ref: "#/$defs/Names" }
+      autonomy_ceiling: { type: string, enum: [assist, supervised, unattended] }
       max_runtime:
-        type: string
-        format: duration
+        description: Of one session
+        allOf: [{ $ref: "k07-definition.schema.yaml#/$defs/Duration" }]
+      max_steps: { type: integer, minimum: 1, maximum: 1000, description: Of one session (K06 LLD 2.1) }
+      max_sessions: { type: integer, minimum: 1, maximum: 1000, description: At the same time (K06 LLD 2.1) }
       contacts:
         type: array
         description: "Agents (entry ids) or agent kinds (purpose ids) this agent may send inbound requests\
           \ to (ADR-0022); empty means none. K03 and the receiver's inbound order still decide."
-        items:
-          type: string
+        maxItems: 500
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 128 }
       rule_of_two:
         type: array
         description: The properties an agent session may combine (I-07); at most two
         maxItems: 2
         uniqueItems: true
-        items:
-          type: string
-          enum:
-          - untrusted_input
-          - sensitive_data
-          - external_effect
-  Admission:
+        items: { type: string, enum: [untrusted_input, sensitive_data, external_effect] }
+  Names:
+    type: array
+    maxItems: 500
+    uniqueItems: true
+    items: { $ref: "#/$defs/Subject" }
+  AdmissionState:
+    description: >
+      Superseded means that another version was admitted in its place. Only admitted lets anything run.
+    type: string
+    enum: [proposed, admitted, suspended, revalidation, expired, revoked, rejected, superseded]
+  AdmissionNew:
     type: object
-    required:
-    - id
-    - entry
-    - version
-    - area
-    - state
+    required: [entry, version, area, limits]
     properties:
-      id:
-        $ref: "common.yaml#/$defs/Id"
-      entry:
-        $ref: "common.yaml#/$defs/Id"
-      version:
-        type: string
-      area:
-        type: string
-      state:
-        $ref: "#/$defs/AdmissionState"
-      limits:
-        $ref: "#/$defs/Limits"
+      entry: { $ref: "common.yaml#/$defs/Id" }
+      version: { $ref: "#/$defs/SemVer" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      limits: { $ref: "#/$defs/Limits" }
       valid_until:
+        description: >
+          Last day (UTC); at most 12 months after the request, 6 months for risk class high, which is
+          also the default
         type: string
         format: date
-      reviewer:
+  AdmissionDecision:
+    description: Limits and valid_until belong to admit; a rejection leaves them as they were asked for
+    type: object
+    required: [decision, reason]
+    properties:
+      decision: { type: string, enum: [admit, reject] }
+      limits:
+        description: Narrower limits than the ones asked for
+        allOf: [{ $ref: "#/$defs/Limits" }]
+      valid_until: { type: string, format: date, description: An earlier last day }
+      reason: { $ref: "#/$defs/Reason" }
+  AdmissionStateChange:
+    type: object
+    required: [state, reason]
+    properties:
+      state:
+        description: revalidation is only for an agent of the platform, because K08 tests nothing else
         type: string
-      decided:
-        $ref: "common.yaml#/$defs/Timestamp"
-      reason:
+        enum: [suspended, revalidation, admitted, revoked]
+      reason: { $ref: "#/$defs/Reason" }
+      incident:
+        description: >
+          Incident of K21 behind the change. A revalidation needs one, because K08 tests with its cases;
+          one incident leads to one revalidation of an admission.
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+      revalidation_run:
+        description: K08 run that passed; required to restore from revalidation
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+  Admission:
+    allOf:
+      - $ref: "#/$defs/AdmissionNew"
+      - type: object
+        required: [id, state, valid_until, manifest_hash, requested_by, requested, changed]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          state: { $ref: "#/$defs/AdmissionState" }
+          manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
+          requested_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          requested: { $ref: "common.yaml#/$defs/Timestamp" }
+          reviewer:
+            description: Who admitted, rejected or restored it last; nobody did when it was inherited
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+          decided: { $ref: "common.yaml#/$defs/Timestamp" }
+          inherited_from:
+            description: Admission of the version before it that this patch version took over
+            allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+          reason: { type: string, description: What was said at the last change }
+          incident:
+            description: Incident of K21 that led to the last change
+            allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+          revalidation:
+            description: >
+              In state revalidation, as soon as K08 has reported how the agent did with the cases of the
+              incident. When it passed, the responsible person can restore the admission with this run.
+            type: object
+            required: [test_run, result, reported]
+            properties:
+              test_run: { $ref: "common.yaml#/$defs/Id" }
+              result: { type: string, enum: [passed, failed] }
+              reported: { $ref: "common.yaml#/$defs/Timestamp" }
+          changed: { $ref: "common.yaml#/$defs/Timestamp" }
+          evidence:
+            description: Entry of the last change; missing for a moment after a change that nobody asked for, e.g. expiry
+            allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
+  AdmissionCheck:
+    type: object
+    required: [admitted, state, max_age]
+    properties:
+      admitted: { type: boolean }
+      state:
+        description: >
+          State of the admission; none when there never was one, expired as soon as its last day is over
         type: string
-      evidence:
-        $ref: "common.yaml#/$defs/EvidenceRef"
+        enum: [none, proposed, admitted, suspended, revalidation, expired, revoked, rejected, superseded]
+      entry: { $ref: "common.yaml#/$defs/Id" }
+      admission: { $ref: "common.yaml#/$defs/Id" }
+      version: { $ref: "#/$defs/SemVer" }
+      origin:
+        description: >
+          Of the version; missing only with state none. K08 has no tests for an external agent, so K04
+          does not block it when K21 asks for a revalidation.
+        type: string
+        enum: [human, generated, marketplace, external]
+      manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
+      risk_class: { $ref: "#/$defs/RiskClass" }
+      limits:
+        description: Only when it is admitted
+        allOf: [{ $ref: "#/$defs/Limits" }]
+      max_age: { type: integer, minimum: 0, maximum: 60, description: Seconds for which the answer can be used }
   Skill:
     type: object
-    required:
-    - name
-    - version
-    - body
-    - hash
-    - scope
+    required: [name, version, body, hash, scope]
     properties:
-      name:
-        type: string
-      version:
-        type: string
-      body:
-        type: string
-        description: SKILL.md text
-      hash:
-        $ref: "common.yaml#/$defs/Hash"
-      scope:
-        type: string
-        enum:
-        - personal
-        - team
-        - area
-      expires:
-        type: string
-        format: date
-      sources:
-        type: array
-        items:
-          type: string
-      state:
-        $ref: "#/$defs/AdmissionState"
+      name: { $ref: "#/$defs/SkillName" }
+      version: { $ref: "#/$defs/SemVer" }
+      body: { type: string, description: SKILL.md text }
+      hash: { $ref: "common.yaml#/$defs/Hash" }
+      scope: { type: string, enum: [personal, team, area] }
+      expires: { type: string, format: date }
+      sources: { type: array, items: { type: string } }
+      state: { $ref: "#/$defs/AdmissionState" }
   ExternalAgentEntry:
     description: Outside agent on an area's allow-list (ADR-0027); K03 entity ExternalAgent
     type: object
@@ -222,34 +286,19 @@ $defs:
   DirectoryEntry:
     description: "One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022)"
     type: object
-    required:
-      - handle
-      - entry
-      - purpose
-      - accepts
-      - state
+    required: [handle, entry, purpose, accepts, state]
     properties:
       handle:
         type: string
         description: "Address for inbound requests, e.g. hr-assistant or agent of a person's pseudonym"
-      entry:
-        $ref: "common.yaml#/$defs/Id"
+      entry: { $ref: "common.yaml#/$defs/Id" }
       person:
         type: string
         description: "Display name of the person the agent acts for, shown only where K03 allows"
-      purpose:
-        type: string
-      description:
-        type: string
-        maxLength: 500
+      purpose: { type: string }
+      description: { type: string, maxLength: 500 }
       accepts:
         type: array
         description: "Kinds of request the agent answers, e.g. scheduling, leave balance"
-        items:
-          type: string
-          maxLength: 64
-      state:
-        type: string
-        enum:
-          - active
-          - paused
+        items: { type: string, maxLength: 64 }
+      state: { type: string, enum: [active, paused] }

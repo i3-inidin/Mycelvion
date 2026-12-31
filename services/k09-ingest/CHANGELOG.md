@@ -1,0 +1,14 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Items, their rights, their deletion and the sync state of sources, from the connector into the store and the metadata.
+- Workers that read the texts of items, put their passages into the full-text index, and take deleted items out of every store.
+- Vectors of the passages, made by the model that K10 chooses for an area. Every kind of work has its own workers, so that what one waits for does not hold up the others.
+- At its start the unit carries out the deletions that a restored database has lost, before it takes anything in.
+- A connector learns which source is its own (`getOwnSource`) and which items K09 has of it (`listItems`); the answer to new rights names the version of the content.

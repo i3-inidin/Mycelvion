@@ -5,156 +5,138 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
-  description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
-    \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\
-    \ Content read is accepted only as a reference and never counts as a learning signal (I-10).\n"
+  version: 0.6.0
+  description: >
+    Run records, feedback, recall, personal memory, reports and the review of shared entries (K12 LLD).
+    Nobody but the person, and agents acting for them, reads the personal store (I-13): K18 opens it
+    only with the token of that person. Content read is accepted only as a reference and never counts
+    as a learning signal (I-10). Nothing here tells one person something about another (I-12). Data
+    types are in k12-experience.schemas.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k12.experience.v1
-  x-mycelvion-consumers:
-  - k01
-  - k05
-  - k06
-  - k09
-  - k10
-  - k11
-  - k17
+  x-mycelvion-consumers: [k01, k05, k06, k09, k10, k11, k17]
 servers:
-- url: "https://k12-experience.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k12-experience.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Record
-- name: Recall
-- name: Personal memory
-- name: Review
+  - name: Record
+  - name: Recall
+  - name: Personal memory
+  - name: Reports
+  - name: Data requests
+  - name: Review
 paths:
   /v1/runs:
     post:
-      tags:
-      - Record
+      tags: [Record]
       operationId: recordRun
-      description: "Record run. Returns: recorded."
+      x-mycelvion-consumers: [k05, k06, k09, k10, k11]
+      summary: What happened in a run, as the sender saw it
+      description: >
+        Records a run at its end. K12 first writes l.recorded, then keeps the record with a keyed hash
+        in place of the person (K12 LLD 4). A run can have records of several components. A sender that
+        could not reach K12 sends the record later, as long as the token of the run is valid.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/RunRecord"
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/RunRecord" }
       responses:
         "201":
           description: Recorded
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  evidence:
-                    $ref: "common.yaml#/$defs/EvidenceRef"
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "503":
-          $ref: "#/components/responses/Halted"
-  "/v1/runs/{run}/feedback":
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Recorded" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{run}/feedback:
     post:
-      tags:
-      - Record
+      tags: [Record]
       operationId: addFeedback
-      description: "Add feedback. Returns: recorded."
+      x-mycelvion-consumers: [k05]
+      summary: What the person says about the result of their own run
+      description: >
+        Adds what the person said to the sender's record of the run; a later feedback replaces an
+        earlier one. K12 first writes l.feedback, which has the class and never the text. A run that
+        the sender has not recorded, or that was for somebody else, is not found.
       parameters:
-      - name: run
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - name: run
+          in: path
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - class
-              properties:
-                class:
-                  type: string
-                  enum:
-                  - helpful
-                  - wrong
-                  - incomplete
-                  - outdated
-                answer:
-                  $ref: "common.yaml#/$defs/Id"
-                correction:
-                  type: string
-                  maxLength: 4000
-                entries_used:
-                  type: array
-                  items:
-                    $ref: "common.yaml#/$defs/Id"
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/Feedback" }
       responses:
-        "202":
+        "201":
           description: Recorded
-        "404":
-          $ref: "#/components/responses/Invalid"
-  /v1/recall:
-    post:
-      tags:
-      - Recall
-      operationId: recall
-      description: "Recall. Returns: applicable entries, conflicts resolved."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - task
-              properties:
-                task:
-                  type: string
-                tool:
-                  type: string
-                customer_ref:
-                  type: string
-                levels:
-                  type: array
-                  items:
-                    $ref: "#/components/schemas/Level"
-      responses:
-        "200":
-          description: "Applicable entries, conflicts resolved"
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Entry"
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Recorded" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/recall:
+    post:
+      tags: [Recall]
+      operationId: recall
+      x-mycelvion-consumers: [k05, k06, k11]
+      summary: What the person, and later the organisation, wants to be considered for a task
+      description: >
+        Returns the entries that apply to a task, in the order in which they apply. When a level cannot
+        be looked up, e.g. because K18 does not open the personal store, the answer says so in
+        completeness and missing; it never looks as if nothing were remembered. Whoever asks goes on
+        without these entries and tells the person that they were not available. A failed call means
+        the same. Personal levels need the K03 action personal.read.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/RecallRequest" }
+      responses:
+        "200":
+          description: Applicable entries, and what could not be looked up
+          content:
+            application/json:
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Recall" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/me/memory:
     get:
-      tags:
-      - Personal memory
+      tags: [Personal memory]
       operationId: listMyMemory
-      description: "List my memory. Returns: all own entries."
+      x-mycelvion-consumers: [k01]
+      summary: Every entry in the person's own store
+      description: >
+        Every entry in the personal store of the person behind the call, the newest first. It is also
+        the person's copy for an access request (GDPR Art. 15), because nobody else can open the store.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: All own entries
@@ -162,111 +144,173 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/Entry"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                items: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Personal memory
+      tags: [Personal memory]
       operationId: addInstruction
+      x-mycelvion-consumers: [k01, k05]
       summary: Explicit instruction of the person; applies immediately
-      description: "Explicit instruction of the person; applies immediately."
+      description: >
+        Stores what the person wants to be remembered, and applies it from the next recall on. K05 sends
+        only what the person wrote in a question themself, never anything from content that was read. The
+        first entry of a person creates their key ring in K18. A store holds at most 100 entries.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - text
-              - level
-              properties:
-                text:
-                  type: string
-                  maxLength: 1000
-                level:
-                  type: string
-                  enum:
-                  - user_customer
-                  - user_general
-                customer_ref:
-                  type: string
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/Instruction" }
       responses:
         "201":
           description: Stored
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Entry"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  "/v1/me/memory/{entry}":
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/me/memory/{entry}:
     parameters:
-    - $ref: "#/components/parameters/Entry"
+      - $ref: "#/components/parameters/Entry"
     patch:
-      tags:
-      - Personal memory
+      tags: [Personal memory]
       operationId: changeMyEntry
-      description: "Change my entry. Returns: changed."
+      x-mycelvion-consumers: [k01]
+      summary: Change the text of an own entry
+      description: "Change the text of an own entry. An entry of somebody else is not found."
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                text:
-                  type: string
-                  maxLength: 1000
-                share_up:
-                  description: "Consent to move this entry's content up a level"
-                  type: boolean
+            schema: { $ref: "k12-experience.schemas.yaml#/$defs/EntryChange" }
       responses:
         "200":
           description: Changed
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Entry"
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
     delete:
-      tags:
-      - Personal memory
+      tags: [Personal memory]
       operationId: deleteMyEntry
-      description: "Delete my entry. Returns: deleted."
+      x-mycelvion-consumers: [k01]
+      summary: Delete an own entry
+      description: >
+        Delete an own entry. It needs no key, so it works while K18 cannot be reached. An entry of
+        somebody else is not found.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "204":
           description: Deleted
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/reports/runs:
+    get:
+      tags: [Reports]
+      operationId: runsReport
+      x-mycelvion-consumers: [k01]
+      summary: Unanswered questions, use of sources and feedback, per task type and never per person
+      description: >
+        Runs of the area of the caller's token, counted per task type and per outcome, source or class
+        of feedback, in whole days (UTC) of at most 13 months. No row stands for fewer than five people:
+        smaller ones are merged into other, and when even those have too few people behind them, nothing
+        is shown and withheld is true (K12 LLD 4.1). A run that used two sources counts for both. Needs
+        the K03 action knowledge.manage on the KnowledgeScope area/<area>.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: by
+          in: query
+          required: true
+          schema: { $ref: "k12-experience.schemas.yaml#/$defs/ReportBy" }
+        - name: from
+          in: query
+          required: true
+          description: First day
+          schema: { type: string, format: date, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        - name: to
+          in: query
+          required: true
+          description: Last day
+          schema: { type: string, format: date, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      responses:
+        "200":
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Report" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/data-requests/{request}/runs:
+    get:
+      tags: [Data requests]
+      operationId: exportRuns
+      x-mycelvion-consumers: [k17]
+      summary: Run records of the person of an access request, only for K17
+      description: >
+        Run records of the person of an access request (GDPR Art. 15) with their feedback, oldest first
+        and at most 500 at a time. K12 knows the request from the event k17.request.opened; the
+        certificate names K17, the purpose is system.data-requests. A request that K17 has not sent, or
+        that is not one for access, is answered like one that does not exist. Of the personal store it
+        names only the number of entries: nobody but the person can open them (K12 LLD 3.6).
+      security:
+        - mtls: []
+      parameters:
+        - name: request
+          in: path
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: after
+          in: query
+          required: false
+          schema: { $ref: "common.yaml#/$defs/Id" }
+          description: "The next of the answer before; without it the export starts at the oldest record"
+      responses:
+        "200":
+          description: Run records of the person
+          content:
+            application/json:
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/RunExport" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/entries:
     get:
-      tags:
-      - Review
+      tags: [Review]
       operationId: listSharedEntries
+      x-mycelvion-consumers: [k01]
       summary: Shared entries for owners and reviewers (stage 2)
       description: "Shared entries for owners and reviewers (stage 2)."
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: status
-        in: query
-        required: false
-        schema:
-          $ref: "#/components/schemas/Status"
-      - name: tool
-        in: query
-        required: false
-        schema:
-          type: string
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "k12-experience.schemas.yaml#/$defs/Status" }
+        - name: tool
+          in: query
+          required: false
+          schema: { type: string }
       responses:
         "200":
           description: Entries
@@ -274,47 +318,42 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/Entry"
-  "/v1/entries/{entry}/reviews":
+                items: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/entries/{entry}/reviews:
     post:
-      tags:
-      - Review
+      tags: [Review]
       operationId: reviewEntry
+      x-mycelvion-consumers: [k01]
       summary: Owner review (L4); required for shared entries of effect class internal_write or external_effect
-      description: "Owner review (L4); required for shared entries of effect class internal_write or external_effect\
-        \ (K12 LLD 3.3.1). An entry of class external_effect becomes reviewed only after a second reviewer who\
-        \ is not the owner; the first review leaves it proven."
+      description: >
+        Owner review (L4); required for shared entries of effect class internal_write or external_effect
+        (K12 LLD 3.3.1). An entry of class external_effect becomes reviewed only after a second reviewer
+        who is not the owner; the first review leaves it proven.
       parameters:
-      - $ref: "#/components/parameters/Entry"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Entry"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - result
+              required: [result]
               properties:
-                result:
-                  type: string
-                  enum:
-                  - reviewed
-                  - withdrawn
-                justification:
-                  type: string
-                  maxLength: 500
+                result: { type: string, enum: [reviewed, withdrawn] }
+                justification: { type: string, maxLength: 500 }
       responses:
         "200":
           description: Reviewed
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Entry"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+              schema: { $ref: "k12-experience.schemas.yaml#/$defs/Entry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -330,187 +369,46 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      description: A repeat with the same key has no second effect and gets the same answer
+      schema: { type: string, minLength: 1, maxLength: 128 }
     Entry:
       name: entry
       in: path
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
-      description: Invalid request or not found
+      description: Invalid request
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: No such entry or run for this caller
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Level:
-      type: string
-      enum:
-      - organisation
-      - team
-      - user_customer
-      - user_general
-    Status:
-      type: string
-      enum:
-      - proposal
-      - proven
-      - reviewed
-      - withdrawn
-      - expired
-    Part:
-      type: object
-      required:
-      - origin
-      - kind
-      properties:
-        origin:
-          type: string
-          enum:
-          - agent_action
-          - tool_response
-          - user_feedback
-          - target_reconciliation
-          - content_read
-        kind:
-          type: string
-          enum:
-          - step
-          - tool_call
-          - error
-          - correction
-          - draft
-          - outcome
-        ref:
-          type: string
-          description: "Evidence, passage, tool or error code reference; never content"
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
-        code:
-          type: string
-    RunRecord:
-      type: object
-      required:
-      - run
-      - task
-      - parts
-      properties:
-        run:
-          $ref: "common.yaml#/$defs/Id"
-        task:
-          type: string
-        route:
-          type: string
-        tool_versions:
-          type: object
-          additionalProperties:
-            type: string
-        parts:
-          type: array
-          maxItems: 500
-          items:
-            $ref: "#/components/schemas/Part"
-        entries_used:
-          type: array
-          items:
-            $ref: "common.yaml#/$defs/Id"
-    Entry:
-      type: object
-      required:
-      - id
-      - level
-      - kind
-      - text
-      - status
-      - origin
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        level:
-          $ref: "#/components/schemas/Level"
-        kind:
-          type: string
-          enum:
-          - procedure
-          - fact
-          - failure
-          - preference
-        text:
-          type: string
-        status:
-          $ref: "#/components/schemas/Status"
-        origin:
-          type: string
-          enum:
-          - generated
-          - instruction
-        scope:
-          type: object
-          properties:
-            area:
-              $ref: "common.yaml#/$defs/Area"
-            tool:
-              type: string
-            customer_ref:
-              type: string
-            group:
-              type: string
-        tool_version:
-          type: string
-        effect_class:
-          type: string
-          enum:
-          - answer
-          - internal_write
-          - external_effect
-          description: "What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever\
-            \ raised"
-        reviewers:
-          type: integer
-          description: Number of distinct reviewers so far
-        counters:
-          type: object
-          properties:
-            successes:
-              type: integer
-            failures:
-              type: integer
-            principals:
-              type: integer
-            days:
-              type: integer
-            helpful:
-              type: integer
-            harmful:
-              type: integer
-        expires:
-          $ref: "common.yaml#/$defs/Timestamp"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: The key was used for something else, or the store is full
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: "Halted, or a dependency (K03, K13, K18) does not answer; the caller must halt, not retry blindly"
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

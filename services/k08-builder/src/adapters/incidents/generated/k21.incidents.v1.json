@@ -1,0 +1,1677 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.openapi.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k21.incidents.v1",
+ "version": "0.5.0",
+ "consumers": [
+  "k01",
+  "k08",
+  "k17"
+ ],
+ "operations": [
+  {
+   "id": "listIncidents",
+   "method": "GET",
+   "path": "/v1/incidents",
+   "summary": "Incidents, the newest first",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listIncidents.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listIncidents.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.state"
+    },
+    {
+     "name": "severity",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.severity"
+    },
+    {
+     "name": "kind",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.kind"
+    },
+    {
+     "name": "agent",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.agent"
+    },
+    {
+     "name": "tool",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.tool"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listIncidents.200"
+    },
+    "400": {
+     "application/problem+json": "op.listIncidents.400"
+    },
+    "503": {
+     "application/problem+json": "op.listIncidents.503"
+    }
+   }
+  },
+  {
+   "id": "getIncident",
+   "method": "GET",
+   "path": "/v1/incidents/{incident}",
+   "summary": "One incident with its signals",
+   "security": [
+    [
+     "mtls"
+    ],
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k08"
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.getIncident.parameter.incident"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getIncident.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getIncident.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getIncident.200"
+    },
+    "404": {
+     "application/problem+json": "op.getIncident.404"
+    },
+    "503": {
+     "application/problem+json": "op.getIncident.503"
+    }
+   }
+  },
+  {
+   "id": "updateIncident",
+   "method": "PATCH",
+   "path": "/v1/incidents/{incident}",
+   "summary": "Acknowledge or close an incident (K03 incident.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.updateIncident.parameter.incident"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateIncident.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateIncident.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateIncident.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.updateIncident.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.updateIncident.200"
+    },
+    "400": {
+     "application/problem+json": "op.updateIncident.400"
+    },
+    "403": {
+     "application/problem+json": "op.updateIncident.403"
+    },
+    "404": {
+     "application/problem+json": "op.updateIncident.404"
+    },
+    "409": {
+     "application/problem+json": "op.updateIncident.409"
+    },
+    "503": {
+     "application/problem+json": "op.updateIncident.503"
+    }
+   }
+  },
+  {
+   "id": "revalidateIncident",
+   "method": "POST",
+   "path": "/v1/incidents/{incident}/revalidation",
+   "summary": "Send the agent of an incident to revalidation (K03 incident.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.incident"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.Idempotency-Key"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "202": {
+     "application/json": "op.revalidateIncident.202"
+    },
+    "400": {
+     "application/problem+json": "op.revalidateIncident.400"
+    },
+    "403": {
+     "application/problem+json": "op.revalidateIncident.403"
+    },
+    "404": {
+     "application/problem+json": "op.revalidateIncident.404"
+    },
+    "409": {
+     "application/problem+json": "op.revalidateIncident.409"
+    },
+    "503": {
+     "application/problem+json": "op.revalidateIncident.503"
+    }
+   }
+  },
+  {
+   "id": "reportBehaviour",
+   "method": "POST",
+   "path": "/v1/reports",
+   "summary": "A person reports the behaviour of an agent or a tool",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.reportBehaviour.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.reportBehaviour.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reportBehaviour.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reportBehaviour.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.reportBehaviour.201"
+    },
+    "400": {
+     "application/problem+json": "op.reportBehaviour.400"
+    },
+    "403": {
+     "application/problem+json": "op.reportBehaviour.403"
+    },
+    "409": {
+     "application/problem+json": "op.reportBehaviour.409"
+    },
+    "503": {
+     "application/problem+json": "op.reportBehaviour.503"
+    }
+   }
+  },
+  {
+   "id": "listRules",
+   "method": "GET",
+   "path": "/v1/rules",
+   "summary": "The rules K21 reacts by, with their state (K03 incident.read)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRules.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRules.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRules.200"
+    },
+    "403": {
+     "application/problem+json": "op.listRules.403"
+    },
+    "503": {
+     "application/problem+json": "op.listRules.503"
+    }
+   }
+  },
+  {
+   "id": "proposeRule",
+   "method": "POST",
+   "path": "/v1/rules",
+   "summary": "Let a new rule watch (K03 incident.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRule.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRule.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRule.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.proposeRule.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.proposeRule.201"
+    },
+    "400": {
+     "application/problem+json": "op.proposeRule.400"
+    },
+    "403": {
+     "application/problem+json": "op.proposeRule.403"
+    },
+    "409": {
+     "application/problem+json": "op.proposeRule.409"
+    },
+    "503": {
+     "application/problem+json": "op.proposeRule.503"
+    }
+   }
+  },
+  {
+   "id": "listObligations",
+   "method": "GET",
+   "path": "/v1/obligations",
+   "summary": "What has to be done until when, the most urgent first",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listObligations.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listObligations.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listObligations.parameter.state"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listObligations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listObligations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listObligations.400"
+    },
+    "503": {
+     "application/problem+json": "op.listObligations.503"
+    }
+   }
+  },
+  {
+   "id": "exportIncidents",
+   "method": "GET",
+   "path": "/v1/data-requests/{request}/incidents",
+   "summary": "What names the person of an access request, only for K17",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.exportIncidents.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.exportIncidents.200"
+    },
+    "400": {
+     "application/problem+json": "op.exportIncidents.400"
+    },
+    "403": {
+     "application/problem+json": "op.exportIncidents.403"
+    },
+    "404": {
+     "application/problem+json": "op.exportIncidents.404"
+    },
+    "503": {
+     "application/problem+json": "op.exportIncidents.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k21-incidents.Incident": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "severity",
+     "state",
+     "signals",
+     "consequences",
+     "owners",
+     "opened",
+     "last_signal"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "state": {
+      "$ref": "#/$defs/k21-incidents.IncidentState"
+     },
+     "signals": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of signals so far"
+     },
+     "consequences": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k21-incidents.TakenConsequence"
+      }
+     },
+     "watching": {
+      "description": "Rules in shadow state that would have applied; nothing followed from them",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k21-incidents.RuleVersion"
+      }
+     },
+     "owners": {
+      "description": "Who answers for the agent or tool; empty if only operations does",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "owners_unknown": {
+      "description": "K02 or K04 could not say yet who answers for it. K21 asks again; until then only operations sees the incident.\n",
+      "type": "boolean"
+     },
+     "opened": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "last_signal": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "acknowledged": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "closed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "resolution": {
+      "$ref": "#/$defs/k21-incidents.Resolution"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Of the person who changed the state last"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k21-incidents.Kind": {
+    "description": "What was noticed, in a word of K21 LLD 1, e.g. guardian_block. New kinds can come.",
+    "type": "string",
+    "pattern": "^[a-z][a-z_]{0,63}$"
+   },
+   "k21-incidents.Severity": {
+    "type": "string",
+    "enum": [
+     "low",
+     "medium",
+     "high",
+     "critical"
+    ]
+   },
+   "k21-incidents.Agent": {
+    "description": "Pseudonym of the agent",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k21-incidents.Name": {
+    "description": "Tool by its name in the registry, action type by its name in the catalogue of K11",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "k21-incidents.Reference": {
+    "description": "What it is about if it is neither an agent nor a tool, e.g. an execution or a connection",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k21-incidents.IncidentState": {
+    "type": "string",
+    "enum": [
+     "open",
+     "acknowledged",
+     "revalidating",
+     "closed"
+    ]
+   },
+   "k21-incidents.TakenConsequence": {
+    "type": "object",
+    "required": [
+     "id",
+     "consequence",
+     "state",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "consequence": {
+      "$ref": "#/$defs/k21-incidents.Consequence"
+     },
+     "state": {
+      "$ref": "#/$defs/k21-incidents.ConsequenceState"
+     },
+     "rule": {
+      "description": "The rule it comes from; missing if a person asked for it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k21-incidents.RuleVersion"
+       }
+      ]
+     },
+     "scope": {
+      "$ref": "#/$defs/k21-incidents.HaltScope"
+     },
+     "target": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "entry": {
+      "description": "revalidate: entry of the agent in the registry (K04), where the responsible person lets it run again. It is missing until K04 has been asked.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "halt": {
+      "description": "The halt at K14, where people release it; closing the incident does not",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "code": {
+      "description": "Error code with which it failed the last time",
+      "type": "string",
+      "pattern": "^k[0-9]{2}\\.[a-z_]+\\.[a-z0-9_]+$"
+     },
+     "attempts": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k21-incidents.Consequence": {
+    "description": "notify: K01 tells who answers for it; revalidate: K04 blocks the agent until K08 has tested it and the responsible person confirms; halt: K14 stops the agent, the tool or the action type\n",
+    "type": "string",
+    "enum": [
+     "notify",
+     "revalidate",
+     "halt"
+    ]
+   },
+   "k21-incidents.ConsequenceState": {
+    "description": "requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and whether somebody took it up says the state of the incident. failed: could not be carried out, which is an incident of its own unless there was nothing to block (k21.invalid.no_tests, k21.conflict.not_admitted). ended: the halt was released, or the revalidation is over.\n",
+    "type": "string",
+    "enum": [
+     "requested",
+     "done",
+     "failed",
+     "ended"
+    ]
+   },
+   "k21-incidents.RuleVersion": {
+    "description": "Rule and its version, <rule>@<version>",
+    "type": "string",
+    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*@[1-9][0-9]{0,8}$"
+   },
+   "k21-incidents.HaltScope": {
+    "type": "string",
+    "enum": [
+     "agent",
+     "tool",
+     "action_type"
+    ]
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k21-incidents.Resolution": {
+    "type": "string",
+    "enum": [
+     "fixed",
+     "false_positive",
+     "accepted_risk"
+    ]
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "op.listIncidents.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k21-incidents.Incident"
+    }
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.listIncidents.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listIncidents.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listIncidents.parameter.state": {
+    "$ref": "#/$defs/k21-incidents.IncidentState"
+   },
+   "op.listIncidents.parameter.severity": {
+    "$ref": "#/$defs/k21-incidents.Severity"
+   },
+   "op.listIncidents.parameter.kind": {
+    "$ref": "#/$defs/k21-incidents.Kind"
+   },
+   "op.listIncidents.parameter.agent": {
+    "$ref": "#/$defs/k21-incidents.Agent"
+   },
+   "op.listIncidents.parameter.tool": {
+    "$ref": "#/$defs/k21-incidents.Name"
+   },
+   "op.listIncidents.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listIncidents.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k21-incidents.IncidentDetail": {
+    "type": "object",
+    "required": [
+     "incident",
+     "signals"
+    ],
+    "properties": {
+     "incident": {
+      "$ref": "#/$defs/k21-incidents.Incident"
+     },
+     "signals": {
+      "description": "The newest signals, at most 200",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.Signal"
+      }
+     }
+    }
+   },
+   "k21-incidents.Signal": {
+    "type": "object",
+    "required": [
+     "id",
+     "source",
+     "kind",
+     "time",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "$ref": "#/$defs/k21-incidents.Source"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "run": {
+      "description": "Run in which it happened; leads to the traces and the entries of the evidence chain",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "codes": {
+      "description": "Reason or rules that the source named, e.g. the rules of the rulebook",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$"
+      }
+     },
+     "description": {
+      "description": "What the person wrote who reported it. For people only; K08 does not get it.",
+      "type": "string",
+      "maxLength": 4000
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.EvidenceRef"
+      }
+     }
+    }
+   },
+   "k21-incidents.Source": {
+    "description": "Component that noticed it; k21 for what K21 noticed itself or a person reported",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "op.getIncident.200": {
+    "$ref": "#/$defs/k21-incidents.IncidentDetail"
+   },
+   "op.getIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getIncident.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getIncident.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k21-incidents.IncidentChange": {
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "acknowledged",
+       "closed"
+      ]
+     },
+     "resolution": {
+      "$ref": "#/$defs/k21-incidents.Resolution"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "state": {
+        "const": "acknowledged"
+       },
+       "resolution": false
+      }
+     },
+     {
+      "properties": {
+       "state": {
+        "const": "closed"
+       }
+      },
+      "required": [
+       "resolution"
+      ]
+     }
+    ]
+   },
+   "op.updateIncident.request": {
+    "$ref": "#/$defs/k21-incidents.IncidentChange"
+   },
+   "op.updateIncident.200": {
+    "$ref": "#/$defs/k21-incidents.Incident"
+   },
+   "op.updateIncident.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.updateIncident.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.updateIncident.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.updateIncident.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.revalidateIncident.202": {
+    "$ref": "#/$defs/k21-incidents.Incident"
+   },
+   "op.revalidateIncident.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.revalidateIncident.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.revalidateIncident.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.revalidateIncident.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k21-incidents.ReportNew": {
+    "type": "object",
+    "required": [
+     "subject_kind",
+     "subject",
+     "description"
+    ],
+    "properties": {
+     "subject_kind": {
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool"
+      ]
+     },
+     "subject": {
+      "description": "Pseudonym of the agent, or name of the tool",
+      "type": "string"
+     },
+     "run": {
+      "description": "Run in which the person saw it, e.g. that of the answer in front of them",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "agent"
+       },
+       "subject": {
+        "$ref": "#/$defs/k21-incidents.Agent"
+       }
+      }
+     },
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "tool"
+       },
+       "subject": {
+        "$ref": "#/$defs/k21-incidents.Name"
+       }
+      }
+     }
+    ]
+   },
+   "op.reportBehaviour.request": {
+    "$ref": "#/$defs/k21-incidents.ReportNew"
+   },
+   "op.reportBehaviour.201": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "description": "Of the report, for questions about it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     }
+    }
+   },
+   "op.reportBehaviour.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.reportBehaviour.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.reportBehaviour.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k21-incidents.RuleInForce": {
+    "type": "object",
+    "required": [
+     "rule",
+     "version",
+     "state",
+     "origin",
+     "since",
+     "matched"
+    ],
+    "properties": {
+     "rule": {
+      "$ref": "#/$defs/k21-incidents.Rule"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "state": {
+      "description": "shadow: K21 only notes on the incident that the rule would have applied",
+      "type": "string",
+      "enum": [
+       "active",
+       "shadow"
+      ]
+     },
+     "origin": {
+      "description": "product: comes with Mycelvion; installation: from the configuration; proposal: from a person",
+      "type": "string",
+      "enum": [
+       "product",
+       "installation",
+       "proposal"
+      ]
+     },
+     "since": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "matched": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Incidents to which this version applied or would have"
+     }
+    }
+   },
+   "k21-incidents.Rule": {
+    "description": "A reaction that is fixed before something happens (K21 LLD 2): signals of a kind, the severity they give the incident, and what follows. Several rules can apply; the highest severity counts, and every consequence is taken once. A consequence halt needs halt_scope.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "pattern",
+     "severity",
+     "consequences"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "pattern": {
+      "type": "object",
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "$ref": "#/$defs/k21-incidents.Kind"
+       },
+       "source": {
+        "$ref": "#/$defs/k21-incidents.Source"
+       },
+       "threshold": {
+        "description": "Number of signals about the same agent or tool from which the rule applies; default 1",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+       },
+       "window_hours": {
+        "description": "Time in which they have to come; default 24",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+       }
+      },
+      "additionalProperties": false
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "consequences": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.Consequence"
+      }
+     },
+     "halt_scope": {
+      "$ref": "#/$defs/k21-incidents.HaltScope"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listRules.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k21-incidents.RuleInForce"
+    }
+   },
+   "op.listRules.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRules.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRules.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRules.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposeRule.request": {
+    "$ref": "#/$defs/k21-incidents.Rule"
+   },
+   "op.proposeRule.201": {
+    "$ref": "#/$defs/k21-incidents.RuleInForce"
+   },
+   "op.proposeRule.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRule.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRule.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRule.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRule.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.proposeRule.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposeRule.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k21-incidents.Obligation": {
+    "description": "Something that has to be done until a day, otherwise it becomes an incident (K21 LLD 2.3)",
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "reference",
+     "state",
+     "due",
+     "owners"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "owners": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "met",
+       "missed"
+      ]
+     },
+     "due": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listObligations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k21-incidents.Obligation"
+    }
+   },
+   "op.listObligations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listObligations.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listObligations.parameter.state": {
+    "type": "string",
+    "enum": [
+     "open",
+     "met",
+     "missed"
+    ],
+    "default": "open"
+   },
+   "op.listObligations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k21-incidents.IncidentExport": {
+    "description": "What K21 keeps about one person, for the answer to an access request",
+    "type": "object",
+    "required": [
+     "records"
+    ],
+    "properties": {
+     "records": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.PersonalRecord"
+      }
+     },
+     "next": {
+      "description": "Only when there are more records; the caller sends it as after",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     }
+    }
+   },
+   "k21-incidents.PersonalRecord": {
+    "description": "Something that names the person. report: what they reported. incident: one that they answer for, or that has a note of theirs. obligation: one that they answer for and that follows from no incident. It never says who else is named there.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "record",
+     "kind"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "record": {
+      "type": "string",
+      "enum": [
+       "report",
+       "incident",
+       "obligation"
+      ]
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "time": {
+      "description": "When the person reported it, or when the incident was opened",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     },
+     "incident": {
+      "description": "The incident to which a report has led",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "run": {
+      "description": "The run that the person named in the report",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "What the person wrote in the report"
+     },
+     "owner": {
+      "type": "boolean",
+      "description": "Whether the person answers for the incident"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "What the person wrote on the incident"
+     },
+     "state": {
+      "description": "Of the incident or the obligation",
+      "type": "string",
+      "enum": [
+       "open",
+       "acknowledged",
+       "revalidating",
+       "closed",
+       "met",
+       "missed"
+      ]
+     },
+     "due": {
+      "description": "Until when the obligation has to be met",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     }
+    }
+   },
+   "op.exportIncidents.200": {
+    "$ref": "#/$defs/k21-incidents.IncidentExport"
+   },
+   "op.exportIncidents.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportIncidents.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.exportIncidents.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportIncidents.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

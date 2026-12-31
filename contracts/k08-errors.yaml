@@ -1,0 +1,88 @@
+# Errors of K08 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k08.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.2.0
+description: >
+  Errors of the agent builder and the tests (K08 LLD 8). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: invalid.manifest
+    status: 400
+    title: The definition is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The definition does not match the schema of K04; the field path is in the detail. The author
+      corrects it.
+    alert: none
+  - code: invalid.case
+    status: 400
+    title: The test case is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The case does not match k08.test-case.v1, or one of its expressions does not compile; the
+      place is in the detail.
+    alert: none
+  - code: invalid.no_response
+    status: 422
+    title: The test case has no response for this call
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      In a test the agent called a tool in a way for which the case has no response. For the agent this is
+      an error of the tool. If the call is right, the author adds a response to the case.
+    alert: none
+  - code: conflict.state
+    status: 409
+    title: The state does not allow this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The draft is published, the test run has ended, the case does not wait for a person, or the
+      revalidation is over. Load the current state and decide again.
+    alert: none
+  - code: conflict.revision
+    status: 409
+    title: Somebody else was faster
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The draft has changed since the caller read it. Load it again and repeat the change there.
+    alert: none
+  - code: conflict.incomplete_suite
+    status: 409
+    title: The test set is not complete
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      A run before publishing needs a case for each rule of a complete test set (K08 LLD 5). The detail
+      names what is missing; the author adds the cases.
+    alert: none
+  - code: conflict.version_exists
+    status: 409
+    title: This version exists already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The entry has this version in K04 already, and a version never changes. The author chooses another
+      number.
+    alert: none
+  - code: conflict.not_passed
+    status: 409
+    title: The tests have not been passed
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      This exact state has no test run that passed, so it cannot be published. The author runs the
+      tests again.
+    alert: none
+  - code: conflict.run_active
+    status: 409
+    title: A test run is active already
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      Another run for the same subject has not ended yet. See the open run in K08.
+    alert: none

@@ -1,0 +1,26 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- `rerank`: how well documents answer a query. Personal data in them is masked with numbers, so that the model can still tell who a document is about.
+- Masking: patterns of the operator for one area or for all, e.g. for customer numbers.
+- The quality runner reads the models of the catalogue with its certificate.
+- K17 reads providers and models with its certificate, for the fact sheet about the installation.
+- Masking: a model that may not have personal data gets placeholders, and the answer comes back with the values. Without the analyzer such a model gets nothing.
+- Calls of agents: each carries out the step that its token names, once, and ends with a result (`t.step`).
+- Every call ends before the token behind it does, because its evidence needs that token.
+- `generate`: answers of models, as a whole or as a stream, with passages as marked data. A stream ends with `done` only when the entry in the evidence chain is written.
+- The state of the providers: `health` for K15 and the event `k10.provider.state`.
+- `embed`: vectors for texts, from the first model in the order that answers, within the budget of K16, with evidence for every provider that got the texts.
+- The order in which K10 tries the models for a call, and a circuit breaker for every provider.
+- `listUsableModels`: the models that a person or agent may use for a data class, by the catalogue, the rules of the area, the admissions of K04 and the decision of K03.
+- The catalogue: providers, models, quality results and routing rules, with the right `model.manage`, evidence, events, and revisions against lost updates.
+- The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+
+### Fixed
+
+- An analyzer that reads a long text no longer counts as out of order. It gets at most 50,000 bytes at a time, so that others are answered in between.

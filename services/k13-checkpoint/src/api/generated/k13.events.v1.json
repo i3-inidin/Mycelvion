@@ -1,0 +1,218 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k13-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k13.events.v1",
+ "version": "0.3.1",
+ "consumers": [
+  "k14",
+  "k15",
+  "k17",
+  "k18",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k13.checkpoint.created",
+   "subject": "mycelvion.k13.checkpoints",
+   "schema": "event.checkpoints.created"
+  },
+  {
+   "message": "k13.timestamp.received",
+   "subject": "mycelvion.k13.checkpoints",
+   "schema": "event.checkpoints.timestamp"
+  },
+  {
+   "message": "k13.heartbeat",
+   "subject": "mycelvion.k13.state",
+   "schema": "event.state.heartbeat"
+  },
+  {
+   "message": "k13.halted",
+   "subject": "mycelvion.k13.state",
+   "schema": "event.state.halted"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k13-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k13\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.checkpoints.created": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k13-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "epoch",
+         "size",
+         "root"
+        ],
+        "properties": {
+         "epoch": {
+          "description": "Epoch of the tree (K13 LLD 6.1); sizes start again with every epoch",
+          "type": "integer",
+          "minimum": 1
+         },
+         "size": {
+          "type": "integer"
+         },
+         "root": {
+          "$ref": "#/$defs/common.Hash"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.checkpoints.timestamp": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k13-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "epoch",
+         "size",
+         "provider",
+         "time"
+        ],
+        "properties": {
+         "epoch": {
+          "description": "Epoch of the checkpoint; sizes start again with every epoch",
+          "type": "integer",
+          "minimum": 1
+         },
+         "size": {
+          "description": "Size of the tree the checkpoint is about",
+          "type": "integer"
+         },
+         "provider": {
+          "description": "Host name of the authority",
+          "type": "string"
+         },
+         "time": {
+          "description": "When the authority saw the checkpoint, by its clock",
+          "$ref": "#/$defs/common.Timestamp"
+         },
+         "added_later": {
+          "description": "true when the first checkpoint it counts for had waited too long, so that the evidence chain has an entry about a gap (system.timestamp.gap)\n",
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.state.heartbeat": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k13-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "acceptor",
+         "size"
+        ],
+        "properties": {
+         "acceptor": {
+          "type": "string",
+          "enum": [
+           "ready",
+           "halted"
+          ]
+         },
+         "size": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.state.halted": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k13-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "reason"
+        ],
+        "properties": {
+         "reason": {
+          "type": "string",
+          "enum": [
+           "log",
+           "keys",
+           "consistency"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

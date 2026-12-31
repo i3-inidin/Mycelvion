@@ -20,7 +20,7 @@ $defs:
         required: [kind, run]
         properties:
           kind: { const: user_request }
-          run: { $ref: "common.yaml#/$defs/Id", description: "Run of the person's request; the person's current access token is forwarded" }
+          run: { $ref: "common.yaml#/$defs/Id", description: "Run of the person's request, which is the run of this call; it comes with the person's token" }
         additionalProperties: false
       - type: object
         title: Standing order fire
@@ -28,7 +28,9 @@ $defs:
         properties:
           kind: { const: standing_order }
           order: { $ref: "common.yaml#/$defs/Id" }
-          scheduled: { $ref: "common.yaml#/$defs/Timestamp", description: "Scheduled time of this fire" }
+          scheduled:
+            description: Scheduled time of this fire; for an order with an event rule the time of the event
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
         additionalProperties: false
       - type: object
         title: Inbound agent request (ADR-0022)
@@ -40,11 +42,16 @@ $defs:
         additionalProperties: false
       - type: object
         title: Workflow step
-        required: [kind, workflow_run, step]
+        required: [kind, workflow_run, step, person]
         properties:
           kind: { const: workflow_step }
           workflow_run: { $ref: "common.yaml#/$defs/Id" }
           step: { type: string, maxLength: 64 }
+          person:
+            description: >
+              The person the run belongs to (K07 LLD): the one who has delegated or, with a service
+              account, somebody on its user list
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
         additionalProperties: false
   PlanStep:
     type: object
@@ -69,21 +76,28 @@ $defs:
         type: string
         enum: [read, model_call, write, ask, disclose, deliver]
       action:
-        description: Action type from k11.action-types.v1, tool id with version, retrieval operation or model use
+        description: >
+          What the crossing is asked to do: an action type of k11.action-types.v1, model.use for K10,
+          k05.ask for K05, an operation of K09, or a tool with its version
         type: string
+        minLength: 1
         maxLength: 128
       target:
         description: >
-          Source, model route or target system with resource, e.g. graph:mailbox/self; for ask
-          k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>; for an
-          agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>
+          What it is done to, in the words of the crossing: <system>:<resource> for K09 and K11, e.g.
+          graph:mailbox/self; k10:<task type>/<data class>/<routing hint, or default>;
+          k05:conversation/new or k05:conversation/<id>; for deliver k01:principal; for disclose
+          k01:request/<id>, for an agent request k01:agent/<handle> or, to an allow-listed outside agent,
+          k01:external/<entry>
         type: string
-        maxLength: 256
+        pattern: "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
       scopes:
         type: array
         minItems: 1
+        maxItems: 10
+        uniqueItems: true
         items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
-      data_class: { type: string, description: "From the K03 data class catalogue" }
+      data_class: { type: string, maxLength: 64, description: "From the K03 data class catalogue" }
       estimate:
         description: Estimated duration in seconds; the step token's lifetime, capped by kind
         type: integer
@@ -96,34 +110,43 @@ $defs:
     required: [task_grant, purpose, deadline, steps]
     properties:
       task_grant: { $ref: "common.yaml#/$defs/Id" }
-      purpose: { type: string, description: "From the K03 purpose catalogue" }
+      purpose: { type: string, maxLength: 64, description: "That of the grant (K03 purpose catalogue)" }
       summary: { type: string, maxLength: 200, description: "What the task does, shown to the person" }
       deadline: { $ref: "common.yaml#/$defs/Timestamp", description: "Not after the grant's expiry" }
       steps:
+        description: Numbered from 1 on without a gap
         type: array
         minItems: 1
         maxItems: 64
         items: { $ref: "#/$defs/PlanStep" }
     additionalProperties: false
+  StepStatus:
+    description: >
+      token_issued means that the crossing can take the step; what came of it is in its entry t.step
+    type: string
+    enum: [pending, token_issued, done, failed, unresolved, blocked, unknown]
   StepState:
     type: object
     required: [number, state, attempts]
     properties:
       number: { type: integer, minimum: 1 }
-      state: { type: string, enum: [pending, token_issued, done, failed, unresolved, blocked, unknown] }
+      state: { $ref: "#/$defs/StepStatus" }
       attempts: { type: integer, minimum: 0, maximum: 2 }
       last: { $ref: "common.yaml#/$defs/EvidenceRef" }
   TaskPlan:
     allOf:
       - $ref: "#/$defs/TaskPlanNew"
       - type: object
-        required: [id, principal, agent, delegation, mandate, state, signature, step_states, evidence]
+        required: [id, principal, agent, delegation, mandate, plan_hash, state, signature, step_states, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
           principal: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           delegation: { $ref: "common.yaml#/$defs/Id" }
           mandate: { $ref: "#/$defs/Mandate" }
+          plan_hash:
+            description: SHA-256 of the canonical plan (RFC 8785), which is what the signature is over
+            allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
           state:
             description: failed means a step failed twice; the plan is closed and the agent reports to the person
             type: string
@@ -161,14 +184,34 @@ $defs:
           additionalProperties: false
       max_per_day: { type: integer, minimum: 1, maximum: 500 }
     additionalProperties: false
+  EventRule:
+    description: Which events of the platform start the task (K06 LLD 5)
+    type: object
+    required: [type, max_per_hour]
+    properties:
+      type:
+        description: Type of the CloudEvent, e.g. k09.original.ingested
+        type: string
+        maxLength: 64
+        pattern: "^k(07|09|11)(\\.[a-z][a-z0-9-]*){2}$"
+      filter:
+        description: Members of its data and the text each must have; an event that lacks one does not count
+        type: object
+        maxProperties: 10
+        propertyNames: { pattern: "^[a-z][a-z0-9_]{0,63}$" }
+        additionalProperties: { type: string, maxLength: 256 }
+      max_per_hour: { type: integer, minimum: 1, maximum: 60 }
+    additionalProperties: false
   StandingOrderContent:
     description: >
       What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of
-      schedule (recurring task) or inbound (requests from other agents, ADR-0022).
+      schedule (recurring task), event (task that an event of the platform starts) or inbound (requests
+      from other agents, ADR-0022).
     type: object
     required: [agent, delegation, task, scopes, resources, expires, delivery]
     oneOf:
       - required: [schedule]
+      - required: [event]
       - required: [inbound]
     properties:
       agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
@@ -184,6 +227,7 @@ $defs:
         minItems: 1
         items: { type: string, maxLength: 256 }
       schedule: { $ref: "#/$defs/Schedule" }
+      event: { $ref: "#/$defs/EventRule" }
       inbound: { $ref: "#/$defs/InboundRule" }
       expires: { $ref: "common.yaml#/$defs/Timestamp", description: "At most 90 days after signing" }
       delivery: { type: string, enum: [web, teams, mail, slack] }

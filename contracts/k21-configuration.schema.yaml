@@ -1,0 +1,78 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k21.configuration:0.1"
+title: "K21 configuration of an installation (contract k21.configuration.v1)"
+description: >
+  What the operator decides for K21 (K21 LLD 2.1 and 2.3): what follows from which signals, and until
+  when something has to be done. One JSON document per installation, kept in version control and read
+  when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration. It
+  never contains a secret and names no person.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k21.configuration.v1
+x-mycelvion-consumers: [k21]
+type: object
+properties:
+  rules:
+    description: >
+      Rules of the installation. One with the ID of a rule of the product takes its place, for example to
+      let a rule count that the product only lets watch, or the other way round.
+    type: array
+    maxItems: 200
+    items: { $ref: "#/$defs/ConfiguredRule" }
+  grouping_hours:
+    description: >
+      A signal belongs to the open incident of its kind about the same agent or tool as long as the last
+      signal there is not older than this; default 24.
+    type: integer
+    minimum: 1
+    maximum: 168
+  revalidation_minutes:
+    description: >
+      Time in which K04 has to block an agent for its revalidation; if it does not, the consequence has
+      failed. Default 5.
+    type: integer
+    minimum: 1
+    maximum: 60
+  obligations: { $ref: "#/$defs/Obligations" }
+additionalProperties: false
+$defs:
+  ConfiguredRule:
+    type: object
+    required: [rule, state]
+    properties:
+      rule: { $ref: "k21-incidents.schemas.yaml#/$defs/Rule" }
+      state:
+        description: "active: the rule counts. shadow: K21 only notes on an incident that the rule would have applied"
+        type: string
+        enum: [active, shadow]
+    additionalProperties: false
+  Obligations:
+    description: Time in which something has to be done; after it K21 raises the signal obligation_missed
+    type: object
+    properties:
+      acknowledge_hours:
+        description: >
+          From the opening of an incident until somebody acknowledges it, by its severity. Without a
+          number nobody has to; the product has none for low.
+        type: object
+        properties:
+          low: { $ref: "#/$defs/Hours" }
+          medium: { description: Default 72, allOf: [{ $ref: "#/$defs/Hours" }] }
+          high: { description: Default 8, allOf: [{ $ref: "#/$defs/Hours" }] }
+          critical: { description: Default 1, allOf: [{ $ref: "#/$defs/Hours" }] }
+        additionalProperties: false
+      resolve_execution_hours:
+        description: From an execution without a certain outcome until K11 knows it; default 24
+        allOf: [{ $ref: "#/$defs/Hours" }]
+      renew_admission_days:
+        description: How long before the last day of an admission K21 begins to remind of it; default 30
+        type: integer
+        minimum: 1
+        maximum: 90
+      confirm_revalidation_hours:
+        description: From a passed revalidation until the responsible person has confirmed it; default 72
+        allOf: [{ $ref: "#/$defs/Hours" }]
+    additionalProperties: false
+  Hours:
+    type: integer
+    minimum: 1
+    maximum: 720

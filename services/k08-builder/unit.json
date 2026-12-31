@@ -1,0 +1,24 @@
+{
+  "unit": "k08-builder",
+  "workload": "k08",
+  "provides": [
+    "k08.builder.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k03.decision.v1",
+    "k04.registry.v1",
+    "k06.runtime.v1",
+    "k10.model.v1",
+    "k13.evidence.v1",
+    "k21.incidents.v1"
+  ],
+  "publishes": "k08.events.v1",
+  "follows": [
+    {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.admissions"
+    }
+  ],
+  "database": true
+}

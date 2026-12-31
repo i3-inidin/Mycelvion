@@ -6,23 +6,17 @@ info:
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
   tags:
-  - name: k17
-    description: "K17 Codetermination privacy"
-  version: "0.1.0"
-  description: "K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data consumes\
-    \ request events and confirms through k17.privacy.v1.\n"
+    - name: k17
+      description: "K17 Codetermination privacy"
+  version: "0.3.1"
+  description: >
+    K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data follows
+    mycelvion.k17.requests and confirms through k17.privacy.v1; libs/go-privacy does that for units in Go.
+    People appear by their pseudonym only.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k17.events.v1
-  x-mycelvion-consumers:
-  - k01
-  - k02
-  - k05
-  - k09
-  - k12
-  - k13
-  - k16
-  - k18
+  x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18, k21]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -36,107 +30,157 @@ channels:
   requests:
     address: mycelvion.k17.requests
     messages:
-      opened:
-        $ref: "#/components/messages/RequestOpened"
-      completed:
-        $ref: "#/components/messages/RequestCompleted"
+      opened: { $ref: "#/components/messages/RequestOpened" }
+      resumed: { $ref: "#/components/messages/RequestResumed" }
+      delayed: { $ref: "#/components/messages/RequestDelayed" }
+      completed: { $ref: "#/components/messages/RequestCompleted" }
+      rejected: { $ref: "#/components/messages/RequestRejected" }
+  legalHolds:
+    address: mycelvion.k17.legal-holds
+    messages:
+      reviewDue: { $ref: "#/components/messages/LegalHoldReviewDue" }
   configuration:
     address: mycelvion.k17.configuration
     messages:
-      factSheet:
-        $ref: "#/components/messages/FactSheetChanged"
+      factSheet: { $ref: "#/components/messages/FactSheetChanged" }
 operations:
   publishRequests:
     action: send
-    description: "K17 publishes these events on mycelvion.k17.requests: opened and completed."
-    channel:
-      $ref: "#/channels/requests"
+    description: "K17 publishes these events on mycelvion.k17.requests: opened, resumed, delayed, completed and rejected."
+    channel: { $ref: "#/channels/requests" }
+  publishLegalHolds:
+    action: send
+    description: "K17 publishes these events on mycelvion.k17.legal-holds: review due."
+    channel: { $ref: "#/channels/legalHolds" }
   publishConfiguration:
     action: send
     description: "K17 publishes these events on mycelvion.k17.configuration: fact sheet."
-    channel:
-      $ref: "#/channels/configuration"
+    channel: { $ref: "#/channels/configuration" }
 components:
   schemas:
     CloudEvent:
       type: object
-      required:
-      - specversion
-      - id
-      - source
-      - type
-      - time
-      - data
+      required: [specversion, id, source, type, time, data]
       properties:
-        specversion:
-          const: "1.0"
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        source:
-          type: string
-        type:
-          type: string
-          pattern: "^k17\\."
-        time:
-          $ref: "common.yaml#/$defs/Timestamp"
-        data:
-          type: object
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string }
+        type: { type: string, pattern: "^k17\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+    # What a holder needs to act: the same in the event that opens a request and in the one that lets
+    # holders go on with it.
+    Task:
+      type: object
+      required: [request, kind, subject, holders, due, evidence]
+      properties:
+        request: { $ref: "common.yaml#/$defs/Id" }
+        kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
+        subject: { $ref: "k17-privacy.schemas.yaml#/$defs/Person" }
+        holders:
+          description: Whose confirmation K17 waits for; all others have nothing to do
+          type: array
+          minItems: 1
+          items: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }
+        due: { $ref: "common.yaml#/$defs/Timestamp" }
+        round:
+          description: >
+            Which asking this is, from 1; every k17.request.resumed has a higher one. A holder confirms with
+            it; missing means 1
+          type: integer
+          minimum: 1
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    Ended:
+      type: object
+      required: [request, kind, subject, evidence]
+      properties:
+        request: { $ref: "common.yaml#/$defs/Id" }
+        kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
+        subject:
+          description: For K01, which tells the person
+          $ref: "k17-privacy.schemas.yaml#/$defs/Person"
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   messages:
     RequestOpened:
       name: k17.request.opened
+      summary: >
+        Every holder that is named acts and confirms. An erasure names K02 first and the others an hour
+        after its confirmation (K17 LLD 3.3). The event comes again for holders that do not confirm.
       payload:
         allOf:
-        - $ref: "#/components/schemas/CloudEvent"
-        - properties:
-            data:
-              type: object
-              required:
-              - request
-              - kind
-              - subject
-              - due
-              properties:
-                request:
-                  $ref: "common.yaml#/$defs/Id"
-                kind:
-                  type: string
-                  enum:
-                  - access
-                  - erasure
-                  - rectification
-                  - objection
-                subject:
-                  type: string
-                  description: Pseudonym
-                due:
-                  $ref: "common.yaml#/$defs/Timestamp"
-                evidence:
-                  $ref: "common.yaml#/$defs/EvidenceRef"
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data: { $ref: "#/components/schemas/Task" }
+    RequestResumed:
+      name: k17.request.resumed
+      summary: >
+        The holders that are named act and confirm once more, also those that have confirmed before: no
+        legal hold keeps data of the person any more, or K02 has erased the person since then.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data: { $ref: "#/components/schemas/Task" }
+    RequestDelayed:
+      name: k17.request.delayed
+      summary: After 14 days holders have not confirmed; once for each request.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [request, kind, due, missing, evidence]
+                properties:
+                  request: { $ref: "common.yaml#/$defs/Id" }
+                  kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
+                  due: { $ref: "common.yaml#/$defs/Timestamp" }
+                  missing:
+                    description: >
+                      Holders that K17 has asked and that have not confirmed. k18 if all have, and keys of the
+                      person are not destroyed yet
+                    type: array
+                    minItems: 1
+                    items: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     RequestCompleted:
       name: k17.request.completed
+      summary: Every holder has confirmed; the proof package and, for an access request, the export are ready.
       payload:
         allOf:
-        - $ref: "#/components/schemas/CloudEvent"
-        - properties:
-            data:
-              type: object
-              required:
-              - request
-              properties:
-                request:
-                  $ref: "common.yaml#/$defs/Id"
-                evidence:
-                  $ref: "common.yaml#/$defs/EvidenceRef"
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data: { $ref: "#/components/schemas/Ended" }
+    RequestRejected:
+      name: k17.request.rejected
+      summary: The controller has refused the request; holders that have not acted yet drop it.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data: { $ref: "#/components/schemas/Ended" }
+    LegalHoldReviewDue:
+      name: k17.legal-hold.review-due
+      summary: The review date of a hold in force has passed; the hold stays until two people release it.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [hold, area, due]
+                properties:
+                  hold: { $ref: "common.yaml#/$defs/Id" }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  due: { $ref: "common.yaml#/$defs/Timestamp" }
     FactSheetChanged:
       name: k17.fact-sheet.changed
       payload:
         allOf:
-        - $ref: "#/components/schemas/CloudEvent"
-        - properties:
-            data:
-              type: object
-              required:
-              - hash
-              properties:
-                hash:
-                  $ref: "common.yaml#/$defs/Hash"
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [hash]
+                properties:
+                  hash: { $ref: "common.yaml#/$defs/Hash" }

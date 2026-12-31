@@ -17,40 +17,97 @@ $defs:
       scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
     type: string
     pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+  Role:
+    description: Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)
+    type: string
+    pattern: "^[a-z][a-z0-9-]{0,62}$"
   Autonomy:
     type: string
     enum: [assist, supervised, unattended]
-  AgentState:
-    type: string
-    enum: [draft, active, suspended, retired]
   RevocationReason:
     type: string
     enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change]
+  AuthorizationRequest:
+    description: >
+      Request for a sign-in (RFC 6749, 4.1.1; RFC 7636, 4.3; RFC 9449, 10; OpenID Connect Core 1.0,
+      3.1.2.1). K02 refuses every other parameter, because ignoring one would look like agreement.
+    type: object
+    required: [response_type, client_id, redirect_uri, scope, state, code_challenge, code_challenge_method, dpop_jkt]
+    properties:
+      response_type: { const: code }
+      client_id: { type: string, maxLength: 64, description: "s- and the name in the certificate" }
+      redirect_uri:
+        description: Exactly one of the registered addresses
+        type: string
+        format: uri
+        maxLength: 1024
+      scope:
+        description: openid and what the tokens are to be for; with openid alone, everything registered
+        type: string
+        pattern: "(^| )openid( |$)"
+        maxLength: 4096
+      state: { type: string, minLength: 1, maxLength: 512 }
+      nonce: { type: string, minLength: 1, maxLength: 512 }
+      code_challenge: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+      code_challenge_method: { const: S256 }
+      dpop_jkt:
+        description: Thumbprint of the key with which K01 will redeem the code
+        type: string
+        pattern: "^[A-Za-z0-9_-]{43}$"
+      max_age:
+        description: How many seconds ago the person may have signed in at the IDM
+        type: string
+        pattern: "^[1-9][0-9]{0,4}$"
+      prompt:
+        description: The person signs in anew, even if the IDM still knows them
+        const: login
+      idp_hint:
+        description: IDM connection id; without it, the first one with a sign-in
+        type: string
+        maxLength: 31
+    additionalProperties: false
+  PushedAuthorization:
+    type: object
+    required: [request_uri, expires_in]
+    properties:
+      request_uri: { type: string, pattern: "^urn:ietf:params:oauth:request_uri:" }
+      expires_in: { type: integer, minimum: 1, maximum: 60 }
   CodeGrant:
     type: object
     required: [grant_type, code, redirect_uri, code_verifier, client_id]
     properties:
       grant_type: { const: authorization_code }
-      code: { type: string }
-      redirect_uri: { type: string, format: uri }
-      code_verifier: { type: string }
-      client_id: { type: string }
+      code: { type: string, maxLength: 256 }
+      redirect_uri:
+        description: The one of the pushed request
+        type: string
+        format: uri
+        maxLength: 1024
+      code_verifier: { type: string, pattern: "^[A-Za-z0-9._~-]{43,128}$" }
+      client_id: { type: string, maxLength: 64 }
   TokenExchangeGrant:
     type: object
     required: [grant_type, subject_token, subject_token_type, audience]
     properties:
       grant_type: { const: "urn:ietf:params:oauth:grant-type:token-exchange" }
       subject_token:
-        description: Access token of the person or holder, or a delegation reference (JWT signed by the runtime)
+        description: >
+          Access token of the person or holder; id_token of a session (only from the unit of K01 it is
+          made out to); token of the IDM for the bot in Teams (type jwt, K02 LLD 5.2). For an agent the
+          ID of the delegation it acts on (type delegation).
         type: string
       subject_token_type:
         type: string
         enum:
           - "urn:ietf:params:oauth:token-type:access_token"
+          - "urn:ietf:params:oauth:token-type:id_token"
           - "urn:ietf:params:oauth:token-type:jwt"
           - "urn:mycelvion:params:oauth:token-type:delegation"
       actor_token:
-        description: JWT signed with the runtime or intermediary key; mandatory for agents and intermediaries
+        description: >
+          JWT signed with the key of an intermediary that has no certificate of the installation. A
+          component is recognised by its certificate and an agent by its DPoP proof, which the key of its
+          runtime has signed (K02 LLD part 5, 3); neither needs this.
         type: string
       actor_token_type: { const: "urn:ietf:params:oauth:token-type:jwt" }
       audience:
@@ -58,14 +115,18 @@ $defs:
         type: string
         pattern: "^k[0-9]{2}$"
       scope: { type: string }
-      area: { $ref: "common.yaml#/$defs/Area" }
+      area:
+        description: >
+          Only an id_token leaves a choice between the areas of the person; without it, the first one
+          in alphabetical order. Every other token stays in its area.
+        $ref: "common.yaml#/$defs/Area"
       plan_step:
         description: >
           Mandatory when the actor is an agent: the step of a signed task plan this token is for
           (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020).
           Also set by K05 when it derives a step token for its own call to K09 or K10 under an
-          assistant step: subject_token is then the step token K05 consumed, actor_token is K05's
-          intermediary token, and the result carries stp.drv (K02 LLD part 2, 4.1).
+          assistant step: subject_token is then the step token K05 consumed, and the result carries
+          stp.drv (K02 LLD part 2, 4.1).
         $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
       retry_of:
         description: >
@@ -94,8 +155,41 @@ $defs:
       issued_token_type: { const: "urn:ietf:params:oauth:token-type:access_token" }
       scope: { type: string }
       id_token:
-        description: Only for the code grant; contains the pseudonym, no name
+        description: Only for the code grant (contract k02.id-token.v1); contains the pseudonym, no name
         type: string
+  ProviderMetadata:
+    description: OpenID Connect Discovery 1.0, 3; RFC 8414, 2; RFC 9126, 5; RFC 9207, 3; RFC 9449, 5.1
+    type: object
+    required:
+      - issuer
+      - authorization_endpoint
+      - pushed_authorization_request_endpoint
+      - token_endpoint
+      - jwks_uri
+      - response_types_supported
+      - subject_types_supported
+      - id_token_signing_alg_values_supported
+    properties:
+      issuer: { type: string, format: uri }
+      authorization_endpoint: { type: string, format: uri }
+      pushed_authorization_request_endpoint: { type: string, format: uri }
+      require_pushed_authorization_requests: { const: true }
+      token_endpoint: { type: string, format: uri }
+      token_endpoint_auth_methods_supported: { type: array, items: { const: tls_client_auth } }
+      jwks_uri: { type: string, format: uri }
+      grant_types_supported: { type: array, items: { type: string } }
+      response_types_supported: { type: array, items: { const: code } }
+      response_modes_supported: { type: array, items: { const: query } }
+      scopes_supported: { type: array, items: { const: openid } }
+      subject_types_supported: { type: array, items: { const: public } }
+      claims_supported: { type: array, items: { type: string } }
+      prompt_values_supported: { type: array, items: { const: login } }
+      id_token_signing_alg_values_supported: { type: array, items: { const: ML-DSA-65 } }
+      dpop_signing_alg_values_supported: { type: array, items: { const: ML-DSA-65 } }
+      code_challenge_methods_supported: { type: array, items: { const: S256 } }
+      authorization_response_iss_parameter_supported: { const: true }
+      request_uri_parameter_supported: { const: false }
+    additionalProperties: false
   OAuthError:
     type: object
     required: [error]
@@ -120,142 +214,63 @@ $defs:
             kind: { type: string, enum: [principal, agent, runtime, delegation, area, task_grant, task_plan, standing_order, order_key] }
             id: { type: string }
             revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-  RuntimeStart:
-    type: object
-    required: [deployment, public_key]
-    properties:
-      deployment: { $ref: "common.yaml#/$defs/Id" }
-      public_key:
-        description: Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime
-        type: object
-      run: { $ref: "common.yaml#/$defs/Id" }
-  Runtime:
-    type: object
-    required: [id, deployment, agent, jkt, started, expires, state]
-    properties:
-      id: { $ref: "common.yaml#/$defs/Id" }
-      deployment: { $ref: "common.yaml#/$defs/Id" }
-      agent: { $ref: "#/$defs/Pseudonym" }
-      jkt: { type: string }
-      started: { $ref: "common.yaml#/$defs/Timestamp" }
-      expires: { $ref: "common.yaml#/$defs/Timestamp" }
-      state: { type: string, enum: [running, stopped, killed] }
-      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-  AgentDefinitionNew:
-    type: object
-    required: [name, owner, responsible, area, autonomy_ceiling, max_runtime, allowed_scopes]
-    properties:
-      name: { type: string, maxLength: 64 }
-      owner: { $ref: "#/$defs/Pseudonym" }
-      responsible: { $ref: "#/$defs/Pseudonym" }
-      area: { $ref: "common.yaml#/$defs/Area" }
-      service_account:
-        description: For an organisational agent (ADR-0025); the agent then acts only under this account
-        allOf: [{ $ref: "#/$defs/Pseudonym" }]
-      autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
-      max_runtime:
-        description: ISO 8601 duration, at most PT24H
-        type: string
-        format: duration
-      allowed_scopes:
-        type: array
-        minItems: 1
-        items: { $ref: "#/$defs/Scope" }
-      admission_ref:
-        description: Entry in the K04 registry
-        type: string
-  AgentDefinitionChange:
-    type: object
-    properties:
-      owner: { $ref: "#/$defs/Pseudonym" }
-      responsible: { $ref: "#/$defs/Pseudonym" }
-      autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
-      max_runtime: { type: string, format: duration }
-      allowed_scopes:
-        type: array
-        items: { $ref: "#/$defs/Scope" }
-      state: { $ref: "#/$defs/AgentState" }
-  AgentDefinition:
-    allOf:
-      - $ref: "#/$defs/AgentDefinitionNew"
-      - type: object
-        required: [pseudonym, state, version]
-        properties:
-          pseudonym: { $ref: "#/$defs/Pseudonym" }
-          state: { $ref: "#/$defs/AgentState" }
-          qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-          oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-          revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-          orphaned_since:
-            description: Set while the owner or responsible person is inactive (K02 LLD 6.5)
-            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
-          version: { type: string, description: ETag value }
   DeploymentNew:
     type: object
-    required: [manifest_hash, environment]
+    required: [environment]
     properties:
       manifest_hash:
-        description: Hash of the admitted K04 version's manifest; an agent is configuration, not an image
+        description: >
+          Hash of the manifest of the one version that the deployment runs, as K04 has admitted it; an
+          agent is configuration, not an image. Without it, the deployment runs the version whose
+          admission is in force, so a new version needs no change here.
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       sandbox_class:
         description: K06 sandbox template the deployment runs in (K06 LLD 1.1); the image digest is the template's
         type: string
         enum: [session, extraction]
         default: session
-      environment: { type: string, enum: [test, production] }
-      admission_ref: { type: string }
+      environment:
+        description: test is for the tests of K08 in its fixture area
+        type: string
+        enum: [test, production]
       person:
         description: >
-          Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a
-          definition admitted with personal true; one production deployment per person.
+          Personal instance (K01 LLD 2.7): the person this deployment acts for. Mandatory for an
+          agent admitted with personal true, refused for every other; one production deployment per
+          person.
         allOf: [{ $ref: "#/$defs/Pseudonym" }]
       handle:
-        description: Address in the agent directory and for inbound requests (K04 LLD 3.3)
+        description: >
+          Address in the agent directory and for inbound requests (K04 LLD 3.3), unique in the
+          installation as long as the deployment is not withdrawn
         type: string
         pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+      listed:
+        description: >
+          Whether the agent directory shows the deployment; for a personal instance its person decides
+        type: boolean
+        default: false
   Deployment:
     allOf:
       - $ref: "#/$defs/DeploymentNew"
       - type: object
-        required: [id, agent, state]
+        required: [id, agent, area, listed, state, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
           agent: { $ref: "#/$defs/Pseudonym" }
-          state: { type: string, enum: [pending_admission, admitted, withdrawn] }
-  ServiceAccountNew:
-    description: >
-      Request for a service account of an organisational agent (ADR-0025, K02 LLD part 3).
-      Requested by the owner; active after two area administrators approved it.
-    type: object
-    required: [name, area, owner, deputy, purpose, users, rights_ref, review_interval]
-    properties:
-      name: { type: string, maxLength: 64 }
-      area: { $ref: "common.yaml#/$defs/Area" }
-      owner: { $ref: "#/$defs/Pseudonym" }
-      deputy: { $ref: "#/$defs/Pseudonym" }
-      purpose: { type: string, description: Purpose id from k03.catalogues.v1 }
-      users:
-        description: Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)
-        type: object
-        properties:
-          groups: { type: array, items: { type: string, description: IDM group object id } }
-          persons: { type: array, items: { $ref: "#/$defs/Pseudonym" } }
-      rights_ref:
-        description: Area policy set version that grants the account its function rights (K03)
-        type: string
-      review_interval: { type: string, format: duration, description: At most P180D }
-  ServiceAccount:
-    allOf:
-      - $ref: "#/$defs/ServiceAccountNew"
-      - type: object
-        required: [pseudonym, state, version]
-        properties:
-          pseudonym: { $ref: "#/$defs/Pseudonym" }
-          state: { type: string, enum: [requested, active, suspended, retired, rejected] }
-          approved_by: { type: array, maxItems: 2, items: { $ref: "#/$defs/Pseudonym" } }
-          agents: { type: array, items: { $ref: "#/$defs/Pseudonym" }, description: Organisational agent definitions bound to the account }
-          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-          version: { type: string, description: ETag value }
+          area: { $ref: "common.yaml#/$defs/Area" }
+          admission_ref:
+            description: The entry of the agent in the registry (K04), as its definition has it
+            allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+          state:
+            description: >
+              admitted and pending_admission are what K04 says now about the version the deployment runs;
+              only an admitted one gets a runtime
+            type: string
+            enum: [pending_admission, admitted, withdrawn]
+          evidence:
+            description: Entry of the last change
+            allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   ExternalParty:
     description: >
       External requester of one conversation with a front agent (ADR-0027). Kept for the
@@ -302,61 +317,29 @@ $defs:
           id: { $ref: "common.yaml#/$defs/Id" }
           state: { type: string, enum: [proposed, active, revoked, expired] }
           approved_by: { type: array, maxItems: 2, items: { $ref: "#/$defs/Pseudonym" } }
-  ReassignmentNew:
-    description: >
-      New owner and/or responsible person of an agent definition, proposed by an area
-      administrator when the current one left or is suspended (K02 LLD 6.5).
-    type: object
-    required: [reason]
-    properties:
-      owner: { $ref: "#/$defs/Pseudonym" }
-      responsible: { $ref: "#/$defs/Pseudonym" }
-      reason: { type: string, maxLength: 500 }
-  Reassignment:
-    allOf:
-      - $ref: "#/$defs/ReassignmentNew"
-      - type: object
-        required: [id, agent, proposed_by, state, proposed]
-        properties:
-          id: { $ref: "common.yaml#/$defs/Id" }
-          agent: { $ref: "#/$defs/Pseudonym" }
-          proposed_by: { $ref: "#/$defs/Pseudonym" }
-          confirmed_by: { $ref: "#/$defs/Pseudonym" }
-          state: { type: string, enum: [proposed, confirmed, rejected, expired] }
-          proposed: { $ref: "common.yaml#/$defs/Timestamp" }
-  ReviewNew:
-    type: object
-    required: [kind, result]
-    properties:
-      kind: { type: string, enum: [qualification, oversight] }
-      result: { type: string, enum: [passed, conditions, failed] }
-      next_due: { $ref: "common.yaml#/$defs/Timestamp" }
-  Review:
-    allOf:
-      - $ref: "#/$defs/ReviewNew"
-      - type: object
-        required: [id, reviewer, time, evidence]
-        properties:
-          id: { $ref: "common.yaml#/$defs/Id" }
-          reviewer: { $ref: "#/$defs/Pseudonym" }
-          time: { $ref: "common.yaml#/$defs/Timestamp" }
-          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   DelegationNew:
     type: object
     required: [agent, scopes, reason, mode, autonomy, expires]
     properties:
       agent: { $ref: "#/$defs/Pseudonym" }
-      scopes:
-        type: array
-        minItems: 1
-        items: { $ref: "#/$defs/Scope" }
+      scopes: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Scopes" }
       reason:
         type: object
         required: [code]
         properties:
-          code: { type: string }
-          text: { type: string, maxLength: 200 }
-      task_ref: { type: string }
+          code:
+            description: Short name of the reason; it is in the evidence, so it says nothing about a person
+            type: string
+            pattern: "^[a-z][a-z0-9_-]{0,63}$"
+          text:
+            description: In the person's own words; only they see it
+            type: string
+            maxLength: 200
+        additionalProperties: false
+      task_ref:
+        description: Reference to a task in another system, e.g. a ticket number
+        type: string
+        maxLength: 128
       mode:
         description: once closes the delegation when its single task grant closes (ADR-0020)
         type: string
@@ -364,18 +347,23 @@ $defs:
       autonomy: { $ref: "#/$defs/Autonomy" }
       valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
       expires:
-        description: Standing delegations at most 90 days ahead
+        description: At most 90 days ahead; the area can allow less
         $ref: "common.yaml#/$defs/Timestamp"
   Delegation:
     allOf:
       - $ref: "#/$defs/DelegationNew"
       - type: object
-        required: [id, delegator, area, state, review_due]
+        required: [id, delegator, area, state, review_due, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
-          delegator: { $ref: "#/$defs/Pseudonym" }
+          delegator:
+            description: The person who delegates, or the service account of an organisational agent
+            allOf: [{ $ref: "#/$defs/Pseudonym" }]
           area: { $ref: "common.yaml#/$defs/Area" }
-          state: { type: string, enum: [active, review_overdue, expired, revoked, closed] }
+          state:
+            description: pending before the delegation begins; only an active one permits anything
+            type: string
+            enum: [pending, active, review_overdue, expired, revoked, closed]
           sign_in:
             description: >
               Proof of the fresh IDM sign-in (at most 5 minutes old) that created, widened or last
@@ -396,44 +384,49 @@ $defs:
           review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_reason: { $ref: "#/$defs/RevocationReason" }
-          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+          evidence:
+            description: Entry of the last change
+            allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
+  GrantEnd:
+    description: >
+      Why a task grant ended. done - the component that asked for it closed it; expired - its time is over;
+      session_ended - the person has signed out or their session is over; delegation_ended - it was
+      revoked, ran out or waits for a review; runtime_ended - the runtime was stopped or killed;
+      instructor_ended - with a service account, the person may not use the agent any more.
+    type: string
+    enum: [done, expired, session_ended, delegation_ended, runtime_ended, instructor_ended]
   TaskGrant:
     type: object
-    required: [id, delegation, mandate, runtime, scopes, expires, state]
+    required:
+      [id, delegation, principal, agent, area, mandate, purpose, runtime, run, scopes, autonomy, expires, state, evidence]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       delegation: { $ref: "common.yaml#/$defs/Id" }
+      principal:
+        description: The person the agent works for, or its service account
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
+      agent: { $ref: "#/$defs/Pseudonym" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      instructor:
+        description: With a service account, the person whose mandate this is
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
       mandate: { $ref: "k02-identity.plans.schemas.yaml#/$defs/Mandate" }
+      purpose: { type: string, maxLength: 64, description: What the agent works for (K03 purpose catalogue) }
       runtime: { $ref: "common.yaml#/$defs/Id" }
-      state: { type: string, enum: [open, closed, expired] }
-      closed_at: { $ref: "common.yaml#/$defs/Timestamp" }
+      run: { $ref: "common.yaml#/$defs/Id" }
       scopes:
         type: array
         items: { $ref: "#/$defs/Scope" }
-      run: { $ref: "common.yaml#/$defs/Id" }
+      autonomy:
+        description: The lower one of the delegation and of the agent's ceiling
+        $ref: "#/$defs/Autonomy"
       expires: { $ref: "common.yaml#/$defs/Timestamp" }
-  Facts:
-    type: object
-    required: [principal, kind, state, areas, groups, as_of]
-    properties:
-      principal: { $ref: "#/$defs/Pseudonym" }
-      kind: { type: string, enum: [person, agent, service] }
-      state: { type: string, enum: [active, suspended, deprovisioned, erased, draft, retired] }
-      areas:
-        type: array
-        items: { $ref: "common.yaml#/$defs/Area" }
-      groups:
-        description: Group ids (no display names)
-        type: array
-        items: { type: string }
-      manager:
-        description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
-        allOf: [{ $ref: "#/$defs/Pseudonym" }]
-      revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-      delegation:
-        description: Only if requested; the delegation's current state
-        $ref: "#/$defs/Delegation"
-      as_of: { $ref: "common.yaml#/$defs/Timestamp" }
+      state: { type: string, enum: [open, closed, expired] }
+      closed_at: { $ref: "common.yaml#/$defs/Timestamp" }
+      closed_reason: { $ref: "#/$defs/GrantEnd" }
+      evidence:
+        description: Entry of the last change
+        allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   Health:
     type: object
     required: [token, directory, idm]

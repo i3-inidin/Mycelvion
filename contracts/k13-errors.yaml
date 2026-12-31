@@ -1,0 +1,41 @@
+# Error codes of K13 beyond the reasons every component has (ADR-0042; K13 LLD 7).
+# Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
+x-mycelvion-contract: k13.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.1
+description: Errors of the evidence chain; the reasons of every component are in error-reasons.yaml.
+errors:
+  - code: invalid.field
+    status: 400
+    title: The entry does not match its event type
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The type, its version or a field of the entry is not in the catalogue k13.event-types.v1. The
+      detail names the field, never its value. This is a fault of the calling component; check that
+      its version fits the version of K13.
+    alert: warning
+  - code: halted.log
+    status: 503
+    title: The evidence chain takes no entries
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The log or its index cannot be written, or K13 has just started and could not compare the log
+      with the last signed checkpoint yet. The readiness report of k13-acceptor names the cause. Check
+      the volume and the database of K13 (space, rights, connection), after a start also whether
+      k13-checkpoint and K18 answer. K13 goes on by itself as soon as it can; until then K14 halts the
+      crossings.
+    alert: page
+  - code: halted.consistency
+    status: 503
+    title: The evidence chain does not match its own proofs
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      Entries, tree and signed checkpoints contradict each other: storage was changed, lost or
+      restored. K13 takes no entry and signs no checkpoint. Do not repair anything by hand; keep the
+      volume and the databases as they are and follow K13 LLD 6.1.
+    alert: page

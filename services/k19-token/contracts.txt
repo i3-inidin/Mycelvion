@@ -1,0 +1,8 @@
+contracts/k19-action-token.openapi.yaml -> src/api/generated/k19.action-token.v1.json
+contracts/k19-events.asyncapi.yaml -> src/api/generated/k19.events.v1.json
+contracts/k19-errors.yaml -> src/api/generated/k19.errors.v1.json
+contracts/k11-decision.schema.yaml -> src/domain/decisions/generated/k11.decision.v1.json
+contracts/k16-budget.openapi.yaml -> src/adapters/budget/generated/k16.budget.v1.json
+contracts/k19-action-token.schema.yaml -> src/domain/tokens/generated/k19.action-token-claims.v1.json
+contracts/k02-events.asyncapi.yaml -> src/adapters/announcements/generated/k02.events.v1.json
+contracts/k18-events.asyncapi.yaml -> src/adapters/announcements/generated/k18.events.v1.json

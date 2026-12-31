@@ -1,0 +1,139 @@
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+  "totalResults": 3,
+  "startIndex": 1,
+  "itemsPerPage": 3,
+  "Resources": [
+    {
+      "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
+      "id": "urn:ietf:params:scim:schemas:core:2.0:User",
+      "name": "User",
+      "description": "What K02 keeps about a person",
+      "attributes": [
+        {
+          "name": "userName",
+          "type": "string",
+          "multiValued": false,
+          "description": "Name under which the person signs in at the IDM",
+          "required": true,
+          "caseExact": false,
+          "mutability": "readWrite",
+          "returned": "default",
+          "uniqueness": "none"
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "multiValued": false,
+          "description": "Name that others see",
+          "required": false,
+          "caseExact": false,
+          "mutability": "readWrite",
+          "returned": "default",
+          "uniqueness": "none"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "multiValued": false,
+          "description": "Whether the person may use the platform",
+          "required": false,
+          "mutability": "readWrite",
+          "returned": "default"
+        },
+        {
+          "name": "emails",
+          "type": "complex",
+          "multiValued": true,
+          "description": "K02 keeps the primary address only, or else the one of the type work",
+          "required": false,
+          "mutability": "readWrite",
+          "returned": "default",
+          "uniqueness": "none",
+          "subAttributes": [
+            {
+              "name": "value",
+              "type": "string",
+              "multiValued": false,
+              "description": "The address",
+              "required": true,
+              "caseExact": false,
+              "mutability": "readWrite",
+              "returned": "default",
+              "uniqueness": "none"
+            },
+            {
+              "name": "primary",
+              "type": "boolean",
+              "multiValued": false,
+              "description": "Whether this is the primary address",
+              "required": false,
+              "mutability": "readWrite",
+              "returned": "default"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
+      "id": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+      "name": "EnterpriseUser",
+      "description": "What K02 keeps about a person in an organisation",
+      "attributes": [
+        {
+          "name": "manager",
+          "type": "complex",
+          "multiValued": false,
+          "description": "The person's manager; somebody whom K02 does not know is left out",
+          "required": false,
+          "mutability": "readWrite",
+          "returned": "default",
+          "subAttributes": [
+            {
+              "name": "value",
+              "type": "string",
+              "multiValued": false,
+              "description": "The id of the manager",
+              "required": true,
+              "caseExact": true,
+              "mutability": "readWrite",
+              "returned": "default",
+              "uniqueness": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
+      "id": "urn:mycelvion:params:scim:schemas:extension:1.0:User",
+      "name": "MycelvionUser",
+      "description": "What Mycelvion says about a person",
+      "attributes": [
+        {
+          "name": "pseudonym",
+          "type": "string",
+          "multiValued": false,
+          "description": "The name of the person everywhere outside K02",
+          "required": false,
+          "caseExact": true,
+          "mutability": "readOnly",
+          "returned": "default",
+          "uniqueness": "global"
+        },
+        {
+          "name": "areas",
+          "type": "string",
+          "multiValued": true,
+          "description": "The areas to which the person belongs",
+          "required": false,
+          "caseExact": true,
+          "mutability": "readOnly",
+          "returned": "default",
+          "uniqueness": "none"
+        }
+      ]
+    }
+  ]
+}

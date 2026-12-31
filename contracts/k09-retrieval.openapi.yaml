@@ -5,11 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.10.0
+  version: 0.14.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
-    evidenced in K13. Responses never contain counts of hidden or denied hits.
+    evidenced in K13. Responses never contain counts of hidden or denied hits. Administration and
+    the credentials of external requesters are answered live through connectors, not from an index.
+    The data types are in k09-retrieval.schemas.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -27,7 +29,10 @@ tags:
   - name: Retrieval
   - name: Passages
   - name: Statements
+  - name: Spaces
   - name: Sources
+  - name: Deletions
+  - name: External requesters
   - name: Operations
 paths:
   /v1/retrievals:
@@ -43,13 +48,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/RetrievalRequest" }
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalRequest" }
       responses:
         "200":
           description: Evidence and completeness
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/RetrievalResult" }
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalResult" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -68,15 +73,18 @@ paths:
           description: Passage
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Evidence" }
-        "404": { $ref: "#/components/responses/Invalid" }
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Evidence" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/objects/{object}/revisions/{revision}/content:
     get:
       tags: [Passages]
       operationId: getOriginal
       summary: The original of a revision, if the purpose allows it
-      description: "The original of a revision, if the purpose allows it."
+      description: >
+        The original of a revision with its own media type. Only under answer-question, act-on-behalf
+        and audit; under every other purpose passages are enough (K09 LLD 4.3).
       parameters:
         - { name: object, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -87,11 +95,16 @@ paths:
           description: Original content
           headers:
             Digest:
+              description: Hash of the content as in the evidence of its ingest
+              schema: { $ref: "common.yaml#/$defs/Hash" }
+            Mycelvion-Media-Type:
+              description: Media type of the original as the source named it
               schema: { type: string }
           content:
             application/octet-stream:
               schema: { type: string, contentMediaType: application/octet-stream }
-        "404": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/statements:
     get:
@@ -101,21 +114,32 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
-        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/StatementStatus" } }
-        - { name: about, in: query, required: false, description: Search text, schema: { type: string, maxLength: 500 } }
+        - { name: status, in: query, required: false, schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/StatementStatus" } }
+        - { name: about, in: query, required: false, description: Search text, schema: { type: string, minLength: 1, maxLength: 500 } }
+        - { name: space, in: query, required: false, schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/SpaceId" } }
+        - { name: after, in: query, required: false, description: Continue after this statement, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
         "200":
-          description: Statements visible to the caller
+          description: >
+            Statements visible to the caller, newest first; with about the best matches first. An empty
+            list ends the paging: a page can be shorter than the limit.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Statement" }
+                items: { $ref: "k09-retrieval.schemas.yaml#/$defs/Statement" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
       tags: [Statements]
       operationId: createStatement
       summary: Create a statement; by people directly, by agents only as origin generated and status proposal
-      description: "Create a statement; by people directly, by agents only as origin generated and status proposal."
+      description: >
+        Create a statement; by people directly, by agents only as origin generated and status proposal.
+        K03 decides about writing in the space. A person who takes over a proposal creates a statement
+        of their own that replaces it (K09 LLD 2.2).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -124,15 +148,17 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/StatementNew" }
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/StatementNew" }
       responses:
         "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Statement" }
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Statement" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/statements/{statement}/reviews:
     post:
@@ -153,20 +179,23 @@ paths:
               required: [status, justification]
               properties:
                 status: { type: string, enum: [reviewed, authoritative, rejected] }
-                justification: { type: string, maxLength: 500 }
+                justification: { type: string, minLength: 1, maxLength: 500 }
       responses:
         "200":
           description: Reviewed
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Statement" }
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Statement" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/sources:
     get:
       tags: [Sources]
       operationId: listSources
+      x-mycelvion-consumers: [k01]
       description: "List sources. Returns: configured sources (administrators of the area)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
@@ -178,12 +207,17 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Source" }
+                items: { $ref: "k09-retrieval.schemas.yaml#/$defs/Source" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
       tags: [Sources]
       operationId: configureSource
+      x-mycelvion-consumers: [k01]
       summary: Configure a source with its rights mode and mappings
-      description: "Configure a source with its rights mode and mappings."
+      description: >
+        Configure a source with its rights mode and mappings (K03 action knowledge.manage on
+        KnowledgeScope source/<id>).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -192,24 +226,139 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SourceNew" }
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/SourceNew" }
       responses:
         "201":
           description: Configured; the connector deployment follows via GitOps
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Source" }
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Source" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/sources/{source}:
+    put:
+      tags: [Sources]
+      operationId: changeSource
+      x-mycelvion-consumers: [k01]
+      summary: Change, stop or start a source
+      description: >
+        Change, stop or start a source (K03 action knowledge.manage). A member that is missing keeps its
+        value, and remove takes one away; a mapping replaces the whole one before it and applies from
+        then on to every item.
+      parameters:
+        - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/SourceChange" }
+      responses:
+        "200":
+          description: The source as it is now
+          content:
+            application/json:
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Source" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/spaces:
+    get:
+      tags: [Spaces]
+      operationId: listSpaces
+      x-mycelvion-consumers: [k01]
+      description: "List spaces. Returns: the knowledge spaces of the area (administrators of the area)."
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Knowledge spaces of the area
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k09-retrieval.schemas.yaml#/$defs/ConfiguredSpace" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/spaces/{space}:
+    put:
+      tags: [Spaces]
+      operationId: configureSpace
+      x-mycelvion-consumers: [k01]
+      summary: Create or change a knowledge space
+      description: >
+        Create or change a knowledge space of the area of the token (K03 action knowledge.manage on
+        KnowledgeScope space/<id>). A space cannot be deleted, because evidence and tokens name it.
+      parameters:
+        - { name: space, in: path, required: true, schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/SpaceId" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Space" }
+      responses:
+        "200":
+          description: The space as it is now
+          content:
+            application/json:
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/ConfiguredSpace" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/deletions:
+    get:
+      tags: [Deletions]
+      operationId: listDeletions
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k05, k12, k17]
+      summary: Deletions after a number, in their order
+      description: >
+        What K09 has deleted, in the order of the numbers, for holders of derived data that compare
+        with it or that were restored (I-09, K12 LLD). The caller has only its certificate and the
+        purpose system.deletions; the answer has IDs and references only. Whoever has read until the
+        watermark has missed nothing.
+      parameters:
+        - $ref: "#/components/parameters/DeletionsPurpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
+      responses:
+        "200":
+          description: Deletions with a higher number; an empty list when there are none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletions, watermark]
+                properties:
+                  deletions:
+                    type: array
+                    items: { $ref: "k09-retrieval.schemas.yaml#/$defs/Deletion" }
+                  watermark: { type: integer, minimum: 0, description: Number of the last deletion }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/erasures:
     post:
-      tags: [Sources]
+      tags: [Deletions]
       operationId: erase
+      x-mycelvion-consumers: [k17]
       summary: Erase objects for K17 (purpose audit); propagates to all derivatives
-      description: "Erase objects for K17 (purpose audit); propagates to all derivatives."
+      description: >
+        Erase objects for K17 (purpose audit); propagates to all derivatives. K17 has decided about the
+        request; K09 carries it out for no other caller and names the person of the token in the
+        evidence. All objects are erased, or none: an object of another area than that of the token
+        refuses the whole request, because it is there and only not erased.
       parameters:
-        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/AuditPurpose"
         - $ref: "#/components/parameters/Run"
         - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -224,6 +373,7 @@ paths:
                 objects:
                   type: array
                   minItems: 1
+                  maxItems: 500
                   items: { $ref: "common.yaml#/$defs/Id" }
       responses:
         "202":
@@ -232,14 +382,25 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [erased, unknown]
                 properties:
-                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+                  erased:
+                    description: One deletion per object, also for one that was deleted before
+                    type: array
+                    items: { $ref: "k09-retrieval.schemas.yaml#/$defs/Deletion" }
+                  unknown:
+                    description: Objects that K09 does not hold and never deleted
+                    type: array
+                    items: { $ref: "common.yaml#/$defs/Id" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/contact-lookup:
     post:
-      tags: [Sources]
+      tags: [External requesters]
       operationId: lookupContact
+      x-mycelvion-consumers: [k01-front]
       summary: Delivery handle for the contact on file of a customer reference (ADR-0027, K09 LLD 3.6); K01 only
       description: >
         Reads the CRM or ERP source of the "public front" area live, only while
@@ -272,12 +433,19 @@ paths:
                   handle: { type: string, description: "Opaque, valid 10 minutes, usable once by K01" }
                   masked: { type: string, description: "e.g. j***@e***.com" }
                   contact_hash: { type: string, description: "Keyed hash of the contact on file; a change revokes platform credential bindings of the reference (ADR-0031, 4)" }
-        "404": { description: No contact on file; K01 answers the requester as if a code was sent }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: No contact on file; K01 answers the requester as if a code was sent
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/$defs/Problem" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/credential-lookup:
     post:
-      tags: [Sources]
+      tags: [External requesters]
       operationId: lookupCredentials
+      x-mycelvion-consumers: [k01-front]
       summary: Public credentials and domain kept in the CRM for a customer reference (ADR-0031, CRM store); k01-front only
       description: >
         Reads the CRM or ERP source of the "public front" area live, only while
@@ -316,21 +484,15 @@ paths:
                   domain: { type: string, description: "Customer domain for domain-bound agent keys, if kept" }
                   credentials:
                     type: array
-                    items:
-                      type: object
-                      required: [id, type, expires]
-                      properties:
-                        id: { type: string }
-                        type: { type: string, enum: [passkey, agent-key] }
-                        jwk: { type: object, description: "agent-key" }
-                        credential_id: { type: string, description: "passkey, base64url" }
-                        cose_key: { type: string, description: "passkey public key, base64url COSE" }
-                        expires: { type: string, format: date-time }
+                    items: { $ref: "k09-retrieval.schemas.yaml#/$defs/Credential" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/contact-lookup/redeem:
     post:
-      tags: [Sources]
+      tags: [External requesters]
       operationId: redeemContact
+      x-mycelvion-consumers: [k01-front]
       summary: Address behind a contact handle, once, for sending one one-time code (ADR-0030); k01-front only
       description: >
         Accepted only from the k01-front K22 certificate, only while front.contact-verification or
@@ -361,8 +523,14 @@ paths:
                 properties:
                   channel: { type: string, enum: [email, sms] }
                   address: { type: string, description: "E-mail address or E.164 number" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "410": { description: "Handle unknown, expired or already redeemed" }
+        "404":
+          description: Handle unknown, expired or already redeemed
+          content:
+            application/problem+json:
+              schema: { $ref: "common.yaml#/$defs/Problem" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/health:
     get:
       tags: [Operations]
@@ -379,7 +547,7 @@ paths:
                 required: [retrieval, index_generation]
                 properties:
                   retrieval: { type: string, enum: [ready, halted, degraded] }
-                  index_generation: { type: integer }
+                  index_generation: { type: integer, description: Highest generation of the indexes in use in any area }
                   deletion_watermark: { type: integer }
 components:
   securitySchemes:
@@ -397,6 +565,16 @@ components:
       in: header
       required: true
       schema: { type: string }
+    DeletionsPurpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { const: system.deletions }
+    AuditPurpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { const: audit }
     Run:
       name: Mycelvion-Run
       in: header
@@ -409,7 +587,12 @@ components:
       schema: { type: string, maxLength: 128 }
   responses:
     Invalid:
-      description: Invalid or not found (also for objects the caller may not see)
+      description: The request does not match the contract, or its content contradicts itself
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: Not found, or nothing the caller may see; both look the same
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
@@ -419,199 +602,12 @@ components:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
-      description: Reviewer is the author, or the statement changed
+      description: Reviewer is the author, the state does not allow it, or the key was used for something else
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: K03, K13 or K14 unavailable or halted; nothing released
+      description: K03, K13 or K14 unavailable or halted, or deletions still to be replayed; nothing released
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
-  schemas:
-    StatementStatus:
-      type: string
-      enum: [proposal, proven, reviewed, authoritative, invalid, rejected]
-    RetrievalRequest:
-      type: object
-      required: [query]
-      properties:
-        query: { type: string, minLength: 1, maxLength: 4000 }
-        top_k: { type: integer, minimum: 1, maximum: 50, default: 10 }
-        mode:
-          type: string
-          enum: [auto, index, live]
-          default: auto
-        spaces:
-          description: Restrict to knowledge spaces (must be within the token's scope)
-          type: array
-          items: { type: string }
-        statements_only:
-          type: boolean
-          default: false
-        min_status: { $ref: "#/components/schemas/StatementStatus" }
-        languages:
-          type: array
-          items: { type: string, pattern: "^[a-z]{2}$" }
-        deadline_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
-    RetrievalResult:
-      type: object
-      required: [snapshot, completeness, evidence]
-      properties:
-        snapshot:
-          type: object
-          required: [index_generation, deletion_watermark, policy_version]
-          properties:
-            index_generation: { type: integer }
-            deletion_watermark: { type: integer }
-            policy_version: { type: string }
-        completeness:
-          type: string
-          enum: [complete, partial, unavailable]
-        missing_source_types:
-          description: Only with partial; source standards that did not answer, without counts
-          type: array
-          items: { type: string }
-        mode:
-          type: string
-          enum: [hybrid, fulltext]
-        evidence:
-          type: array
-          items: { $ref: "#/components/schemas/Evidence" }
-    Anchor:
-      type: object
-      required: [object, revision]
-      properties:
-        object: { $ref: "common.yaml#/$defs/Id" }
-        revision: { type: integer }
-        start: { type: integer, description: Character offset in the extracted text }
-        end: { type: integer }
-        page: { type: integer }
-        path: { type: string, description: "Element path (e.g. sheet, slide, heading), if any" }
-    Evidence:
-      type: object
-      required: [passage, text, anchor, source, route, data_class, evidence]
-      properties:
-        passage: { $ref: "common.yaml#/$defs/Id" }
-        text: { type: string }
-        anchor: { $ref: "#/components/schemas/Anchor" }
-        title: { type: string }
-        source:
-          type: object
-          required: [standard]
-          properties:
-            standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
-            link: { type: string, format: uri, description: "Link to the item in the source, if it has one" }
-            trust:
-              type: string
-              enum: [internal, external]
-              description: "External when the source's trust is external or the item has an external author (ADR-0037); external content counts as untrusted input in agent sessions (K06, I-07)"
-        route: { type: string, enum: [index, live] }
-        data_class: { type: string }
-        rights_version: { type: integer }
-        rights_check:
-          type: string
-          enum: [index, live_check, live_search]
-          description: "How the person's right to read was established: indexed rights within the data class's maximum age, a live check in the person's context, or a live search (ADR-0035)"
-        statement:
-          type: object
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            status: { $ref: "#/components/schemas/StatementStatus" }
-        score: { type: number }
-        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    StatementNew:
-      type: object
-      required: [text, sources]
-      properties:
-        text: { type: string, maxLength: 4000 }
-        language: { type: string, pattern: "^[a-z]{2}$" }
-        sources:
-          description: Supporting passages (mandatory)
-          type: array
-          minItems: 1
-          items: { $ref: "common.yaml#/$defs/Id" }
-        owners:
-          type: array
-          items: { type: string }
-        valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
-        valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
-        relations:
-          type: array
-          items:
-            type: object
-            required: [kind, statement]
-            properties:
-              kind: { type: string, enum: [supports, contradicts, replaces, related] }
-              statement: { $ref: "common.yaml#/$defs/Id" }
-        scope:
-          type: array
-          items: { type: string }
-    Statement:
-      allOf:
-        - $ref: "#/components/schemas/StatementNew"
-        - type: object
-          required: [id, area, status, origin, created]
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            area: { $ref: "common.yaml#/$defs/Area" }
-            status: { $ref: "#/components/schemas/StatementStatus" }
-            origin: { type: string, enum: [generated, human] }
-            second_review:
-              type: object
-              properties:
-                by: { type: string }
-                at: { $ref: "common.yaml#/$defs/Timestamp" }
-            created: { $ref: "common.yaml#/$defs/Timestamp" }
-            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    SourceNew:
-      type: object
-      required: [name, standard, rights_mode, area]
-      properties:
-        name: { type: string, maxLength: 64 }
-        standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
-        area: { $ref: "common.yaml#/$defs/Area" }
-        rights_mode: { type: string, enum: [taken_over, mapped, live_only, row_owner] }
-        row_owner:
-          description: For rights_mode row_owner (ADR-0023); the record field and the IdP attribute it matches
-          type: object
-          required: [field, idp_attribute]
-          properties:
-            field: { type: string }
-            idp_attribute: { type: string }
-            special_fields:
-              description: Fields with data class personal-special, never indexed
-              type: array
-              items: { type: string }
-        live: { type: boolean, default: true }
-        mapping:
-          description: For rights_mode mapped; container (site, bucket, prefix, repository, entity set) to group ids
-          type: object
-          additionalProperties:
-            type: array
-            items: { type: string }
-        data_class_default: { type: string }
-        writers:
-          type: string
-          enum: [curated, organisation, external]
-          default: external
-          description: "Who can write into the source: a named group of editors (curated), any account of the organisation (organisation), or also people outside it, such as mail, ticket portals, guest or anonymous sharing (external). Mailboxes and containers with guest or anonymous sharing are always external (ADR-0037)"
-        trust:
-          type: string
-          enum: [internal, external]
-          default: external
-          description: "Derived from writers for the rule of two in K06 (I-07): internal only when writers is curated or organisation. A configuration asking for internal with writers external is refused with 400 (ADR-0037)"
-        max_rights_age: { type: string, format: duration, description: "May only be shorter than the data class limit in k03.catalogues.v1 (ADR-0035)" }
-        config_ref:
-          description: Reference to the connector configuration in GitOps; secrets in K18
-          type: string
-    Source:
-      allOf:
-        - $ref: "#/components/schemas/SourceNew"
-        - type: object
-          required: [id, state]
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            state: { type: string, enum: [configured, syncing, ready, degraded, stopped] }
-            last_sync: { $ref: "common.yaml#/$defs/Timestamp" }
-            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

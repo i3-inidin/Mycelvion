@@ -1,0 +1,2 @@
+contracts/k18-installation.schema.yaml -> src/config/generated/k18.installation.v1.json
+contracts/k18-readiness.schema.yaml -> src/api/generated/k18.readiness.v1.json

@@ -1,0 +1,36 @@
+{
+ "contract": "k09.test.v1",
+ "version": "0.1.0",
+ "consumers": ["k05"],
+ "operations": [
+  {"id": "readOpen", "method": "GET", "path": "/v1/open", "security": [], "parameters": [], "request": null,
+   "responses": {"200": {"application/json": "note"}}},
+  {"id": "writeNote", "method": "POST", "path": "/v1/notes", "security": [["mtls"]],
+   "parameters": [{"name": "Idempotency-Key", "in": "header", "required": false, "schema": "text"}],
+   "request": {"required": true, "content": {"application/json": "note"}},
+   "responses": {"201": {"application/json": "note"}, "400": {"application/json": "note"}}},
+  {"id": "readNote", "method": "GET", "path": "/v1/notes/{note}", "security": [["mtls"], ["accessToken", "mtls"]],
+   "parameters": [{"name": "note", "in": "path", "required": true, "schema": "text"}], "request": null,
+   "responses": {"200": {"application/json": "note"}}},
+  {"id": "deleteNote", "method": "DELETE", "path": "/v1/notes/{note}", "security": [["accessToken", "mtls"]],
+   "parameters": [{"name": "note", "in": "path", "required": true, "schema": "text"}], "request": null,
+   "responses": {"204": {}}},
+  {"id": "watchNotes", "method": "GET", "path": "/v1/changes", "security": [["mtls"]], "parameters": [], "request": null,
+   "responses": {"200": {"text/event-stream": "text"}}, "events": {"note": "note"}},
+  {"id": "readSlowly", "method": "GET", "path": "/v1/slow", "security": [["mtls"]], "parameters": [], "request": null,
+   "responses": {"200": {"text/event-stream": "text"}}, "events": {"note": "note", "error": "problem"}},
+  {"id": "countChanges", "method": "GET", "path": "/v1/changes/count", "security": [["mtls"]], "consumers": ["k07"],
+   "parameters": [], "request": null, "responses": {"200": {"application/json": "note"}}},
+  {"id": "laterNotes", "method": "GET", "path": "/v1/later", "security": [["mtls"]], "parameters": [], "request": null,
+   "responses": {"200": {"application/json": "note"}}}
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "text": {"type": "string", "maxLength": 20},
+   "note": {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"}},
+    "additionalProperties": false},
+   "problem": {"type": "object", "required": ["code"]}
+  }
+ }
+}

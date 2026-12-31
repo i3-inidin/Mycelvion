@@ -1,0 +1,17 @@
+{
+  "unit": "k15-dashboards",
+  "workload": "k15-dashboards",
+  "provides": [],
+  "calls": [],
+  "programs": ["k15-logs", "k15-metrics", "k15-traces"],
+  "program": {
+    "image": "grafana/grafana:13.4.1-distroless@sha256:f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c",
+    "user": "472:472",
+    "port": 3000,
+    "health": "/api/health",
+    "temporary": ["/tmp", "/var/lib/grafana"],
+    "consumers": ["k01"],
+    "files": "/etc/grafana",
+    "memory": 512
+  }
+}

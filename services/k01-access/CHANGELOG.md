@@ -1,0 +1,22 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- The unit with its two doors: one for components of the platform, one for people and their programs.
+- The way of browsers and of the customer's IDM through the outer door to K02.
+- Answers for callers from outside that name neither a reason nor another component.
+- The begin of a sign-in over K02, and pages for people when it cannot begin.
+- The end of a sign-in: a session with an entry in the evidence chain, and its cookie in the browser.
+- Requests over a session: who somebody is, in which area they work, for what purpose, and whether the request comes from the web application itself.
+- What the application may know about its session (`getSession`), and going on in another area (`chooseArea`).
+- Limits for the calls and questions of a person in a minute.
+- Conversations with the assistant, questions with their answers in one piece or as a stream, feedback on answers, search and passages.
+- The way of the customer's IDM to K02: what it pushes over SCIM 2.0 goes through the outer door.
+- What belongs to a person: their memory (K12), their budgets (K16), and requests about their own data with what each component has and with the proof (K17).
+- What a person answers for: referrals and unresolved actions (K11), incidents and obligations (K21). Everybody can report what an agent or a tool has done, and look for agents that take requests (K04).
+- What K01 has about a person when K17 asks: their sessions, which go to K17 with `exportRecords` for a request for access and end with a request for erasure.
+- The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

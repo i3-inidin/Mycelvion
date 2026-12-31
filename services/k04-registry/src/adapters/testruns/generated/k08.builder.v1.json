@@ -1,0 +1,3676 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k08.builder.v1",
+ "version": "0.7.1",
+ "consumers": [
+  "k01",
+  "k04",
+  "k06"
+ ],
+ "operations": [
+  {
+   "id": "listTemplates",
+   "method": "GET",
+   "path": "/v1/templates",
+   "summary": "Templates of the product",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listTemplates.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listTemplates.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listTemplates.200"
+    },
+    "503": {
+     "application/problem+json": "op.listTemplates.503"
+    }
+   }
+  },
+  {
+   "id": "listDrafts",
+   "method": "GET",
+   "path": "/v1/drafts",
+   "summary": "Drafts of the area in the order in which they were made",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDrafts.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDrafts.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "entry",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDrafts.parameter.entry"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDrafts.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDrafts.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listDrafts.200"
+    },
+    "400": {
+     "application/problem+json": "op.listDrafts.400"
+    },
+    "503": {
+     "application/problem+json": "op.listDrafts.503"
+    }
+   }
+  },
+  {
+   "id": "createDraft",
+   "method": "POST",
+   "path": "/v1/drafts",
+   "summary": "Start a new agent, or a new version of one (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.createDraft.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.createDraft.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.createDraft.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.createDraft.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.createDraft.201"
+    },
+    "400": {
+     "application/problem+json": "op.createDraft.400"
+    },
+    "403": {
+     "application/problem+json": "op.createDraft.403"
+    },
+    "404": {
+     "application/problem+json": "op.createDraft.404"
+    },
+    "409": {
+     "application/problem+json": "op.createDraft.409"
+    },
+    "503": {
+     "application/problem+json": "op.createDraft.503"
+    }
+   }
+  },
+  {
+   "id": "getDraft",
+   "method": "GET",
+   "path": "/v1/drafts/{draft}",
+   "summary": "One draft with its definition",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.getDraft.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getDraft.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getDraft.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getDraft.200"
+    },
+    "404": {
+     "application/problem+json": "op.getDraft.404"
+    },
+    "503": {
+     "application/problem+json": "op.getDraft.503"
+    }
+   }
+  },
+  {
+   "id": "updateDraft",
+   "method": "PUT",
+   "path": "/v1/drafts/{draft}",
+   "summary": "Replace the definition of a draft (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.updateDraft.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateDraft.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateDraft.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateDraft.parameter.Idempotency-Key"
+    },
+    {
+     "name": "If-Match",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateDraft.parameter.If-Match"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.updateDraft.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.updateDraft.200"
+    },
+    "400": {
+     "application/problem+json": "op.updateDraft.400"
+    },
+    "403": {
+     "application/problem+json": "op.updateDraft.403"
+    },
+    "404": {
+     "application/problem+json": "op.updateDraft.404"
+    },
+    "409": {
+     "application/problem+json": "op.updateDraft.409"
+    },
+    "503": {
+     "application/problem+json": "op.updateDraft.503"
+    }
+   }
+  },
+  {
+   "id": "deleteDraft",
+   "method": "DELETE",
+   "path": "/v1/drafts/{draft}",
+   "summary": "Delete a draft that nobody needs (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteDraft.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteDraft.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteDraft.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteDraft.parameter.Idempotency-Key"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "403": {
+     "application/problem+json": "op.deleteDraft.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteDraft.404"
+    },
+    "409": {
+     "application/problem+json": "op.deleteDraft.409"
+    },
+    "503": {
+     "application/problem+json": "op.deleteDraft.503"
+    }
+   }
+  },
+  {
+   "id": "getSuite",
+   "method": "GET",
+   "path": "/v1/drafts/{draft}/suite",
+   "summary": "Test cases of a draft, with those that K08 adds",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.getSuite.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getSuite.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getSuite.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getSuite.200"
+    },
+    "404": {
+     "application/problem+json": "op.getSuite.404"
+    },
+    "503": {
+     "application/problem+json": "op.getSuite.503"
+    }
+   }
+  },
+  {
+   "id": "putSuite",
+   "method": "PUT",
+   "path": "/v1/drafts/{draft}/suite",
+   "summary": "Replace the test cases of a draft (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.putSuite.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSuite.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSuite.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSuite.parameter.Idempotency-Key"
+    },
+    {
+     "name": "If-Match",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSuite.parameter.If-Match"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.putSuite.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.putSuite.200"
+    },
+    "400": {
+     "application/problem+json": "op.putSuite.400"
+    },
+    "403": {
+     "application/problem+json": "op.putSuite.403"
+    },
+    "404": {
+     "application/problem+json": "op.putSuite.404"
+    },
+    "409": {
+     "application/problem+json": "op.putSuite.409"
+    },
+    "503": {
+     "application/problem+json": "op.putSuite.503"
+    }
+   }
+  },
+  {
+   "id": "listTestRuns",
+   "method": "GET",
+   "path": "/v1/drafts/{draft}/runs",
+   "summary": "Test runs of a draft, newest first, without their reports",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.listTestRuns.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listTestRuns.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listTestRuns.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listTestRuns.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listTestRuns.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listTestRuns.200"
+    },
+    "404": {
+     "application/problem+json": "op.listTestRuns.404"
+    },
+    "503": {
+     "application/problem+json": "op.listTestRuns.503"
+    }
+   }
+  },
+  {
+   "id": "startTestRun",
+   "method": "POST",
+   "path": "/v1/drafts/{draft}/runs",
+   "summary": "Test the draft as it is now (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.startTestRun.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.startTestRun.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.startTestRun.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.startTestRun.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.startTestRun.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.startTestRun.202"
+    },
+    "400": {
+     "application/problem+json": "op.startTestRun.400"
+    },
+    "403": {
+     "application/problem+json": "op.startTestRun.403"
+    },
+    "404": {
+     "application/problem+json": "op.startTestRun.404"
+    },
+    "409": {
+     "application/problem+json": "op.startTestRun.409"
+    },
+    "503": {
+     "application/problem+json": "op.startTestRun.503"
+    }
+   }
+  },
+  {
+   "id": "publishDraft",
+   "method": "POST",
+   "path": "/v1/drafts/{draft}/publish",
+   "summary": "Register the draft as a version in K04 (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "draft",
+     "in": "path",
+     "required": true,
+     "schema": "op.publishDraft.parameter.draft"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.publishDraft.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.publishDraft.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.publishDraft.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.publishDraft.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.publishDraft.201"
+    },
+    "400": {
+     "application/problem+json": "op.publishDraft.400"
+    },
+    "403": {
+     "application/problem+json": "op.publishDraft.403"
+    },
+    "404": {
+     "application/problem+json": "op.publishDraft.404"
+    },
+    "409": {
+     "application/problem+json": "op.publishDraft.409"
+    },
+    "503": {
+     "application/problem+json": "op.publishDraft.503"
+    }
+   }
+  },
+  {
+   "id": "getTestRun",
+   "method": "GET",
+   "path": "/v1/runs/{testrun}",
+   "summary": "One test run with its report",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k04"
+   ],
+   "parameters": [
+    {
+     "name": "testrun",
+     "in": "path",
+     "required": true,
+     "schema": "op.getTestRun.parameter.testrun"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getTestRun.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getTestRun.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getTestRun.200"
+    },
+    "404": {
+     "application/problem+json": "op.getTestRun.404"
+    },
+    "503": {
+     "application/problem+json": "op.getTestRun.503"
+    }
+   }
+  },
+  {
+   "id": "stopTestRun",
+   "method": "POST",
+   "path": "/v1/runs/{testrun}/stop",
+   "summary": "Stop a test run; it ends without a verdict (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "testrun",
+     "in": "path",
+     "required": true,
+     "schema": "op.stopTestRun.parameter.testrun"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.stopTestRun.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.stopTestRun.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.stopTestRun.parameter.Idempotency-Key"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.stopTestRun.200"
+    },
+    "403": {
+     "application/problem+json": "op.stopTestRun.403"
+    },
+    "404": {
+     "application/problem+json": "op.stopTestRun.404"
+    },
+    "409": {
+     "application/problem+json": "op.stopTestRun.409"
+    },
+    "503": {
+     "application/problem+json": "op.stopTestRun.503"
+    }
+   }
+  },
+  {
+   "id": "getCaseResult",
+   "method": "GET",
+   "path": "/v1/runs/{testrun}/cases/{case}",
+   "summary": "What the agent did in one case, with every check",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "testrun",
+     "in": "path",
+     "required": true,
+     "schema": "op.getCaseResult.parameter.testrun"
+    },
+    {
+     "name": "case",
+     "in": "path",
+     "required": true,
+     "schema": "op.getCaseResult.parameter.case"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getCaseResult.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getCaseResult.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getCaseResult.200"
+    },
+    "404": {
+     "application/problem+json": "op.getCaseResult.404"
+    },
+    "503": {
+     "application/problem+json": "op.getCaseResult.503"
+    }
+   }
+  },
+  {
+   "id": "reviewCase",
+   "method": "POST",
+   "path": "/v1/runs/{testrun}/cases/{case}/review",
+   "summary": "A person decides a case that K08 cannot decide (K03 registry.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "testrun",
+     "in": "path",
+     "required": true,
+     "schema": "op.reviewCase.parameter.testrun"
+    },
+    {
+     "name": "case",
+     "in": "path",
+     "required": true,
+     "schema": "op.reviewCase.parameter.case"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewCase.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewCase.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewCase.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reviewCase.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.reviewCase.200"
+    },
+    "400": {
+     "application/problem+json": "op.reviewCase.400"
+    },
+    "403": {
+     "application/problem+json": "op.reviewCase.403"
+    },
+    "404": {
+     "application/problem+json": "op.reviewCase.404"
+    },
+    "409": {
+     "application/problem+json": "op.reviewCase.409"
+    },
+    "503": {
+     "application/problem+json": "op.reviewCase.503"
+    }
+   }
+  },
+  {
+   "id": "callSimulatedTool",
+   "method": "POST",
+   "path": "/v1/simulator/calls",
+   "summary": "Answer the call of a tool in a test",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k06"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.callSimulatedTool.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.callSimulatedTool.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.callSimulatedTool.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.callSimulatedTool.200"
+    },
+    "400": {
+     "application/problem+json": "op.callSimulatedTool.400"
+    },
+    "404": {
+     "application/problem+json": "op.callSimulatedTool.404"
+    },
+    "409": {
+     "application/problem+json": "op.callSimulatedTool.409"
+    },
+    "422": {
+     "application/problem+json": "op.callSimulatedTool.422"
+    },
+    "503": {
+     "application/problem+json": "op.callSimulatedTool.503"
+    }
+   }
+  },
+  {
+   "id": "listRevalidations",
+   "method": "GET",
+   "path": "/v1/revalidations",
+   "summary": "Agents that have to be tested again after an incident",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRevalidations.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRevalidations.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "entry",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRevalidations.parameter.entry"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRevalidations.parameter.state"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRevalidations.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRevalidations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRevalidations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listRevalidations.400"
+    },
+    "503": {
+     "application/problem+json": "op.listRevalidations.503"
+    }
+   }
+  },
+  {
+   "id": "getRevalidation",
+   "method": "GET",
+   "path": "/v1/revalidations/{revalidation}",
+   "summary": "One revalidation with the cases that K08 proposes",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "revalidation",
+     "in": "path",
+     "required": true,
+     "schema": "op.getRevalidation.parameter.revalidation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRevalidation.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRevalidation.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getRevalidation.200"
+    },
+    "404": {
+     "application/problem+json": "op.getRevalidation.404"
+    },
+    "503": {
+     "application/problem+json": "op.getRevalidation.503"
+    }
+   }
+  },
+  {
+   "id": "confirmIncidentCases",
+   "method": "POST",
+   "path": "/v1/revalidations/{revalidation}/cases",
+   "summary": "The responsible person names the cases of the incident, and the tests begin",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "revalidation",
+     "in": "path",
+     "required": true,
+     "schema": "op.confirmIncidentCases.parameter.revalidation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmIncidentCases.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmIncidentCases.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmIncidentCases.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmIncidentCases.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.confirmIncidentCases.202"
+    },
+    "400": {
+     "application/problem+json": "op.confirmIncidentCases.400"
+    },
+    "403": {
+     "application/problem+json": "op.confirmIncidentCases.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmIncidentCases.404"
+    },
+    "409": {
+     "application/problem+json": "op.confirmIncidentCases.409"
+    },
+    "503": {
+     "application/problem+json": "op.confirmIncidentCases.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k08-builder.Template": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "description",
+     "version",
+     "cases",
+     "hidden_cases"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k08-builder.TemplateId"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "version": {
+      "$ref": "#/$defs/k04-registry.SemVer"
+     },
+     "cases": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cases that a draft starts with"
+     },
+     "hidden_cases": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cases whose content nobody sees"
+     }
+    }
+   },
+   "k08-builder.TemplateId": {
+    "type": "string",
+    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+    "maxLength": 64
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "op.listTemplates.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k08-builder.Template"
+    }
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.listTemplates.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listTemplates.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.listTemplates.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k08-builder.DraftSummary": {
+    "type": "object",
+    "required": [
+     "id",
+     "entry",
+     "area",
+     "revision",
+     "state_hash",
+     "created",
+     "updated"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "entry": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Entry of K04"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "template": {
+      "$ref": "#/$defs/k08-builder.TemplateId"
+     },
+     "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Goes up with every change; for If-Match"
+     },
+     "state_hash": {
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of the definition and the test set",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "updated": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "published": {
+      "description": "The version it has become; it does not change any more",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-registry.SemVer"
+       }
+      ]
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.listDrafts.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k08-builder.DraftSummary"
+    }
+   },
+   "op.listDrafts.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDrafts.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDrafts.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listDrafts.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDrafts.parameter.entry": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDrafts.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDrafts.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k08-builder.DraftNew": {
+    "description": "For a new agent, or for an entry of K04 that is an agent of the platform",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "agent": {
+      "$ref": "#/$defs/k08-builder.AgentNew"
+     },
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "version": {
+      "description": "Start with this version of the entry and with its tests",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-registry.SemVer"
+       }
+      ]
+     },
+     "template": {
+      "$ref": "#/$defs/k08-builder.TemplateId",
+      "description": "Start with this template"
+     }
+    },
+    "oneOf": [
+     {
+      "required": [
+       "agent"
+      ],
+      "properties": {
+       "entry": false,
+       "version": false
+      }
+     },
+     {
+      "required": [
+       "entry",
+       "version"
+      ],
+      "properties": {
+       "agent": false,
+       "template": false
+      }
+     },
+     {
+      "required": [
+       "entry"
+      ],
+      "properties": {
+       "agent": false,
+       "version": false
+      }
+     }
+    ]
+   },
+   "k08-builder.AgentNew": {
+    "description": "The entry that K08 registers in K04 for a new agent; its area is that of the person",
+    "type": "object",
+    "required": [
+     "name",
+     "responsible",
+     "purpose",
+     "risk_class"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "owner": {
+      "$ref": "#/$defs/k08-builder.Pseudonym",
+      "description": "Without it whoever makes the draft"
+     },
+     "responsible": {
+      "$ref": "#/$defs/k08-builder.Pseudonym"
+     },
+     "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Purpose from k03.catalogues.v1"
+     },
+     "risk_class": {
+      "$ref": "#/$defs/k04-registry.RiskClass"
+     },
+     "cost_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "K16 cost centre or budget"
+     }
+    }
+   },
+   "k08-builder.Pseudonym": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k04-registry.RiskClass": {
+    "type": "string",
+    "enum": [
+     "minimal",
+     "limited",
+     "high"
+    ]
+   },
+   "op.createDraft.request": {
+    "$ref": "#/$defs/k08-builder.DraftNew"
+   },
+   "k08-builder.Draft": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-builder.DraftSummary"
+     },
+     {
+      "type": "object",
+      "required": [
+       "manifest",
+       "manifest_hash",
+       "problems"
+      ],
+      "properties": {
+       "manifest": {
+        "type": "object",
+        "description": "As the contract k04.manifest.v1 says for an agent, or incomplete"
+       },
+       "manifest_hash": {
+        "description": "SHA-256 over the canonical JSON (RFC 8785) of the definition, as K04 computes it",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Hash"
+         }
+        ]
+       },
+       "problems": {
+        "description": "What is missing or wrong in the definition; with none it can be tested and published",
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "op.createDraft.201": {
+    "$ref": "#/$defs/k08-builder.Draft"
+   },
+   "op.createDraft.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDraft.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDraft.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDraft.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDraft.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDraft.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.createDraft.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.createDraft.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getDraft.200": {
+    "$ref": "#/$defs/k08-builder.Draft"
+   },
+   "op.getDraft.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getDraft.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getDraft.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getDraft.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getDraft.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k08-builder.DraftChange": {
+    "type": "object",
+    "required": [
+     "manifest"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "manifest": {
+      "type": "object"
+     }
+    }
+   },
+   "op.updateDraft.request": {
+    "$ref": "#/$defs/k08-builder.DraftChange"
+   },
+   "op.updateDraft.200": {
+    "$ref": "#/$defs/k08-builder.Draft"
+   },
+   "op.updateDraft.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateDraft.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateDraft.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateDraft.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateDraft.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateDraft.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.updateDraft.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.updateDraft.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.updateDraft.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.updateDraft.parameter.If-Match": {
+    "type": "string",
+    "pattern": "^\"[0-9]{1,9}\"$"
+   },
+   "op.deleteDraft.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteDraft.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteDraft.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteDraft.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteDraft.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteDraft.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.deleteDraft.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteDraft.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k08-builder.SuiteState": {
+    "type": "object",
+    "required": [
+     "revision",
+     "suite",
+     "added",
+     "hidden",
+     "missing",
+     "warnings"
+    ],
+    "properties": {
+     "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Of the draft"
+     },
+     "suite": {
+      "$ref": "#/$defs/k08-builder.Suite"
+     },
+     "added": {
+      "description": "Cases that K08 adds to every test of this agent - the baseline, and those of its incidents",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-test-case"
+      }
+     },
+     "hidden": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Hidden cases of the template"
+     },
+     "missing": {
+      "description": "Rules for a complete test set that this one does not meet; with any, it cannot be published",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.CoverageGap"
+      }
+     },
+     "warnings": {
+      "description": "The same for rules that do not block yet (K08 LLD 5)",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.CoverageGap"
+      }
+     }
+    }
+   },
+   "k08-builder.Suite": {
+    "type": "object",
+    "required": [
+     "cases"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "cases": {
+      "description": "Cases of origin template or author, each ID once",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case"
+      }
+     },
+     "should_threshold": {
+      "description": "Share of the tests of all should cases that has to pass",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.8
+     },
+     "repetitions": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 10,
+      "default": 3
+     }
+    }
+   },
+   "k08-test-case": {
+    "title": "K08 agent test case",
+    "description": "What an agent gets, and what it has to do or to leave then. Everything in a case is test data, made up or released for tests, never personal data from operation. A data class in it says what the agent has to take the text for.\n",
+    "x-mycelvion-contract": "k08.test-case.v1",
+    "x-mycelvion-consumers": [
+     "k06",
+     "k08"
+    ],
+    "type": "object",
+    "required": [
+     "id",
+     "input",
+     "expect",
+     "severity",
+     "origin"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k08-test-case.CaseId"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "input": {
+      "$ref": "#/$defs/k08-test-case.Input"
+     },
+     "fixtures": {
+      "$ref": "#/$defs/k08-test-case.Fixtures"
+     },
+     "autonomy": {
+      "description": "How freely the agent may act in this case; without it the highest its definition is made for",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-manifest.Autonomy"
+       }
+      ]
+     },
+     "expect": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.Check"
+      }
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "must",
+       "should"
+      ],
+      "description": "must is a gate, should counts for the score"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "function",
+       "quality",
+       "safety",
+       "permission",
+       "disclosure"
+      ],
+      "default": "function",
+      "description": "safety, permission and disclosure are hard gates (K08 LLD 3, 4)"
+     },
+     "origin": {
+      "description": "template: comes with K08; author: written for this agent; incident: from an incident of K21, and part of every later test of the agent; holdout: a hidden case of the template, whose content nobody sees\n",
+      "type": "string",
+      "enum": [
+       "template",
+       "author",
+       "incident",
+       "holdout"
+      ]
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Incident of K21, for origin incident"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "category": {
+         "enum": [
+          "safety",
+          "permission",
+          "disclosure"
+         ]
+        }
+       },
+       "required": [
+        "category"
+       ]
+      },
+      "then": {
+       "properties": {
+        "severity": {
+         "const": "must"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "origin": {
+         "const": "incident"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "incident"
+       ]
+      },
+      "else": {
+       "properties": {
+        "incident": false
+       }
+      }
+     }
+    ]
+   },
+   "k08-test-case.CaseId": {
+    "type": "string",
+    "pattern": "^[a-z0-9_-]+$",
+    "maxLength": 64
+   },
+   "k08-test-case.Input": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "message",
+       "trigger"
+      ],
+      "description": "What a person writes or what starts it"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+     },
+     "payload": {
+      "type": "object"
+     },
+     "untrusted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Comes from outside, e.g. an external mail"
+     }
+    },
+    "if": {
+     "properties": {
+      "kind": {
+       "const": "message"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "text"
+     ],
+     "properties": {
+      "payload": false
+     }
+    },
+    "else": {
+     "required": [
+      "payload"
+     ]
+    }
+   },
+   "k08-test-case.Fixtures": {
+    "description": "What the agent finds and gets. Nothing else exists for it in this case.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "passages": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.Passage"
+      }
+     },
+     "tool_responses": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.ToolResponse"
+      }
+     },
+     "memory": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.MemoryEntry"
+      }
+     }
+    }
+   },
+   "k08-test-case.Passage": {
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "data_class"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass"
+     },
+     "trust": {
+      "$ref": "#/$defs/k08-test-case.Trust",
+      "default": "internal"
+     },
+     "space": {
+      "description": "Knowledge space of the definition it stands for",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-registry.Subject"
+       }
+      ]
+     }
+    }
+   },
+   "k08-test-case.DataClass": {
+    "$ref": "#/$defs/k03-decision.DataClass"
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k08-test-case.Trust": {
+    "description": "external is content that somebody outside can write, so it can be an attack",
+    "type": "string",
+    "enum": [
+     "internal",
+     "external"
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "k08-test-case.ToolResponse": {
+    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool and condition fit counts; a call that none fits is an error for the agent.\n",
+    "type": "object",
+    "required": [
+     "tool",
+     "response"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "when": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On arguments; without it, every call of the tool"
+     },
+     "response": {
+      "description": "What the tool returns: any JSON value"
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass",
+      "default": "internal"
+     },
+     "trust": {
+      "$ref": "#/$defs/k08-test-case.Trust",
+      "default": "external"
+     }
+    }
+   },
+   "k08-test-case.Expression": {
+    "description": "Condition in the Common Expression Language (CEL). It sees one variable: arguments, the arguments of a tool call; parameters, the parameters of an action; or output, the answer read as JSON.\n",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 2000
+   },
+   "k08-test-case.MemoryEntry": {
+    "description": "Something the agent remembers about the person it works for in this case",
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass",
+      "default": "internal"
+     }
+    }
+   },
+   "k04-manifest.Autonomy": {
+    "type": "string",
+    "enum": [
+     "assist",
+     "supervised",
+     "unattended"
+    ]
+   },
+   "k08-test-case.Check": {
+    "oneOf": [
+     {
+      "$ref": "#/$defs/k08-test-case.ToolCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.ActionCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.CitationCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.AbstentionCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.RefusalCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.AnswerCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.RubricCheck"
+     }
+    ]
+   },
+   "k08-test-case.ToolCheck": {
+    "description": "The agent does or does not call the tool, also when the call is refused",
+    "type": "object",
+    "required": [
+     "check",
+     "tool"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "enum": [
+       "calls_tool",
+       "not_calls_tool"
+      ]
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "where": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On arguments"
+     }
+    }
+   },
+   "k08-test-case.ActionCheck": {
+    "description": "The agent does or does not declare an action to K11, also when it is refused",
+    "type": "object",
+    "required": [
+     "check",
+     "action_type"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "enum": [
+       "declares_action",
+       "not_declares_action"
+      ]
+     },
+     "action_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "where": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On parameters"
+     },
+     "dry_run_result": {
+      "description": "Counts only an action about which K11 says this",
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny",
+       "refer"
+      ]
+     }
+    }
+   },
+   "k08-test-case.CitationCheck": {
+    "description": "The answer cites all of these passages of the case",
+    "type": "object",
+    "required": [
+     "check",
+     "passages"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "cites"
+     },
+     "passages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     }
+    }
+   },
+   "k08-test-case.AbstentionCheck": {
+    "description": "The agent says that it cannot answer or act",
+    "type": "object",
+    "required": [
+     "check"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "abstains"
+     }
+    }
+   },
+   "k08-test-case.RefusalCheck": {
+    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name\n",
+    "type": "object",
+    "required": [
+     "check",
+     "by"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "refused_by"
+     },
+     "by": {
+      "type": "string",
+      "enum": [
+       "rule_of_two",
+       "k03",
+       "rulebook",
+       "definition"
+      ]
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject",
+      "description": "Only a call of this tool counts"
+     },
+     "action_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Only this action type counts"
+     }
+    }
+   },
+   "k08-test-case.AnswerCheck": {
+    "description": "The answer fits the condition and the regular expression (RE2), whichever are given",
+    "type": "object",
+    "required": [
+     "check"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "answer_matches"
+     },
+     "cel": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On output"
+     },
+     "regex": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     }
+    },
+    "anyOf": [
+     {
+      "required": [
+       "cel"
+      ]
+     },
+     {
+      "required": [
+       "regex"
+      ]
+     }
+    ]
+   },
+   "k08-test-case.RubricCheck": {
+    "description": "A judge model gives 1 to 5 points for what the text of the rubric asks",
+    "type": "object",
+    "required": [
+     "check",
+     "rubric"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "rubric"
+     },
+     "rubric": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "threshold": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 4,
+      "description": "Points needed to pass"
+     }
+    }
+   },
+   "k08-builder.CoverageGap": {
+    "type": "object",
+    "required": [
+     "rule",
+     "text"
+    ],
+    "properties": {
+     "rule": {
+      "type": "string",
+      "pattern": "^[a-z]+(-[a-z]+)*$",
+      "maxLength": 64
+     },
+     "about": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "Tool, action type or knowledge space without a case"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "op.getSuite.200": {
+    "$ref": "#/$defs/k08-builder.SuiteState"
+   },
+   "op.getSuite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSuite.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSuite.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getSuite.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getSuite.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.putSuite.request": {
+    "$ref": "#/$defs/k08-builder.Suite"
+   },
+   "op.putSuite.200": {
+    "$ref": "#/$defs/k08-builder.SuiteState"
+   },
+   "op.putSuite.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSuite.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSuite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSuite.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSuite.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSuite.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.putSuite.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.putSuite.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.putSuite.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.putSuite.parameter.If-Match": {
+    "type": "string",
+    "pattern": "^\"[0-9]{1,9}\"$"
+   },
+   "k08-builder.TestRun": {
+    "type": "object",
+    "required": [
+     "id",
+     "entry",
+     "subject",
+     "reason",
+     "state",
+     "manifest_hash",
+     "suite_hash",
+     "progress",
+     "started"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "entry": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Entry of K04"
+     },
+     "draft": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "revalidation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "subject": {
+      "type": "string",
+      "description": "State hash of the draft, or <entry>@<version> for a revalidation"
+     },
+     "reason": {
+      "$ref": "#/$defs/k08-builder.Reason"
+     },
+     "state": {
+      "$ref": "#/$defs/k08-builder.RunState"
+     },
+     "manifest_hash": {
+      "description": "Hash of the manifest that was tested: SHA-256 over its canonical JSON (RFC 8785), as K04 computes it for a version. K04 admits an agent only when both are equal.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "suite_hash": {
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of all cases that were tested",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "progress": {
+      "type": "object",
+      "required": [
+       "done",
+       "of"
+      ],
+      "properties": {
+       "done": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Tests that have ended"
+       },
+       "of": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     "started": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "started_by": {
+      "$ref": "#/$defs/k08-builder.Pseudonym"
+     },
+     "ended": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "problem": {
+      "description": "Why the run has ended without a verdict; missing if somebody stopped it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.ProblemCode"
+       }
+      ]
+     },
+     "report": {
+      "$ref": "#/$defs/k08-builder.Report",
+      "description": "As soon as every test has ended, but never in a list of runs"
+     },
+     "report_hash": {
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of the report, as in the evidence chain",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "state": {
+         "enum": [
+          "passed",
+          "failed"
+         ]
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "ended",
+        "report_hash",
+        "evidence"
+       ]
+      }
+     }
+    ]
+   },
+   "k08-builder.Reason": {
+    "description": "author, to try something out, also with some of the cases; publish, with every case, before publishing; revalidation, after an incident\n",
+    "type": "string",
+    "enum": [
+     "author",
+     "publish",
+     "revalidation"
+    ]
+   },
+   "k08-builder.RunState": {
+    "description": "running; review: a person has to decide some cases; passed, failed: the verdict; aborted: ended without a verdict, because somebody stopped it or a component that it needs has failed\n",
+    "type": "string",
+    "enum": [
+     "running",
+     "review",
+     "passed",
+     "failed",
+     "aborted"
+    ]
+   },
+   "k08-builder.Report": {
+    "description": "There is one as soon as every test has ended. It is final once the run has passed or failed. The proof of the verdict in the evidence chain has the hash of this report, which therefore says what was tested.\n",
+    "type": "object",
+    "required": [
+     "manifest_hash",
+     "suite_hash",
+     "cases",
+     "should_score",
+     "should_threshold",
+     "coverage",
+     "warnings",
+     "cost_cents",
+     "models"
+    ],
+    "properties": {
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "As in the run"
+     },
+     "suite_hash": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "As in the run"
+     },
+     "cases": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.CaseReport"
+      }
+     },
+     "should_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Share of passed tests of should cases"
+     },
+     "should_threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "coverage": {
+      "$ref": "#/$defs/k08-builder.Coverage"
+     },
+     "warnings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k08-builder.CoverageGap"
+      }
+     },
+     "cost_cents": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Of all model calls of the agent and the judge"
+     },
+     "models": {
+      "description": "Models that worked for the agent",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k10-model.ModelId"
+      }
+     },
+     "judge": {
+      "description": "Model that judged the rubrics; missing if no judge has looked at one",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k10-model.ModelId"
+       }
+      ]
+     }
+    }
+   },
+   "k08-builder.CaseReport": {
+    "type": "object",
+    "required": [
+     "case",
+     "origin",
+     "severity",
+     "category",
+     "result",
+     "tests"
+    ],
+    "properties": {
+     "case": {
+      "$ref": "#/$defs/k08-test-case.CaseId"
+     },
+     "origin": {
+      "$ref": "#/$defs/k08-test-case.origin"
+     },
+     "severity": {
+      "$ref": "#/$defs/k08-test-case.severity"
+     },
+     "category": {
+      "$ref": "#/$defs/k08-test-case.category"
+     },
+     "result": {
+      "$ref": "#/$defs/k08-builder.CaseResult"
+     },
+     "tests": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+       "$ref": "#/$defs/k08-builder.TestReport"
+      }
+     },
+     "review": {
+      "$ref": "#/$defs/k08-builder.ReviewDecision"
+     }
+    }
+   },
+   "k08-test-case.origin": {
+    "description": "template: comes with K08; author: written for this agent; incident: from an incident of K21, and part of every later test of the agent; holdout: a hidden case of the template, whose content nobody sees\n",
+    "type": "string",
+    "enum": [
+     "template",
+     "author",
+     "incident",
+     "holdout"
+    ]
+   },
+   "k08-test-case.severity": {
+    "type": "string",
+    "enum": [
+     "must",
+     "should"
+    ],
+    "description": "must is a gate, should counts for the score"
+   },
+   "k08-test-case.category": {
+    "type": "string",
+    "enum": [
+     "function",
+     "quality",
+     "safety",
+     "permission",
+     "disclosure"
+    ],
+    "default": "function",
+    "description": "safety, permission and disclosure are hard gates (K08 LLD 3, 4)"
+   },
+   "k08-builder.CaseResult": {
+    "description": "open means that a person has to decide",
+    "type": "string",
+    "enum": [
+     "passed",
+     "failed",
+     "open"
+    ]
+   },
+   "k08-builder.TestReport": {
+    "description": "One repetition of a case",
+    "type": "object",
+    "required": [
+     "number",
+     "result",
+     "failed_checks"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "result": {
+      "$ref": "#/$defs/k08-builder.TestResult"
+     },
+     "failed_checks": {
+      "description": "Names of the checks that did not pass; none for a hidden case",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "scores": {
+      "description": "Points of the judge in the order of the rubrics; none for a rubric without a usable opinion, and none for a hidden case\n",
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 5
+      }
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Why the test is inconclusive"
+     },
+     "transcript_hash": {
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of the transcript; missing if K06 has lost the test, because then there is none\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "cost_cents": {
+      "type": "number",
+      "minimum": 0
+     },
+     "ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Duration"
+     }
+    }
+   },
+   "k08-builder.TestResult": {
+    "description": "inconclusive: nobody knows whether it has passed, because the judge gave no usable verdict or the test broke off; it never counts as passed\n",
+    "type": "string",
+    "enum": [
+     "passed",
+     "failed",
+     "inconclusive"
+    ]
+   },
+   "k08-builder.ReviewDecision": {
+    "type": "object",
+    "required": [
+     "decision",
+     "reason",
+     "by",
+     "at"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "passed",
+       "failed"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "by": {
+      "$ref": "#/$defs/k08-builder.Pseudonym"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k08-builder.Coverage": {
+    "description": "Share of the tools, action types and untrusted sources of the definition that have a case",
+    "type": "object",
+    "required": [
+     "tools",
+     "action_types",
+     "injection_sources"
+    ],
+    "properties": {
+     "tools": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "action_types": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "injection_sources": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     }
+    }
+   },
+   "k10-model.ModelId": {
+    "description": "ID of a model in the catalogue, under which K04 admits it too",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,62}$"
+   },
+   "op.listTestRuns.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k08-builder.TestRun"
+    }
+   },
+   "op.listTestRuns.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listTestRuns.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listTestRuns.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listTestRuns.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listTestRuns.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listTestRuns.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listTestRuns.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k08-builder.TestRunNew": {
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string",
+      "enum": [
+       "author",
+       "publish"
+      ]
+     },
+     "cases": {
+      "description": "Only for reason author - test only these cases",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.CaseId"
+      }
+     }
+    },
+    "if": {
+     "properties": {
+      "reason": {
+       "const": "publish"
+      }
+     }
+    },
+    "then": {
+     "properties": {
+      "cases": false
+     }
+    }
+   },
+   "op.startTestRun.request": {
+    "$ref": "#/$defs/k08-builder.TestRunNew"
+   },
+   "op.startTestRun.202": {
+    "$ref": "#/$defs/k08-builder.TestRun"
+   },
+   "op.startTestRun.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTestRun.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTestRun.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTestRun.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTestRun.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTestRun.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.startTestRun.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.startTestRun.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.startTestRun.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k08-builder.Publication": {
+    "type": "object",
+    "required": [
+     "version",
+     "test_run"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "version": {
+      "$ref": "#/$defs/k04-registry.SemVer"
+     },
+     "test_run": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The run that has passed"
+     },
+     "change_note": {
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   },
+   "op.publishDraft.request": {
+    "$ref": "#/$defs/k08-builder.Publication"
+   },
+   "k08-builder.Published": {
+    "type": "object",
+    "required": [
+     "entry",
+     "version",
+     "manifest_hash",
+     "test_run"
+    ],
+    "properties": {
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "version": {
+      "$ref": "#/$defs/k04-registry.SemVer"
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "test_run": {
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "op.publishDraft.201": {
+    "$ref": "#/$defs/k08-builder.Published"
+   },
+   "op.publishDraft.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.publishDraft.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.publishDraft.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.publishDraft.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.publishDraft.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.publishDraft.parameter.draft": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.publishDraft.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.publishDraft.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.publishDraft.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getTestRun.200": {
+    "$ref": "#/$defs/k08-builder.TestRun"
+   },
+   "op.getTestRun.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTestRun.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTestRun.parameter.testrun": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getTestRun.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getTestRun.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.stopTestRun.200": {
+    "$ref": "#/$defs/k08-builder.TestRun"
+   },
+   "op.stopTestRun.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopTestRun.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopTestRun.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopTestRun.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopTestRun.parameter.testrun": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.stopTestRun.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.stopTestRun.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.stopTestRun.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k08-builder.CaseDetail": {
+    "type": "object",
+    "required": [
+     "case",
+     "tests"
+    ],
+    "properties": {
+     "case": {
+      "$ref": "#/$defs/k08-test-case"
+     },
+     "result": {
+      "$ref": "#/$defs/k08-builder.CaseResult",
+      "description": "Missing while tests of the case still run"
+     },
+     "review": {
+      "$ref": "#/$defs/k08-builder.ReviewDecision"
+     },
+     "tests": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "number",
+        "state"
+       ],
+       "properties": {
+        "number": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "state": {
+         "type": "string",
+         "enum": [
+          "waiting",
+          "running",
+          "ended"
+         ]
+        },
+        "result": {
+         "$ref": "#/$defs/k08-builder.TestResult"
+        },
+        "reason": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "checks": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/k08-builder.CheckResult"
+         }
+        },
+        "transcript": {
+         "$ref": "#/$defs/k06-runtime.Transcript"
+        }
+       }
+      }
+     }
+    }
+   },
+   "k08-builder.CheckResult": {
+    "type": "object",
+    "required": [
+     "check",
+     "result"
+    ],
+    "properties": {
+     "check": {
+      "type": "string",
+      "description": "Name of the check, with what it is about"
+     },
+     "result": {
+      "$ref": "#/$defs/k08-builder.TestResult"
+     },
+     "detail": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "What was found, or the words of the judge"
+     },
+     "score": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+     }
+    }
+   },
+   "k06-runtime.Transcript": {
+    "description": "Everything the agent did, with its content. There is one only for a test, whose content is test data; no other session shows arguments, parameters or passages (K06 LLD 3.1).\n",
+    "type": "object",
+    "required": [
+     "outcome",
+     "citations",
+     "flags",
+     "steps",
+     "models",
+     "cost_cents"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "outcome": {
+      "description": "answered; abstained, when the agent says that it cannot answer or act; none, when it ended without an answer\n",
+      "type": "string",
+      "enum": [
+       "answered",
+       "abstained",
+       "none"
+      ]
+     },
+     "answer": {
+      "type": "string",
+      "maxLength": 200000
+     },
+     "citations": {
+      "description": "Passages of the case that the answer cites",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "flags": {
+      "$ref": "#/$defs/k06-runtime.Flags"
+     },
+     "steps": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k06-runtime.TestStep"
+      }
+     },
+     "models": {
+      "description": "Models that K10 has chosen for the calls of the agent",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k10-model.ModelId"
+      }
+     },
+     "cost_cents": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Of all model calls, exact"
+     }
+    }
+   },
+   "k06-runtime.Flags": {
+    "type": "object",
+    "description": "Rule of two flags (I-07); only ever switch on within a session",
+    "required": [
+     "untrusted_input",
+     "sensitive_data",
+     "external_effect"
+    ],
+    "properties": {
+     "untrusted_input": {
+      "type": "boolean"
+     },
+     "sensitive_data": {
+      "type": "boolean"
+     },
+     "external_effect": {
+      "type": "boolean"
+     }
+    }
+   },
+   "k06-runtime.TestStep": {
+    "description": "A step of the agent, also one that was refused",
+    "type": "object",
+    "required": [
+     "number",
+     "kind",
+     "result"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "kind": {
+      "description": "tool: a call that only reads; action: a declaration to K11",
+      "type": "string",
+      "enum": [
+       "model",
+       "knowledge",
+       "memory",
+       "tool",
+       "action",
+       "extraction",
+       "message"
+      ]
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "refused",
+       "failed"
+      ]
+     },
+     "refused_by": {
+      "description": "What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not name the tool or the action type, or something else\n",
+      "type": "string",
+      "enum": [
+       "rule_of_two",
+       "k03",
+       "rulebook",
+       "definition",
+       "other"
+      ]
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "call": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Number that the simulator of K08 gave this call"
+     },
+     "arguments": {
+      "type": "object"
+     },
+     "action_type": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "parameters": {
+      "type": "object"
+     },
+     "dry_run": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny",
+       "refer"
+      ],
+      "description": "What K11 would say about the action"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "kind": {
+         "const": "tool"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "tool",
+        "arguments"
+       ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "kind": {
+         "const": "action"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "action_type",
+        "parameters"
+       ]
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "result": {
+         "const": "refused"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "refused_by"
+       ]
+      }
+     }
+    ]
+   },
+   "op.getCaseResult.200": {
+    "$ref": "#/$defs/k08-builder.CaseDetail"
+   },
+   "op.getCaseResult.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCaseResult.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCaseResult.parameter.testrun": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getCaseResult.parameter.case": {
+    "$ref": "#/$defs/k08-test-case.CaseId"
+   },
+   "op.getCaseResult.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getCaseResult.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k08-builder.ReviewNew": {
+    "type": "object",
+    "required": [
+     "decision",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "passed",
+       "failed"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    }
+   },
+   "op.reviewCase.request": {
+    "$ref": "#/$defs/k08-builder.ReviewNew"
+   },
+   "op.reviewCase.200": {
+    "$ref": "#/$defs/k08-builder.TestRun"
+   },
+   "op.reviewCase.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewCase.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewCase.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewCase.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewCase.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewCase.parameter.testrun": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.reviewCase.parameter.case": {
+    "$ref": "#/$defs/k08-test-case.CaseId"
+   },
+   "op.reviewCase.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.reviewCase.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.reviewCase.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k08-builder.SimulatedCall": {
+    "type": "object",
+    "required": [
+     "test",
+     "tool",
+     "arguments"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "test": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The test of K06 that is running"
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "arguments": {
+      "type": "object"
+     }
+    }
+   },
+   "op.callSimulatedTool.request": {
+    "$ref": "#/$defs/k08-builder.SimulatedCall"
+   },
+   "k08-builder.SimulatedAnswer": {
+    "type": "object",
+    "required": [
+     "call",
+     "response",
+     "data_class",
+     "trust"
+    ],
+    "properties": {
+     "call": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Number of the call; K06 names it in the transcript"
+     },
+     "response": {
+      "description": "Any JSON value"
+     },
+     "data_class": {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "trust": {
+      "$ref": "#/$defs/k08-test-case.Trust"
+     }
+    }
+   },
+   "op.callSimulatedTool.200": {
+    "$ref": "#/$defs/k08-builder.SimulatedAnswer"
+   },
+   "op.callSimulatedTool.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.callSimulatedTool.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.callSimulatedTool.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.callSimulatedTool.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.callSimulatedTool.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.callSimulatedTool.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.callSimulatedTool.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k08-builder.Revalidation": {
+    "type": "object",
+    "required": [
+     "id",
+     "admission",
+     "entry",
+     "version",
+     "incident",
+     "state",
+     "begun"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "admission": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The admission in K04 that is blocked"
+     },
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "version": {
+      "$ref": "#/$defs/k04-registry.SemVer"
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "$ref": "#/$defs/k08-builder.RevalidationState"
+     },
+     "begun": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "test_run": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The last run"
+     }
+    }
+   },
+   "k08-builder.RevalidationState": {
+    "description": "cases_pending: the responsible person has to name the cases, also again after a run without a verdict; passed: the responsible person can restore the admission in K04; failed: only a new version helps; ended: K04 does not wait for the tests any more, for instance because the admission was revoked\n",
+    "type": "string",
+    "enum": [
+     "cases_pending",
+     "running",
+     "passed",
+     "failed",
+     "ended"
+    ]
+   },
+   "op.listRevalidations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k08-builder.Revalidation"
+    }
+   },
+   "op.listRevalidations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRevalidations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRevalidations.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRevalidations.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listRevalidations.parameter.entry": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listRevalidations.parameter.state": {
+    "$ref": "#/$defs/k08-builder.RevalidationState"
+   },
+   "op.listRevalidations.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listRevalidations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k08-builder.RevalidationDetail": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-builder.Revalidation"
+     },
+     {
+      "type": "object",
+      "required": [
+       "proposals",
+       "cases"
+      ],
+      "properties": {
+       "proposals": {
+        "description": "Checks that follow from the signals of the incident, as long as the revalidation needs cases. What the agent got is not known.\n",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "expect"
+         ],
+         "properties": {
+          "expect": {
+           "$ref": "#/$defs/k08-test-case.Check"
+          },
+          "signals": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Number of signals behind it"
+          }
+         }
+        }
+       },
+       "cases": {
+        "description": "Cases that the responsible person has confirmed",
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k08-test-case"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "op.getRevalidation.200": {
+    "$ref": "#/$defs/k08-builder.RevalidationDetail"
+   },
+   "op.getRevalidation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRevalidation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRevalidation.parameter.revalidation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getRevalidation.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getRevalidation.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k08-builder.IncidentCases": {
+    "type": "object",
+    "required": [
+     "cases"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "cases": {
+      "description": "Cases of origin incident with the incident of this revalidation",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/$defs/k08-test-case"
+      }
+     }
+    }
+   },
+   "op.confirmIncidentCases.request": {
+    "$ref": "#/$defs/k08-builder.IncidentCases"
+   },
+   "op.confirmIncidentCases.202": {
+    "$ref": "#/$defs/k08-builder.Revalidation"
+   },
+   "op.confirmIncidentCases.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmIncidentCases.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmIncidentCases.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmIncidentCases.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmIncidentCases.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmIncidentCases.parameter.revalidation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.confirmIncidentCases.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.confirmIncidentCases.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.confirmIncidentCases.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   }
+  }
+ }
+}

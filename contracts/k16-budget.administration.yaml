@@ -1,0 +1,255 @@
+# Path items /v1/budgets*, /v1/limits* (except the check) and /v1/reports/usage of
+# k16-budget.openapi.yaml (k16.budget.v1), kept here because of the size target (guideline 2.2).
+# Versioned with k16-budget.openapi.yaml. K03 decides cost.read and cost.manage on the CostScope of
+# the area (K16 LLD 4). Licence: AGPL-3.0-only
+budgets:
+  get:
+    tags: [Administration]
+    operationId: listBudgets
+    x-mycelvion-consumers: [k01]
+    summary: Budgets of the area with their state, or those that apply to the caller
+    description: >
+      With mine, the budgets that apply to the person behind the call, each with that person's own
+      usage in the running period; everybody may ask that. Otherwise all budgets of the area, for
+      those who may read its costs (cost.read). Used and reserved amounts are missing where they would
+      show the usage of single people: always for budgets of people, and for groups and agents with
+      fewer than five people behind the amount (K16 LLD 4).
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - name: mine
+        in: query
+        required: false
+        schema: { type: boolean }
+        description: "Only budgets that apply to the caller, with own usage"
+    responses:
+      "200":
+        description: Budgets
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Administration]
+    operationId: createBudget
+    x-mycelvion-consumers: [k01]
+    summary: Set a budget in an area (cost.manage)
+    description: >
+      Set a budget; it applies from the next reservation on. What was used before does not count in
+      it. A second budget with the same area, scope, subject, period and kind is k16.conflict.exists.
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k16-budget.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+budgets-budget:
+  parameters:
+    - { name: budget, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  patch:
+    tags: [Administration]
+    operationId: changeBudget
+    x-mycelvion-consumers: [k01]
+    summary: Change amount, kind or thresholds of a budget (cost.manage)
+    description: >
+      Change a budget; what is used and reserved in the running period stays. Another subject or period
+      is another budget.
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k16-budget.schemas.yaml#/$defs/BudgetChange" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k16-budget.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+  delete:
+    tags: [Administration]
+    operationId: deleteBudget
+    x-mycelvion-consumers: [k01]
+    summary: Delete a budget; it no longer restricts anything (cost.manage)
+    description: "Delete a budget with its counters. Usage already recorded stays."
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Deleted }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+limits:
+  get:
+    tags: [Administration]
+    operationId: listLimits
+    x-mycelvion-consumers: [k01]
+    summary: Limits of the area (cost.read)
+    description: "List limits. Returns: limits of the area of the caller's token."
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Limits
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k16-budget.schemas.yaml#/$defs/Limit" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Administration]
+    operationId: createLimit
+    x-mycelvion-consumers: [k01]
+    summary: Define a limit of an area (cost.manage)
+    description: >
+      Define a limit that K11 refers to by name. A second limit with the same name in the area is
+      k16.conflict.exists.
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k16-budget.schemas.yaml#/$defs/Limit" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k16-budget.schemas.yaml#/$defs/Limit" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k16-budget.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+limits-limit:
+  parameters:
+    - { name: limit, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  patch:
+    tags: [Administration]
+    operationId: changeLimit
+    x-mycelvion-consumers: [k01]
+    summary: Change the maximum of a limit (cost.manage)
+    description: >
+      Change the maximum; what is used and reserved in the running period stays. Another period, unit
+      or key would count something else, so it needs another limit.
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [maximum]
+            additionalProperties: false
+            properties:
+              maximum: { $ref: "k16-budget.schemas.yaml#/$defs/Quantity" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k16-budget.schemas.yaml#/$defs/Limit" }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k16-budget.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+  delete:
+    tags: [Administration]
+    operationId: deleteLimit
+    x-mycelvion-consumers: [k01]
+    summary: Delete a limit; actions that need it are denied from then on (cost.manage)
+    description: >
+      Delete a limit with its counters. A check that names it is denied, because a limit that nobody
+      has defined allows nothing (K16 LLD 3.2).
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Deleted }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }
+reports-usage:
+  get:
+    tags: [Reports]
+    operationId: usageReport
+    x-mycelvion-consumers: [k01, k15]
+    summary: Aggregated usage; groups below the minimum size are merged into other
+    description: >
+      Costs of the area of the caller's token in a time range (cost.read). The range counts in whole
+      days of the installation's time zone, from the day of from up to the last day that begins before
+      to. Usage is kept for 13 months, so a range that begins earlier is k16.invalid.request, as is one
+      that lies in the future. What had no usage has no row. No row stands for fewer than five people:
+      smaller ones are merged into the row other, which holds the rest, so that the rows of area, task,
+      model, agent and day add up to the costs of the area. Costs without an agent or a model are in
+      other too. By group, a cost counts in every group of its person that has a budget in the area, so
+      rows can add up to more; what belongs to no such group is in other. A report does not show that a
+      person used something, whoever asks.
+    parameters:
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
+      - { name: from, in: query, required: true, schema: { $ref: "common.yaml#/$defs/Timestamp" } }
+      - { name: to, in: query, required: true, schema: { $ref: "common.yaml#/$defs/Timestamp" } }
+      - name: by
+        in: query
+        required: false
+        schema: { type: string, enum: [area, group, task, model, agent, day] }
+        description: "One row per value; needed with json. The FOCUS export has its own rows and takes none."
+      - name: format
+        in: query
+        required: false
+        schema: { type: string, enum: [json, focus-csv], default: json }
+        description: >
+          focus-csv has the columns of the FinOps FOCUS 1.5 dataset Cost and Usage that K16 can fill,
+          one row per calendar month, group and task type (K16 LLD 4.2)
+    responses:
+      "200":
+        description: Report
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k16-budget.schemas.yaml#/$defs/UsageRow" }
+          text/csv:
+            schema: { type: string }
+      "400": { $ref: "k16-budget.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k16-budget.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k16-budget.openapi.yaml#/components/responses/Halted" }

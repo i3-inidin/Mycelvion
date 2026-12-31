@@ -1,0 +1,152 @@
+# Errors of K11 besides the shared reasons (ADR-0042; K11 LLD 6.1). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k11.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.3.0
+description: >
+  Errors of the action gateway. A denied declaration is not an error but the result deny, and an
+  execution that failed, was blocked or is unresolved has a state (K11 LLD 3.1 and 4). Codes that
+  every component has are in error-reasons.yaml.
+errors:
+  - code: invalid.parameters
+    status: 422
+    title: The parameters do not fit the action
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The declared parameters do not match the schema of the action type (k11-action-types.yaml); the
+      detail names the member, never its value. Nothing was decided and the step is still open. A
+      repeated case points to an agent that uses the tool wrongly.
+    alert: none
+  - code: invalid.rule_document
+    status: 422
+    title: The rule document does not pass its checks
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The module does not compile, defines more than its type allows, uses a built-in function that is
+      not allowed, or a test did not give the expected result. The detail names the place. Nothing was
+      stored.
+    alert: none
+  - code: forbidden.step
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The declaration or execution does not match the step of the task plan its token was issued for.
+      A repeated case points to an agent that was led astray.
+    alert: warning
+  - code: forbidden.action_token
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The action token is not valid for this call: signature, time, epoch, agent, runtime key, step or
+      parameters differ. The token was not consumed. The log names the check that failed.
+    alert: warning
+  - code: forbidden.tool_host
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The endpoint of the tool is on a host that the operator has not allowed for the adapter. Nothing
+      was sent. Add the host to its setting and to the network's list, or correct the manifest in K04.
+    alert: page
+  - code: conflict.step_used
+    status: 409
+    title: This step has ended already
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      This attempt of the plan step has been executed or refused; a step token works once. The entry
+      t.step says how it ended. A second attempt needs a new token from K02 (K02 LLD part 2, 5).
+    alert: none
+  - code: conflict.declaration_state
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The state of the declaration does not allow this: it was denied, withdrawn, executed or has
+      expired. Read the declaration and declare again if the action is still needed.
+    alert: none
+  - code: conflict.referral_state
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Somebody else has decided the referral, its time ran out, or the declaration was withdrawn.
+      Nothing was changed now.
+    alert: none
+  - code: conflict.execution_state
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      A person resolves only executions that are unresolved and whose tool proves nothing
+      (guarantee unverifiable). The others are resolved by the target or the observer (K11 LLD 2.4).
+    alert: none
+  - code: conflict.rule_version
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The version is not based on the active version of the rule document. Look at the active one and
+      propose the change again on top of it.
+    alert: none
+  - code: conflict.rule_state
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The state of the version does not allow this step, e.g. activating one that nobody has approved.
+    alert: none
+  - code: conflict.second_person
+    status: 409
+    title: A second person has to do this
+    reaction: person
+    person_message: not_allowed
+    admin_message: >
+      Whoever proposed a version of a rule document cannot approve it. Another person with the right
+      rule.approve has to do it.
+    alert: none
+  - code: halted.rulebook
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      An active rule document cannot be loaded or its signatures are not valid, so K11 decides nothing
+      in the areas it applies to. The log names the document. Roll back to a version that is intact, or
+      restore the store; K11 does not go back to other rules by itself.
+    alert: page
+  - code: unavailable.target
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The adapter of the tool or its target does not answer, so K11 has sent nothing and consumed no
+      token. Check the unit k11-adapter-<protocol> and the way from there to the target or its guardian.
+    alert: warning
+  - code: unavailable.credential
+    status: 503
+    title: Not available at the moment
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The target does not take the credential of the adapter, or K18 has none under the name of the
+      tool (secret/k11-adapter-<protocol>/<tool>). Nothing was sent. Store the right one in K18.
+    alert: page

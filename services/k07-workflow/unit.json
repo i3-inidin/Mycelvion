@@ -1,0 +1,14 @@
+{
+  "unit": "k07-workflow",
+  "workload": "k07",
+  "provides": [
+    "k07.workflow.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1"
+  ],
+  "programs": ["k07-temporal"],
+  "publishes": "k07.events.v1"
+}

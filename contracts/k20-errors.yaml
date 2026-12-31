@@ -1,0 +1,140 @@
+# Errors of K20 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k20.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.1
+description: >
+  Errors of the guardians (K20 LLD 2.3 and 7). Every code of the class forbidden is a block: nothing
+  was forwarded, and the entry h.guardian names the exact check. A halt is no block. Codes that every
+  component has are in error-reasons.yaml.
+errors:
+  - code: forbidden.token_invalid
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The request has no valid action token: missing, forged, expired, revoked, of an earlier epoch,
+      not consumed at K19, or used here before. K11 checks and consumes a token before it sends, so
+      this points to a fault in K11, to a replay, or to somebody who goes around K11.
+    alert: page
+  - code: forbidden.token_mismatch
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The action token is valid, but for something else: action type, tool, target, plan step or area
+      differ from what the request does. Compare the declaration in K11 with the routes and targets in
+      the configuration of the guardian, first of all after a new version of the tool.
+    alert: page
+  - code: forbidden.receipt_invalid
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The execution receipt of K11 is missing, one of its two signatures is not valid, or it belongs to
+      another token, action or target. Check whether the sender really is K11.
+    alert: page
+  - code: forbidden.content_mismatch
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The content of the request is not the one that was decided: the hash the guardian computed from it
+      is not that of the action token or of the receipt. Either something changed it after the decision,
+      or adapter and guardian read a parameter differently (K20 LLD 2.1).
+    alert: page
+  - code: forbidden.prohibited_content
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The guardian's own detectors found something that a prohibition of the rulebook forbids; the entry
+      h.guardian names the rules. K11 has let it pass, so also check why its detectors did not find it.
+    alert: warning
+  - code: forbidden.limit
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The agent has sent as much to this recipient or domain in 24 hours as the guardian allows. If more
+      is intended, change the limits in the configuration of the guardian; many people at once are
+      reached with a campaign of K07 and not with single messages.
+    alert: warning
+  - code: forbidden.unsupported_request
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The guardian does not know this request, or it can be read in more than one way: route, query,
+      header, content type or body. The log names what it was. Compare the routes in the configuration of
+      the guardian with those of the adapter in K11.
+    alert: warning
+  - code: forbidden.template_mismatch
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      A message with a one-time code differs from its template, has more than one recipient or came too
+      often to one address (K20 LLD 2.2). Compare the template in the configuration of the guardian with
+      the version of k01-front.
+    alert: page
+  - code: halted.rules
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The guardian has no prohibitions it can rely on: K11 did not give its rule documents, a signature
+      of one is not valid, or one cannot be evaluated. It lets nothing pass without them. Check K11 and
+      the rule document that the log names.
+    alert: page
+  - code: halted.memory
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The guardian cannot tell whether a token was used before or a limit is reached: its database does
+      not answer, or it began only after the token was issued. Nothing passes until it can tell. Check
+      the database, then the way to it. With a new database, requests pass again after half a minute.
+    alert: page
+  - code: unavailable.target
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The target could not be reached, or it did not prove who it is with the trust anchor in the
+      configuration of the guardian. Nothing was forwarded. Check the target, its certificate and the
+      way from the guardian to it.
+    alert: warning
+  - code: unavailable.no_answer
+    status: 502
+    title: No answer
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The guardian has forwarded the request, but no complete answer of the target came back in time.
+      Nobody knows whether the target has acted. K11 keeps the execution as unresolved and finds out
+      (K11 LLD 2.4); do not send it again by hand.
+    alert: warning

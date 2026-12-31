@@ -1,0 +1,15 @@
+{
+  "unit": "k02-identity",
+  "workload": "k02",
+  "provides": [
+    "k02.identity.v1"
+  ],
+  "calls": [
+    "k13.evidence.v1",
+    "k18.key-service.v1"
+  ],
+  "publishes": "k02.events.v1",
+  "configuration": "k02.configuration.v1",
+  "database": true,
+  "outside": "The customer's identity provider: discovery, keys, sign-in"
+}

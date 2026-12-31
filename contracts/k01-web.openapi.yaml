@@ -1,0 +1,283 @@
+# K01 pages and sessions of the web application (contract k01.web.v1), K01 LLD part 4.
+openapi: "3.1.0"
+info:
+  title: K01 pages and sessions of the web application
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  version: "0.3.0"
+  description: >
+    The files of the web application, how somebody signs in to it and out again, and what it may know
+    about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
+    application without a session sees nothing but the way to sign in. The session is a random value in
+    a cookie that no script can read; the tokens stay with K01. The cookie opens k01.api.v1 as well. The
+    browser itself opens the application, its files and the two paths of the sign-in, so these answer
+    with pages, also when something fails; everything else answers with JSON. Every answer names its run
+    in the header Mycelvion-Run, which is the reference for support.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.web.v1
+  x-mycelvion-consumers: [web application]
+servers:
+  - url: "https://{host}"
+    description: Address of the outer edge of the installation
+    variables:
+      host: { default: mycelvion.example.org }
+security:
+  - session: []
+    csrf: []
+tags:
+  - name: Application
+  - name: Sign-in
+  - name: Session
+paths:
+  /:
+    get:
+      tags: [Application]
+      operationId: openApplication
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application
+      description: >
+        The page with which the application begins in the browser. It names the files of the application
+        and says nothing else. What the person sees afterwards comes from the other operations of this
+        contract and from k01.api.v1, over the session.
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /conversations/{conversation}:
+    get:
+      tags: [Application]
+      operationId: openConversation
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with a conversation
+      description: >
+        The same page as at /. Only the application asks for the conversation, so nobody learns from this
+        answer whether there is one.
+      parameters:
+        - { name: conversation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "400": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /assets/{file}:
+    get:
+      tags: [Application]
+      operationId: getAsset
+      security: []
+      x-mycelvion-public: true
+      summary: A file of the web application
+      description: >
+        A script, a style sheet, a picture, or the licences of what the application is made of. A file
+        with another content has another name, so a browser can keep every file for as long as it wants.
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+      responses:
+        "200":
+          description: The file
+          headers:
+            Cache-Control: { schema: { type: string } }
+          content:
+            text/javascript: { schema: { type: string } }
+            text/css: { schema: { type: string } }
+            image/svg+xml: { schema: { type: string } }
+            text/plain: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Page" }
+        "404": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /sign-in:
+    get:
+      tags: [Sign-in]
+      operationId: signIn
+      security: []
+      summary: Begin a sign-in; redirects the browser to the customer's IDM over K02
+      description: >
+        K01 keeps what belongs to this attempt for ten minutes and sets a cookie by which it recognises
+        the browser when it comes back. A session that the browser has already stays as it is until then.
+      parameters:
+        - name: return_to
+          in: query
+          description: Page of the application that opens after the sign-in; a path on this host
+          schema: { type: string, maxLength: 512, pattern: "^/([A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*/?)?$", default: / }
+        - name: fresh
+          in: query
+          description: The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3)
+          schema: { type: boolean, default: false }
+        - name: connection
+          in: query
+          description: Connection to the IDM, if there are several; without it, the first one
+          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,30}$" }
+      responses:
+        "303":
+          description: Redirect to K02
+          headers:
+            Location: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Page" }
+        "429": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "502": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /signed-in:
+    get:
+      tags: [Sign-in]
+      operationId: signedIn
+      security: []
+      summary: Return of the browser from K02; begins the session
+      description: >
+        The redirect address that K02's configuration names for K01. K02 sends code, state and iss
+        (RFC 9207), or error, state and iss. The state must belong to the attempt in the cookie of this
+        browser, and both are good once. After login_required K01 begins again with a fresh sign-in.
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string, maxLength: 512 } }
+        - { name: iss, in: query, required: true, schema: { type: string, maxLength: 512 } }
+        - { name: code, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: error, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        "303":
+          description: >
+            The session has begun and the browser goes to the page of the application, or it goes back to
+            K02 for a fresh sign-in
+          headers:
+            Location: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Page" }
+        "403": { $ref: "#/components/responses/Page" }
+        "429": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "502": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /web/v1/session:
+    get:
+      tags: [Session]
+      operationId: getSession
+      security:
+        - session: []
+      summary: What the application may know about the session
+      description: >
+        The first call of the application. Without a session it gets k01.forbidden.signed_out and shows
+        the way to /sign-in.
+      responses:
+        "200":
+          description: The session goes on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/SignedOut" }
+        "503": { $ref: "#/components/responses/Halted" }
+    delete:
+      tags: [Session]
+      operationId: signOut
+      summary: Sign out
+      description: >
+        The session has ended when the answer comes: K01 has forgotten its tokens, and the cookie opens
+        nothing any more. K01 tells K02 as soon as it can. The person stays signed in at the IDM.
+      responses:
+        "204":
+          description: Signed out
+        "401": { $ref: "#/components/responses/SignedOut" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /web/v1/session/area:
+    put:
+      tags: [Session]
+      operationId: chooseArea
+      summary: Go on in another area
+      description: >
+        Somebody with several areas works in one of them at a time (I-15). Everything the application
+        asks for from now on belongs to the chosen one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [area]
+              properties:
+                area: { $ref: "common.yaml#/$defs/Area" }
+      responses:
+        "200":
+          description: The session goes on in this area
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/SignedOut" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-k01-session
+      description: Random value of a session; only the hash of it is in K01's store
+    csrf:
+      type: apiKey
+      in: header
+      name: Mycelvion-CSRF
+      description: >
+        Proof that the web application itself sends a request that changes something: the value csrf of
+        the session, which no page of another origin can read.
+  responses:
+    Application:
+      description: The page of the application; a browser asks for it anew every time
+      headers:
+        Cache-Control: { schema: { type: string } }
+      content:
+        text/html:
+          schema: { type: string }
+    Page:
+      description: A page for the person with the reference for support, without the reason
+      content:
+        text/html:
+          schema: { type: string }
+    SignedOut:
+      description: There is no session, or it has ended (k01.forbidden.signed_out)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Not allowed; only the class, the reason is in the evidence chain
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: Halted, or a component this needs is not available
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    Session:
+      type: object
+      required: [person, area, areas, signed_in, unused_until, ends, csrf]
+      properties:
+        person:
+          description: Pseudonym of the person, so that the application can tell what is their own
+          type: string
+          pattern: "^p-[0-9a-z]{26}$"
+        area: { $ref: "common.yaml#/$defs/Area" }
+        areas:
+          description: All areas of the person, in alphabetical order
+          type: array
+          minItems: 1
+          items: { $ref: "common.yaml#/$defs/Area" }
+        signed_in:
+          description: When the person signed in at the IDM
+          $ref: "common.yaml#/$defs/Timestamp"
+        unused_until:
+          description: When the session ends if nobody uses it before
+          $ref: "common.yaml#/$defs/Timestamp"
+        ends:
+          description: When the session ends in any case
+          $ref: "common.yaml#/$defs/Timestamp"
+        csrf:
+          description: Value for the header Mycelvion-CSRF
+          type: string
+          pattern: "^[A-Za-z0-9_-]{43}$"

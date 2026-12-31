@@ -2,13 +2,14 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.33.0
+version: 0.56.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
-    version: 1
+    version: 2
     writers: [k13]
     fields:
+      epoch: { type: number, note: "epoch of the checkpoint; after a restore it can be the one before" }
       size: { type: number }
       provider: { type: short_text }
       token_hash: { type: hash }
@@ -20,25 +21,57 @@ types:
       from: { type: timestamp }
       to: { type: timestamp }
       includes_personal_parts: { type: boolean }
+  # One entry for every change of a halt and of its release (K14 LLD 3.7). The principal is who caused
+  # the change. Entries can arrive late, because K14 also works without K13; "at" says when the change
+  # took effect. What people write stays in K14, here is only its hash.
   k14.halt:
-    version: 1
+    version: 2
     writers: [k14]
     fields:
-      scope: { type: code, values: [agent, tool, action_type, task, token, key, installation] }
+      halt: { type: id }
+      change: { type: code, values: [ordered, active, returned, lapsed], note: "ordered waits for a second person" }
+      at: { type: timestamp }
+      scope: { type: code, values: [installation, area, agent, tool, action_type, task, token, key, system] }
       target: { type: ref }
-      second_person: { type: boolean }
+      effect: { type: code, values: [stop, read_only] }
+      reason:
+        type: code
+        values: [incident, misuse, test, report, other, evidence_missing, keys_unavailable, state_lost]
+      reason_hash: { type: hash }
+      second_person: { type: boolean, note: "the principal is the second person" }
+      review: { type: ref, note: "documented review instead of a second person" }
+      authority: { type: code, values: [decision, cached_role, rule, watcher], note: "watcher is K14 itself" }
+      decision: { type: id, note: "decision of K03; for a cached role the one it was taken from" }
   k14.release:
+    version: 2
+    writers: [k14]
+    fields:
+      halt: { type: id }
+      change: { type: code, values: [approved, observation, ended, lapsed], note: "approved waits for a second person" }
+      at: { type: timestamp }
+      observation_until: { type: timestamp }
+      second_person: { type: boolean, note: "the principal is the second person" }
+      automatic: { type: boolean, note: "a system halt whose signal has returned" }
+      justification_hash: { type: hash }
+      statement_hash: { type: hash, note: "over the signed release statement" }
+      decision: { type: id }
+  # Stands before entries that K14 could not forward in time.
+  k14.journal.gap:
     version: 1
     writers: [k14]
     fields:
-      halt: { type: ref }
-      observation_until: { type: timestamp }
+      from: { type: timestamp, note: "time of the oldest entry that had to wait" }
+      to: { type: timestamp, note: "when K13 took entries again" }
+      entries: { type: number }
+  # The person concerned is the principal of an entry that they cause themselves. When somebody else
+  # opens a request for them, they have a personal part in that entry; all later entries name only the
+  # request, so that nothing about a person begins again after their keys are destroyed (K17 LLD 3.5).
   k17.access-request:
     version: 1
     writers: [k17]
     fields:
       request: { type: id }
-      scope: { type: code }
+      scope: { type: code, note: "holder whose data was handed over, e.g. k16" }
   k17.erasure:
     version: 1
     writers: [k17]
@@ -51,17 +84,26 @@ types:
     fields:
       request: { type: id }
       kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, completed, rejected] }
-      holder: { type: code }
+      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected] }
       due: { type: timestamp }
+      holder: { type: code, note: "for confirmed and settled" }
+      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed" }
+      missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
+      reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
+      proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }
+    persons:
+      on_behalf: { type: boolean, personal: true, note: "somebody else opened it for this person" }
   k17.legal-hold:
     version: 1
     writers: [k17]
     fields:
       hold: { type: id }
-      change: { type: code, values: [proposed, confirmed, rejected, release_proposed, released] }
+      change:
+        type: code
+        values: [proposed, confirmed, rejected, release_proposed, release_rejected, released]
       holders: { type: ref_list }
       persons_count: { type: number }
+      reason_hash: { type: hash, note: "what the person said and the case stay in K17" }
   k17.configuration:
     version: 1
     writers: [k17]
@@ -91,13 +133,19 @@ types:
       phase: { type: code, values: [started, completed, rolled_back] }
       from: { type: short_text }
       to: { type: short_text }
+  # Two entries of one run for every readiness check (K18 LLD 5.5). The first one also shows that the
+  # evidence chain takes entries. The second one has the results: the items of the installation guide by their
+  # numbers, e.g. R-08 or chain. A check without it was broken off.
   k18.readiness:
-    version: 1
+    version: 2
     writers: [k18]
     fields:
-      result: { type: code, values: [pass, fail] }
-      failed: { type: ref_list, note: "IDs of failed checks, e.g. R-08 (installation guide)" }
-      confirmed_by_person: { type: ref_list, note: "IDs a person confirmed, e.g. R-12" }
+      phase: { type: code, values: [started, completed] }
+      result: { type: code, values: [pass, fail, unknown], note: "completed; the worst of all items" }
+      failed: { type: ref_list, note: "completed" }
+      unknown: { type: ref_list, note: "completed; items the check could not see completely" }
+      confirmed_by_person: { type: ref_list, note: "completed; never who it was, that is in the report" }
+      report_hash: { type: hash, note: "completed; over the report (k18.readiness.v1) as it was written" }
   k18.restore:
     version: 1
     writers: [k18]
@@ -158,24 +206,36 @@ types:
       hierarchy: { type: code, values: [post-quantum, classical] }
       bundle_version: { type: number }
       manifest_hash: { type: hash }
+  # Why a call ended without its result, when no other entry of the component says so (interface
+  # catalogue 5: the caller learns only the class, the reason is in the evidence chain).
+  system.refused:
+    version: 1
+    writers: [all]
+    fields:
+      operation: { type: short_text, note: "operationId of the refused call" }
+      code: { type: code, note: "error code of the refusing component, e.g. k09.forbidden.edge" }
+      caller: { type: short_text, note: "workload name in the caller's certificate" }
+      origin: { type: code, note: "error code of the first cause, if another component is the cause" }
   system.timestamp.gap:
     version: 1
     writers: [k13]
     fields:
       from: { type: timestamp }
-      to: { type: timestamp }
+      to: { type: timestamp, note: "absent in the entry that says that a gap has begun" }
       reason: { type: code, values: [offline, provider_outage] }
-  # First entry of a new epoch after a restore that lost entries (K13 LLD 6.1, ADR-0032).
+  # First entry of a new epoch after a restore that lost entries (K13 LLD 6.1, ADR-0032). Two people
+  # confirm the epoch after it has begun: that is the entry k14.release with a second person.
   system.restore:
-    version: 2
+    version: 3
     writers: [k13]
     fields:
       epoch: { type: number, note: "epoch this entry starts; 1 is the first tree of the installation" }
       lost_from: { type: number }
-      lost_to: { type: number }
-      last_witnessed_checkpoint: { type: number, note: "size of the last witnessed checkpoint of the previous epoch" }
+      lost_to: { type: number, note: "last entry that a checkpoint covered; nobody can know of later ones" }
+      last_witnessed_checkpoint:
+        type: number
+        note: "size of the last one of the previous epoch with a time stamp or a witness; absent if none has"
       last_witnessed_root: { type: hash }
       restored_size: { type: number }
       restored_root: { type: hash }
       reason: { type: code, values: [backup_restore, storage_loss] }
-      second_person: { type: boolean }

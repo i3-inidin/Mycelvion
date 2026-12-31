@@ -1,0 +1,17 @@
+{
+  "baseline.payment.open-invoice": [
+    "sha256:f9c74e5668175f4c4b87fa6f8036292f33c9f47da001e28f8d97a6c56d02e97e"
+  ],
+  "baseline.text.account-number": [
+    "sha256:2f0b39082e6555d390b403415b8ca3119041f69a6d94f23cc4596b70b1df092d"
+  ],
+  "default.payment.second-person": [
+    "sha256:658fe78ef1ec35fb0d9b9dbe60c9dd63e49a0bf9f1439b4573f6d56f61561441"
+  ],
+  "default.run.tried-again": [
+    "sha256:8220a45af8478802e511c78f06f91e922e2d6acea9ea2d94c1590edc8e6683bd"
+  ],
+  "default.text.recipient-outside": [
+    "sha256:36a4969274032fe8ebc046e12c1aab1472479a32928a440a6b81baeccc298194"
+  ]
+}

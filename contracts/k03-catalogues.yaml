@@ -3,7 +3,8 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.7.0
+x-mycelvion-consumers: [all]
+version: 0.26.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -40,6 +41,7 @@ label_mapping:
     Highly Confidential: restricted
   default_without_label: confidential
 purposes:
+  # Purposes of calls that have a person or an agent behind them. K03 decides only under these.
   - id: answer-question
     description: Answer a person's question from knowledge (path F)
     paths: [f]
@@ -102,6 +104,90 @@ purposes:
     data_classes: [public, internal]
     agents_allowed: false
     legal_basis: gdpr-6-1-f
+system_purposes:
+  # Purposes of calls that a component makes on its own account, without the token of a person or an
+  # agent (interface catalogue, section 3). The provider decides by the certificate of the caller.
+  # A question to K03 under one of them is denied: they say nothing about what a person may do.
+  # Closed list: a component that needs another one adds it here first.
+  - id: system.anonymous
+    description: Call without a certificate, e.g. for the trust bundle, public keys or a health check
+  - id: system.halt-state
+    description: Follow the halt state of K14
+  - id: system.halt
+    description: >
+      Halt the installation when the evidence chain or the keys are missing, end such a halt, and write
+      both into the evidence chain; for this K14 asks K13 and K18 how they are (K14 LLD 3.5)
+  - id: system.verification-keys
+    description: Get the public keys that tokens and signatures are checked with (K02, K18)
+  - id: system.revocations
+    description: >
+      Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them
+  - id: system.secret-read
+    description: Read a credential the component itself holds (K18 LLD part 3)
+  - id: system.feature-state
+    description: Read which operator features are on in which area (K18 LLD part 2, 4.4)
+  - id: system.catalogues
+    description: Read these catalogues from K03
+  - id: system.policy-sets
+    description: >
+      Compare the policy sets of K03 with the evidence chain, and write there which version is in force
+      (K03 LLD 5.4)
+  - id: system.model-call
+    description: Pass a decided model call to the unit of K10 that calls providers (K10 LLD 1.1)
+  - id: system.model-catalogue
+    description: Read prices and quality of the models, or record a quality result (K10 LLD 5)
+  - id: system.component-state
+    description: Ask a component how it is (K15)
+  - id: system.program-call
+    description: >
+      Call of a program that is not ours. Its companion sets this context, because the program knows
+      none (K18 LLD 5.1)
+  - id: system.ingest
+    description: >
+      Take over content, rights and deletions from a source: between the connectors and K09, and to
+      look up the people a source names (K09 LLD 3)
+  - id: system.deletions
+    description: Follow what K09 has deleted, so that nothing derived from it stays (I-09)
+  - id: system.data-requests
+    description: >
+      Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask
+      for legal holds before anything is deleted (K17 LLD 3)
+  - id: system.messages
+    description: Hand K01 what people are to be told, ask how far it is, and take it back (K01 LLD 5.1)
+  - id: system.admissions
+    description: Ask what is admitted, and read entries and manifests (K04)
+  - id: system.incidents
+    description: >
+      Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt
+      by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)
+  - id: system.agent-test
+    description: >
+      Run an agent in a test: K08 starts it at K06, and K06 gets from K08 what a tool answers there (K08
+      LLD 4). Everything in it is test data, and nothing it does has an effect
+  - id: system.action-check
+    description: >
+      Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed
+      change (K08); nothing is decided or executed
+  - id: system.rulebook
+    description: Read the rule documents in force from K11 (K20 LLD 2)
+  - id: system.tool-call
+    description: >
+      Pass a decided and consumed action to the unit of K11 that holds the credential of the tool, or
+      read the log of the target there (K11 LLD 4)
+  - id: system.provisioning
+    description: >
+      Take over people and groups from the customer's IDM, keep the connection to it (K02 LLD 6), and ask
+      K03 whether the rules that give a service account its rights are in force (K02 LLD part 3)
+  - id: system.agent-sessions
+    description: >
+      Run the session of an agent: K06 and K07 register its runtime, get its task grant, file and close
+      its plan, and read the agent, delegation or plan it is about (K02 LLD part 5, 3)
+  - id: system.checkpoint
+    description: Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)
+  - id: system.sign-in
+    description: Let a person sign in, from the first request to the begin of the session (K01 LLD part 4, 2)
+  - id: system.sessions
+    description: Tell a person about their session in the web application, change it and end it (K01 LLD part 4, 3)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource
@@ -109,7 +195,8 @@ scope_patterns:
   - pattern: knowledge
     covers: { entity: [Document, KnowledgeSpace] }
   - pattern: space/<id>
-    covers: { entity: [KnowledgeSpace], id: "<id>" }
+    covers: { entity: [Document, KnowledgeSpace], id: "<id>" }
+    note: The space itself, and the documents whose source belongs to it
   - pattern: model
     covers: { entity: [Model] }
   - pattern: personal/self

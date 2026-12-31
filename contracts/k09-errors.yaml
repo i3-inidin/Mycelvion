@@ -1,0 +1,108 @@
+# Errors of K09 besides the shared reasons (ADR-0042; K09 LLD 8). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k09.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.2.1
+description: >
+  Errors of the knowledge layer. Sources that did not answer and an index that is missing are part of
+  the result of a retrieval, not errors (K09 LLD 4.2). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: invalid.label
+    status: 400
+    title: The sensitivity label of the item is not known
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The item has a sensitivity label that the mapping of its source does not translate, or the source
+      has no mapping. The item was not taken over. Name the mapping in the source's configuration, or add
+      the label to label_mapping in the catalogue of K03.
+    alert: warning
+  - code: invalid.data_class
+    status: 400
+    title: Content of this data class is not kept here
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      K09 never stores content of the class personal-special; it is only read live (K09 LLD 3.2). A
+      statement is refused when its sources have a higher class than its knowledge space allows.
+    alert: none
+  - code: invalid.source
+    status: 400
+    title: The configuration of the source is not possible
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The parts of the configuration contradict each other or the catalogue of K03, e.g. trust internal
+      with external writers (ADR-0037), a rights age above that of the data class (ADR-0035), or a mapped
+      source without a mapping; or another source has the name or the connector. The detail names the part.
+    alert: none
+  - code: forbidden.source
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      A connector tried to deliver for a source that is configured for another workload. Compare the
+      connector's certificate name with the field connector of the source; if they were never the same,
+      treat it as misuse of a certificate.
+    alert: page
+  - code: forbidden.feature_off
+    status: 403
+    title: Not switched on
+    reaction: person
+    evidence: true
+    person_message: not_available_yet
+    admin_message: >
+      The operation belongs to an operator feature that is off in this area, or whose state is not known,
+      which counts as off (ADR-0028). Features are switched on in the administration view (K18 LLD part 2).
+    alert: none
+  - code: conflict.source_state
+    status: 409
+    title: The source takes nothing at the moment
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The source is stopped, or it is configured as live only and keeps nothing here. Start it, change its
+      rights mode by configuring a new source, or stop the connector.
+    alert: warning
+  - code: conflict.second_person
+    status: 409
+    title: Another person has to do this
+    reaction: person
+    person_message: check_input
+    admin_message: >
+      The author of a statement cannot review it (K09 LLD 2.2). Another person who may write in its
+      knowledge space has to.
+    alert: none
+  - code: conflict.statement_state
+    status: 409
+    title: The statement cannot be reviewed any more
+    reaction: person
+    person_message: changed_meanwhile
+    admin_message: >
+      The statement is a proposal of a model, already decided, or invalid because one of its sources was
+      deleted. A person takes over a proposal by a statement of their own that replaces it.
+    alert: none
+  - code: conflict.erased
+    status: 409
+    title: The content was erased and is not taken again
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The item was erased here, and its source still delivers the same content. K09 refuses it, so that
+      erased content does not come back (K09 LLD 3.4). Delete it in the source as well; a changed content
+      is taken again.
+    alert: warning
+  - code: halted.deletions
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The database does not have all deletions the evidence chain knows, usually after a restore. K09
+      applies them before it releases or takes anything (K09 LLD 3.4) and goes on by itself. If it does not
+      end, look whether K13 answers and for the message about the replay in the log.
+    alert: page

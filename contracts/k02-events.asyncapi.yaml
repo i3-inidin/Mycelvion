@@ -8,15 +8,15 @@ info:
   tags:
   - name: k02
     description: "K02 Identity"
-  version: 0.2.0
+  version: 0.4.0
   description: >
-    K02 events (K02 LLD, sections 5 and 6), as CloudEvents 1.0. Contain pseudonyms only,
+    K02 events (K02 LLD, sections 5 to 8), as CloudEvents 1.0. Contain pseudonyms only,
     never names or e-mail addresses. Each event is published after its K13 entry exists
     (outbox) and carries the entry's reference.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k02.events.v1
-  x-mycelvion-consumers: [k01, k03, k06, k07, k09, k10, k11, k12, k14, k15, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k03, k04, k06, k07, k09, k10, k11, k12, k14, k15, k17, k19, k20, k21]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -33,6 +33,12 @@ channels:
       provisioned: { $ref: "#/components/messages/PersonProvisioned" }
       changed: { $ref: "#/components/messages/PersonChanged" }
       deprovisioned: { $ref: "#/components/messages/PersonDeprovisioned" }
+  agents:
+    address: mycelvion.k02.agents
+    messages:
+      changed: { $ref: "#/components/messages/AgentChanged" }
+      deploymentChanged: { $ref: "#/components/messages/DeploymentChanged" }
+      accountChanged: { $ref: "#/components/messages/ServiceAccountChanged" }
   delegations:
     address: mycelvion.k02.delegations
     messages:
@@ -44,6 +50,10 @@ channels:
     messages:
       signed: { $ref: "#/components/messages/StandingOrderSigned" }
       ended: { $ref: "#/components/messages/StandingOrderEnded" }
+  taskGrants:
+    address: mycelvion.k02.task-grants
+    messages:
+      closed: { $ref: "#/components/messages/TaskGrantClosed" }
   taskPlans:
     address: mycelvion.k02.task-plans
     messages:
@@ -57,11 +67,19 @@ channels:
     address: mycelvion.k02.revocations
     messages:
       revocation: { $ref: "#/components/messages/Revocation" }
+  findings:
+    address: mycelvion.k02.findings
+    messages:
+      finding: { $ref: "#/components/messages/Finding" }
 operations:
   publishPersons:
     action: send
     description: "K02 publishes these events on mycelvion.k02.persons: provisioned, changed and deprovisioned."
     channel: { $ref: "#/channels/persons" }
+  publishAgents:
+    action: send
+    description: "K02 publishes these events on mycelvion.k02.agents: an agent, a deployment or a service account changed."
+    channel: { $ref: "#/channels/agents" }
   publishDelegations:
     action: send
     description: "K02 publishes these events on mycelvion.k02.delegations: created, revoked and review due."
@@ -70,6 +88,10 @@ operations:
     action: send
     description: "K02 publishes these events on mycelvion.k02.standing-orders: signed and ended."
     channel: { $ref: "#/channels/standingOrders" }
+  publishTaskGrants:
+    action: send
+    description: "K02 publishes these events on mycelvion.k02.task-grants: closed."
+    channel: { $ref: "#/channels/taskGrants" }
   publishTaskPlans:
     action: send
     description: "K02 publishes these events on mycelvion.k02.task-plans: closed."
@@ -82,6 +104,10 @@ operations:
     action: send
     description: "K02 publishes these events on mycelvion.k02.revocations: revocation."
     channel: { $ref: "#/channels/revocations" }
+  publishFindings:
+    action: send
+    description: "K02 publishes these events on mycelvion.k02.findings: finding."
+    channel: { $ref: "#/channels/findings" }
 components:
   schemas:
     CloudEvent:
@@ -126,10 +152,32 @@ components:
                 properties:
                   order: { $ref: "common.yaml#/$defs/Id" }
                   reason: { type: string, enum: [signer, key_revoked, deprovisioned, suspended, erasure, delegation_ended, agent_withdrawn, kill_switch, review_missed, expired] }
+                  agent:
+                    description: The agent the order was for; K21 tells its responsible person
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    TaskGrantClosed:
+      name: k02.task-grant.closed
+      summary: >
+        For K06 and K07, whose session or step ends with its grant, whoever has closed it
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [grant, runtime, run, reason, evidence]
+                properties:
+                  grant: { $ref: "common.yaml#/$defs/Id" }
+                  runtime: { $ref: "common.yaml#/$defs/Id" }
+                  run: { $ref: "common.yaml#/$defs/Id" }
+                  reason: { $ref: "k02-identity.schemas.yaml#/$defs/GrantEnd" }
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     TaskPlanClosed:
       name: k02.task-plan.closed
-      summary: For the crossings, which drop the plan's consumed-token entries, and for K15 (estimate against actual)
+      summary: >
+        For the crossings, which drop the plan's consumed-token entries, for K15 (estimate against
+        actual) and for K21 (plans that failed)
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -140,6 +188,9 @@ components:
                 properties:
                   plan: { $ref: "common.yaml#/$defs/Id" }
                   state: { type: string, enum: [closed, failed, expired] }
+                  agent:
+                    description: The agent that filed the plan
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     PersonProvisioned:
       name: k02.person.provisioned
@@ -189,6 +240,66 @@ components:
                   revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
                   erased: { type: boolean, default: false }
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    AgentChanged:
+      name: k02.agent.changed
+      summary: >
+        For K03, which drops what it knows of the agent, and for the agent directory of K04
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [agent, area, state, evidence]
+                properties:
+                  agent: { $ref: "#/components/schemas/Pseudonym" }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  state: { type: string, enum: [draft, active, suspended, retired] }
+                  admission_ref: { $ref: "common.yaml#/$defs/Id", description: Entry of the agent at K04 }
+                  service_account:
+                    description: The account of an organisational agent
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    DeploymentChanged:
+      name: k02.deployment.changed
+      summary: For the agent directory of K04, which shows listed deployments (K04 LLD 3.3)
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [deployment, agent, area, environment, listed, state, evidence]
+                properties:
+                  deployment: { $ref: "common.yaml#/$defs/Id" }
+                  agent: { $ref: "#/components/schemas/Pseudonym" }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  admission_ref: { $ref: "common.yaml#/$defs/Id", description: Entry of the agent at K04 }
+                  environment: { type: string, enum: [test, production] }
+                  person:
+                    description: Whose personal instance it is
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
+                  handle: { type: string, pattern: "^[a-z0-9][a-z0-9.-]{1,62}$" }
+                  listed: { type: boolean }
+                  state: { type: string, enum: [deployed, withdrawn] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    ServiceAccountChanged:
+      name: k02.service-account.changed
+      summary: >
+        For K03 and for the agent directory of K04, which shows an organisational agent only to the
+        people on the user list
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [account, area, state, evidence]
+                properties:
+                  account: { $ref: "#/components/schemas/Pseudonym" }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  state: { type: string, enum: [requested, active, suspended, retired, rejected] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     DelegationCreated:
       name: k02.delegation.created
       payload:
@@ -205,7 +316,7 @@ components:
                   scopes:
                     type: array
                     items: { type: string }
-                  mode: { type: string, enum: [interactive, standing] }
+                  mode: { type: string, enum: [once, interactive, standing] }
                   autonomy: { type: string, enum: [assist, supervised, unattended] }
                   expires: { $ref: "common.yaml#/$defs/Timestamp" }
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
@@ -222,7 +333,10 @@ components:
                   delegation: { $ref: "common.yaml#/$defs/Id" }
                   reason:
                     type: string
-                    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, expired]
+                    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change, expired]
+                  agent:
+                    description: The agent that held the delegation
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     DelegationReviewDue:
       name: k02.delegation.review-due
@@ -279,6 +393,39 @@ components:
                 type: object
                 required: [kind, id, revoked_before]
                 properties:
-                  kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
+                  kind: { type: string, enum: [principal, agent, runtime, delegation, area, task_grant, task_plan, standing_order, order_key] }
                   id: { type: string }
                   revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+    Finding:
+      name: k02.finding
+      summary: Something about an agent or a connection that needs a person, for K21
+      description: >
+        agent_orphaned: the owner or the responsible person of an agent is not active any more;
+        agent_reassigned: both are active again; agent_grace_ended: nobody took over in time, so the agent
+        stops (K02 LLD part 5, 1). trust_anchor_changed: an IDM shows another anchor than the configured one (8).
+        mapped_group_missing: a group with a mapping is gone at the IDM (6.3). standing_orders_scope_drift:
+        the group for standing orders and the scope at Exchange differ (5.6). plan_refused: a task plan was
+        refused; step_refused: a token was asked for a step that is not in the plan (part 2, 4).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [finding, evidence]
+                properties:
+                  finding:
+                    type: string
+                    enum: [agent_orphaned, agent_reassigned, agent_grace_ended, trust_anchor_changed, mapped_group_missing, standing_orders_scope_drift, plan_refused, step_refused]
+                  agent:
+                    description: In every finding about an agent or its plan
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  due:
+                    description: "agent_orphaned: end of the grace period"
+                    allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+                  reference:
+                    description: The connection, mapping or plan it is about; never a person or an address
+                    type: string
+                    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

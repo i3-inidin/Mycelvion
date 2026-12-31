@@ -5,24 +5,25 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.1.0
+  version: 0.4.0
   description: >
     Operator feature switches (K18 LLD part 2, ADR-0028). Switchable features are listed in
-    contract k18.feature-catalogue.v1; hard limits have no switch. People call the admin paths
-    through K01 with their access token (audience k18, never an agent in the token); K03 decides
-    feature.manage per area. Deactivation is one step. Activation and reactivation need a
-    prepare call, then a confirm call by the same person within 10 minutes with the hand-typed
-    phrase, the warning hash, a reason, the jurisdictions considered and the operator's
-    responsibility, after an IDM sign-in at most 5 minutes old; optionally a second person.
-    Every change is evidenced as k18.feature in K13 before the response (I-03). Components read
-    the state over mTLS and treat an unknown state as off.
+    contract k18.feature-catalogue.v1; hard limits have no switch. People administer them through
+    K01, which forwards their access token (audience k18, never an agent in the token); K03 decides
+    feature.manage for every area of a call and refuses an area other than that of the token (I-15).
+    Deactivation is one step. Activation and reactivation need a prepare call, then a confirm call
+    by the same person within 10 minutes with the hand-typed phrase, the warning hash, a reason,
+    the jurisdictions considered and the operator's responsibility, each after an IDM sign-in at
+    most 5 minutes old; optionally a second person. Every change is evidenced as k18.feature in K13
+    before it takes effect (I-03). Components read the state with their certificate and treat an
+    unknown state as off. Errors: k18-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k18.features.v1
-  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k09, k11]
+  x-mycelvion-consumers: [k01, k03, k04, k06, k09, k11, k20]
 servers:
-  - url: https://k18-ops.{namespace}.svc
+  - url: https://k18-features.{namespace}.svc
     variables:
       namespace:
         default: mycelvion
@@ -37,8 +38,14 @@ paths:
     get:
       tags: [Administration]
       operationId: listFeatures
-      summary: Catalogue with the state per area, and the hard limits
-      description: "Catalogue with the state per area, and the hard limits."
+      x-mycelvion-consumers: [k01]
+      summary: Features the person may switch, with their state in the area of the token, and the hard limits
+      description: >
+        Features the person may switch in the area of the token, each with its state there, and the
+        hard limits, which nobody can switch.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Features and hard limits
@@ -55,15 +62,22 @@ paths:
                   hard_limits:
                     type: array
                     items: { $ref: "#/components/schemas/HardLimit" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/features/{feature}:
     get:
       tags: [Administration]
       operationId: getFeature
-      summary: One feature with its state per area and its history
-      description: "One feature with its state per area and its history."
+      x-mycelvion-consumers: [k01]
+      summary: One feature with its state and history in the area of the token
+      description: >
+        One feature with its state and history in the area of the token, and the activations that wait
+        there for a second person, with the warning this person has to read before confirming.
       parameters:
         - $ref: "#/components/parameters/Feature"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Feature with history
@@ -73,20 +87,33 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Feature"
                   - type: object
+                    required: [history, waiting]
                     properties:
                       history:
+                        description: Every change, the newest first
                         type: array
                         items: { $ref: "#/components/schemas/SwitchState" }
+                      waiting:
+                        description: Activations that wait for a second person
+                        type: array
+                        items: { $ref: "#/components/schemas/Challenge" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/features/{feature}/deactivation:
     post:
       tags: [Administration]
       operationId: deactivateFeature
+      x-mycelvion-consumers: [k01]
       summary: Switch a feature off in the given areas, at once
-      description: "Switch a feature off in the given areas, at once."
+      description: >
+        Switch a feature off in the given areas, at once. An area where somebody has switched it off
+        before stays as it is: the answer shows who did it, when and why.
       parameters:
         - $ref: "#/components/parameters/Feature"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -99,12 +126,13 @@ paths:
                 reason: { $ref: "#/components/schemas/Reason" }
       responses:
         "200":
-          description: Feature off; evidenced and published
+          description: Feature off in every given area; the changes are evidenced and published
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/SwitchState" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -112,10 +140,13 @@ paths:
     post:
       tags: [Administration]
       operationId: prepareActivation
+      x-mycelvion-consumers: [k01]
       summary: Step 1 of activation or reactivation; returns the warning and a challenge
       description: Needs an access token whose auth_time is at most 5 minutes old.
       parameters:
         - $ref: "#/components/parameters/Feature"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -131,7 +162,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Challenge" }
-        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -139,11 +170,16 @@ paths:
     post:
       tags: [Administration]
       operationId: confirmActivation
+      x-mycelvion-consumers: [k01]
       summary: Step 2 of activation; the deliberate confirmation by the preparer
-      description: "Step 2 of activation; the deliberate confirmation by the preparer."
+      description: >
+        Step 2 of activation; the deliberate confirmation by the preparer. Needs an access token whose
+        auth_time is at most 5 minutes old.
       parameters:
         - $ref: "#/components/parameters/Feature"
         - $ref: "#/components/parameters/Challenge"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -155,20 +191,26 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ActivationResult" }
-        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "410": { $ref: "#/components/responses/Expired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Ended" }
         "422": { $ref: "#/components/responses/Refused" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/features/{feature}/activation/{challenge}/second:
     post:
       tags: [Administration]
       operationId: confirmActivationSecondPerson
+      x-mycelvion-consumers: [k01]
       summary: Step 3, only if the installation requires a second person; never the preparer
-      description: "Step 3, only if the installation requires a second person; never the preparer."
+      description: >
+        Step 3, only if the installation requires a second person; never the preparer, within 24 hours
+        after step 2. Needs an access token whose auth_time is at most 5 minutes old.
       parameters:
         - $ref: "#/components/parameters/Feature"
         - $ref: "#/components/parameters/Challenge"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -185,23 +227,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ActivationResult" }
-        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "410": { $ref: "#/components/responses/Expired" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Ended" }
         "422": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/features/state:
     get:
       tags: [Enforcement]
       operationId: getFeatureState
       summary: Effective state of the features a component enforces (mTLS only)
-      description: "Effective state of the features a component enforces (mTLS only)."
+      description: >
+        Effective state of the features a component enforces, for this component only. It is also
+        answered during a halt, because a halt switches nothing off. After a start K18 answers with a
+        halt until it has compared its state with the evidence chain.
       security:
         - mtls: []
       parameters:
         - name: component
           in: query
           required: true
+          description: Number of the calling component, as in its certificate
           schema: { type: string, pattern: "^k[0-9]{2}$" }
+        - $ref: "#/components/parameters/SystemPurpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State per feature and area; absent means off
@@ -212,8 +262,14 @@ paths:
                 required: [catalogue_version, state_version, states, max_age_seconds]
                 properties:
                   catalogue_version: { type: string }
-                  state_version: { type: integer, minimum: 0 }
-                  max_age_seconds: { type: integer, const: 60 }
+                  state_version:
+                    description: Rises with every change in the installation; a lower one is outdated
+                    type: integer
+                    minimum: 0
+                  max_age_seconds:
+                    description: Age from which on this answer counts as unknown, and so as off
+                    type: integer
+                    const: 60
                   states:
                     type: array
                     items:
@@ -223,12 +279,14 @@ paths:
                         feature: { $ref: "#/components/schemas/FeatureId" }
                         area: { $ref: "common.yaml#/$defs/Area" }
                         state: { $ref: "#/components/schemas/State" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
       type: mutualTLS
-      description: TLS 1.3 with the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID).
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID).
     accessToken:
       type: http
       scheme: bearer
@@ -245,10 +303,26 @@ components:
       in: path
       required: true
       schema: { $ref: "common.yaml#/$defs/Id" }
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
+    SystemPurpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string, pattern: "^system\\.[a-z][a-z0-9-]{1,62}$" }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   schemas:
     FeatureId:
       description: ID from the feature catalogue, e.g. front.call-recording
       type: string
+      maxLength: 64
       pattern: "^[a-z]+(\\.[a-z0-9-]+)+$"
     State:
       type: string
@@ -256,6 +330,7 @@ components:
     Areas:
       type: array
       minItems: 1
+      maxItems: 100
       uniqueItems: true
       items: { $ref: "common.yaml#/$defs/Area" }
     Reason:
@@ -263,9 +338,16 @@ components:
       type: string
       minLength: 20
       maxLength: 2000
+    Jurisdictions:
+      description: ISO 3166-1 alpha-2 codes the operator has considered
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items: { type: string, pattern: "^[A-Z]{2}$" }
     Feature:
       type: object
-      required: [id, title, stage, enforced_by, legal_points, states]
+      required: [id, title, stage, enforced_by, effect_when_off, legal_points, states]
       properties:
         id: { $ref: "#/components/schemas/FeatureId" }
         title: { type: string }
@@ -273,11 +355,13 @@ components:
         enforced_by:
           type: array
           items: { type: string }
+        effect_when_off: { type: string }
         legal_points:
           description: Operator information, not legal advice
           type: array
           items: { type: string }
         states:
+          description: State in the area of the token; empty while nobody has switched it there, which means off
           type: array
           items: { $ref: "#/components/schemas/SwitchState" }
     HardLimit:
@@ -288,19 +372,26 @@ components:
         kind: { type: string, enum: [law, product-boundary] }
         rule: { type: string }
     SwitchState:
+      description: >
+        One change and the state since then. After a restore K18 knows newer changes only from the
+        evidence chain; they have no person and no reason here (K18 LLD part 2, 6).
       type: object
       required: [feature, area, state, version, changed]
       properties:
         feature: { $ref: "#/components/schemas/FeatureId" }
         area: { $ref: "common.yaml#/$defs/Area" }
         state: { $ref: "#/components/schemas/State" }
-        version: { type: integer, minimum: 0 }
+        version:
+          description: State version of the installation that this change made
+          type: integer
+          minimum: 1
         changed: { $ref: "common.yaml#/$defs/Timestamp" }
-        changed_by: { type: string, description: Pseudonym of the person }
+        changed_by: { type: string, description: Pseudonym of the person who decided it }
+        confirmed_by:
+          description: Pseudonym of the second person, if the activation needed one
+          type: string
         reason: { type: string }
-        jurisdictions:
-          type: array
-          items: { type: string, pattern: "^[A-Z]{2}$" }
+        jurisdictions: { $ref: "#/components/schemas/Jurisdictions" }
         warning_hash: { $ref: "common.yaml#/$defs/Hash" }
         evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     Challenge:
@@ -324,18 +415,19 @@ components:
         last_deactivation:
           type: array
           items: { $ref: "#/components/schemas/SwitchState" }
+        prepared_by: { type: string, description: Pseudonym of the person who prepared it }
+        reason:
+          description: What the first person has given as the reason; only while it waits for the second
+          type: string
+        jurisdictions: { $ref: "#/components/schemas/Jurisdictions" }
     Confirmation:
       type: object
       required: [phrase, warning_hash, reason, jurisdictions, operator_responsibility]
       properties:
-        phrase: { type: string }
+        phrase: { type: string, maxLength: 200 }
         warning_hash: { $ref: "common.yaml#/$defs/Hash" }
         reason: { $ref: "#/components/schemas/Reason" }
-        jurisdictions:
-          description: ISO 3166-1 alpha-2 codes the operator has considered
-          type: array
-          minItems: 1
-          items: { type: string, pattern: "^[A-Z]{2}$" }
+        jurisdictions: { $ref: "#/components/schemas/Jurisdictions" }
         operator_responsibility:
           description: The operator states that it decides and takes responsibility
           const: true
@@ -345,36 +437,46 @@ components:
       properties:
         challenge: { type: string, enum: [confirmed, waiting_second] }
         state:
+          description: The state in every area; empty while it waits for the second person
           type: array
           items: { $ref: "#/components/schemas/SwitchState" }
+        expires:
+          description: Until when the second person can confirm
+          $ref: "common.yaml#/$defs/Timestamp"
   responses:
+    Invalid:
+      description: The request does not match the contract
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
-      description: Not a feature administrator of every named area, or an agent in the token
+      description: >
+        Not a feature administrator of every named area, or an agent in the token; with
+        k18.forbidden.sign_in_age the sign-in at the IDM is more than 5 minutes old
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     NotFound:
-      description: No such feature in the catalogue (hard limits are never features)
+      description: No such feature in the catalogue (hard limits are never features), or no such challenge
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
-    FreshSignIn:
-      description: The access token's auth_time is older than 5 minutes; sign in again at the IDM
-      content:
-        application/problem+json:
-          schema: { $ref: "common.yaml#/$defs/Problem" }
-    Expired:
-      description: Challenge expired, used or ended after three refusals; prepare again
+    Ended:
+      description: Challenge expired, used or ended after three refusals; prepare again (k18.conflict.challenge_ended)
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Refused:
-      description: Wrong phrase, warning hash, person or missing statement; evidenced as refused
+      description: >
+        Wrong phrase, warning hash or person (k18.invalid.confirmation); the detail names which.
+        Evidenced as refused
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: K13 or the state store unreachable; nothing changed
+      description: >
+        K13, K03 or the state store did not answer in time. Read the state before repeating a change:
+        one that has reached the evidence chain takes effect within a minute
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

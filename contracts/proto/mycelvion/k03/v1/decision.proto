@@ -37,6 +37,13 @@ enum Result {
   RESULT_DENY = 2;
 }
 
+// What the agent session has touched so far (K06 LLD 4, I-07).
+message SessionFlags {
+  bool untrusted_input = 1;
+  bool sensitive_data = 2;
+  bool external_effect = 3;
+}
+
 message DecideRequest {
   string action = 1;
   Resource resource = 2;
@@ -44,6 +51,10 @@ message DecideRequest {
   optional int64 amount_cents = 4;
   optional bool second_person = 5;
   string task_grant = 6;
+  // Only for package.write, package.change and package.delete (ADR-0023).
+  string action_type = 7;
+  SessionFlags session = 8;
+  string channel = 9;
 }
 
 message DecideResponse {
@@ -54,11 +65,20 @@ message DecideResponse {
   string policy_version = 5;
   google.protobuf.Timestamp valid_until = 6;
   EvidenceRef evidence = 7;
+  // Code of a denial, for the crossing's own evidence only.
+  string reason = 8;
 }
 
+// The members besides the items apply to every item.
 message DecideBatchRequest {
   string action = 1;
   repeated Resource items = 2;
+  string data_class = 3;
+  string action_type = 4;
+  SessionFlags session = 5;
+  string channel = 6;
+  // For every item; the caller asks only about items somebody else proposed or declared.
+  optional bool second_person = 7;
 }
 
 message RuleList {
@@ -72,4 +92,7 @@ message DecideBatchResponse {
   repeated RuleList rules = 3;
   string policy_version = 4;
   EvidenceRef evidence = 5;
+  // Set when a step before the policies denied every item at once.
+  uint32 step = 6;
+  string reason = 7;
 }

@@ -1,0 +1,67 @@
+// Tests of the configuration of an installation (contract k11.configuration.v1).
+
+package config_test
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/config"
+)
+
+func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
+	text, err := os.ReadFile("../../tests/configuration.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := config.Parse(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mailbox, known := read.Target("smtp:mailbox/self")
+	if !known || !mailbox.Own() || mailbox.Kind != "mailbox" || mailbox.DataClass != "internal" {
+		t.Errorf("mailbox %+v, %t", mailbox, known)
+	}
+	company, known := read.Target("erp:company-01")
+	if !known || company.Area != "default" || company.Resource != "company-01" {
+		t.Errorf("company %+v, %t", company, known)
+	}
+	gateway, known := read.Tool("mail-gateway")
+	if !known || gateway.Guardian == nil || gateway.Guardian.Name != "k20-smtp" {
+		t.Errorf("tool %+v, %t", gateway, known)
+	}
+	if len(read.Domains) != 1 || read.Domains[0] != "example.org" {
+		t.Errorf("domains %q", read.Domains)
+	}
+}
+
+func TestAConfigurationThatMeansSomethingElseIsRefused(t *testing.T) {
+	const relay = `{"id": "mail", "adapter": "k11-adapter-smtp"}`
+	cases := map[string]string{
+		"no document":            `[]`,
+		"an unknown member":      `{"domains": [], "tools": [], "targets": [], "mode": "open"}`,
+		"a domain with a prefix": `{"domains": ["@example.org"], "tools": [], "targets": []}`,
+		"a unit of another component": `{"domains": [], "targets": [],
+			"tools": [{"id": "mail", "adapter": "k07-workflow"}]}`,
+		"a target of no tool": `{"domains": [], "tools": [` + relay + `], "targets": [
+			{"name": "erp:company-01", "tool": "erp", "kind": "erp-payment", "area": "default",
+			 "data_class": "public"}]}`,
+		"a target of no area": `{"domains": [], "tools": [` + relay + `], "targets": [
+			{"name": "smtp:mailbox/invoices", "tool": "mail", "kind": "mailbox", "data_class": "public"}]}`,
+	}
+	for name, text := range cases {
+		if _, err := config.Parse([]byte(text)); err == nil {
+			t.Errorf("%s is accepted", name)
+		}
+	}
+}
+
+func TestAFaultNamesNoResource(t *testing.T) {
+	_, err := config.Parse([]byte(`{"domains": [], "tools": [], "targets": [{"name": "smtp:mailbox/invoices",
+		"tool": "mail", "kind": "mailbox", "area": "default", "data_class": "public",
+		"resource": "ada@example.org"}]}`))
+	if err == nil || strings.Contains(err.Error(), "ada") {
+		t.Errorf("%v", err)
+	}
+}

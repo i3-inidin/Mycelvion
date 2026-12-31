@@ -1,0 +1,514 @@
+{
+ "$comment": "@generated from contracts/k22-certificates.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k22.certificates.v1",
+ "version": "0.1.2",
+ "consumers": [
+  "all"
+ ],
+ "operations": [
+  {
+   "id": "enrolWithCredential",
+   "method": "POST",
+   "path": "/v1/tenants/{tenant}/credential-enrolments",
+   "summary": "First certificate of a component, with the single-use enrolment credential the installer made for its name",
+   "security": [],
+   "parameters": [
+    {
+     "name": "tenant",
+     "in": "path",
+     "required": true,
+     "schema": "op.enrolWithCredential.parameter.tenant"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.enrolWithCredential.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.enrolWithCredential.201"
+    },
+    "400": {
+     "application/json": "op.enrolWithCredential.400"
+    },
+    "403": {
+     "application/json": "op.enrolWithCredential.403"
+    },
+    "422": {
+     "application/json": "op.enrolWithCredential.422"
+    },
+    "429": {
+     "application/json": "op.enrolWithCredential.429"
+    },
+    "503": {
+     "application/json": "op.enrolWithCredential.503"
+    }
+   }
+  },
+  {
+   "id": "issueCertificate",
+   "method": "POST",
+   "path": "/v1/tenants/{tenant}/certificates",
+   "summary": "Renewal; the component authenticates with its current certificate and may renew only for its own name",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "tenant",
+     "in": "path",
+     "required": true,
+     "schema": "op.issueCertificate.parameter.tenant"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.issueCertificate.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.issueCertificate.201"
+    },
+    "400": {
+     "application/json": "op.issueCertificate.400"
+    },
+    "401": {
+     "application/json": "op.issueCertificate.401"
+    },
+    "403": {
+     "application/json": "op.issueCertificate.403"
+    },
+    "409": {
+     "application/json": "op.issueCertificate.409"
+    },
+    "422": {
+     "application/json": "op.issueCertificate.422"
+    },
+    "503": {
+     "application/json": "op.issueCertificate.503"
+    }
+   }
+  },
+  {
+   "id": "revokeCertificate",
+   "method": "POST",
+   "path": "/v1/tenants/{tenant}/certificates/{issuer}/{serial}/revoke",
+   "summary": "Revoke a component certificate (K14 kill switch, decommissioning, suspected compromise)",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "tenant",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeCertificate.parameter.tenant"
+    },
+    {
+     "name": "issuer",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeCertificate.parameter.issuer"
+    },
+    {
+     "name": "serial",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeCertificate.parameter.serial"
+    }
+   ],
+   "request": {
+    "required": false,
+    "content": {
+     "application/json": "op.revokeCertificate.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.revokeCertificate.200"
+    },
+    "400": {
+     "application/json": "op.revokeCertificate.400"
+    },
+    "401": {
+     "application/json": "op.revokeCertificate.401"
+    },
+    "403": {
+     "application/json": "op.revokeCertificate.403"
+    },
+    "404": {
+     "application/json": "op.revokeCertificate.404"
+    },
+    "503": {
+     "application/json": "op.revokeCertificate.503"
+    }
+   }
+  },
+  {
+   "id": "getBundle",
+   "method": "GET",
+   "path": "/v1/tenants/{tenant}/bundles/{hierarchy}",
+   "summary": "Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band",
+   "security": [],
+   "parameters": [
+    {
+     "name": "tenant",
+     "in": "path",
+     "required": true,
+     "schema": "op.getBundle.parameter.tenant"
+    },
+    {
+     "name": "hierarchy",
+     "in": "path",
+     "required": true,
+     "schema": "op.getBundle.parameter.hierarchy"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getBundle.200"
+    },
+    "404": {
+     "application/json": "op.getBundle.404"
+    }
+   }
+  },
+  {
+   "id": "getRevocationList",
+   "method": "GET",
+   "path": "/v1/tenants/{tenant}/authorities/{id}/lists/{partition}",
+   "summary": "Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD",
+   "security": [],
+   "parameters": [
+    {
+     "name": "tenant",
+     "in": "path",
+     "required": true,
+     "schema": "op.getRevocationList.parameter.tenant"
+    },
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.getRevocationList.parameter.id"
+    },
+    {
+     "name": "partition",
+     "in": "path",
+     "required": true,
+     "schema": "op.getRevocationList.parameter.partition"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getRevocationList.200"
+    },
+    "404": {
+     "application/json": "op.getRevocationList.404"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k22-certificates.CredentialEnrolment": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "credential",
+     "csr"
+    ],
+    "properties": {
+     "credential": {
+      "type": "string"
+     },
+     "csr": {
+      "type": "string",
+      "description": "PEM PKCS#10, ML-DSA-65 key; its signature is the proof of possession"
+     },
+     "issuer": {
+      "type": "string"
+     },
+     "profile": {
+      "type": "string",
+      "const": "mycelvion-component"
+     },
+     "validity_seconds": {
+      "type": "integer",
+      "maximum": 86400
+     }
+    }
+   },
+   "op.enrolWithCredential.request": {
+    "$ref": "#/$defs/k22-certificates.CredentialEnrolment"
+   },
+   "k22-certificates.Certificate": {
+    "type": "object",
+    "required": [
+     "issuer",
+     "serial",
+     "certificate",
+     "chain",
+     "profile",
+     "profile_version",
+     "not_before",
+     "not_after"
+    ],
+    "properties": {
+     "issuer": {
+      "type": "string"
+     },
+     "serial": {
+      "type": "string",
+      "description": "Hexadecimal"
+     },
+     "certificate": {
+      "type": "string",
+      "description": "PEM"
+     },
+     "chain": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "PEM, the issuer first, the root last"
+     },
+     "profile": {
+      "type": "string"
+     },
+     "profile_version": {
+      "type": "integer"
+     },
+     "not_before": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "not_after": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "op.enrolWithCredential.201": {
+    "$ref": "#/$defs/k22-certificates.Certificate"
+   },
+   "k22-certificates.Error": {
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "description": "Catenarch error; the code is from Catenarch's error catalogue (contracts/errors.json)",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   },
+   "op.enrolWithCredential.400": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.enrolWithCredential.403": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.enrolWithCredential.422": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.enrolWithCredential.429": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.enrolWithCredential.503": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.enrolWithCredential.parameter.tenant": {
+    "type": "string"
+   },
+   "k22-certificates.IssueRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "profile",
+     "csr"
+    ],
+    "properties": {
+     "profile": {
+      "type": "string",
+      "const": "mycelvion-component"
+     },
+     "issuer": {
+      "type": "string"
+     },
+     "csr": {
+      "type": "string",
+      "description": "PEM PKCS#10 for the caller's own name only"
+     },
+     "validity_seconds": {
+      "type": "integer",
+      "maximum": 86400
+     }
+    }
+   },
+   "op.issueCertificate.request": {
+    "$ref": "#/$defs/k22-certificates.IssueRequest"
+   },
+   "op.issueCertificate.201": {
+    "$ref": "#/$defs/k22-certificates.Certificate"
+   },
+   "op.issueCertificate.400": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.401": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.403": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.409": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.422": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.503": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.issueCertificate.parameter.tenant": {
+    "type": "string"
+   },
+   "k22-certificates.RevokeRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string",
+      "enum": [
+       "unspecified",
+       "keyCompromise",
+       "affiliationChanged",
+       "superseded",
+       "cessationOfOperation",
+       "privilegeWithdrawn"
+      ]
+     }
+    }
+   },
+   "op.revokeCertificate.request": {
+    "$ref": "#/$defs/k22-certificates.RevokeRequest"
+   },
+   "op.revokeCertificate.200": {
+    "$ref": "#/$defs/k22-certificates.Certificate"
+   },
+   "op.revokeCertificate.400": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.revokeCertificate.401": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.revokeCertificate.403": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.revokeCertificate.404": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.revokeCertificate.503": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.revokeCertificate.parameter.tenant": {
+    "type": "string"
+   },
+   "op.revokeCertificate.parameter.issuer": {
+    "type": "string"
+   },
+   "op.revokeCertificate.parameter.serial": {
+    "type": "string"
+   },
+   "k22-certificates.Bundle": {
+    "type": "object",
+    "required": [
+     "hierarchy",
+     "version",
+     "bundle",
+     "manifest",
+     "signature",
+     "key",
+     "published_at"
+    ],
+    "properties": {
+     "hierarchy": {
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "bundle": {
+      "type": "string",
+      "description": "PEM"
+     },
+     "manifest": {
+      "type": "string",
+      "description": "Exactly as signed (catenarch/trust-bundle/v1)"
+     },
+     "signature": {
+      "type": "string",
+      "description": "Detached envelope, DER in base64"
+     },
+     "key": {
+      "type": "string",
+      "description": "Bundle key, PEM; installed out of band"
+     },
+     "published_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "op.getBundle.200": {
+    "$ref": "#/$defs/k22-certificates.Bundle"
+   },
+   "op.getBundle.404": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.getBundle.parameter.tenant": {
+    "type": "string"
+   },
+   "op.getBundle.parameter.hierarchy": {
+    "type": "string",
+    "enum": [
+     "post-quantum",
+     "classical"
+    ]
+   },
+   "op.getRevocationList.200": {
+    "type": "object",
+    "description": "Catenarch RevocationList"
+   },
+   "op.getRevocationList.404": {
+    "$ref": "#/$defs/k22-certificates.Error"
+   },
+   "op.getRevocationList.parameter.tenant": {
+    "type": "string"
+   },
+   "op.getRevocationList.parameter.id": {
+    "type": "string"
+   },
+   "op.getRevocationList.parameter.partition": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 255
+   }
+  }
+ }
+}
