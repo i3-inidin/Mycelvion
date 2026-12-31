@@ -46,7 +46,10 @@ type Step struct {
 const (
 	Message = "message"
 
-	OK = "ok"
+	OK        = "ok"
+	Refusal   = "refused"
+	Failure   = "failed"
+	Undecided = "waiting"
 )
 
 // News is something that the agent program is told: words, a decision, or a ticket to open the
@@ -84,6 +87,7 @@ type ClosingKind string
 // the work has ended.
 const (
 	DeclarationOpen ClosingKind = "declaration"
+	PlanOpen        ClosingKind = "plan"
 	GrantOpen       ClosingKind = "grant"
 	RuntimeOpen     ClosingKind = "runtime"
 	SandboxOpen     ClosingKind = "sandbox"
@@ -121,6 +125,9 @@ func (s *Session) open() []Closing {
 // rights returns what K02 has to close.
 func (s *Session) rights() []Closing {
 	var rights []Closing
+	if s.Plan != nil {
+		rights = append(rights, Closing{Kind: PlanOpen, Name: string(s.Plan.ID), Outcome: "closed"})
+	}
 	if s.Right.Grant != "" {
 		rights = append(rights, Closing{Kind: GrantOpen, Name: string(s.Right.Grant)})
 	}

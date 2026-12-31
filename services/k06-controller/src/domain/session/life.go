@@ -108,7 +108,7 @@ func (s *Session) Reopen(ticket wire.Hash, text wire.ID, now time.Time) error {
 		return ErrBusy
 	}
 	s.writes.Closings = append(s.writes.Closings, s.rights()...)
-	s.Right, s.Room.Ticket, s.Room.Used = Right{}, ticket, false
+	s.Plan, s.Right, s.Room.Ticket, s.Room.Used = nil, Right{}, ticket, false
 	s.tell(News{Ticket: text})
 	return nil
 }
@@ -251,6 +251,9 @@ func (s *Session) Finish(reason Reason, answer Answer, now time.Time) error {
 func (s *Session) End(reason Reason, now time.Time) {
 	if s.State == Ended {
 		return
+	}
+	if s.Call != nil && s.Call.Task > 0 {
+		s.record(&s.Plan.Tasks[s.Call.Task-1], Failure, "", now)
 	}
 	s.State, s.EndReason, s.Ended = Ended, reason, now
 	s.Call, s.Leaving, s.Question, s.Since = nil, "", "", time.Time{}
