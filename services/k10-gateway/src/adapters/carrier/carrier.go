@@ -142,6 +142,31 @@ func (c *Carrier) Embed(ctx context.Context, offer routing.Offer, texts []string
 	return calls.Vectors(answer), nil
 }
 
+// Rerank implements calls.Carrier.
+func (c *Carrier) Rerank(
+	ctx context.Context, offer routing.Offer, wanted calls.Reranking,
+) (calls.Scores, error) {
+	const operation = "rerankAt"
+	ctx, cancel := onOwnAccount(ctx)
+	defer cancel()
+	body := struct {
+		Target target `json:"target"`
+		calls.Reranking
+	}{to(offer), wanted}
+	var answer struct {
+		Scores []float64     `json:"scores"`
+		Tokens *calls.Tokens `json:"tokens"`
+	}
+	if _, err := c.calls.Call(ctx, operation, client.Input{Body: body}, &answer); err != nil {
+		return calls.Scores{}, c.failure(operation, err)
+	}
+	if len(answer.Scores) != len(wanted.Documents) {
+		return calls.Scores{}, c.problems.New("internal.bad_response", problem.WithCause(
+			fmt.Errorf("%s gave %d scores for %d documents", workload, len(answer.Scores), len(wanted.Documents))))
+	}
+	return calls.Scores(answer), nil
+}
+
 // failure returns why a call failed in the words of the adapter, which has the same codes as the
 // gateway. Without an answer of the adapter it stays what the client made of it. A refusal that is not
 // about the model or its provider is a fault between the two units, and none of the caller.

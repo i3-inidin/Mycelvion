@@ -1,4 +1,4 @@
-// Answers of the interface: a stream of pieces that ends with [DONE], and vectors.
+// Answers of the interface: a stream of pieces that ends with [DONE], vectors, and scores.
 
 package openai
 
@@ -23,6 +23,7 @@ var (
 	errUnknown = errors.New("the answer has a part of an unknown kind")
 	errEnd     = errors.New("the stream ended before the answer was complete")
 	errVectors = errors.New("the answer does not have one vector of the same length for each input")
+	errScores  = errors.New("the answer does not have one score for each document")
 )
 
 // ends are the ways in which a complete answer can end, by the words for them. Mistral has a word of
@@ -237,4 +238,37 @@ func (f *Family) ReadVectors(answer io.Reader, inputs int) (calls.Vectors, error
 	}
 	vectors.Tokens, err = tokens(read.Usage.Prompt, new(int))
 	return vectors, err
+}
+
+// ReadScores implements calls.Family. The answer has the best document first and names each by its number.
+// The model writes nothing, so all tokens of the call are those of its input.
+func (f *Family) ReadScores(answer io.Reader, documents int) (calls.Scores, error) {
+	text, err := io.ReadAll(answer)
+	if err != nil {
+		return calls.Scores{}, fmt.Errorf("read the answer: %w", err)
+	}
+	var read struct {
+		Results []struct {
+			Index int      `json:"index"`
+			Score *float64 `json:"relevance_score"`
+		} `json:"results"`
+		Usage struct {
+			Total *int `json:"total_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(text, &read); err != nil {
+		return calls.Scores{}, errForm
+	}
+	if len(read.Results) != documents {
+		return calls.Scores{}, errScores
+	}
+	scores, scored := calls.Scores{Scores: make([]float64, documents)}, make([]bool, documents)
+	for _, each := range read.Results {
+		if each.Index < 0 || each.Index >= documents || scored[each.Index] || each.Score == nil {
+			return calls.Scores{}, errScores
+		}
+		scores.Scores[each.Index], scored[each.Index] = *each.Score, true
+	}
+	scores.Tokens, err = tokens(read.Usage.Total, new(int))
+	return scores, err
 }

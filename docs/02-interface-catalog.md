@@ -119,7 +119,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
-| `k10.model.v1` (generations, embeddings, speech; catalogue, routing rules, quality results) | K10 | K05, K06, K08, K09, K12, K15, K16; K01 (administration; `k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml), [catalogue](../contracts/k10-model.catalogue.yaml) |
+| `k10.model.v1` (generations, embeddings, rerankings, speech; catalogue, routing rules, quality results) | K10 | K05, K06, K08, K09, K12, K15, K16; K01 (administration; `k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml), [catalogue](../contracts/k10-model.catalogue.yaml) |
 | `k10.provider.v1` (decided calls, inside K10) | K10 (`k10-adapter`) | K10 (`k10-gateway`) | OpenAPI | draft, [file](../contracts/k10-provider.openapi.yaml) |
 | `k10.configuration.v1` (hosts of providers to which calls may go; languages and own patterns for masking) | operator | K10 | JSON Schema (YAML) | draft, [file](../contracts/k10-configuration.schema.yaml) |
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |

@@ -35,7 +35,10 @@ type textEvent struct {
 // Calls returns the operations of k10.provider.v1. A halt that the gate reports ends running calls.
 func Calls(caller *calls.Caller, gate server.Gate) server.Handlers {
 	made := &carrier{caller, gate, make(chan struct{}, CallsAtATime)}
-	return server.Handlers{"generateAt": made.generate, "embedAt": made.embed}
+	return server.Handlers{
+		"generateAt": made.generate, "embedAt": inOnePiece(made, caller.Embed),
+		"rerankAt": inOnePiece(made, caller.Rerank),
+	}
 }
 
 // generate opens a call for text. The stream begins only when the provider has accepted the call.
@@ -72,23 +75,25 @@ func (c *carrier) generate(ctx context.Context, request *server.Request) (*serve
 	}), nil
 }
 
-// embed carries out a call for vectors.
-func (c *carrier) embed(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	var call calls.Embedding
-	if err := request.Decode(&call); err != nil {
-		return nil, err
+// inOnePiece returns the handler for calls whose answer comes in one piece.
+func inOnePiece[Call, Read any](c *carrier, work func(context.Context, Call) (Read, error)) server.Handler {
+	return func(ctx context.Context, request *server.Request) (*server.Answer, error) {
+		var call Call
+		if err := request.Decode(&call); err != nil {
+			return nil, err
+		}
+		running, end, err := c.start(ctx, request.Call)
+		if err != nil {
+			return nil, err
+		}
+		defer end(nil)
+		defer bind(ctx, end)()
+		read, err := work(running, call)
+		if err != nil {
+			return nil, err
+		}
+		return server.JSON(http.StatusOK, read), nil
 	}
-	running, end, err := c.start(ctx, request.Call)
-	if err != nil {
-		return nil, err
-	}
-	defer end(nil)
-	defer bind(ctx, end)()
-	vectors, err := c.caller.Embed(running, call)
-	if err != nil {
-		return nil, err
-	}
-	return server.JSON(http.StatusOK, vectors), nil
 }
 
 // start takes a place for a call and returns its context. That ends at the deadline of the caller,

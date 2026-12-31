@@ -113,7 +113,7 @@ func start(t *testing.T) *stage {
 		"checkAdmission": made.registry.check,
 	})
 	settings["K10_ADAPTER_ADDRESS"] = made.provide("k10-adapter", carrier.Contract, server.Handlers{
-		"generateAt": made.outlet.generateAt, "embedAt": made.outlet.embedAt,
+		"generateAt": made.outlet.generateAt, "embedAt": made.outlet.embedAt, "rerankAt": made.outlet.rerankAt,
 	})
 	settings["K16_ADDRESS"] = made.provide("k16", budget.Contract, server.Handlers{
 		"reserve": made.purse.reserve, "commit": made.purse.commit, "release": made.purse.release,

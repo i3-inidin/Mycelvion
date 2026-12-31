@@ -105,6 +105,12 @@ func (w *world) Embed(ctx context.Context, offer routing.Offer, texts []string) 
 	return Vectors{Vectors: [][]float32{{1}}, Tokens: &Tokens{Input: 1_000}}, nil
 }
 
+// Rerank implements Carrier.
+func (w *world) Rerank(_ context.Context, offer routing.Offer, wanted Reranking) (Scores, error) {
+	w.note("call %s", offer.Model.ID)
+	return Scores{Scores: make([]float64, len(wanted.Documents))}, nil
+}
+
 // Reserve, Commit and Release implement Budgets.
 func (w *world) Reserve(_ context.Context, estimate Estimate) (wire.ID, bool, error) {
 	w.note("reserve %g for %s", estimate.Cents, estimate.Model)

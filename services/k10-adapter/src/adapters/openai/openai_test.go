@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,6 +54,15 @@ func TestRequests(t *testing.T) {
 	request, err := openai.Mistral.Embed(calls.Embedding{Target: calls.Target{Model: "m"}, Inputs: []string{"a", "b"}})
 	if err != nil || request.Path != "/embeddings" || string(request.Body) != `{"model":"m","input":["a","b"]}` {
 		t.Errorf("%s %s, %v", request.Path, request.Body, err)
+	}
+	ranking := calls.Reranking{Target: calls.Target{Model: "m"}, Query: "q", Documents: []string{"a", ""}}
+	request, err = openai.Compatible.Rerank(ranking)
+	if expected := `{"model":"m","query":"q","documents":["a",""],"return_documents":false}`; err != nil ||
+		request.Path != "/rerank" || string(request.Body) != expected {
+		t.Errorf("%s %s, %v", request.Path, request.Body, err)
+	}
+	if _, err := openai.Mistral.Rerank(ranking); err == nil {
+		t.Error("scores are ordered from an interface that has none")
 	}
 }
 
@@ -174,6 +184,32 @@ func TestVectors(t *testing.T) {
 		}
 		if fits && (vectors.Vectors[0][1] != 2 || vectors.Vectors[1][0] != 3 || numbers(vectors.Tokens) != "3 0") {
 			t.Errorf("vectors %+v", vectors)
+		}
+	}
+}
+
+func TestScores(t *testing.T) {
+	const (
+		best = `{"index":1,"relevance_score":0.9,"document":{"text":"b"}}`
+		last = `{"index":0,"relevance_score":-2e-3}`
+	)
+	for text, tokens := range map[string]string{
+		`{"results":[` + best + `,` + last + `],"usage":{"prompt_tokens":5,"total_tokens":5}}`: "5 0",
+		`{"results":[` + best + `,` + last + `]}`:                                              "none",
+		`{"results":[` + best + `,` + last + `],"usage":{"total_tokens":-1}}`:                  "",
+		`{"results":[` + best + `]}`:                                                           "",
+		`{"results":[` + best + `,` + best + `]}`:                                              "",
+		`{"results":[` + best + `,{"index":2,"relevance_score":0.1}]}`:                         "",
+		`{"results":[` + best + `,{"index":0}]}`:                                               "",
+		`{"results":[` + best + `,{"index":0,"relevance_score":"high"}]}`:                      "",
+		`{"error":{"message":"none"}}`:                                                         "",
+	} {
+		scores, err := openai.Compatible.ReadScores(strings.NewReader(text), 2)
+		if (tokens == "") != (err != nil) {
+			t.Errorf("%s: %v", text, err)
+		}
+		if err == nil && (!slices.Equal(scores.Scores, []float64{-0.002, 0.9}) || numbers(scores.Tokens) != tokens) {
+			t.Errorf("%s: %+v", text, scores)
 		}
 	}
 }

@@ -4,20 +4,20 @@
 
 Sends every model call to a model that is allowed for its data class, within the budget. Design: [HLD](../../docs/components/K10-model-gateway/hld.md), [LLD](../../docs/components/K10-model-gateway/lld.md).
 
-Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for text (`generate`, also as a stream) and vectors (`embed`) with budget, circuit breakers and evidence. A call of an agent is a step of its task plan: K10 uses the token once and writes what became of the step. A model that must not have personal data gets placeholders in their place, and the caller gets an answer with the values put back. What is missing is listed in section 11 of the LLD.
+Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for text (`generate`, also as a stream), vectors (`embed`) and scores (`rerank`: how well documents answer a query) with budget, circuit breakers and evidence. A call of an agent is a step of its task plan: K10 uses the token once and writes what became of the step. A model that must not have personal data gets placeholders in their place, and the caller gets an answer with the values put back. What is missing is listed in section 11 of the LLD.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed` and `health`; every other operation answers `k10.unavailable.not_built` |
+| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
 | `k10.configuration.v1` | 0.3 | read at the start |
 | `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality` |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1` | 0.5 | called: `checkAdmission` for models |
 | `k04.events.v1` | 0.2 | watched: changes of admissions and entries, which end kept answers early |
 | `k02.identity.v1` | 0.19 | called: `getFacts` for the groups of a person, if an area has rules for groups |
-| `k10.provider.v1` | 0.2 | called: `generateAt` and `embedAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
+| `k10.provider.v1` | 0.3 | called: `generateAt`, `embedAt` and `rerankAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
 | `k16.budget.v1` | 0.3 | called: `reserve`, `commit`, `release` |
 | – | – | called: the interface of the Presidio analyzer, [k10-masking](../k10-masking/README.md), a program that is not ours |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
