@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.11 (a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 31 Dec 2026, draft 0.12 (a halt ends runtimes, not the tokens of people and components, 3.6; a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | Halt service | API, Raft state machine, state versions | Go, 3 nodes, `hashicorp/raft` with BoltDB log on local volumes |
 | Watchers | Signs of life of K13 and K18; turn missing ones into system halts | Inside the halt service: every node listens, only the leader orders |
-| Executor | Has open action tokens revoked at K19 and publishes the events that K02 acts on (3.6) | Inside the halt service, leader only, idempotent, retried |
+| Executor | Has open action tokens revoked at K19 and publishes the events (3.6) | Inside the halt service, leader only, idempotent, retried |
 | Journal forwarder | Sends journal entries to K13; marks gaps | Inside the halt service, leader only |
 | Client library | For crossings: poll or stream, cache, fail-closed timer, match a request against halts | Go and Rust |
 
@@ -120,10 +120,12 @@ Every component that follows the state or the events acts by itself; K14 calls o
 
 | Halt | What follows |
 |---|---|
-| `installation`, `area`, `agent` | K02 revokes runtimes and tokens on the event `k14.halted` |
+| `installation`, `area`, `agent` | K02 ends the runtimes of the agents it covers on the event `k14.halted`, and with them their grants, plans and step tokens ([K02 LLD part 5](../K02-identity/lld-agents.md), 3) |
 | `installation`, `area`, `agent`, `tool`, `action_type`, `task`, `token` | K14 has K19 revoke the open action tokens, in an installation that has a K19 (stage 2) |
 | `key` | K18 sees the halt in the state, locks the key and publishes `k18.key.locked`, which K02 and K19 follow |
 | `system` | Nothing: a component is missing, no right was misused |
+
+**Tokens of people and components stay valid.** To revoke them would stop nothing that the halt does not stop already, because every crossing follows the state itself. It would last for seconds only: K02 gives out tokens during a halt, since people have to sign in to end it (3.9). And it would give the wrong answer, because a crossing checks the token before the halt and would say `forbidden` instead of `halted`. A token from before a halt therefore works again when the halt is over, for at most the rest of its 5 minutes; whoever has it could get a new one anyway. Who must lose the platform is disabled at the IDM (K02 LLD 6.4). A runtime is different: it lives for hours, and the agent would go on in the middle of its task.
 
 K14 calls K19 on its own account, by its certificate and with the purpose `system.revocations`, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
 
