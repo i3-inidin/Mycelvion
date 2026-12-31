@@ -8,7 +8,7 @@ info:
   tags:
   - name: k04
     description: "K04 Registry marketplace"
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K04 events (K04 LLD, sections 3 and 4), as CloudEvents 1.0. Consumers invalidate admission\
     \ caches on receipt. Every event is published after its K13 entry exists (outbox) and carries the\
     \ reference of that entry.\n"
@@ -21,6 +21,7 @@ info:
   - k06
   - k07
   - k08
+  - k09
   - k10
   - k11
   - k12
