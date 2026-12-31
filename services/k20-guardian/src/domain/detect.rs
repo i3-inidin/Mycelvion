@@ -4,9 +4,13 @@
 
 mod account;
 mod encoded;
+mod groups;
+mod mailbox;
 mod money;
+mod national;
 mod numeral;
 mod page;
+mod phone;
 mod plain;
 
 use std::collections::BTreeSet;
@@ -38,6 +42,7 @@ pub struct Facts {
     recipients: Recipients,
     ibans: Accounts,
     amounts: Amounts,
+    personal_data: PersonalData,
 }
 
 /// Whom the request reaches.
@@ -63,6 +68,27 @@ struct Amounts {
     count: usize,
     /// In hundredths of its currency.
     largest_cents: u64,
+}
+
+/// How many different values belong to persons, and of which classes they are.
+#[derive(Debug, Serialize)]
+struct PersonalData {
+    count: usize,
+    classes: BTreeSet<Class>,
+}
+
+/// A class of personal data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Class {
+    /// The address of a mailbox.
+    Email,
+    /// An account number.
+    Iban,
+    /// The number that a state or an insurance gives to a person.
+    NationalId,
+    /// A telephone number.
+    Phone,
 }
 
 /// Finds the facts for one organisation.
@@ -92,6 +118,9 @@ impl Detector {
             found.search(&seen);
         }
         let largest = found.amounts.last();
+        let accounts = found.accounts.iter().map(|_| Class::Iban);
+        let persons = found.persons.iter().map(|(class, _)| *class);
+        let persons: Vec<_> = accounts.chain(persons).collect();
         Facts {
             recipients: self.recipients(&content.recipients),
             ibans: Accounts {
@@ -101,6 +130,10 @@ impl Detector {
             amounts: Amounts {
                 count: found.amounts.len(),
                 largest_cents: largest.map_or(0, |amount| amount.hundredths),
+            },
+            personal_data: PersonalData {
+                count: persons.len(),
+                classes: persons.into_iter().collect(),
             },
         }
     }
@@ -123,6 +156,8 @@ struct Findings {
     accounts: BTreeSet<String>,
     forms: BTreeSet<Form>,
     amounts: BTreeSet<Amount>,
+    /// What belongs to persons, besides the account numbers.
+    persons: BTreeSet<(Class, String)>,
 }
 
 impl Findings {
@@ -135,6 +170,21 @@ impl Findings {
             self.forms.insert(found.form);
         }
         self.amounts.extend(money::find(&signs));
+        self.search_persons(&mut signs);
+    }
+
+    /// Searches a text without its account numbers for what belongs to persons.
+    fn search_persons(&mut self, signs: &mut [char]) {
+        let mailboxes = mailbox::find(signs).into_iter();
+        let mailboxes = mailboxes.map(|address| (Class::Email, address));
+        self.persons.extend(mailboxes);
+        for found in national::find(signs, &groups::chains(signs)) {
+            signs[found.place].fill(TAKEN);
+            self.persons.insert((Class::NationalId, found.number));
+        }
+        let numbers = phone::find(signs, &groups::chains(signs)).into_iter();
+        let numbers = numbers.map(|number| (Class::Phone, number));
+        self.persons.extend(numbers);
     }
 
     /// Searches what is hidden in a text for account numbers, and what is hidden in that.
