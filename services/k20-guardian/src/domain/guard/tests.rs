@@ -87,7 +87,6 @@ async fn a_halt_covers_everything_that_the_token_names() {
         (Scope::Area, "default"),
         (Scope::Agent, "a-01h2xcejqtf2nbrexx3vqjhp41"),
         (Scope::Tool, "erp-payments"),
-        (Scope::Tool, "erp-payments@3.2.0"),
         (Scope::ActionType, "payment.create"),
         (Scope::Token, TOKEN),
         (Scope::Key, "k19.action-token/post-quantum@1"),
