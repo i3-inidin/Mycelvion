@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.accounts.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.agents.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.23.0",
+ "version": "0.24.0",
  "consumers": [
   "k01",
   "k03",
@@ -18,7 +18,8 @@
   "k16",
   "k17",
   "k19",
-  "k20"
+  "k20",
+  "k21"
  ],
  "operations": [
   {
@@ -332,16 +333,23 @@
    "id": "startRuntime",
    "method": "POST",
    "path": "/v1/runtimes",
-   "summary": "Register an agent runtime with its ephemeral public key",
+   "summary": "Register the runtime of an agent with its public key",
    "security": [
     [
      "mtls"
     ]
    ],
    "consumers": [
-    "k06"
+    "k06",
+    "k07"
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.startRuntime.parameter.Mycelvion-Purpose"
+    },
     {
      "name": "Mycelvion-Run",
      "in": "header",
@@ -365,6 +373,12 @@
     "403": {
      "application/problem+json": "op.startRuntime.403"
     },
+    "404": {
+     "application/problem+json": "op.startRuntime.404"
+    },
+    "409": {
+     "application/problem+json": "op.startRuntime.409"
+    },
     "503": {
      "application/problem+json": "op.startRuntime.503"
     }
@@ -374,12 +388,20 @@
    "id": "getRuntime",
    "method": "GET",
    "path": "/v1/runtimes/{runtime}",
-   "summary": "",
+   "summary": "One runtime and its state",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -406,8 +428,17 @@
     "200": {
      "application/json": "op.getRuntime.200"
     },
+    "400": {
+     "application/problem+json": "op.getRuntime.400"
+    },
+    "403": {
+     "application/problem+json": "op.getRuntime.403"
+    },
     "404": {
      "application/problem+json": "op.getRuntime.404"
+    },
+    "503": {
+     "application/problem+json": "op.getRuntime.503"
     }
    }
   },
@@ -415,12 +446,20 @@
    "id": "stopRuntime",
    "method": "DELETE",
    "path": "/v1/runtimes/{runtime}",
-   "summary": "Stop (by the runtime itself) or kill (by K14 or the responsible person)",
+   "summary": "Stop a runtime at the end of its session, or kill it",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -451,8 +490,14 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.stopRuntime.400"
+    },
     "403": {
      "application/problem+json": "op.stopRuntime.403"
+    },
+    "404": {
+     "application/problem+json": "op.stopRuntime.404"
     },
     "503": {
      "application/problem+json": "op.stopRuntime.503"
@@ -463,12 +508,15 @@
    "id": "listAgents",
    "method": "GET",
    "path": "/v1/agents",
-   "summary": "",
+   "summary": "Agents of the area of the token, by pseudonym",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -484,22 +532,37 @@
      "schema": "op.listAgents.parameter.Mycelvion-Run"
     },
     {
-     "name": "area",
-     "in": "query",
-     "required": false,
-     "schema": "op.listAgents.parameter.area"
-    },
-    {
      "name": "state",
      "in": "query",
      "required": false,
      "schema": "op.listAgents.parameter.state"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listAgents.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listAgents.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listAgents.200"
+    },
+    "400": {
+     "application/problem+json": "op.listAgents.400"
+    },
+    "403": {
+     "application/problem+json": "op.listAgents.403"
+    },
+    "503": {
+     "application/problem+json": "op.listAgents.503"
     }
    }
   },
@@ -513,6 +576,9 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -574,21 +640,7 @@
    ],
    "consumers": [
     "k01",
-    "k03",
-    "k04",
-    "k05",
     "k06",
-    "k07",
-    "k09",
-    "k10",
-    "k11",
-    "k12",
-    "k14",
-    "k15",
-    "k16",
-    "k17",
-    "k19",
-    "k20",
     "k21"
    ],
    "parameters": [
@@ -616,8 +668,17 @@
     "200": {
      "application/json": "op.getAgent.200"
     },
+    "400": {
+     "application/problem+json": "op.getAgent.400"
+    },
+    "403": {
+     "application/problem+json": "op.getAgent.403"
+    },
     "404": {
      "application/problem+json": "op.getAgent.404"
+    },
+    "503": {
+     "application/problem+json": "op.getAgent.503"
     }
    }
   },
@@ -625,12 +686,15 @@
    "id": "changeAgent",
    "method": "PATCH",
    "path": "/v1/agents/{agent}",
-   "summary": "Change owner, responsible person, ceiling, scopes or state",
+   "summary": "Change owner, responsible person, ceiling, scopes, registry entry or state",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -680,6 +744,9 @@
     "403": {
      "application/problem+json": "op.changeAgent.403"
     },
+    "404": {
+     "application/problem+json": "op.changeAgent.404"
+    },
     "409": {
      "application/problem+json": "op.changeAgent.409"
     },
@@ -689,15 +756,94 @@
    }
   },
   {
+   "id": "listDeployments",
+   "method": "GET",
+   "path": "/v1/agents/{agent}/deployments",
+   "summary": "Deployments of an agent, except withdrawn ones",
+   "security": [
+    [
+     "mtls"
+    ],
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "agent",
+     "in": "path",
+     "required": true,
+     "schema": "op.listDeployments.parameter.agent"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDeployments.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDeployments.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "person",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDeployments.parameter.person"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDeployments.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDeployments.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listDeployments.200"
+    },
+    "400": {
+     "application/problem+json": "op.listDeployments.400"
+    },
+    "403": {
+     "application/problem+json": "op.listDeployments.403"
+    },
+    "404": {
+     "application/problem+json": "op.listDeployments.404"
+    },
+    "503": {
+     "application/problem+json": "op.listDeployments.503"
+    }
+   }
+  },
+  {
    "id": "createDeployment",
    "method": "POST",
    "path": "/v1/agents/{agent}/deployments",
-   "summary": "",
+   "summary": "Put an active agent into operation, or activate the own personal instance",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -741,8 +887,154 @@
     "403": {
      "application/problem+json": "op.createDeployment.403"
     },
+    "404": {
+     "application/problem+json": "op.createDeployment.404"
+    },
+    "409": {
+     "application/problem+json": "op.createDeployment.409"
+    },
     "503": {
      "application/problem+json": "op.createDeployment.503"
+    }
+   }
+  },
+  {
+   "id": "changeDeployment",
+   "method": "PATCH",
+   "path": "/v1/agents/{agent}/deployments/{deployment}",
+   "summary": "List a deployment in the agent directory, set its version, or withdraw it",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "agent",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeDeployment.parameter.agent"
+    },
+    {
+     "name": "deployment",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeDeployment.parameter.deployment"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeDeployment.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeDeployment.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeDeployment.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/merge-patch+json": "op.changeDeployment.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.changeDeployment.200"
+    },
+    "400": {
+     "application/problem+json": "op.changeDeployment.400"
+    },
+    "403": {
+     "application/problem+json": "op.changeDeployment.403"
+    },
+    "404": {
+     "application/problem+json": "op.changeDeployment.404"
+    },
+    "409": {
+     "application/problem+json": "op.changeDeployment.409"
+    },
+    "503": {
+     "application/problem+json": "op.changeDeployment.503"
+    }
+   }
+  },
+  {
+   "id": "recordReview",
+   "method": "POST",
+   "path": "/v1/agents/{agent}/reviews",
+   "summary": "Record a qualification or oversight review by a person",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "agent",
+     "in": "path",
+     "required": true,
+     "schema": "op.recordReview.parameter.agent"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.recordReview.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.recordReview.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.recordReview.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.recordReview.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.recordReview.201"
+    },
+    "400": {
+     "application/problem+json": "op.recordReview.400"
+    },
+    "403": {
+     "application/problem+json": "op.recordReview.403"
+    },
+    "404": {
+     "application/problem+json": "op.recordReview.404"
+    },
+    "409": {
+     "application/problem+json": "op.recordReview.409"
+    },
+    "503": {
+     "application/problem+json": "op.recordReview.503"
     }
    }
   },
@@ -750,12 +1042,15 @@
    "id": "proposeReassignment",
    "method": "POST",
    "path": "/v1/agents/{agent}/reassignments",
-   "summary": "Propose a new owner or responsible person (area administrator; K02 LLD 6.5)",
+   "summary": "Propose a new owner or responsible person (K02 LLD part 5, 1)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -793,8 +1088,20 @@
     "201": {
      "application/json": "op.proposeReassignment.201"
     },
+    "400": {
+     "application/problem+json": "op.proposeReassignment.400"
+    },
     "403": {
      "application/problem+json": "op.proposeReassignment.403"
+    },
+    "404": {
+     "application/problem+json": "op.proposeReassignment.404"
+    },
+    "409": {
+     "application/problem+json": "op.proposeReassignment.409"
+    },
+    "503": {
+     "application/problem+json": "op.proposeReassignment.503"
     }
    }
   },
@@ -802,12 +1109,15 @@
    "id": "confirmReassignment",
    "method": "POST",
    "path": "/v1/agents/{agent}/reassignments/{reassignment}/confirmation",
-   "summary": "Confirm or reject; never by the proposer, never with an agent token",
+   "summary": "Confirm or reject; never by the proposer",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -845,11 +1155,20 @@
     "200": {
      "application/json": "op.confirmReassignment.200"
     },
+    "400": {
+     "application/problem+json": "op.confirmReassignment.400"
+    },
     "403": {
      "application/problem+json": "op.confirmReassignment.403"
     },
+    "404": {
+     "application/problem+json": "op.confirmReassignment.404"
+    },
     "409": {
      "application/problem+json": "op.confirmReassignment.409"
+    },
+    "503": {
+     "application/problem+json": "op.confirmReassignment.503"
     }
    }
   },
@@ -857,12 +1176,15 @@
    "id": "listServiceAccounts",
    "method": "GET",
    "path": "/v1/service-accounts",
-   "summary": "",
+   "summary": "Service accounts of the area of the token that the caller may see",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -876,12 +1198,39 @@
      "in": "header",
      "required": true,
      "schema": "op.listServiceAccounts.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listServiceAccounts.parameter.state"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listServiceAccounts.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listServiceAccounts.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listServiceAccounts.200"
+    },
+    "400": {
+     "application/problem+json": "op.listServiceAccounts.400"
+    },
+    "403": {
+     "application/problem+json": "op.listServiceAccounts.403"
+    },
+    "503": {
+     "application/problem+json": "op.listServiceAccounts.503"
     }
    }
   },
@@ -895,6 +1244,9 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -926,8 +1278,70 @@
     "201": {
      "application/json": "op.requestServiceAccount.201"
     },
+    "400": {
+     "application/problem+json": "op.requestServiceAccount.400"
+    },
     "403": {
      "application/problem+json": "op.requestServiceAccount.403"
+    },
+    "409": {
+     "application/problem+json": "op.requestServiceAccount.409"
+    },
+    "503": {
+     "application/problem+json": "op.requestServiceAccount.503"
+    }
+   }
+  },
+  {
+   "id": "getServiceAccount",
+   "method": "GET",
+   "path": "/v1/service-accounts/{account}",
+   "summary": "One service account, with the change that waits for approval",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "account",
+     "in": "path",
+     "required": true,
+     "schema": "op.getServiceAccount.parameter.account"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getServiceAccount.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getServiceAccount.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getServiceAccount.200"
+    },
+    "400": {
+     "application/problem+json": "op.getServiceAccount.400"
+    },
+    "403": {
+     "application/problem+json": "op.getServiceAccount.403"
+    },
+    "404": {
+     "application/problem+json": "op.getServiceAccount.404"
+    },
+    "503": {
+     "application/problem+json": "op.getServiceAccount.503"
     }
    }
   },
@@ -935,12 +1349,15 @@
    "id": "changeServiceAccount",
    "method": "PATCH",
    "path": "/v1/service-accounts/{account}",
-   "summary": "Owner or deputy changes the user list; owner, deputy or rights need a new approval",
+   "summary": "Change the user list or the state, or ask for a new owner, deputy or rights",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -984,11 +1401,20 @@
     "200": {
      "application/json": "op.changeServiceAccount.200"
     },
+    "400": {
+     "application/problem+json": "op.changeServiceAccount.400"
+    },
     "403": {
      "application/problem+json": "op.changeServiceAccount.403"
     },
+    "404": {
+     "application/problem+json": "op.changeServiceAccount.404"
+    },
     "409": {
      "application/problem+json": "op.changeServiceAccount.409"
+    },
+    "503": {
+     "application/problem+json": "op.changeServiceAccount.503"
     }
    }
   },
@@ -996,12 +1422,15 @@
    "id": "approveServiceAccount",
    "method": "POST",
    "path": "/v1/service-accounts/{account}/approvals",
-   "summary": "An area administrator approves or rejects; two different ones, never the owner or deputy",
+   "summary": "An administrator approves or rejects the account, or the change that waits",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -1033,8 +1462,81 @@
     "200": {
      "application/json": "op.approveServiceAccount.200"
     },
+    "400": {
+     "application/problem+json": "op.approveServiceAccount.400"
+    },
     "403": {
      "application/problem+json": "op.approveServiceAccount.403"
+    },
+    "404": {
+     "application/problem+json": "op.approveServiceAccount.404"
+    },
+    "409": {
+     "application/problem+json": "op.approveServiceAccount.409"
+    },
+    "503": {
+     "application/problem+json": "op.approveServiceAccount.503"
+    }
+   }
+  },
+  {
+   "id": "confirmServiceAccount",
+   "method": "POST",
+   "path": "/v1/service-accounts/{account}/confirmations",
+   "summary": "Periodic review by the owner - account, users and rights are still right",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "account",
+     "in": "path",
+     "required": true,
+     "schema": "op.confirmServiceAccount.parameter.account"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmServiceAccount.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmServiceAccount.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmServiceAccount.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.confirmServiceAccount.200"
+    },
+    "400": {
+     "application/problem+json": "op.confirmServiceAccount.400"
+    },
+    "403": {
+     "application/problem+json": "op.confirmServiceAccount.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmServiceAccount.404"
+    },
+    "409": {
+     "application/problem+json": "op.confirmServiceAccount.409"
+    },
+    "503": {
+     "application/problem+json": "op.confirmServiceAccount.503"
     }
    }
   },
@@ -1131,70 +1633,18 @@
    }
   },
   {
-   "id": "recordReview",
-   "method": "POST",
-   "path": "/v1/agents/{agent}/reviews",
-   "summary": "Record a qualification or oversight review by a person",
-   "security": [
-    [
-     "accessToken",
-     "mtls"
-    ]
-   ],
-   "parameters": [
-    {
-     "name": "agent",
-     "in": "path",
-     "required": true,
-     "schema": "op.recordReview.parameter.agent"
-    },
-    {
-     "name": "Mycelvion-Purpose",
-     "in": "header",
-     "required": true,
-     "schema": "op.recordReview.parameter.Mycelvion-Purpose"
-    },
-    {
-     "name": "Mycelvion-Run",
-     "in": "header",
-     "required": true,
-     "schema": "op.recordReview.parameter.Mycelvion-Run"
-    },
-    {
-     "name": "Idempotency-Key",
-     "in": "header",
-     "required": true,
-     "schema": "op.recordReview.parameter.Idempotency-Key"
-    }
-   ],
-   "request": {
-    "required": true,
-    "content": {
-     "application/json": "op.recordReview.request"
-    }
-   },
-   "responses": {
-    "201": {
-     "application/json": "op.recordReview.201"
-    },
-    "403": {
-     "application/problem+json": "op.recordReview.403"
-    },
-    "503": {
-     "application/problem+json": "op.recordReview.503"
-    }
-   }
-  },
-  {
    "id": "listDelegations",
    "method": "GET",
    "path": "/v1/delegations",
-   "summary": "",
+   "summary": "Delegations in the area of the token that the caller may see",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -1226,12 +1676,33 @@
      "in": "query",
      "required": false,
      "schema": "op.listDelegations.parameter.active"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDelegations.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDelegations.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listDelegations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listDelegations.400"
+    },
+    "403": {
+     "application/problem+json": "op.listDelegations.403"
+    },
+    "503": {
+     "application/problem+json": "op.listDelegations.503"
     }
    }
   },
@@ -1239,12 +1710,15 @@
    "id": "createDelegation",
    "method": "POST",
    "path": "/v1/delegations",
-   "summary": "A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)",
+   "summary": "A person lets one agent act for them; tokens with an act claim are refused (I-06)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -1282,6 +1756,9 @@
     "403": {
      "application/problem+json": "op.createDelegation.403"
     },
+    "404": {
+     "application/problem+json": "op.createDelegation.404"
+    },
     "409": {
      "application/problem+json": "op.createDelegation.409"
     },
@@ -1294,12 +1771,20 @@
    "id": "getDelegation",
    "method": "GET",
    "path": "/v1/delegations/{delegation}",
-   "summary": "",
+   "summary": "One delegation and its state",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1326,8 +1811,17 @@
     "200": {
      "application/json": "op.getDelegation.200"
     },
+    "400": {
+     "application/problem+json": "op.getDelegation.400"
+    },
+    "403": {
+     "application/problem+json": "op.getDelegation.403"
+    },
     "404": {
      "application/problem+json": "op.getDelegation.404"
+    },
+    "503": {
+     "application/problem+json": "op.getDelegation.503"
     }
    }
   },
@@ -1335,12 +1829,15 @@
    "id": "revokeDelegation",
    "method": "DELETE",
    "path": "/v1/delegations/{delegation}",
-   "summary": "",
+   "summary": "Revoke a delegation; its grants, plans and tokens end with it",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -1371,8 +1868,14 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.revokeDelegation.400"
+    },
     "403": {
      "application/problem+json": "op.revokeDelegation.403"
+    },
+    "404": {
+     "application/problem+json": "op.revokeDelegation.404"
     },
     "503": {
      "application/problem+json": "op.revokeDelegation.503"
@@ -1383,12 +1886,15 @@
    "id": "confirmDelegation",
    "method": "POST",
    "path": "/v1/delegations/{delegation}/confirmations",
-   "summary": "Periodic review by the delegator",
+   "summary": "Periodic review by the person who delegated",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -1420,8 +1926,17 @@
     "200": {
      "application/json": "op.confirmDelegation.200"
     },
+    "400": {
+     "application/problem+json": "op.confirmDelegation.400"
+    },
     "403": {
      "application/problem+json": "op.confirmDelegation.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmDelegation.404"
+    },
+    "409": {
+     "application/problem+json": "op.confirmDelegation.409"
     },
     "503": {
      "application/problem+json": "op.confirmDelegation.503"
@@ -1435,9 +1950,17 @@
    "summary": "Issue the task grant for exactly one mandate (at most 1 hour, closed with the task)",
    "security": [
     [
+     "mtls"
+    ],
+    [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1481,6 +2004,12 @@
     "403": {
      "application/problem+json": "op.createTaskGrant.403"
     },
+    "404": {
+     "application/problem+json": "op.createTaskGrant.404"
+    },
+    "409": {
+     "application/problem+json": "op.createTaskGrant.409"
+    },
     "503": {
      "application/problem+json": "op.createTaskGrant.503"
     }
@@ -1490,12 +2019,16 @@
    "id": "getTaskGrant",
    "method": "GET",
    "path": "/v1/task-grants/{grant}",
-   "summary": "",
+   "summary": "One task grant and its state",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1522,8 +2055,17 @@
     "200": {
      "application/json": "op.getTaskGrant.200"
     },
+    "400": {
+     "application/problem+json": "op.getTaskGrant.400"
+    },
+    "403": {
+     "application/problem+json": "op.getTaskGrant.403"
+    },
     "404": {
      "application/problem+json": "op.getTaskGrant.404"
+    },
+    "503": {
+     "application/problem+json": "op.getTaskGrant.503"
     }
    }
   },
@@ -1531,12 +2073,16 @@
    "id": "closeTaskGrant",
    "method": "DELETE",
    "path": "/v1/task-grants/{grant}",
-   "summary": "Close the grant when its session ends or its workflow step completes; its plans and tokens end with it",
+   "summary": "Close the grant when its session ends or its workflow step completes",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1561,8 +2107,14 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.closeTaskGrant.400"
+    },
     "403": {
      "application/problem+json": "op.closeTaskGrant.403"
+    },
+    "404": {
+     "application/problem+json": "op.closeTaskGrant.404"
     },
     "503": {
      "application/problem+json": "op.closeTaskGrant.503"
@@ -1576,9 +2128,12 @@
    "summary": "The agent files the plan for its open task grant; K02 checks every step and has the plan signed",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1598,6 +2153,12 @@
      "in": "header",
      "required": true,
      "schema": "op.fileTaskPlan.parameter.Idempotency-Key"
+    },
+    {
+     "name": "DPoP",
+     "in": "header",
+     "required": true,
+     "schema": "op.fileTaskPlan.parameter.DPoP"
     }
    ],
    "request": {
@@ -1616,6 +2177,9 @@
     "403": {
      "application/problem+json": "op.fileTaskPlan.403"
     },
+    "404": {
+     "application/problem+json": "op.fileTaskPlan.404"
+    },
     "409": {
      "application/problem+json": "op.fileTaskPlan.409"
     },
@@ -1628,12 +2192,24 @@
    "id": "getTaskPlan",
    "method": "GET",
    "path": "/v1/task-plans/{plan}",
-   "summary": "Plan with step states; for the agent, its person, K01 and the crossings",
+   "summary": "Plan with the states of its steps",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k05",
+    "k06",
+    "k07",
+    "k09",
+    "k10",
+    "k11"
    ],
    "parameters": [
     {
@@ -1660,8 +2236,17 @@
     "200": {
      "application/json": "op.getTaskPlan.200"
     },
+    "400": {
+     "application/problem+json": "op.getTaskPlan.400"
+    },
+    "403": {
+     "application/problem+json": "op.getTaskPlan.403"
+    },
     "404": {
      "application/problem+json": "op.getTaskPlan.404"
+    },
+    "503": {
+     "application/problem+json": "op.getTaskPlan.503"
     }
    }
   },
@@ -1672,9 +2257,17 @@
    "summary": "Close the plan when the task ends; all its step tokens end with it",
    "security": [
     [
+     "mtls"
+    ],
+    [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
    ],
    "parameters": [
     {
@@ -1694,13 +2287,25 @@
      "in": "header",
      "required": true,
      "schema": "op.closeTaskPlan.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "outcome",
+     "in": "query",
+     "required": false,
+     "schema": "op.closeTaskPlan.parameter.outcome"
     }
    ],
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.closeTaskPlan.400"
+    },
     "403": {
      "application/problem+json": "op.closeTaskPlan.403"
+    },
+    "404": {
+     "application/problem+json": "op.closeTaskPlan.404"
     },
     "503": {
      "application/problem+json": "op.closeTaskPlan.503"
@@ -1711,12 +2316,19 @@
    "id": "listStandingOrders",
    "method": "GET",
    "path": "/v1/standing-orders",
-   "summary": "The caller's own standing orders; the K06 controller sees those of its triggers",
+   "summary": "Standing orders in the order of their IDs",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06"
    ],
    "parameters": [
     {
@@ -1736,12 +2348,33 @@
      "in": "query",
      "required": false,
      "schema": "op.listStandingOrders.parameter.state"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listStandingOrders.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listStandingOrders.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listStandingOrders.200"
+    },
+    "400": {
+     "application/problem+json": "op.listStandingOrders.400"
+    },
+    "403": {
+     "application/problem+json": "op.listStandingOrders.403"
+    },
+    "503": {
+     "application/problem+json": "op.listStandingOrders.503"
     }
    }
   },
@@ -1801,12 +2434,19 @@
    "id": "getStandingOrder",
    "method": "GET",
    "path": "/v1/standing-orders/{order}",
-   "summary": "",
+   "summary": "One standing order and its state",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k06"
    ],
    "parameters": [
     {
@@ -1833,8 +2473,17 @@
     "200": {
      "application/json": "op.getStandingOrder.200"
     },
+    "400": {
+     "application/problem+json": "op.getStandingOrder.400"
+    },
+    "403": {
+     "application/problem+json": "op.getStandingOrder.403"
+    },
     "404": {
      "application/problem+json": "op.getStandingOrder.404"
+    },
+    "503": {
+     "application/problem+json": "op.getStandingOrder.503"
     }
    }
   },
@@ -1872,8 +2521,14 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.revokeStandingOrder.400"
+    },
     "403": {
      "application/problem+json": "op.revokeStandingOrder.403"
+    },
+    "404": {
+     "application/problem+json": "op.revokeStandingOrder.404"
     },
     "503": {
      "application/problem+json": "op.revokeStandingOrder.503"
@@ -1966,8 +2621,14 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.revokeOrderKey.400"
+    },
     "403": {
      "application/problem+json": "op.revokeOrderKey.403"
+    },
+    "404": {
+     "application/problem+json": "op.revokeOrderKey.404"
     },
     "503": {
      "application/problem+json": "op.revokeOrderKey.503"
@@ -1978,7 +2639,7 @@
    "id": "getFacts",
    "method": "GET",
    "path": "/v1/facts/{principal}",
-   "summary": "Facts about a principal for K03 decisions (state, groups, roles, areas, delegation)",
+   "summary": "Facts about a principal for K03 decisions (state, groups, roles, areas, delegation, step)",
    "security": [
     [
      "mtls"
@@ -2678,7 +3339,7 @@
       "const": "urn:ietf:params:oauth:grant-type:token-exchange"
      },
      "subject_token": {
-      "description": "Access token of the person or holder, id_token of a session (only from the unit of K01 it is made out to), or a delegation reference (JWT signed by the runtime)\n",
+      "description": "Access token of the person or holder; id_token of a session (only from the unit of K01 it is made out to); token of the IDM for the bot in Teams (type jwt, K02 LLD 5.2). For an agent the ID of the delegation it acts on (type delegation).\n",
       "type": "string"
      },
      "subject_token_type": {
@@ -2691,7 +3352,7 @@
       ]
      },
      "actor_token": {
-      "description": "JWT signed with the runtime or intermediary key; mandatory for agents and intermediaries",
+      "description": "JWT signed with the key of an intermediary that has no certificate of the installation. A component is recognised by its certificate and an agent by its DPoP proof, which the key of its runtime has signed (K02 LLD part 5, 3); neither needs this.\n",
       "type": "string"
      },
      "actor_token_type": {
@@ -2710,7 +3371,7 @@
       "$ref": "#/$defs/common.Area"
      },
      "plan_step": {
-      "description": "Mandatory when the actor is an agent: the step of a signed task plan this token is for (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020). Also set by K05 when it derives a step token for its own call to K09 or K10 under an assistant step: subject_token is then the step token K05 consumed, actor_token is K05's intermediary token, and the result carries stp.drv (K02 LLD part 2, 4.1).\n",
+      "description": "Mandatory when the actor is an agent: the step of a signed task plan this token is for (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020). Also set by K05 when it derives a step token for its own call to K09 or K10 under an assistant step: subject_token is then the step token K05 consumed, and the result carries stp.drv (K02 LLD part 2, 4.1).\n",
       "$ref": "#/$defs/k02-identity.PlanStepRef"
      },
      "retry_of": {
@@ -2910,13 +3571,34 @@
       "$ref": "#/$defs/common.Id"
      },
      "public_key": {
-      "description": "Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime",
-      "type": "object"
-     },
-     "run": {
-      "$ref": "#/$defs/common.Id"
+      "$ref": "#/$defs/k02-identity.RuntimeKey"
      }
-    }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.RuntimeKey": {
+    "description": "Public key of a runtime as JWK (RFC 9964). The sandbox has made the pair; the private key never leaves its memory.\n",
+    "type": "object",
+    "required": [
+     "kty",
+     "alg",
+     "pub"
+    ],
+    "properties": {
+     "kty": {
+      "const": "AKP"
+     },
+     "alg": {
+      "const": "ML-DSA-65"
+     },
+     "pub": {
+      "type": "string",
+      "minLength": 2603,
+      "maxLength": 2603,
+      "pattern": "^[A-Za-z0-9_-]+$"
+     }
+    },
+    "additionalProperties": false
    },
    "op.startRuntime.request": {
     "$ref": "#/$defs/k02-identity.RuntimeStart"
@@ -2927,10 +3609,13 @@
      "id",
      "deployment",
      "agent",
+     "area",
+     "manifest_hash",
      "jkt",
      "started",
      "expires",
-     "state"
+     "state",
+     "evidence"
     ],
     "properties": {
      "id": {
@@ -2942,25 +3627,51 @@
      "agent": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "manifest_hash": {
+      "description": "The admitted version this runtime runs, for as long as it runs",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
      "jkt": {
-      "type": "string"
+      "type": "string",
+      "description": "Thumbprint of the runtime's key (RFC 7638)"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
      },
      "expires": {
-      "$ref": "#/$defs/common.Timestamp"
+      "description": "Start plus the shorter of the running times that the agent and its admission allow",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
      },
      "state": {
       "type": "string",
       "enum": [
        "running",
        "stopped",
-       "killed"
+       "killed",
+       "expired"
       ]
      },
+     "ended": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "evidence": {
-      "$ref": "#/$defs/common.EvidenceRef"
+      "description": "Entry of the last change of state",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      ]
      }
     }
    },
@@ -2981,8 +3692,17 @@
    "op.startRuntime.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.startRuntime.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startRuntime.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startRuntime.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.startRuntime.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.startRuntime.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
@@ -2990,7 +3710,16 @@
    "op.getRuntime.200": {
     "$ref": "#/$defs/k02-identity.Runtime"
    },
+   "op.getRuntime.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRuntime.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getRuntime.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRuntime.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getRuntime.parameter.runtime": {
@@ -3002,7 +3731,13 @@
    "op.getRuntime.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.stopRuntime.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.stopRuntime.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopRuntime.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.stopRuntime.503": {
@@ -3034,7 +3769,9 @@
       "required": [
        "pseudonym",
        "state",
-       "version"
+       "qualification_review_due",
+       "revision",
+       "evidence"
       ],
       "properties": {
        "pseudonym": {
@@ -3047,22 +3784,50 @@
         "$ref": "#/$defs/common.Timestamp"
        },
        "oversight_review_due": {
-        "$ref": "#/$defs/common.Timestamp"
-       },
-       "revoked_before": {
-        "$ref": "#/$defs/common.Timestamp"
-       },
-       "orphaned_since": {
-        "description": "Set while the owner or responsible person is inactive (K02 LLD 6.5)",
+        "description": "Missing until the agent becomes active for the first time",
         "allOf": [
          {
           "$ref": "#/$defs/common.Timestamp"
          }
         ]
        },
-       "version": {
-        "type": "string",
-        "description": "ETag value"
+       "revoked_before": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "orphaned_since": {
+        "description": "Since when the owner or the responsible person is not active in the area any more (K02 LLD part 5, 1)\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
+       },
+       "grace_ends": {
+        "description": "When the agent stops unless somebody takes over; with orphaned_since",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
+       },
+       "reassignment": {
+        "description": "The proposal that waits for a second administrator",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Reassignment"
+         }
+        ]
+       },
+       "revision": {
+        "$ref": "#/$defs/k02-identity.Revision"
+       },
+       "evidence": {
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        ]
        }
       }
      }
@@ -3081,14 +3846,23 @@
     ],
     "properties": {
      "name": {
-      "type": "string",
-      "maxLength": 64
+      "$ref": "#/$defs/k02-identity.Name"
      },
      "owner": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+      "description": "Decides about the agent; can be the responsible person as well",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
      },
      "responsible": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+      "description": "Oversees the agent at work (EU AI Act, Art. 14 and 26)",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
      },
      "area": {
       "$ref": "#/$defs/common.Area"
@@ -3110,17 +3884,23 @@
       "format": "duration"
      },
      "allowed_scopes": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k02-identity.Scopes"
      },
      "admission_ref": {
-      "description": "Entry in the K04 registry",
-      "type": "string"
+      "description": "The entry of the agent in the registry (K04); needed before the agent becomes active",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
      }
     }
+   },
+   "k02-identity.Name": {
+    "description": "Unique among the agents, or the service accounts, of an area that are not retired",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64
    },
    "k02-identity.Autonomy": {
     "type": "string",
@@ -3130,12 +3910,23 @@
      "unattended"
     ]
    },
+   "k02-identity.Scopes": {
+    "description": "The resource of every scope follows a pattern of k03.catalogues.v1",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 50,
+    "uniqueItems": true,
+    "items": {
+     "$ref": "#/$defs/k02-identity.Scope"
+    }
+   },
    "k02-identity.Scope": {
     "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
     "type": "string",
     "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
    },
    "k02-identity.AgentState": {
+    "description": "A draft can do nothing. Only an active agent gets a runtime; retired is the end.",
     "type": "string",
     "enum": [
      "draft",
@@ -3144,11 +3935,108 @@
      "retired"
     ]
    },
+   "k02-identity.Reassignment": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.ReassignmentNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "agent",
+       "proposed_by",
+       "state",
+       "proposed",
+       "expires",
+       "evidence"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "agent": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "proposed_by": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "decided_by": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "proposed",
+         "confirmed",
+         "rejected",
+         "expired"
+        ]
+       },
+       "proposed": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "expires": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      }
+     }
+    ]
+   },
+   "k02-identity.ReassignmentNew": {
+    "description": "Another owner, another responsible person, or both, for an agent whose people have left or cannot act (K02 LLD part 5, 1)\n",
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "anyOf": [
+     {
+      "required": [
+       "owner"
+      ]
+     },
+     {
+      "required": [
+       "responsible"
+      ]
+     }
+    ],
+    "properties": {
+     "owner": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "responsible": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+     }
+    }
+   },
+   "k02-identity.Revision": {
+    "description": "Counts the changes of the entry. A change names the revision it is based on in the header If-Match, so nobody undoes the change of somebody else unnoticed.\n",
+    "type": "integer",
+    "minimum": 1
+   },
    "op.listAgents.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k02-identity.AgentDefinition"
     }
+   },
+   "op.listAgents.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listAgents.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listAgents.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.listAgents.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -3156,14 +4044,25 @@
    "op.listAgents.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.listAgents.parameter.area": {
-    "$ref": "#/$defs/common.Area"
-   },
    "op.listAgents.parameter.state": {
     "$ref": "#/$defs/k02-identity.AgentState"
    },
+   "op.listAgents.parameter.after": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.listAgents.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
    "op.createAgent.request": {
-    "$ref": "#/$defs/k02-identity.AgentDefinitionNew"
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.AgentDefinitionNew"
+     }
+    ],
+    "unevaluatedProperties": false
    },
    "op.createAgent.201": {
     "$ref": "#/$defs/k02-identity.AgentDefinition"
@@ -3193,7 +4092,16 @@
    "op.getAgent.200": {
     "$ref": "#/$defs/k02-identity.AgentDefinition"
    },
+   "op.getAgent.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgent.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getAgent.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgent.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getAgent.parameter.agent": {
@@ -3206,13 +4114,26 @@
     "$ref": "#/$defs/common.Id"
    },
    "k02-identity.AgentDefinitionChange": {
+    "description": "What is missing stays as it is",
     "type": "object",
+    "minProperties": 1,
     "properties": {
+     "name": {
+      "$ref": "#/$defs/k02-identity.Name"
+     },
      "owner": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "responsible": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "service_account": {
+      "description": "Only as long as the agent is a draft",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
      },
      "autonomy_ceiling": {
       "$ref": "#/$defs/k02-identity.Autonomy"
@@ -3222,15 +4143,21 @@
       "format": "duration"
      },
      "allowed_scopes": {
-      "type": "array",
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k02-identity.Scopes"
+     },
+     "admission_ref": {
+      "$ref": "#/$defs/common.Id"
      },
      "state": {
-      "$ref": "#/$defs/k02-identity.AgentState"
+      "type": "string",
+      "enum": [
+       "active",
+       "suspended",
+       "retired"
+      ]
      }
-    }
+    },
+    "additionalProperties": false
    },
    "op.changeAgent.request": {
     "$ref": "#/$defs/k02-identity.AgentDefinitionChange"
@@ -3242,6 +4169,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.changeAgent.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeAgent.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.changeAgent.409": {
@@ -3264,17 +4194,71 @@
     "maxLength": 128
    },
    "op.changeAgent.parameter.If-Match": {
-    "type": "string"
+    "type": "string",
+    "pattern": "^\"[0-9]{1,9}\"$"
+   },
+   "k02-identity.Deployment": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.DeploymentNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "agent",
+       "area",
+       "listed",
+       "state",
+       "evidence"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "agent": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "area": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "admission_ref": {
+        "description": "The entry of the agent in the registry (K04), as its definition has it",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Id"
+         }
+        ]
+       },
+       "state": {
+        "description": "admitted and pending_admission are what K04 says now about the version the deployment runs; only an admitted one gets a runtime\n",
+        "type": "string",
+        "enum": [
+         "pending_admission",
+         "admitted",
+         "withdrawn"
+        ]
+       },
+       "evidence": {
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        ]
+       }
+      }
+     }
+    ]
    },
    "k02-identity.DeploymentNew": {
     "type": "object",
     "required": [
-     "manifest_hash",
      "environment"
     ],
     "properties": {
      "manifest_hash": {
-      "description": "Hash of the admitted K04 version's manifest; an agent is configuration, not an image",
+      "description": "Hash of the manifest of the one version that the deployment runs, as K04 has admitted it; an agent is configuration, not an image. Without it, the deployment runs the version whose admission is in force, so a new version needs no change here.\n",
       "allOf": [
        {
         "$ref": "#/$defs/common.Hash"
@@ -3291,17 +4275,15 @@
       "default": "session"
      },
      "environment": {
+      "description": "test is for the tests of K08 in its fixture area",
       "type": "string",
       "enum": [
        "test",
        "production"
       ]
      },
-     "admission_ref": {
-      "type": "string"
-     },
      "person": {
-      "description": "Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a definition admitted with personal true; one production deployment per person.\n",
+      "description": "Personal instance (K01 LLD 2.7): the person this deployment acts for. Mandatory for an agent admitted with personal true, refused for every other; one production deployment per person.\n",
       "allOf": [
        {
         "$ref": "#/$defs/k02-identity.Pseudonym"
@@ -3309,45 +4291,63 @@
       ]
      },
      "handle": {
-      "description": "Address in the agent directory and for inbound requests (K04 LLD 3.3)",
+      "description": "Address in the agent directory and for inbound requests (K04 LLD 3.3), unique in the installation as long as the deployment is not withdrawn\n",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     },
+     "listed": {
+      "description": "Whether the agent directory shows the deployment; for a personal instance its person decides\n",
+      "type": "boolean",
+      "default": false
      }
     }
    },
-   "op.createDeployment.request": {
-    "$ref": "#/$defs/k02-identity.DeploymentNew"
+   "op.listDeployments.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k02-identity.Deployment"
+    }
    },
-   "k02-identity.Deployment": {
+   "op.listDeployments.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDeployments.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDeployments.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDeployments.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDeployments.parameter.agent": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.listDeployments.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listDeployments.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDeployments.parameter.person": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.listDeployments.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDeployments.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "op.createDeployment.request": {
     "allOf": [
      {
       "$ref": "#/$defs/k02-identity.DeploymentNew"
-     },
-     {
-      "type": "object",
-      "required": [
-       "id",
-       "agent",
-       "state"
-      ],
-      "properties": {
-       "id": {
-        "$ref": "#/$defs/common.Id"
-       },
-       "agent": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
-       },
-       "state": {
-        "type": "string",
-        "enum": [
-         "pending_admission",
-         "admitted",
-         "withdrawn"
-        ]
-       }
-      }
      }
-    ]
+    ],
+    "unevaluatedProperties": false
    },
    "op.createDeployment.201": {
     "$ref": "#/$defs/k02-identity.Deployment"
@@ -3356,6 +4356,12 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.createDeployment.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDeployment.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDeployment.409": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createDeployment.503": {
@@ -3374,41 +4380,125 @@
     "type": "string",
     "maxLength": 128
    },
-   "k02-identity.ReassignmentNew": {
-    "description": "New owner and/or responsible person of an agent definition, proposed by an area administrator when the current one left or is suspended (K02 LLD 6.5).\n",
+   "op.changeDeployment.request": {
     "type": "object",
-    "required": [
-     "reason"
-    ],
+    "minProperties": 1,
+    "additionalProperties": false,
     "properties": {
-     "owner": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+     "listed": {
+      "type": "boolean"
      },
-     "responsible": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
      },
-     "reason": {
-      "type": "string",
-      "maxLength": 500
+     "state": {
+      "const": "withdrawn"
      }
     }
    },
-   "op.proposeReassignment.request": {
-    "$ref": "#/$defs/k02-identity.ReassignmentNew"
+   "op.changeDeployment.200": {
+    "$ref": "#/$defs/k02-identity.Deployment"
    },
-   "k02-identity.Reassignment": {
+   "op.changeDeployment.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeDeployment.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeDeployment.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeDeployment.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeDeployment.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeDeployment.parameter.agent": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.changeDeployment.parameter.deployment": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeDeployment.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.changeDeployment.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeDeployment.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k02-identity.ReviewNew": {
+    "type": "object",
+    "required": [
+     "kind",
+     "result"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "qualification",
+       "oversight"
+      ]
+     },
+     "result": {
+      "description": "conditions - passed, but the next review is due earlier; failed - the agent is suspended",
+      "type": "string",
+      "enum": [
+       "passed",
+       "conditions",
+       "failed"
+      ]
+     },
+     "next_due": {
+      "description": "Not later than the area's interval. Mandatory with conditions; without it, passed counts from today for the whole interval. Nothing is due after a failed review but another one.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     }
+    },
+    "if": {
+     "properties": {
+      "result": {
+       "const": "conditions"
+      }
+     },
+     "required": [
+      "result"
+     ]
+    },
+    "then": {
+     "required": [
+      "next_due"
+     ]
+    }
+   },
+   "op.recordReview.request": {
     "allOf": [
      {
-      "$ref": "#/$defs/k02-identity.ReassignmentNew"
+      "$ref": "#/$defs/k02-identity.ReviewNew"
+     }
+    ],
+    "unevaluatedProperties": false
+   },
+   "k02-identity.Review": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.ReviewNew"
      },
      {
       "type": "object",
       "required": [
        "id",
        "agent",
-       "proposed_by",
-       "state",
-       "proposed"
+       "reviewer",
+       "time",
+       "evidence"
       ],
       "properties": {
        "id": {
@@ -3417,32 +4507,74 @@
        "agent": {
         "$ref": "#/$defs/k02-identity.Pseudonym"
        },
-       "proposed_by": {
+       "reviewer": {
         "$ref": "#/$defs/k02-identity.Pseudonym"
        },
-       "confirmed_by": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
-       },
-       "state": {
-        "type": "string",
-        "enum": [
-         "proposed",
-         "confirmed",
-         "rejected",
-         "expired"
-        ]
-       },
-       "proposed": {
+       "time": {
         "$ref": "#/$defs/common.Timestamp"
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
        }
       }
      }
     ]
    },
+   "op.recordReview.201": {
+    "$ref": "#/$defs/k02-identity.Review"
+   },
+   "op.recordReview.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordReview.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordReview.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordReview.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordReview.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordReview.parameter.agent": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.recordReview.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.recordReview.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.recordReview.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.proposeReassignment.request": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.ReassignmentNew"
+     }
+    ],
+    "unevaluatedProperties": false
+   },
    "op.proposeReassignment.201": {
     "$ref": "#/$defs/k02-identity.Reassignment"
    },
+   "op.proposeReassignment.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.proposeReassignment.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeReassignment.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeReassignment.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeReassignment.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.proposeReassignment.parameter.agent": {
@@ -3463,6 +4595,7 @@
     "required": [
      "decision"
     ],
+    "additionalProperties": false,
     "properties": {
      "decision": {
       "type": "string",
@@ -3476,10 +4609,19 @@
    "op.confirmReassignment.200": {
     "$ref": "#/$defs/k02-identity.Reassignment"
    },
+   "op.confirmReassignment.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.confirmReassignment.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.confirmReassignment.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.confirmReassignment.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmReassignment.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.confirmReassignment.parameter.agent": {
@@ -3504,49 +4646,91 @@
       "required": [
        "pseudonym",
        "state",
-       "version"
+       "approved_by",
+       "agents",
+       "revision",
+       "evidence"
       ],
       "properties": {
        "pseudonym": {
         "$ref": "#/$defs/k02-identity.Pseudonym"
        },
        "state": {
-        "type": "string",
-        "enum": [
-         "requested",
-         "active",
-         "suspended",
-         "retired",
-         "rejected"
-        ]
+        "$ref": "#/$defs/k02-identity.ServiceAccountState"
        },
        "approved_by": {
+        "description": "The administrators who have approved the account as it is, or so far",
         "type": "array",
         "maxItems": 2,
         "items": {
          "$ref": "#/$defs/k02-identity.Pseudonym"
         }
        },
+       "pending": {
+        "description": "What somebody asked for and two administrators have not approved yet",
+        "type": "object",
+        "required": [
+         "requested_by",
+         "requested",
+         "approved_by"
+        ],
+        "properties": {
+         "owner": {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         },
+         "deputy": {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         },
+         "rights_ref": {
+          "type": "string"
+         },
+         "requested_by": {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         },
+         "requested": {
+          "$ref": "#/$defs/common.Timestamp"
+         },
+         "approved_by": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+           "$ref": "#/$defs/k02-identity.Pseudonym"
+          }
+         }
+        }
+       },
        "agents": {
+        "description": "The organisational agents of the account",
         "type": "array",
         "items": {
          "$ref": "#/$defs/k02-identity.Pseudonym"
-        },
-        "description": "Organisational agent definitions bound to the account"
+        }
        },
        "review_due": {
-        "$ref": "#/$defs/common.Timestamp"
+        "description": "Missing until the account becomes active",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
        },
-       "version": {
-        "type": "string",
-        "description": "ETag value"
+       "revision": {
+        "$ref": "#/$defs/k02-identity.Revision"
+       },
+       "evidence": {
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        ]
        }
       }
      }
     ]
    },
    "k02-identity.ServiceAccountNew": {
-    "description": "Request for a service account of an organisational agent (ADR-0025, K02 LLD part 3). Requested by the owner; active after two area administrators approved it.\n",
+    "description": "Request for the service account of an organisational agent (ADR-0025, K02 LLD part 3). It becomes active when two administrators of the area have approved it.\n",
     "type": "object",
     "required": [
      "name",
@@ -3560,49 +4744,44 @@
     ],
     "properties": {
      "name": {
-      "type": "string",
-      "maxLength": 64
+      "$ref": "#/$defs/k02-identity.Name"
      },
      "area": {
       "$ref": "#/$defs/common.Area"
      },
      "owner": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+      "description": "The accountable lead, who requests the account",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
      },
      "deputy": {
-      "$ref": "#/$defs/k02-identity.Pseudonym"
+      "description": "Never the owner as well",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
      },
      "purpose": {
       "type": "string",
-      "description": "Purpose id from k03.catalogues.v1"
+      "maxLength": 64,
+      "description": "Purpose of k03.catalogues.v1"
      },
      "users": {
-      "description": "Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)",
-      "type": "object",
-      "properties": {
-       "groups": {
-        "type": "array",
-        "items": {
-         "type": "string",
-         "description": "IDM group object id"
-        }
-       },
-       "persons": {
-        "type": "array",
-        "items": {
-         "$ref": "#/$defs/k02-identity.Pseudonym"
-        }
-       }
-      }
+      "$ref": "#/$defs/k02-identity.Users"
      },
      "rights_ref": {
-      "description": "Area policy set version that grants the account its function rights (K03)",
-      "type": "string"
+      "description": "The version of a set of rules at K03 that gives the account its rights, as <set>@<version>; it needs an approval of its own there and is in force before the account becomes active\n",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}@[1-9][0-9]{0,8}$"
      },
      "review_interval": {
       "type": "string",
       "format": "duration",
-      "description": "At most P180D"
+      "description": "ISO 8601 duration, at most P180D"
      },
      "external": {
       "description": "For an agent that talks to people outside the organisation (ADR-0027)",
@@ -3611,11 +4790,57 @@
      }
     }
    },
+   "k02-identity.Users": {
+    "description": "Who may use and instruct the agent of the account: groups of the IDM and people, like a restricted distribution list\n",
+    "type": "object",
+    "properties": {
+     "groups": {
+      "description": "Immutable identifiers of the groups at the IDM, never their names",
+      "type": "array",
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 256
+      }
+     },
+     "persons": {
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.ServiceAccountState": {
+    "description": "Only an active account can be used. Rejected and retired are the end.",
+    "type": "string",
+    "enum": [
+     "requested",
+     "active",
+     "suspended",
+     "retired",
+     "rejected"
+    ]
+   },
    "op.listServiceAccounts.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k02-identity.ServiceAccount"
     }
+   },
+   "op.listServiceAccounts.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listServiceAccounts.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listServiceAccounts.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.listServiceAccounts.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -3623,13 +4848,39 @@
    "op.listServiceAccounts.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.listServiceAccounts.parameter.state": {
+    "$ref": "#/$defs/k02-identity.ServiceAccountState"
+   },
+   "op.listServiceAccounts.parameter.after": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.listServiceAccounts.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
    "op.requestServiceAccount.request": {
-    "$ref": "#/$defs/k02-identity.ServiceAccountNew"
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.ServiceAccountNew"
+     }
+    ],
+    "unevaluatedProperties": false
    },
    "op.requestServiceAccount.201": {
     "$ref": "#/$defs/k02-identity.ServiceAccount"
    },
+   "op.requestServiceAccount.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.requestServiceAccount.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestServiceAccount.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestServiceAccount.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.requestServiceAccount.parameter.Mycelvion-Purpose": {
@@ -3642,53 +4893,78 @@
     "type": "string",
     "maxLength": 128
    },
-   "k02-identity.users": {
-    "description": "Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)",
-    "type": "object",
-    "properties": {
-     "groups": {
-      "type": "array",
-      "items": {
-       "type": "string",
-       "description": "IDM group object id"
-      }
-     },
-     "persons": {
-      "type": "array",
-      "items": {
-       "$ref": "#/$defs/k02-identity.Pseudonym"
-      }
-     }
-    }
+   "op.getServiceAccount.200": {
+    "$ref": "#/$defs/k02-identity.ServiceAccount"
    },
-   "op.changeServiceAccount.request": {
+   "op.getServiceAccount.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getServiceAccount.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getServiceAccount.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getServiceAccount.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getServiceAccount.parameter.account": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.getServiceAccount.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getServiceAccount.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.ServiceAccountChange": {
+    "description": "What is missing stays as it is; the user list is replaced as a whole",
     "type": "object",
+    "minProperties": 1,
     "properties": {
      "users": {
-      "$ref": "#/$defs/k02-identity.users"
+      "$ref": "#/$defs/k02-identity.Users"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "suspended",
+       "retired"
+      ]
+     },
+     "owner": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "deputy": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "rights_ref": {
-      "type": "string"
-     },
-     "state": {
       "type": "string",
-      "enum": [
-       "suspended",
-       "retired"
-      ]
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}@[1-9][0-9]{0,8}$"
      }
-    }
+    },
+    "additionalProperties": false
+   },
+   "op.changeServiceAccount.request": {
+    "$ref": "#/$defs/k02-identity.ServiceAccountChange"
    },
    "op.changeServiceAccount.200": {
     "$ref": "#/$defs/k02-identity.ServiceAccount"
    },
+   "op.changeServiceAccount.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.changeServiceAccount.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.changeServiceAccount.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.changeServiceAccount.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeServiceAccount.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.changeServiceAccount.parameter.account": {
@@ -3705,7 +4981,8 @@
     "maxLength": 128
    },
    "op.changeServiceAccount.parameter.If-Match": {
-    "type": "string"
+    "type": "string",
+    "pattern": "^\"[0-9]{1,9}\"$"
    },
    "op.approveServiceAccount.request": {
     "type": "object",
@@ -3713,6 +4990,7 @@
      "decision",
      "justification"
     ],
+    "additionalProperties": false,
     "properties": {
      "decision": {
       "type": "string",
@@ -3731,7 +5009,19 @@
    "op.approveServiceAccount.200": {
     "$ref": "#/$defs/k02-identity.ServiceAccount"
    },
+   "op.approveServiceAccount.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.approveServiceAccount.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approveServiceAccount.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approveServiceAccount.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approveServiceAccount.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.approveServiceAccount.parameter.account": {
@@ -3741,6 +5031,45 @@
     "type": "string"
    },
    "op.approveServiceAccount.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.confirmServiceAccount.request": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "const": "review"
+     }
+    }
+   },
+   "op.confirmServiceAccount.200": {
+    "$ref": "#/$defs/k02-identity.ServiceAccount"
+   },
+   "op.confirmServiceAccount.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmServiceAccount.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmServiceAccount.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmServiceAccount.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmServiceAccount.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmServiceAccount.parameter.account": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "op.confirmServiceAccount.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.confirmServiceAccount.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "k02-identity.RegisteredPartnerNew": {
@@ -3884,88 +5213,6 @@
    "op.decidePartner.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "k02-identity.ReviewNew": {
-    "type": "object",
-    "required": [
-     "kind",
-     "result"
-    ],
-    "properties": {
-     "kind": {
-      "type": "string",
-      "enum": [
-       "qualification",
-       "oversight"
-      ]
-     },
-     "result": {
-      "type": "string",
-      "enum": [
-       "passed",
-       "conditions",
-       "failed"
-      ]
-     },
-     "next_due": {
-      "$ref": "#/$defs/common.Timestamp"
-     }
-    }
-   },
-   "op.recordReview.request": {
-    "$ref": "#/$defs/k02-identity.ReviewNew"
-   },
-   "k02-identity.Review": {
-    "allOf": [
-     {
-      "$ref": "#/$defs/k02-identity.ReviewNew"
-     },
-     {
-      "type": "object",
-      "required": [
-       "id",
-       "reviewer",
-       "time",
-       "evidence"
-      ],
-      "properties": {
-       "id": {
-        "$ref": "#/$defs/common.Id"
-       },
-       "reviewer": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
-       },
-       "time": {
-        "$ref": "#/$defs/common.Timestamp"
-       },
-       "evidence": {
-        "$ref": "#/$defs/common.EvidenceRef"
-       }
-      }
-     }
-    ]
-   },
-   "op.recordReview.201": {
-    "$ref": "#/$defs/k02-identity.Review"
-   },
-   "op.recordReview.403": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.recordReview.503": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.recordReview.parameter.agent": {
-    "$ref": "#/$defs/k02-identity.Pseudonym"
-   },
-   "op.recordReview.parameter.Mycelvion-Purpose": {
-    "type": "string"
-   },
-   "op.recordReview.parameter.Mycelvion-Run": {
-    "$ref": "#/$defs/common.Id"
-   },
-   "op.recordReview.parameter.Idempotency-Key": {
-    "type": "string",
-    "maxLength": 128
-   },
    "k02-identity.Delegation": {
     "allOf": [
      {
@@ -3978,21 +5225,29 @@
        "delegator",
        "area",
        "state",
-       "review_due"
+       "review_due",
+       "evidence"
       ],
       "properties": {
        "id": {
         "$ref": "#/$defs/common.Id"
        },
        "delegator": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
+        "description": "The person who delegates, or the service account of an organisational agent",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        ]
        },
        "area": {
         "$ref": "#/$defs/common.Area"
        },
        "state": {
+        "description": "pending before the delegation begins; only an active one permits anything",
         "type": "string",
         "enum": [
+         "pending",
          "active",
          "review_overdue",
          "expired",
@@ -4043,7 +5298,12 @@
         "$ref": "#/$defs/k02-identity.RevocationReason"
        },
        "evidence": {
-        "$ref": "#/$defs/common.EvidenceRef"
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        ]
        }
       }
      }
@@ -4064,11 +5324,7 @@
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "scopes": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k02-identity.Scopes"
      },
      "reason": {
       "type": "object",
@@ -4077,16 +5333,22 @@
       ],
       "properties": {
        "code": {
-        "type": "string"
+        "description": "Short name of the reason; it is in the evidence, so it says nothing about a person",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,63}$"
        },
        "text": {
+        "description": "In the person's own words; only they see it",
         "type": "string",
         "maxLength": 200
        }
-      }
+      },
+      "additionalProperties": false
      },
      "task_ref": {
-      "type": "string"
+      "description": "Reference to a task in another system, e.g. a ticket number",
+      "type": "string",
+      "maxLength": 128
      },
      "mode": {
       "description": "once closes the delegation when its single task grant closes (ADR-0020)",
@@ -4104,7 +5366,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "expires": {
-      "description": "Standing delegations at most 90 days ahead",
+      "description": "At most 90 days ahead; the area can allow less",
       "$ref": "#/$defs/common.Timestamp"
      }
     }
@@ -4128,6 +5390,15 @@
      "$ref": "#/$defs/k02-identity.Delegation"
     }
    },
+   "op.listDelegations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDelegations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDelegations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listDelegations.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
@@ -4144,8 +5415,22 @@
     "type": "boolean",
     "default": true
    },
+   "op.listDelegations.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDelegations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
    "op.createDelegation.request": {
-    "$ref": "#/$defs/k02-identity.DelegationNew"
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.DelegationNew"
+     }
+    ],
+    "unevaluatedProperties": false
    },
    "op.createDelegation.201": {
     "$ref": "#/$defs/k02-identity.Delegation"
@@ -4154,6 +5439,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.createDelegation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createDelegation.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createDelegation.409": {
@@ -4175,7 +5463,16 @@
    "op.getDelegation.200": {
     "$ref": "#/$defs/k02-identity.Delegation"
    },
+   "op.getDelegation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getDelegation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getDelegation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getDelegation.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getDelegation.parameter.delegation": {
@@ -4187,7 +5484,13 @@
    "op.getDelegation.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.revokeDelegation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeDelegation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeDelegation.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.revokeDelegation.503": {
@@ -4203,13 +5506,19 @@
     "$ref": "#/$defs/common.Id"
    },
    "op.revokeDelegation.parameter.reason": {
-    "$ref": "#/$defs/k02-identity.RevocationReason"
+    "type": "string",
+    "enum": [
+     "delegator",
+     "responsible",
+     "admin"
+    ]
    },
    "op.confirmDelegation.request": {
     "type": "object",
     "required": [
      "kind"
     ],
+    "additionalProperties": false,
     "properties": {
      "kind": {
       "type": "string",
@@ -4222,7 +5531,16 @@
    "op.confirmDelegation.200": {
     "$ref": "#/$defs/k02-identity.Delegation"
    },
+   "op.confirmDelegation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.confirmDelegation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmDelegation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmDelegation.409": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.confirmDelegation.503": {
@@ -4253,7 +5571,7 @@
        },
        "run": {
         "$ref": "#/$defs/common.Id",
-        "description": "Run of the person's request; the person's current access token is forwarded"
+        "description": "Run of the person's request, which is the run of this call; it comes with the person's token"
        }
       },
       "additionalProperties": false
@@ -4274,8 +5592,12 @@
         "$ref": "#/$defs/common.Id"
        },
        "scheduled": {
-        "$ref": "#/$defs/common.Timestamp",
-        "description": "Scheduled time of this fire"
+        "description": "Scheduled time of this fire; for an order with an event rule the time of the event",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
        }
       },
       "additionalProperties": false
@@ -4309,7 +5631,8 @@
       "required": [
        "kind",
        "workflow_run",
-       "step"
+       "step",
+       "person"
       ],
       "properties": {
        "kind": {
@@ -4321,6 +5644,14 @@
        "step": {
         "type": "string",
         "maxLength": 64
+       },
+       "person": {
+        "description": "The person the run belongs to (K07 LLD): the one who has delegated or, with a service account, somebody on its user list\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        ]
        }
       },
       "additionalProperties": false
@@ -4331,26 +5662,35 @@
     "type": "object",
     "required": [
      "mandate",
+     "purpose",
      "runtime",
      "scopes",
      "expires"
     ],
+    "additionalProperties": false,
     "properties": {
      "mandate": {
       "$ref": "#/$defs/k02-identity.Mandate"
+     },
+     "purpose": {
+      "description": "What the agent works for (K03 purpose catalogue); its plans have the same. The header says only what this call is for.\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
      },
      "runtime": {
       "$ref": "#/$defs/common.Id"
      },
      "scopes": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k02-identity.Scopes"
      },
      "expires": {
-      "$ref": "#/$defs/common.Timestamp"
+      "description": "At most 1 hour ahead; the grant never outlives its runtime or its delegation",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
      }
     }
    },
@@ -4359,11 +5699,18 @@
     "required": [
      "id",
      "delegation",
+     "principal",
+     "agent",
+     "area",
      "mandate",
+     "purpose",
      "runtime",
+     "run",
      "scopes",
+     "autonomy",
      "expires",
-     "state"
+     "state",
+     "evidence"
     ],
     "properties": {
      "id": {
@@ -4372,11 +5719,54 @@
      "delegation": {
       "$ref": "#/$defs/common.Id"
      },
+     "principal": {
+      "description": "The person the agent works for, or its service account",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
+     },
+     "agent": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "instructor": {
+      "description": "With a service account, the person whose mandate this is",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
+     },
      "mandate": {
       "$ref": "#/$defs/k02-identity.Mandate"
      },
+     "purpose": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "What the agent works for (K03 purpose catalogue)"
+     },
      "runtime": {
       "$ref": "#/$defs/common.Id"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scopes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "autonomy": {
+      "description": "The lower one of the delegation and of the agent's ceiling",
+      "$ref": "#/$defs/k02-identity.Autonomy"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
      },
      "state": {
       "type": "string",
@@ -4389,19 +5779,30 @@
      "closed_at": {
       "$ref": "#/$defs/common.Timestamp"
      },
-     "scopes": {
-      "type": "array",
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+     "closed_reason": {
+      "$ref": "#/$defs/k02-identity.GrantEnd"
      },
-     "run": {
-      "$ref": "#/$defs/common.Id"
-     },
-     "expires": {
-      "$ref": "#/$defs/common.Timestamp"
+     "evidence": {
+      "description": "Entry of the last change",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      ]
      }
     }
+   },
+   "k02-identity.GrantEnd": {
+    "description": "Why a task grant ended. done - the component that asked for it closed it; expired - its time is over; session_ended - the person has signed out or their session is over; delegation_ended - it was revoked, ran out or waits for a review; runtime_ended - the runtime was stopped or killed; instructor_ended - with a service account, the person may not use the agent any more.\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "expired",
+     "session_ended",
+     "delegation_ended",
+     "runtime_ended",
+     "instructor_ended"
+    ]
    },
    "op.createTaskGrant.201": {
     "$ref": "#/$defs/k02-identity.TaskGrant"
@@ -4410,6 +5811,12 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.createTaskGrant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createTaskGrant.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createTaskGrant.409": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createTaskGrant.503": {
@@ -4431,7 +5838,16 @@
    "op.getTaskGrant.200": {
     "$ref": "#/$defs/k02-identity.TaskGrant"
    },
+   "op.getTaskGrant.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTaskGrant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getTaskGrant.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTaskGrant.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getTaskGrant.parameter.grant": {
@@ -4443,7 +5859,13 @@
    "op.getTaskGrant.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.closeTaskGrant.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.closeTaskGrant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.closeTaskGrant.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.closeTaskGrant.503": {
@@ -4473,7 +5895,8 @@
      },
      "purpose": {
       "type": "string",
-      "description": "From the K03 purpose catalogue"
+      "maxLength": 64,
+      "description": "That of the grant (K03 purpose catalogue)"
      },
      "summary": {
       "type": "string",
@@ -4485,6 +5908,7 @@
       "description": "Not after the grant's expiry"
      },
      "steps": {
+      "description": "Numbered from 1 on without a gap",
       "type": "array",
       "minItems": 1,
       "maxItems": 64,
@@ -4537,24 +5961,28 @@
       ]
      },
      "action": {
-      "description": "Action type from k11.action-types.v1, tool id with version, retrieval operation or model use",
+      "description": "What the crossing is asked to do: an action type of k11.action-types.v1, model.use for K10, k05.ask for K05, an operation of K09, or a tool with its version\n",
       "type": "string",
+      "minLength": 1,
       "maxLength": 128
      },
      "target": {
-      "description": "Source, model route or target system with resource, e.g. graph:mailbox/self; for ask k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>; for an agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>\n",
+      "description": "What it is done to, in the words of the crossing: <system>:<resource> for K09 and K11, e.g. graph:mailbox/self; k10:<task type>/<data class>/<routing hint, or default>; k05:conversation/new or k05:conversation/<id>; for deliver k01:principal; for disclose k01:request/<id>, for an agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>\n",
       "type": "string",
-      "maxLength": 256
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
      },
      "scopes": {
       "type": "array",
       "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
       "items": {
        "$ref": "#/$defs/k02-identity.Scope"
       }
      },
      "data_class": {
       "type": "string",
+      "maxLength": 64,
       "description": "From the K03 data class catalogue"
      },
      "estimate": {
@@ -4582,6 +6010,7 @@
        "agent",
        "delegation",
        "mandate",
+       "plan_hash",
        "state",
        "signature",
        "step_states",
@@ -4602,6 +6031,14 @@
        },
        "mandate": {
         "$ref": "#/$defs/k02-identity.Mandate"
+       },
+       "plan_hash": {
+        "description": "SHA-256 of the canonical plan (RFC 8785), which is what the signature is over",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Hash"
+         }
+        ]
        },
        "state": {
         "description": "failed means a step failed twice; the plan is closed and the agent reports to the person",
@@ -4648,16 +6085,7 @@
       "minimum": 1
      },
      "state": {
-      "type": "string",
-      "enum": [
-       "pending",
-       "token_issued",
-       "done",
-       "failed",
-       "unresolved",
-       "blocked",
-       "unknown"
-      ]
+      "$ref": "#/$defs/k02-identity.StepStatus"
      },
      "attempts": {
       "type": "integer",
@@ -4669,6 +6097,19 @@
      }
     }
    },
+   "k02-identity.StepStatus": {
+    "description": "token_issued means that the crossing can take the step; what came of it is in its entry t.step\n",
+    "type": "string",
+    "enum": [
+     "pending",
+     "token_issued",
+     "done",
+     "failed",
+     "unresolved",
+     "blocked",
+     "unknown"
+    ]
+   },
    "op.fileTaskPlan.201": {
     "$ref": "#/$defs/k02-identity.TaskPlan"
    },
@@ -4676,6 +6117,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.fileTaskPlan.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.fileTaskPlan.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.fileTaskPlan.409": {
@@ -4694,10 +6138,22 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.fileTaskPlan.parameter.DPoP": {
+    "type": "string"
+   },
    "op.getTaskPlan.200": {
     "$ref": "#/$defs/k02-identity.TaskPlan"
    },
+   "op.getTaskPlan.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTaskPlan.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getTaskPlan.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTaskPlan.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getTaskPlan.parameter.plan": {
@@ -4709,7 +6165,13 @@
    "op.getTaskPlan.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.closeTaskPlan.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.closeTaskPlan.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.closeTaskPlan.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.closeTaskPlan.503": {
@@ -4723,6 +6185,14 @@
    },
    "op.closeTaskPlan.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.closeTaskPlan.parameter.outcome": {
+    "type": "string",
+    "enum": [
+     "closed",
+     "failed"
+    ],
+    "default": "closed"
    },
    "k02-identity.StandingOrder": {
     "type": "object",
@@ -4784,7 +6254,7 @@
     }
    },
    "k02-identity.StandingOrderContent": {
-    "description": "What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of schedule (recurring task) or inbound (requests from other agents, ADR-0022).\n",
+    "description": "What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of schedule (recurring task), event (task that an event of the platform starts) or inbound (requests from other agents, ADR-0022).\n",
     "type": "object",
     "required": [
      "agent",
@@ -4799,6 +6269,11 @@
      {
       "required": [
        "schedule"
+      ]
+     },
+     {
+      "required": [
+       "event"
       ]
      },
      {
@@ -4837,6 +6312,9 @@
      },
      "schedule": {
       "$ref": "#/$defs/k02-identity.Schedule"
+     },
+     "event": {
+      "$ref": "#/$defs/k02-identity.EventRule"
      },
      "inbound": {
       "$ref": "#/$defs/k02-identity.InboundRule"
@@ -4884,6 +6362,40 @@
       "default": "PT1H"
      }
     }
+   },
+   "k02-identity.EventRule": {
+    "description": "Which events of the platform start the task (K06 LLD 5)",
+    "type": "object",
+    "required": [
+     "type",
+     "max_per_hour"
+    ],
+    "properties": {
+     "type": {
+      "description": "Type of the CloudEvent, e.g. k09.original.ingested",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^k(07|09|11)(\\.[a-z][a-z0-9-]*){2}$"
+     },
+     "filter": {
+      "description": "Members of its data and the text each must have; an event that lacks one does not count",
+      "type": "object",
+      "maxProperties": 10,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "maxLength": 256
+      }
+     },
+     "max_per_hour": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     }
+    },
+    "additionalProperties": false
    },
    "k02-identity.InboundRule": {
     "description": "Which requests the person's agent may answer without asking the person (ADR-0022)",
@@ -4974,6 +6486,15 @@
      "$ref": "#/$defs/k02-identity.StandingOrder"
     }
    },
+   "op.listStandingOrders.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listStandingOrders.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listStandingOrders.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listStandingOrders.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
@@ -4988,6 +6509,15 @@
      "revoked",
      "ended"
     ]
+   },
+   "op.listStandingOrders.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listStandingOrders.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
    },
    "k02-identity.StandingOrderNew": {
     "type": "object",
@@ -5057,7 +6587,16 @@
    "op.getStandingOrder.200": {
     "$ref": "#/$defs/k02-identity.StandingOrder"
    },
+   "op.getStandingOrder.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getStandingOrder.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getStandingOrder.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getStandingOrder.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getStandingOrder.parameter.order": {
@@ -5069,7 +6608,13 @@
    "op.getStandingOrder.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.revokeStandingOrder.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeStandingOrder.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.revokeStandingOrder.503": {
@@ -5196,7 +6741,13 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.revokeOrderKey.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revokeOrderKey.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.revokeOrderKey.503": {
@@ -5363,7 +6914,7 @@
       "$ref": "#/$defs/k02-identity.Autonomy"
      },
      "blocked": {
-      "description": "Why the agent may not act although its state is active (K02 LLD 5.3, check 4): nobody answers for it any more, or one of its reviews is overdue. Empty if nothing is in its way.\n",
+      "description": "Why the agent may not act although its state is active (K02 LLD part 5, 3, check 4): nobody answers for it any more, or one of its reviews is overdue. Empty if nothing is in its way.\n",
       "type": "array",
       "uniqueItems": true,
       "items": {

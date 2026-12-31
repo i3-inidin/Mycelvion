@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (tokens for the components that decide about a step 4.4; `retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
-| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
+| **Version** | 31 Dec 2026, draft 0.8 (who asks for a grant and with what, scopes refused instead of left out, how a grant ends 3; who files a plan and which steps K03 is asked about 4; orders that an event starts 6.6; deviations 12; tokens for the components that decide about a step 4.4; `retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) · **Part 5** [lld-agents.md](lld-agents.md) (delegations, runtimes, checks at every exchange) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
 
@@ -15,7 +15,7 @@
 
 | Approval | Says | Where |
 |---|---|---|
-| Delegation | The person allows this agent to obtain short-lived rights within these scopes | Part 1, 5.5 |
+| Delegation | The person allows this agent to obtain short-lived rights within these scopes | [Part 5](lld-agents.md), 2 |
 | Mandate | There is a reason to act now: the person's request, a fire of the person's signed standing order, an inbound request covered by the person's inbound order (6.5), or a workflow step | 3 |
 | Task grant | The right for exactly this mandate, bound to one run and one runtime | 3 |
 | Task plan | Every step the task will take, checked and signed | 4 |
@@ -29,7 +29,7 @@ Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `task_grant` | id, delegation, mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
+| `task_grant` | id, delegation, principal, instructor (service accounts), mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders) or step (workflows), purpose, runtime, run, signed_in (of the person behind a request), scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at, closed_reason | Unique on (mandate_kind, mandate_ref, scheduled or step): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
 | `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose / deliver` (`ask` only with `k05`, 4.1; `disclose` and `deliver` only with `k01`, 4.2 and 4.3), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved / blocked / unknown`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
@@ -40,38 +40,38 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 
 ## 3. Mandates and task grants
 
-1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and the request's run. For a standing order fire: the K06 controller. For a workflow step: K07. Callers are recognised by their K22 certificate; agents never create grants.
-2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 1, 5.3.
-3. **Scope.** The grant's scopes are the intersection of what the mandate declares (the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it), the delegation and the agent's admission in K04.
+1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and in the run of the request. For a standing order fire or an inbound request: the K06 controller. For a workflow step: K07, which names the person the run belongs to. These have no token of a person; they come with their K22 certificate and the purpose `system.agent-sessions`. Agents never create grants.
+2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The runtime runs an agent of this delegation, and the caller may use it (part 5, 3); a personal instance works only for its person. The delegation passes checks 5 and 6 of part 5, 3.
+3. **Scope.** The caller asks for what the mandate declares: the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it. The delegation, the agent and its admission in K04 must cover every one of them. If one is not covered, the whole request is refused. K02 leaves nothing out silently, because a task that starts with less than it needs fails later, and nobody can say why.
 4. **Service accounts.** For an organisational agent the grant is issued under its service account; the instructing person (user list member, or owner or deputy for standing orders) is recorded in the grant and carried as `ins` in every step token ([part 3](lld-service-accounts.md), 4).
-5. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
+5. **Binding and end.** The grant names its run, its runtime and the **purpose** the agent works for (K03 catalogue), which all its plans have as well. It lasts at most 1 hour, never longer than its runtime or its delegation. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`). K02 closes it at expiry, when the person's session is over (part 5, 3), and with its delegation or its runtime. Whoever ends it, its plans and tokens end too, and `k02.task-grant.closed` says why. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
 
 ## 4. Task plans and step tokens
 
-**Filing.** The agent runtime files its plan for its open grant (`POST /v1/task-plans`): purpose, summary, deadline and each step with crossing, kind, action (action type, tool id with version, retrieval operation or model use), target, scopes, data class and estimated duration.
+**Filing.** The agent runtime files its plan for its open grant (`POST /v1/task-plans`): purpose, summary, deadline and each step with crossing, kind, action (action type, tool id with version, retrieval operation or model use), target, scopes, data class and estimated duration. It does so over the session proxy of K06, with a DPoP proof of its key. It has no token yet, because every token of an agent belongs to a step of a signed plan. An agent that learns on the way what comes next files a further plan under the same grant; each one is checked and signed by itself.
 
 **Checks per step** (any failure refuses the whole plan; the reason is in K13 only):
 
 1. Step scopes ⊆ grant scopes; crossing and target allowed for the scope; scope modes match the step's kind (`read` for read, model_call and ask; `write`, `change` or `delete` for write; `disclose` for disclose).
-2. K03 decision for principal, agent, purpose, data class and target (`k03.decision.v1`, batch).
+2. K03 decision for principal, agent, purpose, data class and target (`k03.decision.v1`, batch), for every step whose resource K02 can name itself: what a scope says about mailboxes, calendars, files and other targets. For documents, spaces and models the crossing asks when the step comes, because only it knows what the step touches. A plan is no permission: K03 decides again at every step.
 3. Tool, model route or source admitted for this agent in K04.
 4. K16 reserves the estimated budget for the plan.
-5. Write steps: K11 rulebook dry run (`/v1/rulebook/evaluate`); the full check runs again at H2.
+5. Write steps: K11 rulebook dry run (`/v1/rulebook/evaluate`): `deny` refuses the plan, `refer` passes, because a person decides at the step; the full check runs again at H2.
 6. Estimate within the cap of its kind (reads and disclose 30 s; model calls, writes and ask 180 s; installations may set lower caps).
 
 **Signing.** K02 computes the RFC 8785 canonical form, has K18 sign it with purpose `k02.task-plan` (ML-DSA-65), writes `t.plan` with `change: signed` and returns the plan. A signed plan never changes. A step outside it is refused; more work needs a new plan under the same grant.
 
-**Step tokens.** For each step the agent exchanges at `/v1/token` with `plan_step`. K02 runs checks 1 to 10 of part 1, 5.3, issues one access token with audience = the step's crossing, scope = the step's scopes, claim `stp` and lifetime = the estimate (capped), and records it in `step_token_issued`. Writes also get a K19 action token at H3, which names the same step.
+**Step tokens.** For each step the agent exchanges at `/v1/token` with `plan_step`. K02 runs checks 1 to 10 of part 5, 3, issues one access token with audience = the step's crossing, scope = the step's scopes, claim `stp` and lifetime = the estimate (capped), and records it in `step_token_issued`. Writes also get a K19 action token at H3, which names the same step.
 
 **Consumption.** The crossing verifies the token (part 1, 4.3), consumes its `jti` atomically in its replicated store, checks that the request matches the step's action and target, does the work with its own credential, and writes `t.step` with result and actual duration. A second presentation of the same `jti` is refused (`step_mismatch` or `token_consumed`).
 
-**End.** The agent closes the plan when the task ends (`DELETE /v1/task-plans/{plan}`); K02 also closes it with its grant, at its deadline, or after a second failure. Closing revokes outstanding step tokens through the revocation list and publishes `k02.task-plan.closed`.
+**End.** The K06 controller, which sees every result, closes the plan when the task ends (`DELETE /v1/task-plans/{plan}`), with the outcome `failed` after a second failure of a step (5). The person the agent works for can close it at any time. K02 closes it with its grant and at its deadline. Closing revokes outstanding step tokens through the revocation list and publishes `k02.task-plan.closed`.
 
 ### 4.1 Assistant steps
 
 An agent asks the assistant (K05) for a grounded answer through a step of its own: crossing `k05`, kind `ask`, action `k05.ask`, target `k05:conversation/new` or `k05:conversation/<id>` of a conversation the same run started, scope `read:knowledge` or narrower, cap 180 s. K05 holds no credential (I-22): it consumes the step token like a crossing and reaches K09 and K10 only through **derived step tokens**.
 
-- **Derivation.** For each of its calls to K09 or K10 under the step, K05 exchanges at `/v1/token` with `subject_token` = the step token it consumed, its own intermediary `actor_token` and `plan_step`. K02 accepts this only from K05 (by its K22 certificate), only for a step with crossing `k05` whose token K05 has consumed, and issues a token with audience `k09` or `k10`, K05 as outer `act` over the agent, scope ⊆ the step's scopes, the same `stp` plus `drv` (1 to 16), and a lifetime ending at the step's own cap.
+- **Derivation.** For each of its calls to K09 or K10 under the step, K05 exchanges at `/v1/token` with `subject_token` = the step token it consumed and `plan_step`. K02 accepts this only from K05 (by its K22 certificate, which also says who the new outer actor is), only for a step with crossing `k05` whose token K05 has consumed, and issues a token with audience `k09` or `k10`, K05 as outer `act` over the agent, scope ⊆ the step's scopes, the same `stp` plus `drv` (1 to 16), and a lifetime ending at the step's own cap.
 - **Limits.** At most 16 derived tokens per attempt (an answer usually needs 4 to 6: planner, retrieval, composer, verifier). The budget K16 reserved for the plan at filing includes the step and covers K05's model calls; K10 charges them to that reservation.
 - **Consumption.** K09 and K10 consume each derived token once, check that the outer actor is K05 and the step's crossing is `k05`, and evidence the call as usual (`f.retrieval.evidence`, `f.model`). Only K05 writes `t.step` for the step, with the answer's outcome. An abstention is `done`; `unavailable` is `failed` and can be retried once.
 - **Channels.** Agents call K05's API directly through the session proxy (`k05.assistant.v1`, `askNew` or `ask`). The MCP and REST tools `ask`, `search` and `cite` of K01 serve people's own clients and refuse tokens with an agent in the actor chain. External agents ask through an inbound request (6.5).
@@ -88,10 +88,10 @@ A result for the principal goes back through a step of kind `deliver` with cross
 
 ### 4.4 Tokens for the components that decide about a step
 
-A crossing that works on a step has to ask others about it: K03 decides, K16 reserves, K19 issues the action token, K13 proves. They answer for a person, an agent and a step, and take all three only from a token made out to them (I-16). So the rule that an agent's token is consumed and never exchanged (part 1, 5.4) has a second exception besides 4.1:
+A crossing that works on a step has to ask others about it: K03 decides, K16 reserves, K19 issues the action token, K13 proves, K18 signs. They answer for a person, an agent and a step, and take all three only from a token made out to them (I-16). So the rule that an agent's token is consumed and never exchanged (part 1, 5.4) has a second exception besides 4.1:
 
-- **Who:** the component the token is made out to, by its K22 certificate: K05, K09, K10 or K11 with the step token, and after them K03, K16 or K19 with the token they were called with (e.g. K19 for K03).
-- **For whom:** only `k03`, `k13`, `k16` and `k19`. They decide and prove; none of them reads a source, calls a model or acts. Every other audience stays refused, so no further work comes out of a step. K18 decides by certificate and needs no token.
+- **Who:** the component the token is made out to, by its K22 certificate: a crossing (K01, K05, K09, K10 or K11) with the step token, and after them K03, K16 or K19 with the token they were called with (e.g. K19 for K03).
+- **For whom:** only `k03`, `k13`, `k16`, `k18` and `k19`. They decide, prove and sign; none of them reads a source, calls a model or acts. Every other audience stays refused, so no further work comes out of a step. K18 decides by certificate about every key but those of a person (K18 LLD 4.3), and its rules say which component may use them.
 - **What comes out:** the same `sub`, `act`, `ins`, `req`, `area`, `del`, `stp`, `aut` and `scope`, with `client_id` and `cnf` of the component that asked. It ends with the token it comes from at the latest, and so with the step.
 - **What it is not:** a new attempt. K02 does not count it, and the receiver does not consume it: a decision can be asked for twice, an entry can be repeated. The step still happens once, because its crossing consumes the step token once. K02 does not demand that this has happened already: K11 needs the decisions at the declaration and consumes the token at the execution (K11 LLD 3 and 4).
 
@@ -130,6 +130,10 @@ A standing order may carry an `inbound` rule instead of a schedule: requesters (
 2. **Covered:** K06 starts a session with mandate `agent_request` (request, order). The agent files a plan within the order's scopes (reads, ask steps, one `disclose` step to the request), and K02 checks it as any plan. The requester's own rights play no part; no delegation passes from agent to agent (I-06).
 3. **Not covered:** the request waits in the person's inbox in K01. If the person accepts it, it runs as the person's own request (`user_request`) with their live session; if they decline or it expires, the requester gets `declined` or `expired`.
 4. The requester only learns the state and the released answer, never the reason for a refusal.
+
+### 6.6 Orders that an event starts
+
+A standing order may carry an `event` rule instead of a schedule: the type of an event of K07, K09 or K11, the values its data must have, and how many events count in an hour. The person signs all of it. K06 fires the order's trigger for such an event (K06 LLD 5) and asks for the grant with mandate `standing_order` (order, time of the event). Signing, checks and end are those of 6.1, 6.3 and 6.4; the time of the event takes the place of the scheduled time.
 
 ## 7. Order keys
 
@@ -174,3 +178,15 @@ A standing order may carry an `inbound` rule instead of a schedule: requesters (
 |---|---|---|
 | L02-8 | Estimates that are systematically too low | K15 compares estimate and actual duration per agent and tool; K21 reports outliers; caps stay fixed |
 | L02-9 | Plans with many small read steps | Allow a read step to cover a bounded set of resources (frame as in K19) instead of one step per item; decide with the K06 LLD |
+| L02-11 | K02 cannot see how a step ended: K13 shows an entry only to its writer or for the token of a person, and `retry_of` names a `t.step` of a crossing | K13 lets K02 (and K19, which refuses the retry of an action) read entries of type `t.step` by their number, with their certificate |
+| L02-12 | K16 takes reservations from K06 and K10 only, so K02 cannot reserve for a plan (4, check 4) | K06 reserves for the session before it asks for the grant, and K02 checks nothing about money; K16 decides again at every call anyway |
+
+---
+
+## 12. Deviations
+
+| Difference to the design | Why | Until |
+|---|---|---|
+| No budget is reserved when a plan is filed | L02-12 | It is decided |
+| The state of a step ends at `token_issued`; what came of the step is in its entry `t.step`. A second attempt is refused | L02-11 | K13 lets K02 read these entries |
+| The mandates `standing_order` and `agent_request` answer `501 k02.unavailable.not_built` | They need order keys | Standing orders are built |

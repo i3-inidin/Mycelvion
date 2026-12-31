@@ -25,7 +25,7 @@
     "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
    },
    "k02-access-token.stp": {
-    "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
+    "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16, k18 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
     "type": "object",
     "required": [
      "pln",

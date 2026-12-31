@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the identity component (K02 LLD). Codes that every component has are in
   error-reasons.yaml. The token endpoint answers with the errors of OAuth 2.0 instead, and the SCIM
@@ -15,9 +15,9 @@ errors:
     reaction: abort
     person_message: changed_meanwhile
     admin_message: >
-      The same person or group was changed several times at once, and K02 did not get its turn after
-      three attempts. The IDM sends the change again; if this repeats, check whether two sources push
-      the same people.
+      The entry has changed since the caller read it, or was changed several times at once. A person looks
+      at it again and decides anew. An IDM sends its change again; if this repeats, check whether two
+      sources push the same people.
     alert: warning
   - code: conflict.known_already
     status: 409
@@ -25,10 +25,41 @@ errors:
     reaction: abort
     person_message: check_input
     admin_message: >
-      The IDM wants to create a person or a group whose externalId K02 knows already. After a lost answer
-      the IDM finds it with a search and goes on. If this repeats, two entries at the IDM have the same
-      externalId; map it to the identifier that never changes, e.g. objectId.
+      An IDM wants to create a person or a group whose externalId K02 knows already: after a lost answer it
+      finds the entry with a search and goes on; if this repeats, two entries at the IDM have the same
+      externalId, so map it to the identifier that never changes, e.g. objectId. Or somebody chose a name
+      or an address that another agent, deployment or account has; they choose another one.
     alert: warning
+  - code: conflict.state
+    status: 409
+    title: Not possible in this state
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The agent, account, delegation, grant or plan is in a state that does not allow this, for example it
+      is retired, not admitted at K04, or waits for a review (K02 LLD parts 2, 3 and 5). The detail names
+      the state.
+    alert: none
+  - code: invalid.agent
+    status: 400
+    title: The agent or account cannot be like this
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      Somebody named in it is not active in the area, a scope follows no pattern of K03, or a value is
+      beyond what the area or the admission of K04 allows (K02 LLD part 5, 4). The detail names the rule.
+    alert: none
+  - code: forbidden.sign_in_too_old
+    status: 403
+    title: A new sign-in is needed
+    reaction: person
+    evidence: true
+    person_message: sign_in
+    admin_message: >
+      The person signed in at the IDM more than 5 minutes ago, and to delegate or to confirm something
+      they have to be there now (K02 LLD part 5, 2). K01 sends them to the IDM again and repeats the
+      request.
+    alert: none
   - code: forbidden.no_live_session
     status: 403
     title: Not allowed

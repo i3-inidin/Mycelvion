@@ -343,9 +343,56 @@
     },
     "additionalProperties": false
    },
+   "k02-configuration.AgentRules": {
+    "description": "What is missing keeps its default, also when the entry without an area says something else.",
+    "type": "object",
+    "minProperties": 1,
+    "properties": {
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "autonomy_ceiling": {
+      "description": "No agent of the area gets a higher ceiling; default unattended.",
+      "$ref": "#/$defs/k02-identity.Autonomy"
+     },
+     "grace_days": {
+      "description": "How long an agent works on while only one of its owner and its responsible person is active; default 7.\n",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30
+     },
+     "review_days": {
+      "description": "Longest time between two reviews of an agent of the same kind; default 180.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180
+     },
+     "delegation_days": {
+      "description": "How long a delegation lasts at most; default 90.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
+     },
+     "confirmation_days": {
+      "description": "After how many days a person confirms a standing delegation again; default 30. It is at most 7 for people of an IDM that tells K02 only at the sign-in who somebody is.\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Autonomy": {
+    "type": "string",
+    "enum": [
+     "assist",
+     "supervised",
+     "unattended"
+    ]
+   },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.8.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, those that may act without a person, and the rules for agents. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.9.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"
@@ -407,6 +454,14 @@
       "maxItems": 100,
       "items": {
        "$ref": "#/$defs/k02-configuration.Service"
+      }
+     },
+     "agent_rules": {
+      "description": "What an organisation decides about agents, per area (K02 LLD part 5, 4). An entry without an area holds for every area that has none of its own; without any entry the defaults hold.\n",
+      "type": "array",
+      "maxItems": 101,
+      "items": {
+       "$ref": "#/$defs/k02-configuration.AgentRules"
       }
      }
     },

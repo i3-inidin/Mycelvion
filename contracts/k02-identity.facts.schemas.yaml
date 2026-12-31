@@ -68,7 +68,7 @@ $defs:
       autonomy_ceiling: { $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }
       blocked:
         description: >
-          Why the agent may not act although its state is active (K02 LLD 5.3, check 4): nobody answers
+          Why the agent may not act although its state is active (K02 LLD part 5, 3, check 4): nobody answers
           for it any more, or one of its reviews is overdue. Empty if nothing is in its way.
         type: array
         uniqueItems: true

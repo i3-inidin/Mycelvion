@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 7. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 8. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -75,11 +75,12 @@ when { context has agent || context has intermediary };
 forbid (principal, action in Mycelvion::Action::"execute", resource)
 when { context.autonomy == "assist" };
 
-// K03 and K11 say whether the caller is somebody else than whoever proposed or declared.
+// K02, K03 and K11 say whether the caller is somebody else than whoever asked, proposed or declared.
 @id("baseline.policy.second-person")
 @reason("four-eyes")
 forbid (principal, action in [
-  Mycelvion::Action::"policy.approve", Mycelvion::Action::"rule.approve", Mycelvion::Action::"action.approve"
+  Mycelvion::Action::"policy.approve", Mycelvion::Action::"rule.approve", Mycelvion::Action::"action.approve",
+  Mycelvion::Action::"identity.approve"
 ], resource)
 unless { !(context has agent) && context has second_person && context.second_person };
 
@@ -91,6 +92,7 @@ forbid (principal, action in [
   Mycelvion::Action::"model.manage", Mycelvion::Action::"knowledge.manage",
   Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage",
   Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage",
+  Mycelvion::Action::"identity.read", Mycelvion::Action::"identity.manage", Mycelvion::Action::"identity.approve",
   Mycelvion::Action::"privacy.manage", Mycelvion::Action::"legal-hold.read", Mycelvion::Action::"legal-hold.manage",
   Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage",
   Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"
