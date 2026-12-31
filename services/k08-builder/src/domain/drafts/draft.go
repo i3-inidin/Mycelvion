@@ -98,6 +98,12 @@ type Agent struct {
 	Area wire.Area `json:"-"`
 }
 
+// Tested is what a test run of a version has tested.
+type Tested struct {
+	Template string
+	Suite    suites.Suite
+}
+
 // Version is what K04 says about a version of an agent.
 type Version struct {
 	Manifest jsontext.Value `json:"manifest"`

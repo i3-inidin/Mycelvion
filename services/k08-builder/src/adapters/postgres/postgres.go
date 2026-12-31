@@ -1,4 +1,4 @@
-// Package postgres keeps drafts with their test sets in the unit's own database (K08 LLD 7).
+// Package postgres keeps drafts with their test sets and test runs in the unit's own database (K08 LLD 7).
 package postgres
 
 import (
@@ -15,13 +15,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
-	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// changesAtOnce bounds the changes that hold a connection to the database. A change waits for K03 and K04
+// changesAtOnce bounds the changes that hold a connection to the database. A change waits for other components
 // while it has one; further changes queue, so that readers always find a free connection.
 const changesAtOnce = 4
 
@@ -40,32 +41,35 @@ func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	return store.Open(ctx, base, steps, "halted.provider")
 }
 
-// Builder is the database of the agent builder. It implements drafts.Records and api.Changes.
+// Builder is the database of the agent builder. It implements drafts.Records, runs.Store, runs.Calls and
+// api.Changes.
 type Builder struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
-	changes   chan struct{}
+	journal   *journal.Journal
+	// testsAtOnce is the number of tests that may be at K06 at the same time.
+	testsAtOnce int
+	changes     chan struct{}
 }
 
-// New returns the agent builder in a database.
-func New(database *store.Store, catalogue *problem.Catalogue) *Builder {
-	return &Builder{store: database, catalogue: catalogue, changes: make(chan struct{}, changesAtOnce)}
+// New returns the agent builder in a database. Every verdict goes through the journal.
+func New(
+	database *store.Store, catalogue *problem.Catalogue, verdicts *journal.Journal, testsAtOnce int,
+) *Builder {
+	return &Builder{
+		store: database, catalogue: catalogue, journal: verdicts, testsAtOnce: testsAtOnce,
+		changes: make(chan struct{}, changesAtOnce),
+	}
 }
 
 // Once implements api.Changes: the work of a request and its answer are one transaction.
 func (b *Builder) Once(
-	ctx context.Context, request *server.Request, work func(book drafts.Book) (*server.Answer, error),
+	ctx context.Context, request *server.Request, work func(book runs.Book) (*server.Answer, error),
 ) (*server.Answer, error) {
-	select {
-	case b.changes <- struct{}{}:
-		defer func() { <-b.changes }()
-	case <-ctx.Done():
-		return nil, fmt.Errorf("wait for the changes before this one: %w", ctx.Err())
-	}
 	var answer *server.Answer
-	err := b.store.Write(ctx, func(tx pgx.Tx) (err error) {
+	err := b.inTurn(ctx, func(tx pgx.Tx) (err error) {
 		answer, err = once.Do(ctx, tx, b.catalogue, request, func() (*server.Answer, error) {
-			return work(&book{tx: tx})
+			return work(&book{tx: tx, builder: b})
 		})
 		return err
 	})
@@ -75,9 +79,26 @@ func (b *Builder) Once(
 	return answer, nil
 }
 
-// book is the agent builder inside of one transaction. It implements drafts.Book.
+// Change implements runs.Changes.
+func (b *Builder) Change(ctx context.Context, work func(book runs.Book) error) error {
+	return b.inTurn(ctx, func(tx pgx.Tx) error { return work(&book{tx: tx, builder: b}) })
+}
+
+// inTurn runs the work of a change in a transaction, as soon as there is room for another change.
+func (b *Builder) inTurn(ctx context.Context, work func(tx pgx.Tx) error) error {
+	select {
+	case b.changes <- struct{}{}:
+		defer func() { <-b.changes }()
+	case <-ctx.Done():
+		return fmt.Errorf("wait for the changes before this one: %w", ctx.Err())
+	}
+	return b.store.Write(ctx, work)
+}
+
+// book is the agent builder inside of one transaction. It implements runs.Book.
 type book struct {
-	tx pgx.Tx
+	tx      pgx.Tx
+	builder *Builder
 }
 
 // one returns what a query finds in one row, or nil.
@@ -96,4 +117,15 @@ func one[T any](
 		return nil, err
 	}
 	return &found, nil
+}
+
+// all returns everything that a query finds.
+func all[T any](
+	ctx context.Context, tx pgx.Tx, read pgx.RowToFunc[T], query string, arguments ...any,
+) ([]T, error) {
+	rows, err := tx.Query(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, read)
 }

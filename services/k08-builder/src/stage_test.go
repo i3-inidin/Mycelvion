@@ -1,4 +1,4 @@
-// The stage of the tests: the running unit with a real database. K02, K03, K04 and K13 are stand-ins; K03
+// The stage of the tests: the running unit with a real database. K02, K03, K04, K06 and K13 are stand-ins; K03
 // decides by the rules that every installation starts with (contracts/k03-policies).
 
 package main
@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/tests/standin"
 )
 
 const patience = 20 * time.Second
@@ -52,19 +53,40 @@ type stage struct {
 	t         *testing.T
 	unit      *trusttest.Unit
 	directory *directory
+	runtime   *standin.Runtime
+	settings  map[string]string
 	clients   map[string]*client.Client
 }
 
-// start runs the unit with a database and a K04 of its own, without an event transport.
+// start runs the unit with a database, a K04 and a K06 of its own, without an event transport.
 func start(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t, clients: map[string]*client.Client{}}
+	return begin(t, trusttest.New(t), map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"})
+}
+
+// begin runs the unit with these settings and lets every test of an agent run at once.
+func begin(t *testing.T, kernel *trusttest.Kernel, more map[string]string) *stage {
+	t.Helper()
+	made := &stage{Kernel: kernel, t: t, settings: storetest.Settings(t, kernel.Installation)}
 	made.Rules.Allow(decide)
-	settings := storetest.Settings(t, made.Installation)
-	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
-	made.directory, settings["K04_ADDRESS"] = newDirectory(t, made.Kernel)
-	made.unit = made.Start(component(), settings)
+	maps.Copy(made.settings, more)
+	made.directory, made.settings["K04_ADDRESS"] = newDirectory(t, kernel)
+	made.runtime = standin.StartRuntime(t, kernel)
+	made.settings["K06_ADDRESS"], made.settings["TESTS_AT_ONCE"] = made.runtime.Address, "50"
+	made.run()
 	return made
+}
+
+// run starts an instance of the unit. Everybody talks to it from now on.
+func (s *stage) run() {
+	s.t.Helper()
+	s.unit, s.clients = s.Start(component(), s.settings), map[string]*client.Client{}
+	s.runtime.Meet(s.Client("k06", s.provider(), nil))
+}
+
+// provider describes the unit for a client.
+func (s *stage) provider() client.Provider {
+	return client.Provider{Workload: "k08", Address: s.unit.Address(), Contract: api.Builder}
 }
 
 // decide says what K03 allows: the owner and the responsible person manage an agent of their area.
@@ -80,7 +102,10 @@ type request struct {
 	by        wire.Pseudonym
 	operation string
 	draft     wire.ID
-	query     url.Values
+	run       wire.ID
+	// about is the case that a question is about.
+	about string
+	query url.Values
 	// key is the Idempotency-Key; every request that changes something has one of its own otherwise.
 	key string
 	// based is the revision of the draft on which a change is based.
@@ -95,7 +120,9 @@ func (s *stage) do(wanted request, into any) string {
 	call.Token = &callctx.Token{Subject: wanted.by, Area: areas[wanted.by]}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()
-	path := map[string]string{"draft": string(wanted.draft)}
+	path := map[string]string{
+		"draft": string(wanted.draft), "testrun": string(wanted.run), "case": wanted.about,
+	}
 	input := client.Input{Path: path, Query: wanted.query, Header: http.Header{}, Body: wanted.body}
 	if !strings.HasPrefix(wanted.operation, "get") && !strings.HasPrefix(wanted.operation, "list") {
 		key := wanted.key
@@ -122,9 +149,7 @@ func (s *stage) client(by wire.Pseudonym) *client.Client {
 	s.t.Helper()
 	if s.clients[string(by)] == nil {
 		session := s.Issuer.Session(callctx.Token{Subject: by, Area: areas[by]})
-		s.clients[string(by)] = s.Client("k01", client.Provider{
-			Workload: "k08", Address: s.unit.Address(), Contract: api.Builder,
-		}, session)
+		s.clients[string(by)] = s.Client("k01", s.provider(), session)
 	}
 	return s.clients[string(by)]
 }

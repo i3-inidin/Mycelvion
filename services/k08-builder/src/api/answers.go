@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
 // standardPage is the number of items in a page when nobody asks for another one.
@@ -27,19 +28,26 @@ type Changes interface {
 	// Once runs the work of a request, everything of it or nothing. When the same request comes again, it
 	// returns the first answer.
 	Once(
-		ctx context.Context, request *server.Request, work func(book drafts.Book) (*server.Answer, error),
+		ctx context.Context, request *server.Request, work func(book runs.Book) (*server.Answer, error),
 	) (*server.Answer, error)
 }
 
 // Answers answers the contract k08.builder.v1.
 type Answers struct {
-	drafts  *drafts.Drafts
-	changes Changes
+	drafts    *drafts.Drafts
+	runs      *runs.Runs
+	simulator *runs.Simulator
+	changes   Changes
+	current   func(ctx context.Context) error
 }
 
-// New returns the answers.
-func New(rules *drafts.Drafts, changes Changes) *Answers {
-	return &Answers{drafts: rules, changes: changes}
+// New returns the answers. Current returns an error as long as the unit does not know what K02 has cut
+// off: such a unit does not know the state of the platform (K08 LLD 4.2).
+func New(
+	of *drafts.Drafts, tests *runs.Runs, simulator *runs.Simulator, changes Changes,
+	current func(ctx context.Context) error,
+) *Answers {
+	return &Answers{drafts: of, runs: tests, simulator: simulator, changes: changes, current: current}
 }
 
 // Handlers returns the operations that are built.
@@ -48,6 +56,9 @@ func (a *Answers) Handlers() server.Handlers {
 		"listDrafts": a.listDrafts, "createDraft": a.createDraft, "getDraft": a.getDraft,
 		"updateDraft": a.updateDraft, "deleteDraft": a.deleteDraft,
 		"getSuite": a.getSuite, "putSuite": a.putSuite,
+		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,
+		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult,
+		"callSimulatedTool": a.callSimulatedTool,
 	}
 }
 
@@ -58,9 +69,9 @@ func person(token *callctx.Token) entries.Person {
 
 // change carries out a request that changes something and answers with what the work returns.
 func (a *Answers) change(
-	ctx context.Context, request *server.Request, status int, work func(book drafts.Book) (any, error),
+	ctx context.Context, request *server.Request, status int, work func(book runs.Book) (any, error),
 ) (*server.Answer, error) {
-	answer, err := a.changes.Once(ctx, request, func(book drafts.Book) (*server.Answer, error) {
+	answer, err := a.changes.Once(ctx, request, func(book runs.Book) (*server.Answer, error) {
 		made, err := work(book)
 		if err != nil {
 			return nil, err

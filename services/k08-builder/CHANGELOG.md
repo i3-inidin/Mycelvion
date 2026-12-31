@@ -11,8 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Drafts: people begin, change, read and delete them as far as K04 and K03 allow. For a new agent K08 registers the entry in K04 first.
 - Test sets of drafts, with the cases that K08 adds and with what a complete one still lacks.
 - Grading: what the transcript of a test shows about each check of its case.
+- Test runs: K06 runs every case several times, K08 answers the tools of the agent, grades the transcripts, proves the verdict and announces it.
+- A draft that begins with a tested version takes over the test set of that version.
 
 ### Changed
 
+- `k08.builder.v1` 0.6: the report on a test run has the hashes of what was tested, so that its proof covers them.
 - `k08.builder.v1` 0.5: a list of test runs has no reports, the report on a test that K06 has lost no hash of a transcript, and a case whose tests still run no result.
 - `k08.builder.v1` 0.4: drafts belong to an entry of K04; answers for every operation; reviews, results of single cases, the simulator for K06, and the cases of a revalidation.

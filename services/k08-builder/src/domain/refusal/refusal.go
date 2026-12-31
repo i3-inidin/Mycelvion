@@ -12,8 +12,11 @@ const (
 	NotFound        Reason = "invalid.not_found"
 	InvalidManifest Reason = "invalid.manifest"
 	InvalidCase     Reason = "invalid.case"
+	NoResponse      Reason = "invalid.no_response"
 	WrongState      Reason = "conflict.state"
 	WrongRevision   Reason = "conflict.revision"
+	IncompleteSuite Reason = "conflict.incomplete_suite"
+	RunActive       Reason = "conflict.run_active"
 	KeyReused       Reason = "conflict.idempotency"
 	NotBuilt        Reason = "unavailable.not_built"
 )

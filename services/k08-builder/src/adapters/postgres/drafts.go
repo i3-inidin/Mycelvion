@@ -77,14 +77,9 @@ func (b *Builder) Drafts(ctx context.Context, of []wire.ID, after wire.ID, limit
 		entries[index] = string(entry)
 	}
 	var found []drafts.Summary
-	err := b.store.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, draftsOfEntries, entries, string(after), limit)
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (drafts.Summary, error) {
-			return summaryOf(row)
-		})
+	err := b.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = all(ctx, tx, func(row pgx.CollectableRow) (drafts.Summary, error) { return summaryOf(row) },
+			draftsOfEntries, entries, string(after), limit)
 		return err
 	})
 	return found, err

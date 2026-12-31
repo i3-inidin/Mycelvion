@@ -54,6 +54,35 @@ func (d *Drafts) ChangeSuite(
 	return d.stateOf(ctx, changed)
 }
 
+// Ready is a draft that can be tested, with everything that a test run needs to know about it.
+type Ready struct {
+	Draft
+	Definition definition.Definition
+	// Added are the cases of K08.
+	Added    []suites.Case
+	Coverage suites.Coverage
+}
+
+// Ready returns a draft for a test run, as it is now. K04 has to take its definition.
+func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error) {
+	draft, err := d.unpublished(ctx, book, id)
+	if err != nil {
+		return Ready{}, err
+	}
+	defined, err := definition.Read(draft.Manifest)
+	if err != nil {
+		return Ready{}, err
+	}
+	curated, err := d.registry.Curated(ctx, draft.Area, defined.KnowledgeSpaces)
+	if err != nil {
+		return Ready{}, err
+	}
+	return Ready{
+		Draft: draft, Definition: defined, Added: suites.Baseline(defined),
+		Coverage: suites.Cover(defined, draft.Suite.Cases, curated),
+	}, nil
+}
+
 // stateOf says what the test set of a draft has and lacks.
 func (d *Drafts) stateOf(ctx context.Context, draft Draft) (SuiteState, error) {
 	defined := definition.Known(draft.Manifest)
