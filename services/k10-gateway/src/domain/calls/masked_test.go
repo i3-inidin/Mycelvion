@@ -7,10 +7,13 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
@@ -109,6 +112,40 @@ func TestAQuestionIsMaskedEverywhere(t *testing.T) {
 	question.Tools[0].Parameters = jsontext.Value(`{`)
 	if _, _, err := question.masked(t.Context(), newWorld(t)); err == nil {
 		t.Error("a broken document is masked")
+	}
+}
+
+// suspicious takes every text as a whole for the name of a person.
+type suspicious struct{}
+
+func (suspicious) Find(_ context.Context, texts []string) ([][]masking.Finding, error) {
+	found := make([][]masking.Finding, len(texts))
+	for index, text := range texts {
+		found[index] = []masking.Finding{{End: len(text), Kind: "PERSON"}}
+	}
+	return found, nil
+}
+
+// A program that looks for names can take a random mark for one, in one of the two lines around a passage and not
+// in the other. A model would then not know where the passage ends, or which one it is.
+func TestTheLinesAroundPassagesStay(t *testing.T) {
+	const id = "0190b5b5-7c00-7000-8000-000000000001"
+	question := Question{Messages: talk("user")}.With([]Passage{{ID: id, Text: "Anna came."}, {Text: "So did Ben."}})
+	masked, mask, err := question.masked(t.Context(), suspicious{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := masked.to(abroad("abroad").Model).Messages
+	expected := fmt.Sprintf("%s\n\n[begin %s %s]\n<PERSON_2>\n[end %s %s]\n\n[begin 2 %s]\n<PERSON_3>\n[end 2 %s]",
+		notice, id, question.mark, id, question.mark, question.mark, question.mark)
+	if len(got) != 2 || got[0].Content != expected || got[1].Content != "<PERSON_1>" {
+		t.Errorf("the model gets %+v, not\n%s", got, expected)
+	}
+	if text := mask.Restore("<PERSON_2> <PERSON_3>", false); text != "Anna came. So did Ben." {
+		t.Errorf("restored %q", text)
+	}
+	if open := question.to(abroad("abroad").Model).Messages[0].Content; !strings.Contains(open, "\nAnna came.\n") {
+		t.Errorf("the question itself has changed: %s", open)
 	}
 }
 
