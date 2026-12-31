@@ -6,6 +6,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/url"
 	"time"
 
@@ -23,21 +24,27 @@ type way struct {
 	calls     *client.Client
 	component string
 	operation string
+	// always are parameters of the query that the component gets with every request.
+	always url.Values
 }
 
 // pass lets the component answer the request. It gets what the contract of K01 knows and has checked, and
 // nothing else that came from outside.
 func (w way) pass(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	query := known(request, "query", request.Query)
+	maps.Copy(query, w.always)
 	return w.send(ctx, client.Input{
-		Path: request.Path, Query: known(request), Raw: request.Body, MediaType: request.MediaType,
+		Path: request.Path, Query: query, Header: known(request, "header", request.Header),
+		Raw: request.Body, MediaType: request.MediaType,
 	})
 }
 
-// known returns the parameters of the query that the contract names. Any other one was not checked.
-func known(request *server.Request) url.Values {
-	left := url.Values{}
+// known returns the parameters in the query or the header that the contract names. Any other one was not
+// checked.
+func known[Values ~map[string][]string](request *server.Request, place string, given Values) Values {
+	left := Values{}
 	for _, parameter := range request.Operation.Parameters {
-		if values := request.Query[parameter.Name]; parameter.In == "query" && len(values) > 0 {
+		if values := given[parameter.Name]; parameter.In == place && len(values) > 0 {
 			left[parameter.Name] = values
 		}
 	}

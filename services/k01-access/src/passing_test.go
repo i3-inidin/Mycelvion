@@ -37,7 +37,7 @@ func questions() string { return "/api/v1/conversations/" + string(wire.NewID())
 
 func TestOtherComponentsAnswerAPerson(t *testing.T) {
 	entrance, proof := signedIn(t, nil)
-	id := string(wire.NewID())
+	id, knowledge := string(wire.NewID()), entrance.behind["k09"]
 	for _, each := range []struct {
 		method, path, body string
 		at                 *provider
@@ -58,10 +58,14 @@ func TestOtherComponentsAnswerAPerson(t *testing.T) {
 			"deleteConversation", "answer-question", 202, "", ""},
 		{"POST", "/api/v1/answers/" + id + "/feedback", `{"class":"wrong"}`, entrance.assistant,
 			"giveFeedback", "learn", 202, "", `{"class":"wrong"}`},
-		{"POST", "/api/v1/search", `{"query":"fungi"}`, entrance.knowledge,
+		{"POST", "/api/v1/search", `{"query":"fungi"}`, knowledge,
 			"retrieve", "answer-question", 200, "", `{"query":"fungi"}`},
-		{"GET", "/api/v1/passages/" + id, "", entrance.knowledge,
+		{"GET", "/api/v1/passages/" + id, "", knowledge,
 			"getPassage", "answer-question", 200, "", ""},
+		{"GET", "/api/v1/me/budgets?mine=false", "", entrance.behind["k16"],
+			"listBudgets", "personal-memory", 200, "mine=true", ""},
+		{"GET", "/api/v1/incidents?limit=2&state=open&other=7", "", entrance.behind["k21"],
+			"listIncidents", "operations", 200, "limit=2&state=open", ""},
 	} {
 		expected := each.at.answers(each.operation, each.status)
 		response, text := entrance.send(each.method, each.path, each.body, proof...)

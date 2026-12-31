@@ -67,8 +67,9 @@ func passToDirectory(
 	ctx context.Context, calls *client.Client, request *server.Request,
 ) (*server.Answer, error) {
 	given, err := calls.Call(ctx, request.Operation.ID, client.Input{
-		Path: request.Path, Query: known(request), Raw: request.Body, MediaType: request.MediaType,
+		Path: request.Path, Query: known(request, "query", request.Query),
 		Header: http.Header{"Authorization": {request.Header.Get("Authorization")}},
+		Raw:    request.Body, MediaType: request.MediaType,
 	}, nil)
 	var refusal *client.Declared
 	if errors.As(err, &refusal) {
