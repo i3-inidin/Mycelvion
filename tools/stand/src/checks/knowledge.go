@@ -84,7 +84,7 @@ func (r *reader) lists(ctx context.Context, status string) (ids []wire.ID, err e
 // its space.
 func (r *reader) writes(ctx context.Context, passage wire.ID, groups ...string) (wire.ID, error) {
 	body := map[string]any{
-		"space": handbook, "text": "The " + subject + " is closed on Sundays, says " + rand.Text() + ".",
+		"space": handbook, "text": "The " + subject + " is " + closing + ", says " + rand.Text() + ".",
 		"language": "en", "sources": []wire.ID{passage},
 	}
 	if len(groups) > 0 {
@@ -125,7 +125,7 @@ func (c callers) knowledge(ctx context.Context) error {
 
 // furnish sets up the knowledge space with a source that has one file, unless an earlier check has.
 func (c callers) furnish(ctx context.Context, administrator *reader) error {
-	text := []byte("The " + subject + " opens at seven.\n")
+	text := []byte(opening + "\n" + hearsay + "\n")
 	if err := c.stand.Give(filesConnector, "FILES_DIR", handbook+"/"+subject+".txt", text); err != nil {
 		return err
 	}
