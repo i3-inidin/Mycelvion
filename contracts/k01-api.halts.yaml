@@ -9,7 +9,8 @@
 #   503 k01.halted.keys          a release is not signed, because K18 is missing; the halt stays in force
 #   503 k01.halted.halt_state    nobody can say what is halted: K14 has no majority or does not answer. After
 #                                an order, a confirmation or a release nobody knows whether K14 has taken it
-#   503 k01.halted.provider      K02 gives no token for K14; nothing has changed
+#   503 k01.halted.provider, k01.unavailable.provider and k01.unavailable.configuration
+#                                K02 gives no token; nothing has changed
 #   409 k01.conflict.same_person, k01.conflict.halt_state, k01.conflict.halt_limit and
 #       k01.conflict.idempotency as in K14
 # Licence: AGPL-3.0-only
@@ -63,8 +64,10 @@ halts:
       installation without a documented review is pending first: it stops nothing until a second person
       confirms it or orders the same within ten minutes. Without an answer, or with
       k01.halted.halt_state, nobody knows whether it is in force; the same request with the same
-      Idempotency-Key says so and orders nothing twice. K01 also asks whether the target is there
-      (target_check); the order never waits for that.
+      Idempotency-Key says so and orders nothing twice. The target of a tool is the subject of its entry in
+      the registry, e.g. erp-payments, never the ID of the entry; that of a task is its run. A target that
+      cannot be one of its scope gets k01.invalid.request, and nothing is halted. K01 also asks whether the
+      target is there (target_check); the order never waits for that.
     parameters:
       - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
     requestBody:

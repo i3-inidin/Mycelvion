@@ -33,7 +33,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
-| `k04.registry.v1` | 0.11 | called: `listDirectory`, and `getEntry` for the tool of a halt |
+| `k04.registry.v1` | 0.11 | called: `listDirectory`, and `listEntries` for the tool of a halt |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
 | `k11.action.v1` | 0.13 | called: approvals and executions |

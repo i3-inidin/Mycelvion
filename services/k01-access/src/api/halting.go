@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"encoding/json/jsontext"
+	"net/url"
 	"strings"
 	"time"
 
@@ -124,17 +125,14 @@ func (w *haltsWay) order(ctx context.Context, request *server.Request) (*server.
 	}
 	view := haltView{Now: wire.Now(), Halt: given.Raw}
 	if wish.Target != "" {
-		select {
-		case view.Target = <-found:
-		case <-looking.Done():
-			view.Target = targetNotChecked
-		}
+		view.Target = <-found // not later than lookTime, whatever K14 has needed
 	}
 	return server.JSON(given.Status, view), nil
 }
 
-// look asks whoever answers for a target whether it is there, in the name of the person. They also say that it
-// is not when the person may not see it. Nobody answers for the other scopes.
+// look asks whoever answers for a target whether it is there, in the name of the person, under the name with
+// which the components compare a halt (K14 LLD 2). They also say that it is not when the person may not see it.
+// Nobody answers for the other scopes.
 func (w *haltsWay) look(ctx context.Context, call callctx.Call, scope halt.Scope, target string) string {
 	var err error
 	switch scope {
@@ -146,11 +144,11 @@ func (w *haltsWay) look(ctx context.Context, call callctx.Call, scope halt.Scope
 	case halt.Agent:
 		_, err = w.agents.Call(ctx, "getAgent", client.Input{Path: map[string]string{"agent": target}}, nil)
 	case halt.Tool:
-		var entry struct {
-			Kind string `json:"kind"`
-		}
-		_, err = w.registry.Call(ctx, "getEntry", client.Input{Path: map[string]string{"entry": target}}, &entry)
-		if err == nil && entry.Kind != "tool" {
+		// The subject of the entry is the ID of the tool. That of the entry itself would stop nothing.
+		var entries []struct{}
+		query := url.Values{"kind": {"tool"}, "subject": {target}, "limit": {"1"}}
+		_, err = w.registry.Call(ctx, "listEntries", client.Input{Query: query}, &entries)
+		if err == nil && len(entries) == 0 {
 			return targetNotFound
 		}
 	default:

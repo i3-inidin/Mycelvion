@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -202,9 +203,9 @@ func TestK14GetsOnlyWhatThePersonMeans(t *testing.T) {
 
 // An order can name something that is not there, and stops nothing then. K01 says so, but holds no order back.
 func TestAnOrderSaysWhetherItsTargetIsThere(t *testing.T) {
+	const tool = "erp-payments"
 	entrance, proof := signedIn(t, nil)
 	entrance.behind["k14"].answers("orderHalt", http.StatusCreated)
-	registry, tool := entrance.behind["k04"], string(wire.NewID())
 	says := func(what string, scope halt.Scope, target, expected string) {
 		t.Helper()
 		if status, found := entrance.orders(proof, scope, target); status != http.StatusCreated || found != expected {
@@ -217,27 +218,48 @@ func TestAnOrderSaysWhetherItsTargetIsThere(t *testing.T) {
 	says("a kind of action", halt.ActionType, "mail.send", "not_checked")
 	says("an agent, and K02 does not say", halt.Agent, "a-01h2xcejqtf2nbrexx3vqjhp42", "not_checked")
 
-	registry.refuses("getEntry", "invalid.not_found")
-	says("a tool that K04 does not know", halt.Tool, tool, "not_found")
-	registry.refuses("getEntry", "halted.halt")
+	registry := entrance.behind["k04"]
+	entry := jsontext.Value(registry.sample("getEntry", http.StatusOK).Body)
+	registry.on("listEntries", func(_ context.Context, request *server.Request) (*server.Answer, error) {
+		if request.Query.Get("kind") != "tool" || request.Query.Get("subject") != tool {
+			return server.JSON(http.StatusOK, []jsontext.Value{}), nil
+		}
+		return server.JSON(http.StatusOK, []jsontext.Value{entry}), nil
+	})
+	says("a tool", halt.Tool, tool, "found")
+	says("a tool that K04 does not know", halt.Tool, "erp-payment", "not_found")
+	k14 := entrance.behind["k14"]
+	ordered := k14.sample("orderHalt", http.StatusCreated)
+	k14.on("orderHalt", func(context.Context, *server.Request) (*server.Answer, error) {
+		time.Sleep(1200 * time.Millisecond) // longer than K01 looks for a target
+		return &server.Answer{Status: http.StatusCreated, Raw: ordered.Body, MediaType: ordered.MediaType}, nil
+	})
+	says("a tool that K04 does not know, and K14 takes its time", halt.Tool, "erp-payment", "not_found")
+	k14.answers("orderHalt", http.StatusCreated)
+	registry.refuses("listEntries", "halted.halt")
 	says("a tool while K04 is halted", halt.Tool, tool, "not_checked")
-	entry := string(registry.sample("getEntry", http.StatusOK).Body)
-	for kind, expected := range map[string]string{"tool": "found", "skill": "not_found"} {
-		registry.on("getEntry", func(context.Context, *server.Request) (*server.Answer, error) {
-			var members map[string]any
-			if err := json.Unmarshal([]byte(entry), &members); err != nil {
-				return nil, err
-			}
-			members["kind"] = kind
-			return server.JSON(http.StatusOK, members), nil
-		})
-		says("an entry of the kind "+kind, halt.Tool, tool, expected)
-	}
-	registry.on("getEntry", func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
+	registry.on("listEntries", func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
 		<-ctx.Done()
 		return nil, context.Cause(ctx)
 	})
 	says("a tool while K04 takes its time", halt.Tool, tool, "not_checked")
+}
+
+// A halt with a name that nobody compares it with would be in force and stop nothing. Every component compares
+// that of a tool with its ID, the subject of its entry at K04.
+func TestAnOrderWithTheWrongKindOfNameIsRefused(t *testing.T) {
+	entrance, proof := signedIn(t, nil)
+	for scope, target := range map[halt.Scope]string{
+		halt.Tool: string(wire.NewID()), halt.Agent: string(wire.NewID()), halt.ActionType: "send",
+	} {
+		status, code := entrance.orders(proof, scope, target)
+		if status != http.StatusBadRequest || code != "k01.invalid.request" {
+			t.Errorf("a halt of the scope %s for %s: status %d, %q", scope, target, status, code)
+		}
+	}
+	if asked := entrance.behind["k14"].requests; len(asked) != 0 {
+		t.Errorf("K14 gets %s", asked[0].Body)
+	}
 }
 
 func TestWhoeverHasAskedForMuchCanStillHalt(t *testing.T) {

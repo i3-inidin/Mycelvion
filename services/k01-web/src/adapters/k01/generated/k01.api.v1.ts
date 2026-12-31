@@ -2199,9 +2199,9 @@ export type Target = string;
 
 /**
  * Only after an order with a target: whether what it halts is there. The halt is in force in any
- * case. found: K02 knows the agent, K04 the tool, or it is the area of the person. not_found: they
- * know none that this person may see, so the halt perhaps stops nothing. not_checked: nobody
- * answers for this scope, or not at the moment.
+ * case. found: K02 knows the agent, K04 a tool with this subject, or it is the area of the person.
+ * not_found: they know none that this person may see, so the halt perhaps stops nothing.
+ * not_checked: nobody answers for this scope, or not at the moment.
  */
 export type TargetCheck = "found" | "not_found" | "not_checked";
 

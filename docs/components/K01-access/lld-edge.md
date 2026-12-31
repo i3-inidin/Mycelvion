@@ -225,7 +225,7 @@ People reach K14 only through K01 (K14 LLD 3.2, L14-1). A halt that nobody can e
 | `continueSession` | A second person has ten minutes, and the operator can let sessions end after five without use |
 | `chooseArea` | Whoever releases the halt of an area has to work in it, and perhaps nobody is there |
 | `getSession`, `glanceAtSession`, `signOut` | They need nobody but K01 |
-| `signIn`, `signedIn`, and `authorize`, `callback` and `clientKeys` of K02 | The person who can end the halt is perhaps not signed in |
+| `signIn`, `signedIn`, and `authorize`, `callback` and `clientKeys` of K02 | The person who can end the halt is perhaps not signed in. K02 knows no halt (K02 LLD part 1, 7.4), but without K13 or K18 it lets nobody sign in; then they get the page `halted.provider` (section 2) |
 | `openApplication`, `openConversation`, `openMessages`, `getAsset` | The application has to say what is going on |
 
 What the customer's IDM pushes goes on as well (section 5). A token that a person gets during a halt opens nothing more than this: every other operation of K01 is stopped before it is used, and so is every other component. K18 opens the sessions during a halt, because the key rule of `k01.data` says so (K18 LLD 4.3).
@@ -235,7 +235,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 **Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1) and adds only this:
 
 - **The time by its clock** (`now`) in every answer, because the application counts down the ten minutes for the second person and the clock of the browser can be wrong.
-- **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K01 asks K02 for an agent and K04 for a tool, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
+- **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K14 refuses only what cannot be a target of its scope (K14 LLD 2), above all the ID of a registry entry in place of the ID of the tool. K01 asks K02 for an agent by its pseudonym and K04 for a tool by its `subject`, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
 
 **When it does not work,** the person has to know what holds now. So K01 says more here than about other components:
 
@@ -245,8 +245,10 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 | `halted.undecided` | K03 does not decide, or K13 does not take the entry about a refusal | Nothing has changed; a halt stays in force. Ordering can still work, with a role that K14 remembers |
 | `halted.keys` | K18 does not sign a release | The halt stays in force |
 | `halted.halt_state` | K14 has no majority or gives no answer | Nobody can say what is halted, or whether K14 has taken the request. An order can be repeated with the same `Idempotency-Key`; before a second confirmation or release the application reads the halt |
-| `halted.provider` | K02 gives no token for K14 | Nothing has changed |
+| `halted.provider`, `unavailable.provider`, `unavailable.configuration` | K02 gives no token (3.2) | Nothing has changed |
 | `conflict.same_person`, `conflict.halt_state`, `conflict.halt_limit`, `conflict.idempotency` | As in K14 | Nothing has changed; the application reads the halt again |
+
+**When the evidence chain is away for long,** nobody can order or release a halt through K01 (I-03). K02 issues no token without an entry in it, so only the tokens that K01 still has count, for five minutes at most. When K13 has not taken the journal of K18 for 15 minutes, K18 opens no session any more either (K18 LLD 4.6). Nothing goes on in this time that somebody would have to stop: K14 has halted everything by itself after 30 seconds. What the operator does then is in the [installation guide](../../operations/installation.md), section 4.
 
 **Not there yet:** nobody is told that a halt waits for a second person until they look (K14 L14-6). Whoever ordered or released a halt is a pseudonym, which the application can only compare with that of the person.
 
