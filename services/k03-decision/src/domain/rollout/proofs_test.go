@@ -60,6 +60,32 @@ func TestAContradictionHaltsItsArea(t *testing.T) {
 	})
 }
 
+// While K18 is silent nobody knows whether K03 has signed a new version. That is no contradiction, so every
+// instance goes on asking, and one that starts waits for the answer.
+func TestAnInstanceAsksUntilItKnowsWhoHasSigned(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		first := store.join(t)
+		sales := approved(t, "sales", 1)
+		store.change(func() { store.disputed = map[wire.Area]error{"sales": errGone} })
+		store.enforce(sales)
+		pass(beat)
+		first.halts("sales")
+		first.has("works")
+		plan, standings := store.state()
+		if standings[first.ID()].Generation == plan.Generation {
+			t.Error("the others think that it has the rules in force")
+		}
+		err := store.enter(t).Start(t.Context())
+		if _, standings := store.state(); !errors.Is(err, errGone) || len(standings) != 1 {
+			t.Errorf("an instance joins without the answer: %v", err)
+		}
+		store.change(func() { store.disputed = nil })
+		pass(beat)
+		first.has("sales", sales)
+		store.join(t).has("sales", sales)
+	})
+}
+
 // People put an area right that halts, one set after the other. So an instance loads a version there although
 // it could not even read another set.
 func TestAnInstanceIsPreparedInAnAreaThatHalts(t *testing.T) {

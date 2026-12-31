@@ -4,7 +4,6 @@
 package rollout
 
 import (
-	"encoding/json/jsontext"
 	"errors"
 	"slices"
 	"strings"
@@ -193,12 +192,14 @@ func TestAnInstanceDoesNotConfirmWhatItCannotRead(t *testing.T) {
 	})
 }
 
-func TestAWrongSignatureHaltsOnlyItsArea(t *testing.T) {
+// Such rules are proven, so an instance of the release before can still decide by them. One that cannot read them
+// does not take its place.
+func TestRulesThatNobodyCanReadHaltOnlyTheirArea(t *testing.T) {
 	inTime(t, func(t *testing.T, store *meeting) {
 		member := store.join(t)
-		forged := approved(t, "sales", 1)
-		forged.Signature = jsontext.Value("{}")
-		store.enforce(forged)
+		newer := approved(t, "sales", 1)
+		newer.Policies += " unless { true };"
+		store.enforce(hashed(t, newer))
 		pass(beat)
 		member.halts("sales")
 		member.has("works")

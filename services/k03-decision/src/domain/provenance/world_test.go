@@ -3,7 +3,10 @@
 package provenance
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"fmt"
 	"slices"
 	"strconv"
 	"testing"
@@ -32,13 +35,16 @@ type world struct {
 	during func()
 	// The failures of each source, and of what the history writes itself.
 	noChain, noStore, noEnd error
+	// noKeys is why nobody can check a signature. A locked key counts no more.
+	noKeys   error
+	isLocked bool
 }
 
 // newWorld returns an empty chain and an empty store.
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	made := &world{t: t}
-	made.history = New(made)
+	made.history = New(made, made)
 	return made
 }
 
@@ -60,6 +66,14 @@ func (w *world) End(_ context.Context, begun Proof, version lifecycle.Version) e
 		})
 	}
 	return w.noEnd
+}
+
+// Verify implements Seals. The signature of these tests is the statement itself.
+func (w *world) Verify(_ context.Context, statement []byte, signature jsontext.Value) error {
+	if w.noKeys == nil && (w.isLocked || !bytes.Equal(statement, signature)) {
+		return fmt.Errorf("%w: another one", ErrSignature)
+	}
+	return w.noKeys
 }
 
 // inForce returns what the store has at this moment.
@@ -136,7 +150,7 @@ func (w *world) agrees(when string) {
 	}
 }
 
-// rules returns a version with rules of its own.
+// rules returns a version with rules of its own and the signature of K03.
 func rules(t *testing.T, set string, area wire.Area, number int) lifecycle.Version {
 	t.Helper()
 	version := lifecycle.Version{Tier: policy.Area, Number: number, Content: lifecycle.Content{
@@ -147,5 +161,8 @@ func rules(t *testing.T, set string, area wire.Area, number int) lifecycle.Versi
 		t.Fatal(err)
 	}
 	version.Hash = hash
+	if version.Signature, err = version.Statement(); err != nil {
+		t.Fatal(err)
+	}
 	return version
 }
