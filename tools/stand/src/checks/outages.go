@@ -125,7 +125,7 @@ func Outages(ctx context.Context, stand *containers.Stand, units *installation.I
 		}
 	}
 	fmt.Print(table)
-	return errors.Join(append(faults, summed(table.String()))...)
+	return errors.Join(append(faults, summed("What happens while a part of the platform is away", table.String()))...)
 }
 
 // outage lets one outage happen and checks what it does.
@@ -243,7 +243,7 @@ func (f *finding) row(table *strings.Builder, each outage, one *series) {
 }
 
 // summed adds the table to the summary of a run in CI, if this is one.
-func summed(table string) error {
+func summed(title, table string) error {
 	place := os.Getenv("GITHUB_STEP_SUMMARY")
 	if place == "" {
 		return nil
@@ -252,6 +252,6 @@ func summed(table string) error {
 	if err != nil {
 		return err
 	}
-	_, err = summary.WriteString("## What happens while a part of the platform is away\n\n" + table)
+	_, err = summary.WriteString("## " + title + "\n\n" + table + "\n")
 	return errors.Join(err, summary.Close())
 }
