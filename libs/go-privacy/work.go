@@ -78,12 +78,15 @@ func (h *Holder) goOn(ctx context.Context, found row) (bool, error) {
 	ctx, cancel := account(ctx)
 	defer cancel()
 	if found.state == answered {
-		return true, h.confirm(ctx, found, found.said, confirmed)
+		return true, h.tell(ctx, found)
 	}
 	if found.Kind == Erasure {
 		kept, err := h.holds.Keep(ctx, found.Subject)
 		if err != nil {
 			return false, err
+		}
+		if kept && found.repeats != nil {
+			return true, h.keepLonger(ctx, found)
 		}
 		if kept {
 			return true, h.confirm(ctx, found, confirmation{Result: resultRefused}, held)
@@ -93,7 +96,16 @@ func (h *Holder) goOn(ctx context.Context, found row) (bool, error) {
 	if err != nil || !mine || stepped.state == waiting {
 		return mine, err
 	}
-	return true, h.confirm(ctx, stepped, stepped.said, confirmed)
+	return true, h.tell(ctx, stepped)
+}
+
+// tell confirms what the component has done. A repetition that has found nothing changes nothing, so K17 does not
+// hear of it.
+func (h *Holder) tell(ctx context.Context, done row) error {
+	if done.repeats != nil && done.said.Result == resultNothingHeld {
+		return h.exec(ctx, reach, string(done.Request), done.asked, string(confirmed))
+	}
+	return h.confirm(ctx, done, done.said, confirmed)
 }
 
 // step has the component do its part, or some of it, in one transaction with what becomes of the
@@ -129,6 +141,9 @@ func (h *Holder) step(ctx context.Context, request wire.ID) (stepped row, mine b
 // confirm tells K17 a result. The state after it counts only if K17 has not asked again meanwhile.
 func (h *Holder) confirm(ctx context.Context, found row, said confirmation, then state) error {
 	said.Round = found.round
+	if found.repeats != nil {
+		said.Repeated = wire.At(*found.repeats)
+	}
 	path := map[string]string{"request": string(found.Request)}
 	_, err := h.parts.Calls.Call(ctx, "confirm", client.Input{Path: path, Body: said}, nil)
 	if received, refused := client.Received(err); refused && received.Class == problem.Conflict {

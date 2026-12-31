@@ -25,7 +25,8 @@ What every component that keeps data of people does the same way towards K17 ([K
 
 4. The operation from which K17 gets the data of a person, under `GET /v1/data-requests/{request}/…` in the contract of the component. `Holder.Person` says in its handler whose data it is, and refuses every other call.
 5. Before it deletes data of a person at the end of retention: `privacy.NewHolds(workload, calls)` and `Holds.Keep`.
-6. A test that runs `privacytest.Check` against the unit. A component that cannot look for everything about a person says so there (`LeavesOpen`): each of its erasures then has to end as `partial` with a note.
+6. The gate `holder.Complete(halts)` for the calls of the unit, so that nobody gets an answer from a database that came back from a backup before the erasures since then are carried out again. The duties must not wait for this gate, because they open it.
+7. A test that runs `privacytest.Check` against the unit. A component that cannot look for everything about a person says so there (`LeavesOpen`): each of its erasures then has to end as `partial` with a note.
 
 K01 also gives `Parts.Ended`: the library calls it for the end of every request of somebody, so that K01 can tell the person. No other component does.
 
@@ -50,7 +51,7 @@ A step has 25 seconds. An error leaves the request as it was; the same step come
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.8 | `confirm` and `checkLegalHolds` called |
+| `k17.privacy.v1` | 0.9 | `confirm`, `checkLegalHolds` and `listErasures` called |
 | `k17.events.v1` | 0.4 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
 | `k17.holders.v1` | 0.7 | registry, part of the program |
 | `k15.telemetry.v1` | 0.19 | `data-requests.waiting`, `data-requests.confirmed` |
@@ -78,6 +79,9 @@ The unit also has the settings of [go-store](../go-store/README.md) and [go-even
 - A request that K17 sends again is confirmed again with the same result; only a new round (`k17.request.resumed`) makes the component act again. Several instances of a unit share the work.
 - A request goes 30 days after K17 has said that it is complete, or as soon as the controller refuses it. K17 fetches exports for seven days after the end.
 - Log lines and measurements name requests by their identifier and never the person.
+
+- **After a restore of the database** (K17 LLD 3.6) the library asks K17 at the start which erasures the component has confirmed, and calls the duty again for those that the database does not know. It also notices within a minute that the database was put back while the unit runs, unless the backup is not even a minute old; a start always finds what is missing. `erasures from before a restore: <reason>` in the health report says what is left, or that K17 does not answer. With the gate the unit is not ready then and refuses every call with `halted.provider`; without it this is only a notice.
+- A log line says how many erasures are repeated, and which one a legal hold keeps. The library asks for such a hold again every hour.
 
 ## Security notes
 

@@ -27,9 +27,10 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type stage struct {
 	*privacytest.Simulation
 
-	kernel *trusttest.Kernel
-	k17    *privacytest.K17
-	unit   *trusttest.Unit
+	kernel   *trusttest.Kernel
+	k17      *privacytest.K17
+	unit     *trusttest.Unit
+	settings map[string]string
 }
 
 func start(t *testing.T) *stage {
@@ -49,6 +50,7 @@ func play(t *testing.T, simulation *privacytest.Simulation) *stage {
 	maps.Copy(settings, carrier.Settings())
 	maps.Copy(settings, made.k17.Settings())
 	settings["TELEMETRY_INTERVAL"] = "1s"
+	made.settings = settings
 	made.unit = made.kernel.Start(made.Component(), settings)
 	made.unit.Address()
 	return made

@@ -58,6 +58,8 @@ type K17 struct {
 type request struct {
 	task
 	said []Confirmation
+	// again are the confirmations that the component has carried out an erasure once more after a restore.
+	again []Confirmation
 }
 
 // task is the content of the events that ask a component to act.
@@ -85,7 +87,7 @@ func Start(
 	made.Address = installation.Serve(workload, server.Settings{
 		Catalogue: made.catalogue, Verifier: &callctx.Verifier{},
 		Provided: []server.Provided{{Contract: privacy.Contract, Handlers: server.Handlers{
-			"confirm": made.confirm, "checkLegalHolds": made.check,
+			"confirm": made.confirm, "checkLegalHolds": made.check, "listErasures": made.list,
 		}}},
 	})
 	return made
@@ -207,6 +209,19 @@ func (k *K17) Confirmed(t *testing.T, request wire.ID, times int) Confirmation {
 	}
 }
 
+// Repeated waits until the component says that it has carried out an erasure again, and returns what it says.
+func (k *K17) Repeated(t *testing.T, request wire.ID) Confirmation {
+	t.Helper()
+	for end := time.Now().Add(patience); ; time.Sleep(20 * time.Millisecond) {
+		if said := k.get(t, request).again; len(said) > 0 {
+			return said[len(said)-1]
+		}
+		if time.Now().After(end) {
+			t.Fatal("K17 does not learn that the component has carried out the erasure again")
+		}
+	}
+}
+
 // get returns the state of a request.
 func (k *K17) get(t *testing.T, id wire.ID) request {
 	t.Helper()
@@ -216,7 +231,7 @@ func (k *K17) get(t *testing.T, id wire.ID) request {
 	if !known {
 		t.Fatalf("there is no request %s", id)
 	}
-	return request{found.task, slices.Clone(found.said)}
+	return request{found.task, slices.Clone(found.said), slices.Clone(found.again)}
 }
 
 // publish sends an event as K17 does.

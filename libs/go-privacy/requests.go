@@ -38,9 +38,13 @@ type row struct {
 	begun  bool
 	failed bool
 	said   confirmation
+	// repeats is when the component has learned that it has to erase again what came back with a backup; nil for
+	// every other request.
+	repeats *time.Time
 }
 
-const columns = "request::text, kind, subject, due, state, round, asked, begun, failed IS NOT NULL, confirmation"
+const columns = `request::text, kind, subject, due, state, round, asked, begun, failed IS NOT NULL, confirmation,
+repeats`
 
 const (
 	// accept keeps a request that K17 has sent. K17 sends one again when it misses the confirmation; then
@@ -51,6 +55,7 @@ ON CONFLICT (request) DO UPDATE SET asked = privacy_request.asked + 1, next = no
   state = CASE WHEN excluded.round > privacy_request.round OR privacy_request.state = 'held' THEN 'waiting'
     WHEN privacy_request.state = 'confirmed' THEN 'answered' ELSE privacy_request.state END,
   round = greatest(excluded.round, privacy_request.round),
+  repeats = CASE WHEN excluded.round = privacy_request.round THEN privacy_request.repeats END,
   begun = privacy_request.begun AND privacy_request.confirmation->>'result' IS DISTINCT FROM 'nothing_held'`
 	end  = "UPDATE privacy_request SET ended = coalesce(ended, now()) WHERE request = $1"
 	drop = "DELETE FROM privacy_request WHERE request = $1"
@@ -62,7 +67,9 @@ WHERE state IN ('waiting', 'answered') AND next <= now() ORDER BY next LIMIT 1`
 WHERE request = $1 AND state = 'waiting' FOR UPDATE SKIP LOCKED`
 	save = `UPDATE privacy_request
 SET state = $2, next = $3, begun = true, confirmation = $4, failed = NULL WHERE request = $1`
-	reach = "UPDATE privacy_request SET state = $3, failed = NULL WHERE request = $1 AND asked = $2"
+	// reach ends a repetition with its confirmation. What K17 asks afterwards is no part of it.
+	reach = `UPDATE privacy_request SET state = $3, failed = NULL,
+  repeats = CASE WHEN $3 <> 'confirmed' THEN repeats END WHERE request = $1 AND asked = $2`
 	delay = `UPDATE privacy_request
 SET next = now() + make_interval(secs => $2), failed = coalesce(failed, now()) WHERE request = $1`
 
@@ -83,7 +90,8 @@ func find(ctx context.Context, tx pgx.Tx, query string, arguments ...any) (row, 
 	var limit time.Time
 	var said []byte
 	err := tx.QueryRow(ctx, query, arguments...).Scan(
-		&request, &kind, &subject, &limit, &reached, &found.round, &found.asked, &found.begun, &found.failed, &said)
+		&request, &kind, &subject, &limit, &reached, &found.round, &found.asked, &found.begun, &found.failed, &said,
+		&found.repeats)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row{}, false, nil
 	}

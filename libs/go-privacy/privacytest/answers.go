@@ -1,4 +1,4 @@
-// What the stand-in answers: it takes confirmations and is asked for legal holds.
+// What the stand-in answers: it takes confirmations, names those that it has, and is asked for legal holds.
 
 package privacytest
 
@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -30,6 +31,8 @@ type Confirmation struct {
 	Certificates []wire.ID          `json:"destruction_certificates"`
 	Objects      []wire.ID          `json:"objects"`
 	Note         string             `json:"note"`
+	// Repeated is when the component has learned that it has to erase again.
+	Repeated wire.Timestamp `json:"repeated"`
 }
 
 // confirm takes a confirmation as the real K17 does.
@@ -50,6 +53,11 @@ func (k *K17) confirm(_ context.Context, asked *server.Request) (*server.Answer,
 	if fault := said.fault(found.Kind); fault != "" {
 		return nil, k.catalogue.New("invalid.request", problem.WithDetail(fault))
 	}
+	if !said.Repeated.IsZero() && found.settled() {
+		found.again = append(found.again, said)
+		return server.JSON(http.StatusCreated, map[string]any{"evidence": reference()}), nil
+	}
+	said.Repeated = wire.Timestamp{}
 	if !found.takes(said) {
 		return nil, k.catalogue.New("conflict.confirmed")
 	}
@@ -68,6 +76,43 @@ func (r *request) takes(said Confirmation) bool {
 		return true
 	}
 	return said.Round == r.Round && (last.Round < r.Round || !slices.Contains(final, last.Result))
+}
+
+// settled says whether the component has erased in this round.
+func (r *request) settled() bool {
+	if r.Kind != privacy.Erasure || len(r.said) == 0 {
+		return false
+	}
+	last := r.said[len(r.said)-1]
+	return last.Round == r.Round && last.Result != refused
+}
+
+// list names the erasures that the component has confirmed, one on a page. The time does not count, because
+// everything in a test is newer than the overlap.
+func (k *K17) list(_ context.Context, asked *server.Request) (*server.Answer, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if err := k.admit(asked); err != nil {
+		return nil, err
+	}
+	after, found := wire.ID(asked.Query.Get("after")), []*request{}
+	for _, each := range k.requests {
+		if each.settled() && each.Request > after {
+			found = append(found, each)
+		}
+	}
+	slices.SortFunc(found, func(a, b *request) int { return strings.Compare(string(a.Request), string(b.Request)) })
+	page := map[string]any{"erasures": []any{}}
+	if len(found) > 0 {
+		first := found[0]
+		page["erasures"] = []any{map[string]any{
+			"request": first.Request, "subject": first.Subject, "due": first.Due, "round": first.Round,
+		}}
+		if len(found) > 1 {
+			page["next"] = first.Request
+		}
+	}
+	return server.JSON(http.StatusOK, page), nil
 }
 
 // check answers which legal holds there are for a person.

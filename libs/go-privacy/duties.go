@@ -53,7 +53,8 @@ type Task struct {
 // Duty carries out one kind of request, or a step of it. What it writes in the transaction is kept
 // together with its answer; what it does elsewhere can happen again after a failure. After an error the
 // same step comes again. A step has 25 seconds: a duty with more to do returns GoesOn. An erasure can come
-// a second time after it was done, for what the component has learned about the person since.
+// a second time after it was done, for what the component has learned about the person since, or for what came
+// back with a backup.
 type Duty func(ctx context.Context, tx pgx.Tx, task Task) (Answer, error)
 
 // Duties has what the component does for each kind of request. All of them are there: K17 waits for an
@@ -142,6 +143,8 @@ type confirmation struct {
 	Certificates []wire.ID          `json:"destruction_certificates,omitempty"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+	// Repeated is when the component has learned that it has to erase again; it is only set for K17.
+	Repeated wire.Timestamp `json:"repeated,omitzero"`
 }
 
 // with returns the confirmation of all steps so far together with the next one, or what is wrong with

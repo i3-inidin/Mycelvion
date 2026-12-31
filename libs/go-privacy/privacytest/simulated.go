@@ -83,7 +83,7 @@ func (s *Simulation) build(ctx context.Context, base *unit.Base) (unit.Handler, 
 	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(nil, server.Provided{
+	return base.Serve(kernel.Guarded(s.holder.Complete(nil), server.Provided{
 		Contract: Budget, Handlers: server.Handlers{"exportUsage": s.export},
 	}))
 }
@@ -178,6 +178,18 @@ func (s *Simulation) Give(t *testing.T, person wire.Pseudonym) {
 			}
 		}
 		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Restore puts the database back to a time before every request: the library has kept nothing.
+func (s *Simulation) Restore(t *testing.T) {
+	t.Helper()
+	err := s.database.Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "TRUNCATE privacy_request, privacy_complete")
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
