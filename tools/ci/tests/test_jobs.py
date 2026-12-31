@@ -74,6 +74,13 @@ class Affected(unittest.TestCase):
         self.assertEqual(self.concerned(".nvmrc"), typescript)
         self.assertEqual(self.concerned(".go-version"), {"libs/go-a"})
 
+    def test_a_document_beside_a_unit_concerns_nothing(self) -> None:
+        documents = ["libs/go-a/README.md", "services/ts-c/CHANGELOG.md", "contracts/README.md"]
+        others = ["libs/go-a/a.go", "services/ts-c/src/texts/help.md", "libs/go-a/README.md.go"]
+        told = mock.Mock(stdout="\n".join(documents + others))
+        with mock.patch.object(changed_units.subprocess, "run", return_value=told):
+            self.assertEqual(changed_units.changed_files("a"), others)
+
 
 class Images(unittest.TestCase):
     """Checks which images a change needs."""

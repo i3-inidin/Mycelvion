@@ -5,7 +5,7 @@ shares them between as few jobs as their work needs.
 A unit is a directory with a manifest (go.mod, Cargo.toml or package.json) below services/, libs/
 or tools/. A unit is affected when one of its own files changed, when a local library it depends on
 is affected, or when a contract it was generated from changed. Changes to the toolchain or to CI
-itself affect every unit of the language concerned.
+itself affect every unit of the language concerned. A README or a changelog affects nothing.
 
 Usage: tools/ci/changed_units.py --base <commit> [--all]
 Prints one line per language with its jobs, ready for $GITHUB_OUTPUT:
@@ -48,6 +48,8 @@ PLATFORM = re.compile(
     r"|\.go-version|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)"
     r"|services/(k02|k03|k13|k14|k18|k22)-"
 )
+# People read these files, and no unit is built from them. The other workflows check them.
+DOCUMENTS = ("README.md", "CHANGELOG.md")
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x
       | path\s*=\s*"(\.\.?/[^"]+)"    # Cargo.toml: x = { path = "../../libs/x" }
@@ -97,10 +99,10 @@ def dependencies(unit: str) -> set[str]:
 
 
 def changed_files(base: str) -> list[str]:
-    """Return the repository paths that differ between a commit and the checked-out state."""
+    """Return the paths whose content differs from a commit and can change what a unit does."""
     command = ["git", "diff", "--name-only", base, "HEAD"]
     result = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True)
-    return result.stdout.splitlines()
+    return [path for path in result.stdout.splitlines() if Path(path).name not in DOCUMENTS]
 
 
 def affected(units: dict[str, str], changed: list[str]) -> set[str]:
