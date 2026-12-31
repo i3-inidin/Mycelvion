@@ -50,6 +50,19 @@ func TestWhatPassesIsNoRefusal(t *testing.T) {
 	}
 }
 
+func TestThatTheNamesAreOldIsRecorded(t *testing.T) {
+	bench := newBench(t)
+	bench.unnamed = true
+	step, err := bench.finish(bench.begin(request()))
+	if err != nil || step.Failure != nil || !step.Unnamed || !bench.answer(step).Has("code") {
+		t.Errorf("%+v, %v", step, err)
+	}
+	expected := signin.Outcome{Connection: "staff", Principal: person, Unnamed: true}
+	if len(bench.outcomes) != 1 || bench.outcomes[0] != expected {
+		t.Errorf("recorded %+v", bench.outcomes)
+	}
+}
+
 // What a halt causes in the middle of a sign-in is no reason of a refusal, and the other way round.
 func TestARefusalSaysNothingAboutAHalt(t *testing.T) {
 	bench := newBench(t)

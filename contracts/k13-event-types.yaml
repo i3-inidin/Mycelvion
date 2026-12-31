@@ -18,7 +18,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.69.0
+version: 0.70.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -254,13 +254,14 @@ types:
       change: { type: code, values: [proposed, promoted, demoted, reviewed, expired, withdrawn, published] }
       runs: { type: ref_list }
   k02.sign-in:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       idm: { type: short_text }
       method: { type: code, values: [oidc, saml, teams] }
       result: { type: code, values: [success, refused] }
       reason: { type: code }
+      names_kept: { type: code, values: [key_halted], note: "only when K02 has not taken over the names that the IDM said: their key k02.data is halted, and the names are older than the sign-in" }
   k02.token.exchange:
     version: 1
     writers: [k02]

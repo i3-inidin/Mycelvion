@@ -38,8 +38,9 @@ var ErrStale = errors.New("the sign-in was used already, has expired or never ex
 // Directory decides who may use the platform.
 type Directory interface {
 	// SignIn takes over what the IDM says about somebody who has just signed in there. With one of
-	// the directory's errors it returns the person as well, if they are known.
-	SignIn(ctx context.Context, seen directory.Observation) (*directory.Person, error)
+	// the directory's errors it returns the person as well, if they are known. Unnamed says that it could
+	// not take over the names, because their key is halted.
+	SignIn(ctx context.Context, seen directory.Observation) (person *directory.Person, unnamed bool, err error)
 }
 
 // Kind says what a value in a browser stands for.
@@ -76,6 +77,8 @@ type Outcome struct {
 	Principal wire.Pseudonym
 	// Reason is empty when the person was signed in.
 	Reason Reason
+	// Unnamed says that the names are still the old ones, because their key is halted.
+	Unnamed bool
 }
 
 // Records takes every outcome before it has an effect.
@@ -115,6 +118,8 @@ type Step struct {
 	// Failure says why the browser goes back to the client without a code. It is a Refusal, or
 	// something that will pass.
 	Failure error
+	// Unnamed says that the names of the person are still the old ones, because their key is halted.
+	Unnamed bool
 }
 
 // pushed is a request with the run it belongs to.

@@ -62,7 +62,7 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 		return nil, p.refuse(ctx, request, "", Refuse(OtherBrowser, errors.New("no cookie, or another one")))
 	}
 	step := &Step{Run: attempt.Run, Connection: request.Connection}
-	granted, err := p.identify(ctx, attempt, back)
+	granted, err := p.identify(ctx, attempt, back, step)
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
 		err = p.refuse(ctx, request, granted.Person, refusal)
@@ -74,7 +74,7 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	err = p.settings.Tickets.Put(ctx, Ticket{Kind: ForCode, Value: code, Content: granted, Life: codeLife})
 	if err == nil {
 		_, err = p.settings.Records.SignedIn(ctx, Outcome{
-			Connection: request.Connection, Principal: granted.Person,
+			Connection: request.Connection, Principal: granted.Person, Unnamed: step.Unnamed,
 		})
 	}
 	if err != nil {
@@ -102,8 +102,8 @@ func (p *Provider) refuse(
 }
 
 // identify asks the IDM who came back and the directory whether they may use the platform. With an
-// error the grant names the person, if they are known.
-func (p *Provider) identify(ctx context.Context, attempt begun, back Return) (Grant, error) {
+// error the grant names the person, if they are known. It notes in the step when the names stay the old ones.
+func (p *Provider) identify(ctx context.Context, attempt begun, back Return, step *Step) (Grant, error) {
 	request := attempt.Request
 	granted := Grant{
 		Client: request.Client, Redirect: request.Redirect, Nonce: request.Nonce, Scope: request.Scope,
@@ -124,9 +124,10 @@ func (p *Provider) identify(ctx context.Context, attempt begun, back Return) (Gr
 		return granted, Refuse(SignInTime, errors.New("the person did not sign in anew"))
 	}
 	granted.SignedIn, granted.Class, granted.Methods = said.SignedIn, said.Class, said.Methods
-	person, err := p.settings.Directory.SignIn(ctx, directory.Observation{
+	person, unnamed, err := p.settings.Directory.SignIn(ctx, directory.Observation{
 		Subject: said.Subject, Names: said.Names, Groups: said.Groups,
 	})
+	step.Unnamed = unnamed
 	if person != nil {
 		granted.Person = person.Pseudonym
 	}

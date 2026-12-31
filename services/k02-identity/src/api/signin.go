@@ -128,6 +128,10 @@ func browserOf(request *server.Request) string {
 // next sends the browser on. The log has why a client gets no code; the client learns only what the
 // person can do. The address of this page has values of the sign-in, so no other site learns it.
 func (w *signInWay) next(ctx context.Context, step *signin.Step) *server.Answer {
+	if step.Unnamed {
+		w.log.WarnContext(ctx, "names of a person not updated, because the key k02.data is halted",
+			"provider", step.Connection, "run", step.Run)
+	}
 	var refusal *signin.Refusal
 	if errors.As(step.Failure, &refusal) {
 		w.log.InfoContext(ctx, "sign-in refused", "provider", step.Connection, "run", step.Run,
