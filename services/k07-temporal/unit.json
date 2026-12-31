@@ -44,6 +44,7 @@
         ]
       ]
     },
+    "start_again": "It looks for its database once at its start, and ends when the companion is not there yet",
     "memory": 1024
   }
 }

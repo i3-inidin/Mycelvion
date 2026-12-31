@@ -134,7 +134,7 @@ func (r *Runner) begin(ctx context.Context, set testsets.Set, reason Reason) (ta
 // carryOut asks the questions of a run that has begun, and keeps what came of it. When the unit ends in
 // between, its last work in the database says so about the run.
 func (r *Runner) carryOut(ctx context.Context, begun task) {
-	run, log := begun.run, r.Log.With("run", begun.run.ID, "kind", begun.run.TestSet)
+	run, log := begun.run, r.Log.With("run", begun.run.ID, "test_set", begun.run.TestSet)
 	log.InfoContext(ctx, "a quality run begins", "reason", run.Reason, "count", run.Questions)
 	err := r.examine(ctx, &run, begun.set)
 	switch {

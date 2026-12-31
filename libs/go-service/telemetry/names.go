@@ -37,6 +37,7 @@ const (
 	TaskType      Name = "task_type"
 	QuestionClass Name = "question_class"
 	DataClass     Name = "data_class"
+	TestSet       Name = "test_set"
 )
 
 // description says what a measurement is. In the contract, those of single components have the number of

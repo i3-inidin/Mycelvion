@@ -35,7 +35,10 @@ func (s *Stand) addProgram(content *file, unit installation.Unit) {
 		content.Volumes[unit.Workload] = struct{}{}
 		owner := unit.Workload + "-owner"
 		content.Services[owner] = s.owner(unit)
-		program.After = map[string]condition{owner: {"service_completed_successfully"}}
+		program.After = map[string]condition{owner: {ended}}
+	}
+	if unit.Program.StartAgain != "" {
+		program.Restart = again
 	}
 	content.Services[unit.Workload+"-program"] = program
 	if unit.Program.Prepares != nil {
@@ -171,7 +174,7 @@ func (s *Stand) writeFiles() error {
 	return nil
 }
 
-// checkFiles lets every program say whether it understands its files. Nothing starts before all do.
+// checkFiles lets every program say whether it understands its files. No unit starts before all do.
 func (s *Stand) checkFiles(ctx context.Context) error {
 	var faults []error
 	for _, unit := range s.installation.Units {

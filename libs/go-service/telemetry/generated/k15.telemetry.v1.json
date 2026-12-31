@@ -1,14 +1,14 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.17.0",
+ "version": "0.18.0",
  "consumers": [
   "all"
  ],
  "content": {
   "title": "K15 names in telemetry",
   "x-mycelvion-contract": "k15.telemetry.v1",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
@@ -133,6 +133,11 @@
     "name": "data_class",
     "place": "all",
     "holds": "Data class, from the catalogue of K03"
+   },
+   {
+    "name": "test_set",
+    "place": "all",
+    "holds": "Test set of the quality runner, by its name in the configuration of K15"
    },
    {
     "name": "component",
@@ -496,6 +501,57 @@
      "outcome"
     ],
     "holds": "Findings of k15-anomaly, by their dimension (agent, tool, action_type, component) and by what there was too much of (refused, failed)"
+   },
+   {
+    "name": "k15.quality.share",
+    "form": "level",
+    "unit": "1",
+    "attributes": [
+     "test_set",
+     "kind"
+    ],
+    "holds": "Share of questions: answers_with_evidence, correct_abstentions or correct_answers"
+   },
+   {
+    "name": "k15.quality.faults",
+    "form": "level",
+    "unit": "{fault}",
+    "attributes": [
+     "test_set",
+     "kind"
+    ],
+    "holds": "What must not happen at all: rights_violations or evidence_gaps"
+   },
+   {
+    "name": "k15.quality.latency",
+    "form": "level",
+    "unit": "s",
+    "attributes": [
+     "test_set",
+     "kind",
+     "question_class"
+    ],
+    "holds": "95th percentile of the times until the first_claim or until the complete answer"
+   },
+   {
+    "name": "k15.quality.met",
+    "form": "level",
+    "unit": "{target}",
+    "attributes": [
+     "test_set",
+     "kind",
+     "question_class"
+    ],
+    "holds": "1 when the value meets the pilot target of today and 0 when it does not. Only times have a class"
+   },
+   {
+    "name": "k15.quality.age",
+    "form": "level",
+    "unit": "s",
+    "attributes": [
+     "test_set"
+    ],
+    "holds": "Time since that run ended, or without one since the first run of the test set began"
    },
    {
     "name": "k14.confirmations.waiting",

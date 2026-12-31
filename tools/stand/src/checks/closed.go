@@ -40,7 +40,7 @@ const memory = time.Minute
 // from it.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	// While a unit starts, it answers everything with that, whoever else is there.
-	if err := stand.Ready(ctx); err != nil {
+	if err := started(ctx, stand); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
 	}
 	signer, err := jose.GenerateLocalSigner()

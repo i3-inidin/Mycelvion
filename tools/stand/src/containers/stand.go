@@ -204,10 +204,12 @@ func (s *Stand) compose(ctx context.Context, arguments ...string) error {
 	return nil
 }
 
-// Report prints the state of all containers, how much memory they use, and why a unit is not ready.
+// Report prints the state of all containers, which of them were started again, how much memory they use, and
+// why a unit is not ready.
 func (s *Stand) Report(ctx context.Context) error {
 	return errors.Join(
 		s.compose(ctx, "ps", "--all"),
+		s.reportRestarts(ctx),
 		s.compose(ctx, "stats", "--no-stream", "--format", "table {{.Name}}\t{{.MemUsage}}"),
 		s.compose(ctx, "logs", "--no-color", "--tail", "15"),
 	)

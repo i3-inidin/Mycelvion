@@ -19,6 +19,9 @@ use crate::{Accounts, Client, Host, Provider, Recorder, Settings};
 /// The time between two attempts while a unit waits for another one at its start.
 const PAUSE: Duration = Duration::from_secs(1);
 
+/// How often a unit that waits for the same reason all the time says so in its log.
+const REPORT: Duration = Duration::from_mins(1);
+
 /// What every unit has when its build function runs.
 pub struct Base {
     /// The name in the unit's certificate.
@@ -79,13 +82,13 @@ impl Base {
         Ok(())
     }
 
-    /// Waits at the start until another component can be reached. Only a missing connection or a
-    /// provider that says it is not available yet is waited for; a refusal ends the start at once.
-    /// The health check shows what the unit is waiting for.
+    /// Waits at the start until another component can be reached, however long that takes. Only a
+    /// missing connection or a provider that says it is not available yet is waited for; a refusal
+    /// ends the start at once. The health check shows what the unit is waiting for.
     ///
     /// # Errors
     ///
-    /// Returns the last error when waiting does not help or takes too long.
+    /// Returns the last error when waiting does not help.
     pub async fn wait_for<T>(
         &self,
         name: &str,
@@ -95,18 +98,15 @@ impl Base {
     }
 }
 
-/// How long a start waits for other components.
+/// How a start waits for other components: however long it takes, so that nobody has to start a unit
+/// again because something else came later.
 pub(super) struct Patience {
     health: Arc<Health>,
-    end: Instant,
 }
 
 impl Patience {
-    pub(super) fn new(health: Arc<Health>, wait: Duration) -> Self {
-        Self {
-            health,
-            end: Instant::now() + wait,
-        }
+    pub(super) fn new(health: Arc<Health>) -> Self {
+        Self { health }
     }
 
     /// Repeats an attempt while waiting can help.
@@ -115,6 +115,7 @@ impl Patience {
         name: &str,
         mut attempt: impl AsyncFnMut() -> Result<T, Cause>,
     ) -> Result<T, Cause> {
+        let (mut said, mut last) = (String::new(), Instant::now());
         loop {
             let error = match attempt().await {
                 Ok(value) => {
@@ -123,12 +124,15 @@ impl Patience {
                 }
                 Err(error) => error,
             };
-            if !can_pass(error.as_ref()) || Instant::now() >= self.end {
+            if !can_pass(error.as_ref()) {
                 return Err(Failed::new(format!("{name} is needed to start"), error).into());
             }
             self.health.waits_for(name, error.as_ref());
             let error = with_causes(error.as_ref());
-            info!(waits_for = name, error, "waiting for another component");
+            if error != said || last.elapsed() >= REPORT {
+                info!(waits_for = name, error, "waiting for another component");
+                (said, last) = (error, Instant::now());
+            }
             sleep(PAUSE).await;
         }
     }

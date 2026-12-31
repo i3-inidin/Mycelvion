@@ -20,6 +20,7 @@ What is missing: **every run in an installation fails** with `k15.unavailable.no
 | `src/config` | The configuration of the installation: test sets, the time of the night, the day of the launch |
 | `src/api` | The operations of `k15.quality.v1` and the rights they need |
 | `src/adapters/assistant` | Questions to K05, the way K01 asks them for a person |
+| `src/adapters/levels` | How the pilot targets stand, for the reports to K15 |
 | `src/adapters/proofs` | Which entries of the evidence chain cannot be proven with a signed checkpoint |
 | `src/adapters/postgres` | The runs and their verdicts in the database; only one run takes place at a time |
 | `src/adapters/journal` | Events about what has got worse |
@@ -35,6 +36,7 @@ What is missing: **every run in an installation fails** with `k15.unavailable.no
 | `k05.assistant.v1` | 0.8 | called: a conversation, a question and its answer, the deletion of the conversation |
 | `k13.checkpoints.v1` | 0.4 | called: the last checkpoint |
 | `k13.evidence.v1` | 0.9 | called: inclusion proofs |
+| `k15.telemetry.v1` | 0.18 | reported: the measurements `quality.share`, `quality.faults`, `quality.latency`, `quality.met` and `quality.age`, besides what every unit reports |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -87,7 +89,7 @@ The manager has to get an answer that says one of the phrases and cites one of t
 
 ## Operations
 
-Health as in every unit. One log line per request, without content. Each run has these lines, with its ID as `run` and its test set as `kind`:
+Health as in every unit. One log line per request, without content. Each run has these lines, with its ID as `run` and its test set as `test_set`:
 
 | Line | Meaning |
 |---|---|
@@ -96,6 +98,14 @@ Health as in every unit. One log line per request, without content. Each run has
 | `a quality run has failed` | It could not ask, for the reason in `error`, and says nothing about the quality. The next one takes place in the next night |
 
 `a question of a test set has no answer` says that K05 has taken a question and could not answer it, which counts as a result. This line has the run of the question.
+
+The unit measures how the last completed run of every test set went, for the alerts of [k15-metrics](../k15-metrics/README.md) and the dashboard `quality` of [k15-dashboards](../k15-dashboards/README.md). It looks once a minute; when it cannot see its runs, it reports nothing about them.
+
+| Measurement, after `mycelvion.k15.` | Meaning |
+|---|---|
+| `quality.share`, `quality.faults`, `quality.latency` | The values: shares of questions, numbers of faults, 95th percentiles of times |
+| `quality.met` | 1 for every pilot target of today that the run meets, otherwise 0 |
+| `quality.age` | Time since the end of that run. Without a completed one it counts from the beginning of the first run |
 
 | Notice in the health report | Meaning |
 |---|---|
