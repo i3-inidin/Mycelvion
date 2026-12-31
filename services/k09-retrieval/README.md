@@ -16,7 +16,7 @@ Built so far are questions by words and by meaning with passages as evidence, pa
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
 | `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions, and to seal and open the texts of statements |
-| `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.8, 0.4, 0.6 | requests of people and legal holds, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.8, 0.4, 0.7 | requests of people and legal holds, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally

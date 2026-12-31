@@ -140,7 +140,7 @@ func TestWhoGetsTheDataOfAPerson(t *testing.T) {
 		{"the person concerned", mats, behalf.ID, "k16", "", ""},
 		{"an officer who has not opened it", dora, own.ID, "k16", "", "forbidden.denied"},
 		{"somebody else", mats, own.ID, "k16", "", "invalid.not_found"},
-		{"a holder with nothing", mia, own.ID, "k09", "", "invalid.not_found"},
+		{"a holder with nothing", mia, own.ID, "k13", "", "invalid.not_found"},
 		{"a place that no page has named", mia, own.ID, "k16", "there", "invalid.request"},
 	} {
 		if _, code := s.hands(each.person, each.id, each.holder, each.after); code != each.code {
