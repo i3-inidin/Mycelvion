@@ -36,6 +36,7 @@ func TestAPersonCanOnlyAskForSoMuch(t *testing.T) {
 	entrance.refused(1, http.MethodPost, "/api/v1/conversations/"+string(wire.NewID())+"/questions",
 		`{"question":"What is new?"}`, "Mycelvion-CSRF", own.Proof)
 	entrance.refused(5, http.MethodGet, ownPath, "")
+	entrance.refused(5, http.MethodPost, "/web/v1/session/continue", "", "Mycelvion-CSRF", own.Proof)
 	if status, found := entrance.ask(http.MethodGet, "/web/v1/session", ""); status != http.StatusOK {
 		t.Errorf("the application learns nothing about its session any more: status %d, %+v", status, found)
 	}

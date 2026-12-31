@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -14,16 +15,19 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// IdleLife is how long a session waits for the next request.
-const IdleLife = 30 * time.Minute
-
 // The reasons for which a request over a session does not go on.
 var (
 	// ErrOver means that there is no such session, or that it has ended.
 	ErrOver = errors.New("the session is over")
+	// ErrAway means that nobody can say now whether the session goes on: K02, or what K01 needs to ask it, cannot
+	// be reached or cannot answer.
+	ErrAway = errors.New("no answer about the session")
 	// ErrForeignArea means that the person does not belong to the area they have chosen.
 	ErrForeignArea = errors.New("not an area of the person")
 )
+
+// Client is what K02 and the evidence chain call the web application.
+const Client wire.Pseudonym = "s-k01"
 
 // Session is the time from a sign-in to a sign-out, or until nobody uses the application any more.
 type Session struct {
@@ -35,15 +39,19 @@ type Session struct {
 	Area  wire.Area
 	// SignedIn is when the person has proved at the IDM who they are.
 	SignedIn time.Time
-	// Used is the time of the last request, Ends when the session ends in any case.
+	// Used is when K01 asked for the last token that K02 has given, Ends when the session ends in any case.
 	Used, Ends time.Time
+	// Idle is how long the session waits for the next token.
+	Idle time.Duration
+	// Now is when the store has read this, by the clock to which Used belongs.
+	Now time.Time
 	// Run is that of the sign-in.
 	Run wire.ID
 }
 
-// UnusedUntil returns when the session ends if nobody uses it before.
+// UnusedUntil returns when the session ends if nobody uses it before. Only a token of K02 is a use.
 func (s *Session) UnusedUntil() time.Time {
-	if idle := s.Used.Add(IdleLife); idle.Before(s.Ends) {
+	if idle := s.Used.Add(s.Idle); idle.Before(s.Ends) {
 		return idle
 	}
 	return s.Ends
@@ -53,9 +61,12 @@ func (s *Session) UnusedUntil() time.Time {
 type Store interface {
 	// Add keeps a session with the id_token of K02. Whoever has this can go on with the session there.
 	Add(ctx context.Context, value string, begun *Session, identity string) error
-	// Use returns a session and notes that somebody uses it. It returns nil when there is none with this
-	// value, or when it has ended by itself.
-	Use(ctx context.Context, value string) (*Session, error)
+	// Find returns a session, or nil when there is none with this value or its time is over. It changes
+	// nothing: the session lives no longer because of it.
+	Find(ctx context.Context, value string) (*Session, error)
+	// Renew notes when K01 asked for the token that K02 has given, and how long the session waits there for
+	// the next one. It returns ErrOver when somebody has ended the session meanwhile.
+	Renew(ctx context.Context, value string, asked time.Time, idle time.Duration) error
 	// Identity returns the id_token of a session, for a new access token.
 	Identity(ctx context.Context, value string) (string, error)
 	Move(ctx context.Context, value string, area wire.Area) error
@@ -64,14 +75,24 @@ type Store interface {
 	// End ends a session, if it is still there. The evidence chain and K02 learn from it what they do not
 	// know yet, even if they do not answer at the moment.
 	End(ctx context.Context, id wire.ID, how End) error
+	// Close ends the session with a value whose time is over, if it is still there. Without that, a token
+	// for which K01 has asked before could bring it back.
+	Close(ctx context.Context, value string) error
 	// Expire ends all sessions whose time is over.
 	Expire(ctx context.Context) error
 }
 
+// Renewal is what K02 gives when a session goes on.
+type Renewal struct {
+	Token *callctx.Token
+	// Idle is how long the session waits there for the next token.
+	Idle time.Duration
+}
+
 // Provider is K02, which gives access tokens for a session as long as it goes on there.
 type Provider interface {
-	// Renew returns a new access token for K01 in an area, or ErrOver when K02 gives none any more.
-	Renew(ctx context.Context, identity string, area wire.Area) (*callctx.Token, error)
+	// Renew returns a new access token for K01 in an area, ErrOver when K02 gives none any more, or ErrAway.
+	Renew(ctx context.Context, identity string, area wire.Area) (*Renewal, error)
 	// Good reports whether a token is still good. An error means that nobody can say.
 	Good(ctx context.Context, token *callctx.Token) (bool, error)
 }
@@ -87,13 +108,15 @@ type Service struct {
 	store    Store
 	provider Provider
 	journal  Journal
+	log      *slog.Logger
 	tokens   *tokens
 }
 
 // New returns the service.
-func New(store Store, provider Provider, journal Journal) *Service {
+func New(store Store, provider Provider, journal Journal, log *slog.Logger) *Service {
 	return &Service{
-		store: store, provider: provider, journal: journal, tokens: &tokens{held: map[wire.ID]*slot{}},
+		store: store, provider: provider, journal: journal, log: log,
+		tokens: &tokens{held: map[wire.ID]*slot{}},
 	}
 }
 
@@ -112,27 +135,35 @@ func (s *Service) Start(ctx context.Context, begun *Session, identity string) (s
 	return value, nil
 }
 
-// Look returns the session that a value opens, or ErrOver. It needs nobody but K01.
+// Look returns the session that a value opens, or ErrOver. It needs nobody but K01, and is no use of it.
 func (s *Service) Look(ctx context.Context, value string) (*Session, error) {
-	found, err := s.store.Use(ctx, value)
+	found, err := s.store.Find(ctx, value)
 	if err == nil && found == nil {
 		err = ErrOver
 	}
 	return found, err
 }
 
-// Open returns an access token of the person whose session a value opens, or ErrOver. When K02 gives none
-// any more, the session is over here too.
+// GoOn lets the session wait for the whole time again because the person wants to go on, or returns ErrOver.
+// K02 has to give a new token for that. If it does not answer, the session ends when it would have.
+func (s *Service) GoOn(ctx context.Context, value string) (*Session, error) {
+	found, err := s.Look(ctx, value)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.renew(ctx, value, found); err != nil {
+		return nil, err
+	}
+	return s.Look(ctx, value)
+}
+
+// Open returns an access token of the person whose session a value opens, or ErrOver.
 func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error) {
 	found, err := s.Look(ctx, value)
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.token(ctx, value, found)
-	if errors.Is(err, ErrOver) {
-		return nil, errors.Join(err, s.End(ctx, found.ID, Expired))
-	}
-	return token, err
+	return s.token(ctx, value, found)
 }
 
 // ChooseArea lets the person go on in another one of their areas.

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "web application"
  ],
@@ -254,6 +254,9 @@
     "401": {
      "application/problem+json": "op.getSession.401"
     },
+    "403": {
+     "application/problem+json": "op.getSession.403"
+    },
     "503": {
      "application/problem+json": "op.getSession.503"
     }
@@ -282,6 +285,61 @@
     },
     "503": {
      "application/problem+json": "op.signOut.503"
+    }
+   }
+  },
+  {
+   "id": "glanceAtSession",
+   "method": "GET",
+   "path": "/web/v1/session/glance",
+   "summary": "Look at the session in between without using it",
+   "security": [
+    [
+     "session"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.glanceAtSession.200"
+    },
+    "401": {
+     "application/problem+json": "op.glanceAtSession.401"
+    },
+    "403": {
+     "application/problem+json": "op.glanceAtSession.403"
+    },
+    "503": {
+     "application/problem+json": "op.glanceAtSession.503"
+    }
+   }
+  },
+  {
+   "id": "continueSession",
+   "method": "POST",
+   "path": "/web/v1/session/continue",
+   "summary": "Go on with the session",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.continueSession.200"
+    },
+    "401": {
+     "application/problem+json": "op.continueSession.401"
+    },
+    "403": {
+     "application/problem+json": "op.continueSession.403"
+    },
+    "503": {
+     "application/problem+json": "op.continueSession.503"
     }
    }
   },
@@ -479,6 +537,7 @@
      "signed_in",
      "unused_until",
      "ends",
+     "now",
      "csrf"
     ],
     "properties": {
@@ -503,11 +562,15 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "unused_until": {
-      "description": "When the session ends if nobody uses it before",
+      "description": "When the session ends if nobody uses it before. K02 says how long it waits, and counts from the last token that K01 has asked for. K01 asks for a new one when somebody uses the session and more than a tenth of that time has gone, so a use can leave this as it is. It is the same as ends when the session cannot go on for longer.\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "ends": {
       "description": "When the session ends in any case",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "now": {
+      "description": "The time of this answer by the clock of K01, to which the other times belong. The clock of the browser can be wrong.\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "csrf": {
@@ -658,6 +721,9 @@
    "op.getSession.401": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getSession.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -668,6 +734,76 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.signOut.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k01-web.Glance": {
+    "type": "object",
+    "required": [
+     "session",
+     "messages"
+    ],
+    "properties": {
+     "session": {
+      "$ref": "#/$defs/k01-web.Session"
+     },
+     "messages": {
+      "description": "How many messages the person has not seen, counted as in myMessages of k01.api.v1. Nothing here says what they are, and none of them counts as delivered.\n",
+      "type": "object",
+      "required": [
+       "unseen"
+      ],
+      "properties": {
+       "unseen": {
+        "description": "In the area in which the person works, and in none",
+        "type": "integer",
+        "minimum": 0
+       },
+       "elsewhere": {
+        "description": "In other areas of the person; only those in which something waits",
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "area",
+          "unseen"
+         ],
+         "properties": {
+          "area": {
+           "$ref": "#/$defs/common.Area"
+          },
+          "unseen": {
+           "type": "integer",
+           "minimum": 1
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.glanceAtSession.200": {
+    "$ref": "#/$defs/k01-web.Glance"
+   },
+   "op.glanceAtSession.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.glanceAtSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.glanceAtSession.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.200": {
+    "$ref": "#/$defs/k01-web.Session"
+   },
+   "op.continueSession.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueSession.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.chooseArea.request": {
