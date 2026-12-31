@@ -78,7 +78,8 @@ func (l lookup) idle(givenUp int) {
 	knowledgetest.Await(l.t, "the workers", func() bool {
 		left, err := l.records.Pending(l.t.Context())
 		return err == nil && left[knowledge.Derive] == knowledge.Pending{GivenUp: givenUp} &&
-			left[knowledge.Embed] == knowledge.Pending{} && left[knowledge.Remove] == knowledge.Pending{}
+			left[knowledge.Embed] == knowledge.Pending{} && left[knowledge.Publish] == knowledge.Pending{} &&
+			left[knowledge.Remove] == knowledge.Pending{}
 	})
 }
 

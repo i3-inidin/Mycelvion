@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Takes in what connectors deliver: items with their rights, changed rights, deletions, and how far the synchronisation of a source is. It seals and stores the originals and proves every change before it applies. Its workers then read the texts, put their passages with their vectors into the two indexes, and take what was deleted out of every store. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1 to 3.4.
+Takes in what connectors deliver: items with their rights, changed rights, deletions, and how far the synchronisation of a source is. It seals and stores the originals and proves every change before it applies. Its workers then read the texts, put their passages with their vectors into the two indexes, do the same with the statements that people write through `k09-retrieval`, and take what was deleted or has ended out of every store. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1 to 3.4.
 
 Not built yet: text in pictures, and a new generation of the indexes.
 
@@ -37,7 +37,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `MYCELVION_K09_ITEM_MB` | 32 | Largest item in megabytes, 1 to 60 |
 | `MYCELVION_K09_ITEMS_AT_A_TIME` | 16 | Requests at a time; with the size of an item they bound the memory of the unit |
 | `MYCELVION_K09_BACKLOG` | 10000 | How much work may wait for the search before no new content is taken |
-| `MYCELVION_K09_WORKERS` | 2 | How much work for the search is done at a time, 0 to 32, of each kind: texts, vectors and removals. A text can take up to about 300 MB for a very large item. With 0 the unit only takes in, and other instances do the work |
+| `MYCELVION_K09_WORKERS` | 2 | How much work for the search is done at a time, 0 to 32, of each kind: texts, vectors, statements and removals. A text can take up to about 300 MB for a very large item. With 0 the unit only takes in, and other instances do the work |
 | `MYCELVION_K09_K10_ADDRESS` | – | Address of the model gateway. Without it the vectors wait |
 | `MYCELVION_K09_K09_EXTRACTION_ADDRESS` | – | Address of the companion of the program that reads texts. Without it the work waits |
 
@@ -50,8 +50,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The workers begin when the unit is ready for the first time.
 - Log lines `work waits` and `work goes on`: a worker cannot do anything at the moment, because of a halt or because something that it needs is away; the attribute `code` says which, and `kind` the kind of work. Work of another kind goes on.
 - Log line `vectors are refused`: no embedding model may be used for the data class `data_class` in the area `area`. These items are found by their words only. After a change of the models or of their admission it takes up to a day until they get vectors.
-- Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again, and the item is not found by this content. The attribute `id` names the object, `code` the reason; `unreadable` means that the original is broken, protected or too large.
-- Measurements `work.waiting` and `work.given_up` by kind of work (`derive`, `embed`, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0.
+- Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again, and the item is not found by this content. The attribute `id` names the object or the statement, `code` the reason; `unreadable` means that the original is broken, protected or too large.
+- Measurements `work.waiting` and `work.given_up` by kind of work (`derive`, `embed`, `publish` for statements, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0.
 - Health notice `events of changes`: events wait because the event transport does not take them; the changes are in effect.
 - Log line `an original without an item stays in the store`: a delivery failed, and the store did not remove what it had taken. Nobody can open it, because its key is nowhere.
 

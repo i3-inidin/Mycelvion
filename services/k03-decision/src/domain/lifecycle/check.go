@@ -110,6 +110,7 @@ func (c *Checker) Check(version Version, others []Version) (*policy.Sets, error)
 	flaws.add(err)
 	if err == nil {
 		flaws.add(c.enforced(set, version.Tests))
+		flaws.add(c.overruled(set))
 	}
 	if len(flaws) > 0 {
 		return nil, flaws
@@ -150,6 +151,38 @@ func (c *Checker) misnamed(version Version) Flaws {
 		}
 	}
 	return flaws
+}
+
+// Overruled returns an error about everything in a version from the store that has no effect, because only the
+// shipped rules decide about it. No proposal can have that any more, but older versions can.
+func (c *Checker) Overruled(version Version) error {
+	set, err := c.read(version)
+	if err != nil {
+		return err
+	}
+	if err := c.overruled(set); err != nil {
+		return fmt.Errorf("version %d of %s: %w", version.Number, version.Set, err)
+	}
+	return nil
+}
+
+// overruled returns an error about every rule of a set for actions that only the shipped rules decide, and about
+// every shipped rule for them that the set disables. Whoever has written it would not notice that it never counts.
+func (c *Checker) overruled(set *policy.Set) error {
+	var faults []error
+	for _, rule := range c.shipped.Default.Rules {
+		if actions := rule.Fixed(); len(actions) > 0 && slices.Contains(set.Disabled, rule.ID) {
+			faults = append(faults,
+				fmt.Errorf("%s cannot be disabled, because it is about %s", rule.ID, strings.Join(actions, ", ")))
+		}
+	}
+	for _, rule := range set.Rules {
+		if actions := rule.Fixed(); len(actions) > 0 {
+			faults = append(faults,
+				fmt.Errorf("%s is about %s, which only the shipped rules decide", rule.ID, strings.Join(actions, ", ")))
+		}
+	}
+	return errors.Join(faults...)
 }
 
 // enforced returns an error about every feature that a rule belongs to, or that a test needs, although K03

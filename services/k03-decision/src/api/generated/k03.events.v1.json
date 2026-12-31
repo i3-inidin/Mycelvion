@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k03-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k03.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k02",
@@ -114,7 +114,6 @@
          "tier",
          "version",
          "state",
-         "policy_version",
          "evidence"
         ],
         "properties": {
@@ -147,7 +146,7 @@
           ]
          },
          "policy_version": {
-          "description": "Combined policy version now in effect in the area of the set",
+          "description": "Combined policy version now in effect in the area of the set. Absent when the instance that did the step is not certain of it: while the area halts, or while the instance is behind the others (K03 LLD 5.3, 5.4).\n",
           "type": "string"
          },
          "evidence": {

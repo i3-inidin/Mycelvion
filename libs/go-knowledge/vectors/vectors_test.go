@@ -110,15 +110,24 @@ func TestTheNearestPassageComesFirst(t *testing.T) {
 func TestASearchCanBeNarrowed(t *testing.T) {
 	index, in := open(t), partition(t)
 	first, second := put(t, index, in, "trains"), put(t, index, in, "trains")
+	statement := knowledge.Statement{ID: wire.NewID(), Space: "handbook", Language: "en"}
+	said := []knowledge.Entry{statement.Entry("Trains are fun.")}
+	if err := index.Put(servicetest.Run(t), in, said, axes[:1]); err != nil {
+		t.Fatal(err)
+	}
+	handbook, one := []string{"handbook"}, []wire.ID{first[0].Source}
 	for name, expected := range map[string]struct {
 		wanted knowledge.Question
 		count  int
 	}{
-		"no limits":        {knowledge.Question{}, 2},
-		"one source":       {knowledge.Question{Sources: []wire.ID{first[0].Source}}, 1},
+		"no limits":        {knowledge.Question{}, 3},
+		"one source":       {knowledge.Question{Sources: one}, 1},
 		"both sources":     {knowledge.Question{Sources: []wire.ID{first[0].Source, second[0].Source}}, 2},
 		"no source":        {knowledge.Question{Sources: []wire.ID{}}, 0},
-		"one language":     {knowledge.Question{Languages: []string{"en"}}, 2},
+		"one space":        {knowledge.Question{Spaces: handbook}, 1},
+		"another space":    {knowledge.Question{Spaces: []string{"team"}}, 0},
+		"source and space": {knowledge.Question{Sources: one, Spaces: handbook}, 2},
+		"one language":     {knowledge.Question{Languages: []string{"en"}}, 3},
 		"another language": {knowledge.Question{Languages: []string{"de"}}, 0},
 	} {
 		if found := search(t, index, in, expected.wanted); len(found) != expected.count {

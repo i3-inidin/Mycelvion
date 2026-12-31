@@ -125,6 +125,63 @@ func TestAStoreThatSaysSomethingElseIsDisputed(t *testing.T) {
 	}
 }
 
+// Whoever puts an area right has to learn which sets are wrong, and what the chain has instead.
+func TestAnAreaLearnsWhichOfItsSetsAreWrong(t *testing.T) {
+	world := newWorld(t)
+	first, second := world.approved("sales", "sales", 1), world.approved("sales", "sales", 2)
+	good, lost := world.approved("good", "sales", 1), world.approved("lost", "sales", 1)
+	for _, version := range []lifecycle.Version{first, good, lost, second, world.approved("desk", "support", 1)} {
+		world.enforce(version, lifecycle.ToActivate)
+	}
+	world.enforce(world.approved("moved", "support", 1), lifecycle.ToActivate)
+	world.agrees("before the change")
+	world.stored = []lifecycle.Version{
+		good, first, rules(t, "extra", "sales", 7), rules(t, "moved", "sales", 1),
+	}
+	versions, disputed, err := world.history.Proven(t.Context(), "sales", world.inArea)
+	if err != nil || len(versions) != 1 || versions[0].Set != "good" {
+		t.Errorf("proven are %+v, %v", versions, err)
+	}
+	for set, expected := range map[string]lifecycle.Dispute{
+		"sales": {Stored: 1, Proven: 2, Hash: second.Hash},
+		"lost":  {Proven: 1, Hash: lost.Hash},
+		"extra": {Stored: 7},
+		// The version that the other area has is not said here.
+		"moved": {Stored: 1},
+	} {
+		found := disputed[set]
+		if !errors.Is(found.Why, lifecycle.ErrUnproven) {
+			t.Errorf("nobody learns why %s is wrong", set)
+		}
+		found.Why = nil
+		if found != expected {
+			t.Errorf("%s: %+v", set, found)
+		}
+	}
+	if len(disputed) != 4 {
+		t.Errorf("disputed are %v", disputed)
+	}
+}
+
+// A listing takes no lock. When a switch ends meanwhile, it must not call the version before it wrong.
+func TestTheEndOfASwitchIsNoContradictionEither(t *testing.T) {
+	world := newWorld(t)
+	first, second := world.approved("sales", "sales", 1), world.approved("sales", "sales", 2)
+	world.enforce(first, lifecycle.ToActivate)
+	world.agrees("after the first switch")
+	world.step(dora, second, lifecycle.ToActivate)
+	world.during = func() {
+		world.put(second)
+		if err := world.End(t.Context(), world.last(), second); err != nil {
+			t.Error(err)
+		}
+	}
+	versions, disputed, err := world.history.Proven(t.Context(), "sales", world.inArea)
+	if err != nil || len(disputed) != 0 || len(versions) != 1 || versions[0].Number != 2 {
+		t.Errorf("%+v, disputed %v, %v", versions, disputed, err)
+	}
+}
+
 // While somebody asks the store, others change the rules. The store is asked again then, and only then.
 func TestASwitchDuringTheComparisonIsNoContradiction(t *testing.T) {
 	world := newWorld(t)
@@ -191,6 +248,10 @@ func TestWithoutItsSourcesNothingIsCertain(t *testing.T) {
 		world := newWorld(t)
 		world.enforce(world.approved("sales", "sales", 1), lifecycle.ToActivate)
 		set(world)
+		_, _, err := world.history.Proven(t.Context(), "sales", world.inArea)
+		if isSilent := errors.Is(err, errSilent); isSilent != (name != "entry") {
+			t.Errorf("%s: %v", name, err)
+		}
 		if found, err := world.history.Compare(t.Context(), world.inForce); !errors.Is(err, errSilent) {
 			t.Errorf("%s: %v, %v", name, found, err)
 		}

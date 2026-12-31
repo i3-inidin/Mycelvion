@@ -215,7 +215,17 @@ func (i *Instance) load(ctx context.Context) error {
 		return err
 	}
 	i.generation = none
-	read := func(area []lifecycle.Version) (*policy.Sets, error) { return i.read(ctx, area) }
+	read := func(area []lifecycle.Version) page {
+		sets, err := i.read(ctx, area)
+		if err != nil {
+			return page{failure: err}
+		}
+		var overruled []error
+		for _, version := range area {
+			overruled = append(overruled, i.Checker.Overruled(version))
+		}
+		return page{sets: sets, overruled: errors.Join(overruled...)}
+	}
 	if i.Book.fill(versions, disputed, read) {
 		i.generation = generation
 	}
@@ -236,7 +246,8 @@ func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.
 	return i.Checker.With(area)
 }
 
-// try loads a version beside the rules in force, only to see that it can.
+// try loads a version beside the rules in force, only to see that it can. A set that contradicts the evidence
+// chain does not hinder it, because its area has to be put right one set after the other.
 func (i *Instance) try(ctx context.Context, wanted Preparation) error {
 	version, err := i.Store.Find(ctx, wanted.Set, wanted.Number)
 	if err != nil {
@@ -245,7 +256,7 @@ func (i *Instance) try(ctx context.Context, wanted Preparation) error {
 	if version == nil {
 		return fmt.Errorf("version %d of %s is not in the store", wanted.Number, wanted.Set)
 	}
-	others, err := i.Store.Active(ctx, version.Area)
+	others, _, err := i.Proofs.Proven(ctx, version.Area, i.Store.Active)
 	if err != nil {
 		return err
 	}
