@@ -15,10 +15,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A draft that begins with a tested version takes over the test set of that version.
 - A judge: a model that the agent itself does not use gives points for the rubrics of a case. The setting `MYCELVION_K08_JUDGES` names the models that may do that.
 - Publishing: a draft that has passed its tests becomes a version in K04, and K08 announces it.
+- Revalidations: when K04 blocks an agent because of an incident, K08 keeps that it has to be tested again, and says what follows from the signals that K21 has.
 - Reviews: a person decides a case about which the judge has no usable opinion, or opinions that lie apart.
 
 ### Changed
 
+- `k08.builder.v1` 0.7: a revalidation names the admission in K04, and it ends when K04 does not wait for the tests any more.
 - `k08.builder.v1` 0.6: the report on a test run has the hashes of what was tested, so that its proof covers them.
 - `k08.builder.v1` 0.5: a list of test runs has no reports, the report on a test that K06 has lost no hash of a transcript, and a case whose tests still run no result.
 - `k08.builder.v1` 0.4: drafts belong to an entry of K04; answers for every operation; reviews, results of single cases, the simulator for K06, and the cases of a revalidation.

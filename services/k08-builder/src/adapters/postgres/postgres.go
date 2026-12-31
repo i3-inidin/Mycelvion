@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
@@ -41,8 +42,8 @@ func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	return store.Open(ctx, base, steps, "halted.provider")
 }
 
-// Builder is the database of the agent builder. It implements drafts.Records, runs.Store, runs.Calls and
-// api.Changes.
+// Builder is the database of the agent builder. It implements drafts.Records, runs.Store, runs.Calls,
+// revalidations.Records and api.Changes.
 type Builder struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
@@ -117,6 +118,15 @@ func one[T any](
 		return nil, err
 	}
 	return &found, nil
+}
+
+// texts returns identifiers as the texts that they are in the database.
+func texts(of []wire.ID) []string {
+	made := make([]string, len(of))
+	for index, id := range of {
+		made[index] = string(id)
+	}
+	return made
 }
 
 // all returns everything that a query finds.

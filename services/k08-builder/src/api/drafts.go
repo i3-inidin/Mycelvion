@@ -26,7 +26,7 @@ func (a *Answers) listDrafts(ctx context.Context, request *server.Request) (*ser
 		return nil, err
 	}
 	entry, after := wire.ID(request.Query.Get("entry")), wire.ID(request.Query.Get("after"))
-	return found(a.drafts.List(ctx, entry, after, limit))
+	return found(a.Drafts.List(ctx, entry, after, limit))
 }
 
 // createDraft begins a draft.
@@ -37,13 +37,13 @@ func (a *Answers) createDraft(ctx context.Context, request *server.Request) (*se
 	}
 	by, key := person(request.Call.Token), request.Header.Get("Idempotency-Key")
 	return a.change(ctx, request, http.StatusCreated, func(book runs.Book) (any, error) {
-		return a.drafts.Create(ctx, book, by, key, wanted)
+		return a.Drafts.Create(ctx, book, by, key, wanted)
 	})
 }
 
 // getDraft answers with one draft.
 func (a *Answers) getDraft(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return found(a.drafts.Draft(ctx, draftID(request)))
+	return found(a.Drafts.Draft(ctx, draftID(request)))
 }
 
 // updateDraft replaces the definition of a draft.
@@ -59,20 +59,20 @@ func (a *Answers) updateDraft(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
-		return a.drafts.Change(ctx, book, draftID(request), based, wanted.Manifest)
+		return a.Drafts.Change(ctx, book, draftID(request), based, wanted.Manifest)
 	})
 }
 
 // deleteDraft removes a draft.
 func (a *Answers) deleteDraft(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	return a.change(ctx, request, http.StatusNoContent, func(book runs.Book) (any, error) {
-		return nil, a.drafts.Delete(ctx, book, draftID(request))
+		return nil, a.Drafts.Delete(ctx, book, draftID(request))
 	})
 }
 
 // getSuite answers with the test set of a draft.
 func (a *Answers) getSuite(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return found(a.drafts.Suite(ctx, draftID(request)))
+	return found(a.Drafts.Suite(ctx, draftID(request)))
 }
 
 // putSuite replaces the test set of a draft.
@@ -86,6 +86,6 @@ func (a *Answers) putSuite(ctx context.Context, request *server.Request) (*serve
 		return nil, err
 	}
 	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
-		return a.drafts.ChangeSuite(ctx, book, draftID(request), based, suite)
+		return a.Drafts.ChangeSuite(ctx, book, draftID(request), based, suite)
 	})
 }

@@ -22,6 +22,7 @@ func TestContracts(t *testing.T) {
 			return map[string]string{
 				"K04_ADDRESS": address, "K06_ADDRESS": standin.StartRuntime(t, kernel).Address,
 				"K10_ADDRESS": standin.StartJudge(t, kernel).Address,
+				"K21_ADDRESS": standin.StartReports(t, kernel).Address,
 			}
 		},
 	})

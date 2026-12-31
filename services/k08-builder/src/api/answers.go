@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
@@ -32,22 +33,25 @@ type Changes interface {
 	) (*server.Answer, error)
 }
 
+// Rules are the parts of the agent builder that decide.
+type Rules struct {
+	Drafts        *drafts.Drafts
+	Runs          *runs.Runs
+	Simulator     *runs.Simulator
+	Revalidations *revalidations.Revalidations
+}
+
 // Answers answers the contract k08.builder.v1.
 type Answers struct {
-	drafts    *drafts.Drafts
-	runs      *runs.Runs
-	simulator *runs.Simulator
-	changes   Changes
-	current   func(ctx context.Context) error
+	Rules
+	changes Changes
+	current func(ctx context.Context) error
 }
 
 // New returns the answers. Current returns an error as long as the unit does not know what K02 has cut
 // off: such a unit does not know the state of the platform (K08 LLD 4.2).
-func New(
-	of *drafts.Drafts, tests *runs.Runs, simulator *runs.Simulator, changes Changes,
-	current func(ctx context.Context) error,
-) *Answers {
-	return &Answers{drafts: of, runs: tests, simulator: simulator, changes: changes, current: current}
+func New(rules Rules, changes Changes, current func(ctx context.Context) error) *Answers {
+	return &Answers{Rules: rules, changes: changes, current: current}
 }
 
 // Handlers returns the operations that are built.
@@ -58,7 +62,8 @@ func (a *Answers) Handlers() server.Handlers {
 		"getSuite": a.getSuite, "putSuite": a.putSuite,
 		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,
 		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult, "reviewCase": a.reviewCase,
-		"callSimulatedTool": a.callSimulatedTool,
+		"callSimulatedTool": a.callSimulatedTool, "listRevalidations": a.listRevalidations,
+		"getRevalidation": a.getRevalidation,
 	}
 }
 
