@@ -7,8 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/message"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/personal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -60,6 +62,36 @@ func TestAnExportHasAllThatThereIsAboutAPerson(t *testing.T) {
 	_, err := people.Export(q.ctx, "", func(context.Context, pgx.Tx) (wire.Pseudonym, error) { return "", refused })
 	if !errors.Is(err, refused) {
 		t.Errorf("without a request: %v", err)
+	}
+}
+
+// The words of a message can name somebody. They go with the last one who could read them, and not before.
+func TestWordsGoWithTheLastOfTheirPeople(t *testing.T) {
+	people, q, begun := newPeople(t, &ends{})
+	both, alone := text(begun.Person, ben), task(begun.Person)
+	q.sends(both, alone)
+	erase := func(person wire.Pseudonym) {
+		t.Helper()
+		err := q.database.Write(q.ctx, func(tx pgx.Tx) error {
+			_, err := people.Erase(q.ctx, tx, person)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	erase(begun.Person)
+	q.wordless(alone.ID)
+	if found := q.finds(ben, "works").Messages; len(found) != 1 || found[0].Subject != "Willkommen" {
+		t.Errorf("ben finds %+v", found)
+	}
+	erase(ben)
+	q.wordless(both.ID, alone.ID)
+	q.is(both, 0, 1, 1, 0, 0)
+	q.is(alone, 0, 0, 1, 0, 0)
+	_, err := q.Send(q.ctx, &server.Request{}, both, func(message.State) *server.Answer { return nil })
+	if !errors.Is(err, message.ErrOther) {
+		t.Errorf("the message comes again: %v", err)
 	}
 }
 
