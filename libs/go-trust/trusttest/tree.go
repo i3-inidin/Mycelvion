@@ -57,11 +57,12 @@ func (c *Chain) content(place int) map[string]any {
 		"type": entry.Type, "version": entry.Version, "time": c.times[place], "source": entry.Source,
 		"run": entry.Run, "purpose": entry.Purpose, "fields": entry.Fields, "previous": previous,
 	}
-	if entry.Principal != "" {
-		form["principal"] = entry.Principal
-	}
-	if entry.Actor != "" {
-		form["actor"] = entry.Actor
+	for name, value := range map[string]string{
+		"area": string(entry.Area), "principal": string(entry.Principal), "actor": string(entry.Actor),
+	} {
+		if value != "" {
+			form[name] = value
+		}
 	}
 	return form
 }
