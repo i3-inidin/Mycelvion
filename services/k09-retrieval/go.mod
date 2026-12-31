@@ -13,11 +13,13 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-knowledge v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-privacy v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-store v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
+	github.com/jackc/pgx/v5 v5.11.0
 )
 
 require (
@@ -25,7 +27,6 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/pgx/v5 v5.11.0 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/nats-io/nats.go v1.56.0 // indirect
@@ -45,6 +46,7 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-identity => ../../libs/go-identity
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq => ../../libs/go-jose-pq
 	github.com/i3-inidin/Mycelvion/libs/go-knowledge => ../../libs/go-knowledge
+	github.com/i3-inidin/Mycelvion/libs/go-privacy => ../../libs/go-privacy
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../../libs/go-problem
 	github.com/i3-inidin/Mycelvion/libs/go-service => ../../libs/go-service
 	github.com/i3-inidin/Mycelvion/libs/go-store => ../../libs/go-store

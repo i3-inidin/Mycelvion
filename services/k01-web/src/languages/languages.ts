@@ -21,6 +21,11 @@ export function languageFor(wanted: readonly string[]): string {
   return languages.find((each) => LANGUAGES.has(each)) ?? EVERYBODY;
 }
 
+/** Returns the language in which a person works, in two letters, if their browser names one. */
+export function ownLanguageOf([first = ""]: readonly string[]): string | undefined {
+  return /^[a-z]{2}(?=-|$)/i.exec(first)?.[0].toLowerCase();
+}
+
 /** Returns the texts of a language that languageFor has chosen. */
 export function textsOf(language: string): Texts {
   const texts = LANGUAGES.get(language);

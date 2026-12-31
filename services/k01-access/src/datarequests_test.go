@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/notices"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
 )
@@ -31,6 +32,7 @@ const other = "p-01h2xcejqtf2nbrexx3vqjhp42"
 type hearing struct {
 	*entrance
 
+	carrier  *eventstest.Transport
 	privacy  *privacytest.K17
 	database *store.Store
 }
@@ -39,10 +41,16 @@ type hearing struct {
 func hear(t *testing.T) *hearing {
 	t.Helper()
 	kernel := trusttest.New(t)
-	carrier := eventstest.Start(t, kernel.Installation, privacytest.Publisher, transport.Unit{
-		Workload: "k01", Follows: []transport.Follow{{Provider: privacy.Events, Subject: privacy.Subject}},
-	})
-	made := &hearing{privacy: privacytest.Start(t, kernel.Installation, carrier, "k01")}
+	carrier := eventstest.Start(t, kernel.Installation, privacytest.Publisher,
+		transport.Unit{Workload: "k02", Publishes: notices.Persons},
+		transport.Unit{Workload: "k21", Publishes: notices.Incidents},
+		transport.Unit{Workload: "k01", Follows: []transport.Follow{
+			{Provider: privacy.Events, Subject: privacy.Subject},
+			{Provider: notices.Persons, Subject: notices.PersonSubject},
+			{Provider: notices.Incidents, Subject: notices.IncidentSubject},
+		}},
+	)
+	made := &hearing{privacy: privacytest.Start(t, kernel.Installation, carrier, "k01"), carrier: carrier}
 	settings := storetest.Settings(t, kernel.Installation)
 	steps, err := postgres.Migrations()
 	if err != nil {

@@ -117,6 +117,13 @@ func LeavesOpen(note string, proof Proof, objects ...wire.ID) Answer {
 	}}
 }
 
+// Noting adds a note to an answer for the data protection officer and the person: what the component leaves
+// out and why, in fixed words. LeavesOpen has one of its own.
+func (a Answer) Noting(note string) Answer {
+	a.said.Note = note
+	return a
+}
+
 // GoesOn says that there is more to do. The duty is called again at that time, at once when it has
 // passed, and earlier when K17 asks a second time.
 func GoesOn(then time.Time, proof Proof) Answer {
@@ -138,11 +145,11 @@ type confirmation struct {
 }
 
 // with returns the confirmation of all steps so far together with the next one, or what is wrong with
-// the answer of the component.
+// the answer of the component. A proof that it names again counts once.
 func (c confirmation) with(kind Kind, begun bool, answer Answer) (confirmation, error) {
 	next := answer.said
-	next.Evidence = slices.Concat(c.Evidence, next.Evidence)
-	next.Certificates = slices.Concat(c.Certificates, next.Certificates)
+	next.Evidence = together(c.Evidence, next.Evidence)
+	next.Certificates = together(c.Certificates, next.Certificates)
 	if begun && kind == Erasure && next.Result == resultNothingHeld {
 		next.Result = resultDone
 	}
@@ -150,6 +157,17 @@ func (c confirmation) with(kind Kind, begun bool, answer Answer) (confirmation, 
 		return next, fmt.Errorf("a confirmation has at most %d proofs of a kind and %d objects", maxProof, maxObjects)
 	}
 	return next, answer.fault(kind)
+}
+
+// together returns the proofs of before with those that are new.
+func together[T comparable](before, now []T) []T {
+	all := slices.Clone(before)
+	for _, each := range now {
+		if !slices.Contains(all, each) {
+			all = append(all, each)
+		}
+	}
+	return all
 }
 
 // fault says why K17 cannot use the answer to a kind of request.

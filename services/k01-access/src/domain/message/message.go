@@ -35,7 +35,16 @@ const (
 	Text Kind = "message"
 	// Task is that a task of a workflow waits.
 	Task Kind = "task"
+	// Incident is that there is an incident about something for which the person answers.
+	Incident Kind = "incident"
+	// DataRequest is that a request of the person about their own data has ended.
+	DataRequest Kind = "data_request"
 )
+
+// Worded reports whether a message brings words of its sender. For all others the application has them.
+func (k Kind) Worded() bool {
+	return k == Text || k == Task
+}
 
 // Wording is a text in one language.
 type Wording struct {
@@ -72,6 +81,7 @@ func (c Content) For(reader string) string {
 // Message is something that people are to be told (MessageNew of k01.internal.v1).
 type Message struct {
 	Content
+	Notice
 
 	ID   wire.ID `json:"id"`
 	Kind Kind    `json:"kind"`
@@ -83,13 +93,15 @@ type Message struct {
 	// Workflow and Run are from where it comes.
 	Workflow string  `json:"workflow"`
 	Run      wire.ID `json:"run"`
-	// About is the task that belongs to it.
+	// About is the task that belongs to it, the incident or the data request.
 	About      wire.ID          `json:"task"`
 	Recipients []wire.Pseudonym `json:"recipients"`
 	// Rate is how many people can have it in a minute; without one everybody has it at once.
 	Rate int `json:"rate_per_minute"`
 	// Until is when it ends: nobody gets it afterwards.
 	Until wire.Timestamp `json:"until"`
+	// Untold means that somebody who has to know it could not be found.
+	Untold bool `json:"-"`
 }
 
 // Check returns why K01 does not take the message, or nil.

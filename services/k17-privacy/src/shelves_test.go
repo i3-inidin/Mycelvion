@@ -22,7 +22,8 @@ import (
 // content is what each holder has about everybody, in the form of its contract.
 var content = map[string]map[string]any{
 	"k05": {}, "k12": {"records": []any{}, "personal_entries": 3}, "k16": {"records": []any{}},
-	"k01": {"records": []any{}}, "k02": {"agents": []any{}}, "k21": {"records": []any{}},
+	"k01": {"records": []any{}}, "k02": {"agents": []any{}}, "k09": {"records": []any{}},
+	"k21": {"records": []any{}},
 }
 
 // shelves are the holders with an export. Each has two pages.
@@ -36,8 +37,8 @@ type shelves struct {
 	failure string
 }
 
-// startShelves starts every holder of the registry that has an export.
-func startShelves(t *testing.T, kernel *trusttest.Kernel) *shelves {
+// startShelves starts every holder of the registry that has an export. Some of them can do more.
+func startShelves(t *testing.T, kernel *trusttest.Kernel, more map[string]server.Handlers) *shelves {
 	t.Helper()
 	made := &shelves{addresses: map[string]string{}, second: wire.NewID()}
 	contracts, err := exports.Contracts()
@@ -49,12 +50,11 @@ func startShelves(t *testing.T, kernel *trusttest.Kernel) *shelves {
 			continue
 		}
 		catalogue := servicetest.Catalogue(t, each.Component)
+		handlers := server.Handlers{each.Export.Operation: made.answers(each.Component, catalogue)}
+		maps.Copy(handlers, more[each.Component])
 		made.addresses[each.Component] = kernel.Serve(each.Component, server.Settings{
 			Catalogue: catalogue, Verifier: kernel.Issuer.Verifier(each.Component),
-			Provided: []server.Provided{{
-				Contract: contracts[each.Export.Contract],
-				Handlers: server.Handlers{each.Export.Operation: made.answers(each.Component, catalogue)},
-			}},
+			Provided: []server.Provided{{Contract: contracts[each.Export.Contract], Handlers: handlers}},
 		})
 	}
 	return made

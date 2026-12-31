@@ -1,12 +1,10 @@
 // Stand-ins for what an instance needs, for all tests of this package: a store in memory where the
-// instances meet, the evidence chain, the operator features, and a signer.
+// instances meet, the evidence chain, and the operator features.
 
 package rollout
 
 import (
-	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"maps"
@@ -37,6 +35,9 @@ type meeting struct {
 	// disputed is where the evidence chain says something else, silent why it says nothing.
 	disputed map[wire.Area]error
 	silent   error
+	// slow is how long a comparison with it takes, and comparisons how many have begun.
+	slow        time.Duration
+	comparisons int
 	// on are the features that are on in an area.
 	on map[wire.Area][]string
 }
@@ -143,6 +144,11 @@ func (m *meeting) Compare(
 		return nil, err
 	}
 	m.mu.Lock()
+	m.comparisons++
+	slow := m.slow
+	m.mu.Unlock()
+	time.Sleep(slow)
+	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.disputed, m.silent
 }
@@ -221,22 +227,6 @@ func pass(duration time.Duration) {
 	synctest.Wait()
 }
 
-// seal is a Signer whose signature is the statement itself.
-type seal struct{}
-
-// Sign implements lifecycle.Signer.
-func (seal) Sign(_ context.Context, statement []byte) (jsontext.Value, error) {
-	return statement, nil
-}
-
-// Verify implements lifecycle.Signer.
-func (seal) Verify(_ context.Context, statement []byte, signature jsontext.Value) error {
-	if !bytes.Equal(statement, signature) {
-		return errors.New("another signature")
-	}
-	return nil
-}
-
 // approved returns a version of the only set of an area. Every number has another rule.
 func approved(t *testing.T, area wire.Area, number int) lifecycle.Version {
 	t.Helper()
@@ -245,21 +235,16 @@ func approved(t *testing.T, area wire.Area, number int) lifecycle.Version {
 		Policies: fmt.Sprintf(`@id("%s.read") @reason("version %d")
 permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::Document);`, area, number),
 	}}
-	return sealed(t, made)
+	return hashed(t, made)
 }
 
-// sealed returns a version with the hash of its content and its signature.
-func sealed(t *testing.T, made lifecycle.Version) lifecycle.Version {
+// hashed returns a version with the hash of its content.
+func hashed(t *testing.T, made lifecycle.Version) lifecycle.Version {
 	t.Helper()
 	hash, err := made.Digest()
 	if err != nil {
 		t.Fatal(err)
 	}
 	made.Hash = hash
-	statement, err := made.Statement()
-	if err != nil {
-		t.Fatal(err)
-	}
-	made.Signature = statement
 	return made
 }

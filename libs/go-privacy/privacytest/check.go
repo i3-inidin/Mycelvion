@@ -35,6 +35,9 @@ type Component struct {
 	// that an erasure has to take.
 	Give func(t *testing.T, person wire.Pseudonym)
 	Has  func(t *testing.T, person wire.Pseudonym) bool
+	// LeavesOpen says that the component cannot look for everything about a person, so every erasure leaves
+	// something to the controller: it ends as partial, with a note, and never as done or nothing_held.
+	LeavesOpen bool
 }
 
 // cases runs the cases for one component.
@@ -87,6 +90,26 @@ func (c *cases) expect(t *testing.T, request wire.ID, result string) Confirmatio
 		t.Errorf("confirmed %q instead of %q", said.Result, result)
 	}
 	return said
+}
+
+// erased waits until an erasure has been confirmed so many times, and checks that the last confirmation says
+// neither more nor less than what the component has done.
+func (c *cases) erased(t *testing.T, request wire.ID, times int, known bool) {
+	t.Helper()
+	wanted := "nothing_held"
+	switch {
+	case c.LeavesOpen:
+		wanted = "partial"
+	case known:
+		wanted = "done"
+	}
+	said := c.k17.Confirmed(t, request, times)
+	if said.Result != wanted {
+		t.Errorf("confirmed %q instead of %q", said.Result, wanted)
+	}
+	if c.LeavesOpen && said.Note == "" {
+		t.Error("nobody learns what the component has left open")
+	}
 }
 
 // access: the data of the person can be fetched, by K17 only, and nothing is confirmed that is not there.
@@ -151,11 +174,11 @@ func (c *cases) fetch(t *testing.T, operation *contract.Operation, request wire.
 // erasure: everything about the person goes, nothing about anybody else, and never without the question
 // for legal holds.
 func (c *cases) erasure(t *testing.T) {
-	c.expect(t, c.k17.Open(t, privacy.Erasure, c.somebody(t, false)), "nothing_held")
+	c.erased(t, c.k17.Open(t, privacy.Erasure, c.somebody(t, false)), 1, false)
 	person, other := c.somebody(t, true), c.somebody(t, true)
-	c.expect(t, c.k17.Open(t, privacy.Erasure, person), "done")
+	c.erased(t, c.k17.Open(t, privacy.Erasure, person), 1, true)
 	if c.Has(t, person) {
-		t.Error("done is confirmed, but there is something left")
+		t.Error("the erasure is confirmed, but there is something left")
 	}
 	if !c.Has(t, other) {
 		t.Error("the data of somebody else is gone")
@@ -175,8 +198,9 @@ func (c *cases) legalHold(t *testing.T) {
 		t.Fatal("the component erases what a legal hold keeps")
 	}
 	c.k17.Release(t, person)
-	if said := c.k17.Confirmed(t, request, 2); said.Result != "done" || c.Has(t, person) {
-		t.Errorf("after the hold: %q, something left: %t", said.Result, c.Has(t, person))
+	c.erased(t, request, 2, true)
+	if c.Has(t, person) {
+		t.Error("there is something left after the hold")
 	}
 }
 
@@ -191,7 +215,7 @@ func (c *cases) withoutAnswer(t *testing.T) {
 		t.Error("the component erases without an answer of K17")
 	}
 	c.k17.Fail(false)
-	c.expect(t, request, "done")
+	c.erased(t, request, 1, true)
 	AwaitNotice(t, c.Report, false)
 }
 
@@ -213,7 +237,8 @@ func AwaitNotice(t *testing.T, report func() unit.Report, wanted bool) {
 // again: K17 gets the same confirmation when it asks a second time.
 func (c *cases) again(t *testing.T) {
 	request := c.k17.Open(t, privacy.Erasure, c.somebody(t, true))
-	first := c.expect(t, request, "done")
+	c.erased(t, request, 1, true)
+	first := c.k17.Confirmed(t, request, 1)
 	c.k17.Repeat(t, request)
 	if second := c.k17.Confirmed(t, request, 2); second.Result != first.Result {
 		t.Errorf("confirmed %q first and %q then", first.Result, second.Result)
@@ -225,11 +250,12 @@ func (c *cases) again(t *testing.T) {
 func (c *cases) afterwards(t *testing.T) {
 	person := c.somebody(t, true)
 	request := c.k17.Open(t, privacy.Erasure, person)
-	c.expect(t, request, "done")
+	c.erased(t, request, 1, true)
 	c.Give(t, person)
 	c.k17.Resume(t, request)
-	if said := c.k17.Confirmed(t, request, 2); said.Result != "done" || c.Has(t, person) {
-		t.Errorf("asked once more: %q, something left: %t", said.Result, c.Has(t, person))
+	c.erased(t, request, 2, true)
+	if c.Has(t, person) {
+		t.Error("asked once more, the component leaves something")
 	}
 }
 

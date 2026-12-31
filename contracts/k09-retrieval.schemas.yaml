@@ -57,7 +57,10 @@ $defs:
         type: boolean
         default: false
       min_status:
-        description: "Statements only from this status on: proposal, proven, reviewed, authoritative"
+        description: >
+          Statements only from this status on: proposal, proven, reviewed, authoritative. Passages of
+          sources have no status and are found all the same. No question finds a statement that is not in
+          force, so invalid and rejected are refused as invalid.request.
         $ref: "#/$defs/StatementStatus"
       languages:
         description: Only passages in these languages; passages of an unknown language are left out
@@ -149,6 +152,13 @@ $defs:
           valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
           valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
           relations: { $ref: "#/$defs/Relations" }
+          second_review:
+            description: Who as the second person decided about it last, and when; missing when nobody has
+            type: object
+            required: [by, at]
+            properties:
+              by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              at: { $ref: "common.yaml#/$defs/Timestamp" }
       score: { type: number }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
 
@@ -374,6 +384,50 @@ $defs:
         type: array
         items: { $ref: "common.yaml#/$defs/Id" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+
+  # Data requests (GDPR Art. 15)
+  PersonalExport:
+    type: object
+    required: [records]
+    properties:
+      records:
+        type: array
+        maxItems: 100
+        items: { $ref: "#/$defs/PersonalRecord" }
+      next: { $ref: "common.yaml#/$defs/Id", description: Where the following page starts; missing in the last one }
+  PersonalRecord:
+    description: >
+      Something that K09 has about a person. The content of an object is not in it: the person has it in
+      its source.
+    type: object
+    required: [id, kind, area, time]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      kind:
+        description: An object that belongs to the person, or a statement in which they have had a part
+        type: string
+        enum: [object, statement]
+      area: { $ref: "common.yaml#/$defs/Area" }
+      time: { $ref: "common.yaml#/$defs/Timestamp", description: Since when K09 has it }
+      source: { type: string, description: "Object: name of its source" }
+      title: { type: string, description: "Object: its title there" }
+      link: { type: string, description: "Object: where it is found there" }
+      media_type: { type: string, description: "Object: format of the revision in force" }
+      size: { type: integer, minimum: 0, description: "Object: bytes of this revision" }
+      modified: { $ref: "common.yaml#/$defs/Timestamp", description: "Object: when it was changed last" }
+      space: { $ref: "#/$defs/SpaceId", description: "Statement: its knowledge space" }
+      status: { $ref: "#/$defs/StatementStatus", description: "Statement: how far it has got" }
+      roles:
+        description: "Statement: what the person has to do with it"
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [author, owner, reviewer] }
+      text:
+        description: "Statement: its text, for its author; missing once a source of it was erased"
+        type: string
+      justification:
+        description: "Statement: what the person has said in their review; it goes together with the text"
+        type: string
 
   # Requesters without an account (ADR-0027, ADR-0031)
   Credential:

@@ -25,7 +25,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k14.halt.v1` | 0.5 | called |
 | `k18.key-service.v1` | 0.6 | called |
 | `k02.identity.v1` | 0.25 | called |
-| `k03.decision.v1` | 0.18 | called |
+| `k03.decision.v1` | 0.19 | called |
 | `k03.catalogues.v1` | 0.27 | read from K03; the shipped file is what the stand-in for K03 answers |
 | `k18.errors.v1` | 0.2 | what the stand-in for K18 returns |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
@@ -52,7 +52,8 @@ Not a program.
 - A unit is ready only with a current halt state and a current list of revocations. Its health names K14, K02 and K03 as the components it waits for. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations or catalogues that cannot be read is logged once.
 - A unit that uses the catalogues of K03 is ready once it has read them. It asks every minute; those it has read stay in use while K03 does not answer.
-- Verification keys are read again after a minute and used for at most five.
+- Verification keys are read again after a minute and used for at most five. While K18 does not answer, one call waits for it, and the next attempt comes two seconds after the last one has ended.
+- A signature by an unknown key is not wrong yet: after an emergency rotation K18 signs at once with a key that the set in memory does not have. `keys.Service.KeySetSince` gives a set that is new enough to tell. So far only K03 asks for it, about its policy sets.
 
 ## Security notes
 

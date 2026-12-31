@@ -33,6 +33,7 @@ type Record struct {
 
 	// All that follows is about messages.
 	message.Content
+	message.Notice
 
 	Kind      message.Kind   `json:"kind,omitzero"`
 	Workflow  string         `json:"workflow,omitzero"`

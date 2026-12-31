@@ -16,8 +16,8 @@ import (
 // errLost is the cause when the metadata know a passage that its index does not have.
 var errLost = errors.New("a passage that the metadata know is not in the index, or has another text there")
 
-// Passage returns a passage again, also one of an earlier revision. What does not exist and what the
-// person may not read look the same.
+// Passage returns a passage again, also one of an earlier revision, or a statement. What does not exist and
+// what the person may not read look the same.
 func (s *Service) Passage(ctx context.Context, reader Reader, id wire.ID) (*Evidence, error) {
 	came := time.Now()
 	var in knowledge.Partition
@@ -39,6 +39,9 @@ func (s *Service) Passage(ctx context.Context, reader Reader, id wire.ID) (*Evid
 	})
 	if err != nil {
 		return nil, err
+	}
+	if found.known.Passage.ID == "" {
+		return s.quote(ctx, came, reader, id)
 	}
 	out := release{hit: &found}
 	allowed, err := s.open(ctx, came, found.item, func(ctx context.Context) (err error) {
@@ -127,11 +130,11 @@ func (s *Service) open(
 		return nil, s.unseen(ctx, came)
 	}
 	fetched := fetch(ctx)
-	there, _, err := s.left(ctx, []*item{wanted})
-	switch {
-	case err != nil:
+	now, err := s.left(ctx, []wire.ID{wanted.ID}, nil)
+	if err != nil {
 		return nil, err
-	case !there[wanted.ID]:
+	}
+	if _, there := now.items[wanted.ID]; !there {
 		return nil, s.unseen(ctx, came)
 	}
 	return allowed, fetched

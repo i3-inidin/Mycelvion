@@ -139,7 +139,8 @@ func (b *Book) Version() string {
 
 // fill takes over the versions in force in all areas. An area whose versions are the same keeps its
 // sets; a disputed one has none, and nobody reads what the store has for it. It reports whether the sets
-// of all others could be read. Only the instance fills the book, so it can look into it without the lock.
+// of all others could be read, and whether it is certain that the disputed ones are wrong. Only the instance
+// fills the book, so it can look into it without the lock.
 func (b *Book) fill(
 	versions []lifecycle.Version, disputed map[wire.Area]error,
 	read func(area []lifecycle.Version) page,
@@ -152,6 +153,7 @@ func (b *Book) fill(
 	for area, why := range disputed {
 		pages[area] = page{failure: why}
 		delete(areas, area)
+		isComplete = isComplete && errors.Is(why, lifecycle.ErrUnproven)
 	}
 	for area, own := range areas {
 		made := ""
