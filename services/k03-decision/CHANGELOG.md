@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- The unit compares its policy sets with the evidence chain: at the start, with every change of the rules, and once a minute. An area whose sets in the database are not those that two people have put into force halts (`k03.halted.consistency`); the others go on. After every switch the chain says which version is in force. A version that nobody has approved there cannot be activated, and its number is never given again.
 - K02 can ask whether a version of a policy set is in force, and in which area, before it lets a service account act by its rules.
 - Questions of agents that act for a person or a service account: K02 says whether agent, instance, delegation and step are in order, K04 whether it has admitted the version that runs. The scopes of delegation and token, the signed step and the limits of the admission have to cover the question. A cut-off reported by K02 takes effect at once.
 - A role that somebody has in one area counts only there. The configuration of K02 says which group has which role.

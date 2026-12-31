@@ -39,6 +39,15 @@ type Evidence interface {
 	RecordStep(ctx context.Context, step Step) (wire.EvidenceRef, error)
 }
 
+// Proofs is what the evidence chain says about policy sets; provenance.History does.
+type Proofs interface {
+	// Approved returns ErrUnproven unless somebody has proposed a version with exactly these rules in this
+	// area, and somebody else has approved it.
+	Approved(ctx context.Context, version Version) error
+	// Last returns the area of a set and its highest number so far, or zero for a new name.
+	Last(ctx context.Context, set string) (wire.Area, int, error)
+}
+
 // Decider answers questions to K03; decision.Engine does.
 type Decider interface {
 	Decide(ctx context.Context, call callctx.Call, question decision.Question) (decision.Decision, error)
@@ -53,6 +62,7 @@ type Administration struct {
 	Switches  policy.Switches
 	Store     Store
 	Evidence  Evidence
+	Proofs    Proofs
 	Instances Instances
 	Signer    Signer
 }
@@ -77,16 +87,21 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 		return nil, err
 	}
 	err = a.Store.Change(ctx, content.Set, func(ctx context.Context, known []Version) (Step, error) {
-		if len(known) > 0 && known[0].Area != content.Area {
+		// Others name a version by its number, so it is never given again, also when the store has lost it.
+		area, last, err := a.Proofs.Last(ctx, content.Set)
+		if err != nil {
+			return Step{}, err
+		}
+		if len(known) > 0 {
+			area, last = known[0].Area, max(last, known[0].Number)
+		}
+		if last > 0 && area != content.Area {
 			return Step{}, Flaws{"the name " + content.Set + " belongs to a set of another area"}
 		}
 		if content.BasedOn != active(known) {
 			return Step{}, ErrVersion
 		}
-		version.Number = 1
-		if len(known) > 0 {
-			version.Number = known[0].Number + 1
-		}
+		version.Number = last + 1
 		return a.keepRules(ctx, ToPropose, &version)
 	})
 	if err != nil {

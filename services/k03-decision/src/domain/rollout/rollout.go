@@ -28,6 +28,12 @@ const (
 	patience = 10 * time.Second
 	// limit is the time for one look at the store.
 	limit = 10 * time.Second
+	// patrol is the time after which an instance compares the store with the evidence chain although nobody
+	// has changed the rules.
+	patrol = time.Minute
+
+	// none is the generation of an instance that does not have the rules of all areas.
+	none = -1
 )
 
 // Standing is what an instance says about itself.
@@ -54,6 +60,15 @@ type Plan struct {
 	Preparation Preparation
 }
 
+// Proofs is what the evidence chain says about policy sets; provenance.History does.
+type Proofs interface {
+	// Compare asks for the versions in force and returns for every area that contradicts the chain what is
+	// wrong there. After an error nobody knows that.
+	Compare(
+		ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
+	) (disputed map[wire.Area]error, err error)
+}
+
 // Store is where the instances meet. Calls of several instances about the plan come one after the
 // other, also with the step that changes the rules.
 type Store interface {
@@ -72,7 +87,8 @@ type Store interface {
 	// Behind reports whether an instance has not said yet that it decides by the rules in force.
 	Behind(ctx context.Context) (bool, error)
 
-	// InForce returns the versions in force in all areas with their content, and their generation.
+	// InForce returns the versions in force in all areas with their content, and their generation. When
+	// the rules are just changing, it waits for the end of that.
 	InForce(ctx context.Context) ([]lifecycle.Version, int64, error)
 	// Active returns those of one area.
 	Active(ctx context.Context, area wire.Area) ([]lifecycle.Version, error)

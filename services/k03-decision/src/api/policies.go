@@ -92,6 +92,10 @@ func describe(version lifecycle.Version) policySet {
 // refuse turns what the domain refuses into a problem of the catalogue. The proposer learns everything
 // that is wrong with a set.
 func refuse(err error) error {
+	if errors.Is(err, lifecycle.ErrUnproven) {
+		// Rules are also outdated then, but this says why and whom it concerns.
+		return Catalogue.New("halted.consistency", problem.WithCause(err))
+	}
 	var flaws lifecycle.Flaws
 	if errors.As(err, &flaws) {
 		return Catalogue.New("invalid.policy_set", problem.WithDetail(flaws.Error()), problem.WithCause(err))

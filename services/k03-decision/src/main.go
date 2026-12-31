@@ -25,6 +25,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/provenance"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/review"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/shadow"
@@ -124,7 +125,8 @@ type release struct {
 	shadows *shadow.Versions
 }
 
-// follow connects the rules in force with the database, where the instances of the unit agree on them.
+// follow connects the rules in force with the database, where the instances of the unit agree on them, and
+// with the evidence chain, which says whether they are the right ones.
 func (r *release) follow(
 	ctx context.Context, base *unit.Base, kernel *trust.Kernel, bus *events.Bus,
 ) (*postgres.Policies, error) {
@@ -136,7 +138,11 @@ func (r *release) follow(
 	steps.Attach(base)
 	kept := postgres.NewPolicies(database, base.Catalogue, steps)
 	signer := signatures.Signer{Keys: kernel.Keys(false)}
-	instance := rollout.NewInstance(kept, r.administration.Checker, signer, r.book, unfollowed(base.Log))
+	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()))
+	instance := rollout.NewInstance(rollout.Parts{
+		Store: kept, Proofs: history, Checker: r.administration.Checker, Signer: signer, Book: r.book,
+		Notice: unfollowed(base.Log),
+	})
 	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {
 		return nil, err
 	}
@@ -145,7 +151,9 @@ func (r *release) follow(
 	database.Last(instance.Leave)
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
-	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
+	base.Health.AddNotice("comparison with the evidence chain", r.book.Uncompared)
+	r.administration.Store, r.administration.Proofs = kept, history
+	r.administration.Instances, r.administration.Signer = instance, signer
 	r.shadows = shadow.NewVersions(kept, r.administration.Checker, r.administration.Switches)
 	base.Go("versions in shadow mode", r.shadows.Run)
 	database.Last(r.shadows.Finish)
@@ -191,14 +199,18 @@ func state(report unit.Report) string {
 	return "ready"
 }
 
-// unfollowed reports when the instance cannot follow the rules in force, and when it can again.
+// unfollowed reports when the instance cannot follow the rules in force, and when it can again. Somebody who
+// has changed the store is another matter than a neighbour that does not answer.
 func unfollowed(log *slog.Logger) func(err error) {
 	return func(err error) {
-		if err != nil {
+		switch {
+		case err == nil:
+			log.Info("the rules in force are confirmed again")
+		case errors.Is(err, lifecycle.ErrUnproven):
+			log.Error("policy sets are not those of the evidence chain, and their areas halt", "error", err)
+		default:
 			log.Warn("the rules in force are not confirmed", "error", err)
-			return
 		}
-		log.Info("the rules in force are confirmed again")
 	}
 }
 
