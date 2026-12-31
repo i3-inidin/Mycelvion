@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k07-workflow.openapi.yaml contracts/k07-workflow.schemas.yaml by tools/contracts/generate.py",
  "contract": "k07.workflow.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k01",
   "k08"
@@ -488,6 +488,9 @@
    "path": "/v1/hooks/{app}",
    "summary": "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id",
    "security": [],
+   "consumers": [
+    "k01-front"
+   ],
    "parameters": [
     {
      "name": "app",

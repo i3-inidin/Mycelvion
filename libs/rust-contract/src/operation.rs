@@ -59,8 +59,8 @@ fn is_outward(workload: &str) -> bool {
 }
 
 /// Reports whether a list of components names a workload. One such as `k09-connector-graph` is
-/// named by itself, by its component and by its group `k09-connectors`. The name of a component never
-/// means its outward units, which a list has to name themselves (interface catalogue 6).
+/// named by itself, by its component and by its group `k09-connectors`. The name of a component
+/// never means its outward units, which a list names itself (interface catalogue 6).
 pub(crate) fn includes(components: &[String], workload: &str) -> bool {
     let component = if is_outward(workload) {
         workload

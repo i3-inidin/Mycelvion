@@ -129,6 +129,10 @@ func (o *officers) gates(ctx context.Context) ([]gate, error) {
 		if !slices.Contains(unit.Calls, haltContract) || slices.Contains(relayed, unit.Workload) {
 			continue
 		}
+		if o.isOnlyOutside(unit) {
+			fmt.Printf("%s was not asked: only strangers call it, and nothing is offered to them here\n", unit.Workload)
+			continue
+		}
 		var one *gate
 		err := until(ctx, haltState, func() error {
 			one = o.gate(ctx, unit, from)
@@ -145,6 +149,13 @@ func (o *officers) gates(ctx context.Context) ([]gate, error) {
 		found = append(found, *one)
 	}
 	return found, errors.Join(deaf...)
+}
+
+// isOnlyOutside reports whether nobody calls a unit inside the installation, as k01-front. What such a unit
+// has for strangers is off in the stand, and it says so before it looks at halts. Its own tests switch it on
+// and halt it.
+func (o *officers) isOnlyOutside(unit installation.Unit) bool {
+	return unit.Door != "" && len((&round{stand: o.stand, units: o.units}).edges(unit)) == 0
 }
 
 // gate returns the first call that a unit refuses because of the halt in force, or nil. Every unit says how

@@ -160,7 +160,9 @@ func TestNoTokenGetsAnybodyIn(t *testing.T) {
 	before := len(entrance.kernel.Chain.Entries(""))
 	for _, operation := range operations() {
 		for _, header := range [][]string{
-			{"Authorization", "Bearer " + token}, {"Authorization", "DPoP " + token, "DPoP", "proof"}, {"DPoP", "proof"},
+			{"Authorization", "Bearer " + token},
+			{"Authorization", "DPoP " + token, "DPoP", "proof"},
+			{"DPoP", "proof"},
 		} {
 			if response, members := entrance.call(operation, header...); members["code"] != refused {
 				t.Errorf("%s with %s: %d %v", operation.ID, header[0], response.StatusCode, members)

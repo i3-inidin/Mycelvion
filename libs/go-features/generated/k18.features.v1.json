@@ -1,9 +1,11 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-features.openapi.yaml by tools/contracts/generate.py",
  "contract": "k18.features.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k01",
+  "k01-front",
+  "k01-voice",
   "k03",
   "k04",
   "k06",
