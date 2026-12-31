@@ -88,7 +88,8 @@ func TestAnInstanceAsksUntilItKnowsWhoHasSigned(t *testing.T) {
 }
 
 // While K18 or K13 drops every call, a comparison takes as long as a call may take. Nobody stops deciding
-// because of that, also not while a version is being prepared, when an instance has only a few seconds.
+// because of that, also not while a version is being prepared, when an instance has only a few seconds, and not
+// when it catches up with the comparison afterwards.
 func TestAComparisonThatTakesLongStopsNobody(t *testing.T) {
 	inTime(t, func(t *testing.T, store *meeting) {
 		sales := approved(t, "sales", 1)
@@ -103,16 +104,52 @@ func TestAComparisonThatTakesLongStopsNobody(t *testing.T) {
 				}
 			}
 		}
+		compared := func() (count int) {
+			store.change(func() { count = store.comparisons })
+			return count
+		}
 		decides("nothing changes", alone+patrol)
+		for before := compared(); compared() == before; {
+			pass(rush)
+		}
+		decides("until the next comparison is nearly due", patrol-Life/2)
+		before := compared()
 		store.know(approved(t, "sales", 2))
 		if err := store.Begin(t.Context(), Preparation{ID: "one", Set: "sales", Number: 2}); err != nil {
 			t.Fatal(err)
 		}
-		decides("a version is being prepared", 2*patrol)
+		decides("a version is being prepared", Life-beat)
+		if _, standings := store.state(); standings[member.ID()].Prepared != "one" || compared() != before {
+			t.Errorf("it says %+v, after %d more comparisons", standings, compared()-before)
+		}
+		if err := store.End(t.Context(), "one"); err != nil {
+			t.Fatal(err)
+		}
+		decides("the preparation is over", 2*brief)
+		if compared() != before+1 {
+			t.Errorf("there were %d comparisons afterwards", compared()-before)
+		}
+		member.has("sales", sales)
+	})
+}
+
+// Whoever can write to the database can also let a preparation last for ever. The comparison takes place
+// nevertheless.
+func TestAPreparationWithoutEndKeepsNobodyFromComparing(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		store.enforce(approved(t, "sales", 1))
+		member := store.join(t)
+		store.know(approved(t, "works", 1))
+		if err := store.Begin(t.Context(), Preparation{ID: "one", Set: "works", Number: 1}); err != nil {
+			t.Fatal(err)
+		}
+		pass(beat)
+		store.change(func() { store.disputed = map[wire.Area]error{"sales": lifecycle.ErrUnproven} })
+		pass(patrol + Life)
 		if _, standings := store.state(); standings[member.ID()].Prepared != "one" {
 			t.Errorf("it says %+v", standings)
 		}
-		member.has("sales", sales)
+		member.halts("sales")
 	})
 }
 

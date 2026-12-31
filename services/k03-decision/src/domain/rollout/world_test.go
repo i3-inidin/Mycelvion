@@ -35,8 +35,9 @@ type meeting struct {
 	// disputed is where the evidence chain says something else, silent why it says nothing.
 	disputed map[wire.Area]error
 	silent   error
-	// slow is how long a comparison with it takes.
-	slow time.Duration
+	// slow is how long a comparison with it takes, and comparisons how many have begun.
+	slow        time.Duration
+	comparisons int
 	// on are the features that are on in an area.
 	on map[wire.Area][]string
 }
@@ -143,6 +144,7 @@ func (m *meeting) Compare(
 		return nil, err
 	}
 	m.mu.Lock()
+	m.comparisons++
 	slow := m.slow
 	m.mu.Unlock()
 	time.Sleep(slow)

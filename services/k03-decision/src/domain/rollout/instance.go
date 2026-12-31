@@ -184,17 +184,28 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 
 // follow lets the rules in the book count until then, after it has loaded those of another generation. From
 // time to time it loads the same ones again, only to compare them with the evidence chain: when nobody knows
-// the result, the rules from the last time go on. That can take as long as K13 or K18 does not answer, so an
-// instance that is prepared leaves it for later: it has less time until it must have met the others again.
+// the result, the rules from the last time go on, and they already do so while it waits for K13 or K18.
 func (i *Instance) follow(ctx context.Context, generation int64, until time.Time) {
-	isBehind := generation != i.generation
-	if isBehind || i.prepared == "" && time.Since(i.compared) >= patrol {
-		if err := i.load(ctx); isBehind && err != nil {
+	if generation != i.generation {
+		if err := i.load(ctx); err != nil {
 			i.Book.fallBehind(err)
 			return
 		}
+		i.Book.confirm(until)
+		return
 	}
 	i.Book.confirm(until)
+	if i.isDue() {
+		_ = i.load(ctx) // The book has noted the failure.
+	}
+}
+
+// isDue reports whether the store has to be compared with the evidence chain again. An instance that is prepared
+// leaves that for later, because it can take longer than its rules count then. But a preparation ends within its
+// Life. One that lasts longer in the store must not keep anybody from comparing.
+func (i *Instance) isDue() bool {
+	age := time.Since(i.compared)
+	return age >= patrol+Life || i.prepared == "" && age >= patrol
 }
 
 // load takes over the rules in force, as far as the evidence chain knows them and K03 has signed them. An area

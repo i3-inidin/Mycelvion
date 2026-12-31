@@ -498,8 +498,9 @@ $defs:
         description: >
           Signature of K03 (K18, key k03.policy) from the activation of the version on, without its
           payload: the canonical JSON (RFC 8785) of set, area, version and hash. Baseline and default
-          are signed with the product release instead. Left out when the database has no pair of
-          signatures there; about the version in force, disputed says so then.
+          are signed with the product release instead. K03 checks only that of the version in force
+          and says in disputed when it is not valid. Left out when the database has no pair of
+          signatures there.
         $ref: "common.yaml#/$defs/SignatureSet"
       co_determination: { type: boolean }
       proposed_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
