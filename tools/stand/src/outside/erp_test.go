@@ -126,12 +126,14 @@ func TestTheGuardianFindsTheERPSystem(t *testing.T) {
 	}
 	var document struct {
 		Targets []struct {
+			Name     string `json:"name"`
 			Resource string `json:"resource"`
 		} `json:"targets"`
 		Rest struct {
 			Address   string `json:"address"`
 			Reference string `json:"correlation_header"`
 			Routes    []struct {
+				Action string `json:"action"`
 				Method string `json:"method"`
 				Path   string `json:"path"`
 			} `json:"routes"`
@@ -143,16 +145,19 @@ func TestTheGuardianFindsTheERPSystem(t *testing.T) {
 	if document.Rest.Address != "https://"+ToolHost+"/api/v2" || document.Rest.Reference != referenceHeader {
 		t.Errorf("the guardian goes to %s with %s", document.Rest.Address, document.Rest.Reference)
 	}
+	// What a request of each action says, and the kind of target it is for.
+	bodies := map[string][2]string{
+		"payment.create": {order01, "erp:"}, "payment.approve": {"{}", "erp:"}, "file.write": {note01, "files:"},
+	}
 	system := newERP("right")
 	for _, target := range document.Targets {
 		for _, route := range document.Rest.Routes {
 			path := strings.NewReplacer("{$target}", target.Resource, "{payment}", "P-1").Replace(route.Path)
-			body := "{}"
-			if route.Method == http.MethodPost {
-				body = order01
-			}
+			body, kind := bodies[route.Action][0], bodies[route.Action][1]
 			got := asked(t, system, "right", route.Method+" /api/v2"+path, body)
-			if got.Code != http.StatusCreated && got.Code != http.StatusOK {
+			done := got.Code == http.StatusCreated || got.Code == http.StatusOK
+			// The guardian also lets a payment for a folder through if K11 permits it.
+			if fits := strings.HasPrefix(target.Name, kind); done != fits || !fits && got.Code != http.StatusNotFound {
 				t.Errorf("%s %s: status %d, %s", route.Method, path, got.Code, got.Body)
 			}
 		}

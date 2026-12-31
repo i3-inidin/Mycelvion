@@ -59,13 +59,14 @@ type erp struct {
 	books map[string][]payment
 }
 
-// newERP returns an ERP system with empty books that serves whoever shows the access.
+// newERP returns an ERP system with empty books and an empty folder that serves whoever shows the access.
 func newERP(access string) http.Handler {
 	system := &erp{access: access, books: map[string][]payment{}}
 	paths := http.NewServeMux()
 	paths.HandleFunc("GET "+payments, system.list)
 	paths.HandleFunc("POST "+payments, system.create)
 	paths.HandleFunc("PUT "+payments+"/{payment}/approval", system.approve)
+	new(folder).serve(paths)
 	return system.known(paths)
 }
 
