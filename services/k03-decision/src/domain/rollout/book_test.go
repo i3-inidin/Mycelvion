@@ -48,7 +48,7 @@ func TestTheBookNamesRulesWithoutEffect(t *testing.T) {
 		old.Disabled = []string{"default.halt.operators"}
 		old.Policies += "\n" + `@id("sales.stop") @reason("test")
 forbid (principal, action == Mycelvion::Action::"halt.release", resource);`
-		store.enforce(sealed(t, old))
+		store.enforce(hashed(t, old))
 		store.enforce(approved(t, "works", 1))
 		member := store.join(t)
 		if _, err := member.Book.InForce("sales"); err != nil {

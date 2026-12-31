@@ -43,7 +43,7 @@ func (m *meeting) enter(t *testing.T) *member {
 	}
 	made := &member{t: t}
 	made.Instance = NewInstance(Parts{
-		Store: m, Proofs: m, Checker: m.checker, Signer: seal{}, Book: NewBook(shipped, m), Notice: made.hear,
+		Store: m, Proofs: m, Checker: m.checker, Book: NewBook(shipped, m), Notice: made.hear,
 	})
 	return made
 }
