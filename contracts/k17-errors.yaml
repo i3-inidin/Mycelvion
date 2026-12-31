@@ -99,9 +99,8 @@ errors:
     reaction: halt
     person_message: paused
     admin_message: >
-      K17 does not know everything that decides whether data may be erased, usually after a restore of its database.
-      Either it has not compared the database with its entries in the evidence chain yet, which it does at every
-      start and which needs K13; that ends by itself. Or the database lacks legal holds that the chain has: then
-      nobody learns that no hold keeps the data of a person, and nothing is erased until the holds are set again
-      (K17 LLD 3.6). The health report of K17 says which of the two it is. Nothing was erased.
+      K17 does not know everything that decides whether data may be erased, so nothing was. Its health report
+      says why. Either it has not compared its database with the evidence chain since a start or a restore; it
+      goes on by itself when K13 answers. Or the database lacks legal holds that are in force by the chain;
+      people have to set them again (K17 LLD 3.6).
     alert: warning

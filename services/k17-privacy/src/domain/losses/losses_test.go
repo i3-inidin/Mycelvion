@@ -52,8 +52,8 @@ func TestWhatHasToBeInTheDatabase(t *testing.T) {
 	said.Request("complete", requests.Access, requests.WasOpened, at(1))
 	said.Request("complete", requests.Access, requests.WasCompleted, at(48))
 	said.Request("older", requests.Erasure, requests.WasConfirmed, at(1))
-	complete := Loss{ID: "complete", Kind: "access", Area: "sales", At: at(1).At}
-	erasure := Loss{ID: "erasure", Kind: "erasure", Area: "sales", At: at(1).At}
+	complete := Loss{ID: "complete", Kind: "access", Area: "sales"}
+	erasure := Loss{ID: "erasure", Kind: "erasure", Area: "sales"}
 	if found := said.Opened(noon); !reflect.DeepEqual(found, []Loss{complete, erasure}) {
 		t.Errorf("opened: %+v", found)
 	}
@@ -80,13 +80,16 @@ func TestWhichHoldsKeepData(t *testing.T) {
 			said.Hold(id, each, at(index+1))
 		}
 	}
-	loss := func(id wire.ID, hours int) Loss { return Loss{id, LegalHold, "sales", at(hours).At} }
+	loss := func(id wire.ID) Loss { return Loss{id, LegalHold, "sales"} }
 	wanted := []Hold{
-		{Loss: loss("a-confirmed", 2), Confirmed: at(2)}, {Loss: loss("b-ending", 1)},
-		{Loss: loss("c-kept", 3), Confirmed: at(1)},
+		{Loss: loss("a-confirmed"), Confirmed: at(2)}, {Loss: loss("b-ending")},
+		{Loss: loss("c-kept"), Confirmed: at(1)},
 	}
 	if found := said.InForce(); !reflect.DeepEqual(found, wanted) {
 		t.Errorf("in force: %+v", found)
+	}
+	if found := said.Proposed(); !reflect.DeepEqual(found, []Loss{{"e-proposed", ProposedHold, "sales"}}) {
+		t.Errorf("proposed: %+v", found)
 	}
 }
 
@@ -96,9 +99,10 @@ func TestTheNotice(t *testing.T) {
 	}
 	found := Notice([]Count{
 		{"access", 2, at(1).At}, {LegalHold, 1, at(3).At}, {"objection", 1, at(2).At}, {"erasure", 4, at(1).At},
+		{ProposedHold, 2, at(1).At},
 	})
-	wanted := "the database lacks what the evidence chain has: erasures: 4, legal holds: 1, other requests: 3, " +
-		"the last of 2026-01-14T15:00:00.000Z"
+	wanted := "the database lacks what the evidence chain has: erasures: 4, legal holds: 1, " +
+		"proposed legal holds: 2, other requests: 3, the last found at 2026-01-14T15:00:00.000Z"
 	if found != wanted {
 		t.Errorf("%q", found)
 	}

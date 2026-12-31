@@ -28,6 +28,7 @@ const (
 	// comparisons is the beginning of every notice about the evidence chain.
 	comparisons = "comparisons with the evidence chain: "
 	lacks       = "the database lacks what the evidence chain has"
+	counted     = "the database lacks what counts as dealt with by the configuration"
 )
 
 // backup copies the database and returns what puts the copy back.
@@ -75,6 +76,20 @@ func (s *stage) again(meanwhile func()) {
 	}
 	meanwhile()
 	s.runs()
+}
+
+// handled lets the administrator name the time at which K17 has found the last loss, and starts the unit with it.
+func (s *stage) handled() {
+	s.t.Helper()
+	var last time.Time
+	err := s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(s.t.Context(), "SELECT max(found) FROM loss").Scan(&last)
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.again(func() { s.settings["LOSSES_HANDLED_UNTIL"] = wire.At(last).String() })
+	s.compared()
 }
 
 // What the controller has refused since the backup was made is refused again before anybody can act on it, and K17
@@ -139,14 +154,17 @@ func TestWhatIsMissingAfterARestore(t *testing.T) {
 	s.later(time.Hour)
 	erasure := s.opens(mia, "erasure")
 	s.opens(mats, "access")
-	s.decided(lars, s.propose(mats).ID, "confirm", "active")
+	kept := s.propose(mats).ID
+	s.decided(lars, kept, "confirm", "active")
+	s.propose(mia)
 	s.Chain.Fail("halted.provider")
 	putBack()
 	if code := s.ask("k02", "checkRequest", at(erasure.ID), nil); code != "halted.comparison" {
 		t.Errorf("a database that was put back while the unit runs: %q", code)
 	}
 	s.Chain.Fail("")
-	s.notice(comparisons+lacks+": erasures: 1, legal holds: 1, other requests: 1, the last of 20", true)
+	s.notice(comparisons+lacks+": erasures: 1, legal holds: 1, proposed legal holds: 1, other requests: 1, "+
+		"the last found at 20", true)
 	if found := s.unit.Log.Attribute(t, lacks, "id"); found != string(erasure.ID) {
 		t.Errorf("the log names %q first", found)
 	}
@@ -160,14 +178,53 @@ func TestWhatIsMissingAfterARestore(t *testing.T) {
 		t.Errorf("K02 has to erase %q again", found)
 	}
 	s.silent()
-	s.again(func() { s.settings["LOSSES_HANDLED_UNTIL"] = wire.Now().String() })
-	s.compared()
+	s.handled()
+	if found := s.unit.Log.Attribute(t, counted, "reason"); !strings.HasPrefix(found, "LOSSES_HANDLED_UNTIL is 20") {
+		t.Errorf("the log says %q", found)
+	}
+	written := s.Chain.Entries("k17.loss")
+	if len(written) != 4 || !slices.ContainsFunc(written, func(entry trusttest.Entry) bool {
+		return strings.HasPrefix(string(entry.Fields), fmt.Sprintf(
+			`{"change":"handled","kind":"legal_hold","loss":%q,"until":"20`, kept))
+	}) {
+		t.Errorf("evidence %+v", written)
+	}
 	s.notice(comparisons, false)
 	s.notice("deletions at the end of retention", false)
 	if found := s.kept("k18", mats); found != "" {
 		t.Errorf("after everything is dealt with: %s", found)
 	}
 	s.silent()
+}
+
+// People have set a lost hold again and the administrator has said so. Then the same backup is put back once more, and
+// the new hold is lost as well. The setting still stands, and does not speak for it.
+func TestWhatIsDealtWithIsMissingAgainAfterAnotherRestore(t *testing.T) {
+	s := start(t)
+	putBack := s.backup()
+	s.later(time.Hour)
+	s.decided(lars, s.propose(mats).ID, "confirm", "active")
+	putBack()
+	s.notice(comparisons+lacks+": legal holds: 1", true)
+	s.decided(lars, s.propose(mats).ID, "confirm", "active")
+	s.pass(time.Hour)
+	s.handled()
+	if found := s.kept("k18", mats); found == "" {
+		t.Error("the new hold keeps nothing")
+	}
+	s.pass(time.Hour)
+	s.again(putBack)
+	s.notice(comparisons+lacks+": legal holds: 2", true)
+	for range 2 { // Another start changes nothing.
+		if code := s.ask("k18", "checkLegalHolds", about(lena), nil); code != "halted.comparison" {
+			t.Errorf("K18 asks for holds: %q", code)
+		}
+		s.again(func() {})
+		s.notice(comparisons+lacks+": legal holds: 2", true)
+	}
+	if found := len(s.Chain.Entries("k17.loss")); found != 1 {
+		t.Errorf("%d losses count as dealt with in the evidence", found)
+	}
 }
 
 // A hold that the backup has only as a proposal keeps data again, since the second person has confirmed it. Two people

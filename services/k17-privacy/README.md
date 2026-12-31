@@ -49,7 +49,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `K01_ADDRESS`, `K02_ADDRESS`, `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS`, `K21_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
 | `K10_ADDRESS` | Where K10 has its providers and models, for the fact sheet |
 | `KEEP_DAYS` | How many days requests and legal holds stay after their end, between 30 and 3653; without it 1096, i.e. three years (LLD 2) |
-| `LOSSES_HANDLED_UNTIL` | After a restore of the database of K17: the time until which people have dealt with everything that it lacks, e.g. `2027-01-04T10:00:00.000Z`. It has to be in the past. Without it nothing counts as dealt with. It can stay there; a later restore needs a later time |
+| `LOSSES_HANDLED_UNTIL` | After a restore of the database of K17: people have dealt with everything that K17 had found missing by this time, e.g. `2027-01-04T10:00:00.000Z`. It has to be in the past, and takes effect at the start. Without it nothing counts as dealt with. It ends the protection of legal holds that are still lacking, so K17 writes that into the evidence chain and warns of it at every start as long as the setting is there. Take it away afterwards: what was dealt with stays so. After another restore everything that is missing is found anew and needs a later time |
 | `CONTACT` | Whom people can ask about the platform, for the fact sheet, at most 500 characters. Without it the sheet says that nobody has been named |
 
 ## Fact sheet
@@ -93,8 +93,8 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
 | `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
 | `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
-| `comparisons with the evidence chain: they wait: <reason>` | K13 has not answered. After a start nobody is asked, nothing is erased, and holders get no answer about requests, erasures and legal holds until the first comparison is over. Later only this notice shows it, and everything else goes on |
-| `comparisons with the evidence chain: the database lacks what the evidence chain has: <numbers>, the last of <time>` | The database came back from a backup, and requests or legal holds were opened since. See below. As long as a legal hold is among them, nothing is erased in the whole installation |
+| `comparisons with the evidence chain: they wait: <reason>` | K13 has not answered. After a start nobody is asked, nothing is erased, and holders get no answer about requests, erasures and legal holds until the first comparison is over. The same counts when the server of the database has started again or another one has taken over. Otherwise only this notice shows it, and everything else goes on |
+| `comparisons with the evidence chain: the database lacks what the evidence chain has: <numbers>, the last found at <time>` | The database came back from a backup, and requests or legal holds were opened since. See below. As long as a legal hold is among them, nothing is erased in the whole installation. One that was only proposed is counted apart and stops nothing |
 | `comparisons of the fact sheet: they wait: <reason>` | K03, K10 or K13 has not answered. The sheet stays as it is and says when it was last compared; the next comparison follows after a minute |
 | `pilots: over, and nobody has ended them: <n>` | The end of so many pilots has passed. Somebody ends the pilot or sets another end; until then K01 is told that it is over |
 | `deletions at the end of retention: they wait: <reason>` | Requests and legal holds stay longer than they should, also as long as a legal hold is lacking after a restore. The next look follows after a minute |
@@ -106,7 +106,9 @@ Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 
 
 1. **Legal holds first,** because nothing is erased until then. The people with `legal-hold.manage` in the area know the case; they propose and confirm the hold again.
 2. **Erasures and other requests.** K17 does not know whose they were. The data protection officer of the area asks who had opened one and lets it be opened again. A proof package that somebody has kept shows which erasure it was; a complete one has to be carried out again as well, because the holders may have the data again.
-3. When everything is there, set `MYCELVION_K17_LOSSES_HANDLED_UNTIL` to the time in the notice and start K17 again. Everything up to this time then counts as dealt with. **Do not set it before the legal holds are in force:** from then on holders learn that nothing keeps the data of a person whom only a lost hold named.
+3. When everything is there, set `MYCELVION_K17_LOSSES_HANDLED_UNTIL` to the time in the notice and start K17 again. Everything that was found by then counts as dealt with. **Do not set it before the legal holds are in force:** from then on holders learn that nothing keeps the data of a person whom only a lost hold named.
+
+**The first start of a version that compares** reads everything that K17 has ever written. So it can count requests as lacking although nobody has put a backup back: their entry was written and then the opening failed, and the person got an error. Deal with them in the same way.
 
 If a later backup turns up, K17 begins with that one, and what it has is not lacking any more.
 

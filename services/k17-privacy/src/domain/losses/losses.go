@@ -23,8 +23,13 @@ var (
 	ErrHolds = errors.New("the database lacks legal holds that are in force by the evidence chain")
 )
 
-// LegalHold is the kind of a loss that is a legal hold. Every other kind is that of a request.
-const LegalHold = "legal_hold"
+const (
+	// LegalHold is the kind of a loss that is a legal hold in force. As long as one is lacking nothing is erased.
+	LegalHold = "legal_hold"
+	// ProposedHold is that of a legal hold which nobody had confirmed yet, so it kept nothing. Every other kind is
+	// that of a request.
+	ProposedHold = "proposed_hold"
+)
 
 const (
 	// overlap is read again in every comparison, because the clock of K17 is not that of the evidence chain.
@@ -52,13 +57,11 @@ type Origin struct {
 	Entry wire.EvidenceRef
 }
 
-// Loss is a request or a legal hold that the database lacks. At is the time of the opening, or of the last entry about
-// the hold.
+// Loss is a request or a legal hold that the database lacks.
 type Loss struct {
 	ID   wire.ID
 	Kind string
 	Area wire.Area
-	At   time.Time
 }
 
 // Refusal is a request that the controller has refused.
@@ -84,7 +87,6 @@ type request struct {
 type hold struct {
 	last      holds.Change
 	area      wire.Area
-	at        time.Time
 	confirmed Origin
 }
 
@@ -124,7 +126,7 @@ func (s *Said) Hold(id wire.ID, change holds.Change, origin Origin) {
 		found = &hold{area: origin.Area}
 		s.holds[id] = found
 	}
-	found.last, found.at = change, origin.At
+	found.last = change
 	if change == holds.Confirmation {
 		found.confirmed = origin
 	}
@@ -150,7 +152,7 @@ func (s *Said) Opened(over time.Time) (found []Loss) {
 		if each.opened.At.IsZero() || !each.refused.At.IsZero() || gone {
 			continue
 		}
-		found = append(found, Loss{ID: id, Kind: string(each.kind), Area: each.opened.Area, At: each.opened.At})
+		found = append(found, Loss{ID: id, Kind: string(each.kind), Area: each.opened.Area})
 	}
 	return found
 }
@@ -162,14 +164,24 @@ func (s *Said) InForce() (found []Hold) {
 		switch each.last {
 		case holds.Confirmation, holds.ReleaseProposal, holds.ReleaseRejection:
 			found = append(found, Hold{
-				Loss: Loss{ID: id, Kind: LegalHold, Area: each.area, At: each.at}, Confirmed: each.confirmed,
+				Loss: Loss{ID: id, Kind: LegalHold, Area: each.area}, Confirmed: each.confirmed,
 			})
 		}
 	}
 	return found
 }
 
-// Count is how many losses of a kind there are, and when the last of them came into being.
+// Proposed returns every legal hold that waits for the second person.
+func (s *Said) Proposed() (found []Loss) {
+	for _, id := range slices.Sorted(maps.Keys(s.holds)) {
+		if each := s.holds[id]; each.last == holds.Proposal {
+			found = append(found, Loss{ID: id, Kind: ProposedHold, Area: each.area})
+		}
+	}
+	return found
+}
+
+// Count is how many losses of a kind there are, and when K17 has found the last of them.
 type Count struct {
 	Kind   string
 	Number int
@@ -185,7 +197,7 @@ func Notice(counts []Count) string {
 	numbers := map[string]int{}
 	for _, each := range counts {
 		switch each.Kind {
-		case string(requests.Erasure), LegalHold:
+		case string(requests.Erasure), LegalHold, ProposedHold:
 			numbers[each.Kind] += each.Number
 		default:
 			numbers[""] += each.Number
@@ -193,13 +205,14 @@ func Notice(counts []Count) string {
 	}
 	var said []string
 	for _, each := range []struct{ kind, text string }{
-		{string(requests.Erasure), "erasures"}, {LegalHold, "legal holds"}, {"", "other requests"},
+		{string(requests.Erasure), "erasures"}, {LegalHold, "legal holds"},
+		{ProposedHold, "proposed legal holds"}, {"", "other requests"},
 	} {
 		if numbers[each.kind] > 0 {
 			said = append(said, fmt.Sprintf("%s: %d", each.text, numbers[each.kind]))
 		}
 	}
 	last := slices.MaxFunc(counts, func(a, b Count) int { return a.Last.Compare(b.Last) })
-	return fmt.Sprintf("the database lacks what the evidence chain has: %s, the last of %s",
+	return fmt.Sprintf("the database lacks what the evidence chain has: %s, the last found at %s",
 		strings.Join(said, ", "), wire.At(last.Last))
 }

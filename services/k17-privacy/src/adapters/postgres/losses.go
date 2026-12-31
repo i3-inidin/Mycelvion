@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,23 +20,24 @@ import (
 )
 
 const (
-	lockComparison = comparedUntil + " FOR UPDATE"
+	lockComparison = lastComparison + " FOR UPDATE"
 	// saveComparison moves the time on. Another instance can have been later; a time that has not come yet is wrong.
 	saveComparison = `UPDATE chain_comparison SET until = $1
 WHERE until IS NULL OR until < $1 OR until > $1::timestamptz + interval '1 minute'`
 
-	// unknownRequests returns those of some requests that the database neither has nor counts as lost.
-	unknownRequests = `SELECT asked.id FROM unnest($1::text[]) AS asked(id)
+	// unknown returns those of some requests and legal holds that the database neither has nor counts as lost.
+	unknown = `SELECT asked.id FROM unnest($1::text[]) AS asked(id)
 WHERE NOT EXISTS (SELECT FROM data_request WHERE data_request.id = asked.id::uuid)
+  AND NOT EXISTS (SELECT FROM legal_hold WHERE legal_hold.id = asked.id::uuid)
   AND NOT EXISTS (SELECT FROM loss WHERE loss.id = asked.id::uuid)
 ORDER BY asked.id`
-	// openings waits for everybody who is writing a request: its entry is in the chain before the request is kept.
-	openings = "LOCK TABLE data_request IN SHARE MODE"
+	// openings waits for everybody who is writing a request or a legal hold: its entry is in the chain before the
+	// record is kept.
+	openings = "LOCK TABLE data_request, legal_hold IN SHARE MODE"
 
-	insertLoss = "INSERT INTO loss (id, kind, area, at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING"
-	// deleteHandled forgets what people have dealt with.
-	deleteHandled = "DELETE FROM loss WHERE at <= $1"
-	countLosses   = "SELECT kind, count(*), max(at) FROM loss GROUP BY kind"
+	// insertLoss does nothing for a loss that is known. A hold that was only a proposal until now has become more.
+	insertLoss = `INSERT INTO loss (id, kind, area, found) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE
+SET kind = EXCLUDED.kind, found = EXCLUDED.found, handled = false WHERE loss.kind <> EXCLUDED.kind`
 
 	// lockOpen and lockAnyHold wait for a decision that is on its way.
 	lockOpen    = "SELECT id FROM data_request WHERE id = $1 AND ended IS NULL FOR UPDATE"
@@ -46,8 +46,9 @@ ORDER BY asked.id`
 	nextStep    = "SELECT count(*) + 1 FROM legal_hold_step WHERE hold = $1"
 )
 
-// errReplaced ends a comparison whose database was put back in the meantime. The next one reads from its time on.
-var errReplaced = errors.New("the database was put back to an earlier time during the comparison")
+// errReplaced ends a comparison whose database can lack by now what it had at the beginning. The next one reads from
+// its time on.
+var errReplaced = errors.New("the database was put back or moved to another server during the comparison")
 
 // Chain finds what K17 has written; journal.Journal does.
 type Chain interface {
@@ -62,9 +63,21 @@ type Losses struct {
 	Requests *Requests
 	// Keep is how long requests stay after their end.
 	Keep time.Duration
-	// Handled is the time until which people have dealt with what is missing; zero if nobody has said so.
+	// Handled is the time until which people have dealt with what K17 has found missing; zero if nobody has said so.
 	Handled time.Time
 	Log     *slog.Logger
+
+	// isSettled says that Handled has taken effect since the start. Only Compare uses it, one round at a time.
+	isSettled bool
+}
+
+// look is one comparison: when it began, what the database said then, and what the evidence chain has.
+type look struct {
+	began  time.Time
+	before compared
+	said   *losses.Said
+	// lost are the requests and the proposed holds that the database lacks.
+	lost []losses.Loss
 }
 
 // change is something that a comparison has done or found, for the log.
@@ -80,45 +93,32 @@ func (l *Losses) Compare(ctx context.Context) (notice string, err error) {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(privacy.Purpose))
 	defer cancel()
 	failure := l.compare(ctx)
-	counts, err := l.counts(ctx)
+	counts, err := l.counts(ctx, false)
 	return losses.Notice(counts), errors.Join(failure, err)
 }
 
 // compare reads what K17 has written since the last comparison began, and brings the database in line with it in one
 // transaction. Until then everything waits that asks Comparison.
-func (l *Losses) compare(ctx context.Context) error {
-	// The database keeps microseconds.
-	began := l.Now().Truncate(time.Microsecond)
-	var before *time.Time
-	err := l.Database.Read(ctx, func(tx pgx.Tx) error { return tx.QueryRow(ctx, comparedUntil).Scan(&before) })
+func (l *Losses) compare(ctx context.Context) (err error) {
+	// The administrator names a time with milliseconds.
+	this := look{began: wire.At(l.Now()).Time}
+	err = l.Database.Read(ctx, func(tx pgx.Tx) (err error) {
+		this.before, err = readCompared(ctx, tx, lastComparison)
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	said, err := l.Chain.Said(ctx, losses.Since(before, began))
-	if err != nil {
+	if this.said, err = l.Chain.Said(ctx, losses.Since(this.before.until, this.began)); err != nil {
 		return err
 	}
-	opened := slices.DeleteFunc(said.Opened(began.Add(-l.Keep)), l.handled)
-	lost, err := l.lost(ctx, opened)
-	if err != nil {
+	opened := append(this.said.Opened(this.began.Add(-l.Keep)), this.said.Proposed()...)
+	if this.lost, err = l.lost(ctx, opened); err != nil {
 		return err
 	}
 	var done []change
 	err = l.Database.Write(ctx, func(tx pgx.Tx) (err error) {
-		var now *time.Time
-		if err := tx.QueryRow(ctx, lockComparison).Scan(&now); err != nil {
-			return err
-		}
-		if before != nil && (now == nil || now.Before(*before)) {
-			return errReplaced
-		}
-		if done, err = l.carryOut(ctx, tx, said, lost); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, deleteHandled, l.Handled); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, saveComparison, began)
+		done, err = l.catchUp(ctx, tx, this)
 		return err
 	})
 	if err != nil {
@@ -127,17 +127,35 @@ func (l *Losses) compare(ctx context.Context) error {
 	for _, each := range done {
 		l.Log.Warn(each.text, "id", each.id, "kind", each.kind, "area", each.area)
 	}
-	l.Comparison.finished(began)
-	return nil
+	l.Comparison.finished(compared{until: &this.began, server: this.before.server})
+	return l.remind(ctx)
 }
 
-// handled says whether people have dealt with a loss.
-func (l *Losses) handled(loss losses.Loss) bool { return !loss.At.After(l.Handled) }
+// catchUp brings the database in line with the evidence chain. The entries were read after the first look at the
+// database, so a server that has taken over since then can lack something that nobody has compared.
+func (l *Losses) catchUp(ctx context.Context, tx pgx.Tx, this look) ([]change, error) {
+	now, err := readCompared(ctx, tx, lockComparison)
+	if err != nil {
+		return nil, err
+	}
+	if now.canLack(this.before) {
+		return nil, errReplaced
+	}
+	if err := l.settle(ctx, tx); err != nil {
+		return nil, err
+	}
+	done, err := l.carryOut(ctx, tx, this)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, saveComparison, this.began)
+	return done, err
+}
 
-// lost returns those of the opened requests that the database lacks. A request whose opening is not kept yet is not
-// lost, so it looks a second time when everybody who was writing one has finished.
+// lost returns those of the opened requests and proposed holds that the database lacks. One whose opening is not kept
+// yet is not lost, so it looks a second time when everybody who was writing one has finished.
 func (l *Losses) lost(ctx context.Context, opened []losses.Loss) ([]losses.Loss, error) {
-	found, err := l.unknown(ctx, opened)
+	found, err := l.lacking(ctx, opened)
 	if err != nil || len(found) == 0 {
 		return nil, err
 	}
@@ -148,17 +166,17 @@ func (l *Losses) lost(ctx context.Context, opened []losses.Loss) ([]losses.Loss,
 	if err != nil {
 		return nil, err
 	}
-	return l.unknown(ctx, found)
+	return l.lacking(ctx, found)
 }
 
-// unknown returns those requests that the database neither has nor counts as lost.
-func (l *Losses) unknown(ctx context.Context, opened []losses.Loss) (found []losses.Loss, err error) {
+// lacking returns those that the database neither has nor counts as lost.
+func (l *Losses) lacking(ctx context.Context, opened []losses.Loss) (found []losses.Loss, err error) {
 	byID, ids := map[wire.ID]losses.Loss{}, make([]wire.ID, len(opened))
 	for index, each := range opened {
 		byID[each.ID], ids[index] = each, each.ID
 	}
 	err = l.Database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, unknownRequests, texts(ids))
+		rows, err := tx.Query(ctx, unknown, texts(ids))
 		if err != nil {
 			return err
 		}
@@ -174,13 +192,12 @@ func (l *Losses) unknown(ctx context.Context, opened []losses.Loss) (found []los
 
 // carryOut refuses again what was refused, brings holds into force again, and keeps in mind what is missing. It
 // returns what is new.
-func (l *Losses) carryOut(
-	ctx context.Context, tx pgx.Tx, said *losses.Said, lost []losses.Loss,
-) (done []change, err error) {
+func (l *Losses) carryOut(ctx context.Context, tx pgx.Tx, this look) (done []change, err error) {
+	lost := this.lost
 	note := func(text, kind string, id wire.ID, area wire.Area) {
 		done = append(done, change{text: text, id: id, kind: kind, area: area})
 	}
-	for _, each := range said.Refused() {
+	for _, each := range this.said.Refused() {
 		kind, err := l.Requests.refuse(ctx, tx, each)
 		if err != nil {
 			return nil, err
@@ -189,12 +206,12 @@ func (l *Losses) carryOut(
 			note("a refusal from the evidence chain is carried out", string(kind), each.ID, each.Area)
 		}
 	}
-	for _, each := range said.InForce() {
+	for _, each := range this.said.InForce() {
 		missing, again, err := l.keep(ctx, tx, each)
 		if err != nil {
 			return nil, err
 		}
-		if missing && !l.handled(each.Loss) {
+		if missing {
 			lost = append(lost, each.Loss)
 		}
 		if again {
@@ -202,7 +219,7 @@ func (l *Losses) carryOut(
 		}
 	}
 	for _, each := range lost {
-		added, err := tx.Exec(ctx, insertLoss, string(each.ID), each.Kind, string(each.Area), each.At)
+		added, err := tx.Exec(ctx, insertLoss, string(each.ID), each.Kind, string(each.Area), this.began)
 		if err != nil {
 			return nil, err
 		}
@@ -239,19 +256,6 @@ func (l *Losses) keep(ctx context.Context, tx pgx.Tx, found losses.Hold) (missin
 	_, err = tx.Exec(ctx, insertStep, string(found.ID), number, string(holds.Confirmation), string(confirmed.By),
 		confirmed.At, nil)
 	return false, true, err
-}
-
-// counts returns how much the database lacks, by its kind.
-func (l *Losses) counts(ctx context.Context) (found []losses.Count, err error) {
-	err = l.Database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, countLosses)
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[losses.Count])
-		return err
-	})
-	return found, err
 }
 
 // refuse ends a request that has not ended here although the controller has refused it by the evidence chain. It

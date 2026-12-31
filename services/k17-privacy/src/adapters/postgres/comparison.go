@@ -13,9 +13,32 @@ import (
 )
 
 const (
-	comparedUntil = "SELECT until FROM chain_comparison"
-	lacksHolds    = "SELECT EXISTS (SELECT FROM loss WHERE kind = $1)"
+	// lastComparison also says since when the server runs. Another server that has taken over, or one that started
+	// again on an older copy of its files, has another time there.
+	lastComparison = "SELECT until, pg_postmaster_start_time() FROM chain_comparison"
+	lacksHolds     = "SELECT EXISTS (SELECT FROM loss WHERE kind = $1 AND NOT handled)"
 )
+
+// compared is what the database says about the last comparison.
+type compared struct {
+	// until is when it began, or nil before the first one.
+	until *time.Time
+	// server is since when the server of the database runs.
+	server time.Time
+}
+
+// readCompared returns the row of a statement that begins with lastComparison.
+func readCompared(ctx context.Context, tx pgx.Tx, statement string) (found compared, err error) {
+	err = tx.QueryRow(ctx, statement).Scan(&found.until, &found.server)
+	return found, err
+}
+
+// canLack says whether the database can lack something that it had at an earlier look: it was put back from a backup,
+// or its server is another one, which may not have got the last changes.
+func (c compared) canLack(earlier compared) bool {
+	isOlder := earlier.until != nil && (c.until == nil || c.until.Before(*earlier.until))
+	return isOlder || !c.server.Equal(earlier.server)
+}
 
 // Comparison knows whether the database was compared with the evidence chain since the unit has started. Everything
 // that erases, or lets others erase, asks it in its own transaction, so that the answer is about the same database.
@@ -24,8 +47,8 @@ type Comparison struct {
 	once  sync.Once
 
 	mu sync.Mutex
-	// last is when the last comparison began, as the database has it; zero before the first one.
-	last time.Time
+	// last is what the database had after the last comparison; its time is nil before the first one.
+	last compared
 }
 
 // NewComparison returns the state of a unit that has not compared anything yet.
@@ -35,25 +58,24 @@ func NewComparison() *Comparison { return &Comparison{first: make(chan struct{})
 func (c *Comparison) First() <-chan struct{} { return c.first }
 
 // finished remembers a comparison that the database has now.
-func (c *Comparison) finished(began time.Time) {
+func (c *Comparison) finished(now compared) {
 	c.mu.Lock()
-	c.last = began
+	c.last = now
 	c.mu.Unlock()
 	c.once.Do(func() { close(c.first) })
 }
 
-// check returns losses.ErrNotCompared unless this database was compared. One with an earlier time than the unit knows
-// was put back from a backup while the unit ran.
+// check returns losses.ErrNotCompared unless this database was compared, on the server that it has now.
 func (c *Comparison) check(ctx context.Context, tx pgx.Tx) error {
 	// The unit's time first: another one that is stored in between is later, never earlier.
 	c.mu.Lock()
 	last := c.last
 	c.mu.Unlock()
-	var until *time.Time
-	if err := tx.QueryRow(ctx, comparedUntil).Scan(&until); err != nil {
+	now, err := readCompared(ctx, tx, lastComparison)
+	if err != nil {
 		return err
 	}
-	if last.IsZero() || until == nil || until.Before(last) {
+	if last.until == nil || now.canLack(last) {
 		return losses.ErrNotCompared
 	}
 	return nil

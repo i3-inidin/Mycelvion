@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -52,6 +53,8 @@ type Journal interface {
 	HandedOver(ctx context.Context, request wire.ID, holder string) error
 	// Configured proves a change of a setting or of the fact sheet, by the hash of what it is now.
 	Configured(ctx context.Context, object, change string, hash wire.Hash) error
+	// Handled proves that losses count as dealt with, because the configuration names a time.
+	Handled(ctx context.Context, found []losses.Loss, until time.Time) error
 	// SheetChanged adds the event about another fact sheet to the transaction.
 	SheetChanged(ctx context.Context, tx pgx.Tx, hash wire.Hash) error
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
@@ -14,6 +15,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
+
+// batch is the number of entries that K13 takes at once.
+const batch = 500
 
 // Said returns what K17 has written about requests and legal holds since a time. It reads all epochs, because what it
 // has decided before a loss of the chain is still true. It knows them by their own identifiers, not by the number of
@@ -50,6 +54,23 @@ func (j *Journal) Said(ctx context.Context, since time.Time) (*losses.Said, erro
 		return nil, fmt.Errorf("entries about legal holds: %w", err)
 	}
 	return said, nil
+}
+
+// Handled proves that losses count as dealt with from now on, one entry for each, because the configuration names a
+// time. Who has set it K17 does not know.
+func (j *Journal) Handled(ctx context.Context, found []losses.Loss, until time.Time) error {
+	for part := range slices.Chunk(found, batch) {
+		entries := make([]evidence.Entry, len(part))
+		for index, each := range part {
+			entries[index] = evidence.Entry{Type: "k17.loss", Fields: map[string]any{
+				"loss": each.ID, "kind": each.Kind, "change": "handled", "until": wire.At(until),
+			}}
+		}
+		if _, err := j.chain.WriteAll(ctx, entries); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // read returns the fields of an entry.

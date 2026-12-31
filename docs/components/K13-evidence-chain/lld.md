@@ -120,6 +120,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
 | `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
+| `k17.loss` | K17 | Request or legal hold that its database lacks after a restore and that counts as dealt with by the configuration (K17 LLD 3.6) |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason; one entry when the gap has begun, still without its end, and one when it has ended (4.2) |
 | `system.refused` | all | A call that ended without its result, if no other entry says why: operation, code, caller, origin (interface catalogue 5) |
