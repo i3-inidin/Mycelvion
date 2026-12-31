@@ -126,7 +126,21 @@ fn a_description_that_contradicts_itself_is_refused() {
             "same requests",
             json!([
                 route(leave, "/a/{person}", own.clone()),
-                route(leave, "/{year}/b", own)
+                route(leave, "/{year}/b", own.clone())
+            ]),
+        ),
+        (
+            "same action and target",
+            json!([
+                route(leave, "/a", own.clone()),
+                route(leave, "/b", own.clone())
+            ]),
+        ),
+        (
+            "same action and target",
+            json!([
+                route(leave, "/a", own),
+                route(leave, "/{$target}/b", none)
             ]),
         ),
     ];
@@ -134,6 +148,19 @@ fn a_description_that_contradicts_itself_is_refused() {
         let reason = routes(described.clone()).err().unwrap_or_default();
         assert!(reason.contains(expected), "{described}: {reason}");
     }
+}
+
+#[test]
+fn an_action_can_have_a_route_for_each_target() {
+    let route = |path: &str, target: &str| {
+        json!({"action": "hr.leave-request", "method": "PUT", "path": path, "target": target})
+    };
+    let described = json!([
+        route("/one", "hr:company-01"),
+        route("/own", "hr:leave/self")
+    ]);
+    let found = routes(described).unwrap().find(&Method::PUT, "/own");
+    assert_eq!(found.unwrap().target.name, "hr:leave/self");
 }
 
 #[test]

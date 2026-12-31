@@ -1,6 +1,8 @@
 //! The proxy before the tool. K11 sends requests in the form of the tool, and every answer says in
 //! one header whether it is that of the tool (K20 LLD 2.3; contract k20.stop.v1).
 
+mod senders;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +21,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 use tokio_util::task::TaskTracker;
 use tracing::error;
+
+pub use senders::Senders;
 
 use crate::domain::block::Block;
 use crate::domain::guard::{Failure, Guard, Outcome, last_part};
@@ -59,8 +63,8 @@ const MYCELVION: &str = "mycelvion-";
 /// Takes the requests to the tool.
 pub struct Proxy {
     guard: Guard,
-    /// The units that may send, by the names in their certificates.
-    senders: Vec<String>,
+    /// The units that may send.
+    senders: Senders,
     catalogue: Arc<Catalogue>,
     accounts: Accounts,
     telemetry: Telemetry,
@@ -73,7 +77,7 @@ impl Proxy {
     #[must_use]
     pub fn new(
         guard: Guard,
-        senders: Vec<String>,
+        senders: Senders,
         catalogue: Arc<Catalogue>,
         accounts: Accounts,
         telemetry: Telemetry,
@@ -108,8 +112,11 @@ impl Proxy {
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let mut visit = Visit::new(OPERATION, caller);
         let (head, body) = request.into_parts();
+        if senders::is_question(&head) {
+            return self.tell(caller, &head.headers).await;
+        }
+        let mut visit = Visit::new(OPERATION, caller);
         let outcome = match self.admit(&mut visit, &head.headers) {
             Ok((call, _place)) => self.pass(&call, &head, body).await,
             Err(problem) => Outcome::Stopped(Failure {
@@ -172,7 +179,7 @@ impl Proxy {
             let problem = problem("forbidden.identity");
             return Err(problem.because("no component certificate"));
         };
-        if !self.senders.contains(caller) {
+        if !self.senders.has(caller) {
             return Err(problem("forbidden.edge"));
         }
         let call = context.map_err(|fault| {

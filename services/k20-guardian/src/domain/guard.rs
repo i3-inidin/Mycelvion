@@ -123,6 +123,11 @@ impl Guard {
         }
     }
 
+    /// Checks that no halt covers the tool. When nobody knows, it is halted.
+    pub(crate) fn is_open(&self, call: &Call) -> Result<(), Problem> {
+        self.ports.halts.check(call, &[self.own.tool.in_halts()])
+    }
+
     /// Blocks a request that could not even be read.
     pub async fn block(&self, call: &Call, block: Block) -> Outcome {
         self.stop(call, block.into(), None).await
@@ -136,11 +141,7 @@ impl Guard {
         known: &mut Option<Token>,
     ) -> Result<Passed, Stop> {
         let (own, ports) = (&self.own, &self.ports);
-        let tool = Use {
-            scope: Scope::Tool,
-            target: &own.tool.id,
-        };
-        ports.halts.check(call, &[tool])?;
+        self.is_open(call)?;
         let asked = own.translator.read(arrived)?;
 
         let keys = ports.keys.of(token::PURPOSE).await?;
@@ -161,7 +162,7 @@ impl Guard {
         // Everything else that can fail comes before the token is used up and the request counted.
         let connection = ports.way.open().await?;
         let mut uses = uses(token);
-        uses.push(tool);
+        uses.push(own.tool.in_halts());
         self.may_go_on(call, &uses, token)?;
         ports.memory.use_once(token, &counts).await?;
         // The database may have let the request wait. Now nothing comes between check and sending.

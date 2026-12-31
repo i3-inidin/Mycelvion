@@ -25,6 +25,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Requests that pass every check reach the tool.
 - The event `k20.blocked` (`k20.events.v1` 0.5). It says whether anything was sent to the tool with the token, so that K11 can believe a block. Events wait in the database while the event transport is away.
 
+- A sender can ask with `GET /` which requests the unit takes (`k20.routes.v1` 0.1, `k20.stop.v1` 0.2). The answer names neither the address of the tool nor its targets, and a halt stops it.
+
 ### Changed
 
+- A document with two routes for the same action type and target ends the start (`k20.configuration.v1` 0.4), because a sender would have to guess.
 - A block uses up its action token. A later request with the same token is blocked as well.

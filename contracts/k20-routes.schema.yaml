@@ -1,0 +1,45 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k20.routes:0.1"
+title: "The requests that a guardian takes for its tool (contract k20.routes.v1)"
+description: >
+  What a sender has to know to write a request that the guardian lets through (K20 LLD 2.3, K11 LLD
+  4.1). The routes of a tool stand in the configuration of its guardian (k20.configuration.v1). The
+  adapter of K11 has none of its own and asks for them with GET / at the address to which it sends its
+  requests. No request for a tool uses GET or has an empty path, so the question cannot be taken for
+  one. It needs neither an action token nor a receipt, and nothing of it reaches the tool.
+  Only the senders in the configuration get the answer. It has status 200, the media type
+  application/json and the header Mycelvion-Guardian with the value routes. Anything else, also during
+  a halt, is k20.stop.v1.
+  The answer says nothing about where the tool is and has no credential. It does not list the targets
+  either: what the tool calls a target K11 knows from its own operator, and the guardian compares.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k20.routes.v1
+x-mycelvion-consumers: [k11]
+type: object
+required: [tool, credential_header, routes]
+properties:
+  tool:
+    description: >
+      The one tool behind the guardian, with the versions that its configuration was checked for. An
+      action token for another one is blocked, so a sender that compares them before K11 consumes the
+      token loses nothing.
+    $ref: "k20-configuration.schema.yaml#/properties/tool"
+  credential_header:
+    description: Header in which the sender puts the credential of the tool
+    $ref: "k20-configuration.schema.yaml#/$defs/HeaderName"
+  idempotency_header:
+    description: Header in which the tool takes an idempotency key. Without it the guardian lets none through.
+    $ref: "k20-configuration.schema.yaml#/$defs/HeaderName"
+  correlation_header:
+    description: >
+      Header in which the tool keeps the ID of the action token. Without it the guardian lets none
+      through.
+    $ref: "k20-configuration.schema.yaml#/$defs/HeaderName"
+  routes:
+    description: >
+      The only requests that can reach the tool, as they stand in the configuration. For one action
+      type and one target there is never more than one.
+    type: array
+    minItems: 1
+    maxItems: 200
+    items: { $ref: "k20-configuration.schema.yaml#/$defs/Route" }

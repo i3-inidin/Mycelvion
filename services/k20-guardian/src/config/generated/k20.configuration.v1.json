@@ -149,7 +149,7 @@
       "default": 30
      },
      "routes": {
-      "description": "The only requests that can reach the tool",
+      "description": "The only requests that can reach the tool. K11 has no list of its own and asks the guardian for this one (k20.routes.v1), so a wrong route here is used by both. For one action type and one target there is one route at the most.\n",
       "type": "array",
       "minItems": 1,
       "maxItems": 200,
@@ -199,7 +199,7 @@
    },
    "document": {
     "title": "K20 configuration of a guardian (contract k20.configuration.v1)",
-    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.3.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.4.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k20.configuration.v1",
     "x-mycelvion-consumers": [
      "k20"

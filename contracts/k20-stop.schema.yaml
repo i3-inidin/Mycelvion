@@ -1,5 +1,5 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k20.stop:0.1"
+$id: "urn:mycelvion:contracts:k20.stop:0.2"
 title: "Answer of a guardian in place of the target (contract k20.stop.v1)"
 description: >
   What the sender of a request gets back from a proxy of K20 (K20 LLD 2.3). Every answer has the
@@ -11,7 +11,9 @@ description: >
   guardian that is not built yet.
   unanswered: the request was forwarded, but no complete answer came back, so nobody knows whether the
   target has acted. The body is this problem with status 502.
-  An answer without the header does not come from a guardian. Version 0.1.0. Licence AGPL-3.0-only.
+  routes: the answer to the question which requests the guardian takes (k20.routes.v1). It is about no
+  request, and the body is not this problem.
+  An answer without the header does not come from a guardian. Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.stop.v1
 x-mycelvion-consumers: [k01, k11]
 allOf:

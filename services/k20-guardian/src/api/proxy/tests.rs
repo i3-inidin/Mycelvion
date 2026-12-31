@@ -7,10 +7,11 @@ use bytes::Bytes;
 use http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use http_body_util::{BodyExt, Full};
 use mycelvion_contract::{Catalogue, Contract};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::{HEADER, Told, collect, forwarded, told};
+use super::{HEADER, Senders, Told, collect, forwarded, told};
 use crate::api::ERRORS;
+use crate::config::Document;
 use crate::domain::block::Block;
 use crate::domain::rest::MAX_BODY;
 use crate::domain::sample::{Sample, TOKEN};
@@ -18,6 +19,9 @@ use crate::domain::token::Claims;
 
 /// The generated contract of the answers.
 const STOP: &[u8] = include_bytes!("../generated/k20.stop.v1.json");
+
+/// The document of the test installation.
+const DOCUMENT: &str = include_str!("../../../tests/configuration.json");
 
 async fn body(answer: Told) -> Bytes {
     answer.into_body().collect().await.unwrap().to_bytes()
@@ -72,6 +76,22 @@ async fn a_failure_has_the_form_of_its_contract() {
         let named = body.get("token").and_then(Value::as_str);
         assert_eq!(named, token.map(|_| TOKEN));
     }
+}
+
+#[tokio::test]
+async fn senders_learn_routes_and_headers_but_not_where_the_tool_is() {
+    let document = Document::read(DOCUMENT.as_bytes()).unwrap();
+    let senders = Senders::new(&document).unwrap();
+    assert!(senders.has("k11-adapter-rest") && !senders.has("k11"));
+    let answer = senders.guide();
+    assert_eq!(answer.headers()["content-type"], "application/json");
+    let guide: Value = serde_json::from_slice(&body(answer).await).unwrap();
+    let described: Value = serde_json::from_str(DOCUMENT).unwrap();
+    let expected = json!({
+        "tool": described["tool"], "credential_header": "Authorization",
+        "correlation_header": "X-Request-Reference", "routes": described["rest"]["routes"],
+    });
+    assert_eq!(guide, expected);
 }
 
 #[tokio::test]
