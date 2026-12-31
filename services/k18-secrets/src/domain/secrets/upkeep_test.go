@@ -83,6 +83,21 @@ func TestADestructionInANewEpochCounts(t *testing.T) {
 	unit.expect("states", unit.states(), "2 destroyed", "1 overlap")
 }
 
+// A comparison looks back an hour, so it does not meet the creation of a version that is older.
+func TestAnOldVersionIsDestroyed(t *testing.T) {
+	unit := open(t)
+	unit.has("first", "second")
+	unit.chain.entries[0].Time = wire.At(time.Now().Add(-2 * time.Hour))
+	unit.compare()
+	unit.store.failing = true
+	if _, err := unit.Destroy(t.Context(), models, []int{1}, leaked, justNow(dora)); !errors.Is(err, errLost) {
+		t.Fatal(err)
+	}
+	unit.store.failing = false
+	unit.compare()
+	unit.expect("states", unit.states(), "2 current", "1 destroyed")
+}
+
 // After a restore a new value gets a number that the chain calls destroyed, while a comparison reads there.
 func TestAValueThatIsStoredDuringAComparisonStays(t *testing.T) {
 	unit := open(t)

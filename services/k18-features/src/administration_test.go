@@ -128,6 +128,28 @@ func TestAfterALossOfTheChainAFeatureCanBeSwitchedOff(t *testing.T) {
 	}
 }
 
+// The chain has taken the entry, K18 has not stored the change, and then the chain has lost entries.
+func TestAFeatureThatWasSwitchedOffBeforeALossIsOff(t *testing.T) {
+	stage := start(t, shipped(t))
+	added := int64(len(shipped(t).Features))
+	change := switches.Entry{Feature: booking, Areas: []wire.Area{"works"}, Kind: switches.Activated}
+	change.StateVersion = added + 1
+	stage.write(change)
+	stage.hear(added + 1)
+	if err := stage.unit.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	stage.unit = nil
+	change.Kind, change.StateVersion = switches.Deactivated, added+2
+	stage.write(change)
+	stage.Chain.Lose(len(stage.Chain.Entries("")))
+	stage.run(shipped(t))
+	expected := []switches.Switch{{Feature: booking, Area: "works", State: switches.Off}}
+	if got, code := stage.read("k11", "k11"); code != "" || !slices.Equal(got.States, expected) {
+		t.Errorf("K11 gets %+v, %s", got, code)
+	}
+}
+
 func TestAnAdministratorSwitchesAFeatureOff(t *testing.T) {
 	stage := start(t, shipped(t))
 	stage.allow()

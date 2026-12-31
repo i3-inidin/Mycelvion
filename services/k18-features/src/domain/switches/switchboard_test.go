@@ -122,6 +122,41 @@ func TestAChangeInANewEpochTakesEffect(t *testing.T) {
 	}
 }
 
+// An activation comes to light, e.g. from an epoch that nobody has read before, after the feature was switched
+// off. The number of a change that comes later is higher, so it would switch the feature on again.
+func TestAnActivationThatIsOverStaysWithoutEffect(t *testing.T) {
+	for name, each := range map[string]struct {
+		// later is the change that K18 knows.
+		later switches.Entry
+		// state is that of the feature in the areas works and trade.
+		works, trade switches.State
+	}{
+		"off in one area":      {off(voice, 2, "works"), switches.Off, switches.On},
+		"off in both":          {off(voice, 2, "trade", "works"), switches.Off, switches.Off},
+		"new in a release":     {switches.Entry{Feature: voice, Kind: switches.Added, StateVersion: 2}, "", ""},
+		"off for another one":  {off(agents, 2, "works", "trade"), switches.On, switches.On},
+		"off somewhere else":   {off(voice, 2, "sales"), switches.On, switches.On},
+		"on again in one area": {on(voice, 2, "works"), switches.On, switches.On},
+	} {
+		proven, stored := &chain{}, &store{}
+		proven.add(on(voice, 1, "works", "trade"), time.Now())
+		proven.lose()
+		stored.changes = []switches.Change{proven.add(each.later, time.Now())}
+		stored.position.Version = 2
+		board := switches.New(release("0.4.0", voice, agents), stored, proven)
+		for range 2 {
+			run(t, board.Compare(t.Context()), nil)
+		}
+		states := stored.states()
+		if states[voice+"@works"] != each.works || states[voice+"@trade"] != each.trade {
+			t.Errorf("%s: states %v", name, states)
+		}
+		if got := stored.numbers(); !slices.Equal(got, []int64{2, 3}) {
+			t.Errorf("%s: changes %v, the activation is not taken over once", name, got)
+		}
+	}
+}
+
 func TestWhatAReleaseNoLongerHasIsSwitchedOff(t *testing.T) {
 	proven, stored := &chain{}, &store{}
 	run(t, switches.New(release("0.10.0", voice, agents), stored, proven).Adopt(t.Context()), nil)
