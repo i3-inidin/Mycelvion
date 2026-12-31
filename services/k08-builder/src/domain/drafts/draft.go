@@ -107,6 +107,7 @@ type Tested struct {
 // Version is what K04 says about a version of an agent.
 type Version struct {
 	Manifest jsontext.Value `json:"manifest"`
+	Hash     wire.Hash      `json:"manifest_hash"`
 	Origin   string         `json:"origin"`
 	TestRun  wire.ID        `json:"test_run"`
 }

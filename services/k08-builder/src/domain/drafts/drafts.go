@@ -179,15 +179,15 @@ func (d *Drafts) Change(
 
 // changeable returns a draft for a change that somebody has made based on a revision of it.
 func (d *Drafts) changeable(ctx context.Context, book Book, id wire.ID, revision int) (Draft, error) {
-	draft, err := d.unpublished(ctx, book, id)
+	draft, err := d.Unpublished(ctx, book, id)
 	if err == nil && draft.Revision != revision {
 		return Draft{}, refusal.New(refusal.WrongRevision, fmt.Sprintf("the draft has revision %d", draft.Revision))
 	}
 	return draft, err
 }
 
-// unpublished returns a draft on its way to a version to a person who may manage its entry.
-func (d *Drafts) unpublished(ctx context.Context, book Book, id wire.ID) (Draft, error) {
+// Unpublished returns a draft on its way to a version to a person who may manage its entry.
+func (d *Drafts) Unpublished(ctx context.Context, book Book, id wire.ID) (Draft, error) {
 	draft, err := book.Draft(ctx, id)
 	if err != nil {
 		return Draft{}, err

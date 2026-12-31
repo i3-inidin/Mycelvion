@@ -1,6 +1,6 @@
-// Package journal proves the verdicts on test runs in the evidence chain and tells the other components about
-// them (K08 LLD 4). The proof is in the chain before the verdict takes effect (I-03); the event waits in the
-// outbox, in the transaction of the verdict.
+// Package journal proves the verdicts on test runs in the evidence chain, and tells the other components about them
+// and about published drafts (K08 LLD 4 and 5). The proof is in the chain before the verdict takes effect (I-03); an
+// event waits in the outbox, in the transaction of what it is about.
 package journal
 
 import (
@@ -23,7 +23,7 @@ import (
 // eventKind is the kind of messages in the outbox that are events.
 const eventKind = "event"
 
-// Journal proves and announces verdicts.
+// Journal proves verdicts, and announces them and what is published.
 type Journal struct {
 	chain  *evidence.Writer
 	bus    *events.Bus
@@ -40,8 +40,8 @@ func New(database *store.Store, chain *evidence.Writer, bus *events.Bus, log *sl
 // Attach sends the events as long as the unit runs. The health report says when they wait because the event
 // transport does not take them.
 func (j *Journal) Attach(base *unit.Base) {
-	base.Health.AddNotice("events of test runs", j.events.Waiting)
-	base.Go("events of test runs", j.events.Run)
+	base.Health.AddNotice("events", j.events.Waiting)
+	base.Go("events", j.events.Run)
 }
 
 // Prove writes the verdict on a run into the evidence chain. Run and report together are the key of the entry:
@@ -61,6 +61,13 @@ func (j *Journal) Announce(ctx context.Context, tx pgx.Tx, run runs.Run) error {
 		"test_run": run.ID, "entry": run.Entry, "subject": run.Subject, "reason": run.Reason, "result": run.State,
 		"should_score": run.Report.Score, "cost_cents": run.Report.Cost, "median_ms": run.Report.Median(),
 		"evidence": run.Evidence,
+	})
+}
+
+// AnnounceVersion puts the event about a published draft into the outbox. K04 has proven the version itself.
+func (j *Journal) AnnounceVersion(ctx context.Context, tx pgx.Tx, version runs.Published) error {
+	return j.put(ctx, tx, "k08.published", map[string]any{
+		"entry": version.Entry, "version": version.Version, "test_run": version.Run,
 	})
 }
 

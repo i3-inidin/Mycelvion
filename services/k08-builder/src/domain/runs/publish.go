@@ -1,0 +1,86 @@
+// Publishing: what has passed its tests becomes a version in K04 (K08 LLD 5).
+
+package runs
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+)
+
+// Publication is what somebody wants to publish (Publication in the contract).
+type Publication struct {
+	Version string  `json:"version"`
+	Run     wire.ID `json:"test_run"`
+	Note    string  `json:"change_note"`
+}
+
+// Published is the version that a draft has become (Published in the contract).
+type Published struct {
+	Entry   wire.ID   `json:"entry"`
+	Version string    `json:"version"`
+	Hash    wire.Hash `json:"manifest_hash"`
+	Run     wire.ID   `json:"test_run"`
+}
+
+// NewVersion is a version for K04.
+type NewVersion struct {
+	Published
+	Manifest jsontext.Value
+	Note     string
+}
+
+// allows reports whether the run lets a draft be published: it has passed with every case, and the draft is
+// still what it has tested.
+func (r *Run) allows(draft drafts.Draft) bool {
+	return r.Draft == draft.ID && r.Subject == string(draft.StateHash) && r.Reason == Publish && r.State == Passed
+}
+
+// Publish registers a draft as a version of its agent. The key is that of the request: when it comes again, K04
+// does not register the version a second time.
+func (r *Runs) Publish(
+	ctx context.Context, book Book, key string, id wire.ID, wanted Publication,
+) (Published, error) {
+	draft, err := r.drafts.Unpublished(ctx, book, id)
+	if err != nil {
+		return Published{}, err
+	}
+	run, err := book.Run(ctx, wanted.Run)
+	if err != nil {
+		return Published{}, err
+	}
+	if run == nil || !run.allows(draft) {
+		return Published{}, refusal.New(refusal.NotPassed,
+			"test_run: it has not passed with every case and with the draft as it is now")
+	}
+	made := Published{Entry: draft.Entry, Version: wanted.Version, Hash: draft.ManifestHash, Run: run.ID}
+	if err := r.register(ctx, key, NewVersion{made, draft.Manifest, wanted.Note}); err != nil {
+		return Published{}, err
+	}
+	draft.Published, draft.Updated = wanted.Version, wire.Now()
+	if err := book.SaveDraft(ctx, draft); err != nil {
+		return Published{}, err
+	}
+	return made, book.AnnounceVersion(ctx, made)
+}
+
+// register has K04 register a version. When K04 has it already, with this content and from this run, an earlier
+// attempt broke off after K04 had taken it. Publishing goes on from there.
+func (r *Runs) register(ctx context.Context, key string, version NewVersion) error {
+	err := r.Registry.Publish(ctx, key, version)
+	if refused, is := errors.AsType[*refusal.Refusal](err); !is || refused.Reason != refusal.VersionExists {
+		return err
+	}
+	there, failed := r.Registry.Version(ctx, version.Entry, version.Version)
+	if failed != nil {
+		return failed
+	}
+	if there == nil || there.TestRun != version.Run || there.Hash != version.Hash {
+		return err
+	}
+	return nil
+}

@@ -65,15 +65,16 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	agents := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))))
 	with := runs.Neighbours{
-		Runtime: runtime.New(kernel.Client(runtime.Provider(base.Settings.Address("K06_ADDRESS")))),
-		Judges:  judge.New(kernel.Client(judge.Provider(base.Settings.Address("K10_ADDRESS")))),
+		Runtime:  runtime.New(kernel.Client(runtime.Provider(base.Settings.Address("K06_ADDRESS")))),
+		Judges:   judge.New(kernel.Client(judge.Provider(base.Settings.Address("K10_ADDRESS")))),
+		Registry: agents,
 	}
 	attach(base, runs.NewRunner(records, with, base.Catalogue, base.Log, atOnce))
-	agents := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))))
 	gate := entries.NewGate(agents, access.New(kernel.Decisions()))
 	made := drafts.NewDrafts(gate, agents, records)
-	tests, simulator := runs.New(made, gate, records, with.Runtime, judges), runs.NewSimulator(records, records)
+	tests, simulator := runs.New(made, gate, records, with, judges), runs.NewSimulator(records, records)
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{
 		Contract: api.Builder, Handlers: api.New(made, tests, simulator, records, current(settings)).Handlers(),

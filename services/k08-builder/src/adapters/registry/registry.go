@@ -1,5 +1,5 @@
-// Package registry asks K04 about agents and about what they use, and registers new ones (K08 LLD 2 and 3;
-// contract k04.registry.v1).
+// Package registry asks K04 about agents and about what they use, and registers new agents and versions (K08 LLD 2, 3
+// and 5; contract k04.registry.v1).
 package registry
 
 import (
@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
 const (
@@ -44,7 +45,7 @@ func Provider(address string) client.Provider {
 	}
 }
 
-// K04 implements entries.Registry and drafts.Registry.
+// K04 implements entries.Registry, drafts.Registry and runs.Registry.
 type K04 struct {
 	calls *client.Client
 }
@@ -59,7 +60,7 @@ func (k *K04) Entry(ctx context.Context, id wire.ID) (*entries.Entry, error) {
 	return one[entries.Entry](ctx, k.calls, "getEntry", map[string]string{"entry": string(id)})
 }
 
-// Version implements drafts.Registry.
+// Version implements drafts.Registry and runs.Registry.
 func (k *K04) Version(ctx context.Context, entry wire.ID, number string) (*drafts.Version, error) {
 	path := map[string]string{"entry": string(entry), "version": number}
 	return one[drafts.Version](ctx, k.calls, "getVersion", path)
@@ -116,16 +117,37 @@ func (k *K04) Register(ctx context.Context, key string, wanted drafts.Agent) (en
 	return made, refused(err)
 }
 
+// Publish implements runs.Registry. K04 keeps the answer to a key here, too.
+func (k *K04) Publish(ctx context.Context, key string, version runs.NewVersion) error {
+	body := map[string]any{"version": version.Version, "manifest": version.Manifest, "test_run": version.Run}
+	if version.Note != "" {
+		body["change_note"] = version.Note
+	}
+	_, err := k.calls.Call(ctx, "registerVersion", client.Input{
+		Path: map[string]string{"entry": string(version.Entry)}, Header: http.Header{"Idempotency-Key": {key}},
+		Body: body,
+	}, nil)
+	return refused(err)
+}
+
+// same are the refusals of K04 that K08 has, too.
+var same = []refusal.Reason{
+	refusal.KeyReused, refusal.InvalidManifest, refusal.VersionExists, refusal.WrongState,
+}
+
 // refused turns a refusal of what the person wants into one of K08, in the words of K04. Every other error
 // stays as it is.
 func refused(err error) error {
 	received, answered := client.Received(err)
-	switch {
-	case !answered:
+	if !answered {
 		return err
-	case received.HasReason("conflict.idempotency"):
-		return refusal.New(refusal.KeyReused, received.Detail)
-	case received.Class == problem.Invalid && !received.HasReason("invalid.context"):
+	}
+	for _, reason := range same {
+		if received.HasReason(string(reason)) {
+			return refusal.New(reason, received.Detail)
+		}
+	}
+	if received.Class == problem.Invalid && !received.HasReason("invalid.context") {
 		return refusal.New(refusal.InvalidRequest, received.Detail)
 	}
 	return err

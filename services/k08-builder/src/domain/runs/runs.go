@@ -18,17 +18,17 @@ import (
 
 // Runs applies the rules.
 type Runs struct {
+	Neighbours
 	drafts  *drafts.Drafts
 	gate    *entries.Gate
 	records Records
-	runtime Runtime
 	// judges are the models that may judge, the preferred one first.
 	judges []string
 }
 
 // New returns the runs of an installation. The judges are the models that may judge, the preferred one first.
-func New(of *drafts.Drafts, gate *entries.Gate, records Records, runtime Runtime, judges []string) *Runs {
-	return &Runs{drafts: of, gate: gate, records: records, runtime: runtime, judges: judges}
+func New(of *drafts.Drafts, gate *entries.Gate, records Records, with Neighbours, judges []string) *Runs {
+	return &Runs{Neighbours: with, drafts: of, gate: gate, records: records, judges: judges}
 }
 
 // judgeOf returns the judge for an agent with these models, or nothing. No model judges what it may have written.
@@ -92,7 +92,7 @@ func (r *Runs) begin(ctx context.Context, book Book, run Run) (Run, error) {
 	if err != nil || !room {
 		return run, err
 	}
-	session, err := r.runtime.Start(ctx, tests[0].ID, run.Plan.order(tests[0]))
+	session, err := r.Runtime.Start(ctx, tests[0].ID, run.Plan.order(tests[0]))
 	if errors.Is(err, ErrFull) {
 		return run, nil
 	}

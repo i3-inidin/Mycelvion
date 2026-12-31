@@ -1,4 +1,4 @@
-// What the runs need of others: K06, the database, and the proof of a verdict.
+// What the runs need of others: K04, K06, K10, the database, and the proof of a verdict.
 
 package runs
 
@@ -38,6 +38,15 @@ type Runtime interface {
 	// Look returns how a test has ended, or nil as long as it runs.
 	Look(ctx context.Context, session wire.ID) (*grading.Ended, error)
 	Stop(ctx context.Context, session wire.ID) error
+}
+
+// Registry is K04, asked for the person behind the call.
+type Registry interface {
+	// Publish registers a version of an agent. The same key is the same version, also after a request that
+	// broke off.
+	Publish(ctx context.Context, key string, version NewVersion) error
+	// Version returns nil when the entry has no such version.
+	Version(ctx context.Context, entry wire.ID, number string) (*drafts.Version, error)
 }
 
 // Order is one test for K06 (TestNew in k06.runtime.v1). It does not say what the case expects.
@@ -85,6 +94,8 @@ type Book interface {
 	Prove(ctx context.Context, run Run) (wire.EvidenceRef, error)
 	// Conclude saves the verdict and announces it.
 	Conclude(ctx context.Context, run Run) error
+	// AnnounceVersion tells the other components about a published draft.
+	AnnounceVersion(ctx context.Context, version Published) error
 }
 
 // Changes carries out changes that no request has asked for.
