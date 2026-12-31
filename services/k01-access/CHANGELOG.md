@@ -19,4 +19,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What belongs to a person: their memory (K12), their budgets (K16), and requests about their own data with what each component has and with the proof (K17).
 - What a person answers for: referrals and unresolved actions (K11), incidents and obligations (K21). Everybody can report what an agent or a tool has done, and look for agents that take requests (K04).
 - What K01 has about a person when K17 asks: their sessions, which go to K17 with `exportRecords` for a request for access and end with a request for erasure.
+- Messages to people in the web application: one queue for all components, with the text in the language of the reader, at the rate that the sender names, until the message ends or is taken back. K17 gets the messages of a person too, and an erasure leaves only numbers of them.
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

@@ -37,6 +37,8 @@ type Services struct {
 	SignIns  *signin.Service
 	Sessions *session.Service
 	Limits   *limit.Service
+	// Messages is what people are to be told.
+	Messages Messages
 }
 
 // Outside returns the contracts of the outer door.
@@ -50,7 +52,7 @@ func Outside(services Services) []server.Provided {
 			"signIn": signIn.begin, "signedIn": signIn.finish,
 			"getSession": own.show, "chooseArea": own.choose, "signOut": own.leave,
 		}},
-		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services.Components)},
+		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
