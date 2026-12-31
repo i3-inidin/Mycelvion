@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -52,7 +53,7 @@ func (a *answerer) retrieve(ctx context.Context, request *server.Request) (*serv
 	}
 	for _, space := range question.Spaces {
 		if reader.Spaces != nil && !slices.Contains(reader.Spaces, space) {
-			return nil, Catalogue.New("forbidden.denied", problem.WithDetail("the token does not lead into "+space))
+			return nil, denied("the token does not lead into " + space)
 		}
 	}
 	result, err := a.service.Search(ctx, reader, question)
@@ -82,8 +83,7 @@ func (a *answerer) getOriginal(ctx context.Context, request *server.Request) (*s
 		return nil, err
 	}
 	if !slices.Contains(forOriginals, request.Call.Purpose) {
-		return nil, Catalogue.New("forbidden.denied",
-			problem.WithDetail("passages are enough for the purpose "+request.Call.Purpose))
+		return nil, denied("passages are enough for the purpose " + request.Call.Purpose)
 	}
 	revision, err := strconv.Atoi(request.Path["revision"])
 	if err != nil {
@@ -113,7 +113,12 @@ func readerOf(call callctx.Call) (retrieval.Reader, error) {
 		}
 	}
 	if reader.Spaces == nil {
-		return reader, Catalogue.New("forbidden.denied", problem.WithDetail("the token has no scope for knowledge"))
+		return reader, denied("the token has no scope for knowledge")
 	}
 	return reader, nil
+}
+
+// denied refuses a call. The reason is for the log; the caller learns only that it was refused.
+func denied(reason string) error {
+	return Catalogue.New("forbidden.denied", problem.WithCause(errors.New(reason)))
 }

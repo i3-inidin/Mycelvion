@@ -72,7 +72,7 @@ func (s *Service) left(ctx context.Context, items []*item) (there map[wire.ID]bo
 	}
 	there = map[wire.ID]bool{}
 	err = s.Records.Read(ctx, func(ctx context.Context) error {
-		if last, err = s.Records.LastDeletion(ctx); err != nil || len(ids) == 0 {
+		if last, err = s.Records.Watermark(ctx); err != nil || len(ids) == 0 {
 			return err
 		}
 		objects, err := s.Records.Items(ctx, ids)
