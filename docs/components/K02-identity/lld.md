@@ -434,7 +434,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | K18 unreachable | No signing | Exchanges fail `503 k02.halted.keys`; no local fallback key. New people cannot come in, because their names cannot be sealed |
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
-| Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt. A database that has vanished without a word costs a request at most 4 s, one that hangs at most 7 s when the request finds a free connection, so the answer comes before the caller gives up after 10 s ([go-store](../../../libs/go-store/README.md), Operations) |
+| Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt. A database that has vanished without a word costs a request at most 4 s, one that hangs at most 7 s when the request finds a free connection ([go-store](../../../libs/go-store/README.md), Operations) |
 | Clock skew | Token rejections | NTP monitoring by K15; skew tolerance 30 s |
 
 ---
