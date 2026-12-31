@@ -23,6 +23,8 @@ import (
 const (
 	healthAddress = "127.0.0.1:8081"
 	healthTimeout = 3 * time.Second
+	// readyPause lies between two looks at whether a unit is ready.
+	readyPause = 100 * time.Millisecond
 )
 
 // Health knows whether a unit can do its work.
@@ -109,6 +111,19 @@ func (h *Health) Report() Report {
 	report.Notices = failing(notices)
 	report.Ready = len(report.Reasons) == 0
 	return report
+}
+
+// Ready waits until the unit is ready for the first time. A part that works on its own begins then: before
+// that it does not know the halt state, and everything it tried would fail.
+func (b *Base) Ready(ctx context.Context) error {
+	for !b.Health.Report().Ready {
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(readyPause):
+		}
+	}
+	return nil
 }
 
 // failing returns the reasons of all conditions that do not hold.
