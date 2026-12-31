@@ -17,6 +17,10 @@ var (
 	webText []byte
 	//go:embed generated/k01.errors.v1.json
 	errorsText []byte
+	//go:embed generated/k05.assistant.v1.json
+	assistantText []byte
+	//go:embed generated/k09.retrieval.v1.json
+	knowledgeText []byte
 )
 
 var (
@@ -28,6 +32,9 @@ var (
 	Identity = tokens.Contract.Derive(func(operation *contract.Operation) bool {
 		return slices.Contains([]string{"authorize", "callback", "clientKeys"}, operation.ID)
 	})
+	// Assistant and Knowledge are the contracts of K05 and K09, which answer people through K01.
+	Assistant = contract.MustLoad(assistantText)
+	Knowledge = contract.MustLoad(knowledgeText)
 	// Catalogue has every error K01 can return.
 	Catalogue = problem.MustLoad("k01", errorsText)
 )

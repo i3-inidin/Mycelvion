@@ -14,4 +14,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Requests over a session: who somebody is, in which area they work, for what purpose, and whether the request comes from the web application itself.
 - What the application may know about its session (`getSession`), and going on in another area (`chooseArea`).
 - Limits for the calls and questions of a person in a minute.
+- Conversations with the assistant, questions with their answers in one piece or as a stream, feedback on answers, search and passages.
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

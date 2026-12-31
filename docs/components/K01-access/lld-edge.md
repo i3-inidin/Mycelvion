@@ -41,6 +41,35 @@ The operation says what somebody wants, so it has the purpose:
 
 Before a sign-in, nobody knows whose request it is. There K01 only bounds how many requests it works on at the same time. A limit for each address of a device belongs in front of K01, because K01 itself keeps no such addresses (section 5).
 
+### 1.1 What other components answer
+
+K01 keeps neither conversations nor knowledge. It hands these operations on, for the person, with a token for the component that has the answer:
+
+| Operation of `k01.api.v1` | Who answers |
+|---|---|
+| `listConversations`, `startConversation`, `getConversation`, `deleteConversation`, `ask`, `giveFeedback` | K05, in the operations of the same names |
+| `search`, `cite` | K09, in `retrieve` and `getPassage` |
+
+- **Only what the contract of K01 knows goes on:** the path, the parameters it names, and the body. No other parameter, no header and no cookie. The channel of a new conversation comes from K01, whatever the request says about it.
+- **The answer comes back as it is,** after the check against both contracts.
+- **What the person can change, they learn.** The component refuses in its own words, and K01 says what these mean outside:
+
+| The component says | The person gets |
+|---|---|
+| Class `invalid` | `invalid.not_found` or `invalid.request`, with its `detail` |
+| Class `conflict` | 409 `conflict.state`; the `detail` is the title of its error, a fixed text such as "The conversation is full" |
+| `unavailable.overloaded` | The same with `Retry-After`, if the component has named a time |
+| Class `forbidden` | `forbidden.denied`, nothing else |
+| Class `halted` | `halted.provider` |
+| Nothing, or something its contract does not allow | `unavailable.provider`, `internal.bad_response` |
+
+**Questions** can take long. K05 may let one wait for its place, and then works on it for up to several minutes.
+
+- **K01 always asks for a stream,** because K05 says in it at least every 5 seconds that it is still at work. K01 waits three minutes for the place, and ends the question when it hears nothing for 15 seconds after that. Whoever wants the answer in one piece gets what the event `done` has.
+- **A stream to the person begins at once,** with signs of life every 5 seconds, so that no browser and no proxy gives up while the question still waits. Every refusal after that comes as the event `error`, in the same words and as short as every other error (section 4).
+- **Half an answer is none.** If the stream of K05 ends without `done`, the person gets an error, whatever has come before (I-03).
+- A proxy of the operator in front of the outer door (section 6) must hand on each event as it comes, and must not end a connection on which something comes every 5 seconds.
+
 ## 2. Signing in
 
 ```mermaid
@@ -117,7 +146,7 @@ K01 writes `k01.session` with `ended` for the first two, with `expired` for the 
 
 ## 4. What leaves the installation
 
-**Errors** are problems (RFC 9457) with only `type`, `title`, `status`, `code`, `class` and `retryable`. K01 removes origin, hops and the reference to the evidence entry (ADR-0042). Only an error of the class `invalid` says in `detail` which field does not fit, because the caller has to correct it. Every denial has the code `k01.forbidden.denied`, whatever its reason is. The three exceptions tell nothing about rights inside the platform: `forbidden.signed_out`, `forbidden.sign_in` and `forbidden.foreign_page`.
+**Errors** are problems (RFC 9457) with only `type`, `title`, `status`, `code`, `class` and `retryable`. K01 removes origin, hops and the reference to the evidence entry (ADR-0042). An error of the class `invalid` says in `detail` which field does not fit, because the caller has to correct it, and one of the class `conflict` what is in the way (1.1). No other error has a `detail`. Every denial has the code `k01.forbidden.denied`, whatever its reason is. The three exceptions tell nothing about rights inside the platform: `forbidden.signed_out`, `forbidden.sign_in` and `forbidden.foreign_page`.
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 
