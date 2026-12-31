@@ -49,6 +49,14 @@ The server has the settings that [`go-store`](../go-store/README.md) names.
 ## Operations
 
 - Health condition `database`: the server has answered within the last seconds, or why not. While it does not, the unit says that it waits for the server, by the name in its certificate. Each change stands in the log.
+- **A server that says nothing any more** does not keep anybody waiting for long; the caller gets the reason of the unit:
+
+  | What happened | A statement under way ends after | A new connection fails after |
+  |---|---|---|
+  | The server has vanished: no power, or nobody can reach it | 3 to 4 s | 2 s |
+  | The server hangs, and its machine still confirms everything | 5 s | 5 s |
+
+  The kernel asks the machine of the server every second when nothing else is said, and ends a connection on which nothing was confirmed for 3 s. That needs Linux. A step of the schema has 35 s, because the server itself ends a statement after 30 s. While the shared connection hangs, it stays in use until the next sign of life has failed, for up to 10 s.
 - A statement that takes longer than 5 seconds counts as lost. After a failed attempt to connect, nobody tries again for a second.
 - Connections are replaced after an hour. The server ends a connection whose unit is gone within a minute, because it can hold a lock.
 - Each program instance changes the schema alone; others wait for it. The table `schema_version` says which steps ran; it is the same as in Go.

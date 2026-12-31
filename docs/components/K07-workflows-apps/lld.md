@@ -227,7 +227,7 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 ## 7. Operations and tests
 
-**The engine** is the unit `k07-temporal`: Temporal, a program that is not ours, with all its services in one process ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Its companion lets in only `k07`, and the interface for administrators has no way in. Its state is in a PostgreSQL database of its own, which it reaches through the companion. The workers are part of `k07-workflow`. Both run with 2 instances.
+**The engine** is the unit `k07-temporal`: Temporal, a program that is not ours, with all its services in one process ([K18 LLD](../K18-keys-package-operations/lld-operations.md) 5.1). Its companion lets in only `k07`, and the interface for administrators has no way in. Its state is in a PostgreSQL database of its own, which it reaches through the companion. The workers are part of `k07-workflow`. Both run with 2 instances.
 
 **How a run goes on.** The engine knows one loop, which is the same for every run: the run advances as far as it can, then it waits until its time or until there is news, e.g. a decision. News goes to the engine after the change that it tells about is stored (outbox), and more than one message does no harm. While K07 cannot work, the engine asks again with pauses that grow from a second to a minute; the run stands still and nothing is lost. This is no second attempt of a step, which only the run itself allows (ADR-0034). Without the engine K07 goes on answering: people see their runs and decide tasks, and the runs go on when the engine is back.
 
