@@ -76,7 +76,7 @@ func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
 	before, entries := entrance.cookie(sessionCookie), len(entrance.kernel.Chain.Entries("k01.session"))
 	for _, site := range []string{"cross-site", "same-site"} {
 		for path, expected := range map[string]string{
-			"/sign-in":                                "/",
+			"/sign-in": "/",
 			"/sign-in?fresh=true&return_to=/messages": "/messages",
 			"/sign-in?return_to=/sign-in":             "/",
 		} {
