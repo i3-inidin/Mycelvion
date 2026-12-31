@@ -20,6 +20,8 @@ export class FakeSessions implements Sessions {
   person = "p-1";
   /** The area in which they work. */
   area = "estonia";
+  /** The connection over which they have signed in. */
+  connection: string | undefined;
   /** When the session ends if nobody uses it. */
   unusedUntil: number;
   /** When it ends in any case. */
@@ -39,7 +41,8 @@ export class FakeSessions implements Sessions {
   get session(): Session {
     const at = Math.min(this.unusedUntil, this.ends);
     const end = { at: new Date(at), isFinal: at === this.ends };
-    return { person: this.person, area: this.area, areas: ["estonia", "latvia"], end };
+    const named = this.connection !== undefined && { connection: this.connection };
+    return { person: this.person, area: this.area, areas: ["estonia", "latvia"], ...named, end };
   }
 
   /** Returns the session, as long as its time is not over. */
@@ -129,6 +132,7 @@ export function begin(t: TestContext, unusedUntil: number): Begun {
   const watch = new Watch(k01, {
     over: () => heard.push("over"),
     changed: () => heard.push("changed"),
+    signedInOver: (connection) => heard.push(`signed in over ${connection ?? "no name"}`),
     tell: (news) => heard.push(`tells ${news}`),
   });
   watch.begin(k01.session);

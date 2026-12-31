@@ -39,6 +39,9 @@ type Session struct {
 	// Areas are all areas of the person in alphabetical order; they work in one of them at a time.
 	Areas []wire.Area
 	Area  wire.Area
+	// Connection is the one to the IDM that the sign-in named. It is empty if it named none, and in sessions of
+	// a version that did not keep it.
+	Connection string
 	// SignedIn is when the person has proved at the IDM who they are.
 	SignedIn time.Time
 	// Used is when K01 asked for the last token that K02 has given, Ends when the session ends in any case.

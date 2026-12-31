@@ -24,6 +24,8 @@ type view struct {
 	Areas []wire.Area    `json:"areas"`
 	Proof string         `json:"csrf"`
 
+	Connection string `json:"connection"`
+
 	Now         time.Time `json:"now"`
 	UnusedUntil time.Time `json:"unused_until"`
 }

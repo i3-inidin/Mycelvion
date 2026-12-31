@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [
   "web application"
  ],
@@ -13,7 +13,14 @@
    "summary": "Open the web application",
    "security": [],
    "public": true,
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openApplication.parameter.connection"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -46,6 +53,12 @@
      "in": "path",
      "required": true,
      "schema": "op.openConversation.parameter.conversation"
+    },
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openConversation.parameter.connection"
     }
    ],
    "request": null,
@@ -74,7 +87,14 @@
    "summary": "Open the web application with the messages of the person",
    "security": [],
    "public": true,
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openMessages.parameter.connection"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
@@ -456,6 +476,10 @@
    "op.openApplication.503": {
     "type": "string"
    },
+   "op.openApplication.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+   },
    "op.openConversation.200": {
     "type": "string"
    },
@@ -479,6 +503,10 @@
    "op.openConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.openConversation.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+   },
    "op.openMessages.200": {
     "type": "string"
    },
@@ -493,6 +521,10 @@
    },
    "op.openMessages.503": {
     "type": "string"
+   },
+   "op.openMessages.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
    },
    "op.getAsset.200": {
     "type": "string"
@@ -617,6 +649,11 @@
       "items": {
        "$ref": "#/$defs/common.Area"
       }
+     },
+     "connection": {
+      "description": "Connection to the IDM over which the person signed in, for their next sign-in. It is not there if the sign-in named none, so that K02 took its first one, nor in a session that a version of K01 before k01.web.v1 0.11 began\n",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
      },
      "signed_in": {
       "description": "When the person signed in at the IDM",
