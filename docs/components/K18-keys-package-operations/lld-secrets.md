@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (`k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
+| **Version** | 31 Dec 2026, draft 0.3 (a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |
@@ -21,39 +21,94 @@ A secret is a credential that a Mycelvion workload presents to a system outside 
 | `k01-front` | SMS provider, smarthost, operator app backend (K01 LLD part 2, ADR-0030, ADR-0031) | Same |
 | `k01-voice-<family>` | Telephony provider per adapter family (K01 LLD part 3) | Same |
 
+### 1.1 Unit
+
+The unit `k18-secrets` answers `k18.secrets.v1`. It is not a part of the key service:
+
+- The key service starts before K13 and K02 (I-23) and must work without K03. Secrets need all of them: nobody reads without proof, and nobody changes anything without a decision of K03.
+- Neither of the two has both parts. The key service never sees a credential, and this unit has only sealed ones, for each of which it needs the key service.
+
+It is written in Go like the feature switches (part 2), because it consists of the same parts: K03, K13, the event transport, PostgreSQL and sealed texts. There are libraries for all of them.
+
 ## 2. Storage
 
-- **Secret store configured** (OpenBao KV v2, Azure Key Vault secrets, an HSM vendor's store): K18.S writes each version there under `mycelvion/<owner>/<name>/<version>` and keeps only metadata. Store `secret_store`.
-- **No secret store:** K18.S encrypts each version with AES-256-GCM under a data key wrapped by `k18.secret` (key catalogue, part 1, 3), additional data `<owner>/<name>/<version>`, in its SQL store. Store `wrapped`.
+- **Sealed in the database of the unit** (`wrapped` in the metadata). Each version is encrypted with AES-256-GCM under a data key that the key service has wrapped with `k18.secret` (part 1, 3). The additional data is `<owner>/<name>/<version>`, so a value that somebody moves to another secret in the database cannot be opened there. What people write as reasons is sealed in the same way and bound to its hash, which the evidence chain has as well.
+- A row per version says who has created and destroyed it, when, and which entry of the evidence chain proves its creation. These rows stay for the life of the installation, because evidence refers to them. Only the sealed value is erased.
+- **What a backup still has:** a value that was erased here is in the older backups of the database until these expire, sealed. Its key cannot be destroyed for one value alone. Destroying a version therefore ends its use in Mycelvion, but only the system outside can make the credential worthless. After a leak both have to happen, and K01 says so when somebody destroys a version.
+- **Secret store** (`secret_store`): ADR-0038 also allows OpenBao KV v2, Azure Key Vault secrets or an HSM vendor's store, in which K18 would keep each version under `mycelvion/<owner>/<name>/<version>`. No such adapter is built.
 - Values never appear in Helm values, configuration maps, logs, traces, events or evidence. The readiness check (part 1, 5.5) fails when a Helm value or configuration map of a Mycelvion workload matches a credential pattern.
 
 ## 3. Reading
 
-1. The holder calls `readSecretValue` with its K22 certificate, purpose `system.secret-read` and a run ID. No access token is accepted on this path.
-2. K18.S takes the owner from the certificate's workload name. Owner and path must match exactly; otherwise it answers `404` (the same as for an unknown secret) and evidences `refused` with `not_owner`.
-3. K18.S writes `k18.secret` with `read` to K13, then returns the value with `Cache-Control: no-store` and `cache_max_s` (default 3600). Without K13 it halts (`503`, I-03).
-4. The holder keeps the value in memory only, never on disk, and reads again after `cache_max_s`, on `k18.secret.changed` for its own subject, or when the external system refuses the credential (at most once per minute).
+1. The holder calls `readSecretValue` with its K22 certificate, purpose `system.secret-read` and a run ID. An access token is not looked at here and proves nothing.
+2. K18 takes the owner from the certificate's workload name. Owner and path must match exactly; otherwise it answers `404`, the same as for an unknown secret, and evidences `refused` with `not_owner`. It does not look for the secret before.
+3. A version that does not exist, is destroyed or whose overlap is over is `404` as well. Without a version, the current one is meant.
+4. K18 opens the value, writes `k18.secret` with `read` to K13, and only then returns it with `Cache-Control: no-store` and `cache_max_s` (default 3600, for a version in overlap never longer than it is readable). Without K13 it halts (`503`, I-03). An entry can stand for a read whose answer got lost on its way.
+5. The holder keeps the value in memory only, never on disk, and reads again after `cache_max_s`, on `k18.secret.changed` for its own subject, or when the external system refuses the credential (at most once per minute).
+
+During a halt of the installation, or of the holder, nobody gets a value: no component that holds a credential works then (K14 LLD 3.9).
 
 ## 4. Administration
 
-- People in the IDM group mapped to `secret-admins` manage secrets (K03 `secret.manage` on `Secret::"<owner>/<name>"`, rule `default.secret.admins-manage`); agents never (`baseline.admin.no-agent`). The view is part of the K01 administration surface, like feature switches.
-- `putSecretVersion` needs a sign-in at most 5 minutes old and a reason. The new version becomes current; the previous one is `overlap` until `readable_until` (default 24 h, at most 7 days), then destroyed (`overlap_ended`). K18 publishes `k18.secret.changed`.
-- `destroySecretVersions` destroys at once, for a leaked credential; holders whose version is gone get `404` and read the current one.
-- An administrator sees metadata only: kind, versions, creation, expiry, last read. A value is never returned to a person.
+The view is part of the K01 administration surface, like feature switches. An administrator sees metadata only: kind, versions, who has created them and why, expiry, last read. A value is never returned to a person.
+
+### 4.1 Who may do it
+
+The first check that fails gives the answer:
+
+| Check | Refusal | Evidence |
+|---|---|---|
+| Somebody acts for themself: the token names a person and no agent | `k18.forbidden.denied` | `refused` with `agent` |
+| K03 allows `secret.manage` on `Secret::"<owner>/<name>"`: people in the IDM group mapped to `secret-admins` (rule `default.secret.admins-manage`), agents never (`baseline.admin.no-agent`) | `k18.forbidden.denied` | the entry of K03 |
+| For `putSecretVersion` and `destroySecretVersions`: a sign-in at most 5 minutes old | `k18.forbidden.sign_in_age` | `refused` with `sign_in_age` |
+
+`listSecrets` returns the secrets that K03 allows. When there are some, but none that the person may manage, they are no administrator, and the answer is the refusal of K03. A person who acts through an agent is refused there as well; the entry is `system.refused`, because the request names no secret.
+
+### 4.2 Versions
+
+| What happens | To the versions | Evidence | Event |
+|---|---|---|---|
+| A value without a current one before it | The new one is `current` | `created` | `created` |
+| A value instead of the current one | The new one is `current`; the one before is `overlap` until `readable_until`: 24 h by default, at most 7 days, `0` ends it at once. An older overlap keeps its own end | `rotated` | `rotated`, with the end of the overlap |
+| The overlap is over | `destroyed`, within a minute; nobody gets the value from the end of the overlap on | `overlap_ended` | none, `rotated` has named the time |
+| Somebody destroys versions, for example after a leak | `destroyed` at once | `destroyed` per version | `destroyed` per version |
+
+- No older version becomes current when the current one is destroyed. Holders get `404` until somebody stores a new one, so that a leaked credential is never followed by an older one that nobody has thought of.
+- A destruction waits for the reads of the same secret that have begun before it. After its answer nobody gets the value any more.
+- A credential whose expiry is in the past is refused, and one whose owner is no workload that the contract lets read secrets: nobody could ever use it.
+- `putSecretVersion` and `destroySecretVersions` need a reason of at least 20 characters.
+- What an answer needs is read before anything changes. An error therefore means that nothing has changed, unless the database fails at the very end (4.3).
+
+### 4.3 The chain and the database
+
+Every change has its entry in the evidence chain before it is stored (I-03). The database can fail in between, or lose what it had in a restore. K18 therefore compares the two after its start and once a minute (`UPKEEP_INTERVAL`), one hour back before the newest entry that it knows:
+
+- **Destroyed is what the chain calls destroyed.** A version for which it has `destroyed` or `overlap_ended` loses its value here too. A restore brings no destroyed credential back into use, and a destruction whose answer was an error is completed.
+- **Which value there is, only the database can say.** An entry `created` or `rotated` whose version was never stored, or got lost in a restore, changes nothing. No version names such an entry as its proof, and the next value can get the same number.
+
+Until the first comparison has succeeded, the unit is not ready and answers `k18.halted.provider`.
+
+The same round ends the overlaps that are over, and looks for credentials that expire within 14 days or have expired: they are a notice in the health report, which K15 turns into an alert (K15 LLD 3).
 
 ## 5. Failure cases
 
 | Case | Behaviour |
 |---|---|
-| Secret store unavailable | Reads and writes answer `503` (`halted`); holders keep cached values until `cache_max_s`, then halt the calls that need them |
-| K13 unavailable | No read, no change (I-03) |
-| Value expired (`expires`) | Still returned; K15 alerts 14 days before and at expiry; the holder reports the external refusal |
+| K13 unavailable | No read, no change (I-03): `k18.halted.evidence` |
+| Key service unavailable, or its key halted | No read, no change: `k18.halted.keys` |
+| Database unavailable | `k18.unavailable.provider`; the unit is not ready |
+| K03 unavailable | No administration: `k18.halted.provider`. Holders go on reading |
+| Event transport unavailable | The change is in effect and its event waits. The holder learns of it after `cache_max_s`, or when the system outside refuses the old credential |
+| K18 does not give a value, for whatever reason | Holders keep what they have in memory until `cache_max_s`, then halt the calls that need it |
+| Value expired (`expires`) | Still returned; the notice of 4.3 says so 14 days before; the holder reports the refusal of the system outside |
 | Certificate revoked (K22) | mTLS fails; no read |
 
 ## 6. Tests
 
-- Owner reads its secret; a certificate of another workload gets `404` and a `refused` entry.
-- A person's token on the read path is refused; an agent's token on the admin path is refused; values never appear in responses to people.
+- Owner reads its secret; a certificate of another workload gets `404` and a `refused` entry, whether the secret exists or not.
+- An agent's token and a service account are refused on every operation for people; an old sign-in on every change; values never appear in responses to people, in the log, the evidence or the events.
 - Rotation: the holder receives `k18.secret.changed`, reads the new version, and the old one is unreadable after the overlap.
+- What the chain calls destroyed is not readable after a restore.
+- Without K13, the key service or K03 nothing is read or changed that needs them.
 - Readiness check fails on a credential in a Helm value.
 - Stage 0 key custody report (ADR-0032, E0-8) lists the store per installation (`secret_store` or `wrapped`).

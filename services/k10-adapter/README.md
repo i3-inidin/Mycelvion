@@ -20,7 +20,7 @@ The gateway `k10-gateway` has decided everything before: which model gets the ca
 |---|---|---|
 | `k10.provider.v1` | 0.3 | provided, for `k10` only |
 | `k10.configuration.v1` | 0.3 | read at the start |
-| `k18.secrets.v1` | 0.2 | called: credentials of the providers |
+| `k18.secrets.v1` | 0.3 | called: credentials of the providers |
 | `k18.events.v1` | 0.5 | watched: a credential has changed |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

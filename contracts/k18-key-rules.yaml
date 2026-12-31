@@ -21,11 +21,11 @@
 #                 Nothing is destroyed in either case
 # on_request      exists only when its component has created it
 #
-# k18.secret and k18.backup get their callers together with the units of K18 that use them (part 3
-# and 6.2 of the LLD); until then nobody can use them.
+# k18.backup gets its callers together with the unit of K18 that uses it (LLD 6.2); until then nobody
+# can use it.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.3.0
+version: 0.4.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -185,10 +185,10 @@ rules:
     continues: [halt, evidence]
     on_request: true
   - purpose: k18.secret
+    wrap: [k18-secrets]
+    unwrap: [k18-secrets]
     rotation_days: 365
     max_per_second: 1000
-    continues: [halt]
-    on_request: true
   - purpose: k18.data
     wrap: [k18-features]
     unwrap: [k18-features]
