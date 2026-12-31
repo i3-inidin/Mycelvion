@@ -9,14 +9,14 @@ use http::Response;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
 use mycelvion_trust::halt::{Scope, Use};
-use mycelvion_wire::{Id, Timestamp};
+use mycelvion_wire::Timestamp;
 use tracing::error;
 
 use super::block::{Block, Reason};
 use super::limits::Allowance;
 use super::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients, Record,
-    State, Stop, Way,
+    Blocks, Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients,
+    Record, State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
@@ -43,6 +43,8 @@ pub struct Ports {
     pub way: Arc<dyn Way>,
     /// K13.
     pub evidence: Arc<dyn Evidence>,
+    /// Whoever wants to know about blocks.
+    pub blocks: Arc<dyn Blocks>,
 }
 
 /// What the guardian knows by itself.
@@ -195,23 +197,27 @@ impl Guard {
             deadline: None,
             ..call.clone()
         };
-        let id = token.as_ref().map(|claims| &claims.id);
+        let claims = token.as_ref();
         let problem = match stop {
-            Stop::Blocked(block) => self.blocked(&call, block, id).await,
-            Stop::Missing(problem) => self.missing(&call, problem, id).await,
+            Stop::Blocked(block) => self.blocked(&call, block, claims).await,
+            Stop::Missing(problem) => self.missing(&call, problem, claims).await,
         };
         Outcome::Stopped(Failure { problem, token })
     }
 
-    /// Writes down a block. Without the entry the guardian halts instead (I-03).
-    async fn blocked(&self, call: &Call, block: Block, token: Option<&Id>) -> Problem {
+    /// Writes down a block and tells others about it. Without the entry the guardian halts instead
+    /// (I-03).
+    async fn blocked(&self, call: &Call, block: Block, claims: Option<&Claims>) -> Problem {
         let record = Record {
             reason: block.reason.word(),
             check: block.check,
-            token,
+            token: claims.map(|claims| &claims.id),
             rules: &block.rules,
         };
         let written = self.ports.evidence.stopped(call, record).await;
+        if let Ok(entry) = &written {
+            self.ports.blocks.tell(record, claims, entry).await;
+        }
         let code = format!("forbidden.{}", block.reason.word());
         let problem = self.own.catalogue.problem(&code).because(block);
         match written {
@@ -225,7 +231,7 @@ impl Guard {
 
     /// Writes down that the guardian halts, if K13 is there. A tool that cannot be reached and a
     /// sender without time are no decisions about the request, so they have no entry.
-    async fn missing(&self, call: &Call, problem: Problem, token: Option<&Id>) -> Problem {
+    async fn missing(&self, call: &Call, problem: Problem, claims: Option<&Claims>) -> Problem {
         let reason = match problem.class() {
             Class::Halted => "halted",
             Class::Internal => "internal",
@@ -234,7 +240,7 @@ impl Guard {
         let record = Record {
             reason,
             check: last_part(problem.code()),
-            token,
+            token: claims.map(|claims| &claims.id),
             rules: &[],
         };
         let written = self.ports.evidence.stopped(call, record).await;
