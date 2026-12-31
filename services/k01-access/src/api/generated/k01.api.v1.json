@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
  "version": "0.14.0",
  "consumers": [
@@ -54,8 +54,23 @@
     "202": {
      "application/json": "op.requestAgent.202"
     },
+    "400": {
+     "application/problem+json": "op.requestAgent.400"
+    },
+    "401": {
+     "application/problem+json": "op.requestAgent.401"
+    },
     "403": {
      "application/problem+json": "op.requestAgent.403"
+    },
+    "429": {
+     "application/problem+json": "op.requestAgent.429"
+    },
+    "500": {
+     "application/problem+json": "op.requestAgent.500"
+    },
+    "502": {
+     "application/problem+json": "op.requestAgent.502"
     },
     "503": {
      "application/problem+json": "op.requestAgent.503"
@@ -97,8 +112,29 @@
     "200": {
      "application/json": "op.getAgentRequest.200"
     },
+    "400": {
+     "application/problem+json": "op.getAgentRequest.400"
+    },
+    "401": {
+     "application/problem+json": "op.getAgentRequest.401"
+    },
+    "403": {
+     "application/problem+json": "op.getAgentRequest.403"
+    },
     "404": {
      "application/problem+json": "op.getAgentRequest.404"
+    },
+    "429": {
+     "application/problem+json": "op.getAgentRequest.429"
+    },
+    "500": {
+     "application/problem+json": "op.getAgentRequest.500"
+    },
+    "502": {
+     "application/problem+json": "op.getAgentRequest.502"
+    },
+    "503": {
+     "application/problem+json": "op.getAgentRequest.503"
     }
    }
   },
@@ -137,8 +173,20 @@
     "400": {
      "application/problem+json": "op.listConversations.400"
     },
+    "401": {
+     "application/problem+json": "op.listConversations.401"
+    },
     "403": {
      "application/problem+json": "op.listConversations.403"
+    },
+    "429": {
+     "application/problem+json": "op.listConversations.429"
+    },
+    "500": {
+     "application/problem+json": "op.listConversations.500"
+    },
+    "502": {
+     "application/problem+json": "op.listConversations.502"
     },
     "503": {
      "application/problem+json": "op.listConversations.503"
@@ -173,8 +221,20 @@
     "400": {
      "application/problem+json": "op.startConversation.400"
     },
+    "401": {
+     "application/problem+json": "op.startConversation.401"
+    },
     "403": {
      "application/problem+json": "op.startConversation.403"
+    },
+    "429": {
+     "application/problem+json": "op.startConversation.429"
+    },
+    "500": {
+     "application/problem+json": "op.startConversation.500"
+    },
+    "502": {
+     "application/problem+json": "op.startConversation.502"
     },
     "503": {
      "application/problem+json": "op.startConversation.503"
@@ -207,11 +267,26 @@
     "200": {
      "application/json": "op.getConversation.200"
     },
+    "400": {
+     "application/problem+json": "op.getConversation.400"
+    },
+    "401": {
+     "application/problem+json": "op.getConversation.401"
+    },
     "403": {
      "application/problem+json": "op.getConversation.403"
     },
     "404": {
      "application/problem+json": "op.getConversation.404"
+    },
+    "429": {
+     "application/problem+json": "op.getConversation.429"
+    },
+    "500": {
+     "application/problem+json": "op.getConversation.500"
+    },
+    "502": {
+     "application/problem+json": "op.getConversation.502"
     },
     "503": {
      "application/problem+json": "op.getConversation.503"
@@ -244,11 +319,26 @@
    "responses": {
     "202": {},
     "204": {},
+    "400": {
+     "application/problem+json": "op.deleteConversation.400"
+    },
+    "401": {
+     "application/problem+json": "op.deleteConversation.401"
+    },
     "403": {
      "application/problem+json": "op.deleteConversation.403"
     },
     "404": {
      "application/problem+json": "op.deleteConversation.404"
+    },
+    "429": {
+     "application/problem+json": "op.deleteConversation.429"
+    },
+    "500": {
+     "application/problem+json": "op.deleteConversation.500"
+    },
+    "502": {
+     "application/problem+json": "op.deleteConversation.502"
     },
     "503": {
      "application/problem+json": "op.deleteConversation.503"
@@ -291,6 +381,9 @@
     "400": {
      "application/problem+json": "op.ask.400"
     },
+    "401": {
+     "application/problem+json": "op.ask.401"
+    },
     "403": {
      "application/problem+json": "op.ask.403"
     },
@@ -302,6 +395,12 @@
     },
     "429": {
      "application/problem+json": "op.ask.429"
+    },
+    "500": {
+     "application/problem+json": "op.ask.500"
+    },
+    "502": {
+     "application/problem+json": "op.ask.502"
     },
     "503": {
      "application/problem+json": "op.ask.503"
@@ -347,11 +446,23 @@
     "400": {
      "application/problem+json": "op.giveFeedback.400"
     },
+    "401": {
+     "application/problem+json": "op.giveFeedback.401"
+    },
     "403": {
      "application/problem+json": "op.giveFeedback.403"
     },
     "404": {
      "application/problem+json": "op.giveFeedback.404"
+    },
+    "429": {
+     "application/problem+json": "op.giveFeedback.429"
+    },
+    "500": {
+     "application/problem+json": "op.giveFeedback.500"
+    },
+    "502": {
+     "application/problem+json": "op.giveFeedback.502"
     },
     "503": {
      "application/problem+json": "op.giveFeedback.503"
@@ -386,8 +497,20 @@
     "400": {
      "application/problem+json": "op.search.400"
     },
+    "401": {
+     "application/problem+json": "op.search.401"
+    },
     "403": {
      "application/problem+json": "op.search.403"
+    },
+    "429": {
+     "application/problem+json": "op.search.429"
+    },
+    "500": {
+     "application/problem+json": "op.search.500"
+    },
+    "502": {
+     "application/problem+json": "op.search.502"
     },
     "503": {
      "application/problem+json": "op.search.503"
@@ -420,11 +543,26 @@
     "200": {
      "application/json": "op.cite.200"
     },
+    "400": {
+     "application/problem+json": "op.cite.400"
+    },
+    "401": {
+     "application/problem+json": "op.cite.401"
+    },
     "403": {
      "application/problem+json": "op.cite.403"
     },
     "404": {
      "application/problem+json": "op.cite.404"
+    },
+    "429": {
+     "application/problem+json": "op.cite.429"
+    },
+    "500": {
+     "application/problem+json": "op.cite.500"
+    },
+    "502": {
+     "application/problem+json": "op.cite.502"
     },
     "503": {
      "application/problem+json": "op.cite.503"
@@ -449,6 +587,27 @@
    "responses": {
     "200": {
      "application/json": "op.myDelegations.200"
+    },
+    "400": {
+     "application/problem+json": "op.myDelegations.400"
+    },
+    "401": {
+     "application/problem+json": "op.myDelegations.401"
+    },
+    "403": {
+     "application/problem+json": "op.myDelegations.403"
+    },
+    "429": {
+     "application/problem+json": "op.myDelegations.429"
+    },
+    "500": {
+     "application/problem+json": "op.myDelegations.500"
+    },
+    "502": {
+     "application/problem+json": "op.myDelegations.502"
+    },
+    "503": {
+     "application/problem+json": "op.myDelegations.503"
     }
    }
   },
@@ -484,8 +643,26 @@
     "201": {
      "application/json": "op.delegate.201"
     },
+    "400": {
+     "application/problem+json": "op.delegate.400"
+    },
+    "401": {
+     "application/problem+json": "op.delegate.401"
+    },
     "403": {
      "application/problem+json": "op.delegate.403"
+    },
+    "429": {
+     "application/problem+json": "op.delegate.429"
+    },
+    "500": {
+     "application/problem+json": "op.delegate.500"
+    },
+    "502": {
+     "application/problem+json": "op.delegate.502"
+    },
+    "503": {
+     "application/problem+json": "op.delegate.503"
     }
    }
   },
@@ -513,7 +690,28 @@
    ],
    "request": null,
    "responses": {
-    "204": {}
+    "204": {},
+    "400": {
+     "application/problem+json": "op.revokeMyDelegation.400"
+    },
+    "401": {
+     "application/problem+json": "op.revokeMyDelegation.401"
+    },
+    "403": {
+     "application/problem+json": "op.revokeMyDelegation.403"
+    },
+    "429": {
+     "application/problem+json": "op.revokeMyDelegation.429"
+    },
+    "500": {
+     "application/problem+json": "op.revokeMyDelegation.500"
+    },
+    "502": {
+     "application/problem+json": "op.revokeMyDelegation.502"
+    },
+    "503": {
+     "application/problem+json": "op.revokeMyDelegation.503"
+    }
    }
   },
   {
@@ -548,8 +746,26 @@
     "200": {
      "application/json": "op.reviewMyDelegations.200"
     },
+    "400": {
+     "application/problem+json": "op.reviewMyDelegations.400"
+    },
+    "401": {
+     "application/problem+json": "op.reviewMyDelegations.401"
+    },
     "403": {
      "application/problem+json": "op.reviewMyDelegations.403"
+    },
+    "429": {
+     "application/problem+json": "op.reviewMyDelegations.429"
+    },
+    "500": {
+     "application/problem+json": "op.reviewMyDelegations.500"
+    },
+    "502": {
+     "application/problem+json": "op.reviewMyDelegations.502"
+    },
+    "503": {
+     "application/problem+json": "op.reviewMyDelegations.503"
     }
    }
   },
@@ -572,8 +788,23 @@
     "200": {
      "application/json": "op.myBudgets.200"
     },
+    "400": {
+     "application/problem+json": "op.myBudgets.400"
+    },
+    "401": {
+     "application/problem+json": "op.myBudgets.401"
+    },
     "403": {
      "application/problem+json": "op.myBudgets.403"
+    },
+    "429": {
+     "application/problem+json": "op.myBudgets.429"
+    },
+    "500": {
+     "application/problem+json": "op.myBudgets.500"
+    },
+    "502": {
+     "application/problem+json": "op.myBudgets.502"
     },
     "503": {
      "application/problem+json": "op.myBudgets.503"
@@ -621,8 +852,20 @@
     "400": {
      "application/problem+json": "op.myMessages.400"
     },
+    "401": {
+     "application/problem+json": "op.myMessages.401"
+    },
     "403": {
      "application/problem+json": "op.myMessages.403"
+    },
+    "429": {
+     "application/problem+json": "op.myMessages.429"
+    },
+    "500": {
+     "application/problem+json": "op.myMessages.500"
+    },
+    "502": {
+     "application/problem+json": "op.myMessages.502"
     },
     "503": {
      "application/problem+json": "op.myMessages.503"
@@ -655,8 +898,20 @@
     "400": {
      "application/problem+json": "op.seenMessages.400"
     },
+    "401": {
+     "application/problem+json": "op.seenMessages.401"
+    },
     "403": {
      "application/problem+json": "op.seenMessages.403"
+    },
+    "429": {
+     "application/problem+json": "op.seenMessages.429"
+    },
+    "500": {
+     "application/problem+json": "op.seenMessages.500"
+    },
+    "502": {
+     "application/problem+json": "op.seenMessages.502"
     },
     "503": {
      "application/problem+json": "op.seenMessages.503"
@@ -692,8 +947,20 @@
     "400": {
      "application/problem+json": "op.myPrivacyRequests.400"
     },
+    "401": {
+     "application/problem+json": "op.myPrivacyRequests.401"
+    },
     "403": {
      "application/problem+json": "op.myPrivacyRequests.403"
+    },
+    "429": {
+     "application/problem+json": "op.myPrivacyRequests.429"
+    },
+    "500": {
+     "application/problem+json": "op.myPrivacyRequests.500"
+    },
+    "502": {
+     "application/problem+json": "op.myPrivacyRequests.502"
     },
     "503": {
      "application/problem+json": "op.myPrivacyRequests.503"
@@ -735,11 +1002,23 @@
     "400": {
      "application/problem+json": "op.privacyRequest.400"
     },
+    "401": {
+     "application/problem+json": "op.privacyRequest.401"
+    },
     "403": {
      "application/problem+json": "op.privacyRequest.403"
     },
     "409": {
      "application/problem+json": "op.privacyRequest.409"
+    },
+    "429": {
+     "application/problem+json": "op.privacyRequest.429"
+    },
+    "500": {
+     "application/problem+json": "op.privacyRequest.500"
+    },
+    "502": {
+     "application/problem+json": "op.privacyRequest.502"
     },
     "503": {
      "application/problem+json": "op.privacyRequest.503"
@@ -772,11 +1051,26 @@
     "200": {
      "application/json": "op.getPrivacyRequest.200"
     },
+    "400": {
+     "application/problem+json": "op.getPrivacyRequest.400"
+    },
+    "401": {
+     "application/problem+json": "op.getPrivacyRequest.401"
+    },
     "403": {
      "application/problem+json": "op.getPrivacyRequest.403"
     },
     "404": {
      "application/problem+json": "op.getPrivacyRequest.404"
+    },
+    "429": {
+     "application/problem+json": "op.getPrivacyRequest.429"
+    },
+    "500": {
+     "application/problem+json": "op.getPrivacyRequest.500"
+    },
+    "502": {
+     "application/problem+json": "op.getPrivacyRequest.502"
     },
     "503": {
      "application/problem+json": "op.getPrivacyRequest.503"
@@ -824,6 +1118,9 @@
     "400": {
      "application/problem+json": "op.getPrivacyExport.400"
     },
+    "401": {
+     "application/problem+json": "op.getPrivacyExport.401"
+    },
     "403": {
      "application/problem+json": "op.getPrivacyExport.403"
     },
@@ -832,6 +1129,15 @@
     },
     "409": {
      "application/problem+json": "op.getPrivacyExport.409"
+    },
+    "429": {
+     "application/problem+json": "op.getPrivacyExport.429"
+    },
+    "500": {
+     "application/problem+json": "op.getPrivacyExport.500"
+    },
+    "502": {
+     "application/problem+json": "op.getPrivacyExport.502"
     },
     "503": {
      "application/problem+json": "op.getPrivacyExport.503"
@@ -864,6 +1170,12 @@
     "200": {
      "application/zip": "op.getPrivacyProof.200"
     },
+    "400": {
+     "application/problem+json": "op.getPrivacyProof.400"
+    },
+    "401": {
+     "application/problem+json": "op.getPrivacyProof.401"
+    },
     "403": {
      "application/problem+json": "op.getPrivacyProof.403"
     },
@@ -872,6 +1184,15 @@
     },
     "409": {
      "application/problem+json": "op.getPrivacyProof.409"
+    },
+    "429": {
+     "application/problem+json": "op.getPrivacyProof.429"
+    },
+    "500": {
+     "application/problem+json": "op.getPrivacyProof.500"
+    },
+    "502": {
+     "application/problem+json": "op.getPrivacyProof.502"
     },
     "503": {
      "application/problem+json": "op.getPrivacyProof.503"
@@ -897,8 +1218,23 @@
     "200": {
      "application/json": "op.myMemory.200"
     },
+    "400": {
+     "application/problem+json": "op.myMemory.400"
+    },
+    "401": {
+     "application/problem+json": "op.myMemory.401"
+    },
     "403": {
      "application/problem+json": "op.myMemory.403"
+    },
+    "429": {
+     "application/problem+json": "op.myMemory.429"
+    },
+    "500": {
+     "application/problem+json": "op.myMemory.500"
+    },
+    "502": {
+     "application/problem+json": "op.myMemory.502"
     },
     "503": {
      "application/problem+json": "op.myMemory.503"
@@ -940,11 +1276,23 @@
     "400": {
      "application/problem+json": "op.remember.400"
     },
+    "401": {
+     "application/problem+json": "op.remember.401"
+    },
     "403": {
      "application/problem+json": "op.remember.403"
     },
     "409": {
      "application/problem+json": "op.remember.409"
+    },
+    "429": {
+     "application/problem+json": "op.remember.429"
+    },
+    "500": {
+     "application/problem+json": "op.remember.500"
+    },
+    "502": {
+     "application/problem+json": "op.remember.502"
     },
     "503": {
      "application/problem+json": "op.remember.503"
@@ -976,11 +1324,26 @@
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.forget.400"
+    },
+    "401": {
+     "application/problem+json": "op.forget.401"
+    },
     "403": {
      "application/problem+json": "op.forget.403"
     },
     "404": {
      "application/problem+json": "op.forget.404"
+    },
+    "429": {
+     "application/problem+json": "op.forget.429"
+    },
+    "500": {
+     "application/problem+json": "op.forget.500"
+    },
+    "502": {
+     "application/problem+json": "op.forget.502"
     },
     "503": {
      "application/problem+json": "op.forget.503"
@@ -1022,11 +1385,23 @@
     "400": {
      "application/problem+json": "op.changeMemory.400"
     },
+    "401": {
+     "application/problem+json": "op.changeMemory.401"
+    },
     "403": {
      "application/problem+json": "op.changeMemory.403"
     },
     "404": {
      "application/problem+json": "op.changeMemory.404"
+    },
+    "429": {
+     "application/problem+json": "op.changeMemory.429"
+    },
+    "500": {
+     "application/problem+json": "op.changeMemory.500"
+    },
+    "502": {
+     "application/problem+json": "op.changeMemory.502"
     },
     "503": {
      "application/problem+json": "op.changeMemory.503"
@@ -1052,8 +1427,23 @@
     "200": {
      "application/json": "op.listUnresolved.200"
     },
+    "400": {
+     "application/problem+json": "op.listUnresolved.400"
+    },
+    "401": {
+     "application/problem+json": "op.listUnresolved.401"
+    },
     "403": {
      "application/problem+json": "op.listUnresolved.403"
+    },
+    "429": {
+     "application/problem+json": "op.listUnresolved.429"
+    },
+    "500": {
+     "application/problem+json": "op.listUnresolved.500"
+    },
+    "502": {
+     "application/problem+json": "op.listUnresolved.502"
     },
     "503": {
      "application/problem+json": "op.listUnresolved.503"
@@ -1086,11 +1476,26 @@
     "200": {
      "application/json": "op.getExecution.200"
     },
+    "400": {
+     "application/problem+json": "op.getExecution.400"
+    },
+    "401": {
+     "application/problem+json": "op.getExecution.401"
+    },
     "403": {
      "application/problem+json": "op.getExecution.403"
     },
     "404": {
      "application/problem+json": "op.getExecution.404"
+    },
+    "429": {
+     "application/problem+json": "op.getExecution.429"
+    },
+    "500": {
+     "application/problem+json": "op.getExecution.500"
+    },
+    "502": {
+     "application/problem+json": "op.getExecution.502"
     },
     "503": {
      "application/problem+json": "op.getExecution.503"
@@ -1132,6 +1537,9 @@
     "400": {
      "application/problem+json": "op.resolveExecution.400"
     },
+    "401": {
+     "application/problem+json": "op.resolveExecution.401"
+    },
     "403": {
      "application/problem+json": "op.resolveExecution.403"
     },
@@ -1140,6 +1548,15 @@
     },
     "409": {
      "application/problem+json": "op.resolveExecution.409"
+    },
+    "429": {
+     "application/problem+json": "op.resolveExecution.429"
+    },
+    "500": {
+     "application/problem+json": "op.resolveExecution.500"
+    },
+    "502": {
+     "application/problem+json": "op.resolveExecution.502"
     },
     "503": {
      "application/problem+json": "op.resolveExecution.503"
@@ -1181,11 +1598,23 @@
     "400": {
      "application/problem+json": "op.reportBehaviour.400"
     },
+    "401": {
+     "application/problem+json": "op.reportBehaviour.401"
+    },
     "403": {
      "application/problem+json": "op.reportBehaviour.403"
     },
     "409": {
      "application/problem+json": "op.reportBehaviour.409"
+    },
+    "429": {
+     "application/problem+json": "op.reportBehaviour.429"
+    },
+    "500": {
+     "application/problem+json": "op.reportBehaviour.500"
+    },
+    "502": {
+     "application/problem+json": "op.reportBehaviour.502"
     },
     "503": {
      "application/problem+json": "op.reportBehaviour.503"
@@ -1257,6 +1686,21 @@
     "400": {
      "application/problem+json": "op.listIncidents.400"
     },
+    "401": {
+     "application/problem+json": "op.listIncidents.401"
+    },
+    "403": {
+     "application/problem+json": "op.listIncidents.403"
+    },
+    "429": {
+     "application/problem+json": "op.listIncidents.429"
+    },
+    "500": {
+     "application/problem+json": "op.listIncidents.500"
+    },
+    "502": {
+     "application/problem+json": "op.listIncidents.502"
+    },
     "503": {
      "application/problem+json": "op.listIncidents.503"
     }
@@ -1288,8 +1732,26 @@
     "200": {
      "application/json": "op.getIncident.200"
     },
+    "400": {
+     "application/problem+json": "op.getIncident.400"
+    },
+    "401": {
+     "application/problem+json": "op.getIncident.401"
+    },
+    "403": {
+     "application/problem+json": "op.getIncident.403"
+    },
     "404": {
      "application/problem+json": "op.getIncident.404"
+    },
+    "429": {
+     "application/problem+json": "op.getIncident.429"
+    },
+    "500": {
+     "application/problem+json": "op.getIncident.500"
+    },
+    "502": {
+     "application/problem+json": "op.getIncident.502"
     },
     "503": {
      "application/problem+json": "op.getIncident.503"
@@ -1337,6 +1799,9 @@
     "400": {
      "application/problem+json": "op.updateIncident.400"
     },
+    "401": {
+     "application/problem+json": "op.updateIncident.401"
+    },
     "403": {
      "application/problem+json": "op.updateIncident.403"
     },
@@ -1345,6 +1810,15 @@
     },
     "409": {
      "application/problem+json": "op.updateIncident.409"
+    },
+    "429": {
+     "application/problem+json": "op.updateIncident.429"
+    },
+    "500": {
+     "application/problem+json": "op.updateIncident.500"
+    },
+    "502": {
+     "application/problem+json": "op.updateIncident.502"
     },
     "503": {
      "application/problem+json": "op.updateIncident.503"
@@ -1387,6 +1861,9 @@
     "400": {
      "application/problem+json": "op.revalidateIncident.400"
     },
+    "401": {
+     "application/problem+json": "op.revalidateIncident.401"
+    },
     "403": {
      "application/problem+json": "op.revalidateIncident.403"
     },
@@ -1395,6 +1872,15 @@
     },
     "409": {
      "application/problem+json": "op.revalidateIncident.409"
+    },
+    "429": {
+     "application/problem+json": "op.revalidateIncident.429"
+    },
+    "500": {
+     "application/problem+json": "op.revalidateIncident.500"
+    },
+    "502": {
+     "application/problem+json": "op.revalidateIncident.502"
     },
     "503": {
      "application/problem+json": "op.revalidateIncident.503"
@@ -1436,6 +1922,21 @@
     "400": {
      "application/problem+json": "op.listObligations.400"
     },
+    "401": {
+     "application/problem+json": "op.listObligations.401"
+    },
+    "403": {
+     "application/problem+json": "op.listObligations.403"
+    },
+    "429": {
+     "application/problem+json": "op.listObligations.429"
+    },
+    "500": {
+     "application/problem+json": "op.listObligations.500"
+    },
+    "502": {
+     "application/problem+json": "op.listObligations.502"
+    },
     "503": {
      "application/problem+json": "op.listObligations.503"
     }
@@ -1460,8 +1961,29 @@
     "200": {
      "application/json": "op.myAssistant.200"
     },
+    "400": {
+     "application/problem+json": "op.myAssistant.400"
+    },
+    "401": {
+     "application/problem+json": "op.myAssistant.401"
+    },
+    "403": {
+     "application/problem+json": "op.myAssistant.403"
+    },
     "404": {
      "application/problem+json": "op.myAssistant.404"
+    },
+    "429": {
+     "application/problem+json": "op.myAssistant.429"
+    },
+    "500": {
+     "application/problem+json": "op.myAssistant.500"
+    },
+    "502": {
+     "application/problem+json": "op.myAssistant.502"
+    },
+    "503": {
+     "application/problem+json": "op.myAssistant.503"
     }
    }
   },
@@ -1497,8 +2019,26 @@
     "200": {
      "application/json": "op.activateMyAssistant.200"
     },
+    "400": {
+     "application/problem+json": "op.activateMyAssistant.400"
+    },
+    "401": {
+     "application/problem+json": "op.activateMyAssistant.401"
+    },
     "403": {
      "application/problem+json": "op.activateMyAssistant.403"
+    },
+    "429": {
+     "application/problem+json": "op.activateMyAssistant.429"
+    },
+    "500": {
+     "application/problem+json": "op.activateMyAssistant.500"
+    },
+    "502": {
+     "application/problem+json": "op.activateMyAssistant.502"
+    },
+    "503": {
+     "application/problem+json": "op.activateMyAssistant.503"
     }
    }
   },
@@ -1534,8 +2074,23 @@
     "201": {
      "application/json": "op.startTask.201"
     },
+    "400": {
+     "application/problem+json": "op.startTask.400"
+    },
+    "401": {
+     "application/problem+json": "op.startTask.401"
+    },
     "403": {
      "application/problem+json": "op.startTask.403"
+    },
+    "429": {
+     "application/problem+json": "op.startTask.429"
+    },
+    "500": {
+     "application/problem+json": "op.startTask.500"
+    },
+    "502": {
+     "application/problem+json": "op.startTask.502"
     },
     "503": {
      "application/problem+json": "op.startTask.503"
@@ -1568,8 +2123,29 @@
     "200": {
      "application/json": "op.getTask.200"
     },
+    "400": {
+     "application/problem+json": "op.getTask.400"
+    },
+    "401": {
+     "application/problem+json": "op.getTask.401"
+    },
+    "403": {
+     "application/problem+json": "op.getTask.403"
+    },
     "404": {
      "application/problem+json": "op.getTask.404"
+    },
+    "429": {
+     "application/problem+json": "op.getTask.429"
+    },
+    "500": {
+     "application/problem+json": "op.getTask.500"
+    },
+    "502": {
+     "application/problem+json": "op.getTask.502"
+    },
+    "503": {
+     "application/problem+json": "op.getTask.503"
     }
    }
   },
@@ -1609,8 +2185,29 @@
    },
    "responses": {
     "202": {},
+    "400": {
+     "application/problem+json": "op.continueTask.400"
+    },
+    "401": {
+     "application/problem+json": "op.continueTask.401"
+    },
+    "403": {
+     "application/problem+json": "op.continueTask.403"
+    },
     "409": {
      "application/problem+json": "op.continueTask.409"
+    },
+    "429": {
+     "application/problem+json": "op.continueTask.429"
+    },
+    "500": {
+     "application/problem+json": "op.continueTask.500"
+    },
+    "502": {
+     "application/problem+json": "op.continueTask.502"
+    },
+    "503": {
+     "application/problem+json": "op.continueTask.503"
     }
    }
   },
@@ -1633,8 +2230,23 @@
     "200": {
      "application/json": "op.myReferrals.200"
     },
+    "400": {
+     "application/problem+json": "op.myReferrals.400"
+    },
+    "401": {
+     "application/problem+json": "op.myReferrals.401"
+    },
     "403": {
      "application/problem+json": "op.myReferrals.403"
+    },
+    "429": {
+     "application/problem+json": "op.myReferrals.429"
+    },
+    "500": {
+     "application/problem+json": "op.myReferrals.500"
+    },
+    "502": {
+     "application/problem+json": "op.myReferrals.502"
     },
     "503": {
      "application/problem+json": "op.myReferrals.503"
@@ -1676,6 +2288,9 @@
     "400": {
      "application/problem+json": "op.decideMyReferral.400"
     },
+    "401": {
+     "application/problem+json": "op.decideMyReferral.401"
+    },
     "403": {
      "application/problem+json": "op.decideMyReferral.403"
     },
@@ -1684,6 +2299,15 @@
     },
     "409": {
      "application/problem+json": "op.decideMyReferral.409"
+    },
+    "429": {
+     "application/problem+json": "op.decideMyReferral.429"
+    },
+    "500": {
+     "application/problem+json": "op.decideMyReferral.500"
+    },
+    "502": {
+     "application/problem+json": "op.decideMyReferral.502"
     },
     "503": {
      "application/problem+json": "op.decideMyReferral.503"
@@ -1708,6 +2332,27 @@
    "responses": {
     "200": {
      "application/json": "op.myStandingOrders.200"
+    },
+    "400": {
+     "application/problem+json": "op.myStandingOrders.400"
+    },
+    "401": {
+     "application/problem+json": "op.myStandingOrders.401"
+    },
+    "403": {
+     "application/problem+json": "op.myStandingOrders.403"
+    },
+    "429": {
+     "application/problem+json": "op.myStandingOrders.429"
+    },
+    "500": {
+     "application/problem+json": "op.myStandingOrders.500"
+    },
+    "502": {
+     "application/problem+json": "op.myStandingOrders.502"
+    },
+    "503": {
+     "application/problem+json": "op.myStandingOrders.503"
     }
    }
   },
@@ -1743,8 +2388,26 @@
     "201": {
      "application/json": "op.signStandingOrder.201"
     },
+    "400": {
+     "application/problem+json": "op.signStandingOrder.400"
+    },
+    "401": {
+     "application/problem+json": "op.signStandingOrder.401"
+    },
     "403": {
      "application/problem+json": "op.signStandingOrder.403"
+    },
+    "429": {
+     "application/problem+json": "op.signStandingOrder.429"
+    },
+    "500": {
+     "application/problem+json": "op.signStandingOrder.500"
+    },
+    "502": {
+     "application/problem+json": "op.signStandingOrder.502"
+    },
+    "503": {
+     "application/problem+json": "op.signStandingOrder.503"
     }
    }
   },
@@ -1772,7 +2435,28 @@
    ],
    "request": null,
    "responses": {
-    "204": {}
+    "204": {},
+    "400": {
+     "application/problem+json": "op.revokeStandingOrder.400"
+    },
+    "401": {
+     "application/problem+json": "op.revokeStandingOrder.401"
+    },
+    "403": {
+     "application/problem+json": "op.revokeStandingOrder.403"
+    },
+    "429": {
+     "application/problem+json": "op.revokeStandingOrder.429"
+    },
+    "500": {
+     "application/problem+json": "op.revokeStandingOrder.500"
+    },
+    "502": {
+     "application/problem+json": "op.revokeStandingOrder.502"
+    },
+    "503": {
+     "application/problem+json": "op.revokeStandingOrder.503"
+    }
    }
   },
   {
@@ -1806,6 +2490,27 @@
    "responses": {
     "201": {
      "application/json": "op.enrolOrderKey.201"
+    },
+    "400": {
+     "application/problem+json": "op.enrolOrderKey.400"
+    },
+    "401": {
+     "application/problem+json": "op.enrolOrderKey.401"
+    },
+    "403": {
+     "application/problem+json": "op.enrolOrderKey.403"
+    },
+    "429": {
+     "application/problem+json": "op.enrolOrderKey.429"
+    },
+    "500": {
+     "application/problem+json": "op.enrolOrderKey.500"
+    },
+    "502": {
+     "application/problem+json": "op.enrolOrderKey.502"
+    },
+    "503": {
+     "application/problem+json": "op.enrolOrderKey.503"
     }
    }
   },
@@ -1826,7 +2531,28 @@
    "parameters": [],
    "request": null,
    "responses": {
-    "204": {}
+    "204": {},
+    "400": {
+     "application/problem+json": "op.revokeOrderKey.400"
+    },
+    "401": {
+     "application/problem+json": "op.revokeOrderKey.401"
+    },
+    "403": {
+     "application/problem+json": "op.revokeOrderKey.403"
+    },
+    "429": {
+     "application/problem+json": "op.revokeOrderKey.429"
+    },
+    "500": {
+     "application/problem+json": "op.revokeOrderKey.500"
+    },
+    "502": {
+     "application/problem+json": "op.revokeOrderKey.502"
+    },
+    "503": {
+     "application/problem+json": "op.revokeOrderKey.503"
+    }
    }
   },
   {
@@ -1847,6 +2573,27 @@
    "responses": {
     "200": {
      "application/json": "op.myInbox.200"
+    },
+    "400": {
+     "application/problem+json": "op.myInbox.400"
+    },
+    "401": {
+     "application/problem+json": "op.myInbox.401"
+    },
+    "403": {
+     "application/problem+json": "op.myInbox.403"
+    },
+    "429": {
+     "application/problem+json": "op.myInbox.429"
+    },
+    "500": {
+     "application/problem+json": "op.myInbox.500"
+    },
+    "502": {
+     "application/problem+json": "op.myInbox.502"
+    },
+    "503": {
+     "application/problem+json": "op.myInbox.503"
     }
    }
   },
@@ -1879,7 +2626,28 @@
     }
    },
    "responses": {
-    "204": {}
+    "204": {},
+    "400": {
+     "application/problem+json": "op.decideInboundRequest.400"
+    },
+    "401": {
+     "application/problem+json": "op.decideInboundRequest.401"
+    },
+    "403": {
+     "application/problem+json": "op.decideInboundRequest.403"
+    },
+    "429": {
+     "application/problem+json": "op.decideInboundRequest.429"
+    },
+    "500": {
+     "application/problem+json": "op.decideInboundRequest.500"
+    },
+    "502": {
+     "application/problem+json": "op.decideInboundRequest.502"
+    },
+    "503": {
+     "application/problem+json": "op.decideInboundRequest.503"
+    }
    }
   },
   {
@@ -1907,6 +2675,27 @@
    "responses": {
     "200": {
      "application/json": "op.myAgentActivity.200"
+    },
+    "400": {
+     "application/problem+json": "op.myAgentActivity.400"
+    },
+    "401": {
+     "application/problem+json": "op.myAgentActivity.401"
+    },
+    "403": {
+     "application/problem+json": "op.myAgentActivity.403"
+    },
+    "429": {
+     "application/problem+json": "op.myAgentActivity.429"
+    },
+    "500": {
+     "application/problem+json": "op.myAgentActivity.500"
+    },
+    "502": {
+     "application/problem+json": "op.myAgentActivity.502"
+    },
+    "503": {
+     "application/problem+json": "op.myAgentActivity.503"
     }
    }
   },
@@ -1944,6 +2733,21 @@
     },
     "400": {
      "application/problem+json": "op.agentDirectory.400"
+    },
+    "401": {
+     "application/problem+json": "op.agentDirectory.401"
+    },
+    "403": {
+     "application/problem+json": "op.agentDirectory.403"
+    },
+    "429": {
+     "application/problem+json": "op.agentDirectory.429"
+    },
+    "500": {
+     "application/problem+json": "op.agentDirectory.500"
+    },
+    "502": {
+     "application/problem+json": "op.agentDirectory.502"
     },
     "503": {
      "application/problem+json": "op.agentDirectory.503"
@@ -2138,7 +2942,22 @@
      }
     }
    },
+   "op.requestAgent.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.requestAgent.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.requestAgent.503": {
@@ -2155,7 +2974,28 @@
    "op.getAgentRequest.200": {
     "$ref": "#/$defs/k01-api.AgentRequest"
    },
+   "op.getAgentRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getAgentRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getAgentRequest.parameter.request": {
@@ -2206,7 +3046,19 @@
    "op.listConversations.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listConversations.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listConversations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.listConversations.503": {
@@ -2240,7 +3092,19 @@
    "op.startConversation.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.startConversation.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.startConversation.503": {
@@ -2526,10 +3390,25 @@
    "op.getConversation.200": {
     "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
    },
+   "op.getConversation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getConversation.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getConversation.503": {
@@ -2538,10 +3417,25 @@
    "op.getConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.deleteConversation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.deleteConversation.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.deleteConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.deleteConversation.503": {
@@ -2630,6 +3524,9 @@
    "op.ask.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.ask.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.ask.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -2640,6 +3537,12 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.ask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.ask.503": {
@@ -2676,10 +3579,22 @@
    "op.giveFeedback.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.giveFeedback.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.giveFeedback.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.giveFeedback.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.giveFeedback.503": {
@@ -3070,7 +3985,19 @@
    "op.search.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.search.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.search.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.search.503": {
@@ -3079,10 +4006,25 @@
    "op.cite.200": {
     "$ref": "#/$defs/k09-retrieval.Evidence"
    },
+   "op.cite.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.cite.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.503": {
@@ -3296,18 +4238,78 @@
      "$ref": "#/$defs/k02-identity.Delegation"
     }
    },
+   "op.myDelegations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myDelegations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.delegate.request": {
     "$ref": "#/$defs/k02-identity.DelegationNew"
    },
    "op.delegate.201": {
     "$ref": "#/$defs/k02-identity.Delegation"
    },
+   "op.delegate.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.delegate.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.delegate.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
+   },
+   "op.revokeMyDelegation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeMyDelegation.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.revokeMyDelegation.parameter.delegation": {
     "$ref": "#/$defs/common.Id"
@@ -3349,7 +4351,25 @@
      "$ref": "#/$defs/k02-identity.Delegation"
     }
    },
+   "op.reviewMyDelegations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.reviewMyDelegations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.reviewMyDelegations.parameter.Idempotency-Key": {
@@ -3482,7 +4502,22 @@
      "$ref": "#/$defs/k16-budget.Budget"
     }
    },
+   "op.myBudgets.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myBudgets.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.myBudgets.503": {
@@ -3643,7 +4678,19 @@
    "op.myMessages.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myMessages.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myMessages.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.myMessages.503": {
@@ -3683,7 +4730,19 @@
    "op.seenMessages.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.seenMessages.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.seenMessages.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.seenMessages.503": {
@@ -3969,7 +5028,19 @@
    "op.myPrivacyRequests.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.myPrivacyRequests.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myPrivacyRequests.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.myPrivacyRequests.503": {
@@ -4001,10 +5072,22 @@
    "op.privacyRequest.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.privacyRequest.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.privacyRequest.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.privacyRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.privacyRequest.503": {
@@ -4017,10 +5100,25 @@
    "op.getPrivacyRequest.200": {
     "$ref": "#/$defs/k17-privacy.Request"
    },
+   "op.getPrivacyRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getPrivacyRequest.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyRequest.503": {
@@ -4056,6 +5154,9 @@
    "op.getPrivacyExport.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getPrivacyExport.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getPrivacyExport.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4063,6 +5164,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyExport.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyExport.503": {
@@ -4082,6 +5192,12 @@
     "type": "string",
     "contentMediaType": "application/zip"
    },
+   "op.getPrivacyProof.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getPrivacyProof.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4089,6 +5205,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyProof.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getPrivacyProof.503": {
@@ -4241,7 +5366,22 @@
      "$ref": "#/$defs/k12-experience.Entry"
     }
    },
+   "op.myMemory.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myMemory.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.myMemory.503": {
@@ -4306,10 +5446,22 @@
    "op.remember.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.remember.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.remember.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.remember.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.remember.503": {
@@ -4319,10 +5471,25 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.forget.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.forget.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.forget.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.forget.503": {
@@ -4353,10 +5520,22 @@
    "op.changeMemory.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.changeMemory.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.changeMemory.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.changeMemory.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.changeMemory.503": {
@@ -4488,7 +5667,22 @@
      "$ref": "#/$defs/k11-action.Execution"
     }
    },
+   "op.listUnresolved.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listUnresolved.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.listUnresolved.503": {
@@ -4497,10 +5691,25 @@
    "op.getExecution.200": {
     "$ref": "#/$defs/k11-action.Execution"
    },
+   "op.getExecution.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getExecution.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getExecution.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getExecution.503": {
@@ -4551,6 +5760,9 @@
    "op.resolveExecution.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.resolveExecution.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.resolveExecution.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -4558,6 +5770,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.resolveExecution.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.resolveExecution.503": {
@@ -4663,10 +5884,22 @@
    "op.reportBehaviour.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.reportBehaviour.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.reportBehaviour.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.reportBehaviour.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.reportBehaviour.503": {
@@ -4905,6 +6138,21 @@
    "op.listIncidents.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listIncidents.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listIncidents.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5024,7 +6272,25 @@
    "op.getIncident.200": {
     "$ref": "#/$defs/k21-incidents.IncidentDetail"
    },
+   "op.getIncident.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getIncident.503": {
@@ -5086,6 +6352,9 @@
    "op.updateIncident.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.updateIncident.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.updateIncident.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5093,6 +6362,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.updateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.updateIncident.503": {
@@ -5111,6 +6389,9 @@
    "op.revalidateIncident.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.revalidateIncident.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revalidateIncident.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -5118,6 +6399,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.revalidateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.revalidateIncident.503": {
@@ -5190,6 +6480,21 @@
     }
    },
    "op.listObligations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.listObligations.503": {
@@ -5318,7 +6623,28 @@
    "op.myAssistant.200": {
     "$ref": "#/$defs/k02-identity.Deployment"
    },
+   "op.myAssistant.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myAssistant.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAssistant.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.activateMyAssistant.request": {
@@ -5334,7 +6660,25 @@
    "op.activateMyAssistant.200": {
     "$ref": "#/$defs/k02-identity.Deployment"
    },
+   "op.activateMyAssistant.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.activateMyAssistant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.activateMyAssistant.parameter.Idempotency-Key": {
@@ -5550,7 +6894,22 @@
    "op.startTask.201": {
     "$ref": "#/$defs/k06-runtime.Session"
    },
+   "op.startTask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startTask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.startTask.503": {
@@ -5904,7 +7263,28 @@
      }
     }
    },
+   "op.getTask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getTask.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getTask.parameter.session": {
@@ -5923,7 +7303,28 @@
      }
     }
    },
+   "op.continueTask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.continueTask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.continueTask.parameter.session": {
@@ -6184,7 +7585,22 @@
      "$ref": "#/$defs/k11-action.Referral"
     }
    },
+   "op.myReferrals.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.myReferrals.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.myReferrals.503": {
@@ -6218,6 +7634,9 @@
    "op.decideMyReferral.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.decideMyReferral.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.decideMyReferral.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -6225,6 +7644,15 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.decideMyReferral.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.decideMyReferral.503": {
@@ -6487,6 +7915,27 @@
      "$ref": "#/$defs/k02-identity.StandingOrder"
     }
    },
+   "op.myStandingOrders.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myStandingOrders.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "k02-identity.StandingOrderNew": {
     "type": "object",
     "required": [
@@ -6533,12 +7982,51 @@
    "op.signStandingOrder.201": {
     "$ref": "#/$defs/k02-identity.StandingOrder"
    },
+   "op.signStandingOrder.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.signStandingOrder.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.signStandingOrder.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
+   },
+   "op.revokeStandingOrder.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeStandingOrder.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.revokeStandingOrder.parameter.order": {
     "$ref": "#/$defs/common.Id"
@@ -6636,9 +8124,51 @@
    "op.enrolOrderKey.201": {
     "$ref": "#/$defs/k02-identity.OrderKey"
    },
+   "op.enrolOrderKey.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.enrolOrderKey.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.enrolOrderKey.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
+   },
+   "op.revokeOrderKey.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeOrderKey.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "k01-api.InboundRequest": {
     "type": "object",
@@ -6691,6 +8221,27 @@
      "$ref": "#/$defs/k01-api.InboundRequest"
     }
    },
+   "op.myInbox.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myInbox.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.decideInboundRequest.request": {
     "type": "object",
     "required": [
@@ -6705,6 +8256,27 @@
       ]
      }
     }
+   },
+   "op.decideInboundRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideInboundRequest.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.decideInboundRequest.parameter.request": {
     "$ref": "#/$defs/common.Id"
@@ -6750,6 +8322,27 @@
     "items": {
      "$ref": "#/$defs/k01-api.ActivityItem"
     }
+   },
+   "op.myAgentActivity.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myAgentActivity.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.myAgentActivity.parameter.since": {
     "$ref": "#/$defs/common.Timestamp"
@@ -6807,6 +8400,21 @@
     }
    },
    "op.agentDirectory.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.502": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.agentDirectory.503": {

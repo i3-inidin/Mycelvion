@@ -282,7 +282,7 @@ test("without an answer the next look says in which area the person is", async (
     refusals.glance = "no_connection";
     assert.equal((await access.chooseArea("latvia"))?.text, "no_connection");
     await setImmediate();
-    assert.equal(access.watch.unsure.now(), true);
+    assert.equal(access.watch.area.state.now(), "unknown");
     const session = { ...SESSION, area };
     sessions.current = () => Promise.resolve(session);
     sessions.glance = () => Promise.resolve({ session, count: { unseen: 0, elsewhere: [] } });
@@ -290,7 +290,7 @@ test("without an answer the next look says in which area the person is", async (
     access.state.follow(() => seen.push(access.state.now().kind));
     access.comeBack();
     await setImmediate();
-    assert.equal(access.watch.unsure.now(), false);
+    assert.equal(access.watch.area.state.now(), "known");
     assert.deepEqual(access.state.now(), { kind: "signed_in", session });
     assert.deepEqual(seen, area === "estonia" ? [] : ["starting", "signed_in"]);
   }
