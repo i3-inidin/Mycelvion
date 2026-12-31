@@ -7,7 +7,7 @@ use std::time::Duration;
 use http::StatusCode;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Cause, with_causes};
-use mycelvion_service::local_installation::generated_catalogue;
+use mycelvion_service::local_installation::{Reserved, generated_catalogue};
 use mycelvion_service::{
     Answer, Base, Client, Component, Input, Outcome, Parts, Provided, Provider, Request, Server,
     Settings, run,
@@ -17,7 +17,7 @@ use mycelvion_store::{Database, SignIn, Step};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::join;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -100,12 +100,6 @@ async fn watch(
     ended
 }
 
-/// Returns an address on which nobody listens.
-async fn free() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().to_string()
-}
-
 /// Waits until the health of the unit shows a text.
 async fn shows(health: &str, wanted: &str) {
     let mut answer = String::new();
@@ -135,7 +129,8 @@ async fn next(calls: &Client) -> Result<i64, String> {
 #[tokio::test]
 async fn a_unit_waits_for_its_database_and_is_not_ready_without_it() {
     let database = LocalDatabase::new("k09").await.unwrap();
-    let (address, health) = (free().await, free().await);
+    let (own, health) = (Reserved::new().unwrap(), Reserved::new().unwrap());
+    let (address, health) = (&own.address, &health.address);
     let url = format!("https://{address}");
     let provider = Provider::new("k09", &url, CONTRACT.as_bytes()).unwrap();
     let installation = database.installation();
@@ -145,21 +140,21 @@ async fn a_unit_waits_for_its_database_and_is_not_ready_without_it() {
     values.extend([
         ("INSTALLATION", "test".to_owned()),
         ("PROFILE", "development".to_owned()),
-        ("LISTEN", address),
+        ("LISTEN", address.clone()),
         ("HEALTH_LISTEN", health.clone()),
     ]);
     database.lock_out().await.unwrap();
     let ended = watch(&database, values, async || {
-        shows(&health, "starting database").await;
-        shows(&health, WAITS).await;
+        shows(health, "starting database").await;
+        shows(health, WAITS).await;
         database.let_in().await.unwrap();
-        shows(&health, r#""ready":true"#).await;
+        shows(health, r#""ready":true"#).await;
         assert_eq!(next(&calls).await, Ok(1));
         database.lock_out().await.unwrap();
-        shows(&health, WAITS).await;
+        shows(health, WAITS).await;
         assert_eq!(next(&calls).await, Err("k09.halted.provider".to_owned()));
         database.let_in().await.unwrap();
-        shows(&health, r#""ready":true"#).await;
+        shows(health, r#""ready":true"#).await;
         assert_eq!(next(&calls).await, Ok(2));
     });
     ended.await.unwrap();
