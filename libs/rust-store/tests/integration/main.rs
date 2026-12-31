@@ -3,4 +3,5 @@
 mod access;
 mod schema;
 mod shared;
+mod silence;
 mod unit;

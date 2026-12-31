@@ -23,9 +23,10 @@ type office struct {
 	*privacytest.K17
 	*stage
 
-	// identity is the voice of K02.
-	identity *events.Bus
-	runs     map[wire.Pseudonym][]string
+	// identity is the voice of K02, and directory what it knows about people.
+	identity  *events.Bus
+	directory *directory
+	runs      map[wire.Pseudonym][]string
 }
 
 func opens(t *testing.T) *office {
@@ -35,6 +36,8 @@ func opens(t *testing.T) *office {
 		carrier := s.carry(settings)
 		made.K17 = privacytest.Start(t, s.Installation, carrier, "k12")
 		made.identity = s.joins(carrier, "k02", retention.Events)
+		made.directory = startDirectory(t, s.Kernel)
+		settings["FACTS_ADDRESS"] = made.directory.address
 		maps.Copy(settings, made.Settings())
 		settings["TELEMETRY_INTERVAL"] = "1s"
 	})

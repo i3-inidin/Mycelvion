@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k18-errors.yaml by tools/contracts/generate.py",
  "contract": "k18.errors.v1",
- "version": "0.2.1",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -21,8 +21,17 @@
    "title": "Not allowed",
    "reaction": "abort",
    "person_message": "not_allowed",
-   "admin_message": "The key is locked, destroyed or replaced. A locked key was halted in K14 or is suspected to be known to somebody else; a new version signs instead. A component that names an old version reads the verification keys again.",
+   "admin_message": "The key is locked or replaced. A locked key was halted in K14, is suspected to be known to somebody else, or is about to be destroyed; a new version signs instead. A component that names an old version reads the verification keys again.",
    "alert": "warning"
+  },
+  {
+   "code": "forbidden.destroyed",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "person_message": "not_allowed",
+   "admin_message": "The key is destroyed, normally with the ring of a person. Nobody can ever open again what it has wrapped, so the component gives it up. The certificate of the destruction names the reason.",
+   "alert": "none"
   },
   {
    "code": "halted.store",

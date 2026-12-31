@@ -56,7 +56,7 @@ func beginIn(
 	begun := &session.Session{
 		ID: wire.NewID(), Person: anna, Areas: []wire.Area{"default", "works"},
 		Area: "default", SignedIn: time.Now(), Ends: time.Now().Add(time.Hour), Run: wire.NewID(),
-		Used: time.Now(), Idle: 30 * time.Minute,
+		Used: time.Now(), Idle: 30 * time.Minute, Connection: "partners",
 	}
 	if err := sessions.Add(servicetest.Run(t), "the value", begun, "the id_token"); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestASessionStaysAsItHasBegun(t *testing.T) {
 		t.Fatalf("the session is %+v, %v", found, err)
 	}
 	if found.ID != begun.ID || found.Person != begun.Person || found.Run != begun.Run || found.Area != "works" ||
-		!slices.Equal(found.Areas, begun.Areas) || found.Used.IsZero() {
+		!slices.Equal(found.Areas, begun.Areas) || found.Used.IsZero() || found.Connection != "partners" {
 		t.Errorf("the session is %+v", found)
 	}
 	if other, err := sessions.Find(ctx, "another value"); other != nil || err != nil {
@@ -191,7 +191,8 @@ func TestSessionsOfTheVersionBefore(t *testing.T) {
   identity_key, identity_wrapped, identity, run, ends)
 SELECT sha256('of before'), 'of before', person, areas, area, signed_in,
   identity_key, identity_wrapped, identity, run, ends FROM session`)
-	if found := see(t, sessions, "of before"); found.Idle != 30*time.Minute || rested(found) != 0 {
+	if found := see(t, sessions, "of before"); found.Idle != 30*time.Minute || rested(found) != 0 ||
+		found.Connection != "" {
 		t.Errorf("a session that it has begun is %+v", found)
 	}
 	execute(t, database, "UPDATE session SET used = now() - interval '29 minutes'")

@@ -212,6 +212,57 @@ func TestAStoreNeedsKeysAndRights(t *testing.T) {
 	}
 }
 
+// K17 has the ring of a person destroyed after an erasure. What they have added meanwhile is lost, but the
+// person is not locked out.
+func TestAStoreBeginsAnewAfterItsRingIsDestroyed(t *testing.T) {
+	s := start(t)
+	portal := s.client("k01", anna)
+	order := keys.Destruction{Reason: "data_subject_erasure"}
+	destroy := func() {
+		t.Helper()
+		ctx, cancel := callctx.With(t.Context(), callctx.NewCall("system.data-requests"))
+		defer cancel()
+		order.Checked = time.Now()
+		k17 := keys.NewService(s.Client("k17", keys.Provider(s.Vault.Address), nil), api.Catalogue)
+		if _, err := k17.DestroyRing(ctx, keys.Ring{Purpose: "k12.user", Holder: anna}, order); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(key, text string) entries.Entry {
+		t.Helper()
+		made, code := s.adds(portal, key, always(text))
+		if code != "" {
+			t.Fatal(code)
+		}
+		return made
+	}
+	add("one", words)
+	order.Request = wire.NewID()
+	s.Vault.Delay(true)
+	destroy()
+	if all := s.texts(portal); all == "" || all == words || s.count("personal.store") != "1" {
+		t.Errorf("a ring that is only locked gives %q, and %s stores are left", all, s.count("personal.store"))
+	}
+	s.Vault.Delay(false)
+	destroy()
+	if all := s.texts(portal); all != "" || s.count("personal.store") != "0" {
+		t.Errorf("after the destruction: %q, and %s stores are left", all, s.count("personal.store"))
+	}
+	add("two", "Call me Anna")
+	order.Request = wire.NewID()
+	destroy()
+	last := add("three", "Say you to me")
+	if all := s.texts(portal); all != "Say you to me" {
+		t.Errorf("in the new store: %q", all)
+	}
+	order.Request = wire.NewID()
+	destroy()
+	change := one(last.ID, map[string]any{"text": "More"})
+	if code := s.call(portal, "changeMyEntry", change, nil); code != "invalid.not_found" {
+		t.Errorf("a lost entry changes: %q", code)
+	}
+}
+
 func TestAStoreHoldsAHundredEntries(t *testing.T) {
 	s := start(t)
 	portal := s.client("k01", anna)

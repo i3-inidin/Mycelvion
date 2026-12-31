@@ -37,7 +37,7 @@ func (v *Vault) wrap(_ context.Context, request *server.Request) (*server.Answer
 	}
 	name := order.Purpose + "/main@1"
 	if order.Ring != "" {
-		name = keyOf(order.Ring)
+		name = v.keyOf(order.Ring)
 	} else if err := v.addWrapping(name); err != nil {
 		return nil, err
 	}
@@ -77,6 +77,9 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	}
 	note, err := v.use("unwrap", purpose)
 	if err != nil {
+		return nil, err
+	}
+	if err := v.gone(order.Key); err != nil {
 		return nil, err
 	}
 	key, known := v.wrapping[order.Key]
@@ -119,7 +122,7 @@ func (v *Vault) create(_ context.Context, request *server.Request) (*server.Answ
 	ring := keys.Ring{
 		Purpose: order.Purpose, Holder: order.Ring.Holder, Year: order.Ring.Year, Retention: order.Ring.Retention,
 	}.ID()
-	name := keyOf(ring)
+	name := v.keyOf(ring)
 	if _, exists := v.wrapping[name]; exists {
 		return nil, v.exists()
 	}
@@ -167,10 +170,4 @@ func (v *Vault) addWrapping(name string) error {
 	key, err := cipher.NewGCMWithRandomNonce(block)
 	v.wrapping[name] = key
 	return err
-}
-
-// keyOf returns the key of a ring: k13.person/p-…/2026/standard has k13.person/p-…-2026-standard@1.
-func keyOf(ring string) string {
-	purpose, rest, _ := strings.Cut(ring, "/")
-	return purpose + "/" + strings.ReplaceAll(rest, "/", "-") + "@1"
 }

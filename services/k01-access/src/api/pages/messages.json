@@ -8,8 +8,8 @@
     "en": "This is no longer possible. Please reload the page."
   },
   "check_input": {
-    "de": "Diese Adresse ist unvollständig oder falsch. Bitte gehen Sie zurück und beginnen Sie noch einmal.",
-    "en": "This address is incomplete or wrong. Please go back and start again."
+    "de": "Diese Adresse ist unvollständig oder falsch. Bitte prüfen Sie den Link, oder fragen Sie dort nach, woher Sie ihn haben.",
+    "en": "This address is incomplete or wrong. Please check the link, or ask whoever gave it to you."
   },
   "not_allowed": {
     "de": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",

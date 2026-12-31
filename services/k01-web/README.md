@@ -18,9 +18,9 @@ Built so far: the way to the sign-in and back, the end of a session, the change 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.10 | called: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut`; `signIn` is opened by the browser |
+| `k01.web.v1` | 0.11 | called: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut`; `signIn` is opened by the browser |
 | `k01.api.v1` | 0.14 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
-| `k01.errors.v1` | 0.5 | which text a person reads for which error |
+| `k01.errors.v1` | 0.6 | which text a person reads for which error |
 
 ## Run locally
 
@@ -44,6 +44,7 @@ None of its own. The page says which version it is. A person who asks for help h
 
 - The files hold nothing about anybody and are the same for everybody. What people see comes from K01, with their session.
 - No script can read the cookie of the session. The application never has a token.
+- A page of somebody else can name the connection for a sign-in by a link. It counts only until there is a session, and a link on a web page replaces none. After that the tab keeps the connection that K01 names (`sessionStorage`), and nothing else about the person.
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
 - An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself, except the end of a session that nobody has confirmed.
 - Questions, answers, sources and messages are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source or a workflow could name anything there. The address in a message is shown in full.

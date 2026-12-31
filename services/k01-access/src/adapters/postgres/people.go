@@ -22,7 +22,7 @@ const atOnce = 200
 const (
 	namesPerson = `SELECT EXISTS (SELECT FROM session WHERE person = $1)
   OR EXISTS (SELECT FROM recipient WHERE person = $1)`
-	sessionsOf = `SELECT id, signed_in, area, areas, used, ends FROM session
+	sessionsOf = `SELECT id, signed_in, area, areas, connection, used, ends FROM session
 WHERE person = $1 AND id > $2 ORDER BY id LIMIT $3`
 	messagesOf = `SELECT message, due, coalesce(area, ''), until, kind, coalesce(workflow, ''),
   coalesce(about, ''), delivered, seen, coalesce(severity, ''), coalesce(outcome, ''),
@@ -115,7 +115,7 @@ func recordsOf(
 func sessionRecord(row pgx.CollectableRow) (record, error) {
 	found := record{Record: personal.Record{What: personal.Session}}
 	var signedIn, used, ends time.Time
-	err := row.Scan(&found.ID, &signedIn, &found.Area, &found.Areas, &used, &ends)
+	err := row.Scan(&found.ID, &signedIn, &found.Area, &found.Areas, &found.Connection, &used, &ends)
 	found.Time, found.Used, found.Until = wire.At(signedIn), wire.At(used), wire.At(ends)
 	return found, err
 }

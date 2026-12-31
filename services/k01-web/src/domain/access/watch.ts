@@ -63,6 +63,8 @@ export interface Guard {
   over(): void;
   /** The session belongs to somebody else now, or has gone on in another area. */
   changed(): void;
+  /** The person has signed in anew in another tab, over another connection or without a name. */
+  signedInOver(connection: string | undefined): void;
   /** The other tabs have to know something. */
   tell(news: News): void;
 }
@@ -257,7 +259,7 @@ export class Watch {
     if (this.#round !== round) {
       return false;
     }
-    const { person, area } = round.session;
+    const { person, area, connection } = round.session;
     if (session.person !== person || session.area !== area) {
       this.stop();
       this.#guard.changed();
@@ -268,6 +270,9 @@ export class Watch {
       round.trouble = undefined;
     }
     round.session = session;
+    if (session.connection !== connection) {
+      this.#guard.signedInOver(session.connection);
+    }
     this.area.confirm();
     this.#show(round);
     this.#wait(round);
