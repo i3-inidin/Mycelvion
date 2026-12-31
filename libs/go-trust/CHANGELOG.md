@@ -58,6 +58,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 - Questions to K03 can name the type of an action, for packages and for approvals.
 - Questions to K03 name the action type of a package and the channel.
+- `halt.Follower.InForce` returns the halts in force, with the time of their order, for a component that tells people about them.
+- The stand-in for K14 can answer for a test that plays the rest of K14 as well (`Halts.Handlers`).
 - Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
 
 ### Fixed
