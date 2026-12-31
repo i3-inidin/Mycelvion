@@ -9,6 +9,7 @@ mod destroy;
 mod evidence;
 mod proofs;
 mod publish;
+mod recognise;
 mod rotate;
 mod sign;
 mod upkeep;

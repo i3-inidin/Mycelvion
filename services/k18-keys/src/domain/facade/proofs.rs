@@ -7,9 +7,11 @@ use std::time::{Duration, Instant};
 
 use mycelvion_callctx::Call;
 use mycelvion_contract::with_causes;
+use mycelvion_jose_pq::PublicKey;
 use mycelvion_wire::Timestamp;
 use serde::Serialize;
 
+use super::attest::JOURNAL;
 use super::wrap::new_data_key;
 use super::{Facade, stopped};
 use crate::domain::Refusal;
@@ -235,8 +237,10 @@ impl Facade {
     async fn prove(&self) {
         let rules = self.admission.rules().iter();
         // The others have their keys only later. What serves the catalogue serves them, too.
-        let (catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
+        let (mut catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
             rules.partition(|rule| rule.is_in_catalogue());
+        // Only the keys of the journal show which key store this is.
+        catalogue.sort_by_key(|rule| rule.purpose != JOURNAL);
         for rule in catalogue {
             if self.proofs.check(rule).is_ok() {
                 continue;
@@ -280,20 +284,30 @@ impl Facade {
         }
     }
 
-    /// Lets a key work once.
+    /// Lets a key that is in use work once.
     async fn probe(&self, version: &KeyVersion, record: &Record) -> Result<(), Refusal> {
         let now = Timestamp::now();
         if version.state(now) != State::Active {
             return Err(stopped(version, now));
         }
+        self.try_out(version, record).await
+    }
+
+    /// Lets a key work once, in whatever state it is. Nobody gets the result.
+    pub(super) async fn try_out(
+        &self,
+        version: &KeyVersion,
+        record: &Record,
+    ) -> Result<(), Refusal> {
         self.write(record, Outcome::Requested).await?;
         let works = match version.kind {
-            Kind::Signing(_) => {
+            Kind::Signing(algorithm) => {
                 let input = Input::of(PROBE, version)?;
                 let signature = self.store.sign(version, &input).await?;
-                let key = version.verification_key(now);
+                let raw = version.public_key.as_deref().unwrap_or_default();
+                let key = PublicKey::new(algorithm, None, raw);
                 let key = key.map_err(|error| Refusal::Defect(error.into()))?;
-                key.is_some_and(|key| key.verify(PROBE, &signature).is_ok())
+                key.verify(PROBE, &signature).is_ok()
             }
             Kind::Wrapping => {
                 let data_key = new_data_key()?;
