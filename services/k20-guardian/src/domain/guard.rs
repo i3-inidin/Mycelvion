@@ -61,6 +61,8 @@ pub struct Knowledge {
     pub catalogue: Arc<Catalogue>,
     /// How long the tool may take for its answer.
     pub patience: Duration,
+    /// Tells the time.
+    pub clock: Box<dyn Fn() -> Timestamp + Send + Sync>,
 }
 
 /// Decides about every request to one tool.
@@ -141,7 +143,7 @@ impl Guard {
 
         let keys = ports.keys.of(token::PURPOSE).await?;
         let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
-        token.check(&asked, &own.tool, Timestamp::now())?;
+        token.check(&asked, &own.tool, (own.clock)())?;
         let state = ports.ledger.state(call, &token.claims.id).await?;
         check_state(token, state)?;
 
@@ -158,21 +160,23 @@ impl Guard {
         let connection = ports.way.open().await?;
         let mut uses = uses(token);
         uses.push(tool);
-        self.may_go_on(call, &uses)?;
+        self.may_go_on(call, &uses, token)?;
         ports.memory.use_once(token, &counts).await?;
         // The database may have let the request wait. Now nothing comes between check and sending.
-        self.may_go_on(call, &uses)?;
+        self.may_go_on(call, &uses, token)?;
         Ok(Passed {
             connection,
             onward: asked.onward,
         })
     }
 
-    /// Checks that nobody has halted anything the token names, and that the tool has time enough.
-    fn may_go_on(&self, call: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
+    /// Checks what can change while a request waits: that nobody has halted anything the token
+    /// names, that the token has not ended, and that the tool has time enough.
+    fn may_go_on(&self, call: &Call, uses: &[Use<'_>], token: &Token) -> Result<(), Stop> {
         self.ports.halts.check(call, uses)?;
+        token.check_times((self.own.clock)())?;
         if self.time_for_tool(call) < LEAST {
-            return Err(self.own.catalogue.problem("unavailable.deadline"));
+            return Err(self.own.catalogue.problem("unavailable.deadline").into());
         }
         Ok(())
     }
@@ -180,8 +184,8 @@ impl Guard {
     /// Returns how long the tool may take: no longer than its configuration allows, and than the
     /// sender waits.
     fn time_for_tool(&self, call: &Call) -> Duration {
-        let left = call.time_left().unwrap_or(self.own.patience);
-        left.min(self.own.patience)
+        let left = call.deadline.map(|end| end.since((self.own.clock)()));
+        left.map_or(self.own.patience, |left| left.min(self.own.patience))
     }
 
     /// Stops a request. The answer goes out only when the evidence chain knows why.

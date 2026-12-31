@@ -82,7 +82,7 @@ async fn the_database_shows_neither_agent_nor_recipient() {
     let around = Around::start().await;
     let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
-        forwarded(&mail(&around, &unit, &["carl@example.com", "ada@example.org"]).await);
+        forwarded(&mail(&around, &unit, &["carl@example.com", "robert@example.org"]).await);
     });
     ended.await.unwrap();
     let session = around.database.open().await.unwrap();
@@ -91,7 +91,8 @@ async fn the_database_shows_neither_agent_nor_recipient() {
     assert_eq!(rows.len(), 2);
     for row in &rows {
         let row: String = row.get(0);
-        for name in ["example", "carl", "ada", "a-01h2"] {
+        // None of them can come up by chance in hexadecimal digits.
+        for name in ["example", "carl", "robert", "a-01h2"] {
             assert!(!row.contains(name), "{row}");
         }
     }

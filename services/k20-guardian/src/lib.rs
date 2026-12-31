@@ -15,6 +15,7 @@ use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
 use mycelvion_trust::keys::Keys;
+use mycelvion_wire::Timestamp;
 use tracing::{info, warn};
 
 use crate::adapters::chain::Chain;
@@ -55,7 +56,10 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     info!(tool, routes, "the guardian knows its tool");
     let types = document.without_limits();
     if !types.is_empty() {
-        warn!(?types, "no limits for recipients apply to these action types");
+        warn!(
+            ?types,
+            "no limits for recipients apply to these action types"
+        );
     }
 
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
@@ -121,6 +125,9 @@ fn memory(base: &Base, database: Arc<Database>, hours: i32) -> Arc<UsedTokens> {
     let watched = Arc::clone(&memory);
     base.health
         .add_notice("used tokens", move || watched.failure());
+    let watched = Arc::clone(&memory);
+    base.health
+        .add_notice("limits", move || watched.other_key());
     memory
 }
 
@@ -153,6 +160,7 @@ fn proxy(
         allowance: Allowance::new(document.limits, Domains::new(document.domains)),
         catalogue: Arc::clone(&base.catalogue),
         patience: Duration::from_secs(document.rest.answer_seconds),
+        clock: Box::new(Timestamp::now),
         tool: document.tool,
     };
     Ok(Proxy::new(

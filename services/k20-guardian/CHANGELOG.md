@@ -21,5 +21,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Rule documents of K11 are taken over only as a whole: every hash and both signatures of every document have to fit, and a prohibition of the product has to be among them.
 - The connection to the tool: TLS 1.3 to a server with a certificate from the configured trust anchor, one request on each connection, and never a second attempt.
 - Limits for recipients: at most two requests of one agent to the same external domain and to the same internal address in 24 hours, or what the document says (`k20.configuration.v1` 0.3). They are counted with the mark on the token in one statement, for all instances together, and the database shows no recipient. Without the key with which earlier requests were counted the unit halts.
-- Halts and the remaining time are checked once more directly before a request goes to the tool.
+- Halts, the end of the action token and the remaining time are checked once more directly before a request goes to the tool.
 - Requests that pass every check reach the tool.

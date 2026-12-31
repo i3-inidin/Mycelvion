@@ -18,6 +18,8 @@ use crate::domain::token::{SKEW, Token};
 
 /// The error of the unit when nobody can say whether a token was used.
 pub const AWAY: &str = "halted.memory";
+/// What the health report says when requests were counted with another key.
+const OTHER_KEY: &str = "earlier requests were counted with another key";
 /// The error of the unit without the key with which earlier requests were counted.
 pub const NO_KEY: &str = "halted.keys";
 
@@ -53,6 +55,7 @@ pub struct UsedTokens {
     /// For how many hours a request counts.
     hours: i32,
     failure: watch::Sender<Option<String>>,
+    other_key: watch::Sender<Option<&'static str>>,
 }
 
 impl UsedTokens {
@@ -64,6 +67,7 @@ impl UsedTokens {
             catalogue,
             hours,
             failure: watch::Sender::new(None),
+            other_key: watch::Sender::new(None),
         }
     }
 
@@ -91,13 +95,12 @@ impl UsedTokens {
 
     /// Returns why a request does not go on. Whatever nobody knows is a halt.
     fn refusal(&self, said: &str, counts: &Counts) -> Stop {
-        let halted = |code, reason: &str| -> Stop {
-            self.catalogue.problem(code).because(reason).into()
-        };
+        let halted =
+            |code, reason: &str| -> Stop { self.catalogue.problem(code).because(reason).into() };
         match said {
             "used" => Block::new(Reason::TokenInvalid, "used").into(),
             "unknown" => halted(AWAY, "the token is older than the memory"),
-            "other_key" => halted(NO_KEY, "earlier requests were counted with another key"),
+            "other_key" => halted(NO_KEY, OTHER_KEY),
             other => {
                 let mut kinds = counts.each.iter().map(|count| count.kind.word());
                 match kinds.find(|kind| *kind == other) {
@@ -134,6 +137,25 @@ impl UsedTokens {
     pub fn failure(&self) -> Option<String> {
         self.failure.borrow().clone()
     }
+
+    /// Tells that the last request with recipients did not fit to those before it, or nothing.
+    #[must_use]
+    pub fn other_key(&self) -> Option<&'static str> {
+        *self.other_key.borrow()
+    }
+
+    /// Keeps for the health report whether the key was the right one, if the answer says so.
+    fn note(&self, said: &str, counts: &Counts) {
+        let is_other = said == "other_key";
+        let is_silent = counts.each.is_empty() || ["used", "unknown"].contains(&said);
+        if is_silent {
+            return;
+        }
+        let before = self.other_key.send_replace(is_other.then_some(OTHER_KEY));
+        if is_other && before.is_none() {
+            warn!("the limits cannot be checked: {OTHER_KEY}");
+        }
+    }
 }
 
 impl Memory for UsedTokens {
@@ -143,10 +165,13 @@ impl Memory for UsedTokens {
         counts: &'a Counts,
     ) -> Pending<'a, Result<(), Stop>> {
         Box::pin(async move {
-            match self.ask(token, counts).await {
-                Ok(said) if said == "new" => Ok(()),
-                Ok(said) => Err(self.refusal(&said, counts)),
-                Err(cause) => Err(self.catalogue.problem(AWAY).because(cause).into()),
+            let said = self.ask(token, counts).await;
+            let said = said.map_err(|cause| self.catalogue.problem(AWAY).because(cause))?;
+            self.note(&said, counts);
+            if said == "new" {
+                Ok(())
+            } else {
+                Err(self.refusal(&said, counts))
             }
         })
     }

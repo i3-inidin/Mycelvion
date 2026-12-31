@@ -153,6 +153,7 @@ async fn requests_that_were_counted_with_another_key_halt_the_next_one() {
     let memory = instance(&local).await;
     let counts = with_key([domain(1)]);
     assert_eq!(counted(&memory, &issued(), &counts).await, None);
+    assert_eq!(memory.other_key(), None);
 
     // Somebody replaces the key by one that works as well.
     run(&local, "UPDATE index_key SET wrapped = '\\x02'").await;
@@ -165,13 +166,16 @@ async fn requests_that_were_counted_with_another_key_halt_the_next_one() {
         let halted = counted(&memory, &token, either).await;
         assert_eq!(halted.as_deref(), OTHER_KEY);
     }
+    // A request that reaches nobody goes on and says nothing about the key.
     assert_eq!(refused(&memory, &issued()).await, None);
+    assert!(memory.other_key().is_some(), "somebody has to know");
 
     // The new one counts from the beginning when nothing is left of the old one.
     run(&local, "DELETE FROM sends").await;
     let old = counted(&memory, &token, &counts).await;
     assert_eq!(old.as_deref(), OTHER_KEY);
     assert_eq!(counted(&memory, &token, &new).await, None);
+    assert_eq!(memory.other_key(), None);
     run(&local, "DELETE FROM index_key").await;
     let gone = counted(&memory, &issued(), &new).await;
     assert_eq!(gone.as_deref(), OTHER_KEY);

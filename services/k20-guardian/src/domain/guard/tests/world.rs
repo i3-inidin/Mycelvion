@@ -11,8 +11,7 @@ use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::{Scope, Use};
-use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym};
-use tokio::time::sleep;
+use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym, Timestamp};
 
 use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
@@ -54,7 +53,7 @@ pub(super) struct World {
     pub(super) is_prohibited: bool,
     /// Whether the agent has sent too much already.
     pub(super) is_full: bool,
-    /// How long the database takes, and the code of what K14 says after that.
+    /// How much later it is when the database has answered, and the code of what K14 says then.
     pub(super) wait: Duration,
     pub(super) meanwhile: Option<&'static str>,
     used: Mutex<HashSet<String>>,
@@ -96,6 +95,16 @@ impl World {
         Ok(())
     }
 
+    /// Reports whether the database has answered.
+    fn is_later(&self) -> bool {
+        !self.used.lock().unwrap().is_empty()
+    }
+
+    fn now(&self) -> Timestamp {
+        let wait = self.is_later().then_some(self.wait);
+        Timestamp::now().after(wait.unwrap_or_default())
+    }
+
     fn step(&self, name: &str) {
         self.steps.lock().unwrap().push(name.to_owned());
     }
@@ -112,8 +121,7 @@ impl World {
 impl Halts for World {
     fn check(&self, _: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
         self.answers("halted.halt_state")?;
-        let is_later = !self.used.lock().unwrap().is_empty();
-        if let Some(code) = self.meanwhile.filter(|_| is_later) {
+        if let Some(code) = self.meanwhile.filter(|_| self.is_later()) {
             return Err(catalogue().problem(code));
         }
         let is_halted = |each: &Use<'_>| Some((each.scope, each.target)) == self.halted;
@@ -195,10 +203,7 @@ impl Memory for World {
             let again = Block::new(Reason::TokenInvalid, "used");
             is_new.then_some(()).ok_or_else(|| again.into())
         });
-        Box::pin(async move {
-            sleep(self.wait).await;
-            used
-        })
+        Box::pin(ready(used))
     }
 }
 
@@ -270,6 +275,7 @@ impl Evidence for World {
 
 /// Sends the payment through a guardian in this world.
 pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
+    let clock = Arc::clone(world);
     let own = Knowledge {
         tool: Tool {
             id: "erp-payments".to_owned(),
@@ -281,6 +287,7 @@ pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
         allowance: Allowance::new(Limits::default(), Domains::default()),
         catalogue: catalogue(),
         patience: PATIENCE,
+        clock: Box::new(move || clock.now()),
     };
     let ports = Ports {
         halts: world.clone(),

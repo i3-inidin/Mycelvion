@@ -44,7 +44,10 @@ fn a_token_of_k19_for_the_request_is_accepted() {
 
 #[test]
 fn the_last_agent_in_the_chain_sends_or_whoever_the_token_is_for() {
-    let (first, last) = ("a-01h2xcejqtf2nbrexx3vqjhp41", "a-01h2xcejqtf2nbrexx3vqjhp42");
+    let (first, last) = (
+        "a-01h2xcejqtf2nbrexx3vqjhp41",
+        "a-01h2xcejqtf2nbrexx3vqjhp42",
+    );
     let person = "p-01h2xcejqtf2nbrexx3vqjhp41";
     for (actors, expected) in [
         (Some(json!({"sub": last, "act": {"sub": first}})), last),

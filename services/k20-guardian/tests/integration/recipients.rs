@@ -174,7 +174,10 @@ async fn a_key_that_has_gone_is_replaced_only_when_nothing_counts() {
     assert_eq!(refused.code(), "k20.halted.keys");
     let session = around.local.open().await.unwrap();
     let keys = session.query_typed("SELECT name FROM index_key", &[]);
-    assert!(keys.await.unwrap().is_empty(), "nobody has made another key");
+    assert!(
+        keys.await.unwrap().is_empty(),
+        "nobody has made another key"
+    );
 
     run(&around.local, "DELETE FROM sends").await;
     let hidden = around.instance().await;

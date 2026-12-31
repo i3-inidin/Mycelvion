@@ -160,7 +160,7 @@ impl Token {
     ///
     /// Returns a [`Block`] with the first thing that does not fit.
     pub fn check(&self, asked: &Asked, tool: &Tool, now: Timestamp) -> Result<(), Block> {
-        self.check_times(now.time().unix_timestamp())?;
+        self.check_times(now)?;
         let (claims, target) = (&self.claims, &asked.target);
         let step = claims.step.target.as_ref();
         let area = target.area.as_ref();
@@ -184,7 +184,13 @@ impl Token {
         Ok(())
     }
 
-    fn check_times(&self, now: i64) -> Result<(), Block> {
+    /// Checks that the token has begun and has not ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Block`] for a token that is not valid at this time.
+    pub fn check_times(&self, now: Timestamp) -> Result<(), Block> {
+        let now = now.time().unix_timestamp();
         let Claims {
             issued_at, expires, ..
         } = self.claims;
