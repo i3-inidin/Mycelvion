@@ -131,6 +131,8 @@ export class K01 {
     } else if (operation.security.length > 0 && !this.#knows(request)) {
       this.#isGone ||= operation.id === "signOut";
       refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
+    } else if (this.#isElsewhere(operation, request)) {
+      refuse(response, "conflict.area");
     } else {
       this.#checkProof(operation, request);
       if (this.brake.knows(operation.id)) {
@@ -150,6 +152,18 @@ export class K01 {
   #knows({ headers }: IncomingMessage): boolean {
     const isInTime = Date.now() < Math.min(this.unusedUntil, this.ends);
     return headers.cookie === COOKIE && isInTime && !this.#isGone;
+  }
+
+  /** Tells whether a request is for another area than that of the session. It has to name one. */
+  #isElsewhere({ id, parameters }: Operation, { headers }: IncomingMessage): boolean {
+    if (!parameters.some(({ name }) => name === "Mycelvion-Area")) {
+      return false;
+    }
+    const area = headers["mycelvion-area"];
+    if (area === undefined) {
+      this.faults.push(`${id} does not say for which area it is`);
+    }
+    return area !== this.area;
   }
 
   /** Lets the session wait for the whole time again. */

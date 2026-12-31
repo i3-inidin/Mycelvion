@@ -120,6 +120,17 @@ test("a question waits until it is known in which area it would end up", async (
   await page.getByText("Your question is on its way.").waitFor();
 });
 
+test("a question for the area before gets into no other one", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  await page.getByLabel("Your question").fill(DRAFT);
+  // Somebody has changed the area in another tab, and this one has not heard of it.
+  k01.area = "latvia";
+  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByText("Area: latvia").waitFor();
+  assert.equal(await page.getByLabel("Your question").inputValue(), "");
+  assert.ok(k01.called.includes("startConversation") && !k01.called.includes("ask"));
+});
+
 test("without an answer and without a change a person learns that they stay", async (t) => {
   const { k01, page } = await visitInTwo(t);
   k01.failing.set("chooseArea", undefined);

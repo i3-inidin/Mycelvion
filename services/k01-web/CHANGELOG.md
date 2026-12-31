@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Every request says for which area it is meant, so that nothing of a page gets into another area.
 - A link can name the connection to the IDM over which people sign in, and the next sign-in in the same tab goes over the connection that K01 names for the session. Whoever does not belong to the IDM of the link can sign in another way.
 - An address in a source or a message that would begin a sign-in at this installation is shown, but is no link.
 - People with several areas go from one to another, also when their own one is paused. If the answer gets lost, the page says that nobody knows the area yet, and finds it out. Until then questions wait, so that none ends up in another area.

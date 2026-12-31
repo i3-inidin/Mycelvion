@@ -170,6 +170,15 @@ export class Access {
     }
   }
 
+  /** Returns the area that the page shows. Without a session there is none, and nothing to do. */
+  area(): string {
+    const state = this.state.now();
+    if (state.kind !== "signed_in") {
+      throw new Error("nobody is signed in on this page");
+    }
+    return state.session.area;
+  }
+
   /** Leaves for the sign-in, which leads back to the page that is open. */
   signIn(): void {
     const connection = this.#signIn.begin();
