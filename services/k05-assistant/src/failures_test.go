@@ -56,6 +56,8 @@ func (s *stage) expect(provider, code string, part answers.Missing) {
 		want, cause = "abstained not_allowed_model", ""
 	case code == "forbidden.budget":
 		want = "unavailable budget"
+	case code == "unavailable.deadline":
+		cause = "k05." + code // It is the time of the answer that was over.
 	case class == "forbidden":
 		want = "forbidden.denied"
 	case class == "invalid" || class == "conflict":

@@ -270,7 +270,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Time that K12 has to store it | 5 s for all of it | `failed` in the answer |
 | Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded and before a stream begins |
 | Questions in line | 64 (setting, 0 to 5,000) | `k05.unavailable.overloaded` at once |
-| Time for one answer | 60 s (setting, 15 to 300 s) from the end of the waiting, or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
+| Time for one answer | 60 s (setting, 15 to 300 s) from the end of the waiting, or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done. The reason is `k05.unavailable.deadline`, also when K09 or K10 notices first that the time is over |
 
 There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
 
