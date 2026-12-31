@@ -252,6 +252,10 @@ impl KeyStore for OpenBao {
         Box::pin(async { self.connection.check().await.map_err(failed) })
     }
 
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        Box::pin(async move { self.exists(&name(version)).await.map_err(failed) })
+    }
+
     fn create<'a>(
         &'a self,
         version: &'a KeyRef,

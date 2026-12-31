@@ -87,6 +87,9 @@ pub trait KeyStore: Send + Sync {
     /// Asks the store for a sign of life.
     fn check(&self) -> Pending<'_, Result<(), Refusal>>;
 
+    /// Reports whether the key of a version is there.
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>>;
+
     /// Creates the key of a version. A store that has it already, because an earlier attempt was
     /// interrupted, returns that one.
     fn create<'a>(

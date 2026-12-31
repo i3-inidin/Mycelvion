@@ -11,6 +11,7 @@ use mycelvion_jose_pq::PublicKey;
 use mycelvion_wire::Timestamp;
 use serde::Serialize;
 
+use super::attest::JOURNAL;
 use super::wrap::new_data_key;
 use super::{Facade, stopped};
 use crate::domain::Refusal;
@@ -236,8 +237,10 @@ impl Facade {
     async fn prove(&self) {
         let rules = self.admission.rules().iter();
         // The others have their keys only later. What serves the catalogue serves them, too.
-        let (catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
+        let (mut catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
             rules.partition(|rule| rule.is_in_catalogue());
+        // Only the keys of the journal show which key store this is.
+        catalogue.sort_by_key(|rule| rule.purpose != JOURNAL);
         for rule in catalogue {
             if self.proofs.check(rule).is_ok() {
                 continue;

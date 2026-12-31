@@ -98,6 +98,10 @@ impl KeyStore for Counted {
         self.reached().check()
     }
 
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        self.reached().has(version)
+    }
+
     fn create<'a>(
         &'a self,
         version: &'a KeyRef,

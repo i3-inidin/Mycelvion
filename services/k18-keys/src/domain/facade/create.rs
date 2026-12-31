@@ -6,6 +6,7 @@ use std::time::Duration;
 use mycelvion_callctx::Call;
 use mycelvion_wire::{KeyRef, Timestamp};
 
+use super::attest::JOURNAL;
 use super::{Description, Facade};
 use crate::domain::Refusal;
 use crate::domain::admission::Target;
@@ -84,6 +85,7 @@ impl Facade {
         };
         let version = self.unused(key, number).await?;
         record.keys.push(version.clone());
+        self.check_unclaimed(&version).await?;
         self.write(record, Outcome::Requested).await?;
         let created = self.add(version, kind, at_once()).await?;
         self.write(record, Outcome::Ok).await?;
@@ -92,14 +94,18 @@ impl Facade {
 
     /// Creates a version in the key store and adds it to the table. In a wrong store it would be
     /// gone as soon as the right one is back, and a key of the journal would let that store pass
-    /// for the right one. Only before the first key of the journal nothing can show which it is.
+    /// for the right one. Before the first key of the journal nothing can show which it is, so
+    /// there is no other key before it.
     pub(super) async fn add(
         &self,
         version: KeyRef,
         kind: Kind,
         active_from: Timestamp,
     ) -> Result<KeyVersion, Refusal> {
-        self.recognise_store().await?;
+        if !self.recognise_store().await? && version.purpose() != JOURNAL {
+            let reason = "the keys of the journal come first, because they show which store it is";
+            return Err(Refusal::Store(reason.into()));
+        }
         let created = self.store.create(&version, kind).await?;
         let version = KeyVersion {
             reference: version,

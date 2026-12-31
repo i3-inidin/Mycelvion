@@ -5,6 +5,7 @@ use mycelvion_contract::Cause;
 use mycelvion_wire::KeyRef;
 
 use super::Facade;
+use super::attest::JOURNAL;
 use super::proofs::own_call;
 use crate::domain::Refusal;
 use crate::domain::admission::Target;
@@ -45,6 +46,23 @@ impl Facade {
             self.noted(record, done).await?;
         }
         Ok(is_known)
+    }
+
+    /// Checks that the key store does not have a key of the journal from another database.
+    /// Everything else that is there would get into this one as new, also a key that was locked for
+    /// good. Only what this database has begun to create, before an instance ended, is its own.
+    pub(super) async fn check_unclaimed(&self, version: &KeyRef) -> Result<(), Refusal> {
+        if version.purpose() != JOURNAL
+            || !self.store.has(version).await?
+            || self.table.has_begun(version).await?
+        {
+            return Ok(());
+        }
+        let reason = format!(
+            "the key store has {version} already, but not from this database: a new database needs \
+             a new key store, and an old key store its own database"
+        );
+        Err(Refusal::Store(reason.into()))
     }
 
     async fn recognised(&self, version: KeyVersion, record: &Record) -> Result<(), Refusal> {

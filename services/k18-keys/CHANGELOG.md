@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A key store that is not the one of the database, for example a new one, or one whose storage is not put back yet, says of every key that there is none. Destructions counted as executed then, although the keys could come back. A ring that was created there was gone again with that store. Now the keys of the journal have to work right before anything is destroyed or created.
+- At the first start the keys of the journal come first, because they show which key store it is. An empty database beside a key store that has keys of another one took them over as new, also those that were locked for good. Now nothing is created then.
 
 ### Added
 

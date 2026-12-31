@@ -2,6 +2,7 @@
 //! whose storage has not been put back yet. It says of every key that there is none.
 
 use std::fs;
+use std::sync::Arc;
 
 use k18_keys::domain::Refusal;
 use k18_keys::domain::facade::CreateOrder;
@@ -11,6 +12,8 @@ use mycelvion_wire::Timestamp;
 
 use crate::bench::{Bench, call, code};
 use crate::destruction::{FIRST, check_proof, create, destroy, erasure, wrap};
+use crate::postgres::TestDatabase;
+use crate::stores::file;
 
 const JOURNAL: &str = "k18.journal";
 
@@ -121,10 +124,56 @@ async fn a_new_purpose_gets_no_key_in_a_store_without_the_keys() {
 }
 
 #[tokio::test]
+async fn two_stores_do_not_both_serve_after_the_first_start() {
+    let database = Arc::new(TestDatabase::new().await);
+    let start = |keys| Bench::start(Arc::clone(&database), Arc::default(), None, keys);
+    let (one, other) = tokio::join!(start(database.keys()), start(file()));
+    let mut serving = 0;
+    for bench in [one, other] {
+        let refused = code(bench.wrap().await);
+        if bench.facade.outage().is_none() {
+            assert_eq!(refused, None);
+            serving += 1;
+        } else {
+            assert_eq!(refused.as_deref(), Some("halted.store"));
+        }
+    }
+    assert_eq!(serving, 1);
+}
+
+#[tokio::test]
+async fn a_new_database_does_not_take_over_the_keys_of_another() {
+    let keys = Bench::new(None).await.database.keys();
+    let database = Arc::new(TestDatabase::new().await);
+    for _ in 0..2 {
+        let database = Arc::clone(&database);
+        let bench = Bench::start(database, Arc::default(), None, keys.clone()).await;
+        let unserved = bench.facade.unserved().unwrap();
+        assert!(unserved.contains("not from this database"), "{unserved}");
+        let session = bench.database.open().await;
+        let known = session.query_typed("SELECT key FROM keys", &[]).await;
+        assert!(known.unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_first_start_that_was_interrupted_goes_on() {
+    let bench = Bench::new(None).await;
+    let before = fs::read(bench.database.keys()).unwrap();
+    // The store had the keys, and the instance ended before they were in the table.
+    bench.change("DELETE FROM keys").await;
+    let bench = bench.restart().await;
+    assert_eq!(bench.facade.outage(), None);
+    bench.wrap().await.unwrap();
+    assert_eq!(fs::read(bench.database.keys()).unwrap(), before);
+}
+
+#[tokio::test]
 async fn a_halted_key_of_the_journal_still_shows_the_right_store() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
-    bench.halts.set(&["k18.journal/classical@1", "k18.journal/post-quantum@1"]);
+    let halted = ["k18.journal/classical@1", "k18.journal/post-quantum@1"];
+    bench.halts.set(&halted);
     bench.facade.keep_house().await.unwrap();
     let expected = ["k18.journal/classical@2", "k18.journal/post-quantum@2"];
     assert_eq!(journal_keys(&bench).await, expected);

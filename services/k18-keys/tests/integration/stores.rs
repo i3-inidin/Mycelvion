@@ -80,8 +80,10 @@ pub async fn destroys(store: &dyn KeyStore) {
     let other = created(store, "k12.user/other", Kind::Wrapping).await;
     let lost = store.wrap(&key, &[7; 32], b"").await.unwrap();
     let kept = store.wrap(&other, &[7; 32], b"").await.unwrap();
+    assert!(store.has(&key.reference).await.unwrap());
     for _ in 0..2 {
         store.destroy(&key).await.unwrap();
+        assert!(!store.has(&key.reference).await.unwrap());
         let refused = store.open(&key, &lost, b"").await.unwrap_err();
         assert_eq!(refused.code(), "halted.store");
     }
