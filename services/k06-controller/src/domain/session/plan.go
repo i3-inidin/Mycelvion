@@ -215,16 +215,16 @@ func (s *Session) task(plan wire.ID, number int, now time.Time) (*Task, error) {
 	return &s.Plan.Tasks[number-1], nil
 }
 
-// Left is what a session can still use.
-type Left struct {
+// Remaining is what a session can still use.
+type Remaining struct {
 	Steps int
 	Cost  Cost
 	Ends  time.Time
 }
 
-// Left returns what is left of the limits.
-func (s *Session) Left() Left {
-	left := Left{Steps: s.Limits.Steps - s.Planned, Cost: max(0, s.Limits.Cost-s.Spent), Ends: s.Ends}
+// Remaining returns what is left of the limits.
+func (s *Session) Remaining() Remaining {
+	left := Remaining{Steps: s.Limits.Steps - s.Planned, Cost: max(0, s.Limits.Cost-s.Spent), Ends: s.Ends}
 	if !s.Right.Ends.IsZero() && s.Right.Ends.Before(left.Ends) {
 		left.Ends = s.Right.Ends
 	}

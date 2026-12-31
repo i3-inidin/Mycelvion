@@ -145,12 +145,12 @@ func TestStepsCountWhenTheyArePlanned(t *testing.T) {
 		t.Errorf("%+v", closings)
 	}
 	made.Spent = 1_500_000
-	left := made.Left()
+	left := made.Remaining()
 	if left.Steps != 8 || left.Cost != 500_000 || !left.Ends.Equal(start.Add(work)) {
 		t.Errorf("%+v", left)
 	}
 	made.Right.Ends, made.Spent = start.Add(time.Minute), 3_000_000
-	if left = made.Left(); left.Cost != 0 || !left.Ends.Equal(start.Add(time.Minute)) {
+	if left = made.Remaining(); left.Cost != 0 || !left.Ends.Equal(start.Add(time.Minute)) {
 		t.Errorf("%+v", left)
 	}
 }
