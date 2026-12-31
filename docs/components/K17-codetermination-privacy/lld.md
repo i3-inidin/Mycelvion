@@ -226,3 +226,16 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-11 | Wording, language and contact of the fact sheet belong to the customer. The statements are in English, and another wording needs another version of K17 | K01 translates the statements by their ID; a text of the customer beside the sheet when one asks for it |
 | L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
 | L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
+| L17-14 | A legal hold names people of the area only. Nobody can hold the data of an external party (`x-…`, ADR-0027), e.g. in a dispute with a customer whose conversation is in the evidence chain; it ends with its retention | Decide with the front of K01 (stage 3): a hold also takes the reference of an external party |
+
+---
+
+## 9. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| 4.2, contract: the fact sheet as PDF | `format=pdf` answers `k17.unavailable.not_built`; markdown and JSON are there | Making a PDF needs a library that no ADR allows yet. K01 can print the sheet |
+| 4.1: people-related agents wait for the review role and a data protection impact assessment, and stand in the fact sheet | Not built. The sheet has no agents | The contracts have no place for the approval (L17-13), and the template of the assessment is a legal text that nobody has written yet |
+| 4.1: changes flagged `co_determination` notify the review role and can wait for its approval | Not built | L17-13 |

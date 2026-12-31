@@ -11,20 +11,22 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | Decisions of the controller (LLD 3.3) | built |
 | Handing over the data of an access request (LLD 3) | built |
 | Destruction of keys, proof package (LLD 3.4) | built |
-| Fact sheet, records of processing, pilot mode (LLD 4 and 5) | `k17.unavailable.not_built` |
+| Fact sheet and records of processing (LLD 4.2); as PDF not yet | built |
+| Pilot mode (LLD 5) | `k17.unavailable.not_built` |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.7 | provided |
+| `k17.privacy.v1` | 0.8 | provided |
 | `k17.events.v1` | 0.3 | published |
 | `k17.holders.v1` | 0.2 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
 | `k09.retrieval.v1` | 0.13 | called: erases the objects that the controller has chosen |
 | `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
+| `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
-| `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); the catalogues of K03 also for the fact sheet |
 
 ## Run locally
 
@@ -32,7 +34,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel, for the directory of K02, for K09, for the exports of the holders and for the checkpoints of K13, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. A proof package is checked as somebody would who has nothing but the package and the public keys. One test checks every operation of the contracts.
+`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel, for the directory of K02, for K09, for the exports of the holders, for the catalogue of K10 and for the checkpoints of K13, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. A proof package is checked as somebody would who has nothing but the package and the public keys. One test checks every operation of the contracts.
 
 ## Configuration
 
@@ -44,6 +46,14 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `K09_ADDRESS` | Where K09 erases objects that the controller has chosen |
 | `K13_CHECKPOINT_ADDRESS` | Where K13 gives its signed checkpoints |
 | `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
+| `K10_ADDRESS` | Where K10 has its providers and models, for the fact sheet |
+| `CONTACT` | Whom people can ask about the platform, for the fact sheet, at most 500 characters. Without it the sheet says that nobody has been named |
+
+## Fact sheet
+
+Everybody who is signed in can read what the installation is set up to do (`getFactSheet`), as markdown in English or as JSON for K01. K17 makes it from the catalogues of K03, the providers and models of K10 and the registry of holders, and compares it with them every ten minutes. Wording that only the customer knows, e.g. for the information of employees, belongs beside it; the sheet is an input for that and no legal text.
+
+`getRecords` gives the data protection officer and the review role one record per purpose for the records of processing (GDPR Art. 30). What target systems of actions receive is not in them.
 
 ## Proof package
 
@@ -67,6 +77,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
 | `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
 | `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
+| `comparisons of the fact sheet: they wait: <reason>` | K03, K10 or K13 has not answered. The sheet stays as it is and says when it was last compared; the next comparison follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.

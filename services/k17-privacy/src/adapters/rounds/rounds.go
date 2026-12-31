@@ -13,6 +13,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
+// again is the longest pause after a round that has failed.
+const again = time.Minute
+
 // Work is one round. The notice is what somebody has to know even if the round has worked, e.g. that
 // legal holds have to be reviewed; it is empty if there is nothing.
 type Work func(ctx context.Context) (notice string, err error)
@@ -36,7 +39,8 @@ func Start(base *unit.Base, name string, pause time.Duration, work Work) {
 	base.Go(name, made.run)
 }
 
-// run does one round after the other. A failure is logged once and not again before a round has worked.
+// run does one round after the other. A failure is logged once and not again before a round has worked; the
+// next round then comes after a minute at the latest.
 func (r *rounds) run(ctx context.Context) error {
 	failing := false
 	for ctx.Err() == nil {
@@ -46,9 +50,13 @@ func (r *rounds) run(ctx context.Context) error {
 		}
 		failing = err != nil
 		r.keep(notice, err)
+		pause := r.pause
+		if failing {
+			pause = min(pause, again)
+		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(r.pause):
+		case <-time.After(pause):
 		}
 	}
 	return nil

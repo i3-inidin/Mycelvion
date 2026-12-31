@@ -3,9 +3,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"time"
+	"unicode/utf8"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
@@ -25,8 +27,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rings"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rounds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/setup"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/facts"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/proof"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
@@ -34,8 +38,12 @@ import (
 // texts is the purpose of K18 that seals what people write.
 const texts = "k17.data"
 
-// pause is the time between two looks whether something is due.
-const pause = time.Minute
+const (
+	// pause is the time between two looks whether something is due.
+	pause = time.Minute
+	// comparison is the time between two comparisons of the fact sheet with the configuration.
+	comparison = 10 * time.Minute
+)
 
 // version is set when the image is built.
 var version = "development"
@@ -57,8 +65,10 @@ type parts struct {
 	journal  *journal.Journal
 	holds    *postgres.Holds
 	requests *postgres.Requests
-	// pause is the constant above, except in tests.
-	pause time.Duration
+	facts    *postgres.Facts
+	// pause and comparison are the constants above, except in tests.
+	pause      time.Duration
+	comparison time.Duration
 }
 
 // build connects the unit.
@@ -90,7 +100,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		return nil, err
 	}
 	made := &parts{
-		kernel: kernel, rights: kernel.Decisions(), pause: pause,
+		kernel: kernel, rights: kernel.Decisions(), pause: pause, comparison: comparison,
 		people:  identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
 		journal: journal.New(database, kernel.Evidence(), bus, postgres.Told, base.Log),
 	}
@@ -114,7 +124,18 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 			late.Set(float64(count), string(kind), holder)
 		},
 	}
-	return made, nil
+	made.facts, err = sheet(kernel, chosen, records)
+	return made, err
+}
+
+// sheet returns the fact sheet, which is made from the catalogues of K03 and K10.
+func sheet(kernel *trust.Kernel, chosen config.Config, records postgres.Records) (*postgres.Facts, error) {
+	if length := utf8.RuneCountInString(chosen.Contact); length > facts.LongestContact {
+		return nil, fmt.Errorf("CONTACT has %d characters, and %d are possible", length, facts.LongestContact)
+	}
+	rules := kernel.Client(decision.Provider(chosen.RulesAddress))
+	models := kernel.Client(setup.Provider(chosen.ModelsAddress))
+	return &postgres.Facts{Records: records, Setup: setup.New(rules, models, chosen.Contact)}, nil
 }
 
 // proofs returns the maker of the proof packages, with the evidence chain that has to prove them.
@@ -150,7 +171,9 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	rounds.Start(base, "reviews of legal holds", made.pause, made.holds.Review)
 	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
+	rounds.Start(base, "comparisons of the fact sheet", made.comparison, made.facts.Compare)
 	handlers := api.Holds(made.holds, made.rights, made.people)
 	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
+	maps.Copy(handlers, api.Transparency(made.facts, made.rights))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Privacy, Handlers: handlers}))
 }

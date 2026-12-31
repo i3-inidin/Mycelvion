@@ -24,7 +24,8 @@ func read(values map[string]string) (config.Config, error) {
 func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 	both := map[string]string{
 		"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory", "K09_ADDRESS": "https://k09",
-		"K13_CHECKPOINT_ADDRESS": "https://k13-checkpoint",
+		"K13_CHECKPOINT_ADDRESS": "https://k13-checkpoint", "K03_ADDRESS": "https://k03", "K10_ADDRESS": "https://k10",
+		"CONTACT": " Data protection, room 12\n",
 	}
 	for _, each := range holders.All() {
 		if each.Export != nil {
@@ -36,7 +37,8 @@ func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 		t.Errorf("an own unit for the directory: %+v, %v", made, err)
 	}
 	delete(both, "FACTS_ADDRESS")
-	if made, err := read(both); err != nil || made.FactsAddress != "https://k02" {
+	if made, err := read(both); err != nil || made.FactsAddress != "https://k02" ||
+		made.Contact != "Data protection, room 12" {
 		t.Errorf("one unit for everything: %+v, %v", made, err)
 	}
 	both["FACTS_ADDRESS"] = "directory"
