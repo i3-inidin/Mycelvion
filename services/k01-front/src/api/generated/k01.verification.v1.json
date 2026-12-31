@@ -1,0 +1,810 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k01-verification.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k01.verification.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "website widget",
+  "external agents"
+ ],
+ "operations": [
+  {
+   "id": "listMethods",
+   "method": "GET",
+   "path": "/ext/v1/conversations/{conversation}/verification/methods",
+   "summary": "Methods this front agent offers on this channel, in the operator's order",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.listMethods.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listMethods.200"
+    }
+   }
+  },
+  {
+   "id": "requestLink",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/link",
+   "summary": "Send a single-use link to the contact on file of a reference (front.verify-magic-link)",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.requestLink.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.requestLink.request"
+    }
+   },
+   "responses": {
+    "202": {},
+    "429": {
+     "application/problem+json": "op.requestLink.429"
+    },
+    "503": {
+     "application/problem+json": "op.requestLink.503"
+    }
+   }
+  },
+  {
+   "id": "openLink",
+   "method": "GET",
+   "path": "/ext/v1/links/{link}",
+   "summary": "Landing page; shows a confirm button and changes nothing (safe for mail scanners)",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "link",
+     "in": "path",
+     "required": true,
+     "schema": "op.openLink.parameter.link"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {}
+   }
+  },
+  {
+   "id": "confirmLink",
+   "method": "POST",
+   "path": "/ext/v1/links/{link}/confirm",
+   "summary": "Confirm in the browser that holds the chat window; raises that conversation to E1",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "link",
+     "in": "path",
+     "required": true,
+     "schema": "op.confirmLink.parameter.link"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmLink.request"
+    }
+   },
+   "responses": {
+    "200": {},
+    "403": {}
+   }
+  },
+  {
+   "id": "passkeyOptions",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/passkey/options",
+   "summary": "WebAuthn request options (discoverable credentials, relying party = front host)",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.passkeyOptions.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.passkeyOptions.200"
+    },
+    "503": {
+     "application/problem+json": "op.passkeyOptions.503"
+    }
+   }
+  },
+  {
+   "id": "passkeyAssert",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/passkey",
+   "summary": "Verify a passkey assertion; the bound reference comes from the credential, never from the request",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.passkeyAssert.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.passkeyAssert.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.passkeyAssert.200"
+    },
+    "403": {}
+   }
+  },
+  {
+   "id": "requestAppConfirmation",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/app",
+   "summary": "Ask the operator's customer app to confirm (front.verify-app); returns the number to tell the customer",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.requestAppConfirmation.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.requestAppConfirmation.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.requestAppConfirmation.202"
+    },
+    "429": {
+     "application/problem+json": "op.requestAppConfirmation.429"
+    },
+    "503": {
+     "application/problem+json": "op.requestAppConfirmation.503"
+    }
+   }
+  },
+  {
+   "id": "agentKeyChallenge",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/agent-key/challenge",
+   "summary": "Nonce for an external agent to sign (front.verify-agent-key)",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.agentKeyChallenge.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.agentKeyChallenge.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.agentKeyChallenge.200"
+    },
+    "503": {
+     "application/problem+json": "op.agentKeyChallenge.503"
+    }
+   }
+  },
+  {
+   "id": "agentKeyProve",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/verification/agent-key",
+   "summary": "Compact JWS over nonce, conversation and reference with a key bound to the reference",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.agentKeyProve.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.agentKeyProve.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.agentKeyProve.200"
+    },
+    "403": {}
+   }
+  },
+  {
+   "id": "listCredentials",
+   "method": "GET",
+   "path": "/ext/v1/conversations/{conversation}/credentials",
+   "summary": "Credentials of the bound reference; only at E1 or E2",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.listCredentials.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listCredentials.200"
+    },
+    "403": {}
+   }
+  },
+  {
+   "id": "enrolCredential",
+   "method": "POST",
+   "path": "/ext/v1/conversations/{conversation}/credentials",
+   "summary": "Bind a passkey or an agent key to the reference of this E1 conversation (platform store only)",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.enrolCredential.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.enrolCredential.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.enrolCredential.201"
+    },
+    "403": {}
+   }
+  },
+  {
+   "id": "revokeCredential",
+   "method": "DELETE",
+   "path": "/ext/v1/conversations/{conversation}/credentials/{credential}",
+   "summary": "Withdraw a binding of the bound reference",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeCredential.parameter.conversation"
+    },
+    {
+     "name": "credential",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeCredential.parameter.credential"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "403": {}
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k01-verification.Method": {
+    "type": "string",
+    "enum": [
+     "code",
+     "magic-link",
+     "passkey",
+     "app",
+     "agent-key",
+     "partner"
+    ]
+   },
+   "op.listMethods.200": {
+    "type": "object",
+    "required": [
+     "methods"
+    ],
+    "properties": {
+     "methods": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k01-verification.Method"
+      }
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.listMethods.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.requestLink.request": {
+    "type": "object",
+    "required": [
+     "reference",
+     "window_nonce"
+    ],
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "window_nonce": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.requestLink.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestLink.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestLink.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.openLink.parameter.link": {
+    "type": "string",
+    "minLength": 32,
+    "maxLength": 64
+   },
+   "op.confirmLink.request": {
+    "type": "object",
+    "required": [
+     "window_nonce"
+    ],
+    "properties": {
+     "window_nonce": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.confirmLink.parameter.link": {
+    "type": "string",
+    "minLength": 32,
+    "maxLength": 64
+   },
+   "op.passkeyOptions.200": {
+    "type": "object"
+   },
+   "op.passkeyOptions.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.passkeyOptions.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.passkeyAssert.request": {
+    "type": "object",
+    "description": "AuthenticationResponseJSON (WebAuthn level 3)"
+   },
+   "op.passkeyAssert.200": {
+    "type": "object",
+    "required": [
+     "level",
+     "method"
+    ],
+    "properties": {
+     "level": {
+      "type": "string",
+      "enum": [
+       "E1"
+      ]
+     },
+     "method": {
+      "$ref": "#/$defs/k01-verification.Method"
+     }
+    }
+   },
+   "op.passkeyAssert.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.requestAppConfirmation.request": {
+    "type": "object",
+    "required": [
+     "reference"
+    ],
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.requestAppConfirmation.202": {
+    "type": "object",
+    "required": [
+     "number",
+     "expires"
+    ],
+    "properties": {
+     "number": {
+      "type": "string",
+      "pattern": "^[0-9]{2}$"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.requestAppConfirmation.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAppConfirmation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAppConfirmation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.agentKeyChallenge.request": {
+    "type": "object",
+    "required": [
+     "reference"
+    ],
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.agentKeyChallenge.200": {
+    "type": "object",
+    "required": [
+     "nonce",
+     "expires"
+    ],
+    "properties": {
+     "nonce": {
+      "type": "string"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.agentKeyChallenge.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentKeyChallenge.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.agentKeyProve.request": {
+    "type": "object",
+    "required": [
+     "jws"
+    ],
+    "properties": {
+     "jws": {
+      "type": "string",
+      "description": "alg ML-DSA-65 preferred; EdDSA (Ed25519) or ES256 accepted; kid names the bound key"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.agentKeyProve.200": {
+    "type": "object",
+    "required": [
+     "level",
+     "method"
+    ],
+    "properties": {
+     "level": {
+      "type": "string",
+      "enum": [
+       "E1"
+      ]
+     },
+     "method": {
+      "$ref": "#/$defs/k01-verification.Method"
+     }
+    }
+   },
+   "op.agentKeyProve.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k01-verification.Credential": {
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "name",
+     "created",
+     "expires",
+     "enrolled_by",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "passkey",
+       "agent-key"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "enrolled_by": {
+      "type": "string",
+      "enum": [
+       "code",
+       "magic-link",
+       "app",
+       "domain",
+       "crm"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "revoked",
+       "expired"
+      ]
+     }
+    }
+   },
+   "op.listCredentials.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k01-verification.Credential"
+    }
+   },
+   "op.listCredentials.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k01-verification.CredentialNew": {
+    "type": "object",
+    "required": [
+     "type",
+     "name"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "passkey",
+       "agent-key"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "At most 12 months; default 12 months"
+     },
+     "registration": {
+      "type": "object",
+      "description": "passkey: RegistrationResponseJSON (WebAuthn level 3)"
+     },
+     "jwk": {
+      "type": "object",
+      "description": "agent-key: public JWK (ML-DSA-65 preferred; Ed25519 or P-256)"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.enrolCredential.request": {
+    "$ref": "#/$defs/k01-verification.CredentialNew"
+   },
+   "op.enrolCredential.201": {
+    "$ref": "#/$defs/k01-verification.Credential"
+   },
+   "op.enrolCredential.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.revokeCredential.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.revokeCredential.parameter.credential": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

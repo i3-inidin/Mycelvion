@@ -106,6 +106,24 @@ func (s *Stand) path(parts ...string) string {
 	return filepath.Join(append([]string{s.directory}, parts...)...)
 }
 
+// Give puts a file into a directory that a unit keeps, named by its setting, as an operator does with the
+// files of a source. The name has slashes.
+func (s *Stand) Give(workload, setting, name string, content []byte) error {
+	for _, unit := range s.installation.Units {
+		for _, each := range unit.Volumes {
+			if unit.Workload != workload || each.Setting != setting {
+				continue
+			}
+			file := s.path(kept(unit.Places()[0], each), filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+				return err
+			}
+			return os.WriteFile(file, content, 0o600)
+		}
+	}
+	return fmt.Errorf("%s has no directory %s", workload, setting)
+}
+
 // Address returns the address at which this machine reaches a unit.
 func (s *Stand) Address(workload string) string {
 	return "https://" + s.host(s.place(workload)) + ":" + port

@@ -20,6 +20,8 @@ const (
 	ProviderHost = "idm.example.org"
 	// PlatformHost is where the platform answers people and their programs.
 	PlatformHost = "mycelvion.example.org"
+	// FrontHost is where front agents answer people and agents from outside the organisation.
+	FrontHost = "front.example.org"
 	// Home is where K01 takes people back after they have signed in.
 	Home = "https://" + PlatformHost + "/signed-in"
 	// StampHost is where the time-stamping authority answers that the operator has chosen.
@@ -44,7 +46,7 @@ const (
 )
 
 // Doors are the hosts of the units that have an outer door, by who comes in there (contract k18.unit.v1).
-var Doors = map[string]string{"people": PlatformHost}
+var Doors = map[string]string{"people": PlatformHost, "customers": FrontHost}
 
 // unknown stands in the configuration document of a unit for the authority of the outside world, which
 // exists only while the stand runs.

@@ -6,6 +6,9 @@ package evidence
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"maps"
 	"net/url"
 	"strconv"
 	"time"
@@ -15,8 +18,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// page is the number of entries asked for in one call.
-const page = 500
+// pageSize is the number of entries asked for in one call.
+const pageSize = 500
+
+// ErrEpoch means that K13 has lost entries and begun a new epoch (K13 LLD 6.1). What a component has read before
+// can be lost there, so it has to begin again with an empty Mark.
+var ErrEpoch = errors.New("the evidence chain has begun a new epoch")
 
 // Reader finds entries of the component (K13 LLD 5.1).
 type Reader struct{ calls *client.Client }
@@ -29,7 +36,7 @@ func NewReader(calls *client.Client) *Reader {
 
 // Stored is an entry in the chain.
 type Stored struct {
-	// Epoch is that of the tree in which Sequence counts, or zero when K13 does not say it (K13 LLD 6.1).
+	// Epoch is that of the tree in which Sequence counts (K13 LLD 6.1).
 	Epoch    uint64         `json:"epoch"`
 	Sequence uint64         `json:"sequence"`
 	Run      wire.ID        `json:"run"`
@@ -48,61 +55,134 @@ func (s Stored) Reference() wire.EvidenceRef {
 	return wire.EvidenceRef{Sequence: s.Sequence, Hash: s.Leaf}
 }
 
-// Each gives take every entry of a type since a time, in their order. It ends with the first error. The
-// component asks for itself, also during the call of a person, whose token would find other entries.
-func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
-	return r.each(ctx, url.Values{"type": {kind}, "from": {wire.At(since).String()}}, take)
+// Mark is how far a component has read the entries of a type. The zero value is the beginning of the chain.
+type Mark struct {
+	// current is the epoch that took entries when the reading began, epoch the one to read next.
+	current, epoch uint64
+	// next is the lowest number there that was not read yet.
+	next uint64
 }
 
-// After gives take every entry of a type that follows an entry, in their order, or all of them when there is
-// none. So a component that has read them once learns with one short question what has been added. It ends
-// with the first error, also when the epoch of that entry is not the current one.
-func (r *Reader) After(ctx context.Context, kind string, last *Stored, take func(entry Stored) error) error {
+// Epoch returns the epoch that took entries when the reading began, or zero when nothing was read yet. Entries of
+// earlier ones are from before a loss.
+func (m Mark) Epoch() uint64 {
+	return m.current
+}
+
+// pass gives take the entries of an answer and moves the mark behind each one, and behind what K13 has looked at.
+func (m *Mark) pass(found answer, take func(entry Stored) error) error {
+	for _, entry := range found.Entries {
+		if err := take(entry); err != nil {
+			return err
+		}
+		m.next = entry.Sequence + 1
+	}
+	if found.Next != nil {
+		m.next = *found.Next + 1
+	}
+	return nil
+}
+
+// Each gives take every entry of a type since a time, in their order, and ends with the first error. It reads the
+// current epoch only, for a component that compares the numbers of entries, or that concludes something from an
+// entry that is missing: another epoch has the same numbers, and what is missing there can be lost. The K13 LLD
+// (5.1) says which component needs which epochs. The component asks for itself, also during the call of a person,
+// whose token would find other entries.
+func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
+	return r.within(ctx, url.Values{"type": {kind}, "from": {wire.At(since).String()}}, 0, take)
+}
+
+// After gives take every entry of a type that follows a mark, in their order and over all epochs, and returns the
+// next mark. So a component that has read them once learns with one short question what has been added. After an
+// error the mark is behind the last entry that was taken. It returns ErrEpoch when K13 has begun an epoch since.
+// The numbers of two epochs are the same, so only the leaf tells one entry from every other.
+func (r *Reader) After(ctx context.Context, kind string, mark Mark, take func(entry Stored) error) (Mark, error) {
 	// A component that names no run has to name a time. Here only the place counts, not a clock.
 	query := url.Values{"type": {kind}, "from": {wire.At(time.Unix(0, 0)).String()}}
-	if last != nil {
-		query.Set("after", strconv.FormatUint(last.Sequence, 10))
-	}
-	if last != nil && last.Epoch > 0 {
-		query.Set("epoch", strconv.FormatUint(last.Epoch, 10))
-	}
-	return r.each(ctx, query, take)
+	return r.walk(ctx, query, mark, take)
 }
 
-// OfRun gives take every entry of a type in a run, in their order. It begins at a place in the chain, so
+// OfRun gives take every entry of a type in a run, in their order. It begins at a place in the current epoch, so
 // that a long run can be read in parts, and ends with the first error.
 func (r *Reader) OfRun(
 	ctx context.Context, run wire.ID, kind string, from uint64, take func(entry Stored) error,
 ) error {
-	query := url.Values{"run": {string(run)}, "type": {kind}}
-	if from > 0 {
-		query.Set("after", strconv.FormatUint(from-1, 10))
-	}
-	return r.each(ctx, query, take)
+	return r.within(ctx, url.Values{"run": {string(run)}, "type": {kind}}, from, take)
 }
 
-// each gives take what a search finds, page by page. Somebody can be behind the run, but the component
-// reads for itself: K13 decides by its certificate.
-func (r *Reader) each(ctx context.Context, query url.Values, take func(entry Stored) error) error {
+// within gives take what a search finds in the current epoch, beginning at a place there.
+func (r *Reader) within(ctx context.Context, query url.Values, from uint64, take func(entry Stored) error) error {
+	// Somebody can be behind the run, but the component reads for itself: K13 decides by its certificate.
 	ctx, cancel := callctx.OnOwnAccount(ctx)
 	defer cancel()
-	query.Set("limit", strconv.Itoa(page))
+	at := Mark{next: from}
 	for {
-		var found struct {
-			Entries []Stored `json:"entries"`
-			Next    *uint64  `json:"next_after"`
-		}
-		if _, err := r.calls.Call(ctx, "searchEntries", client.Input{Query: query}, &found); err != nil {
+		found, err := r.page(ctx, query, at)
+		if err != nil {
 			return err
 		}
-		for _, entry := range found.Entries {
-			if err := take(entry); err != nil {
-				return err
-			}
+		at.epoch = found.Epoch
+		if err := at.pass(found, take); err != nil || found.Next == nil {
+			return err
 		}
-		if found.Next == nil {
-			return nil
-		}
-		query.Set("after", strconv.FormatUint(*found.Next, 10))
 	}
+}
+
+// walk gives take what a search finds behind a mark, epoch by epoch up to the current one.
+func (r *Reader) walk(
+	ctx context.Context, query url.Values, at Mark, take func(entry Stored) error,
+) (Mark, error) {
+	ctx, cancel := callctx.OnOwnAccount(ctx)
+	defer cancel()
+	// Without a word about the epoch K13 answers for the current one. Nearly always that is the one to read.
+	found, err := r.page(ctx, query, Mark{next: at.next})
+	if err != nil {
+		return at, err
+	}
+	if at.current != 0 && at.current != found.Epoch {
+		return at, ErrEpoch
+	}
+	at.current, at.epoch = found.Epoch, max(at.epoch, 1)
+	if at.epoch != at.current {
+		found, err = r.page(ctx, query, at)
+	}
+	for err == nil {
+		if err := at.pass(found, take); err != nil {
+			return at, err
+		}
+		switch {
+		case found.Next != nil:
+		case at.epoch == at.current:
+			return at, nil
+		default:
+			at.epoch, at.next = at.epoch+1, 0
+		}
+		found, err = r.page(ctx, query, at)
+	}
+	return at, err
+}
+
+// answer is what K13 finds in an epoch.
+type answer struct {
+	Epoch   uint64   `json:"epoch"`
+	Entries []Stored `json:"entries"`
+	Next    *uint64  `json:"next_after"`
+}
+
+// page asks for the entries behind a mark, or for those of the current epoch when the mark names none.
+func (r *Reader) page(ctx context.Context, query url.Values, at Mark) (answer, error) {
+	query = maps.Clone(query)
+	query.Set("limit", strconv.Itoa(pageSize))
+	if at.next > 0 {
+		query.Set("after", strconv.FormatUint(at.next-1, 10))
+	}
+	if at.epoch > 0 {
+		query.Set("epoch", strconv.FormatUint(at.epoch, 10))
+	}
+	var found answer
+	_, err := r.calls.Call(ctx, "searchEntries", client.Input{Query: query}, &found)
+	if err == nil && (found.Epoch == 0 || at.epoch > 0 && found.Epoch != at.epoch) {
+		err = fmt.Errorf("K13 answers for epoch %d instead of %d", found.Epoch, at.epoch)
+	}
+	return found, err
 }

@@ -52,18 +52,24 @@ func TestConsumers(t *testing.T) {
 	list := &Contract{consumers: []string{"k01", "k09-connectors"}}
 	operation := &Operation{contract: list}
 	for workload, allowed := range map[string]bool{
-		"k01": true, "k01-front": true, "k09-connector-graph": true, "k09": false, "k02": false,
+		"k01": true, "k01-web": true, "k09-connector-graph": true, "k09": false, "k02": false,
+		"k01-front": false, "k01-voice": false, "k01-voice-sip": false,
 	} {
 		if operation.AllowsCaller(workload) != allowed {
 			t.Errorf("%s: allowed is %v", workload, !allowed)
 		}
 	}
+	outward := &Operation{contract: list, Consumers: []string{"k01-front", "k01-voices"}}
+	if !outward.AllowsCaller("k01-front") || !outward.AllowsCaller("k01-voice-sip") ||
+		outward.AllowsCaller("k01-voice") || outward.AllowsCaller("k01") {
+		t.Error("a unit that is reached from outside is not in the list by its own name only")
+	}
 	own := &Operation{contract: list, Consumers: []string{"k17"}}
 	if own.AllowsCaller("k01") || !own.AllowsCaller("k17") {
 		t.Error("the operation's own consumers do not count instead of the contract's")
 	}
-	if !(&Operation{contract: &Contract{consumers: []string{"all"}}}).AllowsCaller("k17") {
-		t.Error("a contract for all refuses k17")
+	if !(&Operation{contract: &Contract{consumers: []string{"all"}}}).AllowsCaller("k01-front") {
+		t.Error("a contract for all refuses k01-front")
 	}
 }
 

@@ -20,6 +20,8 @@ type line struct {
 	last int
 	// inForce is the version that held after the last switch that has ended; zero for none.
 	inForce int
+	// epoch is the one in which people have put that version into force.
+	epoch uint64
 	// begun are the switches since then. Their entries are older than the change, which may have failed.
 	begun []Proof
 }
@@ -50,6 +52,7 @@ func (l *line) take(proof Proof) error {
 		// An instance can be late. What it says about a switch does not count after the end of a later one.
 		ends := func(begun Proof) bool { return begun.Leaf == proof.Switch }
 		if index := slices.IndexFunc(l.begun, ends); index >= 0 {
+			l.epoch = l.since(proof.Version)
 			l.inForce, l.begun = proof.Version, l.begun[index+1:]
 		}
 	case lifecycle.ToShadow:
@@ -58,6 +61,17 @@ func (l *line) take(proof Proof) error {
 	}
 	l.versions[proof.Version], l.last = found, max(l.last, proof.Version)
 	return nil
+}
+
+// since returns the epoch in which people have put a version into force that can be the one in force. A switch
+// that has failed leaves the version before it, and nobody has decided anew about that.
+func (l *line) since(version int) uint64 {
+	for _, begun := range slices.Backward(l.begun) {
+		if begun.Version == version {
+			return begun.Epoch
+		}
+	}
+	return l.epoch
 }
 
 // approves returns why the chain does not know a version as an approved one, or nil.

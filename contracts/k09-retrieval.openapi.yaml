@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.17.0
+  version: 0.18.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -113,20 +113,30 @@ paths:
       operationId: listStatements
       description: >
         List statements. Returns: statements visible to the caller, whatever their status when none is
-        named. A search with about finds only those in force, so it cannot name invalid or rejected.
+        named. A search with about finds only those in force, so it cannot name invalid or rejected. It
+        looks for words, not for meaning, among the 200 best matches in the knowledge spaces in reach.
+        Statements that the caller may not read leave no trace: no gap in a page, no count, and every
+        answer leaves at a full half second.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
         - { name: status, in: query, required: false, schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/StatementStatus" } }
         - { name: about, in: query, required: false, description: Search text, schema: { type: string, minLength: 1, maxLength: 500 } }
         - { name: space, in: query, required: false, schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/SpaceId" } }
-        - { name: after, in: query, required: false, description: Continue after this statement, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - name: after
+          in: query
+          required: false
+          description: >
+            Continue after this statement. With about it must be one that the search still finds for the
+            caller, otherwise invalid.request.
+          schema: { $ref: "common.yaml#/$defs/Id" }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
         "200":
           description: >
             Statements visible to the caller, newest first; with about the best matches first. An empty
-            list ends the paging: a page can be shorter than the limit.
+            list ends the paging. A page before that is only shorter than the limit when a statement of it
+            has ended or changed at this moment.
           content:
             application/json:
               schema:

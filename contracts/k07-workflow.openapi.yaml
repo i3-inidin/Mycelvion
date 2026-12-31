@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.1"
+  version: "0.5.1"
   description: >
     Workflow definitions, runs, tasks for people and the hooks of apps (K07 LLD). A run belongs to one
     person. What somebody decides in a task is their own decision in their own session and never that of
@@ -264,6 +264,7 @@ paths:
     post:
       tags: [Hooks]
       operationId: receiveHook
+      x-mycelvion-consumers: [k01-front]
       summary: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id"
       description: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id."
       security: []

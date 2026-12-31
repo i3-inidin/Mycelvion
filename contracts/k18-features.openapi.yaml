@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.5.0
   description: >
     Operator feature switches (K18 LLD part 2, ADR-0028). Switchable features are listed in
     contract k18.feature-catalogue.v1; hard limits have no switch. People administer them through
@@ -21,7 +21,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k18.features.v1
-  x-mycelvion-consumers: [k01, k03, k04, k06, k09, k11, k20]
+  x-mycelvion-consumers: [k01, k01-front, k01-voice, k03, k04, k06, k09, k11, k20]
 servers:
   - url: https://k18-features.{namespace}.svc
     variables:

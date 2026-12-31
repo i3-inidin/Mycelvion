@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/door"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 )
 
@@ -98,7 +99,7 @@ func asSCIM(operation *contract.Operation) server.Form {
 		}
 		number := strconv.Itoa(status)
 		if _, declared := operation.Responses[number]; !declared {
-			return asProblem(failure)
+			return door.Problem(failure)
 		}
 		said["status"] = number
 		return inSCIM(&server.Answer{Status: status, Body: said})
