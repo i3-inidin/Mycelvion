@@ -45,6 +45,9 @@ The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.
 | `AreaBudgetNearlyUsed` | warning | K16. The owner of the area decides what happens at 100 % |
 | `SearchSlow` | warning | The steps of `retrieve`: the index, or a connected system that answers slowly |
 | `AnswersLate` | warning | The time of each step of an answer, `mycelvion.k05.answers.steps`: the search is K09, planning, writing and checking are models behind K10. Questions that wait in line begin their time only afterwards |
+| `QualityTargetMissed` | warning | The dashboard `quality`, then the run at `k15-quality-runner`: it names the cases that went wrong, and why. For times also what else the platform did during the run |
+| `RightsViolation` | page | The run at `k15-quality-runner`: it names the test person and the case. K21 has an incident about it. Halt the area at K14 if people work with the same documents, then look at the rules of K03 and at the rights that K09 has read from the source |
+| `QualityRunMissing` | warning | The log of `k15-quality-runner`: it says why its runs fail |
 | `AlertsWork` | none | Nothing: it is always there and shows that alerts arrive |
 
 A new alert is a rule in `files/alerts/` with a level and a summary, a test in `files/alerts/tests/` in which it fires and one in which it stays quiet, and a row in this table. `tools/check_contracts.py` asks for all of it, and lets a rule use only what the contract says is measured. The tests run in the platform job before the store starts, and they alone need the directory `/tmp`.
