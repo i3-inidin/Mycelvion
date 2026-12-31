@@ -18,7 +18,7 @@ Built so far: the way to the sign-in and back, signing out, questions with their
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.6 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
+| `k01.web.v1` | 0.7 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
 | `k01.api.v1` | 0.14 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
 | `k01.errors.v1` | 0.4 | which text a person reads for which error |
 

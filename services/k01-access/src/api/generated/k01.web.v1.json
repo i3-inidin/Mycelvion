@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "web application"
  ],

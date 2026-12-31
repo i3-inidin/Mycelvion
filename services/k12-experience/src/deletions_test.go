@@ -223,6 +223,37 @@ func TestALostEventAboutAStatementIsMadeGood(t *testing.T) {
 	}
 }
 
+// The end of a statement takes nothing from K12: its text is not deleted, and the words of the person can be the
+// reason why it has ended. When its source is deleted later, both have to go.
+func TestTheWordsAboutAnEndedStatementGoWithItsSource(t *testing.T) {
+	original, statement := wire.NewID(), wire.NewID()
+	k09 := &layer{statements: map[wire.ID][]wire.ID{original: {statement}}}
+	s := start(t, k09.speaks, k09.serves)
+	s.uses("one", statement)
+	k09.says(t, "k09.statement.changed", map[string]any{"statement": statement, "status": "rejected"})
+	other := wire.NewID()
+	k09.deletes("", other)
+	s.set(s.now().AddDate(0, 0, 1))
+	s.wait("the first comparison ends", func() bool { return s.text("SELECT latest::text FROM comparison") == "1" })
+	if left := s.corrected(); left != "about one" || !strings.Contains(s.everything(), string(statement)) {
+		t.Errorf("after the end of the statement the words are left about: %q", left)
+	}
+	if proven := s.Chain.Entries("l.deletion"); len(proven) > 0 {
+		t.Errorf("proven are %+v", proven)
+	}
+
+	k09.deletes("", other, original)
+	s.set(s.now().AddDate(0, 0, 1))
+	s.forgotten(statement)
+	if left := s.corrected(); left != "" {
+		t.Errorf("after the deletion of its source the words are left about: %q", left)
+	}
+	proof := `{"cause":"statement_invalidated","object":"` + string(statement) + `","records":1}`
+	if fields := s.fields("l.deletion"); fields != proof {
+		t.Errorf("proven: %s", fields)
+	}
+}
+
 func TestSomebodyHearsThatNothingIsCompared(t *testing.T) {
 	k09 := &layer{}
 	s := start(t, k09.serves)
