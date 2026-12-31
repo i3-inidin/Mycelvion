@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
 )
 
@@ -38,6 +39,8 @@ type entrance struct {
 	directory, assistant *provider
 	// behind has every component that answers people, by its number, K05 among them.
 	behind map[string]*provider
+	// area is the one that the application shows.
+	area wire.Area
 }
 
 // enter runs the unit in an installation of its own. The settings go before those of the stand-ins.
@@ -78,6 +81,7 @@ func (e *entrance) surroundings() map[string]string {
 // anotherBrowser goes on with a browser in which nobody has signed in.
 func (e *entrance) anotherBrowser() {
 	e.t.Helper()
+	e.area = ""
 	e.browser = e.outside.Browser(e.unit.Log.Attribute(e.t, "outer door open", "address"))
 }
 
@@ -88,7 +92,7 @@ func (e *entrance) open(method, path string) (*http.Response, string) {
 }
 
 // send lets the browser send a request with a JSON body, or none, and with pairs of a header and its
-// value.
+// value. Like the application it says for which area the request is meant, unless the test says something else.
 func (e *entrance) send(method, path, body string, header ...string) (*http.Response, string) {
 	e.t.Helper()
 	request, err := http.NewRequestWithContext(e.t.Context(), method, e.home+path, strings.NewReader(body))
@@ -97,6 +101,9 @@ func (e *entrance) send(method, path, body string, header ...string) (*http.Resp
 	}
 	if body != "" {
 		request.Header.Set("Content-Type", "application/json")
+	}
+	if e.area != "" && strings.HasPrefix(path, "/api/v1/") {
+		request.Header.Set(areaHeader, string(e.area))
 	}
 	for pair := range slices.Chunk(header, 2) {
 		request.Header.Set(pair[0], pair[1])

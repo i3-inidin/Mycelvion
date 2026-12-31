@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
@@ -72,16 +71,7 @@ func TestDuringAHaltOnlyHaltsAndSessionsAreLeft(t *testing.T) {
 		if !found {
 			operation, _ = api.Web.Operation(id)
 		}
-		request, err := sample.NewRequest(operation)
-		if err != nil {
-			t.Fatal(err)
-		}
-		target, err := operation.URL(request.Path, request.Query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		header := append([]string{repeatable, "one"}, proof...)
-		response, text := entrance.send(operation.Method, target, string(request.Body), header...)
+		response, text := entrance.tries(operation, append([]string{repeatable, "one"}, proof...)...)
 		return response.StatusCode == http.StatusServiceUnavailable && strings.Contains(text, `"k01.halted.halt"`)
 	}
 	for _, operation := range api.API.Operations() {

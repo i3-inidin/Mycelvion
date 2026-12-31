@@ -1,6 +1,7 @@
 # Path items of k01-api.openapi.yaml (k01.api.v1) for halts: what is halted, ordering a halt, confirming it
 # as the second person, and releasing it. Kept here because of the size target (guideline 2.2). Versioned
-# with k01-api.openapi.yaml. K14 answers all of it, during every halt (K01 LLD part 4, 1.1 and 3.3).
+# with k01-api.openapi.yaml. K14 answers all of it, during every halt (K01 LLD part 4, 1.1 and 3.3). K01 does
+# not look at the header Mycelvion-Area here: nothing may keep an order from K14.
 #
 # What a person learns when it does not work:
 #   403 k01.forbidden.denied     they may not do it, or may not see halts at all

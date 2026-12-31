@@ -196,6 +196,21 @@ There is no name, no address and no description of the browser, and no access to
 
 **Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. K01 gets a token for the chosen area first and needs none for the one before. This works during every halt, also into an area that is halted: by the default rules only somebody who works in an area may release its halt (3.3). The answer says that it is halted, and everything but the halts stays shut there. When K02 does not answer, the person stays where they are. When K02 refuses the token, for example because the person has lost this area since the sign-in, the session is over as with every other refusal, and a new sign-in brings the areas of today. A failure in one area holds back no question for another one. An area that is not one of theirs is refused as `forbidden.denied`, with an entry in the evidence chain that names the person; for that K01 uses their token of the area in which they are. Without a choice it is the first one in alphabetical order, as in K02.
 
+**What is meant for another area** goes nowhere (I-15). One tab can change the area while a page in another one still shows the area before. What somebody writes, searches or decides there must not get into the new one, and the page must not show something of the new one under the name of the old one.
+
+- **The application says it with every request** to `k01.api.v1`: the header `Mycelvion-Area` has the area that the page shows. K01 compares it with the token of this request, after the session and the limits and before anything else. If they differ, the answer is `conflict.area`, no other component hears of the request, and the page looks at its session again. Without the header it is `invalid.request`. No request is sent again by itself.
+- **A change in the same moment changes nothing.** The tokens for the components come from the token that K01 has compared.
+- **Whoever has no session any more** learns that first (`forbidden.signed_out`).
+- **A person's own program** can leave the header out: its token has one area for its whole life, which nobody changes. If it names one, it has to be that of the token. An MCP client names none.
+- **Outside of this rule** are the operations that have to work in a wrong area or an unknown one:
+
+| Operations | Why |
+|---|---|
+| All of `k01.web.v1`: the session and the look at it, going on, `chooseArea`, signing out and in, the pages | They say or change in which area the session is, or need none |
+| `listHalts`, `listHaltScopes`, `getHalt`, `orderHalt`, `confirmHalt`, `releaseHalt` | Nothing may keep an order from K14. An order names what it halts itself, the area as well, and K14 and K03 decide with the area of the token (3.3) |
+
+A test goes over all operations of both contracts. A new one of `k01.api.v1` is under the rule, unless somebody adds it to this list.
+
 **Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. An address that somebody opens themselves (`none`) is let through, and so is a request without this header: a browser that is too old to send it has only the `Strict` cookie and the proof. All of this is `forbidden.foreign_page`.
 
 **End.** A session ends with the first of these:

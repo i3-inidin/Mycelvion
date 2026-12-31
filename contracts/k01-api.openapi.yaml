@@ -15,7 +15,10 @@ info:
     neither origin nor hops. Whoever has neither a session nor a token gets 401 k01.forbidden.signed_out
     from every operation, and whoever has used up the calls of a minute 429 k01.unavailable.too_many with
     Retry-After (k01-errors.yaml). An operation that a version of K01 does not have yet answers 501
-    k01.unavailable.not_built. Every operation serves the person only; a token with an agent
+    k01.unavailable.not_built. A page of the web application says with every request which area it shows, in
+    the header Mycelvion-Area; if the session is in another one by then, it gets 409 k01.conflict.area and
+    nothing happens (K01 LLD part 4, 3.2). Only the operations for halts do not look at it. Every
+    operation serves the person only; a token with an agent
     in the actor chain is refused. The only exception are inbound agent requests (ADR-0022), the way
     another agent of the platform asks a person's agent; they carry no rights of the requester. Schemas
     are those of the internal contracts and of k01-api.schemas.yaml; what belongs to a person is in
@@ -53,6 +56,8 @@ tags:
 - name: Halts
 paths:
   "/api/v1/agents/{agent}/requests":
+    parameters:
+    - $ref: "#/components/parameters/Area"
     post:
       tags:
       - Agent requests
@@ -106,11 +111,14 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/agent-requests/{request}":
+    parameters:
+    - $ref: "#/components/parameters/Area"
     get:
       tags:
       - Agent requests
@@ -143,11 +151,14 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   /api/v1/conversations:
+    parameters:
+    - $ref: "#/components/parameters/Area"
     get:
       tags: [Assistant]
       operationId: listConversations
@@ -177,6 +188,7 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
@@ -202,12 +214,14 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/conversations/{conversation}":
     parameters:
+    - $ref: "#/components/parameters/Area"
     - $ref: "#/components/parameters/Conversation"
     get:
       tags: [Assistant]
@@ -229,6 +243,7 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
@@ -250,12 +265,14 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/conversations/{conversation}/questions":
     parameters:
+    - $ref: "#/components/parameters/Area"
     - $ref: "#/components/parameters/Conversation"
     post:
       tags: [Assistant]
@@ -295,6 +312,8 @@ paths:
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/answers/{answer}/feedback":
+    parameters:
+    - $ref: "#/components/parameters/Area"
     post:
       tags: [Assistant]
       operationId: giveFeedback
@@ -319,11 +338,14 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   /api/v1/search:
+    parameters:
+    - $ref: "#/components/parameters/Area"
     post:
       tags:
       - Knowledge
@@ -345,11 +367,14 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/passages/{passage}":
+    parameters:
+    - $ref: "#/components/parameters/Area"
     get:
       tags:
       - Knowledge
@@ -375,6 +400,7 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Busy" }
         "500": { $ref: "#/components/responses/Failed" }
         "502": { $ref: "#/components/responses/Failed" }
@@ -523,6 +549,16 @@ components:
       schema:
         type: string
         maxLength: 128
+    Area:
+      name: Mycelvion-Area
+      in: header
+      required: false
+      description: >
+        The area for which the request is meant. The web application has to name it: a request over its
+        session without it is k01.invalid.request, and for another area than that of the session
+        k01.conflict.area. The token of a person's own program has one area, which nobody changes, so a
+        program can leave it out; if it names one, it has to be that of the token.
+      schema: { $ref: "common.yaml#/$defs/Area" }
   responses:
     Invalid:
       description: Invalid request or not found
@@ -554,7 +590,9 @@ components:
           schema:
             $ref: "common.yaml#/$defs/Problem"
     Conflict:
-      description: Conflict with the current state, which the detail names, or with the idempotency key
+      description: >
+        The session is in another area by now than the one for which the request is meant (k01.conflict.area).
+        Or a conflict with the current state, which the detail names, or with the idempotency key
       content:
         application/problem+json:
           schema:

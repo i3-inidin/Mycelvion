@@ -88,5 +88,9 @@ func before(operation *contract.Operation) []string {
 	if slices.Contains(alone, operation.ID) {
 		return slices.Concat(refusals, answers)
 	}
-	return slices.Concat(refusals, answers, fromSession)
+	found := slices.Concat(refusals, answers, fromSession)
+	if namesArea(operation) {
+		found = append(found, "conflict.area")
+	}
+	return found
 }
