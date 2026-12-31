@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Percent-encoding of values in paths, also for those who read other paths than those of a contract.
 - Error catalogues, and problems with their origin, the way back, and what K15 does with them.
 - `Problem::provider`: the component whose failure an error tells, and `lacking`, which finds this component in an error.
+- Exact types of the evidence chain: their writers are names of units, and no other unit of the component may write them.
 
 ### Changed
 

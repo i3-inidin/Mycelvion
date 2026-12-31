@@ -305,3 +305,26 @@ func TestAMissingNumberKeepsTheUnitClosed(t *testing.T) {
 	around.enter(second)
 	around.opens(gate, first, second, third)
 }
+
+// Nothing is deleted because another unit of K09 has said so, not even what the units themselves have proven, until
+// people have looked at the entry.
+func TestADeletionThatSomebodyElseHasProvenKeepsTheUnitClosed(t *testing.T) {
+	around := prepare(t)
+	kept, own := around.put(time.Now()), around.put(time.Now())
+	around.prove(1, own, knowledge.Erasure)
+	forged := around.Chain.Only(t, "w.deletion")
+	forged.Source = "k09-connector-files"
+	forged.Fields = fmt.Appendf(nil, `{"original":%q,"reason":"erasure","deletion_sequence":2}`, kept)
+	around.Chain.Forge(t, forged)
+	gate, stop := around.run()
+	knowledgetest.Await(t, "the refusal because of the entry", func() bool {
+		refused := gate.Check(callctx.Call{})
+		return refused != nil && errors.Is(refused, evidence.ErrWriter)
+	})
+	stop()
+	for _, object := range []wire.ID{kept, own} {
+		if found, err := around.database.Item(t.Context(), object); err != nil || found == nil {
+			t.Errorf("the object %s is gone, %v", object, err)
+		}
+	}
+}

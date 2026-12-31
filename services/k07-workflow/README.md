@@ -37,7 +37,7 @@ Only the settings of every unit ([go-service](../../libs/go-service/README.md)),
 
 Health as in every unit. One log line per request, without content.
 
-K04 has to take workflows: `MYCELVION_K04_KINDS` must name the kind `workflow`. Otherwise registering one ends with `k07.invalid.request`, with the words of K04. Its default is `agent,model`, and neither the test stand nor the package sets it yet. Without K03 or K04 both operations answer `k07.halted.provider`.
+K04 has to take workflows: `MYCELVION_K04_KINDS` must name the kind `workflow`. Otherwise registering one ends with `k07.invalid.request`, with the words of K04. Its default is `agent,model`, the test stand sets it (`tools/stand`), and the package does not yet. Without K03 or K04 both operations answer `k07.halted.provider`.
 
 An admitted workflow that does not pass the checks of K07 can only have come into K04 past it. Nobody is offered it, and the log says once why (`an admitted workflow does not pass the checks`), with entry, version and places. The author registers a corrected version.
 
