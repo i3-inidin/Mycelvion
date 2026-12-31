@@ -35,8 +35,8 @@ What is not there yet: access tokens of people's own programs, messages to peopl
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
 | `k17.privacy.v1` | 0.7 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
-| `k17.events.v1` | 0.3 | followed: `mycelvion.k17.requests` |
-| `k21.incidents.v1` | 0.4 | called: `reportBehaviour`, incidents, `listObligations` |
+| `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |
+| `k21.incidents.v1` | 0.6 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 
 ## Run locally

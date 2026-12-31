@@ -31,7 +31,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | Contract | Version | Role |
 |---|---|---|
 | `k11.action.v1` | 0.10 | provided |
-| `k11.events.v1` | 0.7 | published |
+| `k11.events.v1` | 0.8 | published; `k11.step.refused` not yet |
 | `k11.action-types.v1` | 0.6 | embedded; the types of actions of the product |
 | `k11.configuration.v1` | 0.1 | read; what the operator connects with K11 |
 | `k11.rulebook.v1` | 0.3 | provided and embedded; what a module may call and what it sees |

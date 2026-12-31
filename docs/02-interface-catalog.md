@@ -130,11 +130,11 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.availability.v1` (free/busy slots, address book, rooms) | K09 | K05, K06, K07 | OpenAPI | draft, [file](../contracts/k09-availability.openapi.yaml) |
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
-| `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
+| `k09.events.v1` | K09 | K05, K12, K15, K17, K21 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
 | `k10.model.v1` (generations, embeddings, rerankings, speech; catalogue, routing rules, quality results) | K10 | K05, K06, K08, K09, K12, K15, K16, K17; K01 (administration; `k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml), [catalogue](../contracts/k10-model.catalogue.yaml) |
 | `k10.provider.v1` (decided calls, inside K10) | K10 (`k10-adapter`) | K10 (`k10-gateway`) | OpenAPI | draft, [file](../contracts/k10-provider.openapi.yaml) |
 | `k10.configuration.v1` (hosts of providers to which calls may go; languages and own patterns for masking) | operator | K10 | JSON Schema (YAML) | draft, [file](../contracts/k10-configuration.schema.yaml) |
-| `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
+| `k10.events.v1` | K10 | K05, K09, K14, K15, K16, K21 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
 | `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K17, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
 | `k14.halt.v1` | K14 | all crossings, K01, K03, K05, K06, K07, K15, K18, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
@@ -146,7 +146,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k17.events.v1` | K17 | K01, all holders of personal data, K18, K21 | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
 | `k17.holders.v1` (holders of personal data and how they erase) | K17; each holder adds its entry | all | YAML catalogue | draft, [file](../contracts/k17-holders.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps), K15 (how an instance is), K17 (conversations of an access request) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
-| `k05.events.v1` | K05 | K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
+| `k05.events.v1` | K05 | K15, K21 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml), [self-service](../contracts/k01-api.self-service.yaml) |
 | `k01.internal.v1` (messages to people, data requests) | K01 | K07 (messages of workflows), K17 (what K01 has about the person of an access request) | OpenAPI | draft, [file](../contracts/k01-internal.openapi.yaml) |
 | `k01.web.v1` (files, sign-in and session of the web application) | K01 | web application | OpenAPI | draft, [file](../contracts/k01-web.openapi.yaml) |

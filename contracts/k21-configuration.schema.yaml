@@ -1,12 +1,12 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k21.configuration:0.1"
+$id: "urn:mycelvion:contracts:k21.configuration:0.2"
 title: "K21 configuration of an installation (contract k21.configuration.v1)"
 description: >
   What the operator decides for K21 (K21 LLD 2.1 and 2.3): what follows from which signals, and until
   when something has to be done. One JSON document per installation, kept in version control and read
   when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration. It
   never contains a secret and names no person.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k21.configuration.v1
 x-mycelvion-consumers: [k21]
 type: object
@@ -71,6 +71,13 @@ $defs:
       confirm_revalidation_hours:
         description: From a passed revalidation until the responsible person has confirmed it; default 72
         allOf: [{ $ref: "#/$defs/Hours" }]
+      review_legal_hold_days:
+        description: >
+          From the review date of a legal hold until people have decided at K17 whether it is still needed;
+          default 14
+        type: integer
+        minimum: 1
+        maximum: 90
     additionalProperties: false
   Hours:
     type: integer

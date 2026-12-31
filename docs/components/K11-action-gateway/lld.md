@@ -136,6 +136,8 @@ The declaration is stored and in K13 before the first question, and the decision
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
 
+A declaration for another step than that of its token is also an event for K21 (`k11.step.refused`, K02 LLD part 2, 4): the agent, or whoever has its token, wants something that the plan does not name. A token that is shown twice is no such event at K11, because `declare` and `execute` both show it (3.5).
+
 ### 3.2 Rulebook
 
 - **Rule documents** ([`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml)): a header (id, tier, type, title in words, reason code, owner, source, affected action types, data classes) plus a Rego module; signed with `k11.rule-document` (K18). The signature covers id, area, version and the hash of the content, so K20 can check a document it got from K11.
@@ -368,4 +370,5 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
+| K21 hears of a declaration for another step (3.1) | Only `system.refused` says it | The event is newer than this part of the code |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

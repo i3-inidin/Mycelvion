@@ -1150,7 +1150,7 @@
    "id": "reportBehaviour",
    "method": "POST",
    "path": "/api/v1/reports",
-   "summary": "Report the behaviour of an agent or a tool",
+   "summary": "Report the behaviour of an agent, a tool or a component of the platform",
    "security": [
     [
      "csrf",
@@ -4536,14 +4536,16 @@
     ],
     "properties": {
      "subject_kind": {
+      "description": "component: a part of the platform itself, e.g. k22 when its key may be in wrong hands",
       "type": "string",
       "enum": [
        "agent",
-       "tool"
+       "tool",
+       "component"
       ]
      },
      "subject": {
-      "description": "Pseudonym of the agent, or name of the tool",
+      "description": "Pseudonym of the agent, name of the tool, or number of the component",
       "type": "string"
      },
      "run": {
@@ -4579,6 +4581,16 @@
        },
        "subject": {
         "$ref": "#/$defs/k21-incidents.Name"
+       }
+      }
+     },
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "component"
+       },
+       "subject": {
+        "pattern": "^k[0-9]{2}$"
        }
       }
      }
