@@ -21,7 +21,7 @@
 #             its use (ISO 8601)
 x-mycelvion-contract: k17.holders.v1
 x-mycelvion-consumers: [all]
-version: 0.5.0
+version: 0.6.0
 description: >
   The components that keep personal data. K17 asks each of the holders in every request and never says
   that a request is complete before all have confirmed. A component that begins to keep personal data
@@ -35,11 +35,15 @@ holders:
       The sessions end; the pseudonym is removed from the messages, so that only numbers stay
     export: { contract: k01.internal.v1, operation: exportRecords }
   - component: k02
-    holds: Directory entry with the name, delegations, standing orders and the order key
-    access: Directory entry, delegations, standing orders and agents of the person
+    holds: >-
+      Directory entry with the name, sessions, agents that the person answers for or has reviewed,
+      delegations, standing orders and the order key
+    access: Directory entry, sessions, agents, delegations and standing orders of the person
     erasure: >-
-      The data key of the directory entry is destroyed, delegations and standing orders end; the
-      pseudonym stays without a name so that it is never used again
+      The name, the identifier at the identity provider and the groups are deleted, together with the
+      key that opens the name; sessions, delegations and standing orders end; the pseudonym stays
+      without a name so that it is never used again
+    export: { contract: k02.identity.v1, operation: exportPerson }
     first: true
     rings:
       - { purpose: k02.order, per: person }

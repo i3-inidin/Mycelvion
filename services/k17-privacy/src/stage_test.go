@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
@@ -26,6 +27,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/exports"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 )
@@ -105,7 +107,9 @@ func start(t *testing.T) *stage {
 	settings["K13_CHECKPOINT_ADDRESS"], settings["K10_ADDRESS"] = made.notary.address, made.models.address
 	settings["CONTACT"] = contact
 	for holder, address := range made.shelves.addresses {
-		settings[strings.ToUpper(holder)+"_ADDRESS"] = address
+		if holder != "k02" { // The address of K02 is that of the trust kernel, which has no data of people.
+			settings[strings.ToUpper(holder)+"_ADDRESS"] = address
+		}
 	}
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
@@ -118,6 +122,10 @@ func start(t *testing.T) *stage {
 		connected.holds.Now, connected.requests.Now, connected.facts.Now = made.now, made.now, made.now
 		connected.pilots.Now, connected.over.Now = made.now, made.now
 		connected.pause, connected.comparison = 100*time.Millisecond, 100*time.Millisecond
+		connected.requests.Sources, err = exports.New(holders.All(), made.shelves.addresses, connected.kernel.Client)
+		if err != nil {
+			return nil, err
+		}
 		return serve(base, connected)
 	}
 	made.unit = made.Start(own, settings)

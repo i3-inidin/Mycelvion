@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.24.0
+  version: 0.25.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -40,6 +40,7 @@ tags:
   - name: Partners
   - name: Delegations
   - name: Facts
+  - name: Data requests
   - name: Task plans
   - name: Standing orders
   - name: User assertions
@@ -490,6 +491,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
+  "/v1/data-requests/{request}/person":
+    $ref: "k02-identity.data-requests.yaml#/data-requests-person"
   /v1/user-assertions:
     post:
       tags: [User assertions]

@@ -1,5 +1,5 @@
 // The stage of the tests: the running unit with a real database, a real event transport and a consumer
-// of its events; K03, K04, K13 and K18 are stand-ins.
+// of its events; K03, K04, K13, K17 and K18 are stand-ins.
 
 package main
 
@@ -22,6 +22,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/privacytest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -68,6 +70,7 @@ type stage struct {
 	settings map[string]string
 	heard    *heard
 	k04      *registrytest.Registry
+	k17      *privacytest.K17
 }
 
 // start runs the unit and a consumer of its events.
@@ -80,8 +83,10 @@ func start(t *testing.T) *stage {
 func startWith(t *testing.T, configuration string) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
-	carrier := eventstest.Start(t, made.Installation,
-		transport.Unit{Workload: "k02", Publishes: api.Events},
+	carrier := eventstest.Start(t, made.Installation, privacytest.Publisher,
+		transport.Unit{Workload: "k02", Publishes: api.Events, Follows: []transport.Follow{
+			{Provider: privacy.Events, Subject: privacy.Subject},
+		}},
 		transport.Unit{Workload: "k02-directory", Publishes: api.Events},
 		transport.Unit{Workload: "k02-reconciler", Publishes: api.Events},
 		transport.Unit{Workload: "k03", Follows: follows})
@@ -92,6 +97,8 @@ func startWith(t *testing.T, configuration string) *stage {
 	made.database = storetest.Settings(t, made.Installation)
 	made.k04 = registrytest.Start(t, made.Kernel)
 	made.settings = map[string]string{"CONFIGURATION_FILE": file, "K04_ADDRESS": made.k04.Address}
+	made.k17 = privacytest.Start(t, made.Installation, carrier, "k02")
+	maps.Copy(made.settings, made.k17.Settings())
 	maps.Copy(made.settings, carrier.Settings())
 	maps.Copy(made.settings, made.database)
 	made.unit = made.Start(describe("k02", func(base *unit.Base, connected *parts) (unit.Handler, error) {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
@@ -115,7 +116,7 @@ func (s *stage) inside() *store.Store {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	database, err := storetest.OpenWith(s.t, s.Installation, s.database, steps)
+	database, err := storetest.OpenWith(s.t, s.Installation, s.database, steps, privacy.Tables())
 	if err != nil {
 		s.t.Fatal(err)
 	}

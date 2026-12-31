@@ -20,6 +20,8 @@ const (
 	PersonChanged       Kind = "changed"
 	PersonSuspended     Kind = "suspended"
 	PersonDeprovisioned Kind = "deprovisioned"
+	// PersonErased is no Change of what an IDM says: the person themselves has asked for it.
+	PersonErased Kind = "erased"
 )
 
 // Change is a new state of a person.

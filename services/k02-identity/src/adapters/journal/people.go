@@ -3,6 +3,8 @@
 package journal
 
 import (
+	"time"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -18,6 +20,20 @@ func OfPerson(change directory.Change, saved directory.Person) []Record {
 		})
 	}
 	return records
+}
+
+// OfErasure returns the record of a person whose data K17 has had erased, with the time of the cut-off.
+func OfErasure(person wire.Pseudonym, cut time.Time) Record {
+	return Record{
+		Type: "k02.person", Person: person,
+		Fields: map[string]any{"change": directory.PersonErased, "source": directory.Request},
+		Events: []Event{
+			{Type: "k02.person.deprovisioned", Data: map[string]any{
+				"person": person, "revoked_before": wire.At(cut), "erased": true,
+			}, Proven: true},
+			cutOff(directory.Person{Pseudonym: person, RevokedBefore: cut}),
+		},
+	}
 }
 
 // eventsOf returns the events of one kind of change.

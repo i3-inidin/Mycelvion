@@ -1,0 +1,105 @@
+# Path item /v1/data-requests* of k02-identity.openapi.yaml (k02.identity.v1), apart from it to keep the
+# contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Licence: AGPL-3.0-only
+data-requests-person:
+  get:
+    tags: [Data requests]
+    operationId: exportPerson
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k17]
+    summary: What K02 has about the person of an access request, only for K17 (K02 LLD 3.7)
+    description: >
+      The entry of the person in the directory with their names, their sessions, and the agents that they
+      answer for or have reviewed (GDPR Art. 15); at most 200 agents at a time. K02 knows the request from
+      the event k17.request.opened; the certificate names K17, the purpose is system.data-requests. A
+      request that K17 has not sent, or that is not one for access, is answered like one that does not
+      exist. Other people are not named, except the manager of the person, by pseudonym.
+    parameters:
+      - { name: request, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: after
+        in: query
+        required: false
+        description: The next of the answer before; without it the export starts with the directory entry
+        schema: { type: string, minLength: 1, maxLength: 64 }
+    responses:
+      "200":
+        description: A page; without a person if they have been erased since
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agents]
+              properties:
+                person:
+                  description: Only in the first page
+                  type: object
+                  required: [pseudonym, state, source, issuer, subject, names, areas, groups, created, updated]
+                  properties:
+                    pseudonym: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+                    state: { type: string, enum: [active, suspended, deprovisioned] }
+                    source:
+                      description: What keeps the entry current; jit is the sign-in of the person
+                      type: string
+                      enum: [scim, jit, reconcile]
+                    issuer: { type: string, description: The IDM of the organisation }
+                    subject: { type: string, description: The identifier of the person at this IDM }
+                    names:
+                      type: object
+                      properties:
+                        display: { type: string }
+                        user: { type: string }
+                        email: { type: string }
+                    areas: { type: array, items: { $ref: "common.yaml#/$defs/Area" } }
+                    groups:
+                      description: Identifiers of the groups at the IDM
+                      type: array
+                      items: { type: string }
+                    manager: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+                    revoked_before:
+                      description: Tokens from before this time are invalid
+                      allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+                    created: { $ref: "common.yaml#/$defs/Timestamp" }
+                    updated: { $ref: "common.yaml#/$defs/Timestamp" }
+                sessions:
+                  description: Where the person is signed in; only in the first page
+                  type: array
+                  items:
+                    type: object
+                    required: [client, signed_in, used, ends]
+                    properties:
+                      client: { type: string, description: The unit of K01 }
+                      signed_in: { $ref: "common.yaml#/$defs/Timestamp" }
+                      used: { $ref: "common.yaml#/$defs/Timestamp" }
+                      ends: { $ref: "common.yaml#/$defs/Timestamp" }
+                agents:
+                  description: By pseudonym
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [agent, name, area, state, owner, responsible, reviews]
+                    properties:
+                      agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+                      name: { type: string }
+                      area: { $ref: "common.yaml#/$defs/Area" }
+                      state: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentState" }
+                      owner: { type: boolean, description: Whether the person owns the agent }
+                      responsible: { type: boolean, description: Whether the person oversees the agent }
+                      reviews:
+                        description: What the person has recorded about the agent, the oldest first
+                        type: array
+                        items:
+                          type: object
+                          required: [kind, result, time]
+                          properties:
+                            kind: { type: string, enum: [qualification, oversight] }
+                            result: { type: string, enum: [passed, conditions, failed] }
+                            time: { $ref: "common.yaml#/$defs/Timestamp" }
+                next: { type: string, description: The after of the next page; missing on the last one }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

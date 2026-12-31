@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k17-holders.yaml by tools/contracts/generate.py",
  "contract": "k17.holders.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "all"
  ],
  "content": {
   "x-mycelvion-contract": "k17.holders.v1",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The components that keep personal data. K17 asks each of the holders in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change, as a holder, or under not_asked with the reason why no request has to ask it; without that K17 would forget it.\n",
   "holders": [
    {
@@ -22,9 +22,13 @@
    },
    {
     "component": "k02",
-    "holds": "Directory entry with the name, delegations, standing orders and the order key",
-    "access": "Directory entry, delegations, standing orders and agents of the person",
-    "erasure": "The data key of the directory entry is destroyed, delegations and standing orders end; the pseudonym stays without a name so that it is never used again",
+    "holds": "Directory entry with the name, sessions, agents that the person answers for or has reviewed, delegations, standing orders and the order key",
+    "access": "Directory entry, sessions, agents, delegations and standing orders of the person",
+    "erasure": "The name, the identifier at the identity provider and the groups are deleted, together with the key that opens the name; sessions, delegations and standing orders end; the pseudonym stays without a name so that it is never used again",
+    "export": {
+     "contract": "k02.identity.v1",
+     "operation": "exportPerson"
+    },
     "first": true,
     "rings": [
      {

@@ -13,7 +13,8 @@ Built so far:
 - the session of a person at K01, from the code to the sign-out;
 - the agents: who answers for each, how far it may go at most, when it works, and who has reviewed it;
 - the service at which the IDM pushes its people (SCIM 2.0);
-- the comparison with the directory of the IDM at regular intervals, which notices who has left.
+- the comparison with the directory of the IDM at regular intervals, which notices who has left;
+- the requests of people: what K02 has about them goes to K17, and an erasure leaves only the pseudonym.
 
 The program runs as one of several units, which share a database. Each has a description of its own (`unit.json`, `unit.directory.json`, `unit.reconciler.json`), and `MYCELVION_K02_UNIT` says which one an instance is:
 
@@ -27,7 +28,7 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.24 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.25 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.4 | published |
@@ -35,6 +36,7 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.configuration.v1` | 0.9 | read at the start |
 | `k04.registry.v1` | 0.10 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
+| `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | – | requests of people, by the unit `token` through [go-privacy](../../libs/go-privacy/README.md) |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
@@ -42,11 +44,11 @@ The unit `token` is certified as `k02`, the name every caller checks. A componen
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K13, K18, a PostgreSQL database of its own and the event transport. It starts and is ready without K03 and K04, because both need the tokens of K02 first; only changes of agents wait for them.
+The unit runs in a container with the other units of an installation. It needs K22, K13, K18, a PostgreSQL database of its own and the event transport. It starts and is ready without K03, K04 and K17, because all three need the tokens of K02 first; only changes of agents and the requests of people wait for them.
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS and Keycloak in containers. K03, K13 and K18 are the stand-ins of [go-trust](../../libs/go-trust/README.md), K04 is one of the tests here (`src/adapters/registry/registrytest`). Two IDMs play the customer's: a small one in the test process that can say anything, and a real Keycloak with the realm `src/adapters/idm/idmtest/realm.json`, which is set up in the way K02 asks of every IDM.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS and Keycloak in containers. K03, K13 and K18 are the stand-ins of [go-trust](../../libs/go-trust/README.md), K17 is that of [go-privacy](../../libs/go-privacy/README.md), K04 is one of the tests here (`src/adapters/registry/registrytest`). Two IDMs play the customer's: a small one in the test process that can say anything, and a real Keycloak with the realm `src/adapters/idm/idmtest/realm.json`, which is set up in the way K02 asks of every IDM.
 
 ## Configuration
 
@@ -59,6 +61,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K02_ISSUER` | – | Public address of K02, which browsers and the IDM reach as well (see below); it is the issuer in every access token |
 | `MYCELVION_K02_K03_ADDRESS` | – | Where K03 decides about administrators of agents; only the unit `token` needs it |
 | `MYCELVION_K02_K04_ADDRESS` | – | Where K04 says which agents it has admitted; only the unit `token` needs it |
+| `MYCELVION_K02_K17_ADDRESS` | – | Where K17 says whether a legal hold keeps data, and takes confirmations; only the unit `token` needs it |
 
 Four changes of agents run at a time in each instance of the unit `token`; others wait. While one waits for K03, K03 asks K02 back about the person, and this answer needs a connection to the database too. So the unit does not start with `MYCELVION_K02_DATABASE_CONNECTIONS` below eight.
 
@@ -175,6 +178,7 @@ Health as in every unit. These notices in the health report need an administrato
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 | `catalogues` | K03 has not said yet which scopes there are. Nobody can create an agent or change what it is allowed; everything else works. K02 asks again every two seconds |
+| `data requests` | A request of a person cannot be carried out, for example because K13 or K17 does not answer. Nothing is lost; K02 tries again every five seconds |
 | `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
@@ -198,6 +202,8 @@ The sessions of a person are over as soon as K02 learns that the IDM has suspend
 
 When the IDM reports an error of a push, it also shows the reason: K02 answers in the form of SCIM, with a sentence that names the attribute. Two answers have a cause outside the request. 503 means that K02 cannot work at the moment: the database or K18 does not answer, or the entries about earlier changes have waited for K13 for more than five minutes. The IDM repeats the push, and nothing is lost. 409 for a new person means that the IDM has pushed somebody with this `externalId` before.
 
+Somebody whom K02 has erased for a request comes back as somebody new if the IDM still names them. Remove them there first. After restoring a backup, erase the people again whose entries `k02.person` with the change `erased` are younger than the backup: their names are readable again.
+
 Changes of agents need three other components:
 
 | What does not answer | What K02 does |
@@ -213,6 +219,7 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 - Names and e-mail addresses are in the database only in sealed form, under a data key per person that K18 wraps. Events and evidence have pseudonyms only; logs and what K15 gets have not even these.
 - A person is known by issuer and immutable subject. The same e-mail address with another subject is another person.
 - A sign-in never brings back somebody whom SCIM, the reconciler or an administrator has suspended or removed.
+- Only K17 gets the names of a person, for a request of that person and with the purpose for it. An erasure is proven before it counts, and nothing is erased while K17 cannot say whether a legal hold keeps it.
 - A change that takes the platform away from somebody cuts off all their tokens in the same transaction.
 - Nobody loses the platform because an IDM does not answer or gives an unclear answer, and a listing that names nobody is not believed.
 - The unit `directory` takes requests without a certificate, because no IDM has one of the platform. Only the bearer token of a connection opens it, and a token sees only the people of its own IDM. A certificate of a component opens nothing here.
