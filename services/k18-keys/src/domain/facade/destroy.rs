@@ -177,8 +177,9 @@ impl Facade {
             let found = self.table.version(&reference).await?;
             left.extend(found.filter(|version| version.destroyed_at.is_none()));
         }
-        if !left.is_empty() {
-            self.recognise_store().await?;
+        if !left.is_empty() && !self.recognise_store().await? {
+            let reason = "no key of the journal shows that this is the store of these keys";
+            return Err(Refusal::Store(reason.into()));
         }
         for version in &left {
             self.check_store(version)?;

@@ -90,13 +90,16 @@ impl Facade {
         Ok(created)
     }
 
-    /// Creates a version in the key store and adds it to the table.
+    /// Creates a version in the key store and adds it to the table. In a wrong store it would be
+    /// gone as soon as the right one is back, and a key of the journal would let that store pass
+    /// for the right one. Only before the first key of the journal nothing can show which it is.
     pub(super) async fn add(
         &self,
         version: KeyRef,
         kind: Kind,
         active_from: Timestamp,
     ) -> Result<KeyVersion, Refusal> {
+        self.recognise_store().await?;
         let created = self.store.create(&version, kind).await?;
         let version = KeyVersion {
             reference: version,

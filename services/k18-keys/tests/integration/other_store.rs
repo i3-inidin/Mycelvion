@@ -4,6 +4,7 @@
 use std::fs;
 
 use k18_keys::domain::Refusal;
+use k18_keys::domain::facade::CreateOrder;
 use mycelvion_contract::with_causes;
 use mycelvion_jose_pq::PublicKey;
 use mycelvion_wire::Timestamp;
@@ -79,6 +80,44 @@ async fn a_store_without_the_keys_gets_no_new_ones() {
     *bench.store.is_other.lock().unwrap() = false;
     bench.facade.keep_house().await.unwrap();
     assert_eq!(journal_keys(&bench).await.len(), 2 * before.len());
+}
+
+#[tokio::test]
+async fn nobody_gets_a_key_from_a_store_without_the_keys() {
+    let bench = Bench::new(None).await;
+    let k01 = call("k01");
+    let order = CreateOrder {
+        purpose: "k01.edge-tls".to_owned(),
+        ring: None,
+    };
+    let edge = bench.facade.create(&k01, order).await.unwrap();
+    let edge = edge.version.reference;
+    *bench.store.is_other.lock().unwrap() = true;
+    for refused in [
+        code(create(&bench).await),
+        code(bench.facade.rotate(&k01, &edge).await),
+    ] {
+        assert_eq!(refused.as_deref(), Some("halted.store"));
+    }
+
+    // Nothing of that is in the way when the right one is back.
+    *bench.store.is_other.lock().unwrap() = false;
+    assert_eq!(create(&bench).await.unwrap(), FIRST);
+    let next = bench.facade.rotate(&k01, &edge).await.unwrap();
+    assert_eq!(next.version.reference.version(), Some(2));
+}
+
+#[tokio::test]
+async fn a_new_purpose_gets_no_key_in_a_store_without_the_keys() {
+    let bench = Bench::new(None).await;
+    // As after an update that brings a purpose with it.
+    let forget = "DELETE FROM keys WHERE purpose = 'k18.secret'";
+    bench.change(forget).await;
+    let keys = bench.database.keys();
+    fs::remove_file(&keys).unwrap();
+    let bench = bench.restart().await;
+    assert!(bench.facade.outage().is_some());
+    assert!(!keys.exists());
 }
 
 #[tokio::test]

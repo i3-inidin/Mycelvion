@@ -79,7 +79,6 @@ impl Facade {
             return Ok(());
         }
         let newest = self.newest(reference.key()).await?;
-        self.recognise_store().await?;
         self.renew(&newest, at_once()).await
     }
 
@@ -125,10 +124,8 @@ impl Facade {
         done
     }
 
-    /// Replaces versions of one purpose. What stops one of them stops the others, too. Nothing new
-    /// gets into a store that is not known, because it could pass for the right one by it.
+    /// Replaces versions of one purpose. What stops one of them stops the others, too.
     async fn replace(&self, versions: &[KeyVersion]) -> Result<(), Refusal> {
-        self.recognise_store().await?;
         for version in versions {
             let active_from = if version.locked_at.is_some() {
                 // One that was still waiting leaves its time to the next one.

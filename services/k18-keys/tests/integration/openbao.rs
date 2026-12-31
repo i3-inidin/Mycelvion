@@ -178,11 +178,18 @@ async fn a_missing_engine_is_no_destroyed_key() {
     let key = created(&elsewhere, "k12.user/one", Kind::Wrapping).await;
     let (_there, missing) = played(404, &json!({"errors": []})).await;
     missing.destroy(&key).await.unwrap();
-    let reason = "no handler for route \"transit/keys/one\". route entry not found.";
-    let (_there, other) = played(404, &json!({"errors": [reason]})).await;
-    let refused = other.destroy(&key).await.unwrap_err();
-    assert_eq!(refused.code(), "halted.store");
-    assert!(with_causes(&refused).contains("no handler"));
+    let engine = "no handler for route \"transit/keys/one\". route entry not found.";
+    for answer in [
+        json!({"errors": [engine]}),
+        json!({"errors": [""]}),
+        json!({}),
+        json!("<html>a proxy does not find it</html>"),
+    ] {
+        let (_there, other) = played(404, &answer).await;
+        let refused = other.destroy(&key).await.unwrap_err();
+        assert_eq!(refused.code(), "halted.store");
+        assert!(with_causes(&refused).contains("404"), "{answer}");
+    }
 }
 
 #[tokio::test]

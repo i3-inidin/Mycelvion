@@ -25,28 +25,26 @@ struct Unrecognised {
 impl Facade {
     /// Lets the newest keys of the journal work once, right before something changes in the key
     /// store. What it has shown earlier does not count, because it can be another one since. The
-    /// signature goes nowhere, so the keys do this also when they are halted or locked.
+    /// signature goes nowhere, so the keys do this also when they are halted or locked. Returns
+    /// `false` when the database has no such key yet, as at the first start.
     ///
     /// Only a signing key can tell: its public half is in the database, whereas a wrapping key of
     /// another store opens what it has wrapped itself.
-    pub(super) async fn recognise_store(&self) -> Result<(), Refusal> {
+    pub(super) async fn recognise_store(&self) -> Result<bool, Refusal> {
         let rule = self.journal_rule()?;
         let target = Target::new(rule, None)?;
         let mut versions = Vec::new();
         for kind in rule.kinds() {
             versions.extend(self.table.newest(&target.key(kind)).await?);
         }
-        if versions.is_empty() {
-            let reason = format!("{} has no key that could show it", rule.purpose);
-            return Err(Refusal::Store(reason.into()));
-        }
+        let is_known = !versions.is_empty();
         for version in versions {
             let mut record = Record::of(&own_call(), "probe");
             record.keys.push(version.reference.clone());
             let done = self.recognised(version, &record).await;
             self.noted(record, done).await?;
         }
-        Ok(())
+        Ok(is_known)
     }
 
     async fn recognised(&self, version: KeyVersion, record: &Record) -> Result<(), Refusal> {
