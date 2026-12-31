@@ -1,0 +1,22 @@
+{
+  "name": "@mycelvion/k01-web",
+  "version": "0.1.0",
+  "description": "The web application of K01: people ask the knowledge of their organisation in a browser",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "@mycelvion/contract": "link:../../libs/ts-contract",
+    "@mycelvion/problem": "link:../../libs/ts-problem",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2"
+  }
+}

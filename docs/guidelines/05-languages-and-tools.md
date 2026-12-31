@@ -25,6 +25,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 ## 5.3 TypeScript (web interface and connectors)
 
 - Runtime: the active LTS of Node.js, pinned in `.nvmrc`; it runs the source without a build. Package manager: `pnpm` with lock file.
+- Code for the browser is made into one script with `esbuild`, by a script in `build/` of its unit. It has no inline script or style and loads nothing from another address (K01 LLD 2.1).
 - The compiler, the linter and the formatter are the same for every unit, with their settings in [`tools/typescript`](../../tools/typescript/README.md).
 - `tsconfig`: `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`.
 - Format: Prettier, `printWidth: 100` (from `.editorconfig`).

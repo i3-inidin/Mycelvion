@@ -1,0 +1,42 @@
+{
+  "application": {
+    "name": "Mycelvion",
+    "version": "Version {version}",
+    "source": "Quelltext",
+    "licences": "Lizenzen"
+  },
+  "access": {
+    "starting": "Einen Moment bitte.",
+    "area": "Bereich: {area}",
+    "sign_in": "Anmelden",
+    "sign_out": "Abmelden",
+    "still_in": "Sie sind noch angemeldet.",
+    "left": {
+      "heading": "Sie haben sich abgemeldet",
+      "text": "Bei Ihrer Organisation sind Sie vielleicht noch angemeldet. An einem Gerät, das auch andere benutzen, melden Sie sich bitte auch dort ab."
+    },
+    "no_session": {
+      "heading": "Sie sind nicht angemeldet",
+      "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
+    }
+  },
+  "trouble": {
+    "heading": "Das hat nicht geklappt",
+    "reference": "Referenz für Ihre Administration",
+    "again": "Noch einmal versuchen",
+    "load_again": "Seite neu laden",
+    "text": {
+      "being_looked_at": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
+      "changed_meanwhile": "Das ist so nicht mehr möglich. Bitte laden Sie die Seite neu.",
+      "check_input": "Etwas an Ihrer Eingabe passt nicht. Bitte prüfen Sie sie und versuchen Sie es noch einmal.",
+      "no_connection": "Die Plattform antwortet nicht. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
+      "not_allowed": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
+      "not_available_yet": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
+      "paused": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
+      "queued": "Ihre Anfrage wartet, bis sie an der Reihe ist. Sie müssen nichts tun.",
+      "reload": "Diese Seite und die Plattform passen nicht mehr zusammen. Bitte laden Sie die Seite neu.",
+      "sign_in": "Die Anmeldung ist abgelaufen. Bitte melden Sie sich noch einmal an.",
+      "try_again_later": "Das ist im Moment nicht möglich. Bitte versuchen Sie es in einigen Minuten noch einmal."
+    }
+  }
+}
