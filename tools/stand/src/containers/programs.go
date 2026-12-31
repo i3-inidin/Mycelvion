@@ -83,7 +83,7 @@ func (s *Stand) program(unit installation.Unit) service {
 	given := unit.Program
 	described := service{
 		Image: given.Image, User: given.User, Command: given.Arguments, Environment: given.Environment,
-		Temporary: given.Temporary, ReadOnly: given.Writable == "", Dropped: []string{"ALL"},
+		Temporary: temporary(given), ReadOnly: given.Writable == "", Dropped: []string{"ALL"},
 		Security: []string{"no-new-privileges:true"}, Memory: fmt.Sprintf("%dm", given.Memory), Processes: 2048,
 		Networks: map[string]attachment{unit.Workload: {}},
 	}
@@ -96,6 +96,17 @@ func (s *Stand) program(unit installation.Unit) service {
 		described.Volumes = append(described.Volumes, s.input(filesOf(unit), given.Files))
 	}
 	return described
+}
+
+// temporary returns the temporary directories of a program. They belong to its user. Without that they
+// would belong to root, with the rights that the image gives to its own directory of this name.
+func temporary(program *installation.Program) []string {
+	user, group, _ := strings.Cut(program.User, ":")
+	directories := slices.Clone(program.Temporary)
+	for index := range directories {
+		directories[index] += fmt.Sprintf(":uid=%s,gid=%s,mode=0700", user, group)
+	}
+	return directories
 }
 
 // preparation returns a container in the place of a program that makes the tables of the program and ends.
