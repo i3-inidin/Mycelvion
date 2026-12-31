@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- No ticket leaves K11 whose requester the tool does not learn: `ticket.create` is denied with the reason `requester_unknown` until K11 can tell the tool who it is.
 - A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 
 ### Changed
