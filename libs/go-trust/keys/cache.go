@@ -21,8 +21,10 @@ const (
 	// has ended, because one without any answer takes longer than the pause.
 	retryPause = 2 * time.Second
 	// lookPause is the time between two looks for unknown keys. Anybody can invent the name of a key, and that
-	// must not cause a request each time. Whoever comes in between waits, and one look then serves them all.
-	lookPause = time.Second
+	// must not cause a request each time. Whoever comes in between waits, and one look then serves them all. The
+	// pause is short, because two can follow each other, at a component and at K02, and a decision of K03 has only
+	// two seconds for everything.
+	lookPause = 100 * time.Millisecond
 )
 
 // Cache keeps one key set.
@@ -98,8 +100,8 @@ func (c *Cache) KeySet(ctx context.Context) (jose.KeySet, error) {
 // signature by a key that KeySet does not have: the key can be newer than the set. When the key is missing
 // here as well, it does not count. A set that is too old for KeySet is read again in any case.
 //
-// All callers together cause one look in a second at most, whatever they ask for. So a call can take a second
-// longer than the look itself.
+// All callers together cause ten looks in a second at most, one after the other, whatever they ask for. A call takes
+// at most a tenth of a second longer than the looks that it waits for.
 func (c *Cache) KeySetSince(ctx context.Context, since time.Time) (jose.KeySet, error) {
 	if set, isNew := c.held(validFor, since); isNew {
 		return set, nil

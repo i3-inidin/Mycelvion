@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -39,20 +40,22 @@ type made struct {
 	Signature string         `json:"signature"`
 }
 
-// Signer signs with the post-quantum key of a purpose, e.g. for tokens and task plans.
+// Signer signs with the post-quantum key of a purpose that has no other, e.g. for tokens and task plans.
 func (s *Service) Signer(purpose string) jose.Signer {
-	return signer{s, purpose}
+	return signer{service: s, purpose: purpose}
 }
 
 // DualSigner signs with both keys of a purpose whose signatures are verified for years.
 func (s *Service) DualSigner(purpose string) jose.DualSigner {
-	return signer{s, purpose}
+	return signer{service: s, purpose: purpose, pair: true}
 }
 
 // signer signs for one purpose.
 type signer struct {
 	service *Service
 	purpose string
+	// pair says that the purpose has a classical and a post-quantum key.
+	pair bool
 }
 
 // SigningKey implements jose.Signer.
@@ -72,6 +75,10 @@ func (s signer) SigningKeys(ctx context.Context) (classical, postQuantum jose.Ke
 // active returns the key K18 signs with, for the first of the algorithms the purpose has. Between the lock of a
 // key and its next version, for a few seconds, there is none (K18 LLD 4.7). A set from that time is read again, and
 // as long as K18 names no key the component halts.
+//
+// K18 does not publish a locked key, so a set never says that one is missing. A purpose that has no pair has keys of
+// one algorithm. So if another one is active there, the caller asks for the wrong algorithm, and waiting would not
+// help. Of a pair one key can be locked while the other one is active; that is a halt.
 func (s signer) active(ctx context.Context, algorithms ...jose.Algorithm) (jose.KeyInfo, error) {
 	begun := time.Now()
 	set, err := s.service.KeySet(ctx, s.purpose)
@@ -87,7 +94,11 @@ func (s signer) active(ctx context.Context, algorithms ...jose.Algorithm) (jose.
 	if key, found := firstActive(set, algorithms); found {
 		return key, nil
 	}
-	return jose.KeyInfo{}, s.keyless(fmt.Errorf("%s has no active key for %v", s.purpose, algorithms))
+	missing := fmt.Errorf("%s has no active key for %v", s.purpose, algorithms)
+	if !s.pair && slices.ContainsFunc(set.All(), func(key jose.PublicKey) bool { return key.Active }) {
+		return jose.KeyInfo{}, s.service.unusable(missing)
+	}
+	return jose.KeyInfo{}, s.keyless(missing)
 }
 
 // keyless is the halt of a purpose for which K18 has no key that signs.
@@ -152,7 +163,7 @@ func (s signer) Sign(ctx context.Context, key jose.KeyInfo, message []byte) ([]b
 // ExternalSigner signs with the ES256 key of a purpose, for a system outside the platform that cannot
 // verify ML-DSA. Every use is an exception that the component registers (guideline 7.6).
 func (s *Service) ExternalSigner(purpose string) jose.Signer {
-	return externalSigner{signer{s, purpose}}
+	return externalSigner{signer{service: s, purpose: purpose}}
 }
 
 // externalSigner signs for one purpose with ES256.

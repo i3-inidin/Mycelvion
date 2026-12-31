@@ -91,7 +91,7 @@ func startVault(kernel *Kernel) *Vault {
 	vault := &Vault{
 		catalogue: problem.MustLoad("k18", errorsOfK18),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
-		locked:    map[string]string{}, renewed: map[string]int{},
+		locked: map[string]string{}, renewed: map[string]int{},
 		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{

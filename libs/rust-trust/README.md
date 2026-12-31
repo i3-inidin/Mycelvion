@@ -60,7 +60,7 @@ Not a program.
 - A halt names its scope and identifier only in the log. The caller learns that it is halted, not why.
 - A list of revocations older than one minute decides nothing: tokens can then not be checked, and the call halts.
 - A key set counts for at most five minutes after it was asked for; then the call halts with `halted.keys`, because a key in it could be locked meanwhile.
-- Anybody can invent the name of a key. All calls together cause one look for newer keys in a second at most for each purpose, and a version that is older than one in the set was locked and is no reason to look.
+- Anybody can invent the name of a key. All calls together cause ten looks for newer keys in a second at most for each purpose, one after the other, and a version that is older than one in the set was locked and is no reason to look.
 - A data key does nothing any more five minutes after K18 was asked for it, or earlier when K18 says so, and its memory is cleared when it ends. The answer of K18 passes through the buffers of the connection, which are not cleared.
 - Sealed data opens only at the place it was sealed for, and a wrapped key only with its binding. An index needs a data key of its own, because whoever has the key can try texts.
 - When K18 is silent or the key is halted, there is no data key and the call halts with `halted.keys`.

@@ -31,8 +31,9 @@ const MAX_AGE: Duration = Duration::from_mins(5);
 /// How long nobody asks a K18 that has just failed.
 const PAUSE: Duration = Duration::from_secs(2);
 /// The time between two looks for unknown keys. Anybody can invent the name of a key, and that must
-/// not cause a request each time. Whoever comes in between waits, and one look serves them all.
-const LOOK: Duration = Duration::from_secs(1);
+/// not cause a request each time. Whoever comes in between waits, and one look serves them all. It
+/// is as short as in go-trust, so that nobody misses a time limit because of it.
+const LOOK: Duration = Duration::from_millis(100);
 
 /// Describes K18 for a client.
 ///
@@ -117,8 +118,8 @@ impl Keys {
     /// at once with a key that the set in memory does not have (K18 LLD 4.7). A key that is
     /// missing here as well does not count.
     ///
-    /// All callers together cause one such look in a second at most, whatever keys they name. So a
-    /// call can take a second longer than the look itself.
+    /// All callers together cause ten such looks in a second at most, one after the other, whatever
+    /// keys they name.
     ///
     /// # Errors
     ///

@@ -86,11 +86,11 @@ func TestAnUnknownKeyIsLookedUpBeforeItIsRefused(t *testing.T) {
 	})
 }
 
-// Somebody invents names of keys, 20 at a time for ten seconds. K18 is asked once in a second, everybody gets an
-// answer, and nobody with a good signature waits.
+// Somebody invents names of keys, 20 every 50 ms for ten seconds. K18 is asked ten times in a second, everybody gets
+// an answer at once, and nobody with a good signature waits.
 func TestInventedKeysDoNotBecomeManyQuestions(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		vault := &source{set: publish(t, 1), takes: 200 * time.Millisecond}
+		vault := &source{set: publish(t, 1), takes: 20 * time.Millisecond}
 		cache := keys.NewCache(vault.read)
 		if _, err := cache.KeySet(t.Context()); err != nil {
 			t.Fatal(err)
@@ -98,7 +98,7 @@ func TestInventedKeysDoNotBecomeManyQuestions(t *testing.T) {
 		time.Sleep(10 * time.Second)
 		var strangers sync.WaitGroup
 		begun := time.Now()
-		for attempt := range 100 {
+		for attempt := range 200 {
 			for each := range 20 {
 				strangers.Go(func() {
 					err := cache.Check(t.Context(), needs(version(1000+20*attempt+each)))
@@ -112,14 +112,14 @@ func TestInventedKeysDoNotBecomeManyQuestions(t *testing.T) {
 			if err := cache.Check(t.Context(), needs(version(1))); err != nil || time.Since(asked) != 0 {
 				t.Fatalf("a good signature waited %s, %v", time.Since(asked), err)
 			}
-			time.Sleep(100 * time.Millisecond)
+			time.Sleep(50 * time.Millisecond)
 		}
 		strangers.Wait()
-		if took := time.Since(begun); took > 12*time.Second {
+		if took := time.Since(begun); took > 10*time.Second+200*time.Millisecond {
 			t.Errorf("the last stranger was answered after %s", took)
 		}
-		// One look at the start, one before the strangers came, and one for each second that follows.
-		if vault.reads > 13 {
+		// One look at the start, one when the strangers came, and ten for each second that follows.
+		if vault.reads > 102 {
 			t.Errorf("K18 was asked %d times", vault.reads)
 		}
 	})
@@ -194,6 +194,33 @@ func TestASignatureChangesToTheNewKey(t *testing.T) {
 func TestAHaltedKeyWithoutASuccessorIsAHalt(t *testing.T) {
 	for _, reason := range []string{"halted.halt", "forbidden.state"} {
 		t.Run(reason, func(t *testing.T) { haltsWithoutASuccessor(t, reason) })
+	}
+}
+
+// One key of a pair can be locked alone. The other one is active then, and the purpose still has no key that is
+// asked for: a halt, and no mistake of the component.
+func TestHalfAPairIsAHalt(t *testing.T) {
+	const purpose = "k13.checkpoint"
+	for _, half := range []string{"classical", "post-quantum"} {
+		kernel, ctx := trusttest.New(t), servicetest.Run(t)
+		own := service(t, kernel, "k13", kernel.Vault.Address)
+		sign := func() error {
+			_, err := jose.SignSet(ctx, own.DualSigner(purpose), []byte("statement"))
+			return err
+		}
+		if err := sign(); err != nil {
+			t.Fatal(err)
+		}
+		kernel.Vault.LockOnly(purpose, half, "halted.halt")
+		for attempt := range 2 { // the second one begins with a key set that lacks the key
+			if found := code(t, sign()); found != "k13.halted.keys" {
+				t.Errorf("without its %s key, attempt %d: %s", half, attempt, found)
+			}
+		}
+		kernel.Vault.Renew(purpose)
+		if err := sign(); err != nil {
+			t.Errorf("with a new %s key: %v", half, err)
+		}
 	}
 }
 
