@@ -142,7 +142,9 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
         "400":
-          description: OAuth error (RFC 6749, 5.2)
+          description: >
+            OAuth error (RFC 6749, 5.2). Its problem has the code k02.invalid.connection when idp_hint names
+            no connection; anything else is a fault of the client
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }

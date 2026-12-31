@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
 )
@@ -141,6 +143,22 @@ func TestK01LearnsThatTheIDMIsGone(t *testing.T) {
 	}
 	if found := door.signIns(); len(found) != 0 {
 		t.Errorf("recorded %v", found)
+	}
+}
+
+func TestAWrongLinkIsNoFaultOfK01(t *testing.T) {
+	door, ctx := openDoor(t), servicetest.Run(t)
+	provider := door.Client("k01", tokens.Provider(door.unit.Address()), nil)
+	for code, change := range map[string]url.Values{
+		"k02.invalid.connection": {"idp_hint": {"partners"}},
+		"k02.invalid.request":    {"redirect_uri": {home + "/x"}},
+	} {
+		_, err := provider.Call(ctx, "pushAuthorization", client.Input{
+			Raw: door.wish(change), MediaType: "application/x-www-form-urlencoded",
+		}, nil)
+		if received, answered := client.Received(err); !answered || received.Code != code {
+			t.Errorf("K01 reads %v instead of %s", err, code)
+		}
 	}
 }
 
