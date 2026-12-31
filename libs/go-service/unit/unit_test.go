@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -64,7 +65,7 @@ func launch(t *testing.T, component Component, own map[string]string) *running {
 	t.Helper()
 	started := &running{log: servicetest.NewLog(), ended: make(chan error, 1)}
 	all := map[string]string{
-		"INSTALLATION": "test", "PROFILE": "development", "START_WAIT": "20s",
+		"INSTALLATION": "test", "PROFILE": "development",
 		"LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 	}
 	maps.Copy(all, own)
@@ -191,6 +192,26 @@ func TestUnitWaitsForAMissingComponentAndSaysSo(t *testing.T) {
 	}
 	close(available)
 	started.report(t, ready)
+}
+
+// Nobody starts a unit again because something else came an hour later, and its log stays readable.
+func TestUnitWaitsForAsLongAsItTakes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		log, begun := servicetest.NewLog(), time.Now()
+		base := &Base{Log: slog.New(log), Health: newHealth(Component{Workload: "k09"})}
+		err := base.Await(t.Context(), "k22", func(context.Context) error {
+			if time.Since(begun) < time.Hour {
+				return &url.Error{Op: "Get", URL: "https://k22", Err: errors.New("connection refused")}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Errorf("the unit gives up: %v", err)
+		}
+		if said := len(log.Messages()); said != 60 {
+			t.Errorf("the unit says %d times in an hour that it waits, not once a minute", said)
+		}
+	})
 }
 
 func TestRefusedStartEndsAtOnce(t *testing.T) {
