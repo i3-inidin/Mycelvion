@@ -60,7 +60,7 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 	if len(realm.Groups) != 2 || !slices.Equal(realm.Groups[0].Attributes["group-id"], []string{"auditors"}) {
 		t.Errorf("groups %+v", realm.Groups)
 	}
-	if len(realm.Clients) != 2 || realm.Clients[0].Redirects[0] != "https://mycelvion.example.org/v1/callback/staff" {
+	if len(realm.Clients) != 1 || realm.Clients[0].Redirects[0] != "https://mycelvion.example.org/v1/callback/staff" {
 		t.Errorf("clients %+v", realm.Clients)
 	}
 	if keys := realm.Clients[0].Attributes["jwks.url"]; keys != "http://customer:8080/v1/client-keys" {
@@ -70,8 +70,8 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first two are the accounts of the platform and of the administrator, who are no people.
-	for _, each := range realm.Users[2:] {
+	// The first one is the account of the platform, which is nobody.
+	for _, each := range realm.Users[1:] {
 		expected := []string{"/staff"}
 		if strings.HasPrefix(each.Name, "auditors-") {
 			expected = append(expected, "/auditors")
@@ -80,7 +80,7 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 			t.Errorf("%s is in %q", each.Name, each.Groups)
 		}
 	}
-	if len(realm.Users) != 6 || len(passwords) != 4 || passwords["auditors-1"] == passwords["auditors-2"] {
+	if len(realm.Users) != 5 || len(passwords) != 4 || passwords["auditors-1"] == passwords["auditors-2"] {
 		t.Errorf("there are %d people with %d passwords", len(realm.Users), len(passwords))
 	}
 }
@@ -130,13 +130,17 @@ func TestTheAdministratorChangesAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	settings := string(read(t, directory, AdministratorFile))
+	if own.Password == "" || !strings.Contains(settings, "ADMIN_PASSWORD="+own.Password+"\n") {
+		t.Error("Keycloak does not get the password of its administrator")
+	}
 	var said []string
 	answers := map[string]string{
-		"POST /realms/customer/protocol/openid-connect/token": `{"access_token":"of-the-administrator"}`,
-		"GET /admin/realms/customer/users":                    `[{"id":"7f1c","enabled":true,"kept":1}]`,
-		"PUT /admin/realms/customer/users/7f1c":               "",
-		"POST /scim/v2/Users":                                 `{"id":"p-1"}`,
-		"PATCH /scim/v2/Users/p-1":                            "",
+		"POST /realms/master/protocol/openid-connect/token": `{"access_token":"of-the-administrator"}`,
+		"GET /admin/realms/customer/users":                  `[{"id":"7f1c","enabled":true,"kept":1}]`,
+		"PUT /admin/realms/customer/users/7f1c":             "",
+		"POST /scim/v2/Users":                               `{"id":"p-1"}`,
+		"PATCH /scim/v2/Users/p-1":                          "",
 	}
 	office, err := NewAdministrator(directory, way(func(r *http.Request) *http.Response {
 		content, _ := io.ReadAll(r.Body)

@@ -27,20 +27,34 @@ const (
 	plainType     = "application/json"
 	scimType      = "application/scim+json"
 	formType      = "application/x-www-form-urlencoded"
+
+	// The administrator of Keycloak itself, whom its realm master knows. A client of the customer's realm
+	// would need a scope of Keycloak's own for these calls, and somebody with rights in that realm would be
+	// one of the people that the platform reads.
+	administratorName = "admin"
+	administratorSite = "https://" + ProviderHost + "/realms/master/protocol/openid-connect/token"
+	administratorTool = "admin-cli"
 )
 
 // secrets are what somebody at the customer proves themselves with. They are new in every run.
 type secrets struct {
-	// Client is that of the administrator at the identity provider, Push that of the identity provider at
-	// the platform.
-	Client string `json:"client"`
-	Push   string `json:"push"`
+	// Password is that of the administrator at the identity provider, Push the token of the identity
+	// provider at the platform.
+	Password string `json:"password"`
+	Push     string `json:"push"`
 }
 
 // newSecrets returns secrets that nobody knew before. K02 takes no token to push with that has less than
 // 256 bits.
 func newSecrets() secrets {
-	return secrets{Client: rand.Text(), Push: rand.Text() + rand.Text()}
+	return secrets{Password: rand.Text(), Push: rand.Text() + rand.Text()}
+}
+
+// environment returns the settings with which Keycloak makes its administrator.
+func (s secrets) environment() []byte {
+	return fmt.Appendf(nil,
+		"KC_BOOTSTRAP_ADMIN_USERNAME=%s\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\n", administratorName, s.Password,
+	)
 }
 
 // secretsOf returns the secrets of an outside world.
@@ -113,8 +127,9 @@ func (a *Administrator) account(ctx context.Context, name string) (token string,
 		Token string `json:"access_token"`
 	}
 	err = a.send(ctx, message{
-		http.MethodPost, issuer + "/protocol/openid-connect/token", "", formType, url.Values{
-			"grant_type": {"client_credentials"}, "client_id": {administration}, "client_secret": {a.own.Client},
+		http.MethodPost, administratorSite, "", formType, url.Values{
+			"grant_type": {"password"}, "client_id": {administratorTool},
+			"username": {administratorName}, "password": {a.own.Password},
 		},
 	}, &given)
 	if err != nil {

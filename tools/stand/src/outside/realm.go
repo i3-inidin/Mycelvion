@@ -21,9 +21,6 @@ const (
 	// groupAttribute has the identifier of a group. Its value is the name here, so that the shipped rules
 	// of K03 find the groups they name.
 	groupAttribute = "group-id"
-	// administration is the program with which the customer's administrator changes accounts. It is the
-	// client of the realm that may do so.
-	administration = "administration"
 	// management is the client of Keycloak that has the rights over a realm as its roles.
 	management = "realm-management"
 
@@ -61,11 +58,14 @@ func peopleOf(groups []string) []person {
 // object is a part of the document.
 type object = map[string]any
 
-// realmOf returns the document that Keycloak reads at its first start. The secret is that of the customer's
-// administrator.
-func realmOf(groups []string, people []person, secret string) ([]byte, error) {
+// realmOf returns the document that Keycloak reads at its first start.
+func realmOf(groups []string, people []person) ([]byte, error) {
 	var known []object
-	accounts := []object{accountOf(platformName, "view-users"), accountOf(administration, "manage-users")}
+	// The platform reads the directory by itself, under an account of its own.
+	accounts := []object{{
+		"username": "service-account-" + platformName, "enabled": true, "serviceAccountClientId": platformName,
+		"clientRoles": object{management: []string{"view-users"}},
+	}}
 	for _, group := range slices.Concat(groups, []string{everybody}) {
 		// Keycloak's directory knows a group by its ID only, so that is the identifier as well.
 		known = append(known, object{
@@ -86,20 +86,9 @@ func realmOf(groups []string, people []person, secret string) ([]byte, error) {
 	return json.Marshal(object{
 		"realm": realmName, "enabled": true, "sslRequired": "external", "registrationAllowed": false,
 		"scimApiEnabled": true, "groups": known, "users": accounts,
-		"clients": []object{platform(), {
-			"clientId": administration, "enabled": true, "protocol": "openid-connect", "standardFlowEnabled": false,
-			"serviceAccountsEnabled": true, "clientAuthenticatorType": "client-secret", "secret": secret,
-		}},
+		"clients":             []object{platform()},
 		"clientScopeMappings": object{management: []object{{"client": platformName, "roles": []string{"view-users"}}}},
 	}, json.Deterministic(true))
-}
-
-// accountOf returns the account under which a client works by itself, with a right over the realm.
-func accountOf(client, right string) object {
-	return object{
-		"username": "service-account-" + client, "enabled": true, "serviceAccountClientId": client,
-		"clientRoles": object{management: []string{right}},
-	}
 }
 
 // platform returns the platform as a client. Its tokens for the directory allow nothing but to read it.

@@ -72,6 +72,7 @@ func (s *Stand) provider() service {
 		Environment: map[string]string{
 			"KC_HOSTNAME": "https://" + outside.ProviderHost, "KC_PROXY_HEADERS": "xforwarded",
 		},
+		Settings: []string{s.path("outside", outside.AdministratorFile)},
 		Volumes:  []volume{s.input("outside/"+outside.RealmFiles, "/opt/keycloak/data/import")},
 		Networks: map[string]attachment{outside.ProviderName: {}},
 		Dropped:  []string{"ALL"}, Security: []string{"no-new-privileges:true"}, Memory: "1536m", Processes: 2048,

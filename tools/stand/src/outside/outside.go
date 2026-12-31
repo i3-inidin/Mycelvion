@@ -35,6 +35,8 @@ const (
 	stampsFile   = "stamps.pem"
 	peopleFile   = "people.json"
 	secretsFile  = "secrets.json"
+	// AdministratorFile has the settings with which Keycloak makes its administrator at the first start.
+	AdministratorFile = "administrator.env"
 )
 
 // The directories of the outside world: one for each of its programs, one with a directory for each door
@@ -68,7 +70,7 @@ func Create(directory string, groups []string) error {
 		return err
 	}
 	people, own := peopleOf(groups), newSecrets()
-	realm, realmErr := realmOf(groups, people, own.Client)
+	realm, realmErr := realmOf(groups, people)
 	kept, keptErr := json.Marshal(own)
 	list, listErr := json.Marshal(people)
 	provider, providerErr := authority.certify(ProviderHost)
@@ -84,6 +86,7 @@ func Create(directory string, groups []string) error {
 	}
 	files := map[string][]byte{
 		anchorFile: authority.anchor(), peopleFile: list, secretsFile: kept,
+		AdministratorFile:                own.environment(),
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		SupplierFiles + "/" + identityFile: supplier,
