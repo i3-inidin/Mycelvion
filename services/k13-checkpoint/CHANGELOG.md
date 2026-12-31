@@ -19,3 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The first entry of a new epoch counts only when `k13-acceptor` of this installation has written it.
 - `latestCheckpoint` can be limited to an epoch (`epoch`) and to trees of a size (`within`).
 - The entry `k13.timestamp` names the epoch of its checkpoint.
+
+### Fixed
+
+- A key of K18 that is replaced while a checkpoint is made, or that another process has already signed with, no longer costs an attempt: the unit reads the keys again and repeats the comparison and the signature, once. After an emergency rotation the new key signs nothing that follows from a checkpoint by the locked one.
