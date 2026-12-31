@@ -12,25 +12,22 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
-// isOpen is for an area that nothing halts.
-func isOpen() error { return nil }
-
 func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
 	k02 := &provider{idle: usual}
 	service, _ := started(k02)
 	open(t, service, 1)
-	if chosen, err := service.ChooseArea(t.Context(), "value", "works", isOpen); err != nil || chosen.Area != "works" {
+	if chosen, err := service.ChooseArea(t.Context(), "value", "works"); err != nil || chosen.Area != "works" {
 		t.Fatalf("the person goes on in %+v, %v", chosen, err)
 	}
 	open(t, service, 2)
 	if len(k02.given) != 2 || k02.given[1] != "works" {
 		t.Errorf("the tokens are for %q", k02.given)
 	}
-	_, err := service.ChooseArea(t.Context(), "value", "elsewhere", isOpen)
+	_, err := service.ChooseArea(t.Context(), "value", "elsewhere")
 	if !errors.Is(err, session.ErrForeignArea) {
 		t.Errorf("an area of others gives %v", err)
 	}
-	if _, err := service.ChooseArea(t.Context(), "another value", "works", isOpen); !errors.Is(err, session.ErrOver) {
+	if _, err := service.ChooseArea(t.Context(), "another value", "works"); !errors.Is(err, session.ErrOver) {
 		t.Errorf("another value gives %v", err)
 	}
 }
@@ -44,7 +41,7 @@ func TestNobodyChangesTheAreaWithoutATokenForIt(t *testing.T) {
 		service, kept := started(k02)
 		open(t, service, 1)
 		k02.failure = failure
-		if _, err := service.ChooseArea(t.Context(), "value", "works", isOpen); !errors.Is(err, failure) {
+		if _, err := service.ChooseArea(t.Context(), "value", "works"); !errors.Is(err, failure) {
 			t.Errorf("%v: the person changes the area: %v", failure, err)
 		}
 		if !slices.Equal(kept.ended, expected) {
@@ -53,24 +50,6 @@ func TestNobodyChangesTheAreaWithoutATokenForIt(t *testing.T) {
 		if found := kept.open["value"]; expected == nil && found.Area != "default" {
 			t.Errorf("%v: the person is in %q", failure, found.Area)
 		}
-	}
-}
-
-func TestAnAreaCanBeHaltedWhileSomebodyChoosesIt(t *testing.T) {
-	k02 := &provider{idle: usual}
-	service, kept := started(k02)
-	halted := errors.New("the area is halted")
-	_, err := service.ChooseArea(t.Context(), "value", "works", func() error {
-		if len(k02.given) == 0 {
-			return nil
-		}
-		return halted
-	})
-	if found := kept.open["value"]; !errors.Is(err, halted) || found.Area != "default" {
-		t.Errorf("the person is in %q: %v", found.Area, err)
-	}
-	if _, err := service.Open(t.Context(), "value"); err != nil || k02.given[len(k02.given)-1] != "default" {
-		t.Errorf("the tokens are for %q: %v", k02.given, err)
 	}
 }
 
@@ -87,7 +66,7 @@ func TestAFaultInOneAreaDoesNotKeepSomebodyThere(t *testing.T) {
 		}
 		k02.failure = nil
 		time.Sleep(time.Second)
-		chosen, err := service.ChooseArea(t.Context(), "value", "works", isOpen)
+		chosen, err := service.ChooseArea(t.Context(), "value", "works")
 		if err != nil || chosen.Area != "works" {
 			t.Errorf("the person goes on in %+v, %v", chosen, err)
 		}

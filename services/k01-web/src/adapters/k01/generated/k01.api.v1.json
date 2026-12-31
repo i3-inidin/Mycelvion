@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.14.0",
+ "version": "0.15.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -2751,6 +2751,339 @@
     },
     "503": {
      "application/problem+json": "op.agentDirectory.503"
+    }
+   }
+  },
+  {
+   "id": "listHalts",
+   "method": "GET",
+   "path": "/api/v1/halts",
+   "summary": "Halts that the person may order or release, the newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listHalts.parameter.before"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listHalts.parameter.state"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listHalts.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listHalts.200"
+    },
+    "400": {
+     "application/problem+json": "op.listHalts.400"
+    },
+    "401": {
+     "application/problem+json": "op.listHalts.401"
+    },
+    "403": {
+     "application/problem+json": "op.listHalts.403"
+    },
+    "404": {
+     "application/problem+json": "op.listHalts.404"
+    },
+    "429": {
+     "application/problem+json": "op.listHalts.429"
+    },
+    "500": {
+     "application/problem+json": "op.listHalts.500"
+    },
+    "502": {
+     "application/problem+json": "op.listHalts.502"
+    },
+    "503": {
+     "application/problem+json": "op.listHalts.503"
+    }
+   }
+  },
+  {
+   "id": "orderHalt",
+   "method": "POST",
+   "path": "/api/v1/halts",
+   "summary": "Halt something",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.orderHalt.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.orderHalt.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.orderHalt.201"
+    },
+    "400": {
+     "application/problem+json": "op.orderHalt.400"
+    },
+    "401": {
+     "application/problem+json": "op.orderHalt.401"
+    },
+    "403": {
+     "application/problem+json": "op.orderHalt.403"
+    },
+    "409": {
+     "application/problem+json": "op.orderHalt.409"
+    },
+    "429": {
+     "application/problem+json": "op.orderHalt.429"
+    },
+    "500": {
+     "application/problem+json": "op.orderHalt.500"
+    },
+    "502": {
+     "application/problem+json": "op.orderHalt.502"
+    },
+    "503": {
+     "application/problem+json": "op.orderHalt.503"
+    }
+   }
+  },
+  {
+   "id": "listHaltScopes",
+   "method": "GET",
+   "path": "/api/v1/halt-scopes",
+   "summary": "What the person may halt and release",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listHaltScopes.200"
+    },
+    "400": {
+     "application/problem+json": "op.listHaltScopes.400"
+    },
+    "401": {
+     "application/problem+json": "op.listHaltScopes.401"
+    },
+    "403": {
+     "application/problem+json": "op.listHaltScopes.403"
+    },
+    "429": {
+     "application/problem+json": "op.listHaltScopes.429"
+    },
+    "500": {
+     "application/problem+json": "op.listHaltScopes.500"
+    },
+    "502": {
+     "application/problem+json": "op.listHaltScopes.502"
+    },
+    "503": {
+     "application/problem+json": "op.listHaltScopes.503"
+    }
+   }
+  },
+  {
+   "id": "getHalt",
+   "method": "GET",
+   "path": "/api/v1/halts/{halt}",
+   "summary": "One halt with its signed release",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "halt",
+     "in": "path",
+     "required": true,
+     "schema": "op.getHalt.parameter.halt"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getHalt.200"
+    },
+    "400": {
+     "application/problem+json": "op.getHalt.400"
+    },
+    "401": {
+     "application/problem+json": "op.getHalt.401"
+    },
+    "403": {
+     "application/problem+json": "op.getHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.getHalt.404"
+    },
+    "429": {
+     "application/problem+json": "op.getHalt.429"
+    },
+    "500": {
+     "application/problem+json": "op.getHalt.500"
+    },
+    "502": {
+     "application/problem+json": "op.getHalt.502"
+    },
+    "503": {
+     "application/problem+json": "op.getHalt.503"
+    }
+   }
+  },
+  {
+   "id": "confirmHalt",
+   "method": "POST",
+   "path": "/api/v1/halts/{halt}/confirmations",
+   "summary": "Confirm a halt of the installation as the second person",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "halt",
+     "in": "path",
+     "required": true,
+     "schema": "op.confirmHalt.parameter.halt"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.confirmHalt.200"
+    },
+    "400": {
+     "application/problem+json": "op.confirmHalt.400"
+    },
+    "401": {
+     "application/problem+json": "op.confirmHalt.401"
+    },
+    "403": {
+     "application/problem+json": "op.confirmHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmHalt.404"
+    },
+    "409": {
+     "application/problem+json": "op.confirmHalt.409"
+    },
+    "429": {
+     "application/problem+json": "op.confirmHalt.429"
+    },
+    "500": {
+     "application/problem+json": "op.confirmHalt.500"
+    },
+    "502": {
+     "application/problem+json": "op.confirmHalt.502"
+    },
+    "503": {
+     "application/problem+json": "op.confirmHalt.503"
+    }
+   }
+  },
+  {
+   "id": "releaseHalt",
+   "method": "POST",
+   "path": "/api/v1/halts/{halt}/release",
+   "summary": "Release a halt; for the installation two people have to",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "halt",
+     "in": "path",
+     "required": true,
+     "schema": "op.releaseHalt.parameter.halt"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.releaseHalt.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.releaseHalt.200"
+    },
+    "400": {
+     "application/problem+json": "op.releaseHalt.400"
+    },
+    "401": {
+     "application/problem+json": "op.releaseHalt.401"
+    },
+    "403": {
+     "application/problem+json": "op.releaseHalt.403"
+    },
+    "404": {
+     "application/problem+json": "op.releaseHalt.404"
+    },
+    "409": {
+     "application/problem+json": "op.releaseHalt.409"
+    },
+    "429": {
+     "application/problem+json": "op.releaseHalt.429"
+    },
+    "500": {
+     "application/problem+json": "op.releaseHalt.500"
+    },
+    "502": {
+     "application/problem+json": "op.releaseHalt.502"
+    },
+    "503": {
+     "application/problem+json": "op.releaseHalt.503"
     }
    }
   }
@@ -8458,6 +8791,786 @@
    "op.agentDirectory.parameter.accepts": {
     "type": "string",
     "maxLength": 64
+   },
+   "k01-api.HaltList": {
+    "description": "What K14 says about halts, with the time by the clock of K01.",
+    "type": "object",
+    "required": [
+     "now",
+     "halts"
+    ],
+    "properties": {
+     "now": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "halts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k14-halt.Halt"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.Halt": {
+    "description": "A halt with the people and texts behind it, for those who may see halts.",
+    "type": "object",
+    "required": [
+     "id",
+     "scope",
+     "effect",
+     "reason",
+     "state",
+     "authors",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope": {
+      "$ref": "#/$defs/k14-halt.Scope"
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "description": "As ordered; during the observation a halt stops actions only",
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "reason": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "$ref": "#/$defs/k14-halt.ReasonCode"
+       },
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       }
+      },
+      "additionalProperties": false
+     },
+     "review_ref": {
+      "$ref": "#/$defs/k14-halt.ReviewRef"
+     },
+     "state": {
+      "description": "pending: waits for the second person and stops nothing yet. active: in force. observation: released, but it still stops actions, and a new halt or an anomaly makes it active again. released: over. lapsed: over without ever being in force, because nobody confirmed it in time.\n",
+      "type": "string",
+      "enum": [
+       "pending",
+       "active",
+       "observation",
+       "released",
+       "lapsed"
+      ]
+     },
+     "authors": {
+      "description": "Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "$ref": "#/$defs/k02-access-token.Pseudonym"
+      }
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "confirm_until": {
+      "description": "Until then the second person can confirm; only while pending",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "observation_until": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "released": {
+      "description": "End of a halt that is released or lapsed",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "release": {
+      "$ref": "#/$defs/k14-halt.Release"
+     },
+     "follow_ups": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k14-halt.FollowUp"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.Scope": {
+    "description": "What a halt covers (K14 LLD 2). Halts of scope system come only from the watchers of K14; they cover the whole installation, need no second person and end when their signal returns.\n",
+    "type": "string",
+    "enum": [
+     "installation",
+     "area",
+     "agent",
+     "tool",
+     "action_type",
+     "task",
+     "token",
+     "key",
+     "system"
+    ]
+   },
+   "k14-halt.Target": {
+    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none. With its scope it is the name of a resource of K03, which bounds its length.\n",
+    "type": "string",
+    "maxLength": 240,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+   },
+   "k14-halt.Effect": {
+    "description": "stop: every call the halt covers. read_only: actions and the components that take part in them; reading and models go on.\n",
+    "type": "string",
+    "enum": [
+     "stop",
+     "read_only"
+    ]
+   },
+   "k14-halt.ReasonCode": {
+    "description": "evidence_missing and keys_unavailable come only from the watchers of K14; state_lost is the halt with which K14 begins after the loss of its own data (K14 LLD 3.8).\n",
+    "type": "string",
+    "enum": [
+     "incident",
+     "misuse",
+     "test",
+     "report",
+     "other",
+     "evidence_missing",
+     "keys_unavailable",
+     "state_lost"
+    ]
+   },
+   "k14-halt.ReviewRef": {
+    "description": "Reference to the documented review that stands in for the second person (K14 LLD 3.3)",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+   },
+   "k14-halt.Release": {
+    "description": "The release by people; a system halt that ends by itself has none.",
+    "type": "object",
+    "required": [
+     "approvals",
+     "observation_minutes"
+    ],
+    "properties": {
+     "approvals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "author",
+        "justification",
+        "approved"
+       ],
+       "properties": {
+        "author": {
+         "$ref": "#/$defs/k02-access-token.Pseudonym"
+        },
+        "justification": {
+         "type": "string",
+         "maxLength": 1000
+        },
+        "approved": {
+         "$ref": "#/$defs/common.Timestamp"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "confirm_until": {
+      "description": "Until then the second person can approve; only while one is missing",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "observation_minutes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "statement": {
+      "description": "The signed release (key purpose k14.release); only in the answer of getHalt",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.SignatureSet"
+       },
+       {
+        "properties": {
+         "payload": {
+          "contentMediaType": "application/json",
+          "contentSchema": {
+           "$ref": "#/$defs/k14-halt.ReleaseStatement"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.ReleaseStatement": {
+    "description": "What K14 signs when people release a halt (K14 LLD 3.4).",
+    "type": "object",
+    "required": [
+     "type",
+     "installation",
+     "halt",
+     "scope",
+     "effect",
+     "approvals",
+     "observation_minutes",
+     "issued"
+    ],
+    "properties": {
+     "type": {
+      "const": "mycelvion.halt-release.v1"
+     },
+     "installation": {
+      "type": "string"
+     },
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope": {
+      "$ref": "#/$defs/k14-halt.Scope"
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "approvals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "author",
+        "justification_hash",
+        "approved"
+       ],
+       "properties": {
+        "author": {
+         "$ref": "#/$defs/k02-access-token.Pseudonym"
+        },
+        "justification_hash": {
+         "$ref": "#/$defs/common.Hash"
+        },
+        "approved": {
+         "$ref": "#/$defs/common.Timestamp"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "observation_minutes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "issued": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.FollowUp": {
+    "description": "What K14 has to order from another component because of the halt, besides the state and the events that everybody follows (K14 LLD 3.6).\n",
+    "type": "object",
+    "required": [
+     "component"
+    ],
+    "properties": {
+     "component": {
+      "type": "string",
+      "pattern": "^k[0-9]{2}$"
+     },
+     "done": {
+      "description": "When the component confirmed it; absent as long as K14 tries",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listHalts.200": {
+    "$ref": "#/$defs/k01-api.HaltList"
+   },
+   "op.listHalts.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listHalts.parameter.state": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "active",
+     "observation",
+     "released",
+     "lapsed"
+    ]
+   },
+   "op.listHalts.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k14-halt.HaltOrder": {
+    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type. A target whose form cannot be one of its scope is refused, because its halt would stop nothing. For a task it is the run, not the ID of the task or the session, which has the same form.\n",
+    "type": "object",
+    "required": [
+     "scope",
+     "effect",
+     "reason"
+    ],
+    "properties": {
+     "scope": {
+      "$ref": "#/$defs/k14-halt.OrderableScope"
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "reason": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "type": "string",
+        "enum": [
+         "incident",
+         "misuse",
+         "test",
+         "report",
+         "other"
+        ]
+       },
+       "text": {
+        "description": "For the people who decide about the release; stays in K14",
+        "type": "string",
+        "maxLength": 500
+       }
+      },
+      "additionalProperties": false
+     },
+     "review_ref": {
+      "$ref": "#/$defs/k14-halt.ReviewRef"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "scope": {
+        "const": "installation"
+       },
+       "target": false
+      }
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "area"
+       },
+       "target": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "agent"
+       },
+       "target": {
+        "pattern": "^a-[0-9a-z]{26}$"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "tool"
+       },
+       "target": {
+        "$ref": "#/$defs/k14-halt.Tool"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "action_type"
+       },
+       "target": {
+        "$ref": "#/$defs/k11-action.ActionType"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "enum": [
+         "task",
+         "token"
+        ]
+       },
+       "target": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "key"
+       },
+       "target": {
+        "$ref": "#/$defs/common.KeyRef"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     }
+    ]
+   },
+   "k14-halt.OrderableScope": {
+    "description": "A scope that people can halt",
+    "type": "string",
+    "enum": [
+     "installation",
+     "area",
+     "agent",
+     "tool",
+     "action_type",
+     "task",
+     "token",
+     "key"
+    ]
+   },
+   "k14-halt.Tool": {
+    "description": "ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g. erp-payments. A halt names a tool without its version and covers all of them. The ID of the entry is refused: a halt with it in place of the ID of the tool would stop nothing.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+    "not": {
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "op.orderHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltOrder"
+   },
+   "k01-api.HaltView": {
+    "type": "object",
+    "required": [
+     "now",
+     "halt"
+    ],
+    "properties": {
+     "now": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "halt": {
+      "$ref": "#/$defs/k14-halt.Halt"
+     },
+     "target_check": {
+      "$ref": "#/$defs/k01-api.TargetCheck"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k01-api.TargetCheck": {
+    "description": "Only after an order with a target: whether what it halts is there. The halt is in force in any case. found: K02 knows the agent, K04 the tool, or it is the area of the person. not_found: they know none that this person may see, so the halt perhaps stops nothing. not_checked: nobody answers for this scope, or not at the moment.\n",
+    "type": "string",
+    "enum": [
+     "found",
+     "not_found",
+     "not_checked"
+    ]
+   },
+   "op.orderHalt.201": {
+    "$ref": "#/$defs/k01-api.HaltView"
+   },
+   "op.orderHalt.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k01-api.HaltScopes": {
+    "type": "object",
+    "required": [
+     "now",
+     "scopes"
+    ],
+    "properties": {
+     "now": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "scopes": {
+      "$ref": "#/$defs/k14-halt.HaltScopes"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.HaltScopes": {
+    "description": "What a person may do. The scope area means only the area in which they are.",
+    "type": "object",
+    "required": [
+     "decided",
+     "order",
+     "release"
+    ],
+    "properties": {
+     "decided": {
+      "description": "Whether K03 has decided this. If not, the scopes to halt come from remembered roles, and nobody can release anything at the moment.\n",
+      "type": "boolean"
+     },
+     "order": {
+      "description": "What they may halt; they may also confirm a halt of the installation if it is here",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k14-halt.OrderableScope"
+      }
+     },
+     "release": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k14-halt.OrderableScope"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listHaltScopes.200": {
+    "$ref": "#/$defs/k01-api.HaltScopes"
+   },
+   "op.listHaltScopes.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHaltScopes.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.200": {
+    "$ref": "#/$defs/k01-api.HaltView"
+   },
+   "op.getHalt.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.parameter.halt": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.confirmHalt.200": {
+    "$ref": "#/$defs/k01-api.HaltView"
+   },
+   "op.confirmHalt.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmHalt.parameter.halt": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k14-halt.HaltRelease": {
+    "description": "What a person says when they release a halt.",
+    "type": "object",
+    "required": [
+     "justification"
+    ],
+    "properties": {
+     "justification": {
+      "description": "Why the halt can end; stays in K14, only its hash is signed and proved",
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+     },
+     "observation_minutes": {
+      "description": "Without it, the time the operator has set for the scope",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.releaseHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltRelease"
+   },
+   "op.releaseHalt.200": {
+    "$ref": "#/$defs/k01-api.HaltView"
+   },
+   "op.releaseHalt.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.401": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.500": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.502": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.releaseHalt.parameter.halt": {
+    "$ref": "#/$defs/common.Id"
    }
   }
  }

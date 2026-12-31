@@ -1,0 +1,196 @@
+# Path items of k01-api.openapi.yaml (k01.api.v1) for halts: what is halted, ordering a halt, confirming it
+# as the second person, and releasing it. Kept here because of the size target (guideline 2.2). Versioned
+# with k01-api.openapi.yaml. K14 answers all of it, during every halt (K01 LLD part 4, 1.1 and 3.3).
+#
+# What a person learns when it does not work:
+#   403 k01.forbidden.denied     they may not do it, or may not see halts at all
+#   503 k01.halted.undecided     nobody has decided whether they may do it: K03 or K13 is missing. Nothing
+#                                has changed; a halt stays in force
+#   503 k01.halted.keys          a release is not signed, because K18 is missing; the halt stays in force
+#   503 k01.halted.halt_state    nobody can say what is halted: K14 has no majority or does not answer. After
+#                                an order, a confirmation or a release nobody knows whether K14 has taken it
+#   503 k01.halted.provider      K02 gives no token for K14; nothing has changed
+#   409 k01.conflict.same_person, k01.conflict.halt_state, k01.conflict.halt_limit and
+#       k01.conflict.idempotency as in K14
+# Licence: AGPL-3.0-only
+halts:
+  get:
+    tags: [Halts]
+    operationId: listHalts
+    security:
+      - session: []
+      - accessToken: []
+    summary: "Halts that the person may order or release, the newest first"
+    description: >
+      Whoever may order or release a halt sees it with its people, its texts and the state of its return
+      (K14 LLD 3.2). Whoever may do neither gets k01.forbidden.denied instead of an empty list; what
+      stands still for them is in the session (halted in k01.web.v1). What waits for a second person: a
+      halt in the state pending, until confirm_until, and an active one that has release.confirm_until,
+      until then. An empty list does not say that nothing is halted.
+    parameters:
+      - name: before
+        in: query
+        description: >
+          Last halt of the page before; without it the list starts with the newest. 404 when it is not
+          there any more; then the list starts anew.
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - name: state
+        in: query
+        schema: { type: string, enum: [pending, active, observation, released, lapsed] }
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: >
+          Halts, also those that ended in the last 90 days. A page with fewer than the limit is the last
+        content:
+          application/json:
+            schema:
+              $ref: "k01-api.schemas.yaml#/$defs/HaltList"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Halts]
+    operationId: orderHalt
+    summary: Halt something
+    description: >
+      The halt is in force when the answer arrives, everywhere within two seconds. Only a halt of the
+      installation without a documented review is pending first: it stops nothing until a second person
+      confirms it or orders the same within ten minutes. Without an answer, or with
+      k01.halted.halt_state, nobody knows whether it is in force; the same request with the same
+      Idempotency-Key says so and orders nothing twice. K01 also asks whether the target is there
+      (target_check); the order never waits for that.
+    parameters:
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k14-halt.schemas.yaml#/$defs/HaltOrder" }
+    responses:
+      "201":
+        description: In force, or pending a second person
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/HaltView" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+halt-scopes:
+  get:
+    tags: [Halts]
+    operationId: listHaltScopes
+    security:
+      - session: []
+      - accessToken: []
+    summary: What the person may halt and release
+    description: >
+      Without it the application cannot offer only what the person may do. It is no permission: K03 decides
+      again about every order and release. An area is only the one in which the person is; for another one
+      of theirs they go there first (chooseArea of k01.web.v1), also if it is halted.
+    responses:
+      "200":
+        description: The scopes
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/HaltScopes" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+halts-halt:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Halt"
+  get:
+    tags: [Halts]
+    operationId: getHalt
+    security:
+      - session: []
+      - accessToken: []
+    summary: One halt with its signed release
+    description: "One halt with its signed release, for the same people as in the list."
+    responses:
+      "200":
+        description: The halt
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/HaltView" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+halts-halt-confirmations:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Halt"
+  post:
+    tags: [Halts]
+    operationId: confirmHalt
+    summary: "Confirm a halt of the installation as the second person"
+    description: >
+      The halt is in force when the answer arrives. The person who has ordered it gets 409
+      k01.conflict.same_person, and everybody k01.conflict.halt_state when it does not wait any more. A
+      repeat by the second person changes nothing and gets the halt.
+    responses:
+      "200":
+        description: In force
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/HaltView" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+halts-halt-release:
+  parameters:
+    - $ref: "k01-api.openapi.yaml#/components/parameters/Halt"
+  post:
+    tags: [Halts]
+    operationId: releaseHalt
+    summary: Release a halt; for the installation two people have to
+    description: >
+      The halt goes into observation: actions stay stopped until observation_until, and a new halt or an
+      anomaly makes it active again. A halt of the installation stays active until a second person has
+      released it too within ten minutes; the first one gets k01.conflict.same_person when they try
+      again. System halts end only by themselves (k01.conflict.halt_state).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k14-halt.schemas.yaml#/$defs/HaltRelease" }
+    responses:
+      "200":
+        description: In observation, or still active until a second person releases it too
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/HaltView" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
