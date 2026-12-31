@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_identity::local_ca::LocalAuthority;
-use mycelvion_service::local_container::{Container, Plan};
+use mycelvion_service::local_container::{Container, Network, Plan};
 use mycelvion_service::local_installation::Installation;
 use mycelvion_wire::Id;
 use tokio::sync::OnceCell;
@@ -18,6 +18,9 @@ use tokio::time::{Instant, sleep};
 
 use crate::access::SERVER as WORKLOAD;
 use crate::{Access, Session, SignIn};
+
+/// The port of the server in its container.
+const PORT: u16 = 5432;
 
 /// The version that the installation uses.
 const IMAGE: &str = "postgres:18.7-trixie@\
@@ -62,7 +65,7 @@ impl Server {
         let password = Id::generate().to_string();
         let container = Container::start(&Plan {
             image: IMAGE,
-            port: 5432,
+            port: PORT,
             values: &[
                 ("SERVER", &files.certificate),
                 ("SERVER_KEY", &files.key),
@@ -200,6 +203,19 @@ impl LocalDatabase {
             ("DATABASE_USER", self.name.clone()),
             ("DATABASE_PASSWORD_FILE", file.to_owned()),
         ])
+    }
+
+    /// Returns how the component signs in over a way of its own, which can end without a word, as if
+    /// the server had lost its power. For everybody else the server goes on.
+    ///
+    /// # Errors
+    ///
+    /// Returns why there is no such way.
+    pub fn vanishing(&self) -> Result<(SignIn, Network), Cause> {
+        let way = self.server.container.join(PORT)?;
+        let mut sign_in = self.sign_in();
+        sign_in.address.clone_from(&way.address);
+        Ok((sign_in, way))
     }
 
     /// Ends all connections and lets nobody in, as during an outage of the server.
