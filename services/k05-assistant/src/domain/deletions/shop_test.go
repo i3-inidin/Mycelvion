@@ -112,20 +112,17 @@ func (s *shop) Standing(_ context.Context, cited []wire.ID) (found deletions.Sta
 	return found, nil
 }
 
-func (s *shop) ClaimsWithheld(_ context.Context, conversation wire.ID, sources []wire.ID, claims int) error {
-	return s.write("withheld", conversation, sources, claims)
-}
-
-func (s *shop) ClaimsGivenBack(_ context.Context, conversation wire.ID, sources []wire.ID, claims int) error {
-	return s.write("given back", conversation, sources, claims)
-}
-
-// write adds an entry to the chain.
-func (s *shop) write(change string, conversation wire.ID, sources []wire.ID, claims int) error {
-	if s.chain == nil {
-		s.entries = append(s.entries, fmt.Sprintf("%s %s %v %d", conversation, change, sources, claims))
+func (s *shop) ClaimsShifted(_ context.Context, conversation wire.ID, withheld, back deletions.Portion) error {
+	if s.chain != nil {
+		return s.chain
 	}
-	return s.chain
+	if len(withheld.Sources) > 0 {
+		s.entries = append(s.entries, fmt.Sprintf("%s withheld %v %d", conversation, withheld.Sources, withheld.Claims))
+	}
+	if len(back.Sources) > 0 {
+		s.entries = append(s.entries, fmt.Sprintf("%s given back %v %d", conversation, back.Sources, back.Claims))
+	}
+	return nil
 }
 
 // errStuck is a failure that is about one answer only.

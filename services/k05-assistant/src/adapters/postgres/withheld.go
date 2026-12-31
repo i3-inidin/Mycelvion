@@ -17,6 +17,10 @@ import (
 const (
 	selectCited = `SELECT conversation::text, answer::text, originals::text[], withheld::text[] FROM turn
 WHERE answer > $1 AND originals <> '{}' ORDER BY answer LIMIT $2`
+	// keepConversation keeps the conversation from being deleted, and finds none that is. It does not get into
+	// the way of questions, or of a person who closes the conversation.
+	keepConversation = "SELECT 1 FROM conversation WHERE id = $1 FOR KEY SHARE SKIP LOCKED"
+
 	lockTurn       = "SELECT content, withheld::text[] FROM turn WHERE answer = $1 FOR UPDATE"
 	updateWithheld = "UPDATE turn SET withheld = coalesce($2::text[], '{}')::uuid[] WHERE answer = $1"
 	// countWithheld counts only what the answer still cites. An instance of an older version takes something out
@@ -24,6 +28,9 @@ WHERE answer > $1 AND originals <> '{}' ORDER BY answer LIMIT $2`
 	countWithheld = `SELECT count(DISTINCT answer), count(DISTINCT source)
 FROM turn, unnest(withheld) AS source WHERE withheld <> '{}' AND source = ANY (originals)`
 )
+
+// errLeaving says that a conversation is just being deleted, or has to be closed. That goes first.
+var errLeaving = errors.New("the conversation is being deleted or closed")
 
 // Cited implements deletions.Citations.
 func (s *Store) Cited(ctx context.Context, after wire.ID, most int) ([]deletions.Quoting, error) {
@@ -48,6 +55,11 @@ func (s *Store) Cited(ctx context.Context, after wire.ID, most int) ([]deletions
 // Withhold implements deletions.Citations. The turn is locked while the decision is made and proven, so nobody
 // changes the answer or the list between the entry in the evidence chain and the effect, and another instance
 // sees that it is done already.
+//
+// K18 opens the key before. Under the lock there is one call of K13 without a repeat, which has two seconds (go-trust), far less
+// than an idle transaction may last (go-store: 30 s). An instance does this for one answer at a time, so it needs
+// one connection. Whoever reads the conversation, asks in it or closes it does not wait at all. Only what deletes
+// it waits, at most these two seconds for each instance, and then goes first: see keepConversation.
 func (s *Store) Withhold(
 	ctx context.Context, conversation, answer wire.ID, decide deletions.Decision,
 ) error {
@@ -56,8 +68,15 @@ func (s *Store) Withhold(
 		return err
 	}
 	return s.database.Write(ctx, func(tx pgx.Tx) error {
+		kept, err := tx.Exec(ctx, keepConversation, string(conversation))
+		if err != nil {
+			return err
+		}
+		if kept.RowsAffected() == 0 {
+			return errLeaving
+		}
 		sealed := sealedTurn{answer: answer}
-		err := tx.QueryRow(ctx, lockTurn, string(answer)).Scan(&sealed.content, &sealed.withheld)
+		err = tx.QueryRow(ctx, lockTurn, string(answer)).Scan(&sealed.content, &sealed.withheld)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // The conversation was deleted meanwhile.
 		}

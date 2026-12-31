@@ -10,12 +10,18 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 )
 
+// Portion is a number of claims with the sources that are the reason of a change. Without sources there is no
+// change.
+type Portion struct {
+	Sources []wire.ID
+	Claims  int
+}
+
 // Proofs are the entries about claims that are held back, in the evidence chain (K13).
 type Proofs interface {
-	// ClaimsWithheld writes that claims of a conversation are held back because of these sources.
-	ClaimsWithheld(ctx context.Context, conversation wire.ID, sources []wire.ID, claims int) error
-	// ClaimsGivenBack writes that they are given out again.
-	ClaimsGivenBack(ctx context.Context, conversation wire.ID, sources []wire.ID, claims int) error
+	// ClaimsShifted writes which claims of a conversation are held back from now on, and which ones are given
+	// out again: all of it or nothing, and in one call, because an answer is locked meanwhile.
+	ClaimsShifted(ctx context.Context, conversation wire.ID, withheld, givenBack Portion) error
 }
 
 // view is what K09 has said about everything that some answers cite.
@@ -58,14 +64,11 @@ func (c *Comparison) prove(
 	back := slices.DeleteFunc(slices.Clone(before), func(each wire.ID) bool {
 		return slices.Contains(next, each) || !slices.Contains(cited, each)
 	})
-	most := without(slices.Concat(before, added))
-	if len(added) > 0 {
-		if err := c.proofs.ClaimsWithheld(ctx, conversation, added, most-without(before)); err != nil {
-			return err
-		}
-	}
-	if len(back) == 0 {
+	if len(added)+len(back) == 0 {
 		return nil
 	}
-	return c.proofs.ClaimsGivenBack(ctx, conversation, back, most-without(next))
+	most := without(slices.Concat(before, added))
+	return c.proofs.ClaimsShifted(
+		ctx, conversation, Portion{added, most - without(before)}, Portion{back, most - without(next)},
+	)
 }

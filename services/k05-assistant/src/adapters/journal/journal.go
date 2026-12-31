@@ -105,23 +105,22 @@ type withheldFields struct {
 	Claims       int       `json:"claims"`
 }
 
-// ClaimsWithheld implements deletions.Proofs.
-func (j *Journal) ClaimsWithheld(
-	ctx context.Context, conversation wire.ID, sources []wire.ID, claims int,
+// ClaimsShifted implements deletions.Proofs. Also a single entry goes as a batch: the client never repeats that
+// call, so it ends within the two seconds that K13 has. It repeats writeEntry after a pause that K13 names.
+func (j *Journal) ClaimsShifted(
+	ctx context.Context, conversation wire.ID, withheld, givenBack deletions.Portion,
 ) error {
-	return j.withheld(ctx, withheldFields{conversation, claimsWithheld, sources, claims})
-}
-
-// ClaimsGivenBack implements deletions.Proofs.
-func (j *Journal) ClaimsGivenBack(
-	ctx context.Context, conversation wire.ID, sources []wire.ID, claims int,
-) error {
-	return j.withheld(ctx, withheldFields{conversation, claimsGivenBack, sources, claims})
-}
-
-// withheld writes about claims that are held back or given back.
-func (j *Journal) withheld(ctx context.Context, fields withheldFields) error {
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
+	var entries []evidence.Entry
+	add := func(change string, what deletions.Portion) {
+		if len(what.Sources) > 0 {
+			entries = append(entries, evidence.Entry{
+				Type: conversationType, Fields: withheldFields{conversation, change, what.Sources, what.Claims},
+			})
+		}
+	}
+	add(claimsWithheld, withheld)
+	add(claimsGivenBack, givenBack)
+	_, err := j.chain.WriteAll(ctx, entries)
 	return err
 }
 

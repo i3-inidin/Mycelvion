@@ -22,10 +22,10 @@ import (
 const (
 	// DeletionPurpose is that of every question for the deletion log, and about what can still be cited.
 	DeletionPurpose = "system.deletions"
-	// Derivatives is the subject that names statements that have ended with a deleted original, and
-	// Statements the one that names every change of a statement.
+	// Derivatives is the subject that names statements that have ended with a deleted original.
 	Derivatives = "mycelvion.k09.derivatives"
-	Statements  = "mycelvion.k09.statements"
+	// Statements is the subject that names every change of a statement.
+	Statements = "mycelvion.k09.statements"
 	// page is how many deletions K05 asks for at once, and logTime how long it waits for an answer.
 	page    = 1000
 	logTime = 10 * time.Second
