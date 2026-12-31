@@ -161,6 +161,8 @@ type Answer struct {
 	Remembered []Remembered `json:"remembered,omitempty"`
 	// RemovedClaims is how many claims were taken out later, because what they rested on is gone.
 	RemovedClaims int `json:"removed_claims,omitzero"`
+	// WithheldClaims is how many claims are held back for now, because K09 does not know what they rest on.
+	WithheldClaims int `json:"withheld_claims,omitzero"`
 	// Evidence is the entry f.answer.
 	Evidence wire.EvidenceRef `json:"evidence,omitzero"`
 }
@@ -187,7 +189,25 @@ func unquoted(citations []Citation) []Citation {
 // Without returns the answer without everything that rests on an original or a statement that is gone, and how
 // many claims went. A claim goes also when it has other passages, because they were checked together.
 func (a Answer) Without(gone wire.ID) (Answer, int) {
-	cites := func(each Citation) bool { return each.Original == gone }
+	left, removed := a.without(func(each Citation) bool { return each.Original == gone })
+	left.RemovedClaims += removed
+	return left, removed
+}
+
+// Withhold returns the answer as others get it while K09 does not know some originals or statements: without
+// everything that rests on them, and with the number of claims that are missing for that.
+func (a Answer) Withhold(unknown []wire.ID) Answer {
+	if len(unknown) == 0 {
+		return a
+	}
+	left, withheld := a.without(func(each Citation) bool { return slices.Contains(unknown, each.Original) })
+	left.WithheldClaims = withheld
+	return left
+}
+
+// without returns the answer without some citations and the claims that have one of them, and how many claims
+// went.
+func (a Answer) without(cites func(Citation) bool) (Answer, int) {
 	left := slices.DeleteFunc(slices.Clone(a.Claims), func(claim Claim) bool {
 		return slices.ContainsFunc(claim.Citations, cites)
 	})
@@ -198,7 +218,6 @@ func (a Answer) Without(gone wire.ID) (Answer, int) {
 	}
 	a.Conflicting = slices.DeleteFunc(slices.Clone(a.Conflicting), cites)
 	a.Differing = slices.DeleteFunc(slices.Clone(a.Differing), cites)
-	a.RemovedClaims += removed
 	return a, removed
 }
 

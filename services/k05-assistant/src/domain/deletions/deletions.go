@@ -1,5 +1,6 @@
 // Package deletions takes out of kept answers what rests on originals and statements that nobody can cite any
-// more: K09 has deleted them, they are not in force any more, or K09 does not know them (I-09, K05 LLD 3.4).
+// more: K09 has deleted them, or they are not in force any more (I-09). What rests on something that K09 does not
+// know is only held back, because that is no proof of a deletion (K05 LLD 3.4).
 package deletions
 
 import (
@@ -32,9 +33,6 @@ const (
 	SourceDeleted Reason = "source_deleted"
 	// StatementEnded is a statement that is not in force any more, e.g. rejected or replaced.
 	StatementEnded Reason = "statement_ended"
-	// SourceUnknown is what K09 does not know, e.g. after a restore. Nobody could check it any more, and
-	// nobody would hear of its deletion.
-	SourceUnknown Reason = "source_unknown"
 )
 
 // Loss is an original or a statement that no kept answer may cite any more.

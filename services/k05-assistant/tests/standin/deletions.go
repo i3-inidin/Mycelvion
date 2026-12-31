@@ -50,6 +50,13 @@ func (k *Knowledge) Stand(state string, id wire.ID) {
 	k.states[id] = state
 }
 
+// Blank says whether K09 knows nothing at all, as with an empty database.
+func (k *Knowledge) Blank(blank bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.blank = blank
+}
+
 // Distort changes every answer about references from now on.
 func (k *Knowledge) Distort(change func([]Reference) []Reference) {
 	k.mu.Lock()
@@ -72,7 +79,11 @@ func (k *Knowledge) checkReferences(_ context.Context, request *server.Request) 
 	}
 	var found []Reference
 	for _, id := range asked.References {
-		found = append(found, Reference{id, cmp.Or(k.states[id], "in_force")})
+		state := cmp.Or(k.states[id], "in_force")
+		if k.blank {
+			state = "unknown"
+		}
+		found = append(found, Reference{id, state})
 	}
 	if k.distort != nil {
 		found = k.distort(found)

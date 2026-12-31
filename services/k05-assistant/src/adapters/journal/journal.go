@@ -18,9 +18,11 @@ import (
 const (
 	conversationType = "k05.conversation"
 	// The changes of a conversation.
-	closed        = "closed"
-	destroyed     = "destroyed"
-	claimsRemoved = "claims_removed"
+	closed          = "closed"
+	destroyed       = "destroyed"
+	claimsRemoved   = "claims_removed"
+	claimsWithheld  = "claims_withheld"
+	claimsGivenBack = "claims_given_back"
 )
 
 // Journal writes and reads the entries of K05.
@@ -92,6 +94,34 @@ func (j *Journal) ClaimsRemoved(
 	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: removedFields{
 		conversation, claimsRemoved, lost.Reason, lost.Source, claims,
 	}})
+	return err
+}
+
+// withheldFields are those of k05.conversation when claims are held back or given back.
+type withheldFields struct {
+	Conversation wire.ID   `json:"conversation"`
+	Change       string    `json:"change"`
+	Originals    []wire.ID `json:"originals"`
+	Claims       int       `json:"claims"`
+}
+
+// ClaimsWithheld implements deletions.Proofs.
+func (j *Journal) ClaimsWithheld(
+	ctx context.Context, conversation wire.ID, sources []wire.ID, claims int,
+) error {
+	return j.withheld(ctx, withheldFields{conversation, claimsWithheld, sources, claims})
+}
+
+// ClaimsGivenBack implements deletions.Proofs.
+func (j *Journal) ClaimsGivenBack(
+	ctx context.Context, conversation wire.ID, sources []wire.ID, claims int,
+) error {
+	return j.withheld(ctx, withheldFields{conversation, claimsGivenBack, sources, claims})
+}
+
+// withheld writes about claims that are held back or given back.
+func (j *Journal) withheld(ctx context.Context, fields withheldFields) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
 	return err
 }
 

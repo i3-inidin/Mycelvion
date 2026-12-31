@@ -113,12 +113,11 @@ func TestOnlyAWholeAnswerAboutReferencesCounts(t *testing.T) {
 	stand.Stand("ended", cited[1])
 	stand.Stand("deleted", cited[2])
 	stand.Stand("unknown", cited[3])
-	want := []deletions.Loss{
+	want := deletions.Standing{Unknown: cited[3:], Lost: []deletions.Loss{
 		{Source: cited[1], Reason: deletions.StatementEnded}, {Source: cited[2], Reason: deletions.SourceDeleted},
-		{Source: cited[3], Reason: deletions.SourceUnknown},
-	}
-	if lost, err := log.Lost(ctx, cited); err != nil || !slices.Equal(lost, want) {
-		t.Errorf("lost are %+v, %v", lost, err)
+	}}
+	if standing, err := log.Standing(ctx, cited); err != nil || !reflect.DeepEqual(standing, want) {
+		t.Errorf("K09 says %+v, %v", standing, err)
 	}
 	for name, change := range map[string]func([]standin.Reference) []standin.Reference{
 		"nothing":     func([]standin.Reference) []standin.Reference { return nil },
@@ -129,8 +128,9 @@ func TestOnlyAWholeAnswerAboutReferencesCounts(t *testing.T) {
 		},
 	} {
 		stand.Distort(change)
-		if lost, err := log.Lost(ctx, cited); err == nil || lost != nil {
-			t.Errorf("%s: lost are %+v, %v", name, lost, err)
+		standing, err := log.Standing(ctx, cited)
+		if err == nil || !reflect.DeepEqual(standing, deletions.Standing{}) {
+			t.Errorf("%s: K09 says %+v, %v", name, standing, err)
 		}
 	}
 }

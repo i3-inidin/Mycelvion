@@ -37,13 +37,13 @@ var eventsText []byte
 // Events is the contract of the events that K05 follows.
 var Events = contract.MustLoad(eventsText)
 
-// inForce is the state of what can still be cited.
-const inForce = "in_force"
-
-// reasons are those of the other states that the contract names.
-var reasons = map[string]deletions.Reason{
-	"deleted": deletions.SourceDeleted, "ended": deletions.StatementEnded, "unknown": deletions.SourceUnknown,
-}
+// The states of something that answers cite.
+const (
+	inForce = "in_force"
+	ended   = "ended"
+	deleted = "deleted"
+	unknown = "unknown"
+)
 
 // Log is the deletion log of K09. It implements deletions.Log and deletions.Library.
 type Log struct{ calls *client.Client }
@@ -83,9 +83,9 @@ func (l *Log) After(ctx context.Context, number int64) (deletions.Part, error) {
 	return part, nil
 }
 
-// Lost implements deletions.Library. K09 has to say something about each of them, and something that K05
+// Standing implements deletions.Library. K09 has to say something about each of them, and something that K05
 // understands. Otherwise nobody knows what is still in force.
-func (l *Log) Lost(ctx context.Context, cited []wire.ID) ([]deletions.Loss, error) {
+func (l *Log) Standing(ctx context.Context, cited []wire.ID) (deletions.Standing, error) {
 	ctx, cancel := context.WithTimeout(ctx, logTime)
 	defer cancel()
 	var found struct {
@@ -96,31 +96,36 @@ func (l *Log) Lost(ctx context.Context, cited []wire.ID) ([]deletions.Loss, erro
 	}
 	input := client.Input{Body: map[string]any{"references": cited}}
 	if _, err := l.calls.Call(ctx, "checkReferences", input, &found); err != nil {
-		return nil, err
+		return deletions.Standing{}, err
 	}
 	open := make(map[wire.ID]bool, len(cited))
 	for _, each := range cited {
 		open[each] = true
 	}
-	var lost []deletions.Loss
+	var standing deletions.Standing
 	for _, each := range found.References {
 		if !open[each.ID] {
-			return nil, fmt.Errorf("K09 answers about %s twice, or without a question", each.ID)
+			return deletions.Standing{}, fmt.Errorf("K09 answers about %s twice, or without a question", each.ID)
 		}
 		delete(open, each.ID)
-		if each.State == inForce {
-			continue
+		switch each.State {
+		case inForce:
+		case ended:
+			loss := deletions.Loss{Source: each.ID, Reason: deletions.StatementEnded}
+			standing.Lost = append(standing.Lost, loss)
+		case deleted:
+			loss := deletions.Loss{Source: each.ID, Reason: deletions.SourceDeleted}
+			standing.Lost = append(standing.Lost, loss)
+		case unknown:
+			standing.Unknown = append(standing.Unknown, each.ID)
+		default:
+			return deletions.Standing{}, fmt.Errorf("K09 says that %s is %q", each.ID, each.State)
 		}
-		reason, known := reasons[each.State]
-		if !known {
-			return nil, fmt.Errorf("K09 says that %s is %q", each.ID, each.State)
-		}
-		lost = append(lost, deletions.Loss{Source: each.ID, Reason: reason})
 	}
 	if len(open) > 0 {
-		return nil, fmt.Errorf("K09 says nothing about %d of %d references", len(open), len(cited))
+		return deletions.Standing{}, fmt.Errorf("K09 says nothing about %d of %d references", len(open), len(cited))
 	}
-	return lost, nil
+	return standing, nil
 }
 
 // FollowStatements notes every statement that is not in force any more, as soon as K09 says so. When such an

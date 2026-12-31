@@ -13,7 +13,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/line` | Places for answers in work, and the line in front of them |
 | `src/domain/conversations` | What a conversation is and whom it belongs to |
 | `src/domain/endings` | When and how the content of a conversation goes |
-| `src/domain/deletions` | What goes from kept answers when nobody can cite any more what they rest on, and the comparison with K09 that finds it |
+| `src/domain/deletions` | What goes from kept answers when nobody can cite any more what they rest on, what is held back because K09 does not know it, and the comparison with K09 that finds both |
 | `src/domain/later` | What another component can also take later |
 | `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class, and what the person wants to be remembered |
 | `src/domain/searching`, `src/domain/passages` | The evidence for a plan, from several searches |
@@ -40,7 +40,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 
 | Contract | Version | Role |
 |---|---|---|
-| `k05.assistant.v1` | 0.8 | provided |
+| `k05.assistant.v1` | 0.9 | provided |
 | `k05.events.v1` | 0.4 | published, except `k05.step.refused`, which comes with the questions of agents |
 | `k09.retrieval.v1` | 0.19 | called: evidence, deletions, what can still be cited |
 | `k09.events.v1` | 0.4 | followed: statements that have ended with an original, and every change of a statement |
@@ -105,6 +105,7 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
 | Notice `deletions of K09` | Kept answers can still have claims that rest on something K09 has deleted: K09 does not say what it has deleted, or the change cannot be proven or stored | Look at the component in the notice; the unit goes on by itself where it has stopped |
 | Notice `comparison with K09` | The unit could not compare everything that kept answers cite with K09. An answer can still rest on a statement whose end nobody has told the unit | Look at the component in the notice; the comparison begins again by itself |
+| Notice `sources unknown to K09` | Kept answers cite originals or statements that K09 does not know. The unit holds back what rests on them and says so in the answer; nothing is lost | Was K09 restored or started with an empty database? Restore a backup that has what is missing. Reading the sources again does not help, because every original gets a new ID then; what is held back stays so until its conversation ends. The next comparison gives back what K09 knows again |
 | Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
 | Log line `questions had no end, because their instance has died` | An instance of the unit has ended without its usual stop while it answered, e.g. for lack of memory. Nobody got these answers; the evidence chain now says so with `k05.internal.lost` | Look at why the instance has ended |

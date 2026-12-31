@@ -67,25 +67,23 @@ func TestWhatAnswersCiteIsListedPageByPage(t *testing.T) {
 	id, first := stage.ask(anna, "", "One?")
 	_, second := stage.ask(anna, id, "Two?")
 	_, third := stage.ask(ben, "", "Three?")
-	stage.execute("UPDATE turn SET originals = originals || originals WHERE answer = $1", string(first.ID))
 	stage.execute("UPDATE turn SET originals = '{}' WHERE answer = $1", string(second.ID))
-	want := [][]wire.ID{first.Originals(), third.Originals()}
-	if first.ID > third.ID {
-		slices.Reverse(want)
-	}
-	var found [][]wire.ID
+	want := []wire.ID{first.ID, third.ID}
+	slices.Sort(want)
+	var found []wire.ID
 	for after := wire.ID(""); ; {
-		cited, last, err := stage.Cited(stage.ctx, after, 1)
+		cited, err := stage.Cited(stage.ctx, after, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if after = last; last == "" {
+		if len(cited) == 0 {
 			break
 		}
-		found = append(found, cited)
+		after = cited[0].Answer
+		found = append(found, after)
 	}
-	if !reflect.DeepEqual(found, want) {
-		t.Errorf("cited are %v, not %v", found, want)
+	if !slices.Equal(found, want) {
+		t.Errorf("listed are %v, not %v", found, want)
 	}
 }
 

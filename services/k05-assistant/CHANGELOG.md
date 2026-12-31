@@ -17,5 +17,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Feedback: people rate and correct their answers; it counts when K12 has taken it.
 - Requests about personal data: K17 gets all conversations of a person for an access request, and an erasure deletes them with an entry in the evidence chain. Legal holds and halts keep them until they end.
 - Deleted originals: kept answers lose the claims that rest on an original that K09 has deleted, or on a statement that became invalid with it, and say how many there were. A lost event of K09 changes nothing about that.
-- Ended statements: kept answers also lose the claims that rest on a statement that was rejected or replaced. The unit compares everything that kept answers cite with K09 at every start and every hour, so it also finds what no event has told it, and what K09 does not know any more.
+- Ended statements: kept answers also lose the claims that rest on a statement that was rejected or replaced. The unit compares everything that kept answers cite with K09 at every start and every hour, so it also finds what no event has told it.
+- Held-back claims: what rests on something that K09 does not know, for example after a restore, stays stored but is not given out, and comes back when K09 knows it again. The answer and the health report say how much is held back; an access request gets all of it.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.

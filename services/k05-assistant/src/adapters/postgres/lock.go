@@ -92,8 +92,28 @@ func (l *lock) sealTurn(ctx context.Context, turn conversations.Turn) ([]byte, e
 	return l.seal(ctx, content, answerPlace(turn.Answer.ID))
 }
 
-// openTurns reads sealed turns.
+// openTurns reads sealed turns as K05 gives them out and works with them: without what is held back.
 func (l *lock) openTurns(sealed []sealedTurn) ([]conversations.Turn, error) {
+	turns, err := l.openWhole(sealed)
+	for index := range turns {
+		turns[index].Answer = turns[index].Answer.Withhold(identifiers(sealed[index].withheld))
+	}
+	return turns, err
+}
+
+// openStored reads sealed turns for a person who wants to know everything that is stored about them: with what
+// is held back, and with the number of these claims (K05 LLD 3.3).
+func (l *lock) openStored(sealed []sealedTurn) ([]conversations.Turn, error) {
+	turns, err := l.openWhole(sealed)
+	for index := range turns {
+		answer := &turns[index].Answer
+		answer.WithheldClaims = answer.Withhold(identifiers(sealed[index].withheld)).WithheldClaims
+	}
+	return turns, err
+}
+
+// openWhole reads sealed turns as they are stored.
+func (l *lock) openWhole(sealed []sealedTurn) ([]conversations.Turn, error) {
 	turns := make([]conversations.Turn, len(sealed))
 	for index, each := range sealed {
 		content, err := l.open(each.content, answerPlace(each.answer))

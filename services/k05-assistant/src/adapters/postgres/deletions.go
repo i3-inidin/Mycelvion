@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,12 +31,13 @@ ON CONFLICT (object) DO UPDATE SET learnt = excluded.learnt`
   ARRAY(SELECT object::text FROM deleted WHERE object = ANY (turn.originals) ORDER BY deleted.object),
   ARRAY(SELECT reason FROM deleted WHERE object = ANY (turn.originals) ORDER BY deleted.object)
 FROM turn WHERE originals && ARRAY(SELECT object FROM deleted) AND answer > $1 ORDER BY answer LIMIT $2`
-	selectCited = `SELECT answer::text, originals::text[] FROM turn
-WHERE answer > $1 AND originals <> '{}' ORDER BY answer LIMIT $2`
 	selectSealed = `SELECT key, wrapped, content FROM turn JOIN conversation ON conversation.id = turn.conversation
 WHERE answer = $1`
-	// changeTurn changes nothing when another instance was faster.
-	changeTurn = `UPDATE turn SET content = $3, originals = coalesce($4::text[], '{}')::uuid[]
+	// changeTurn changes nothing when another instance was faster. What is not cited any more is not held back
+	// either.
+	changeTurn = `UPDATE turn SET content = $3, originals = coalesce($4::text[], '{}')::uuid[],
+  withheld = ARRAY(SELECT source FROM unnest(withheld) AS source
+    WHERE source = ANY (coalesce($4::text[], '{}')::uuid[]))
 WHERE answer = $1 AND content = $2`
 )
 
@@ -74,24 +74,6 @@ func split(gone []deletions.Loss) (sources, reasons []string) {
 	return sources, reasons
 }
 
-// Cited implements deletions.Citations.
-func (s *Store) Cited(ctx context.Context, after wire.ID, most int) (cited []wire.ID, last wire.ID, err error) {
-	err = s.database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectCited, cmp.Or(string(after), lowest), most)
-		if err != nil {
-			return err
-		}
-		var originals []string
-		_, err = pgx.ForEachRow(rows, []any{&last, &originals}, func() error {
-			cited = append(cited, identifiers(originals)...)
-			return nil
-		})
-		return err
-	})
-	slices.Sort(cited)
-	return slices.Compact(cited), last, err
-}
-
 // Citing implements deletions.Store.
 func (s *Store) Citing(ctx context.Context, after wire.ID, most int) ([]deletions.Citing, error) {
 	var found []deletions.Citing
@@ -119,37 +101,52 @@ func (s *Store) Citing(ctx context.Context, after wire.ID, most int) ([]deletion
 func (s *Store) Change(
 	ctx context.Context, which deletions.Citing, change func(answers.Answer) (answers.Answer, error),
 ) error {
-	stored, sealed, gone := row{}, sealedTurn{answer: which.Answer}, false
-	stored.conversation.ID = which.Conversation
+	found, err := s.single(ctx, which.Conversation, which.Answer)
+	if err != nil || found.lock == nil {
+		return err
+	}
+	answer, err := change(found.answer)
+	if err != nil {
+		return err
+	}
+	content, err := found.lock.sealTurn(ctx, conversations.Turn{Answer: answer})
+	if err != nil {
+		return err
+	}
+	_, err = s.change(ctx, changeTurn, string(which.Answer), found.content, content, texts(answer.Originals()))
+	return err
+}
+
+// single is a kept answer as it is stored, outside of its conversation. Without a lock there is none any more.
+type single struct {
+	lock    *lock
+	content []byte
+	answer  answers.Answer
+}
+
+// single opens an answer, unless its conversation was deleted meanwhile.
+func (s *Store) single(ctx context.Context, conversation, answer wire.ID) (single, error) {
+	stored, sealed, gone := row{}, sealedTurn{answer: answer}, false
+	stored.conversation.ID = conversation
 	err := s.database.Read(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, selectSealed, string(which.Answer)).
-			Scan(&stored.key, &stored.wrapped, &sealed.content)
+		err := tx.QueryRow(ctx, selectSealed, string(answer)).Scan(&stored.key, &stored.wrapped, &sealed.content)
 		if gone = errors.Is(err, pgx.ErrNoRows); gone {
-			return nil // The conversation was deleted meanwhile.
+			return nil
 		}
 		return err
 	})
 	if err != nil || gone {
-		return err
+		return single{}, err
 	}
 	with, err := openLock(ctx, s.keys, &stored)
 	if err != nil {
-		return err
+		return single{}, err
 	}
-	turns, err := with.openTurns([]sealedTurn{sealed})
+	turns, err := with.openWhole([]sealedTurn{sealed})
 	if err != nil {
-		return err
+		return single{}, err
 	}
-	answer, err := change(turns[0].Answer)
-	if err != nil {
-		return err
-	}
-	content, err := with.sealTurn(ctx, conversations.Turn{Answer: answer})
-	if err != nil {
-		return err
-	}
-	_, err = s.change(ctx, changeTurn, string(which.Answer), sealed.content, content, texts(answer.Originals()))
-	return err
+	return single{with, sealed.content, turns[0].Answer}, nil
 }
 
 // Forget implements deletions.Store.

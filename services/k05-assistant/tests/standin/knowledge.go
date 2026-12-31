@@ -117,6 +117,7 @@ type Knowledge struct {
 	searches []Search
 	gone     []deletion
 	states   map[wire.ID]string
+	blank    bool
 	distort  func([]Reference) []Reference
 	failure  string
 }

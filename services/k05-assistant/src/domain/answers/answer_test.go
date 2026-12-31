@@ -1,4 +1,4 @@
-// Tests of what is left of an answer when an original is gone.
+// Tests of what is left of an answer when an original is gone, or when nobody knows it.
 
 package answers_test
 
@@ -67,5 +67,29 @@ func TestNothingIsLeftOfWhatRestsOnADeletedOriginal(t *testing.T) {
 	}
 	if got := left(before); !reflect.DeepEqual(got, whole) {
 		t.Errorf("the answer before is another one now: %+v", got)
+	}
+}
+
+func TestWhatK09DoesNotKnowIsHeldBack(t *testing.T) {
+	stored := answers.Answer{
+		Outcome: answers.Answered, Status: answers.Proposal, RemovedClaims: 1,
+		Claims: []answers.Claim{
+			claim("By train.", answers.Authoritative, "one"),
+			claim("Or by bus.", answers.Proposal, "two", "one"),
+		},
+		Conflicting: cited("two"), Differing: cited("two", "one"),
+	}
+	if all := stored.Withhold(nil); !reflect.DeepEqual(all, stored) {
+		t.Errorf("with everything known there is %+v", all)
+	}
+	some := stored.Withhold([]wire.ID{"two", "three"})
+	want := rest{1, 1, answers.Authoritative, []wire.ID{"one"}}
+	if got := left(some); some.WithheldClaims != 1 || !reflect.DeepEqual(got, want) {
+		t.Errorf("without one source %d claims are held back, and there is %+v", some.WithheldClaims, got)
+	}
+	// A claim counts once, also when K09 knows none of its sources.
+	none := stored.Withhold([]wire.ID{"one", "two"})
+	if got := left(none); none.WithheldClaims != 2 || !reflect.DeepEqual(got, rest{0, 1, "", nil}) {
+		t.Errorf("without both %d claims are held back, and there is %+v", none.WithheldClaims, got)
 	}
 }

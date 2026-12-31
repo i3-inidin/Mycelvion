@@ -19,6 +19,9 @@ func both(order standin.Order) standin.Reply { return standin.Claims(order.Repea
 // quick lets the unit ask for deletions all the time.
 var quick = map[string]string{"DELETION_PAUSE": "100ms"}
 
+// comparing lets it also compare its answers with K09 all the time.
+var comparing = map[string]string{"DELETION_PAUSE": "100ms", "COMPARISON_PAUSE": "100ms"}
+
 // kept returns the only answer in a conversation of anna.
 func (s *stage) kept(id wire.ID) answers.Answer {
 	s.t.Helper()
@@ -137,7 +140,7 @@ func TestALostEventAboutAStatementIsMadeGood(t *testing.T) {
 // No event and no deletion says anything here, as if they were lost.
 func TestWhatNobodyHasSaidIsFoundByComparing(t *testing.T) {
 	t.Parallel()
-	stage := startWith(t, map[string]string{"DELETION_PAUSE": "100ms", "COMPARISON_PAUSE": "100ms"})
+	stage := startWith(t, comparing)
 	train, statement := standin.Original("Take the train."), standin.Kept("reviewed", "Book early.")
 	stage.knowledge.Release(train, statement)
 	stage.models.Set(standin.Draft, both)
@@ -149,13 +152,13 @@ func TestWhatNobodyHasSaidIsFoundByComparing(t *testing.T) {
 	compared := func() bool { return stage.notice("comparison with K09") == nil }
 	stage.knowledge.Fail("halted.provider")
 	stage.wait("a notice", func() bool { return !compared() })
-	stage.knowledge.Stand("unknown", train.Anchor.Object)
+	stage.knowledge.Stand("deleted", train.Anchor.Object)
 	if left := stage.kept(id); left.RemovedClaims != 1 {
 		t.Errorf("without an answer of K09 there is %+v", left)
 	}
 	stage.knowledge.Fail("")
 	stage.wait("the end of the last claim", func() bool { return stage.kept(id).RemovedClaims == 2 })
-	stage.proves(id, train.Anchor.Object, "source_unknown")
+	stage.proves(id, train.Anchor.Object, "source_deleted")
 	stage.wait("the end of the notice", compared)
 }
 
