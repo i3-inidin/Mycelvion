@@ -42,7 +42,7 @@ $defs:
     properties:
       kty: { const: AKP }
       alg: { const: ML-DSA-65 }
-      pub: { type: string, pattern: "^[A-Za-z0-9_-]{2603}$" }
+      pub: { type: string, minLength: 2603, maxLength: 2603, pattern: "^[A-Za-z0-9_-]+$" }
     additionalProperties: false
   RuntimeStart:
     type: object
@@ -182,7 +182,7 @@ $defs:
           needs an approval of its own there and is in force before the account becomes active
         type: string
         pattern: "^[a-z0-9][a-z0-9.-]{1,62}@[1-9][0-9]{0,8}$"
-      review_interval: { type: string, format: duration, description: ISO 8601 duration, at most P180D }
+      review_interval: { type: string, format: duration, description: "ISO 8601 duration, at most P180D" }
       external:
         description: For an agent that talks to people outside the organisation (ADR-0027)
         type: boolean

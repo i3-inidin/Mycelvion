@@ -3593,7 +3593,9 @@
      },
      "pub": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{2603}$"
+      "minLength": 2603,
+      "maxLength": 2603,
+      "pattern": "^[A-Za-z0-9_-]+$"
      }
     },
     "additionalProperties": false
@@ -4779,8 +4781,7 @@
      "review_interval": {
       "type": "string",
       "format": "duration",
-      "description": "ISO 8601 duration",
-      "at most P180D": null
+      "description": "ISO 8601 duration, at most P180D"
      },
      "external": {
       "description": "For an agent that talks to people outside the organisation (ADR-0027)",

@@ -41,7 +41,7 @@ func question() intake.Submission {
 // grant returns an entry that K02 may write, about a person.
 func grant(principal, actor wire.Pseudonym) intake.Submission {
 	return intake.Submission{
-		Key: "1", Type: "k02.task-grant", Version: 1, Principal: principal, Actor: actor,
+		Key: "1", Type: "k02.task-grant", Version: 2, Principal: principal, Actor: actor,
 		Fields: jsontext.Value(`{"change":"issued"}`),
 	}
 }
