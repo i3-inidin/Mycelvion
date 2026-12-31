@@ -63,8 +63,8 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 			t.Errorf("%s: %v", change, err)
 		}
 		begun = provenance.Proof{
-			Leaf: entry.Hash, Run: call.Run, Area: "sales", Person: dora, Set: "sales", Version: 3, Change: change,
-			Hash: version.Hash,
+			Leaf: entry.Hash, Epoch: proofs.Epoch(), Run: call.Run, Area: "sales", Person: dora,
+			Set: "sales", Version: 3, Change: change, Hash: version.Hash,
 		}
 		if found := next(t, proofs); !slices.Equal(found, []provenance.Proof{begun}) {
 			t.Errorf("%s: found %+v", change, found)

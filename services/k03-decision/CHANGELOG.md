@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
-- After a loss, when K13 has begun a new epoch, the steps of policy sets from the epochs before still count. Only an area whose last steps were lost halts.
+- After a loss, when K13 has begun a new epoch, the steps of policy sets from the epochs before still count. An area halts when its version in the database is not the one that is left in the chain. **When the database has lost the same as the chain, for example because both come from one backup, the area no longer halts:** the version before counts again, and so does one whose rejection was lost. The log names every version in force from before the loss; the policy administrators check them before two people release the halt.
 - The administrators of an area whose policy sets are not those of the evidence chain put it right themselves; the list of policy sets tells them what is wrong, also about a version that the database has lost.
 - The unit compares its policy sets with the evidence chain: at the start, with every change of the rules, and once a minute. An area whose sets in the database are not those that two people have put into force halts (`k03.halted.consistency`); the others go on. After every switch the chain says which version is in force. A version that nobody has approved there cannot be activated, and its number is never given again.
 - K02 can ask whether a version of a policy set is in force, and in which area, before it lets a service account act by its rules.

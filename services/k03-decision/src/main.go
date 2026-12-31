@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -138,7 +139,7 @@ func (r *release) follow(
 	steps.Attach(base)
 	kept := postgres.NewPolicies(database, base.Catalogue, steps)
 	signer := signatures.Signer{Keys: kernel.Keys(false)}
-	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()), signer)
+	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()), signer, older(base.Log))
 	instance := rollout.NewInstance(rollout.Parts{
 		Store: kept, Proofs: history, Checker: r.administration.Checker, Book: r.book,
 		Notice: unfollowed(base.Log),
@@ -212,6 +213,16 @@ func unfollowed(log *slog.Logger) func(err error) {
 		default:
 			log.Warn("the rules in force are not confirmed", "error", err)
 		}
+	}
+}
+
+// older reports a version that people have put into force before the evidence chain has lost entries. The store
+// can have lost the same, and then nothing else shows that another version should be in force.
+func older(log *slog.Logger) provenance.Tell {
+	return func(version lifecycle.Version, since uint64) {
+		log.Warn("the evidence chain has lost entries, look whether this is still the right version of the area",
+			"area", string(version.Area), "reason",
+			fmt.Sprintf("version %d of %s is in force since epoch %d", version.Number, version.Set, since))
 	}
 }
 

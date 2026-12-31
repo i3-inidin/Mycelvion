@@ -63,6 +63,11 @@ func (p *Proofs) Next(ctx context.Context, take func(proof provenance.Proof) err
 	return err
 }
 
+// Epoch implements provenance.Chain.
+func (p *Proofs) Epoch() uint64 {
+	return p.mark.Epoch()
+}
+
 // End implements provenance.Chain. The entry stands in the run of the switch, and its key is that of the
 // switch: what a second instance says is the same entry, and if it says something else, K13 refuses it.
 func (p *Proofs) End(ctx context.Context, begun provenance.Proof, version lifecycle.Version) error {
@@ -87,7 +92,7 @@ func stepOf(entry evidence.Stored) (provenance.Proof, error) {
 		return provenance.Proof{}, errors.New("not the entry of a policy set")
 	}
 	return provenance.Proof{
-		Leaf: entry.Leaf, Run: entry.Run, Area: entry.Area, Person: entry.Principal, Set: fields.Set,
-		Version: fields.Version, Change: fields.Change, Hash: fields.PolicyHash, Switch: fields.Switch,
+		Leaf: entry.Leaf, Epoch: entry.Epoch, Run: entry.Run, Area: entry.Area, Person: entry.Principal,
+		Set: fields.Set, Version: fields.Version, Change: fields.Change, Hash: fields.PolicyHash, Switch: fields.Switch,
 	}, nil
 }

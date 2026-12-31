@@ -20,9 +20,11 @@ const InForce lifecycle.Change = "in_force"
 
 // Proof is an entry about a policy set.
 type Proof struct {
-	// Leaf is the hash of the entry, and Run the one in which it was written.
-	Leaf wire.Hash
-	Run  wire.ID
+	// Leaf is the hash of the entry, Epoch the one of the chain in which it stands, and Run the one in which it
+	// was written.
+	Leaf  wire.Hash
+	Epoch uint64
+	Run   wire.ID
 	// Area and Person are those of the token behind a step. An entry InForce has none.
 	Area   wire.Area
 	Person wire.Pseudonym
@@ -35,15 +37,13 @@ type Proof struct {
 	Switch wire.Hash
 }
 
-// ErrLost means that the evidence chain has lost entries, so nobody knows whether it still has those that were
-// taken before.
-var ErrLost = errors.New("the evidence chain has lost entries and begun a new epoch")
-
 // Chain has the entries about policy sets. An error is a halt.
 type Chain interface {
 	// Next gives take the entries that it has not taken yet, in their order: the first time all of them. After
 	// ErrLost it begins again with the first one that is left.
 	Next(ctx context.Context, take func(proof Proof) error) error
+	// Epoch is the one that took entries at the last call of Next. After a loss a new one begins.
+	Epoch() uint64
 	// End writes which version holds after a switch. However many instances write it, it is one entry.
 	End(ctx context.Context, begun Proof, version lifecycle.Version) error
 }
@@ -53,18 +53,24 @@ type Chain interface {
 type History struct {
 	chain Chain
 	seals Seals
+	tell  Tell
 
 	mu   sync.Mutex
 	sets map[string]*line
 	// signed has for every set the hash of the statement and the signature that were valid the last time.
 	signed map[string]wire.Hash
+	// told has for every set the last version that tell has heard of, and the epoch at that time.
+	told map[string]told
 	// moves counts the entries about the begin and the end of a switch in any set that were taken so far.
 	moves int
 }
 
 // New returns a history that reads the chain when somebody asks.
-func New(chain Chain, seals Seals) *History {
-	return &History{chain: chain, seals: seals, sets: map[string]*line{}, signed: map[string]wire.Hash{}}
+func New(chain Chain, seals Seals, tell Tell) *History {
+	return &History{
+		chain: chain, seals: seals, tell: tell,
+		sets: map[string]*line{}, signed: map[string]wire.Hash{}, told: map[string]told{},
+	}
 }
 
 // Compare returns for every area that contradicts the chain what is wrong there, or why nobody knows whether K03
@@ -78,6 +84,7 @@ func (h *History) Compare(
 	if err != nil {
 		return nil, err
 	}
+	h.report(found.older)
 	areas := map[wire.Area]error{}
 	for _, each := range found.disputes {
 		areas[each.area] = errors.Join(areas[each.area], each.Why)
@@ -207,6 +214,7 @@ type comparison struct {
 	moves    int
 	disputes []dispute
 	ended    []ended
+	older    []older
 }
 
 // dispute is about a set of an area. Unless it is ErrUnproven, nobody knows yet whether there is one.
@@ -240,7 +248,12 @@ func (h *History) compare(ctx context.Context, versions []lifecycle.Version, sea
 		if why != nil {
 			found.disputes = append(found.disputes,
 				dispute{version.Set, version.Area, known.dispute(version.Area, version.Number, why)})
-		} else if switches := len(known.begun); switches > 0 {
+			continue
+		}
+		if since, now := known.since(version.Number), h.chain.Epoch(); since < now {
+			found.older = append(found.older, older{version, since, now})
+		}
+		if switches := len(known.begun); switches > 0 {
 			found.ended = append(found.ended, ended{known.begun[switches-1], version})
 		}
 	}
