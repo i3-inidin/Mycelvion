@@ -49,10 +49,24 @@ type Setback struct {
 	Excused bool
 	// Final says that nobody tries again. The work stays, so that an administrator sees it.
 	Final bool
+	// Refused is the choice under which no model was allowed to make the vectors, and empty for every other
+	// reason. After a change of the choice somebody may try again at once.
+	Refused Choice
+}
+
+// Choice is which models K10 lets K09 use, as far as K09 has heard: not which ones they are, only whether
+// something has changed.
+type Choice struct {
+	// Change is the number of the last change, from 1 on.
+	Change int64
+	// Settled says that everybody decides by the last change by now.
+	Settled bool
 }
 
 // Pending says how much work of a kind is left.
 type Pending struct {
 	Waiting int
+	// Refused is the work that waits for a change of the choice of models.
+	Refused int
 	GivenUp int
 }

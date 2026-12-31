@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records.HoldItems` makes a change the only one of several items.
 - `records` finds what belongs to a person and the proofs of what was erased for a request, and takes part in a transaction that a library has begun (`Within`).
 - Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
+- `records` keeps whether the choice of models has changed, and gives work that no model was allowed to do its turn then. `Pending` counts that work apart.
 - `Statement.TrustOf`: a statement of a model is only as trustworthy as the least trusted of its sources. `Mark` has what that needs.
 - `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.

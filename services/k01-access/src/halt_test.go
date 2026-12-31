@@ -60,3 +60,49 @@ func TestNobodyGoesOnInAnAreaThatIsHalted(t *testing.T) {
 		t.Error("the halt of another area stops the person")
 	}
 }
+
+func TestAPersonLeavesAnAreaThatIsHalted(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	choose := func(area string) (int, view) {
+		return entrance.ask(
+			http.MethodPut, "/web/v1/session/area", `{"area":"`+area+`"}`, "Mycelvion-CSRF", own.Proof)
+	}
+	entrance.haltOnly(halt.Halt{Scope: halt.Area, Target: "default"})
+	if status, chosen := choose("works"); status != http.StatusOK || chosen.Area != "works" {
+		t.Fatalf("the person cannot leave: status %d, %+v", status, chosen)
+	}
+	if status, found := entrance.ask(http.MethodGet, ownPath, ""); status != http.StatusNotImplemented {
+		t.Errorf("the person cannot work in the other area: status %d, %+v", status, found)
+	}
+	if status, refused := choose("default"); status != http.StatusServiceUnavailable ||
+		refused.Code != "k01.halted.halt" {
+		t.Errorf("the person gets into the halted area: status %d, %+v", status, refused)
+	}
+	entrance.halt()
+	if status, refused := choose("works"); status != http.StatusServiceUnavailable ||
+		refused.Code != "k01.halted.halt" {
+		t.Errorf("during a halt of the installation: status %d, %+v", status, refused)
+	}
+	if _, found := entrance.ask(http.MethodGet, "/web/v1/session", ""); found.Area != "works" {
+		t.Errorf("the person is in %q", found.Area)
+	}
+}
+
+func TestNobodyLeavesAHaltedAreaForOneOfOthers(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	entrance.haltOnly(halt.Halt{Scope: halt.Area, Target: "default"})
+	status, refused := entrance.ask(
+		http.MethodPut, "/web/v1/session/area", `{"area":"elsewhere"}`, "Mycelvion-CSRF", own.Proof)
+	if status != http.StatusForbidden || refused.Code != "k01.forbidden.denied" {
+		t.Errorf("status %d, %+v", status, refused)
+	}
+	entries := entrance.kernel.Chain.Entries("system.refused")
+	if len(entries) == 0 || entries[len(entries)-1].Principal != person ||
+		entries[len(entries)-1].Purpose != "system.sessions" {
+		t.Errorf("the entries are %+v", entries)
+	}
+}
