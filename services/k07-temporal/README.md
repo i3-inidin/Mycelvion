@@ -21,6 +21,10 @@ It reports only warnings and errors. A few lines `shard status unknown` at the s
 
 `numHistoryShards` can never be changed for an installation that has run once. 64 is enough for several hundred steps a second.
 
+## When it ends by itself
+
+At its start it looks once whether its tables have the right version. When the companion is not there yet or has no database, for example after everything has lost its power, it ends with code 1, and it has no setting to wait. So `unit.json` says in `start_again` that whoever runs it starts it again whenever it ends, and reports that. Until it answers, its companion is not ready, and K07 waits.
+
 ## Its database
 
 It has a database of its own and reaches it through its companion, without a password (K18 LLD 5.1). It uses two, `temporal` and `temporal_visibility`, which are two schemas in there. The commands under `prepares` make the tables and bring them to the version of the program before every start; when nothing has changed they change nothing.
