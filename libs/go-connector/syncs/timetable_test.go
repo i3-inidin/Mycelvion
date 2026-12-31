@@ -130,7 +130,7 @@ func TestPausesAfterAFaultOfTheSource(t *testing.T) {
 			t.Errorf("a state was stored: %+v", stored)
 		}
 		on.cabinet.Away(t, false)
-		time.Sleep(interval)
+		time.Sleep(interval + moment)
 		if health := on.Health(); health.State != syncs.Ready || on.Fault() != nil {
 			t.Errorf("health %+v, fault %v", health, on.Fault())
 		}

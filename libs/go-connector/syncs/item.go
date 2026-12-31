@@ -35,7 +35,7 @@ const (
 )
 
 var (
-	errID       = errors.New("the item has no ID that K09 takes")
+	errID       = errors.New("the ID of the item is none that K09 takes")
 	errTooLarge = errors.New("the content is larger than the worker takes")
 	errReaders  = errors.New("the rights have more readers than K09 takes, or one without a proper ID")
 )
@@ -129,7 +129,9 @@ func check(rights connector.Rights) error {
 	if rights.Owner != "" {
 		everybody = append(everybody, rights.Owner)
 	}
-	improper := func(id string) bool { return id == "" || utf8.RuneCountInString(id) > longestReader }
+	improper := func(id string) bool {
+		return id == "" || !utf8.ValidString(id) || utf8.RuneCountInString(id) > longestReader
+	}
 	if max(len(rights.Groups), len(rights.Persons)) > mostReaders || slices.ContainsFunc(everybody, improper) {
 		return errReaders
 	}
@@ -164,6 +166,11 @@ func (r *run) deliver(ctx context.Context, each task, readers *Readers, content 
 	switch {
 	case err == nil:
 		return delivered, nil
+	case ctx.Err() != nil:
+		return "", err
+	case !isProblem:
+		// Not even a message can be made of it, e.g. because its title is no proper text.
+		return r.refuse(ctx, each, r.Problems.New("invalid.request", problem.WithCause(err))), nil
 	case is(err, "invalid.label", "invalid.data_class"):
 		// Nobody knows how to protect the item now, or K09 may not keep it. That holds for what K09 has of it
 		// as well.
@@ -171,9 +178,9 @@ func (r *run) deliver(ctx context.Context, each task, readers *Readers, content 
 			return "", err
 		}
 		return r.refuse(ctx, each, err), nil
-	case is(err, "conflict.erased"), isProblem && answer.Class == problem.Invalid && !is(err, "invalid.not_found"):
+	case is(err, "conflict.erased"), answer.Class == problem.Invalid && !is(err, "invalid.not_found"):
 		return r.refuse(ctx, each, err), nil
-	case isProblem && answer.Class == problem.Internal:
+	case answer.Class == problem.Internal:
 		return r.postpone(ctx, each, err), nil
 	}
 	return "", err
@@ -211,7 +218,7 @@ func (r *run) remove(ctx context.Context, name string) (outcome string, err erro
 
 // isProper reports whether K09 can have an item with this ID.
 func isProper(id string) bool {
-	return id != "" && utf8.RuneCountInString(id) <= longestID
+	return id != "" && utf8.ValidString(id) && utf8.RuneCountInString(id) <= longestID
 }
 
 // isOver reports whether an error of the adapter is about the whole source, or the sync has ended.
