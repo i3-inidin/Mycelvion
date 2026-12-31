@@ -51,8 +51,33 @@ func TestOldKeysOpenOldNotes(t *testing.T) {
 		}
 	}
 	_, err := checkpoint.Open(old.Note(t, tree), origin, current.Keys...)
-	if !errors.Is(err, checkpoint.ErrInvalid) {
+	if !errors.Is(err, checkpoint.ErrInvalid) || !errors.Is(err, jose.ErrUnknownKey) {
 		t.Errorf("without the old keys: %v", err)
+	}
+}
+
+func TestANoteByANewKeyIsReadWithNewKeys(t *testing.T) {
+	old, current := checkpointtest.New(t, "1"), checkpointtest.New(t, "2")
+	before, after := checkpointtest.Publish(t, old.Keys...), checkpointtest.Publish(t, current.Keys...)
+	renewed := func(ctx context.Context, check func(jose.KeySet) error) error {
+		if err := before.Check(ctx, check); !errors.Is(err, jose.ErrUnknownKey) {
+			return err
+		}
+		return after.Check(ctx, check)
+	}
+	read, by, err := checkpoint.OpenWith(t.Context(), renewed, current.Note(t, tree), origin)
+	if err != nil || read != tree || len(by) != 2 {
+		t.Errorf("read %+v, signed by %+v, %v", read, by, err)
+	}
+	silent := func(context.Context, func(jose.KeySet) error) error { return jose.ErrNoKeys }
+	_, _, err = checkpoint.OpenWith(t.Context(), silent, current.Note(t, tree), origin)
+	if !errors.Is(err, jose.ErrNoKeys) || errors.Is(err, checkpoint.ErrInvalid) {
+		t.Errorf("without an answer about the keys: %v", err)
+	}
+	// Another tree is no question of keys, and neither is a note without a signature.
+	_, err = checkpoint.Open(current.Note(t, tree), "mycelvion/other", current.Keys...)
+	if !errors.Is(err, checkpoint.ErrInvalid) || errors.Is(err, jose.ErrUnknownKey) {
+		t.Errorf("the note of another tree: %v", err)
 	}
 }
 
