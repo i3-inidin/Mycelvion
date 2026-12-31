@@ -20,7 +20,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.7 | called |
+| `k13.evidence.v1` | 0.8 | called |
 | `k13.event-types.v1` | 0.48 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.5 | called |
 | `k18.key-service.v1` | 0.6 | called |

@@ -69,7 +69,7 @@ func (a *API) searchEntries(ctx context.Context, request *server.Request) (*serv
 	if err != nil {
 		return nil, err
 	}
-	query.Source, query.Area = seen.source, cmp.Or(seen.area, query.Area)
+	query.Component, query.Area = seen.component, cmp.Or(seen.area, query.Area)
 	found, more, err := a.chain.Search(ctx, query)
 	if err != nil {
 		return nil, explain(err)
