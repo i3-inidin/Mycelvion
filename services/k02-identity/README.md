@@ -26,7 +26,7 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.22 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.23 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.3 | published |

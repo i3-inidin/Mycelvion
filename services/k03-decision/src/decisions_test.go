@@ -188,22 +188,20 @@ func TestHaltCanBeEndedDuringAHalt(t *testing.T) {
 	}
 }
 
-func TestEveryTokenOfAnAgentIsRefused(t *testing.T) {
+func TestRoleCountsInItsAreaOnly(t *testing.T) {
 	stage := start(t, trusttest.New(t), nil)
-	delegation := wire.NewID()
-	calls := stage.calls("k11", callctx.Token{
-		Subject: anna, Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Delegation: delegation,
-		Autonomy: "supervised", Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
-	})
-	var decided decision.Decision
-	question := decision.Question{Action: "read", Resource: document("doc-1", "g-team")}
-	_, err := calls.Call(under(t, "act-on-behalf"), "decide", client.Input{Body: question}, &decided)
-	if err != nil || decided.Allowed() {
-		t.Fatalf("decision %+v, %v", decided, err)
-	}
-	fields := stage.entry("f.access")
-	if fields["step"] != 4.0 || fields["reason"] != "agents_closed" || fields["delegation"] != string(delegation) {
-		t.Errorf("entry %v", fields)
+	stage.directory.change(bob, "areas", []string{"default", "sales"})
+	stage.directory.change(bob, "roles", []map[string]string{{"role": "halt-operators", "area": "default"}})
+	question := decision.Question{Action: "halt.release", Resource: decision.Resource{
+		Type: "HaltScope", ID: "agent/a-01h2xcejqtf2nbrexx3vqjhp44", Attributes: map[string]any{"scope": "agent"},
+	}}
+	for area, allowed := range map[wire.Area]bool{"default": true, "sales": false} {
+		calls := stage.calls("k14", callctx.Token{Subject: bob, Area: area})
+		var decided decision.Decision
+		_, err := calls.Call(under(t, "operations"), "decide", client.Input{Body: question}, &decided)
+		if err != nil || decided.Allowed() != allowed {
+			t.Errorf("in the area %s: %+v, %v", area, decided, err)
+		}
 	}
 }
 

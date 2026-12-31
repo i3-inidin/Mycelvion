@@ -30,6 +30,7 @@ type Catalogues struct {
 	Text jsontext.Value
 
 	purposes map[string]Purpose
+	patterns []pattern
 }
 
 // Purpose is what a question can be asked for.
@@ -50,14 +51,20 @@ func ReadShipped() (*Catalogues, error) {
 	}
 	var content struct {
 		Purposes []Purpose `json:"purposes"`
+		Patterns []pattern `json:"scope_patterns"`
+		Forms    []pattern `json:"package_scope_patterns"`
 	}
 	if err := json.Unmarshal(document.Content, &content); err != nil {
-		return nil, fmt.Errorf("read purposes: %w", err)
+		return nil, fmt.Errorf("read purposes and scope patterns: %w", err)
 	}
-	if len(content.Purposes) == 0 {
-		return nil, errors.New("the catalogues have no purpose")
+	if len(content.Purposes) == 0 || len(content.Patterns) == 0 {
+		return nil, errors.New("the catalogues have no purpose or no scope pattern")
 	}
-	found := &Catalogues{Text: document.Content, purposes: map[string]Purpose{}}
+	found := &Catalogues{
+		Text: document.Content, purposes: map[string]Purpose{},
+		// The names of the product come first, because the forms of packages fit many of them.
+		patterns: append(content.Patterns, content.Forms...),
+	}
 	for _, purpose := range content.Purposes {
 		if _, twice := found.purposes[purpose.ID]; twice || purpose.ID == "" || len(purpose.Paths) == 0 {
 			return nil, fmt.Errorf("purpose %q is there twice or has no path", purpose.ID)
