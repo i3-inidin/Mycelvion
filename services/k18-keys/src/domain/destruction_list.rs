@@ -110,6 +110,27 @@ pub struct Returned {
     pub is_locked: bool,
 }
 
+/// Puts together what one order destroys: the versions of a key for which the list says the same.
+/// Two orders for the same ring and the same certificate would be one, and the second one lost.
+#[must_use]
+pub fn joined(all: Vec<Returned>) -> Vec<Returned> {
+    let mut joined: Vec<Returned> = Vec::new();
+    for next in all {
+        let key = next.versions.first().map(KeyRef::key);
+        let same = joined.iter_mut().find(|one| {
+            one.listed == next.listed && one.versions.first().map(KeyRef::key) == key
+        });
+        if let Some(one) = same {
+            one.versions.extend(next.versions);
+            one.versions.sort_by_key(KeyRef::version);
+            one.is_locked &= next.is_locked;
+        } else {
+            joined.push(next);
+        }
+    }
+    joined
+}
+
 /// What K18 does with something that is there again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Repeat {
@@ -175,7 +196,8 @@ pub trait DestructionList: Send + Sync {
     /// Reports whether the list has something about a certificate.
     fn knows<'a>(&'a self, certificate: &'a Id) -> Pending<'a, Result<bool, Refusal>>;
 
-    /// Returns what the list says about a version.
+    /// Returns what the list says about a version. One that ended a whole ring to end its data
+    /// counts more than the others, and of the same kind the first one.
     fn find<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>>;
 }
 

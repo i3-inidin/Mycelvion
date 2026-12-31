@@ -48,19 +48,26 @@ const WORK_ON: &str = "UPDATE comparison
         clock_timestamp() + interval '1 minute')
     WHERE until >= $1 AND running >= $2 RETURNING until, running";
 
-const RETURNED: &str = "SELECT certificate, subject, reason, keys.key,
+/// Every version counts once, with what the list says first about it. The names of certificates are
+/// in the order of their time.
+const RETURNED: &str = "SELECT certificate, subject, reason, key,
         array_agg(version ORDER BY version) AS versions,
         bool_and(locked_at IS NOT NULL) AS is_locked
-    FROM destruction_list JOIN keys USING (reference_hash)
-    WHERE destroyed_at IS NULL AND NOT EXISTS (
-        SELECT FROM destructions
-        WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions))
-    GROUP BY certificate, subject, reason, keys.key ORDER BY certificate, keys.key";
+    FROM (
+        SELECT DISTINCT ON (keys.key, version)
+            certificate, subject, reason, keys.key, version, locked_at
+        FROM destruction_list JOIN keys USING (reference_hash)
+        WHERE destroyed_at IS NULL AND NOT EXISTS (
+            SELECT FROM destructions
+            WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions))
+        ORDER BY keys.key, version, ends_ring DESC, certificate
+    ) AS known
+    GROUP BY certificate, subject, reason, key ORDER BY certificate, key";
 
 const KNOWS: &str = "SELECT EXISTS (SELECT FROM destruction_list WHERE certificate = $1)";
 
 const FIND: &str = "SELECT certificate, subject, reason FROM destruction_list
-    WHERE reference_hash = $1";
+    WHERE reference_hash = $1 ORDER BY ends_ring DESC, certificate LIMIT 1";
 
 impl DestructionList for Database {
     fn look(&self) -> Pending<'_, Result<Look, Refusal>> {

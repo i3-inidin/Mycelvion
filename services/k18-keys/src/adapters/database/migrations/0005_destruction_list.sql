@@ -6,10 +6,15 @@ ALTER TABLE keys ADD COLUMN reference_hash text NOT NULL GENERATED ALWAYS AS
 CREATE UNIQUE INDEX keys_by_hash ON keys (reference_hash);
 
 CREATE TABLE destruction_list (
-    reference_hash text PRIMARY KEY,
+    reference_hash text NOT NULL,
     certificate    text NOT NULL,  -- of the destruction that this database has lost
     subject        text NOT NULL,  -- ring or key
-    reason         text NOT NULL
+    reason         text NOT NULL,
+    -- A version can be destroyed, come back and be destroyed for another reason. All of that stays
+    -- here, and an end of the data of a whole ring counts more than the rest.
+    ends_ring      boolean NOT NULL GENERATED ALWAYS AS
+        (subject = 'ring' AND reason IN ('data_subject_erasure', 'retention_end')) STORED,
+    PRIMARY KEY (reference_hash, certificate)
 );
 
 -- What this database says about itself. It goes back together with the database: the next comparison

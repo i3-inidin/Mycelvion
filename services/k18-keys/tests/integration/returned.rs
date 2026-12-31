@@ -22,6 +22,15 @@ async fn published(bench: &Bench, purpose: &str) -> usize {
     keys.unwrap().iter().count()
 }
 
+/// Returns the statement of the README that says which version of a ring a certificate names.
+fn named(version: &str, certificate: &Id) -> String {
+    format!(
+        "INSERT INTO destruction_list (reference_hash, certificate, subject, reason) VALUES
+            ('sha256:' || encode(sha256('{version}'::bytea), 'hex'), '{certificate}', 'ring',
+                'data_subject_erasure')"
+    )
+}
+
 /// Lets K13 be away or be there again.
 fn set_away(bench: &Bench, is_away: bool) {
     *bench.evidence.is_away.lock().unwrap() = is_away;
@@ -73,6 +82,72 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
     assert_eq!(again.content.versions, [1]);
     assert_eq!(again.content.reason, Reason::DataSubjectErasure);
     assert_eq!(again.content.request, erased.content.id);
+}
+
+#[tokio::test]
+async fn one_order_ends_all_versions_that_are_back() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    assert_eq!(wrap(&bench).await.unwrap().key.as_str(), SECOND);
+    bench.back_up().await;
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(erased.content.versions, [2]);
+
+    // The copy has both, and the chain has them under two certificates.
+    let bench = bench.put_back().await;
+    finish(&bench).await;
+    let again = last(&bench);
+    assert_eq!(again.content.versions, [1, 2]);
+    assert_eq!(again.content.request, erased.content.id);
+    check_proof(&bench, &again).await;
+    assert_eq!(bench.evidence.destroyed.lock().unwrap().len(), 3);
+    bench.facade.compare().await.unwrap();
+    bench.sign("k02", TOKEN).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_erasure_counts_more_than_the_compromise_before_it() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.back_up().await;
+    destroy(&bench, compromised(FIRST)).await.unwrap();
+    let bench = bench.put_back().await;
+    assert!(bench.facade.undecided().is_some());
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(erased.content.versions, [1]);
+
+    // Nobody is asked about data whose end is proven.
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    let again = last(&bench);
+    assert_eq!(again.content.reason, Reason::DataSubjectErasure);
+    assert_eq!(again.content.request, erased.content.id);
+}
+
+#[tokio::test]
+async fn a_version_that_the_list_learns_of_later_is_destroyed_too() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    let certificate = Id::generate();
+    for version in [FIRST, SECOND] {
+        bench.change(&named(version, &certificate)).await;
+        bench.facade.compare().await.unwrap();
+    }
+    finish(&bench).await;
+    let destroyed = bench.evidence.destroyed.lock().unwrap();
+    let contents = destroyed.iter().map(|one| &one.content);
+    let versions: Vec<_> = contents.clone().map(|one| one.versions.clone()).collect();
+    assert_eq!(versions, [[1], [2]]);
+    let requests: Vec<_> = contents.map(|one| one.request == certificate).collect();
+    assert_eq!(requests, [true, false]);
 }
 
 #[tokio::test]
@@ -131,13 +206,7 @@ async fn an_administrator_can_say_what_an_old_entry_means() {
     let unknown = code(bench.facade.compare().await);
     assert_eq!(unknown.as_deref(), Some("halted.evidence"));
 
-    // The README has this statement.
-    let named = format!(
-        "INSERT INTO destruction_list (reference_hash, certificate, subject, reason) VALUES
-            ('sha256:' || encode(sha256('{FIRST}'::bytea), 'hex'), '{certificate}', 'ring',
-                'data_subject_erasure')"
-    );
-    bench.change(&named).await;
+    bench.change(&named(FIRST, &certificate)).await;
     bench.facade.compare().await.unwrap();
     assert_eq!(create(&bench).await.unwrap(), SECOND);
 }

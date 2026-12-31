@@ -10,7 +10,7 @@ use super::{DestroyOrder, Facade};
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
 use crate::domain::destruction::Subject;
-use crate::domain::destruction_list::{Extent, Repeat, Returned};
+use crate::domain::destruction_list::{Extent, Repeat, Returned, joined};
 use crate::domain::journal::Record;
 use crate::domain::keys::reference;
 use crate::domain::rules::Operation;
@@ -65,9 +65,12 @@ impl Facade {
     /// Lists what is there again and what K18 does with each. Something that it does not destroy by
     /// its rules has no place in the chain, so nothing at all is done then.
     pub(super) async fn returned(&self) -> Result<Vec<(Returned, Repeat)>, Refusal> {
-        let mut found = Vec::new();
+        let mut listed = Vec::new();
         for returned in self.list.returned().await? {
-            let returned = self.ended(returned).await?;
+            listed.push(self.ended(returned).await?);
+        }
+        let mut found = Vec::new();
+        for returned in joined(listed) {
             let purpose = returned.versions.first().map(KeyRef::purpose);
             let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
             let Some(repeat) = rule.and_then(|rule| returned.repeat(rule)) else {
@@ -151,7 +154,8 @@ impl Facade {
     /// Begins another destruction of what a restore has brought back. Nobody asks for legal holds:
     /// that was done before the first one. The instance that keeps house finishes it.
     async fn destroy_again(&self, returned: Returned, subject: Subject) -> Result<(), Refusal> {
-        let order = DestroyOrder {
+        let versions: Vec<u32> = returned.versions.iter().filter_map(KeyRef::version).collect();
+        let mut order = DestroyOrder {
             subject,
             reason: returned.listed.reason,
             request: returned.listed.certificate,
@@ -160,7 +164,15 @@ impl Facade {
         let mut record = Record::of(&own_call(), Operation::Destroy.name());
         record.keys = returned.versions;
         let begun = self.begin(&order, &mut record).await;
-        self.noted(record, begun).await?;
+        let begun = self.noted(record.clone(), begun).await?;
+        let is_there = |version| begun.content.versions.contains(version);
+        if !versions.iter().all(is_there) {
+            // The list can learn of a version later than of the others. The order for those has the
+            // name of the certificate already, so this one needs a name of its own.
+            order.request = Id::generate();
+            let begun = self.begin(&order, &mut record).await;
+            self.noted(record, begun).await?;
+        }
         Ok(())
     }
 
