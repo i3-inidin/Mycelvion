@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- The answer to a data request no longer says that K09 erases single objects of others on demand, which no decision can reach yet. It says that they are deleted in their source, and for a rectification that earlier versions stay for citations.
 - A statement that a question finds names its relations into every knowledge space that the person can reach, not only into those of the question.
 - The data class of an item follows from its label, its source and the catalogue at the moment of the question.
 - A source with a standard that nobody can ask live no longer counts as one that did not answer.
