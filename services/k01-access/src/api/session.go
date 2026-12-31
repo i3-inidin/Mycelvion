@@ -5,8 +5,8 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -82,17 +82,12 @@ func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*serv
 		return nil, err
 	}
 	value := cookieOf(request.Original, sessionCookie)
-	found, err := w.sessions.Look(ctx, value)
-	if err != nil {
-		return nil, notOpen(err)
-	}
-	if !slices.Contains(found.Areas, chosen.Area) {
+	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area, func() error {
+		return haltOf(w.halts, request.Call, chosen.Area)
+	})
+	if errors.Is(err, session.ErrForeignArea) {
 		return nil, w.foreign(ctx, request, value)
 	}
-	if halted := haltOf(w.halts, request.Call, chosen.Area); halted != nil {
-		return nil, halted
-	}
-	found, err = w.sessions.ChooseArea(ctx, value, chosen.Area)
 	return viewed(value, found, err)
 }
 

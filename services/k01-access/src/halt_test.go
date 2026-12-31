@@ -89,3 +89,20 @@ func TestAPersonLeavesAnAreaThatIsHalted(t *testing.T) {
 		t.Errorf("the person is in %q", found.Area)
 	}
 }
+
+func TestNobodyLeavesAHaltedAreaForOneOfOthers(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	entrance.haltOnly(halt.Halt{Scope: halt.Area, Target: "default"})
+	status, refused := entrance.ask(
+		http.MethodPut, "/web/v1/session/area", `{"area":"elsewhere"}`, "Mycelvion-CSRF", own.Proof)
+	if status != http.StatusForbidden || refused.Code != "k01.forbidden.denied" {
+		t.Errorf("status %d, %+v", status, refused)
+	}
+	entries := entrance.kernel.Chain.Entries("system.refused")
+	if len(entries) == 0 || entries[len(entries)-1].Principal != person ||
+		entries[len(entries)-1].Purpose != "system.sessions" {
+		t.Errorf("the entries are %+v", entries)
+	}
+}

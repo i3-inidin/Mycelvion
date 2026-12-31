@@ -262,8 +262,10 @@ paths:
       summary: Go on in another area
       description: >
         Somebody with several areas works in one of them at a time (I-15). Everything the application
-        asks for from now on belongs to the chosen one. K01 gets a token from K02 for the chosen area first;
-        without it the person stays where they are. This works also when the area is halted in which they
+        asks for from now on belongs to the chosen one. K01 gets a token from K02 for the chosen area first.
+        If K02 does not answer, the person stays where they are. If it refuses the token, for example because
+        the person does not belong to the area any more, the session is over (k01.forbidden.signed_out), and
+        a new sign-in brings the areas of today. Choosing an area works also when the area is halted in which they
         are, but not when the chosen one or the installation is.
       requestBody:
         required: true
