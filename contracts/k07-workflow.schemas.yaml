@@ -239,7 +239,7 @@ $defs:
       run (evaluateDeclaration, K11 LLD 3.6), which is no permission: K11 still decides about the action when
       it is declared.
     type: object
-    required: [result, action_type, tool, target, parameters, params_hash]
+    required: [result, action_type, tool, target, parameters, params_hash, unchecked]
     properties:
       result:
         description: >
@@ -256,6 +256,14 @@ $defs:
       params_hash:
         description: Hash of the normalised parameters as K11 gives it (K11 LLD 2.2); K07 never works it out
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      unchecked:
+        description: >
+          What K11 could not check yet, by the names of its dry run, e.g. autonomy; empty when there is
+          nothing. If it names something, the action can still be denied for it after the decision, and K01
+          says so to the person. It is no part of the binding
+        type: array
+        uniqueItems: true
+        items: { type: string, pattern: "^[a-z][a-z_]{0,31}$" }
   TaskResult:
     type: object
     required: [outcome]

@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,6 +41,26 @@ func TestAPersonSeesWhatK11HasAnswered(t *testing.T) {
 		seen.Preview = preview
 		if bound := bind(t, open(t), seen); bound != expected {
 			t.Errorf("%s: the binding is %s, and what K11 would decide is no part of it", result, bound)
+		}
+	}
+}
+
+func TestAPersonLearnsWhatK11CouldNotCheck(t *testing.T) {
+	expected := bind(t, open(t), sight())
+	for _, unchecked := range [][]string{nil, {"autonomy"}} {
+		answer := said(task.Allow)
+		answer.Unchecked = unchecked
+		preview, err := task.Previewed(planned, "2.1.0", answer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if preview.Unchecked == nil || !slices.Equal(preview.Unchecked, unchecked) {
+			t.Errorf("K11 could not check %v, and the person sees %#v", unchecked, preview.Unchecked)
+		}
+		seen := sight()
+		seen.Preview = preview
+		if bound := bind(t, open(t), seen); bound != expected {
+			t.Errorf("%v: the binding is %s, and what is unchecked is no part of it", unchecked, bound)
 		}
 	}
 }
