@@ -149,7 +149,9 @@ func (n *session) compare(ctx context.Context) error {
 // missing returns those changes that are not stored, in their order. An activation has only the areas in which
 // nothing stored has come after it: its number will be the highest, so it would switch the feature on again. The
 // chain says what has come after it, and so does the version that its entry names, because the chain can have lost
-// the later entry. It is stored without any area as well, so that no later comparison looks at it again.
+// the later entry. When late entries come to light one by one, the version can also be that of an earlier change;
+// then the feature stays off, which is the safe side. An activation is stored without any area as well, so that no
+// later comparison looks at it again.
 func (n *session) missing(ctx context.Context, found []Change) ([]Change, error) {
 	var missing []Change
 	after := changed{}

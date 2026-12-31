@@ -182,6 +182,8 @@ The person learns the truth: 204 when step 4 is done, 202 while step 2 keeps the
 
 After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day and over all epochs of the chain (K13 LLD 5.1), and closes or deletes what they name. The time from which it reads moves only when all of it is repeated: after a failure K05 begins at the same place again, and so does an instance that starts meanwhile. Until that is done it is not ready, and every call gets `k05.halted.evidence`.
 
+**After a restore of the database every instance is started again before the halt is released.** An instance that runs on does not see that its database was put back. After the release it would show conversations that were destroyed, and with the next ending that it records, the time from which K05 reads would move to now, so that a later start does not find the older ones either. K18 does not stop the units at a restore (K18 LLD 6.2); whoever puts the database back does it.
+
 ### 3.3 Requests about personal data
 
 K05 is a holder of K17. What every holder does the same way is in [`libs/go-privacy`](../../../libs/go-privacy/README.md): it takes the requests from the events, keeps them, asks for legal holds before an erasure, and confirms the result on K05's own account until K17 has it (K17 LLD 3.2). K05 does this:
