@@ -4,7 +4,6 @@
 package deletions
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"sync"
@@ -95,6 +94,8 @@ type Cleaner struct {
 	log     Log
 	chain   Chain
 	passing Passing
+	// delays are the answers that could not be changed, although everything around them works.
+	delays delays
 
 	mu    sync.Mutex
 	fault error
@@ -102,7 +103,9 @@ type Cleaner struct {
 
 // New returns a cleaner.
 func New(store Store, log Log, chain Chain, passing Passing) *Cleaner {
-	return &Cleaner{Now: time.Now, Restored: func() {}, store: store, log: log, chain: chain, passing: passing}
+	return &Cleaner{
+		Now: time.Now, Restored: func() {}, store: store, log: log, chain: chain, passing: passing, delays: delays{},
+	}
 }
 
 // Round learns what K09 has deleted, and takes out what rests on it. What is known already goes also when K09
@@ -126,7 +129,7 @@ func (c *Cleaner) Fault() error {
 func (c *Cleaner) round(ctx context.Context) error {
 	begun := c.Now()
 	learnt := c.learn(ctx)
-	if err := c.clean(ctx); err != nil {
+	if err := c.clean(ctx, begun); err != nil {
 		return errors.Join(learnt, err)
 	}
 	return errors.Join(learnt, c.store.Forget(ctx, begun.Add(-memory)))
@@ -158,9 +161,8 @@ func (c *Cleaner) learn(ctx context.Context) error {
 }
 
 // clean takes out of every answer what rests on something that is gone. One that cannot be changed does not
-// hold up the others; the error is that of the first one.
-func (c *Cleaner) clean(ctx context.Context) error {
-	var fault error
+// hold up the others, and is tried again after a pause of its own. As long as there is one, there is an error.
+func (c *Cleaner) clean(ctx context.Context, begun time.Time) error {
 	for after := wire.ID(""); ; {
 		found, err := c.store.Citing(ctx, after, batch)
 		if err != nil {
@@ -168,14 +170,18 @@ func (c *Cleaner) clean(ctx context.Context) error {
 		}
 		for _, each := range found {
 			after = each.Answer
+			if c.delays.skip(each.Answer, begun) {
+				continue
+			}
 			err := c.store.Change(ctx, each, c.without(ctx, each))
 			if err != nil && c.passing(err) {
 				return err
 			}
-			fault = cmp.Or(fault, err)
+			c.delays.note(Quoting{Conversation: each.Conversation, Answer: each.Answer}, begun, err)
 		}
 		if len(found) < batch {
-			return fault
+			c.delays.forget(begun)
+			return c.delays.fault()
 		}
 	}
 }

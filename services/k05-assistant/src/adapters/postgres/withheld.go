@@ -21,16 +21,14 @@ WHERE answer > $1 AND originals <> '{}' ORDER BY answer LIMIT $2`
 	// conversation, do not get into its way, nor it into theirs.
 	staysConversation = "SELECT 1 FROM conversation WHERE id = $1 FOR KEY SHARE SKIP LOCKED"
 
-	lockTurn       = "SELECT content, withheld::text[] FROM turn WHERE answer = $1 FOR UPDATE"
+	// lockTurn does not wait: who waits here would stand in front of a deletion that comes later.
+	lockTurn       = "SELECT content, withheld::text[] FROM turn WHERE answer = $1 FOR UPDATE SKIP LOCKED"
 	updateWithheld = "UPDATE turn SET withheld = coalesce($2::text[], '{}')::uuid[] WHERE answer = $1"
 	// countWithheld counts only what the answer still cites. An instance of an older version takes something out
 	// of an answer without looking at this list.
 	countWithheld = `SELECT count(DISTINCT answer), count(DISTINCT source)
 FROM turn, unnest(withheld) AS source WHERE withheld <> '{}' AND source = ANY (originals)`
 )
-
-// errLeaving says that a conversation is just being deleted. That goes first.
-var errLeaving = errors.New("the conversation is being deleted")
 
 // Cited implements deletions.Citations.
 func (s *Store) Cited(ctx context.Context, after wire.ID, most int) ([]deletions.Quoting, error) {
@@ -53,14 +51,15 @@ func (s *Store) Cited(ctx context.Context, after wire.ID, most int) ([]deletions
 }
 
 // Withhold implements deletions.Citations. The turn is locked while the decision is made and proven, so nobody
-// changes the answer or the list between the entry in the evidence chain and the effect, and another instance
-// sees that it is done already.
+// changes the answer or the list between the entry in the evidence chain and the effect. Another instance leaves
+// the answer to this one: it gets deletions.ErrBusy, and sees later that it is done.
 //
 // K18 opens the key before. Under the lock there is one call of K13 without a repeat, which has two seconds
 // (go-trust), far less than an idle transaction may last (go-store: 30 s). An instance does this for one answer at
-// a time, so it needs one connection. Whoever reads the conversation, asks in it or closes it does not wait at all.
-// Only what deletes it waits for the answers that are locked already, about two seconds at most, because from then
-// on no other answer of it is locked: see stays.
+// a time, so it needs one connection. Whoever reads the conversation or asks in it does not wait at all. What
+// deletes it waits, also after the person has closed it, but only for the answers that are locked already, because
+// from then on no other answer of it is locked: see stays. That is about two seconds at most, or 30 s when the node
+// of an instance vanishes just then, because PostgreSQL ends its transaction only after that.
 func (s *Store) Withhold(
 	ctx context.Context, conversation, answer wire.ID, decide deletions.Decision,
 ) error {
@@ -75,7 +74,7 @@ func (s *Store) Withhold(
 		sealed := sealedTurn{answer: answer}
 		err := tx.QueryRow(ctx, lockTurn, string(answer)).Scan(&sealed.content, &sealed.withheld)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil // The conversation was deleted meanwhile.
+			return deletions.ErrBusy // Or it was deleted just now; the next attempt sees which.
 		}
 		if err != nil {
 			return err
@@ -94,13 +93,13 @@ func (s *Store) Withhold(
 	})
 }
 
-// stays returns errLeaving for a conversation that is just being deleted. This is a transaction of its own: a lock
-// on the conversation that lasted longer would make the deletion wait at its beginning, and other instances could
-// go on locking answers meanwhile.
+// stays returns deletions.ErrBusy for a conversation that is just being deleted. This is a transaction of its own:
+// a lock on the conversation that lasted longer would make the deletion wait at its beginning, and other instances
+// could go on locking answers meanwhile.
 func (s *Store) stays(ctx context.Context, conversation wire.ID) error {
 	found, err := s.change(ctx, staysConversation, string(conversation))
 	if err == nil && found == 0 {
-		return errLeaving
+		return deletions.ErrBusy
 	}
 	return err
 }

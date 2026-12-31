@@ -19,9 +19,10 @@ const (
 	page = 500
 	// share is how many originals and statements K09 is asked about at once.
 	share = 1000
-	// again is the first pause before answers that could not be changed are tried again. It doubles each time.
-	again = time.Minute
 )
+
+// errNotCompared is the fault until the first comparison is complete.
+var errNotCompared = errors.New("since its start the unit has not compared yet what kept answers cite with K09")
 
 // Quoting is a kept answer with everything that it cites.
 type Quoting struct {
@@ -51,7 +52,8 @@ type Citations interface {
 	Note(ctx context.Context, gone ...Loss) error
 	// Withhold holds back from now on what rests on the sources that decide returns, and gives out the rest.
 	// decide gets the whole answer, and because of which sources something is held back now. Nobody else
-	// changes either of them until Withhold ends. Nothing happens when the answer is not there any more.
+	// changes either of them until Withhold ends. Nothing happens when the answer is not there any more. It is
+	// ErrBusy when somebody else has the answer; Withhold does not wait for that.
 	Withhold(ctx context.Context, conversation, answer wire.ID, decide Decision) error
 	// Withheld returns how much is held back now.
 	Withheld(ctx context.Context) (Withheld, error)
@@ -77,23 +79,16 @@ type Comparison struct {
 	passing   Passing
 	pause     time.Duration
 	// due is when the next comparison begins. The first one begins at once.
-	due   time.Time
-	stuck stuck
+	due time.Time
+	// delays are the answers that could not be changed, although everything around them works.
+	delays delays
 
-	mu       sync.Mutex
-	hurried  bool
-	fault    error
-	withheld Withheld
-}
-
-// stuck are the answers that could not be changed, although everything around them works.
-type stuck struct {
-	answers []Quoting
-	// due is when they are tried again, and pause the time from the last attempt until then.
-	due   time.Time
-	pause time.Duration
-	// fault says how many there are, and why the first one could not be changed.
-	fault error
+	mu      sync.Mutex
+	hurried bool
+	fault   error
+	// withheld is how much is held back, and uncounted why nobody knows that for now.
+	withheld  Withheld
+	uncounted error
 }
 
 // NewComparison returns a comparison that begins again after a pause.
@@ -102,6 +97,7 @@ func NewComparison(
 ) *Comparison {
 	return &Comparison{
 		Now: time.Now, citations: citations, library: library, proofs: proofs, passing: passing, pause: pause,
+		delays: delays{}, fault: errNotCompared,
 	}
 }
 
@@ -114,7 +110,7 @@ func (c *Comparison) Hurry() {
 
 // Round compares when it is time to. One that breaks off is due again in the next round, from its beginning:
 // what K09 has not answered about is not known to be in force. Answers that cannot be changed do not hold up
-// the others; only they are tried again before the next comparison.
+// the others; only they are tried again before the next comparison, each after its own pause.
 func (c *Comparison) Round(ctx context.Context) error {
 	c.mu.Lock()
 	hurried := c.hurried
@@ -123,26 +119,32 @@ func (c *Comparison) Round(ctx context.Context) error {
 	if hurried {
 		c.due = time.Time{}
 	}
+	c.count(ctx)
 	var err error
-	switch begun := c.Now(); {
-	case !begun.Before(c.due):
-		if err = c.compare(ctx, begun); err == nil {
-			c.due = begun.Add(c.pause)
-		}
-	case len(c.stuck.answers) > 0 && !begun.Before(c.stuck.due):
+	if begun := c.Now(); begun.Before(c.due) {
 		err = c.repeat(ctx, begun)
+	} else if err = c.compare(ctx, begun); err == nil {
+		c.due = begun.Add(c.pause)
 	}
-	withheld, uncounted := c.citations.Withheld(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if uncounted == nil {
-		c.withheld = withheld
-	}
-	c.fault = errors.Join(err, c.stuck.fault, uncounted)
+	c.fault = errors.Join(err, c.delays.fault(), c.uncounted)
 	return c.fault
 }
 
-// Fault returns why the last comparison has not done everything, or nil.
+// count looks how much is held back now. A round does so at its beginning and after each page, because a
+// comparison of many answers takes long.
+func (c *Comparison) count(ctx context.Context) {
+	withheld, err := c.citations.Withheld(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.uncounted = err; err == nil {
+		c.withheld = withheld
+	}
+}
+
+// Fault returns why the last comparison has not done everything, or nil. Until the first one is complete there is
+// always a reason, also when a halt keeps it from beginning.
 func (c *Comparison) Fault() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -162,74 +164,46 @@ func (c *Comparison) Missing() error {
 
 // compare looks through all answers.
 func (c *Comparison) compare(ctx context.Context, begun time.Time) error {
-	var failed failures
 	for after := wire.ID(""); ; {
 		found, err := c.citations.Cited(ctx, after, page)
 		if err != nil {
 			return err
 		}
 		if len(found) == 0 {
-			c.settle(begun, failed)
+			c.delays.forget(begun)
 			return nil
 		}
-		if err := c.bring(ctx, found, &failed); err != nil {
+		if err := c.bring(ctx, found, begun); err != nil {
 			return err
 		}
 		after = found[len(found)-1].Answer
 	}
 }
 
-// repeat tries the answers again that could not be changed.
+// repeat tries the answers again that could not be changed and whose pause is over.
 func (c *Comparison) repeat(ctx context.Context, begun time.Time) error {
-	var failed failures
-	for some := range slices.Chunk(c.stuck.answers, page) {
-		if err := c.bring(ctx, some, &failed); err != nil {
+	for some := range slices.Chunk(c.delays.due(begun), page) {
+		if err := c.bring(ctx, some, begun); err != nil {
 			return err
 		}
 	}
-	c.settle(begun, failed)
 	return nil
-}
-
-// failures are answers that could not be changed, and why it was so with the first one.
-type failures struct {
-	answers []Quoting
-	first   error
-}
-
-// settle keeps the answers that could not be changed for another attempt. The pause before it grows as long as
-// there are any.
-func (c *Comparison) settle(begun time.Time, failed failures) {
-	if len(failed.answers) == 0 {
-		c.stuck = stuck{}
-		return
-	}
-	pause := min(max(again, 2*c.stuck.pause), c.pause)
-	c.stuck = stuck{
-		answers: failed.answers, due: begun.Add(pause), pause: pause,
-		fault: fmt.Errorf("%d kept answers cannot be changed, the first one because of this: %w",
-			len(failed.answers), failed.first),
-	}
 }
 
 // bring asks K09 about everything that some answers cite, notes what is gone, and holds back or gives back what
 // has to be. An error means that it cannot go on with the others either.
-func (c *Comparison) bring(ctx context.Context, found []Quoting, failed *failures) error {
+func (c *Comparison) bring(ctx context.Context, found []Quoting, begun time.Time) error {
 	now, err := c.look(ctx, found)
 	if err != nil {
 		return err
 	}
+	defer c.count(ctx)
 	for _, each := range found {
 		err := c.withhold(ctx, each, now)
-		if err == nil {
-			continue
-		}
-		if c.passing(err) {
+		if err != nil && c.passing(err) {
 			return err
 		}
-		if failed.answers = append(failed.answers, each); failed.first == nil {
-			failed.first = err
-		}
+		c.delays.note(each, begun, err)
 	}
 	return nil
 }

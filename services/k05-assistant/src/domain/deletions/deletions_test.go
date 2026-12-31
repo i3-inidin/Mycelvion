@@ -25,6 +25,7 @@ type world struct {
 	reached int64
 	before  time.Time
 	broken  []wire.ID
+	tried   []wire.ID
 
 	// log are the deletions of K09; the first one has the number 1.
 	log     []wire.ID
@@ -59,7 +60,7 @@ func (w *world) Citing(_ context.Context, after wire.ID, most int) ([]deletions.
 func (w *world) Change(
 	_ context.Context, which deletions.Citing, change func(answers.Answer) (answers.Answer, error),
 ) error {
-	if slices.Contains(w.broken, which.Answer) {
+	if w.tried = append(w.tried, which.Answer); slices.Contains(w.broken, which.Answer) {
 		return fmt.Errorf("answer %s: %w", which.Answer, errStuck)
 	}
 	changed, err := change(w.kept[which.Answer])

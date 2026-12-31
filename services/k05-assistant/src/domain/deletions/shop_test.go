@@ -22,8 +22,10 @@ type shop struct {
 	// silent is the reference about which K09 does not answer.
 	silent wire.ID
 	broken error
-	// stuck are answers that cannot be changed.
-	stuck []wire.ID
+	// stuck are answers that cannot be changed, and busy those that another instance has.
+	stuck, busy []wire.ID
+	// asking is what the test does while K09 is asked.
+	asking func()
 	// faster is what another instance does before this one decides.
 	faster func()
 	chain error
@@ -56,6 +58,9 @@ func (s *shop) Note(_ context.Context, gone ...deletions.Loss) error {
 func (s *shop) Withhold(_ context.Context, _, id wire.ID, decide deletions.Decision) (err error) {
 	if s.tried = append(s.tried, id); slices.Contains(s.stuck, id) {
 		return errStuck
+	}
+	if slices.Contains(s.busy, id) {
+		return deletions.ErrBusy
 	}
 	if s.faster != nil {
 		s.faster()
@@ -101,6 +106,9 @@ func (s *shop) Standing(_ context.Context, cited []wire.ID) (found deletions.Sta
 		return found, errDown
 	}
 	s.asked = append(s.asked, cited)
+	if s.asking != nil {
+		s.asking()
+	}
 	for _, each := range cited {
 		if slices.Contains(s.lost, each) {
 			found.Lost = append(found.Lost, deletions.Loss{Source: each, Reason: deletions.StatementEnded})

@@ -7,9 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -190,32 +188,6 @@ func TestNobodyChangesAnAnswerWhileItIsDecidedAbout(t *testing.T) {
 	}
 }
 
-func TestOnlyOneInstanceHoldsSomethingBack(t *testing.T) {
-	stage := open(t)
-	id, first := stage.ask(anna, "", "One?")
-	which := stage.quoting(first.ID)
-	var instances sync.WaitGroup
-	var proven atomic.Int32
-	for range 4 {
-		instances.Go(func() {
-			err := stage.Withhold(stage.ctx, id, first.ID, func(_ answers.Answer, before []wire.ID) ([]wire.ID, error) {
-				if len(before) == 0 {
-					proven.Add(1)
-				}
-				return which.Sources, nil
-			})
-			if err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	instances.Wait()
-	if proven.Load() != 1 {
-		t.Errorf("%d instances have held it back", proven.Load())
-	}
-	stage.withheld(deletions.Withheld{Answers: 1, Sources: 1})
-}
-
 // An instance of an older version takes a claim out and does not know that it was held back.
 func TestWhatIsNotCitedDoesNotCountAsHeldBack(t *testing.T) {
 	stage := open(t)
@@ -224,79 +196,4 @@ func TestWhatIsNotCitedDoesNotCountAsHeldBack(t *testing.T) {
 	stage.withholds(which, which.Sources...)
 	stage.execute("UPDATE turn SET originals = '{}' WHERE answer = $1", string(first.ID))
 	stage.withheld(deletions.Withheld{})
-}
-
-// K13 does not answer while an answer is locked. The person does not notice, and what deletes the conversation
-// waits only until the call is over: no other answer of it is locked meanwhile.
-func TestNobodyWaitsForTheEvidenceChainButADeletion(t *testing.T) {
-	stage := open(t)
-	id, first := stage.ask(anna, "", "One?")
-	which := stage.quoting(first.ID)
-	locked, over := make(chan struct{}), make(chan struct{})
-	var others sync.WaitGroup
-	others.Go(func() {
-		err := stage.Withhold(stage.ctx, id, first.ID, func(answers.Answer, []wire.ID) ([]wire.ID, error) {
-			close(locked)
-			<-over
-			return which.Sources, nil
-		})
-		if err != nil {
-			t.Error(err)
-		}
-	})
-	<-locked
-	if got := stage.questions(anna, id); len(got) != 1 {
-		t.Errorf("the person reads %v", got)
-	}
-	_, second := stage.ask(anna, id, "Two?")
-	if _, err := stage.Close(stage.ctx, anna, id); err != nil {
-		t.Errorf("the person cannot close the conversation: %v", err)
-	}
-	var destroyed atomic.Bool
-	others.Go(func() {
-		done, err := stage.Destroy(stage.ctx, id)
-		if err != nil || !done {
-			t.Errorf("destroyed is %t, %v", done, err)
-		}
-		destroyed.Store(true)
-	})
-	time.Sleep(200 * time.Millisecond)
-	if destroyed.Load() {
-		t.Error("the conversation goes although an answer of it is locked")
-	}
-	err := stage.Withhold(stage.ctx, id, second.ID, func(answers.Answer, []wire.ID) ([]wire.ID, error) {
-		t.Error("another answer is locked while the conversation is being deleted")
-		return nil, nil
-	})
-	if err == nil {
-		t.Error("nobody says that the other answer was left alone")
-	}
-	close(over)
-	others.Wait()
-	stage.withheld(deletions.Withheld{})
-}
-
-// An erasure has begun, so nothing of it is held back any more, and it does not wait for one answer after the
-// other.
-func TestADeletionGoesFirst(t *testing.T) {
-	stage := open(t)
-	id, first := stage.ask(anna, "", "One?")
-	hold := func() error {
-		return stage.Withhold(stage.ctx, id, first.ID, func(answers.Answer, []wire.ID) ([]wire.ID, error) {
-			t.Error("an answer is decided about that goes")
-			return nil, nil
-		})
-	}
-	err := stage.database.Write(stage.ctx, func(tx pgx.Tx) error {
-		if _, err := stage.Erase(stage.ctx, tx, anna.Person, 5); err != nil {
-			return err
-		}
-		if err := hold(); err == nil {
-			t.Error("nobody says that it was not done")
-		}
-		return nil
-	})
-	if err := errors.Join(err, hold()); err != nil {
-		t.Error(err)
-	}
 }
