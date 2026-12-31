@@ -19,6 +19,10 @@ import (
 // arriving bounds how long it may take after the start of the trust kernel until people can sign in.
 const arriving = 3 * time.Minute
 
+// taking bounds how long the platform may refuse the release although two people have signed in. A unit can still miss
+// what it has from another one that started after it.
+const taking = time.Minute
+
 // kernel are the units that start first after a restore, because the others need them (K18 LLD 6.2).
 var kernel = []string{"k18", "k13", "k13-checkpoint", "k02", "k02-directory", "k02-reconciler", "k03"}
 
@@ -32,8 +36,10 @@ type restoring struct {
 	// changes happened after the backup.
 	changes []afterBackup
 	// halt is the one that two people have ordered for the restore.
-	halt  wire.ID
-	table strings.Builder
+	halt wire.ID
+	// started is when the last units were started again.
+	started time.Time
+	table   strings.Builder
 }
 
 // Restore makes a backup, lets people change something, and puts back only the databases, while the evidence
@@ -152,6 +158,7 @@ func (r *restoring) start(ctx context.Context, first bool) error {
 			return err
 		}
 	}
+	r.started = time.Now()
 	return r.stand.Resume(ctx, slices.DeleteFunc(units, knowsErasures))
 }
 
@@ -189,9 +196,13 @@ func (r *restoring) reopen(ctx context.Context) error {
 				errors.Join(err, errors.New("the unit does not say that it halts")))
 		}
 	}
+	who.waits = taking
+	asked := time.Now()
 	if err := who.release(ctx, r.halt, nil); err != nil {
 		return err
 	}
+	fmt.Printf("the platform takes the release %s after the last units were started and %s after somebody first asks "+
+		"for it (limit %s)\n", rounded(who.taken.Sub(r.started)), rounded(who.taken.Sub(asked)), rounded(taking))
 	return r.stand.Ready(ctx)
 }
 

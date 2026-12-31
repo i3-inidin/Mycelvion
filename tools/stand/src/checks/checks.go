@@ -41,6 +41,21 @@ func until(ctx context.Context, wait time.Duration, look func() error) error {
 	}
 }
 
+// patiently repeats a call as long as a unit says that it halts, or that something it needs is missing. Every other
+// refusal is an answer and ends it at once.
+func patiently(ctx context.Context, wait time.Duration, call func() error) error {
+	var answer error
+	err := until(ctx, wait, func() error {
+		err := call()
+		if err != nil && !proper(err, false) {
+			answer = err
+			return nil
+		}
+		return err
+	})
+	return errors.Join(answer, err)
+}
+
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
 func Names() []string {
