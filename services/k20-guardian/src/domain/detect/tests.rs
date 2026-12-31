@@ -78,3 +78,15 @@ fn signs_that_are_far_apart_are_no_account_number() {
     let far = facts(&["DE89 (.....) 370400440532013000"]);
     assert_eq!(far["ibans"], nothing);
 }
+
+#[test]
+fn numbers_in_words_are_no_account_number_without_a_country() {
+    // "Zero" ends like the code of Romania and "three" like that of Estonia.
+    let texts = [
+        "zero four zero one two three four five six seven eight nine ten eleven twelve thirteen",
+        "three nine eight seven six five four three two one zero one two three four five six seven",
+    ];
+    for text in texts {
+        assert_eq!(facts(&[text])["ibans"]["count"], 0, "{text}");
+    }
+}

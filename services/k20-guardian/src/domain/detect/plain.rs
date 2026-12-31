@@ -25,8 +25,9 @@ fn taken_for(sign: char) -> Option<char> {
         ('\t', _) => Some(' '),
         ('\n'..='\r' | '\u{85}', _) | (_, LineSeparator | ParagraphSeparator) => Some('\n'),
         // The first two are letters of Korean without a shape of their own.
-        ('\u{115f}' | '\u{1160}', _)
-        | (_, Control | Format | NonspacingMark | EnclosingMark) => None,
+        ('\u{115f}' | '\u{1160}', _) | (_, Control | Format | NonspacingMark | EnclosingMark) => {
+            None
+        }
         (_, DecimalNumber) => Some(digit(sign)),
         _ => Some(sign),
     }

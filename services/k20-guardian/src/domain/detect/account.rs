@@ -39,7 +39,7 @@ pub fn find(signs: &[char]) -> Vec<Found> {
     places.filter_map(|place| at(signs, place)).collect()
 }
 
-/// Reads the account number that begins at a place.
+/// Reads the account number that begins at a place, as it stands there or with digits as words.
 fn at(signs: &[char], start: usize) -> Option<Found> {
     if !signs[start].is_ascii_alphabetic() {
         return None;
@@ -55,19 +55,29 @@ fn at(signs: &[char], start: usize) -> Option<Found> {
         words: false,
         seen: HashSet::new(),
     };
-    let end = reader.read(next + 1)?;
-    let written = &signs[start..end];
-    let form = if reader.words {
-        Form::Words
-    } else if written.contains(&'\n') {
+    if let Some(end) = reader.read(next + 1) {
+        let number = reader.number;
+        let form = as_written(&signs[start..end]);
+        return Some(Found { number, form });
+    }
+    country.clone_into(&mut reader.number);
+    reader.words = true;
+    reader.read(next + 1)?;
+    Some(Found {
+        number: reader.number,
+        form: Form::Words,
+    })
+}
+
+/// Returns the form of a number without words.
+fn as_written(signs: &[char]) -> Form {
+    if signs.contains(&'\n') {
         Form::Split
-    } else if written.iter().all(|sign| sign.is_alphanumeric()) {
+    } else if signs.iter().all(|sign| sign.is_alphanumeric()) {
         Form::Plain
     } else {
         Form::Separated
-    };
-    let number = reader.number;
-    Some(Found { number, form })
+    }
 }
 
 /// Reads an account number sign by sign.
@@ -77,50 +87,51 @@ struct Reader<'a> {
     structure: Vec<char>,
     /// What was read so far.
     number: String,
-    /// Whether a part of it was a word.
+    /// Whether the word for a number is its digits. It is never read as letters then: with both
+    /// ways open, one of them would lead to right check digits in many texts.
     words: bool,
     /// Where it was before, and with what: the same leads to the same.
     seen: HashSet<(usize, usize, u32, u32)>,
 }
 
 impl Reader<'_> {
-    /// Reads the rest of the number from a place on and returns the place behind it. A way that
-    /// does not lead to a number is taken back.
+    /// Reads the rest of the number from a place on and returns the place behind it.
     fn read(&mut self, from: usize) -> Option<usize> {
         let length = self.number.len();
         let Some(kind) = self.structure.get(length - 2).copied() else {
             return (rest_of_division(&self.number) == 1).then_some(from);
         };
         let place = following(self.signs, from)?;
+        let words = if self.words {
+            numeral::at(self.signs, place)
+        } else {
+            vec![]
+        };
+        if words.is_empty() {
+            let sign = self.signs[place].to_ascii_uppercase();
+            if !fits(kind, sign) {
+                return None;
+            }
+            self.number.push(sign);
+            return self.read(place + 1);
+        }
+
         let check = self.number.get(2..4).and_then(|check| check.parse().ok());
         let rest = rest_of_division(&self.number);
         let state = (place, length, check.unwrap_or_default(), rest);
         if !self.seen.insert(state) {
             return None;
         }
-        let sign = self.signs[place].to_ascii_uppercase();
-        if fits(kind, sign) {
-            self.number.push(sign);
-            if let Some(end) = self.read(place + 1) {
-                return Some(end);
+        // "Thirty seven" can be 37, or 30 and 7. A way that leads to no number is taken back.
+        words.into_iter().find_map(|(digits, end)| {
+            let kinds = self.structure.get(length - 2..length - 2 + digits.len())?;
+            if !kinds.iter().all(|kind| fits(*kind, '0')) {
+                return None;
             }
             self.number.truncate(length);
-        }
-        let words = self.words;
-        for (digits, end) in numeral::at(self.signs, place) {
-            let kinds = self.structure.get(length - 2..length - 2 + digits.len());
-            if !kinds.is_some_and(|kinds| kinds.iter().all(|kind| fits(*kind, '0'))) {
-                continue;
-            }
             self.number.push_str(&digits);
-            self.words = true;
-            if let Some(end) = self.read(end) {
-                return Some(end);
-            }
-            self.words = words;
-            self.number.truncate(length);
-        }
-        None
+            self.read(end)
+        })
     }
 }
 

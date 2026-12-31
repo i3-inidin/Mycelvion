@@ -45,12 +45,11 @@ pub fn seen(text: &str) -> Option<String> {
     while let Some(place) = rest.find(['<', '&']) {
         let (before, markup) = rest.split_at(place);
         seen.push_str(before);
-        rest = match behind(markup, &mut seen) {
-            Some(rest) => rest,
-            None => {
-                seen.push_str(&markup[..1]);
-                &markup[1..]
-            }
+        rest = if let Some(behind) = behind(markup, &mut seen) {
+            behind
+        } else {
+            seen.push_str(&markup[..1]);
+            &markup[1..]
         };
     }
     seen.push_str(rest);
@@ -173,7 +172,14 @@ mod tests {
 
     #[test]
     fn a_text_without_markup_is_what_it_is() {
-        for text in ["", "a < b", "R&D, 1 <2", "a &unknown; b", "&#; &#x;", "x <3 y"] {
+        for text in [
+            "",
+            "a < b",
+            "R&D, 1 <2",
+            "a &unknown; b",
+            "&#; &#x;",
+            "x <3 y",
+        ] {
             assert_eq!(seen(text), None, "{text}");
         }
     }
