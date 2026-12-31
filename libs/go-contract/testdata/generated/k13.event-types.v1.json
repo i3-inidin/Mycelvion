@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.40.0",
+ "version": "0.41.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -1192,6 +1192,7 @@
      "abstention": {
       "type": "string",
       "enum": [
+       "no_question",
        "no_evidence",
        "insufficient",
        "contradictory",

@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.40.0
+version: 0.41.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -110,7 +110,7 @@ types:
       answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
       evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
-      abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      abstention: { type: code, values: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
       reason: { type: code, note: "only with unavailable: error code of what was missing" }
       task: { type: code, values: [answer, summarise] }
       question_class: { type: code, values: [simple, complex], note: "ADR-0040" }
