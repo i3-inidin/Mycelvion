@@ -15,7 +15,7 @@ import type { Operations } from "../src/adapters/k01/generated/k01.web.v1.ts";
 
 const directory = await mkdtemp(join(tmpdir(), "k01-web-"));
 after(() => rm(directory, { recursive: true }));
-await buildInto(join(directory, "first"), "1.2.3");
+await buildInto(join(directory, "first"), "1.2.3", join(directory, "packages"));
 const page = await readFile(join(directory, "first", "index.html"), "utf8");
 const files = await readdir(join(directory, "first", "assets"));
 
@@ -44,6 +44,18 @@ test("whoever gets the script gets the licences of everything in it", async () =
   const names = [...licences.matchAll(/^(\S+) \d+\.\d+\.\d+ \(MIT\)$/gm)].map(([, name]) => name);
   assert.deepEqual(names, ["react", "react-dom", "scheduler"]);
   assert.match(licences, /^Mycelvion is free software/);
+});
+
+test("a scan of the image finds the packages that are in the script", async () => {
+  const found = (await readdir(join(directory, "packages"))).sort();
+  assert.deepEqual(found, ["react", "react-dom", "scheduler"]);
+  for (const name of found) {
+    const text = await readFile(join(directory, "packages", name, "package.json"), "utf8");
+    const manifest = JSON.parse(text) as Readonly<Record<string, string>>;
+    assert.equal(manifest["name"], name);
+    assert.match(manifest["version"] ?? "", /^\d+\.\d+\.\d+$/);
+    assert.equal(manifest["license"], "MIT");
+  }
 });
 
 test("a package without a licence text stops the build", async () => {

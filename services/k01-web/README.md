@@ -12,7 +12,7 @@ Built so far: the way to the sign-in and back, signing out, questions with their
 | `src/adapters` | K01 (`k01`) and the browser (`browser`), as the domain wants to see them |
 | `src/views` | What people see, in React. A view shows the state of the domain and hands on what somebody does |
 | `src/languages` | All texts, one file for each language |
-| `build` | Makes the files that K01 gives out |
+| `build` | Makes the files that K01 gives out, and names the packages that are in the script |
 
 ## Contracts
 
@@ -24,7 +24,7 @@ Built so far: the way to the sign-in and back, signing out, questions with their
 
 ## Run locally
 
-`node build/build.ts <directory> <version>` writes the application into a directory. It works only together with K01, at the same address.
+`node build/build.ts <directory> <version>` writes the application into a directory. With a third argument it also writes there which packages of others are in the script; the image of K01 has this for the bill of materials. It works only together with K01, at the same address.
 
 ## Test
 

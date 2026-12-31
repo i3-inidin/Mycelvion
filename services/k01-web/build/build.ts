@@ -1,7 +1,7 @@
 // Builds the application: one script, one style sheet, the icon, the licences of what is inside,
 // and the page that loads them. The names of the files have a hash of their content, so a browser
 // may keep them for good, and a page never meets the files of another version.
-// Usage: node build/build.ts <directory> <version>
+// Usage: node build/build.ts <directory> <version> [<directory for the names of the packages>]
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -10,12 +10,19 @@ import { argv } from "node:process";
 
 import { build } from "esbuild";
 
-import { licencesOf } from "./licences.ts";
+import { describePackages, licencesOf } from "./licences.ts";
 
 const UNIT = join(import.meta.dirname, "..");
 
-/** Writes the application into a directory. The version is what the page tells about itself. */
-export async function buildInto(directory: string, version: string): Promise<void> {
+/**
+ * Writes the application into a directory. The version is what the page tells about itself. Whoever
+ * puts the application into an image also names a directory for what the script is made of.
+ */
+export async function buildInto(
+  directory: string,
+  version: string,
+  packages?: string,
+): Promise<void> {
   if (!/^[A-Za-z0-9._-]+$/.test(version)) {
     throw new Error(`"${version}" cannot be a version`);
   }
@@ -39,6 +46,9 @@ export async function buildInto(directory: string, version: string): Promise<voi
     legalComments: "none",
     metafile: true,
   });
+  if (packages !== undefined) {
+    await describePackages(UNIT, Object.keys(metafile.inputs), packages);
+  }
   const names = new Map([["version", version]]);
   for (const output of Object.keys(metafile.outputs)) {
     names.set(`app${extname(output)}`, basename(output));
@@ -69,9 +79,9 @@ function completed(page: string, names: ReadonlyMap<string, string>): string {
 }
 
 if (import.meta.main) {
-  const [directory, version] = argv.slice(2);
+  const [directory, version, packages] = argv.slice(2);
   if (directory === undefined || version === undefined) {
-    throw new Error("usage: node build/build.ts <directory> <version>");
+    throw new Error("usage: node build/build.ts <directory> <version> [<directory for packages>]");
   }
-  await buildInto(directory, version);
+  await buildInto(directory, version, packages);
 }
