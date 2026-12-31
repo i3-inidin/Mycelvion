@@ -261,7 +261,7 @@ types:
       method: { type: code, values: [oidc, saml, teams] }
       result: { type: code, values: [success, refused] }
       reason: { type: code }
-      names_kept: { type: code, values: [key_halted], note: "only when K02 has not taken over the names that the IDM said: their key k02.data is halted, and the names are older than the sign-in" }
+      names_kept: { type: code, values: [key_halted], note: "only when K02 has not taken over the names that the IDM said: their key k02.data is halted, and the names may be older than the sign-in" }
   k02.token.exchange:
     version: 1
     writers: [k02]

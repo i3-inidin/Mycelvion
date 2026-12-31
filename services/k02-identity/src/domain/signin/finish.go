@@ -4,6 +4,7 @@
 package signin
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -59,13 +60,17 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	request := attempt.Request
 	if attempt.Browser != wire.SHA256([]byte(back.Browser)) {
 		// The client that began this belongs to somebody else, so this browser does not go there.
-		return nil, p.refuse(ctx, request, "", Refuse(OtherBrowser, errors.New("no cookie, or another one")))
+		stranger := Outcome{Connection: request.Connection, Principal: request.Client}
+		return nil, p.refuse(ctx, stranger, Refuse(OtherBrowser, errors.New("no cookie, or another one")))
 	}
 	step := &Step{Run: attempt.Run, Connection: request.Connection}
 	granted, err := p.identify(ctx, attempt, back, step)
+	outcome := Outcome{
+		Connection: request.Connection, Principal: cmp.Or(granted.Person, request.Client), Unnamed: step.Unnamed,
+	}
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
-		err = p.refuse(ctx, request, granted.Person, refusal)
+		err = p.refuse(ctx, outcome, refusal)
 	}
 	if err != nil {
 		return p.end(step, request, err)
@@ -73,9 +78,7 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	code := rand.Text()
 	err = p.settings.Tickets.Put(ctx, Ticket{Kind: ForCode, Value: code, Content: granted, Life: codeLife})
 	if err == nil {
-		_, err = p.settings.Records.SignedIn(ctx, Outcome{
-			Connection: request.Connection, Principal: granted.Person, Unnamed: step.Unnamed,
-		})
+		_, err = p.settings.Records.SignedIn(ctx, outcome)
 	}
 	if err != nil {
 		return p.end(step, request, err)
@@ -84,16 +87,11 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	return step, nil
 }
 
-// refuse records a refusal and returns it, or the reason why it cannot be recorded.
-func (p *Provider) refuse(
-	ctx context.Context, request Request, person wire.Pseudonym, refusal *Refusal,
-) error {
-	if person == "" {
-		person = request.Client
-	}
-	evidence, err := p.settings.Records.SignedIn(ctx, Outcome{
-		Connection: request.Connection, Principal: person, Reason: refusal.Reason,
-	})
+// refuse records a sign-in that ends with a refusal, and returns the refusal, or the reason why it cannot be
+// recorded.
+func (p *Provider) refuse(ctx context.Context, outcome Outcome, refusal *Refusal) error {
+	outcome.Reason = refusal.Reason
+	evidence, err := p.settings.Records.SignedIn(ctx, outcome)
 	if err != nil {
 		return err
 	}

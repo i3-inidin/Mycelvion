@@ -77,7 +77,7 @@ type Outcome struct {
 	Principal wire.Pseudonym
 	// Reason is empty when the person was signed in.
 	Reason Reason
-	// Unnamed says that the names are still the old ones, because their key is halted.
+	// Unnamed says that the names may be old ones, because their key is halted.
 	Unnamed bool
 }
 
@@ -118,7 +118,7 @@ type Step struct {
 	// Failure says why the browser goes back to the client without a code. It is a Refusal, or
 	// something that will pass.
 	Failure error
-	// Unnamed says that the names of the person are still the old ones, because their key is halted.
+	// Unnamed says that the names of the person may be old ones, because their key is halted.
 	Unnamed bool
 }
 

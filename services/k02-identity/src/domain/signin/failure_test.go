@@ -51,15 +51,17 @@ func TestWhatPassesIsNoRefusal(t *testing.T) {
 }
 
 func TestThatTheNamesAreOldIsRecorded(t *testing.T) {
-	bench := newBench(t)
-	bench.unnamed = true
-	step, err := bench.finish(bench.begin(request()))
-	if err != nil || step.Failure != nil || !step.Unnamed || !bench.answer(step).Has("code") {
-		t.Errorf("%+v, %v", step, err)
-	}
-	expected := signin.Outcome{Connection: "staff", Principal: person, Unnamed: true}
-	if len(bench.outcomes) != 1 || bench.outcomes[0] != expected {
-		t.Errorf("recorded %+v", bench.outcomes)
+	for reason, refused := range map[signin.Reason]error{"": nil, signin.NotAllowed: directory.ErrNotAllowed} {
+		bench := newBench(t)
+		bench.unnamed, bench.noPerson = true, refused
+		step, err := bench.finish(bench.begin(request()))
+		if err != nil || !step.Unnamed || bench.answer(step).Has("code") != (refused == nil) {
+			t.Errorf("%q: %+v, %v", reason, step, err)
+		}
+		expected := signin.Outcome{Connection: "staff", Principal: person, Reason: reason, Unnamed: true}
+		if len(bench.outcomes) != 1 || bench.outcomes[0] != expected {
+			t.Errorf("%q: recorded %+v", reason, bench.outcomes)
+		}
 	}
 }
 
