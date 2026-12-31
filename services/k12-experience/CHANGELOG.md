@@ -23,3 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   personal store and everything in the run records that leads to the person.
 - End of retention: every night run records older than 13 months go, and the personal stores of people who left 30 days
   before. A legal hold keeps both, and so does a K17 that does not answer.
+
+### Fixed
+
+- An old event of K02 that somebody has left, which came again after their return, ended their personal store 30 days
+  later. Older events change nothing now, and K02 is asked right before a store is destroyed. Setting `FACTS_ADDRESS`.

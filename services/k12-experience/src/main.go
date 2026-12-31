@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/personal"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
@@ -116,7 +117,8 @@ func retain(base *unit.Base, made *parts, stores *personal.Stores, settings conf
 		return err
 	}
 	keeper := &retention.Keeper{
-		Holds: holds, Seals: made.box, Proofs: made.chain, Stores: stores, Store: made.store,
+		Holds: holds, People: &identity.People{Calls: made.kernel.Client(identity.Provider(settings.Facts))},
+		Seals: made.box, Proofs: made.chain, Stores: stores, Store: made.store,
 		Log: base.Log, Now: made.now, Pause: made.pause,
 	}
 	return keeper.Attach(base, made.bus)
