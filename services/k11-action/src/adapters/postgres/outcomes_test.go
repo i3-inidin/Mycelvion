@@ -21,7 +21,7 @@ func TestAnOutcomeEndsTheAttempt(t *testing.T) {
 		key := string(each.state)
 		settled := made.ended(made.send(key), each.state, each.reason)
 		settled.Reference, settled.Status = "<1@example.org>", "250"
-		if err := made.executions[1].Settle(t.Context(), settled); err != nil {
+		if _, err := made.executions[1].Settle(t.Context(), settled); err != nil {
 			t.Fatal(err)
 		}
 		alike(t, made.known(key), settled)
@@ -51,7 +51,7 @@ func TestTheFirstOutcomeCounts(t *testing.T) {
 		if index%2 == 1 {
 			outcome = made.ended(begun, execution.Unresolved, declaration.Internal)
 		}
-		err := made.executions[index%2].Settle(t.Context(), outcome)
+		_, err := made.executions[index%2].Settle(t.Context(), outcome)
 		switch {
 		case err == nil:
 			settled.Add(1)
@@ -68,14 +68,14 @@ func TestNoOutcomeWithoutItsJournal(t *testing.T) {
 	made, down := open(t), errors.New("no journal")
 	settled := made.ended(made.send("one"), execution.Done, "")
 	made.breaks(down)
-	if err := made.executions[0].Settle(t.Context(), settled); !errors.Is(err, down) {
+	if _, err := made.executions[0].Settle(t.Context(), settled); !errors.Is(err, down) {
 		t.Errorf("%v", err)
 	}
 	if state := made.known("one").State; state != execution.Sending {
 		t.Errorf("the execution is %s", state)
 	}
 	made.breaks(nil)
-	if err := made.executions[0].Settle(t.Context(), settled); err != nil {
+	if _, err := made.executions[0].Settle(t.Context(), settled); err != nil {
 		t.Error(err)
 	}
 }
@@ -86,7 +86,7 @@ func TestAnOutcomeHasItsProofs(t *testing.T) {
 	if _, _, err := made.executions[0].Settled(t.Context(), settled.ID); err == nil {
 		t.Error("proven before it is there")
 	}
-	if err := made.executions[0].Settle(t.Context(), settled); err != nil {
+	if _, err := made.executions[0].Settle(t.Context(), settled); err != nil {
 		t.Fatal(err)
 	}
 	made.breaks(down)
@@ -108,7 +108,7 @@ func TestAnotherInstanceFindsWhatIsLeft(t *testing.T) {
 	older := made.send("older")
 	made.wait(time.Second)
 	old := made.send("old")
-	if err := made.executions[0].Settle(t.Context(), made.ended(made.send("done"), execution.Done, "")); err != nil {
+	if _, err := made.executions[0].Settle(t.Context(), made.ended(made.send("done"), execution.Done, "")); err != nil {
 		t.Fatal(err)
 	}
 	made.wait(time.Minute)
@@ -166,7 +166,7 @@ func TestAPermissionIsTakenBackOnce(t *testing.T) {
 func TestExecutionsGoWithTheirDeclarations(t *testing.T) {
 	made := open(t)
 	for key, state := range map[string]execution.State{"known": execution.Done, "unknown": execution.Unresolved} {
-		if err := made.executions[0].Settle(t.Context(), made.ended(made.send(key), state, "")); err != nil {
+		if _, err := made.executions[0].Settle(t.Context(), made.ended(made.send(key), state, "")); err != nil {
 			t.Fatal(err)
 		}
 	}
