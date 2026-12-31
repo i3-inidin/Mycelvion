@@ -171,8 +171,8 @@ func (v *visitor) signsIn(ctx context.Context, name, password string) error {
 	return nil
 }
 
-// asks begins a conversation and asks a question in it. The stand has no model, so an answer with claims
-// would be made up: the assistant has to say that it does not answer, and why.
+// asks begins a conversation and asks a question in it. Nothing on the stand says anything about it, so an
+// answer with claims would be made up: the assistant has to say that it does not answer, and why.
 func (v *visitor) asks(ctx context.Context) error {
 	var conversation struct {
 		ID string `json:"id"`
@@ -196,7 +196,7 @@ func (v *visitor) asks(ctx context.Context) error {
 	return unanswered(operation, response.Body)
 }
 
-// unanswered reads the events up to the answer, and checks that it is an honest one without a model.
+// unanswered reads the events up to the answer, and checks that it is an honest one without a source.
 func unanswered(operation *contract.Operation, stream io.Reader) error {
 	events := eventstream.NewReader(stream, nil)
 	for {
@@ -220,7 +220,7 @@ func unanswered(operation *contract.Operation, stream io.Reader) error {
 				return err
 			}
 			if answer.Outcome == "answered" || answer.Missing+answer.Abstention == "" {
-				return fmt.Errorf("without any model the assistant says: %s", event.Data)
+				return fmt.Errorf("without any source the assistant says: %s", event.Data)
 			}
 			fmt.Printf("the assistant gives no answer: %s, %s\n", answer.Outcome, answer.Missing+answer.Abstention)
 			return nil
