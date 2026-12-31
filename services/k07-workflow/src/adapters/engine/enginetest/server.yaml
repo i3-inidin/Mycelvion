@@ -1,0 +1,60 @@
+# The engine for tests: one process as in services/k07-temporal, with its data in a file instead of
+# PostgreSQL, so that it needs no other program and still has everything after it was stopped.
+log:
+  stdout: true
+  level: warn
+
+persistence:
+  numHistoryShards: 1
+  defaultStore: default
+  visibilityStore: visibility
+  datastores:
+    default:
+      sql:
+        pluginName: sqlite
+        databaseName: /tmp/engine.db
+        connectAddr: localhost
+        connectProtocol: tcp
+        connectAttributes: { mode: rwc, cache: private, setup: "true", journal_mode: wal, busy_timeout: "10000" }
+        maxConns: 1
+        maxIdleConns: 1
+    visibility:
+      sql:
+        pluginName: sqlite
+        databaseName: /tmp/visibility.db
+        connectAddr: localhost
+        connectProtocol: tcp
+        connectAttributes: { mode: rwc, cache: private, setup: "true", journal_mode: wal, busy_timeout: "10000" }
+        maxConns: 1
+        maxIdleConns: 1
+
+global:
+  membership:
+    maxJoinDuration: 30s
+    broadcastAddress: 127.0.0.1
+
+services:
+  frontend:
+    rpc: { grpcPort: 7233, httpPort: 7243, membershipPort: 6933, bindOnIP: 0.0.0.0 }
+  history:
+    rpc: { grpcPort: 7234, membershipPort: 6934, bindOnIP: 127.0.0.1 }
+  matching:
+    rpc: { grpcPort: 7235, membershipPort: 6935, bindOnIP: 127.0.0.1 }
+  worker:
+    rpc: { grpcPort: 7239, membershipPort: 6939, bindOnIP: 127.0.0.1 }
+
+clusterMetadata:
+  enableGlobalNamespace: false
+  failoverVersionIncrement: 10
+  masterClusterName: active
+  currentClusterName: active
+  clusterInformation:
+    active:
+      enabled: true
+      initialFailoverVersion: 1
+      rpcName: frontend
+      rpcAddress: 127.0.0.1:7233
+      httpAddress: 127.0.0.1:7243
+
+dcRedirectionPolicy:
+  policy: noop

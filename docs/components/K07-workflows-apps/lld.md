@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 31 Dec 2026, draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -26,7 +26,7 @@ flowchart LR
 |---|---|
 | Workflow API | Definitions (registered in K04 as kind `workflow`), runs, tasks, hooks |
 | Temporal service | Durable state, timers, signals; PostgreSQL persistence; not reachable from outside K07 |
-| Workers | One generic workflow type interprets the admitted definition version; one activity per step kind |
+| Workers | One generic workflow type interprets the admitted definition version; one activity per step kind. As built, and proposed: 9 |
 | Task inbox | Person tasks; K01 shows them in the web app and as Teams adaptive cards |
 | Hook intake | Inbound app events: signature or mTLS check, schema, de-duplication by event id, then trigger matching |
 
@@ -168,7 +168,7 @@ Front conversations (chat, mail, form, agent endpoint, calls) are handed to peop
 
 ## 4. Data and taint between steps
 
-- Step outputs are stored in Temporal history encrypted with the `k07.data` key (K18), deleted 30 days after the run ends; long-term traces live in K13 and K12.
+- Step outputs are stored in Temporal history (as built, and proposed, in the database of K07: 9) encrypted with the `k07.data` key (K18), deleted 30 days after the run ends; long-term traces live in K13 and K12.
 - Each output carries the flags of the session that produced it. An `agent` step that receives outputs starts its K06 session with those flags set. Structured extraction outputs carry no `untrusted_input`.
 - CEL expressions read only structured values; free text from untrusted outputs can be passed only as a reference, never into `notify` templates or action parameters marked as content.
 - **Structured** are numbers, booleans and strings with a list of values, a format or a pattern for the whole text. **Free text** is what an agent answers without `extraction_schema`, what a person writes into a form, and an input without such a limit. It can only be handed on as a whole: to an agent, with its flags, or to a person in a task. K07 refuses a definition that reads it anywhere else (2.1).
@@ -226,6 +226,8 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 **The engine** is the unit `k07-temporal`: Temporal, a program that is not ours, with all its services in one process ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Its companion lets in only `k07`, and the interface for administrators has no way in. Its state is in a PostgreSQL database of its own, which it reaches through the companion. The workers are part of `k07-workflow`. Both run with 2 instances.
 
+**How a run goes on.** The engine knows one loop, which is the same for every run: the run advances as far as it can, then it waits until its time or until there is news, e.g. a decision. News goes to the engine after the change that it tells about is stored (outbox), and more than one message does no harm. While K07 cannot work, the engine asks again with pauses that grow from a second to a minute; the run stands still and nothing is lost. This is no second attempt of a step, which only the run itself allows (ADR-0034). Without the engine K07 goes on answering: people see their runs and decide tasks, and the runs go on when the engine is back.
+
 Tests: replay determinism of the interpreter, each step kind, decision binding (change voids, later steps use bound values), four eyes, reason required, expiry never approves, "run now" passes all checks, approval timeout, delegation revoked mid-run (stops at next step), taint propagation, hook verification and de-duplication, K14 halt cancels runs in scope.
 
 ---
@@ -243,5 +245,6 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 
 | Topic | Design | Code | Reason |
 |---|---|---|---|
+| Where the state of a run is kept. **A proposal, which Yves has to confirm** | In the history of the engine, encrypted (1, 4). Each kind of step is an activity | In the database of K07, encrypted with `k07.data`. The engine keeps the identifier of the run and the time at which it goes on, and the interpreter runs in K07 | What somebody did in the run of another person can be pseudonymised there (K17 LLD 2); a history cannot be changed. A run of 90 days survives a new version of the interpreter, because nothing has to be played again. State, evidence and events belong to one transaction. Definitions, checks and contracts are the same either way |
 | Starts by triggers of K06 | A trigger starts a workflow (3) | None | `k06.runtime.v1` knows only agents as what a trigger starts. An agent that a trigger has started can declare `workflow.start` |
 | Instances of the engine | 2 (7) | 1 | The second one finds the first only through the network of the installation, in which its own protocol has no place. While the engine is away no run goes on; afterwards each goes on where it was |

@@ -9,6 +9,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/adapters/engine"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/api"
 )
 
@@ -25,12 +26,16 @@ func component() unit.Component {
 }
 
 // build connects the unit. An operation without a handler answers that it is not built yet.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := events.Connect(base, api.Events); err != nil {
+		return nil, err
+	}
+	// Nothing asks the engine for anything yet, because there are no runs.
+	if _, err := engine.Connect(ctx, base); err != nil {
 		return nil, err
 	}
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
