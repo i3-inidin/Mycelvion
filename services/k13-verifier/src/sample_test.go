@@ -35,12 +35,16 @@ type sample struct {
 	authority *timestamptest.Authority
 	epochs    []*history
 	selection object
+	// now is the time of its last entry. The next time stamp says the same.
+	now time.Time
 }
 
 // history is an epoch: its entries, the tree over them and the checkpoints that were signed.
 type history struct {
-	of      *sample
-	number  uint64
+	of     *sample
+	number uint64
+	// after is how many days after the first epoch it begins.
+	after   int
 	tree    *testonly.Tree
 	entries []object
 	signed  []object
@@ -55,6 +59,7 @@ func newSample(t *testing.T) *sample {
 	made := &sample{
 		t: t, signer: checkpointtest.New(t, "1"), authority: timestamptest.New(t), selection: object{},
 	}
+	made.authority.Change(timestamptest.Changes{Clock: func() time.Time { return made.now }})
 	first := made.epoch()
 	first.grow(8)
 	first.sign(true)
@@ -65,9 +70,11 @@ func newSample(t *testing.T) *sample {
 	return made
 }
 
-// epoch begins an epoch.
+// epoch begins an epoch, one day after the one before.
 func (s *sample) epoch() *history {
-	made := &history{of: s, number: uint64(len(s.epochs)) + 1, tree: testonly.New(rfc6962.DefaultHasher)}
+	made := &history{
+		of: s, number: uint64(len(s.epochs)) + 1, after: len(s.epochs), tree: testonly.New(rfc6962.DefaultHasher),
+	}
 	s.epochs = append(s.epochs, made)
 	return made
 }
@@ -87,14 +94,14 @@ func (h *history) add(name, writer string, fields object) object {
 // change adds an entry that differs from what k13-acceptor would write, as if K13 itself had done it.
 func (h *history) change(name, writer string, fields object, different object) object {
 	h.of.t.Helper()
-	at := time.Date(2026, 12, 14, 16, 0, len(h.entries), 0, time.UTC)
+	h.of.now = time.Date(2026, 12, 14+h.after, 16, 0, len(h.entries), 0, time.UTC)
 	previous := any(hash(rfc6962.DefaultHasher.EmptyRoot()))
 	if count := len(h.entries); count > 0 {
 		previous = h.entries[count-1]["leaf"]
 	}
 	versions := map[string]int{"system.restore": 3, "k13.timestamp": 2}
 	entry := object{
-		"type": name, "version": max(1, versions[name]), "time": wire.At(at).String(),
+		"type": name, "version": max(1, versions[name]), "time": wire.At(h.of.now).String(),
 		"source": "spiffe://" + installation + "/" + writer, "purpose": "answer",
 		"run": "0193c1a2-0000-7000-8000-000000000000", "fields": fields, "previous": previous,
 	}

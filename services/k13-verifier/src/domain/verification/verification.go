@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp"
@@ -31,8 +32,8 @@ type Trust struct {
 	Checkpoints map[string][]byte
 }
 
-// check is what has to be remembered while a package is read: only the last line of each kind, so that a
-// package may have any length.
+// check is what has to be remembered while a package is read: only the last line of each kind, and which
+// checkpoints have a time stamp, so that a package may have any length.
 type check struct {
 	trust     Trust
 	contracts *contracts.Contracts
@@ -51,8 +52,9 @@ type epoch struct {
 	origin string
 	// last is the last checkpoint that is not lost, or nil. Entries are proven with it.
 	last *checkpoint.Checkpoint
-	// stamped is the largest checkpoint with a time stamp, a lost one included, and gone the largest lost one.
-	stamped, gone checkpoint.Checkpoint
+	// gone is the largest checkpoint that is lost, and stamped are all with a time stamp, lost ones included.
+	gone    checkpoint.Checkpoint
+	stamped []stamped
 	// next is the number after that of the last entry, and leaf the leaf of the last entry.
 	next uint64
 	leaf wire.Hash
@@ -62,6 +64,14 @@ type epoch struct {
 	// those types.
 	withheld, unknown int
 	example           string
+}
+
+// stamped is a checkpoint with a time stamp.
+type stamped struct {
+	size uint64
+	root wire.Hash
+	// at is when it had one, by the word of the authority. It is zero when the time stamp could not be checked.
+	at time.Time
 }
 
 // Verify checks a package. It goes on after a fault, so that the report names all of them. Only when the

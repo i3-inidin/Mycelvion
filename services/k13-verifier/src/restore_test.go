@@ -3,13 +3,14 @@ package main
 import (
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/transparency-dev/merkle/rfc6962"
 	"github.com/transparency-dev/merkle/testonly"
 )
 
 // afterLoss returns an installation that had 30 entries and a time stamp over them, and that got back 25 of them
-// from a backup. Its second epoch begins with what is said about that.
+// from a backup. Its second epoch begins a day later with what is said about that.
 func afterLoss(t *testing.T, first func(second *history, said object)) *sample {
 	t.Helper()
 	s := newSample(t)
@@ -89,7 +90,7 @@ func TestALossNeedsSomebodyOutsideWhoSawIt(t *testing.T) {
 
 	whole := first.signed
 	first.signed = whole[:4]
-	checked(t, notValid, "In epoch 1 that is another tree, with 15 entries",
+	checked(t, notValid, "In epoch 1 no checkpoint about that tree has one",
 		append(s.trust(), written(t, s.lines()))...)
 
 	first.signed = plain(t, whole)
@@ -105,16 +106,57 @@ func TestALossNeedsSomebodyOutsideWhoSawIt(t *testing.T) {
 		append(s.trust(), written(t, s.lines()))...)
 }
 
-func TestAnEpochWithoutALossHasNoReason(t *testing.T) {
-	s := newSample(t)
-	first := s.epochs[0]
-	second := s.epoch()
-	second.add("system.restore", "k13", object{
-		"epoch": 2, "lost_from": 20, "lost_to": 20, "last_witnessed_checkpoint": 15,
-		"last_witnessed_root": hash(first.tree.HashAt(15)), "restored_size": 20,
-		"restored_root": hash(first.tree.HashAt(20)), "reason": "backup_restore",
-	})
-	second.sign(true)
-	checked(t, notValid, "nothing was lost, so there was no reason for a new epoch",
-		append(s.trust(), written(t, s.lines()))...)
+// All 20 entries that a checkpoint is about came back.
+func TestALossThatNoCheckpointShows(t *testing.T) {
+	for name, each := range map[string]struct {
+		from, to, expected int
+		sentence           string
+	}{
+		"the installation names it": {20, 22, valid,
+			"epoch 1: whether the entries 20 to 22 were there before the restore. No checkpoint is about them"},
+		"nothing was lost": {20, 19, notValid, "nothing was lost, so there was no reason for a new epoch"},
+		"entries are neither lost nor back": {21, 22, notValid,
+			"it names the entries 21 to 22 as lost. At least those from 20 to 22 are"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSample(t)
+			first := s.epochs[0]
+			second := s.epoch()
+			second.add("system.restore", "k13", object{
+				"epoch": 2, "lost_from": each.from, "lost_to": each.to, "last_witnessed_checkpoint": 15,
+				"last_witnessed_root": hash(first.tree.HashAt(15)), "restored_size": 20,
+				"restored_root": hash(first.tree.HashAt(20)), "reason": "storage_loss",
+			})
+			second.sign(true)
+			checked(t, each.expected, each.sentence, append(s.trust(), written(t, s.lines()))...)
+		})
+	}
+}
+
+// K13 goes on asking for time stamps while it writes the entry about a loss.
+func TestATimeStampThatCameMeanwhileNeedNotBeNamed(t *testing.T) {
+	const older = "it names 15 as the size of the last checkpoint with a time stamp. Checkpoint 30 has had one since"
+	early := newSample(t).epochs[0].tree
+	for name, each := range map[string]struct {
+		before   time.Duration
+		expected int
+		sentence string
+	}{
+		"it came long before the entry":    {61 * time.Minute, notValid, older},
+		"it came shortly before the entry": {59 * time.Minute, valid, "\nVALID."},
+		"it came after the entry":          {-time.Minute, valid, "\nVALID."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := afterLoss(t, restoring(object{
+				"last_witnessed_checkpoint": 15, "last_witnessed_root": hash(early.HashAt(15)),
+			}))
+			s.now = time.Date(2026, 12, 15, 16, 0, 0, 0, time.UTC).Add(-each.before)
+			lost := s.epochs[0].signed[4]["checkpoint"].(object)
+			lost["timestamp_token"] = s.stampOf([]byte(lost["note"].(string)))
+			path, trust := written(t, s.lines()), s.trust()
+			checked(t, each.expected, each.sentence, append(trust, path)...)
+			checked(t, incomplete, "epoch 2: whether checkpoint 30 of epoch 1 had its time stamp before the restore",
+				append(trust[:2:2], path)...)
+		})
+	}
 }
