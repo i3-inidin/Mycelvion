@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - At its start the unit carries out the erasures that a restored database has lost, before it answers anything.
 - K03 learns the knowledge space of a document, so that a delegation for one space covers its documents.
 - Erasures that K17 has decided about: all objects of a request or none, each with its number, its proof and its events.
+- An erasure ends the statements that rest on the erased objects, and takes their texts away.
 
 ### Changed
 

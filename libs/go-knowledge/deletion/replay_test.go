@@ -26,6 +26,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -184,6 +185,36 @@ func TestALostDeletionGetsItsNumberBack(t *testing.T) {
 	}
 	if entries := around.Chain.Entries("w.deletion"); len(entries) != 2 {
 		t.Errorf("%d deletions are proven", len(entries))
+	}
+}
+
+func TestALostErasureEndsTheStatementsOnItsObject(t *testing.T) {
+	around := prepare(t)
+	object := around.put(time.Now())
+	made := knowledge.Statement{
+		ID: wire.NewID(), Area: "sales", Space: "handbook", Status: knowledge.Reviewed, Author: "p-1",
+		Text:    keys.Sealed{Key: "k09.data/main@1", Wrapped: []byte("wrapped"), Data: []byte("sealed")},
+		Owners:  []wire.Pseudonym{"p-1"},
+		Sources: []knowledge.Support{{Passage: wire.NewID(), Object: object, Revision: 1}},
+		Hash:    wire.SHA256([]byte("text")), Created: time.Now(), Evidence: somewhere,
+	}
+	space := knowledge.Space{ID: "handbook", Area: "sales", Name: "Handbook", Evidence: somewhere}
+	err := errors.Join(around.database.SaveSpace(t.Context(), space), around.database.SaveStatements(t.Context(), made))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lost := around.prove(1, object, knowledge.Erasure)
+	gate, _ := around.run()
+	around.opens(gate, lost)
+	found, err := around.database.Statements(t.Context(), []wire.ID{made.ID})
+	if ended := found[made.ID]; err != nil || ended.Status != knowledge.Invalid || !ended.Erased() {
+		t.Errorf("the statement is %+v, %v", ended, err)
+	}
+	expected := []string{
+		"k09.original.deleted " + string(object), "k09.derivative.invalidated <nil>", "k09.statement.changed <nil>",
+	}
+	if entries := around.Chain.Entries("k09.statement"); len(entries) != 1 || !slices.Equal(around.told, expected) {
+		t.Errorf("%d entries about statements, told is %v", len(entries), around.told)
 	}
 }
 

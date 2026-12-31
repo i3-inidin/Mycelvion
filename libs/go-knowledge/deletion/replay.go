@@ -249,10 +249,7 @@ func (r *replay) restore(ctx context.Context, lost knowledge.Deletion) error {
 	if err != nil {
 		return err
 	}
-	if err := r.database.Delete(ctx, lost); err != nil {
-		return err
-	}
-	return announce(ctx, r.service.Journal, lost, made)
+	return r.service.apply(ctx, []knowledge.Deletion{lost}, [][]knowledge.Derivative{made})
 }
 
 // deleteAnew deletes an object of which there is only a proof. Its number belongs to another deletion, so

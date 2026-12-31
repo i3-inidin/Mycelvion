@@ -4,15 +4,15 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), and the deletion log with the erasures that K17 decides about (LLD 3.4). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), and the deletion log with the erasures that K17 decides about (LLD 3.4). Not built yet: statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.14 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
+| `k09.retrieval.v1` | 0.15 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
 | `k09.availability.v1` | 0.2 | provided |
-| `k09.events.v1` | 0.2 | published: `k09.source.state`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
+| `k09.events.v1` | 0.3 | published: `k09.source.state`; for erased objects `k09.original.deleted`, `k09.derivative.invalidated` and `k09.statement.changed` |
 | `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
 | `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions |
