@@ -47,7 +47,7 @@ func TestWithoutACredentialNobodyIsCalled(t *testing.T) {
 func TestARotatedCredential(t *testing.T) {
 	s := prepare(t)
 	carrier := eventstest.Start(t, s.Installation,
-		transport.Unit{Workload: "k18", Publishes: secrets.Events},
+		transport.Unit{Workload: "k18-secrets", Publishes: secrets.Events},
 		transport.Unit{Workload: "k10-adapter", Watches: []transport.Follow{
 			{Provider: secrets.Events, Subject: "mycelvion.k18.secrets"},
 		}})
@@ -94,7 +94,7 @@ func (s *stage) rotate(carrier *eventstest.Transport) {
 		}
 		return base.Await(ctx, "k18-nats", func(ctx context.Context) error { return bus.Publish(ctx, event) })
 	}
-	if _, err := unittest.Run(s.t, s.Installation, "k18", carrier.Settings(), announce); err != nil {
+	if _, err := unittest.Run(s.t, s.Installation, "k18-secrets", carrier.Settings(), announce); err != nil {
 		s.t.Fatal(err)
 	}
 }

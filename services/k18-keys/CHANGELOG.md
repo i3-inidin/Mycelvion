@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- The key `k18.secret` for the unit that keeps the credentials of components. K18 creates it itself, and it stops during a halt.
 - OpenBao as key store, with the setting `STORE`. With it the unit starts in every profile.
 - The operations `destroy` and `getDestructionCertificate`: a ring ends with a signed certificate and an entry in the evidence chain, unless a legal hold of K17 keeps it. Versions that nobody needs any more go in the same way. During a halt nothing is destroyed.
 - The keys `k17.data` for the free texts of K17 and `k18.data` for what people write about feature switches.
