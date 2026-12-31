@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.6.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k02",
@@ -649,9 +649,15 @@
    "op.searchEntries.200": {
     "type": "object",
     "required": [
+     "epoch",
      "entries"
     ],
     "properties": {
+     "epoch": {
+      "description": "Epoch the answer is about; the epochs before it have the lower numbers",
+      "type": "integer",
+      "minimum": 1
+     },
      "entries": {
       "type": "array",
       "items": {

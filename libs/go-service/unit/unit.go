@@ -26,8 +26,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 )
 
-// awaitPause is the time between two attempts while a unit waits for another one at its start.
-const awaitPause = time.Second
+const (
+	// awaitPause is the time between two attempts while a unit waits for another one at its start.
+	awaitPause = time.Second
+	// authority gives the unit its certificate and says which ones are revoked.
+	authority = "k22"
+)
 
 // errPartMissing is the reason a unit ends when one of its parts ended before it.
 var errPartMissing = errors.New("a part of the unit ended")
@@ -35,8 +39,9 @@ var errPartMissing = errors.New("a part of the unit ended")
 // Component describes a unit.
 type Component struct {
 	// Workload is the name in certificates, e.g. k13 or k09-connector-graph.
-	Workload  string
-	Version   string
+	Workload string
+	Version  string
+	// Catalogue has the errors of the component; without one the unit has only those of every component.
 	Catalogue *problem.Catalogue
 	// Build reads the unit's own settings, connects what the unit needs and returns its handler,
 	// normally with Base.Serve.
@@ -106,6 +111,9 @@ func Main(component Component, arguments []string) int {
 // Run starts a component and serves until the context ends or a part of the unit fails. When it ends
 // with an error, the last line of its log says why.
 func Run(ctx context.Context, component Component, settings *config.Reader, log *slog.Logger) error {
+	if component.Catalogue == nil {
+		component.Catalogue = problem.Shared(component.Number())
+	}
 	ctx, stop := context.WithCancelCause(ctx)
 	base := &Base{
 		Settings: settings, Catalogue: component.Catalogue, Log: log, Health: newHealth(component),
@@ -144,21 +152,42 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 	if err := b.serveHealth(health); err != nil {
 		return err
 	}
+	b.Go("health", b.Health.watch)
 	if err := b.enrol(ctx, component); err != nil {
 		return err
 	}
 	b.report(collector)
-	handler, err := component.Build(ctx, b)
-	if err := errors.Join(err, b.Settings.Err()); err != nil {
-		return fmt.Errorf("start %s: %w", component.Workload, err)
+	return b.answer(ctx, component, address)
+}
+
+// answer lets other components in, first to the health of the unit and then to the component as well. It
+// ends with the unit.
+func (b *Base) answer(ctx context.Context, component Component, address string) error {
+	entrance, err := b.newEntrance()
+	if err != nil {
+		return err
 	}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 	if err != nil {
 		return fmt.Errorf("open listener: %w", err)
 	}
+	address = listener.Addr().String()
+	b.Log.Info("answering other components", "address", address)
+	// From here on the base belongs to the build function, so the entrance does not look at it any more.
+	settings, log, ended := entrance.tlsSettings(b.Identity), b.Log, make(chan error, 1)
+	b.tasks.Go(func() {
+		err := server.Listen(ctx, listener, settings, entrance, log)
+		b.stop(err)
+		ended <- err
+	})
+	handler, err := component.Build(ctx, b)
+	if err := errors.Join(err, b.Settings.Err()); err != nil {
+		return fmt.Errorf("start %s: %w", component.Workload, err)
+	}
+	entrance.open(handler)
 	b.Health.started(handler.Provides())
-	b.Log.Info("ready", "address", listener.Addr().String(), "profile", b.Profile)
-	return server.Listen(ctx, listener, b.Identity.ServerTLS(!handler.AllowsAnonymous()), handler, b.Log)
+	b.Log.Info("ready", "address", address, "profile", b.Profile)
+	return <-ended
 }
 
 // Serve returns the server for the unit's contracts, with its catalogue and its measurements, and with
@@ -168,9 +197,14 @@ func (b *Base) Serve(settings server.Settings) (Handler, error) {
 	if settings.Log == nil {
 		settings.Log = b.Log
 	}
+	catalogue, reports := b.Catalogue, b.Telemetry
 	settings.Observe = func(record server.Record) {
-		known, _ := b.Catalogue.Entry(record.Code)
-		b.Telemetry.Served(telemetry.Step{
+		known, _ := catalogue.Entry(record.Code)
+		if known.Code == starting {
+			// The callers report these calls. Reported by the unit, too, they would make a fault of its start.
+			return
+		}
+		reports.Served(telemetry.Step{
 			Operation: record.Operation, Peer: record.Caller, Run: record.Run, Trace: record.Trace,
 			Started: record.Started, Duration: record.Duration, Code: record.Code, Origin: record.Origin,
 			Alert: known.Alert, Agent: record.Agent,
@@ -185,7 +219,7 @@ func (b *Base) enrol(ctx context.Context, component Component) error {
 	if enrol == nil {
 		enrol = enrolAtAuthority
 	}
-	err := b.Await(ctx, "k22", func(ctx context.Context) error {
+	err := b.Await(ctx, authority, func(ctx context.Context) error {
 		own, err := enrol(ctx, b.Name, b.Settings)
 		b.Identity = own
 		return err
@@ -193,7 +227,12 @@ func (b *Base) enrol(ctx context.Context, component Component) error {
 	if err != nil {
 		return err
 	}
-	b.Health.Add("identity", b.Identity.Degraded)
+	b.Health.Add("identity", func() error {
+		if err := b.Identity.Degraded(); err != nil {
+			return b.Catalogue.New("halted.provider", problem.WithProvider(authority), problem.WithCause(err))
+		}
+		return nil
+	})
 	b.Go("identity", func(ctx context.Context) error {
 		b.Identity.Run(ctx, func(err error) { b.Log.Warn("identity not refreshed", "error", err) })
 		return nil
@@ -218,13 +257,13 @@ func (b *Base) Await(ctx context.Context, name string, attempt func(ctx context.
 	for {
 		err := attempt(ctx)
 		if err == nil {
-			b.Health.waitsFor("")
+			b.Health.waitsFor("", nil)
 			return nil
 		}
 		if !canPass(err) || !time.Now().Before(b.startEnds) {
 			return fmt.Errorf("%s is needed to start: %w", name, err)
 		}
-		b.Health.waitsFor(name)
+		b.Health.waitsFor(name, err)
 		b.Log.Info("waiting for another component", "waits_for", name, "error", err)
 		select {
 		case <-ctx.Done():

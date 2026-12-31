@@ -13,6 +13,6 @@ import (
 func TestContracts(t *testing.T) {
 	settings := storetest.Settings(t, servicetest.New(t))
 	settings["EVENTS_ADDRESS"], settings["K04_ADDRESS"] = "127.0.0.1:1", "https://127.0.0.1:1"
-	settings["CONFIGURATION_FILE"] = configuration
+	settings["K17_ADDRESS"], settings["CONFIGURATION_FILE"] = "https://127.0.0.1:1", configuration
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings, NoHalts: true})
 }

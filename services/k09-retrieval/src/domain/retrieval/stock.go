@@ -127,6 +127,10 @@ func (i *item) document() decision.Resource {
 	if i.readers.Owner != "" {
 		attributes["owner"] = i.readers.Owner
 	}
+	if i.source.Space != "" {
+		// A delegation can be limited to a knowledge space.
+		attributes["space"] = i.source.Space
+	}
 	return decision.Resource{Type: "Document", ID: string(i.ID), Attributes: attributes}
 }
 

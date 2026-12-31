@@ -23,18 +23,20 @@ type Changes interface {
 
 // Answers answers the contract k21.incidents.v1.
 type Answers struct {
-	desk    *desk.Desk
-	intake  *desk.Intake
-	changes Changes
-	current func(ctx context.Context) error
+	desk     *desk.Desk
+	intake   *desk.Intake
+	changes  Changes
+	requests Requests
+	current  func(ctx context.Context) error
 }
 
 // New returns the answers. The check says whether K02's list of what is cut off still counts; only a
 // request without a token needs it.
 func New(
-	work *desk.Desk, intake *desk.Intake, changes Changes, current func(ctx context.Context) error,
+	work *desk.Desk, intake *desk.Intake, changes Changes, requests Requests,
+	current func(ctx context.Context) error,
 ) *Answers {
-	return &Answers{desk: work, intake: intake, changes: changes, current: current}
+	return &Answers{desk: work, intake: intake, changes: changes, requests: requests, current: current}
 }
 
 // Handlers returns the operations that are built.
@@ -43,6 +45,7 @@ func (a *Answers) Handlers() server.Handlers {
 		"listIncidents": a.listIncidents, "getIncident": a.getIncident, "updateIncident": a.updateIncident,
 		"revalidateIncident": a.revalidateIncident, "listObligations": a.listObligations,
 		"reportBehaviour": a.reportBehaviour, "listRules": a.listRules, "proposeRule": a.proposeRule,
+		"exportIncidents": a.exportIncidents,
 	}
 }
 

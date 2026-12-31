@@ -82,6 +82,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 // foreign reports whether a container has no place in the network of the platform.
 func foreign(name string) bool {
 	return strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner") ||
+		strings.HasSuffix(name, preparing) ||
 		slices.Contains([]string{outside.CustomerName, outside.ProviderName, supplierName}, name)
 }
 
@@ -125,7 +126,8 @@ func TestAProgramIsReachedOnlyThroughItsCompanion(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		units.Units = append(units.Units, installation.Unit{Name: "k05-cache", Workload: "k05-cache",
 			Program: &installation.Program{
-				Image: "cache:1.0", User: "1000:1000", Port: 6000, Health: "/ready", Data: "/var/cache", Memory: 900,
+				Image: "cache:1.0", User: "1000:1001", Port: 6000, Health: "/ready", Data: "/var/cache", Memory: 900,
+				Temporary: []string{"/tmp"},
 			}})
 		for index := range units.Units {
 			if units.Units[index].Workload == "k05" {
@@ -145,8 +147,11 @@ func TestAProgramIsReachedOnlyThroughItsCompanion(t *testing.T) {
 	if len(program.Networks) != 1 || len(companion.Networks) != 2 || !content.Networks["k05-cache"].Internal {
 		t.Errorf("the program is in %v, its companion in %v", program.Networks, companion.Networks)
 	}
-	if !program.ReadOnly || program.User != "1000:1000" || program.Memory != "900m" || len(program.Dropped) != 1 {
+	if !program.ReadOnly || program.User != "1000:1001" || program.Memory != "900m" || len(program.Dropped) != 1 {
 		t.Errorf("the program runs as %+v", program)
+	}
+	if expected := []string{"/tmp:uid=1000,gid=1001,mode=0700"}; !slices.Equal(program.Temporary, expected) {
+		t.Errorf("the program can write to %q", program.Temporary)
 	}
 	owner := content.Services["k05-cache-owner"]
 	if len(program.Volumes) != 1 || len(owner.Volumes) != 1 || owner.NetworkMode != "none" || len(program.After) != 1 {
@@ -218,6 +223,8 @@ func TestInstancesKnowEachOther(t *testing.T) {
 		"MYCELVION_K14_INSTANCE":  "2",
 		"MYCELVION_K14_INSTANCES": "k14-1:8443,k14-2:8443,k14-3:8443",
 		"MYCELVION_K14_LOG_DIR":   "/data/log_dir",
+
+		"MYCELVION_K14_OBSERVATION_MINUTES": "1",
 	})
 	for _, each := range second.Volumes {
 		if !strings.Contains(each.Source, "/k14-2") {

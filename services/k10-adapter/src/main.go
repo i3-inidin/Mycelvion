@@ -51,7 +51,7 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	credentials := secrets.New(
-		kernel.Client(secrets.Provider(base.Settings.Address("K18_ADDRESS"))), base.Catalogue)
+		kernel.Client(secrets.Provider(base.Settings.Address("K18_SECRETS_ADDRESS"))), base.Catalogue)
 	if err := credentials.Follow(bus); err != nil {
 		return nil, err
 	}

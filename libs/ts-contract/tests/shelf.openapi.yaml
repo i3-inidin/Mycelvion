@@ -1,0 +1,103 @@
+# A contract only for the tests of this library. It has every way in which values travel: in the
+# path, in the query, in a header, in the body, in answers and in the events of a stream.
+# Licence: AGPL-3.0-only
+openapi: 3.1.0
+info:
+  title: A shelf with things
+  version: 0.1.0
+  x-mycelvion-contract: test.shelf.v1
+  x-mycelvion-consumers: []
+security:
+  - session: []
+paths:
+  /shelves/{shelf}/things:
+    parameters:
+      - { name: shelf, in: path, required: true, schema: { type: string, maxLength: 20 } }
+    get:
+      operationId: listThings
+      summary: List the things on a shelf
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: old, in: query, schema: { type: boolean } }
+      responses:
+        "200":
+          description: The things
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Thing" } }
+    post:
+      operationId: addThing
+      summary: Put a thing on a shelf, now or as soon as there is room
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Thing" }
+      responses:
+        "201":
+          description: The thing is there
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+        "202": { description: The thing waits }
+        "409": { $ref: "#/components/responses/Problem" }
+  /shelves/{shelf}/watch:
+    get:
+      operationId: watchShelf
+      summary: See what is added until the shelf is full
+      parameters:
+        - { name: shelf, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Any number of the event added, and one done or error
+          content:
+            text/event-stream:
+              schema: { type: string }
+              x-mycelvion-events:
+                added: { $ref: "#/components/schemas/Thing" }
+                done: { type: object, required: [things], properties: { things: { type: integer } } }
+                error: { $ref: "#/components/schemas/Problem" }
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+  /label:
+    get:
+      operationId: label
+      summary: Read the label
+      security: []
+      responses:
+        "200":
+          description: The text on the label
+          content:
+            text/plain:
+              schema: { type: string, maxLength: 100 }
+components:
+  responses:
+    Problem:
+      description: There is no result
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Thing:
+      type: object
+      description: Something that stands on a shelf.
+      required: [id]
+      properties:
+        id: { type: string, pattern: "^[a-z]+$" }
+        parts:
+          type: array
+          description: What the thing consists of
+          items: { $ref: "#/components/schemas/Thing" }
+    Problem:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }

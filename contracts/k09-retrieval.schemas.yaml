@@ -354,6 +354,10 @@ $defs:
       sequence: { type: integer, minimum: 1, description: Number of the deletion in the installation; without gaps }
       reason: { $ref: "#/$defs/DeletionReason" }
       deleted: { $ref: "common.yaml#/$defs/Timestamp" }
+      statements:
+        description: Statements that name the object as a source. None of them is valid any more
+        type: array
+        items: { $ref: "common.yaml#/$defs/Id" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
 
   # Requesters without an account (ADR-0027, ADR-0031)

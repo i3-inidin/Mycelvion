@@ -17,6 +17,7 @@ import (
 	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/services/k18-companion/src/config"
 )
@@ -65,29 +66,55 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	base.Health.Add("program", front.Probe(chosen.HealthPath))
-	if front.Outbound() == nil {
-		return front, nil
+	if front.Outbound() != nil {
+		if err := listenToProgram(ctx, base, chosen.Outbound, front.Outbound()); err != nil {
+			return nil, err
+		}
 	}
-	return front, listenToProgram(ctx, base, chosen.Outbound, front.Outbound())
+	if chosen.Database != "" {
+		if err := lendDatabase(ctx, base, chosen.Database); err != nil {
+			return nil, err
+		}
+	}
+	return front, nil
 }
 
-// errOpenToAll is the reason not to start: whoever reaches the listener gets the certificate of the
-// program for its calls.
-var errOpenToAll = errors.New("PROGRAM_OUTBOUND_LISTEN is not an address that only the program reaches")
+// errOpenToAll is the reason not to start: whoever reaches a listener for the program gets its
+// certificate for calls, or its database.
+var errOpenToAll = errors.New("a listener for the program is not at an address that only the program reaches")
 
-// listenToProgram takes the calls of the program beside the server of the unit. The name of the address
-// leads only into the network that the companion shares with the program.
-func listenToProgram(ctx context.Context, base *unit.Base, address string, out *companion.Outbound) error {
+// listen opens a listener for the program. The name of the address leads only into the network that the
+// companion shares with the program.
+func listen(ctx context.Context, address string) (net.Listener, error) {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 	if err != nil {
-		return fmt.Errorf("open the listener for the program: %w", err)
+		return nil, fmt.Errorf("open a listener for the program: %w", err)
 	}
 	if own, isTCP := listener.Addr().(*net.TCPAddr); !isTCP || own.IP.IsUnspecified() {
-		return errors.Join(errOpenToAll, listener.Close())
+		return nil, errors.Join(errOpenToAll, listener.Close())
+	}
+	return listener, nil
+}
+
+// listenToProgram takes the calls of the program beside the server of the unit.
+func listenToProgram(ctx context.Context, base *unit.Base, address string, out *companion.Outbound) error {
+	listener, err := listen(ctx, address)
+	if err != nil {
+		return err
 	}
 	base.Log.Info("the program can call others", "address", listener.Addr().String())
 	base.Go("outbound", func(ctx context.Context) error {
 		return server.ListenPlain(ctx, listener, out, base.Log)
 	})
 	return nil
+}
+
+// lendDatabase lets the program use the database that the companion can sign in to.
+func lendDatabase(ctx context.Context, base *unit.Base, address string) error {
+	listener, err := listen(ctx, address)
+	if err != nil {
+		return err
+	}
+	base.Log.Info("the program has a database", "address", listener.Addr().String())
+	return store.Lend(base, listener)
 }

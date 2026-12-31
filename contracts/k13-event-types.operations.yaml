@@ -2,13 +2,14 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.48.0
+version: 0.56.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
-    version: 1
+    version: 2
     writers: [k13]
     fields:
+      epoch: { type: number, note: "epoch of the checkpoint; after a restore it can be the one before" }
       size: { type: number }
       provider: { type: short_text }
       token_hash: { type: hash }
@@ -220,19 +221,21 @@ types:
     writers: [k13]
     fields:
       from: { type: timestamp }
-      to: { type: timestamp }
+      to: { type: timestamp, note: "absent in the entry that says that a gap has begun" }
       reason: { type: code, values: [offline, provider_outage] }
-  # First entry of a new epoch after a restore that lost entries (K13 LLD 6.1, ADR-0032).
+  # First entry of a new epoch after a restore that lost entries (K13 LLD 6.1, ADR-0032). Two people
+  # confirm the epoch after it has begun: that is the entry k14.release with a second person.
   system.restore:
-    version: 2
+    version: 3
     writers: [k13]
     fields:
       epoch: { type: number, note: "epoch this entry starts; 1 is the first tree of the installation" }
       lost_from: { type: number }
-      lost_to: { type: number }
-      last_witnessed_checkpoint: { type: number, note: "size of the last witnessed checkpoint of the previous epoch" }
+      lost_to: { type: number, note: "last entry that a checkpoint covered; nobody can know of later ones" }
+      last_witnessed_checkpoint:
+        type: number
+        note: "size of the last one of the previous epoch with a time stamp or a witness; absent if none has"
       last_witnessed_root: { type: hash }
       restored_size: { type: number }
       restored_root: { type: hash }
       reason: { type: code, values: [backup_restore, storage_loss] }
-      second_person: { type: boolean }

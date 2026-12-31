@@ -65,11 +65,11 @@ type Settings struct {
 
 // Companion is the handler of the unit in front of the program.
 type Companion struct {
-	settings  Settings
-	transport *http.Transport
-	proxy     http.Handler
-	in        *passage
-	out       *Outbound
+	settings Settings
+	ways     *ways
+	proxy    http.Handler
+	in       *passage
+	out      *Outbound
 }
 
 // New checks the settings and prepares the ways to the program and from it.
@@ -91,11 +91,9 @@ func New(settings Settings) (*Companion, error) {
 	if settings.Time == 0 {
 		settings.Time = standardTime
 	}
-	made := &Companion{settings: settings, transport: &http.Transport{
-		MaxIdleConnsPerHost: settings.InFlight, DisableCompression: true,
-	}}
+	made := &Companion{settings: settings, ways: newWays(settings.InFlight)}
 	made.in = newPassage(&made.settings, inward)
-	made.proxy = made.in.proxy(made.transport, func(request *httputil.ProxyRequest) {
+	made.proxy = made.in.proxy(made.ways, func(request *httputil.ProxyRequest) {
 		request.SetURL(made.settings.target(request.In.URL.Path))
 		// The signature of a request to an S3 store covers the name that the caller has used.
 		request.Out.Host = request.In.Host
@@ -148,7 +146,7 @@ func (c *Companion) Probe(path string) func() error {
 		if err != nil {
 			return fmt.Errorf("prepare the question to the program: %w", err)
 		}
-		response, err := c.transport.RoundTrip(request)
+		response, err := c.ways.RoundTrip(request)
 		if err != nil {
 			return fmt.Errorf("the program does not answer: %w", err)
 		}

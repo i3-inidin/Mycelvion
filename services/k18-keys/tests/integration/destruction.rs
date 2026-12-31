@@ -13,6 +13,7 @@ use crate::postgres::TestDatabase;
 use crate::running::watch;
 
 const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
+const EXTERNAL: &str = "x-01h2xcejqtf2nbrexx3vqjhp41";
 const RING: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41/2026/standard";
 const FIRST: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@1";
 const SECOND: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard@2";
@@ -298,6 +299,24 @@ async fn k17_has_a_ring_destroyed() {
         let entries = unit.kernel.chain.entries("k18.key.destroyed");
         let entries: Vec<_> = entries.iter().map(|one| (&one.run, &one.fields)).collect();
         assert_eq!(entries, [(&k17.run.to_string(), &fields)]);
+    });
+    test.await;
+}
+
+/// No legal hold can name an external party (K17 LLD 3.1). K18 asks all the same.
+#[tokio::test]
+async fn the_ring_of_an_external_party_ends_too() {
+    let database = TestDatabase::new().await;
+    let test = watch(&database, async |unit| {
+        unit.is_whole().await;
+        let k13 = unit.caller("k13").await;
+        let holder = json!({"holder": EXTERNAL, "year": 2026, "retention": "short"});
+        let ring = json!({"purpose": "k13.person", "ring": holder});
+        let created = k13.post("/v1/keys", &ring).await.unwrap();
+        let order = json!({"ring": created["ring"], "reason": "retention_end",
+            "request": Id::generate(), "hold_checked": Timestamp::now()});
+        let accepted = k13.accepted("/v1/destructions", &order).await;
+        assert_eq!(accepted.unwrap().1["state"], "executed");
     });
     test.await;
 }

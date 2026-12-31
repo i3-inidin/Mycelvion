@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k07-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k07-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k07.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k01",
   "k06",
@@ -29,6 +29,11 @@
    "message": "k07.task.completed",
    "subject": "mycelvion.k07.tasks",
    "schema": "event.tasks.completed"
+  },
+  {
+   "message": "k07.task.ended",
+   "subject": "mycelvion.k07.tasks",
+   "schema": "event.tasks.ended"
   },
   {
    "message": "k07.app.event",
@@ -114,6 +119,11 @@
      }
     ]
    },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
    "event.runs.ended": {
     "allOf": [
      {
@@ -126,6 +136,7 @@
         "required": [
          "run",
          "definition",
+         "version",
          "state"
         ],
         "properties": {
@@ -135,6 +146,9 @@
          "definition": {
           "type": "string"
          },
+         "version": {
+          "type": "string"
+         },
          "state": {
           "type": "string",
           "enum": [
@@ -142,12 +156,24 @@
            "failed",
            "cancelled"
           ]
+         },
+         "error": {
+          "description": "Why it has failed",
+          "$ref": "#/$defs/common.ProblemCode"
          }
         }
        }
       }
      }
     ]
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "event.tasks.created": {
     "allOf": [
@@ -161,7 +187,19 @@
         "required": [
          "task",
          "run",
-         "assignee_kind"
+         "definition"
+        ],
+        "oneOf": [
+         {
+          "required": [
+           "person"
+          ]
+         },
+         {
+          "required": [
+           "group"
+          ]
+         }
         ],
         "properties": {
          "task": {
@@ -170,13 +208,16 @@
          "run": {
           "$ref": "#/$defs/common.Id"
          },
-         "assignee_kind": {
-          "type": "string",
-          "enum": [
-           "person",
-           "group",
-           "run_person"
-          ]
+         "definition": {
+          "type": "string"
+         },
+         "person": {
+          "description": "To be told, by their pseudonym",
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         },
+         "group": {
+          "description": "Its members are to be told; K03 decides who of them completes the task",
+          "type": "string"
          },
          "due": {
           "$ref": "#/$defs/common.Timestamp"
@@ -210,6 +251,40 @@
          },
          "outcome": {
           "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.tasks.ended": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "task",
+         "run",
+         "state"
+        ],
+        "properties": {
+         "task": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "timed_out",
+           "cancelled"
+          ]
          }
         }
        }

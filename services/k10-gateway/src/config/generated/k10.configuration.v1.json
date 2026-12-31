@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/k10-configuration.schema.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k10-configuration.schema.yaml by tools/contracts/generate.py",
  "contract": "k10.configuration.v1",
  "version": "",
  "consumers": [
@@ -47,13 +47,52 @@
        "type": "string",
        "pattern": "^[a-z]{2}$"
       }
+     },
+     "patterns": {
+      "description": "What says only here who somebody is, e.g. customer numbers. Whatever fits a pattern is replaced too, besides what the program finds.\n",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k10-configuration.Pattern"
+      }
      }
     },
     "additionalProperties": false
    },
+   "k10-configuration.Pattern": {
+    "type": "object",
+    "required": [
+     "name",
+     "pattern"
+    ],
+    "properties": {
+     "name": {
+      "description": "What it finds, for the people who read this document or a message about it",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "area": {
+      "description": "The only area whose calls it is for. Without it, it is for those of all areas.",
+      "$ref": "#/$defs/common.Area"
+     },
+     "pattern": {
+      "description": "Regular expression in the syntax of RE2, https://github.com/google/re2/wiki/Syntax. It has neither look-ahead nor references to an earlier part, so no text can make it slow. Capital and small letters differ, unless it begins with (?i). With an expression that K10 cannot read, it does not start.\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
    "document": {
     "title": "K10 configuration of an installation (contract k10.configuration.v1)",
-    "description": "What the operator decides for K10: to which hosts outside of the installation calls may go, whom K10 trusts there (K10 LLD 1.2), and in which languages it looks for personal data (4.1). One JSON document per installation, kept in version control and read when a unit starts. {} is a configuration: an installation with texts in German and English that calls only its own model servers. What the providers and their models are is not said here but in the catalogue. The document never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K10: to which hosts outside of the installation calls may go, whom K10 trusts there (K10 LLD 1.2), in which languages it looks for personal data, and what else says who somebody is (4.1). One JSON document per installation, kept in version control and read when a unit starts. {} is a configuration: an installation with texts in German and English that calls only its own model servers. What the providers and their models are is not said here but in the catalogue. The document never contains a secret. Version 0.3.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k10.configuration.v1",
     "x-mycelvion-consumers": [
      "k10"

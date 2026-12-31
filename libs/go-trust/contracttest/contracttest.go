@@ -8,6 +8,7 @@ package contracttest
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +36,9 @@ type Unit struct {
 	Component unit.Component
 	// Settings are those of the unit itself; the test adds what every unit has.
 	Settings map[string]string
+	// Neighbours starts stand-ins for the components without which the unit can answer nothing, and returns
+	// the settings that name them.
+	Neighbours func(kernel *trusttest.Kernel) map[string]string
 	// DuringHalt names the operations that also run during a halt.
 	DuringHalt []string
 	// NoHalts says that the design of the component names no halts, so that nothing stops it.
@@ -63,7 +67,12 @@ func Faults(t *testing.T, checked Unit) []string {
 		}
 		return handler, err
 	}
-	started := kernel.Start(checked.Component, checked.Settings)
+	settings := map[string]string{}
+	maps.Copy(settings, checked.Settings)
+	if checked.Neighbours != nil {
+		maps.Copy(settings, checked.Neighbours(kernel))
+	}
+	started := kernel.Start(checked.Component, settings)
 	run := &checks{
 		Unit: checked, t: t, kernel: kernel, address: started.Address(), contracts: <-provided,
 		session: kernel.Issuer.Session(callctx.Token{Subject: person}), clients: map[string]*client.Client{},

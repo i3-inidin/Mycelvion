@@ -97,6 +97,13 @@ type Embedding struct {
 	Inputs []string `json:"inputs"`
 }
 
+// Reranking is a call for scores: how well each document answers the query.
+type Reranking struct {
+	Target    Target   `json:"target"`
+	Query     string   `json:"query"`
+	Documents []string `json:"documents"`
+}
+
 // Part is the next piece of an answer: some text or one complete tool call. A part with neither shows
 // that the model is at work on a tool call.
 type Part struct {
@@ -122,6 +129,13 @@ type Vectors struct {
 	Tokens  *Tokens     `json:"tokens,omitzero"`
 }
 
+// Scores is the answer of a model that reads a query with each document: one score for each document, in
+// the order of the documents.
+type Scores struct {
+	Scores []float64 `json:"scores"`
+	Tokens *Tokens   `json:"tokens,omitzero"`
+}
+
 // Request is a call in the form of a family. Its path follows the endpoint of the provider.
 type Request struct {
 	Path   string
@@ -138,12 +152,34 @@ type Family interface {
 	Generate(call Generation) (Request, error)
 	// Embed writes the request for vectors.
 	Embed(call Embedding) (Request, error)
+	// Rerank writes the request for scores.
+	Rerank(call Reranking) (Request, error)
 	// ReadText hands on the parts of an answer in order and returns how it ended. An answer that the
 	// provider has not completed is an error.
 	ReadText(stream io.Reader, send func(Part) error) (End, error)
 	// ReadVectors reads the vectors for a number of inputs.
 	ReadVectors(answer io.Reader, inputs int) (Vectors, error)
+	// ReadScores reads the scores for a number of documents.
+	ReadScores(answer io.Reader, documents int) (Scores, error)
 }
+
+// errOnlyText refuses what an interface does not have.
+var errOnlyText = errors.New("the interface has only text")
+
+// OnlyText is the part of Family that is the same for every interface without vectors and scores.
+type OnlyText struct{}
+
+// Embed implements Family.
+func (OnlyText) Embed(Embedding) (Request, error) { return Request{}, errOnlyText }
+
+// Rerank implements Family.
+func (OnlyText) Rerank(Reranking) (Request, error) { return Request{}, errOnlyText }
+
+// ReadVectors implements Family.
+func (OnlyText) ReadVectors(io.Reader, int) (Vectors, error) { return Vectors{}, errOnlyText }
+
+// ReadScores implements Family.
+func (OnlyText) ReadScores(io.Reader, int) (Scores, error) { return Scores{}, errOnlyText }
 
 // Ways lead to the providers.
 type Ways interface {

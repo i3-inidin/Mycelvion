@@ -138,7 +138,9 @@ type Deletion struct {
 	Object   wire.ID
 	Reason   Reason
 	// Request is the request K17 decided about; only with Erasure.
-	Request  wire.ID
-	Time     time.Time
-	Evidence wire.EvidenceRef
+	Request wire.ID
+	Time    time.Time
+	// Statements are those that name the object as a source. None of them is valid any more.
+	Statements []wire.ID
+	Evidence   wire.EvidenceRef
 }

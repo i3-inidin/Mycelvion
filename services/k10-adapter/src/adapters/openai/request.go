@@ -1,10 +1,11 @@
 // Package openai speaks the interface that OpenAI has introduced and that many other providers and
 // model servers share: /chat/completions and /embeddings (K10 LLD 1.2, the families openai-compatible
-// and mistral).
+// and mistral). For scores it speaks /rerank, which several model servers have in the same form.
 package openai
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"regexp"
 
@@ -13,6 +14,8 @@ import (
 
 // formName is the name every schema of an answer gets; the interface wants one.
 const formName = "answer"
+
+var errNoScores = errors.New("the interface has no scores")
 
 // Family is the interface in the words of one group of providers.
 type Family struct {
@@ -98,6 +101,14 @@ type embeddings struct {
 	Input []string `json:"input"`
 }
 
+// ranking is the body of a call for scores. Servers repeat the documents unless they are told not to.
+type ranking struct {
+	Model           string   `json:"model"`
+	Query           string   `json:"query"`
+	Documents       []string `json:"documents"`
+	ReturnDocuments bool     `json:"return_documents"`
+}
+
 // Credential implements calls.Family.
 func (f *Family) Credential(value string) (name, content string) {
 	return "Authorization", "Bearer " + value
@@ -149,6 +160,14 @@ func (f *Family) message(from calls.Message) message {
 // Embed implements calls.Family.
 func (f *Family) Embed(call calls.Embedding) (calls.Request, error) {
 	return request("/embeddings", embeddings{call.Target.Model, call.Inputs})
+}
+
+// Rerank implements calls.Family.
+func (f *Family) Rerank(call calls.Reranking) (calls.Request, error) {
+	if f.mistral {
+		return calls.Request{}, errNoScores
+	}
+	return request("/rerank", ranking{Model: call.Target.Model, Query: call.Query, Documents: call.Documents})
 }
 
 // request writes the body of a call.

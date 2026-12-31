@@ -54,6 +54,8 @@ class UnreadFiles(unittest.TestCase):
 
     def test_a_lock_file_without_packages_is_right_only_if_the_package_needs_none(self) -> None:
         self.assertTrue(needs_nothing("/libs/ts-problem/pnpm-lock.yaml"))
+        # It uses another library of ours, and nothing else.
+        self.assertTrue(needs_nothing("/libs/ts-contract/pnpm-lock.yaml"))
         self.assertFalse(needs_nothing("/tools/typescript/pnpm-lock.yaml"))
         self.assertFalse(needs_nothing("/libs/go-wire/go.mod"))
         self.assertEqual(self.look("repository", "/libs/ts-problem/pnpm-lock.yaml").problems, [])

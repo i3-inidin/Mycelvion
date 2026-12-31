@@ -173,10 +173,20 @@ $defs:
         type: string
         maxLength: 500
   DestroyedKey:
+    description: >
+      An order to K18 to destroy a ring of the person. A ring is there twice when something could come under
+      the pseudonym after its first destruction (K17 LLD 3.4).
     type: object
     required: [purpose, state]
     properties:
       purpose: { type: string, description: "Purpose of the ring in the key catalogue of K18, e.g. k12.user" }
+      year:
+        description: Only for k13.person, the year of the entries in the evidence chain
+        type: integer
+      retention:
+        description: Only for k13.person, the retention class of these entries
+        type: string
+        enum: [short, standard, long]
       state:
         description: >
           waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the
@@ -316,21 +326,163 @@ $defs:
       since: { $ref: "common.yaml#/$defs/Timestamp" }
 
   # Transparency (K17 LLD 4 and 5)
-  Pilot:
+  FactSheet:
+    description: >
+      What the installation is set up to do. It names no person and says nothing about how anybody uses the
+      platform.
+    type: object
+    required: [hash, changed, checked, statements, purposes, data_classes, providers, holders]
+    properties:
+      hash:
+        description: >
+          Hash of the canonical JSON (RFC 8785) of the sheet without hash, changed and checked. The event
+          and the evidence chain name it.
+        $ref: "common.yaml#/$defs/Hash"
+      changed:
+        description: Since when the sheet reads this way
+        $ref: "common.yaml#/$defs/Timestamp"
+      checked:
+        description: When it was last compared with the configuration
+        $ref: "common.yaml#/$defs/Timestamp"
+      contact:
+        description: Whom people can ask, as the operator has set it; not there if the operator has not
+        type: string
+        minLength: 1
+        maxLength: 500
+      statements:
+        description: What is true for every installation of this version of the product
+        type: array
+        items: { $ref: "#/$defs/FactStatement" }
+      purposes:
+        type: array
+        items: { $ref: "#/$defs/ProcessingRecord" }
+      data_classes:
+        description: From lowest to highest, as K03 orders them
+        type: array
+        items:
+          type: object
+          required: [id, description]
+          properties:
+            id: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+            description: { type: string }
+      providers:
+        description: Providers and models in the catalogue of K10 that are not withdrawn
+        type: array
+        items: { $ref: "#/$defs/FactProvider" }
+      holders:
+        description: Where the platform keeps data about people, and what an erasure does to it
+        type: array
+        items:
+          type: object
+          required: [component, holds, erasure]
+          properties:
+            component: { $ref: "#/$defs/Component" }
+            holds: { type: string }
+            erasure: { type: string, description: "What an erasure does, or why it does not touch this data" }
+  FactStatement:
+    type: object
+    required: [id, topic, text]
+    properties:
+      id: { type: string, pattern: "^[a-z][a-z-]{0,31}$", description: "Name of the statement, for translations" }
+      topic:
+        description: What the system is for, how people keep control, what it cannot do
+        type: string
+        enum: [purpose, oversight, limits]
+      text: { type: string }
+  FactProvider:
+    type: object
+    required: [id, family, location, data_classes, models]
+    properties:
+      id: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+      family: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Family" }
+      location: { $ref: "k10-model.schemas.yaml#/$defs/Location" }
+      no_training:
+        description: The contract with the provider excludes training; not there if the catalogue does not say
+        type: boolean
+      retention_days:
+        description: >
+          How long the provider keeps the data by contract; not there if the catalogue does not say
+        type: integer
+        minimum: 0
+      data_classes:
+        description: Those of its models together
+        type: array
+        items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+      models:
+        type: array
+        items:
+          type: object
+          required: [id, state, capabilities, data_classes]
+          properties:
+            id: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+            state: { type: string, enum: [measuring, available] }
+            capabilities:
+              type: array
+              items: { $ref: "k10-model.schemas.yaml#/$defs/Capability" }
+            data_classes:
+              description: >
+                What the model may receive at most. The admission of the model (K04) and the rules of the area
+                (K03) can allow less, never more.
+              type: array
+              items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+  ProcessingRecord:
+    description: What the catalogue of K03 says about one purpose, with the possible recipients from K10
+    type: object
+    required: [purpose, description, agents_allowed, legal_basis, data_classes, recipients]
+    properties:
+      purpose: { type: string, pattern: "^[a-z][a-z0-9-]{1,62}$" }
+      description: { type: string }
+      agents_allowed: { type: boolean }
+      legal_basis: { type: string, description: "As the catalogue names it, e.g. gdpr-6-1-f" }
+      data_classes:
+        type: array
+        items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+      recipients:
+        description: Providers with a model that may receive at least one of these data classes
+        type: array
+        items:
+          type: object
+          required: [provider, location]
+          properties:
+            provider: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+            location: { $ref: "k10-model.schemas.yaml#/$defs/Location" }
+      retention_days:
+        description: How long the data for this purpose is kept; not there if the catalogue does not say
+        type: integer
+        minimum: 0
+  PilotSetting:
+    description: >
+      Pilot mode of an area. It tells the people of the area that the platform is on trial, and it limits
+      nobody by itself. When enabled, it needs groups, start and end; otherwise it has none of them.
     type: object
     required: [enabled]
+    additionalProperties: false
     properties:
       enabled: { type: boolean }
+      groups:
+        description: The groups that take part, by the object ID of the IDM (K02 LLD 6.3)
+        type: array
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 128 }
+      start: { $ref: "common.yaml#/$defs/Timestamp" }
+      end:
+        description: Later than the start. The pilot does not end by itself then; somebody has to end it
+        $ref: "common.yaml#/$defs/Timestamp"
+  Pilot:
+    type: object
+    required: [enabled, state]
+    properties:
+      enabled: { type: boolean }
+      state:
+        description: >
+          planned until the start, running until the end, over when the end has passed and nobody has ended
+          the pilot yet
+        type: string
+        enum: ["off", planned, running, over]
       groups:
         type: array
         items: { type: string }
       start: { $ref: "common.yaml#/$defs/Timestamp" }
       end: { $ref: "common.yaml#/$defs/Timestamp" }
-  ProcessingRecord:
-    type: object
-    properties:
-      purpose: { type: string }
-      legal_basis: { type: string }
-      data_classes: { type: array, items: { type: string } }
-      recipients: { type: array, items: { type: string } }
-      retention: { type: string }

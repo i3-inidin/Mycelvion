@@ -18,8 +18,8 @@ const (
 	// At most two admissions of a subject are in force in an area: that of the area's own entry and that of
 	// the installation's. When there is none, the newest other one says what has become of it.
 	matches = `SELECT entry.id, entry.area, entry.risk_class, admission.id, major, minor, patch, admission.state,
-  hash, limits, valid_until
-FROM entry JOIN admission ON admission.entry = entry.id
+  origin, hash, limits, valid_until
+FROM entry JOIN admission ON admission.entry = entry.id JOIN version USING (entry, major, minor, patch)
 WHERE entry.kind = $1 AND entry.subject = $2 AND entry.area IN ($3, 'installation') AND admission.area = $3
   AND ($4::integer IS NULL OR (major, minor, patch) = ($4, $5, $6))
 ORDER BY admission.state IN ('admitted', 'suspended', 'revalidation') DESC, admission.id DESC LIMIT 3`
@@ -36,7 +36,7 @@ func matchOf(row pgx.CollectableRow) (registry.Match, error) {
 	var limits string
 	var until time.Time
 	err := row.Scan(&found.Entry, &found.Area, &found.Risk, &found.Admission, &number.Major, &number.Minor,
-		&number.Patch, &found.State, &found.Hash, &limits, &until)
+		&number.Patch, &found.State, &found.Origin, &found.Hash, &limits, &until)
 	if err != nil {
 		return registry.Match{}, err
 	}

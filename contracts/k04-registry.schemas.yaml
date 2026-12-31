@@ -248,8 +248,8 @@ $defs:
       version: { $ref: "#/$defs/SemVer" }
       origin:
         description: >
-          Of the version. K08 has no tests for an external agent, so K04 does not block it when K21 asks
-          for a revalidation.
+          Of the version; missing only with state none. K08 has no tests for an external agent, so K04
+          does not block it when K21 asks for a revalidation.
         type: string
         enum: [human, generated, marketplace, external]
       manifest_hash: { $ref: "common.yaml#/$defs/Hash" }

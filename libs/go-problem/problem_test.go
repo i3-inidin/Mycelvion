@@ -4,7 +4,9 @@ package problem
 
 import (
 	"errors"
+	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +96,34 @@ func TestAnswerRoundTrip(t *testing.T) {
 	}
 	if received.Code != sent.Code || received.RetryAfter != 2*time.Second || !received.Retryable {
 		t.Errorf("received %+v", received)
+	}
+}
+
+func TestOnlyTheComponentKnowsWhomItLacks(t *testing.T) {
+	catalogue := catalogueFor(t, "k05")
+	refused := catalogue.New("halted.evidence", Via("k13", "writeEntry", catalogueFor(t, "k13").New("halted.keys")))
+	silent := catalogue.New("halted.halt_state", WithProvider("k14"), WithCause(errors.New("no answer")))
+	own := errors.New("disk full")
+	for _, each := range []struct {
+		err  error
+		want []string
+	}{
+		{nil, nil}, {own, nil}, {catalogue.New("internal.unexpected", WithCause(own)), nil},
+		{refused, []string{"k13"}},
+		{catalogue.New("internal.unexpected", WithCause(fmt.Errorf("later: %w", silent))), []string{"k14"}},
+		{errors.Join(own, refused, silent), []string{"k13", "k14"}},
+	} {
+		var found []string
+		for _, lacking := range Lacking(each.err) {
+			found = append(found, lacking.Provider)
+		}
+		if !slices.Equal(found, each.want) {
+			t.Errorf("%v lacks %v, expected %v", each.err, found, each.want)
+		}
+	}
+	recorder := httptest.NewRecorder()
+	if err := Write(recorder, silent); err != nil || strings.Contains(recorder.Body.String(), "k14") {
+		t.Errorf("the caller gets %s, %v", recorder.Body.String(), err)
 	}
 }
 

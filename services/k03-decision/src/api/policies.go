@@ -24,6 +24,7 @@ import (
 type Administration interface {
 	List(ctx context.Context, call callctx.Call, area wire.Area) ([]lifecycle.Version, error)
 	Get(ctx context.Context, call callctx.Call, set string, number int) (*lifecycle.Version, error)
+	State(ctx context.Context, set string, number int) (*lifecycle.Version, error)
 	Propose(ctx context.Context, call callctx.Call, content lifecycle.Content) (*lifecycle.Version, error)
 	Approve(ctx context.Context, call callctx.Call, set string, verdict lifecycle.Verdict) (*lifecycle.Version, error)
 	Reject(ctx context.Context, call callctx.Call, set string, verdict lifecycle.Verdict) (*lifecycle.Version, error)
@@ -91,6 +92,10 @@ func describe(version lifecycle.Version) policySet {
 // refuse turns what the domain refuses into a problem of the catalogue. The proposer learns everything
 // that is wrong with a set.
 func refuse(err error) error {
+	if errors.Is(err, lifecycle.ErrUnproven) {
+		// Rules are also outdated then, but this says why and whom it concerns.
+		return Catalogue.New("halted.consistency", problem.WithCause(err))
+	}
 	var flaws lifecycle.Flaws
 	if errors.As(err, &flaws) {
 		return Catalogue.New("invalid.policy_set", problem.WithDetail(flaws.Error()), problem.WithCause(err))
@@ -118,10 +123,9 @@ func (a *Answers) listPolicySets(ctx context.Context, request *server.Request) (
 
 // getPolicySet answers with a version and its content.
 func (a *Answers) getPolicySet(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	number, err := strconv.Atoi(request.Path["version"])
+	number, err := versionOf(request)
 	if err != nil {
-		// The contract has checked that it is a number, so it is one that no version can have.
-		return nil, refuse(lifecycle.ErrUnknown)
+		return nil, err
 	}
 	found, err := a.Policies.Get(ctx, request.Call, request.Path["set"], number)
 	if err != nil {
@@ -131,6 +135,32 @@ func (a *Answers) getPolicySet(ctx context.Context, request *server.Request) (*s
 		Set: describe(*found), Policies: found.Policies, Disabled: found.Disabled, Tests: found.Tests,
 		Entities: found.Entities, Justification: found.Justification,
 	}), nil
+}
+
+// policySetState tells a component how a version stands, without its rules and the people behind it.
+func (a *Answers) policySetState(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	number, err := versionOf(request)
+	if err != nil {
+		return nil, err
+	}
+	found, err := a.Policies.State(ctx, request.Path["set"], number)
+	if err != nil {
+		return nil, refuse(err)
+	}
+	return server.JSON(http.StatusOK, policySet{
+		Set: found.Set, Tier: found.Tier, Area: found.Area, Version: found.Number, State: found.State,
+		Hash: found.Hash,
+	}), nil
+}
+
+// versionOf returns the version that a request names in its path.
+func versionOf(request *server.Request) (int, error) {
+	number, err := strconv.Atoi(request.Path["version"])
+	if err != nil {
+		// The contract has checked that it is a number, so it is one that no version can have.
+		return 0, refuse(lifecycle.ErrUnknown)
+	}
+	return number, nil
 }
 
 // proposePolicySet stores a proposal that passes its checks.

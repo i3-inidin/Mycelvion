@@ -73,6 +73,9 @@ type Settings struct {
 	Log *slog.Logger
 	// Observe gets a record of every request for metrics; it may be nil.
 	Observe func(Record)
+	// Unknown is the reason of the refusal when no contract has the operation; empty means
+	// invalid.not_found. A unit has another one as long as its component is not there yet.
+	Unknown string
 	// BodyLimit, InFlight and Streams bound the size of a request, the requests at a time and the
 	// open streams; zero means the standard value.
 	BodyLimit int64
@@ -128,6 +131,9 @@ func New(settings Settings) (*Server, error) {
 			}
 		}
 	}
+	if settings.Unknown == "" {
+		settings.Unknown = "invalid.not_found"
+	}
 	if settings.BodyLimit == 0 {
 		settings.BodyLimit = standardBody
 	}
@@ -169,7 +175,7 @@ func (s *Server) Provides() []*contract.Contract {
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	record := Record{Operation: "unknown", Started: time.Now()}
-	answer, failure := s.process(r, &record)
+	answer, failure := s.process(w, r, &record)
 	if left(r.Context(), failure) {
 		record.Duration = time.Since(record.Started)
 		s.report(record, nil)
@@ -208,10 +214,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // process takes a request through all checks to its handler. Exactly one result is set. The answer has
 // a place among the streams if it is one.
-func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Problem) {
+func (s *Server) process(
+	w http.ResponseWriter, r *http.Request, record *Record,
+) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
-		return nil, s.settings.Catalogue.New("invalid.not_found")
+		return nil, s.settings.Catalogue.New(s.settings.Unknown)
 	}
 	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]
 	call, failure := s.admit(r, provided, operation)
@@ -230,6 +238,9 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	if failure != nil {
 		return nil, failure
 	}
+	// The time in which a request has to come in counts no longer. HTTP/1.1 would take its end for that of
+	// the caller, and an answer that takes longer would be lost. This fails only if the caller has left.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
 	request.Call = call
 	handler, built := provided.Handlers[operation.ID]
 	if !built {

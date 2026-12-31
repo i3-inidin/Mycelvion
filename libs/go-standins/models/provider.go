@@ -76,6 +76,8 @@ type call struct {
 	parameters map[string]any
 	schema     map[string]any
 	inputs     []string
+	query      string
+	documents  []string
 }
 
 // voice says an answer in the words of an interface.
@@ -133,6 +135,8 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch path.Base(r.URL.Path) {
 	case "embeddings":
 		write(w, http.StatusOK, asked.vectors())
+	case "rerank":
+		write(w, http.StatusOK, asked.scores())
 	case "completions", "messages", "converse-stream":
 		p.speak(w, r, asked, voice)
 	default:

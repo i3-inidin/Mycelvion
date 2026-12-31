@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,7 @@ type service struct {
 	Networks    map[string]attachment `json:"networks,omitzero"`
 	NetworkMode string                `json:"network_mode,omitzero"`
 	After       map[string]condition  `json:"depends_on,omitzero"`
+	Profiles    []string              `json:"profiles,omitzero"`
 	Temporary   []string              `json:"tmpfs,omitzero"`
 	ReadOnly    bool                  `json:"read_only"`
 	Dropped     []string              `json:"cap_drop"`
@@ -171,10 +173,17 @@ func inside(volume installation.Volume) string {
 	return "/data/" + strings.ToLower(volume.Setting)
 }
 
-// settings returns the settings of an instance of a unit without the prefix of its component. All of
-// them follow from its description.
+// sooner has the settings that shorten, by workload, what people would wait for in a real installation:
+// after a halt K14 watches for a while before everything goes on (K14 LLD 3.4).
+var sooner = map[string]map[string]string{
+	"k14": {"OBSERVATION_MINUTES": "1", "OBSERVATION_INSTALLATION_MINUTES": "1"},
+}
+
+// settings returns the settings of an instance of a unit without the prefix of its component. Except for
+// those that make a run shorter, all of them follow from its description.
 func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
+	maps.Copy(settings, sooner[unit.Workload])
 	for _, program := range s.installation.Programs(unit) {
 		settings[addressSetting(program)] = addressOf(program)
 	}

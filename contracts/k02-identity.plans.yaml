@@ -6,17 +6,27 @@ task-plans:
   post:
     tags: [Task plans]
     operationId: fileTaskPlan
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k06, k07]
     summary: The agent files the plan for its open task grant; K02 checks every step and has the plan signed
     description: >
-      Only the agent runtime named in the grant (access token with act = agent, DPoP with the runtime key).
-      K02 checks each step with K03 (purpose, data class, scopes), the agent's K04 admission, reserves the
-      budget in K16, pre-checks write steps against the K11 rulebook, and has the plan signed by K18
-      (purpose k02.task-plan). A signed plan cannot change; a step outside it is refused, and more work
-      needs a new plan under the same grant. A refusal names only the class; the failed check is in K13.
+      The session proxy of K06 passes the plan on (purpose system.agent-sessions). The DPoP proof, which the
+      key of the grant's runtime has signed, says that the plan comes from the agent; it has no token,
+      because every token of an agent belongs to a step, and there is none yet. K02 checks each step
+      with K03 (purpose, data class, scopes), the agent's admission at K04 and, for writes, the rulebook of
+      K11, and has the plan signed by K18 (purpose k02.task-plan). A signed plan cannot change; a step
+      outside it is refused, and more work needs a new plan under the same grant. A refusal names only the
+      class; the failed check is in K13 (K02 LLD part 2, 4).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+      - name: DPoP
+        in: header
+        required: true
+        description: Proof of the runtime's key for this request (RFC 9449), without an access token
+        schema: { type: string }
     requestBody:
       required: true
       content:
@@ -30,6 +40,7 @@ task-plans:
             schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan" }
       "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 task-plans-plan:
@@ -38,8 +49,15 @@ task-plans-plan:
   get:
     tags: [Task plans]
     operationId: getTaskPlan
-    summary: Plan with step states; for the agent, its person, K01 and the crossings
-    description: "Plan with step states; for the agent, its person, K01 and the crossings."
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k05, k06, k07, k09, k10, k11]
+    summary: Plan with the states of its steps
+    description: >
+      For the person the agent works for, and for the components that run a session or take its steps
+      (certificate, purpose system.agent-sessions). Somebody else does not find it.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -49,37 +67,70 @@ task-plans-plan:
         content:
           application/json:
             schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   delete:
     tags: [Task plans]
     operationId: closeTaskPlan
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k07]
     summary: Close the plan when the task ends; all its step tokens end with it
-    description: "Close the plan when the task ends; all its step tokens end with it."
+    description: >
+      The controller of K06 sees every result and closes the plan at the end of the task, with the outcome
+      failed after a second failure of a step (purpose system.agent-sessions). The person the agent works
+      for can stop it at any time. Closing it twice is no error.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: outcome
+        in: query
+        required: false
+        schema: { type: string, enum: [closed, failed], default: closed }
     responses:
       "204": { description: Closed; its step tokens are on the revocation list }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 standing-orders:
   get:
     tags: [Standing orders]
     operationId: listStandingOrders
-    summary: The caller's own standing orders; the K06 controller sees those of its triggers
-    description: "The caller's own standing orders; the K06 controller sees those of its triggers."
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06]
+    summary: Standing orders in the order of their IDs
+    description: >
+      People see their own ones. The controller of K06 sees all of them with its certificate, to arrange
+      their triggers (purpose system.agent-sessions).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
       - { name: state, in: query, required: false, schema: { type: string, enum: [active, expired, revoked, ended] } }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this order, the last one of the page before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Limit"
     responses:
       "200":
-        description: Standing orders
+        description: Standing orders; fewer than the limit means that these are the last ones
         content:
           application/json:
             schema:
               type: array
               items: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   post:
     tags: [Standing orders]
     operationId: signStandingOrder
@@ -112,7 +163,13 @@ standing-orders-order:
   get:
     tags: [Standing orders]
     operationId: getStandingOrder
-    description: "Get standing order. Returns: standing order."
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06]
+    summary: One standing order and its state
+    description: For the same callers as the list; an order the caller may not see is not found.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -122,7 +179,10 @@ standing-orders-order:
         content:
           application/json:
             schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   delete:
     tags: [Standing orders]
     operationId: revokeStandingOrder
@@ -133,7 +193,9 @@ standing-orders-order:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
     responses:
       "204": { description: Revoked; the next fire is refused }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 order-keys:
   post:
@@ -172,5 +234,7 @@ order-keys-key:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
     responses:
       "204": { description: Revoked }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

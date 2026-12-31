@@ -235,6 +235,16 @@
    "alert": "warning"
   },
   {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
+  },
+  {
    "code": "unavailable.overloaded",
    "status": 429,
    "title": "Busy",

@@ -27,6 +27,15 @@ type Question struct {
 	Session      *policy.Session
 }
 
+// actionType returns the type of the action in the catalogue of K11. The actions for packages stand for many
+// (K03 LLD 4.2).
+func (q Question) actionType() string {
+	if q.ActionType != "" {
+		return q.ActionType
+	}
+	return q.Action
+}
+
 // Resource is what the caller says about a resource (K03 LLD 4.1).
 type Resource struct {
 	Type       string
@@ -34,10 +43,16 @@ type Resource struct {
 	Attributes map[string]any
 }
 
+// text returns an attribute that is a text, or nothing.
+func (r Resource) text(name string) string {
+	value, _ := r.Attributes[name].(string)
+	return value
+}
+
 // Reason says why a question was denied: a closed list (K03 LLD 3.4).
 type Reason string
 
-// The reasons that exist without agents.
+// The reasons without an agent.
 const (
 	PurposeUnknown      Reason = "purpose_unknown"
 	ActionUnknown       Reason = "action_unknown"
@@ -46,11 +61,27 @@ const (
 	PrincipalInactive   Reason = "principal_inactive"
 	PrincipalRevoked    Reason = "principal_revoked"
 	RequesterNotFront   Reason = "requester_not_front"
-	AgentsClosed        Reason = "agents_closed"
 	ModelNotAdmitted    Reason = "model_not_admitted"
 	RuleForbids         Reason = "rule_forbids"
 	NoPermit            Reason = "no_permit"
 	RuleError           Reason = "rule_error"
+)
+
+// The reasons about an agent and about what it does for whom. K02 has a word of its own for what blocks
+// an agent, which is a reason as well: review_overdue or responsible_inactive.
+const (
+	AgentUnknown       Reason = "agent_unknown"
+	AgentInactive      Reason = "agent_inactive"
+	AgentOtherArea     Reason = "agent_other_area"
+	ReviewOverdue      Reason = "review_overdue"
+	DelegationUnknown  Reason = "delegation_unknown"
+	DelegationInactive Reason = "delegation_inactive"
+	DelegationMismatch Reason = "delegation_mismatch"
+	RequesterUnknown   Reason = "requester_unknown"
+	ScopeNotCovered    Reason = "scope_not_covered"
+	StepMissing        Reason = "step_missing"
+	StepMismatch       Reason = "step_mismatch"
+	AgentNotAdmitted   Reason = "agent_not_admitted"
 )
 
 // Finding is the result for one resource. Its zero value is no result yet; it counts as a denial.

@@ -1,0 +1,143 @@
+// The epochs of the chain (K13 LLD 6.1). After a loss it goes on in a new one, with a log and an index of its
+// own. What is left of the epochs before stays readable, and is guarded like the one that takes entries.
+
+package chain
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// Beginning is the type of the first entry of every epoch but the first one. It says what is left of the epoch
+// before it.
+const Beginning = "system.restore"
+
+// beginning has the fields of that entry which the chain needs.
+type beginning struct {
+	Epoch uint64 `json:"epoch"`
+	// LostTo is the number of the last entry that was lost.
+	LostTo uint64 `json:"lost_to"`
+	// Size and Root are those of the tree that is left.
+	Size uint64    `json:"restored_size"`
+	Root wire.Hash `json:"restored_root"`
+}
+
+// epoch has the log and the index of one epoch.
+type epoch struct {
+	number uint64
+	index  Index
+	record Record
+}
+
+// confirmed is an epoch with the number of its entries that count. When it has ended, these are the entries that
+// are left; the index still has rows of those that were lost.
+type confirmed struct {
+	epoch
+	size uint64
+}
+
+// Epoch returns the number of the epoch that takes entries.
+func (c *Chain) Epoch() uint64 {
+	return c.number
+}
+
+// epochs returns all epochs, the last one first: it is the one that takes entries. Before the writer has
+// compared index and log for the first time nobody knows what is confirmed.
+func (c *Chain) epochs() ([]confirmed, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.head.Leaf == "" {
+		return nil, c.halt
+	}
+	return append([]confirmed{{c.epoch, c.head.Size}}, c.past...), nil
+}
+
+// find returns the epoch with a number.
+func (c *Chain) find(number uint64) (confirmed, error) {
+	all, err := c.epochs()
+	if err != nil {
+		return confirmed{}, err
+	}
+	for _, each := range all {
+		if each.number == number {
+			return each, nil
+		}
+	}
+	return confirmed{}, fmt.Errorf("epoch %d: %w", number, ErrNotFound)
+}
+
+// trace finds the epochs that have ended. Each epoch says in its first entry what is left of the one before it.
+func (c *Chain) trace(ctx context.Context) error {
+	if c.traced {
+		return nil
+	}
+	var past []confirmed
+	var began beginning
+	for next := c.epoch; next.number > 1; next = past[len(past)-1].epoch {
+		said, err := next.first(ctx)
+		if err != nil {
+			return err
+		}
+		if len(past) == 0 {
+			began = said
+		}
+		before, err := c.reopen(ctx, next.number-1, said)
+		if err != nil {
+			return err
+		}
+		past = append(past, before)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.past, c.began, c.traced = past, began, true
+	return nil
+}
+
+// reopen returns an epoch that has ended, when its log has the tree that the next epoch says is left.
+func (c *Chain) reopen(ctx context.Context, number uint64, left beginning) (confirmed, error) {
+	index, record, err := c.archive.Ended(number, left.Size, left.Root)
+	if err != nil {
+		return confirmed{}, err
+	}
+	_, err = record.Root(ctx, left.Size)
+	return confirmed{epoch{number, index, record}, left.Size}, doubted(err, Spot{number, ofRoot, left.Size, 0})
+}
+
+// first returns what the first entry of an epoch says about the one before it.
+func (e epoch) first(ctx context.Context) (beginning, error) {
+	read, err := e.read(ctx, Section{0, 1})
+	if err != nil {
+		return beginning{}, err
+	}
+	var said beginning
+	stored := read[0].Entry
+	if stored.Type != Beginning {
+		err = errors.New("it is a " + stored.Type)
+	} else if err = json.Unmarshal(stored.Fields, &said); err == nil && said.Epoch != e.number {
+		err = fmt.Errorf("it is that of epoch %d", said.Epoch)
+	}
+	if err != nil {
+		return beginning{}, fmt.Errorf("the first entry of epoch %d: %w: %w", e.number, ErrContradiction, err)
+	}
+	return said, nil
+}
+
+// reindex records those entries of an epoch that has ended which its index lacks.
+func (c *Chain) reindex(ctx context.Context, of confirmed) error {
+	step, cancel := context.WithTimeout(ctx, stepLimit)
+	defer cancel()
+	indexed, err := of.index.Size(step)
+	if err != nil {
+		return err
+	}
+	head, err := of.common(step, min(of.size, indexed))
+	if err != nil {
+		return err
+	}
+	_, err = c.catchUp(ctx, of, head)
+	return err
+}

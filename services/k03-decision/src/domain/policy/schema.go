@@ -60,6 +60,40 @@ func (s *Schema) Applies(name, principal, resource string) bool {
 		slices.Contains(found.AppliesTo.Resources, cedar.EntityType(namespace+resource))
 }
 
+// modes are the ways to use a resource (ADR-0022). The typed actions are members of one of them.
+var modes = []string{"read", "write", "change", "delete", "disclose"}
+
+// Mode returns how an action uses its resource: the mode a scope needs to cover it. It is empty for an
+// action that nobody can delegate.
+func (s *Schema) Mode(name string) string {
+	switch name {
+	case "personal.read", "model.use":
+		return "read"
+	case "personal.write":
+		return "write"
+	case "agent.request":
+		// Whoever asks another agent tells it something.
+		return "disclose"
+	}
+	for _, mode := range modes {
+		if name == mode || s.isMember(name, mode) {
+			return mode
+		}
+	}
+	return ""
+}
+
+// IsTyped reports whether an action is an action type of K11 (crossing 3).
+func (s *Schema) IsTyped(name string) bool {
+	return s.isMember(name, "execute")
+}
+
+// isMember reports whether an action belongs to a group of actions.
+func (s *Schema) isMember(name, group string) bool {
+	found, known := s.model.Actions[Action(name)]
+	return known && found.Entity.Parents.Contains(Action(group))
+}
+
 // view is what the rules see during one question: its entities, and the actions with their groups,
 // so that a rule about a group such as execute finds its members.
 type view struct {

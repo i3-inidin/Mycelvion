@@ -1,0 +1,16 @@
+# What the engine can change while it runs. Values that are not here are those of Temporal.
+# One K07 works through the queues, so one partition of each is enough.
+matching.numTaskqueueReadPartitions:
+  - value: 1
+matching.numTaskqueueWritePartitions:
+  - value: 1
+# It asks nobody whether there is a newer version. It could not reach them anyway.
+frontend.enableServerVersionCheck:
+  - value: false
+# The memory of runs is bounded in bytes and fits into the memory that unit.json names.
+history.cacheSizeBasedLimit:
+  - value: true
+history.hostLevelCacheMaxSizeBytes:
+  - value: 134217728
+history.eventsHostLevelCacheMaxSizeBytes:
+  - value: 67108864

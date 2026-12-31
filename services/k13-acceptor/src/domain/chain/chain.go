@@ -77,9 +77,10 @@ type Place struct {
 
 // Chain takes entries one round after the other.
 type Chain struct {
-	epoch       uint64
-	index       Index
+	// epoch is the one that takes entries, tree its log for writing.
+	epoch
 	tree        Tree
+	archive     Archive
 	keys        personal.Keys
 	checkpoints Checkpoints
 	log         *slog.Logger
@@ -91,9 +92,15 @@ type Chain struct {
 	// that the log is the one that was signed last. Only the writer uses them.
 	suspect                     *Spot
 	noted, recalled, identified bool
+	// began is what the first entry of this epoch says about the one before, traced that the epochs before were
+	// found. Only the writer uses them.
+	began  beginning
+	traced bool
 
 	mu   sync.RWMutex
 	head Head
+	// past has the epochs that have ended, the last one first. It does not change after the first time.
+	past []confirmed
 	// halt is why no entries are taken, or nil, since is when that began; stopped is closed when it
 	// begins.
 	halt    *Halt
@@ -103,11 +110,12 @@ type Chain struct {
 	fault error
 }
 
-// New returns the chain of an epoch. It takes nothing until Run has compared the log with the last
-// checkpoint and brought index and log together.
-func New(epoch uint64, with Ports, log *slog.Logger) *Chain {
+// New returns the chain that takes entries for the epoch with a number. It takes nothing until Run has compared
+// the log with the last checkpoint and brought index and log together.
+func New(number uint64, with Ports, log *slog.Logger) *Chain {
 	return &Chain{
-		epoch: epoch, index: with.Index, tree: with.Tree, keys: with.Keys, checkpoints: with.Checkpoints, log: log,
+		epoch: epoch{number, with.Index, with.Tree}, tree: with.Tree, archive: with.Archive,
+		keys: with.Keys, checkpoints: with.Checkpoints, log: log,
 		queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}

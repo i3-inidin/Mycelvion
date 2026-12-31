@@ -8,6 +8,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/personal"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 )
 
@@ -15,6 +16,7 @@ import (
 const (
 	incidentEntry = "k21.incident"
 	ruleEntry     = "k21.rule"
+	erasureEntry  = "k21.erasure"
 )
 
 // eventTypes has the events for changes. Of any other change only the evidence chain has to know.
@@ -111,4 +113,18 @@ func (j *Journal) Rules(ctx context.Context, changes []rules.InForce) error {
 	}
 	_, err := j.chain.WriteAll(ctx, entries)
 	return err
+}
+
+// Erased implements datarequests.Proofs. The entry names the request and not the person.
+func (j *Journal) Erased(ctx context.Context, request wire.ID, erased personal.Erased) (wire.EvidenceRef, error) {
+	fields := map[string]any{"request": request, "answers": erased.Answers}
+	for name, taken := range map[string][]wire.ID{
+		"reports": erased.Reports, "notes": erased.Notes,
+		"incidents": erased.Incidents, "obligations": erased.Obligations,
+	} {
+		if len(taken) > 0 {
+			fields[name] = taken
+		}
+	}
+	return j.chain.Write(ctx, evidence.Entry{Type: erasureEntry, Fields: fields})
 }

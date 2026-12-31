@@ -1,0 +1,176 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k07-workflow.schemas"
+title: "Data types of k07.workflow.v1"
+description: >
+  Schemas of k07-workflow.openapi.yaml, kept apart from it because of the size target (guideline
+  2.2). Part of k07.workflow.v1; versioned with it.
+x-mycelvion-contract: k07.workflow.v1
+$defs:
+  DefinitionInfo:
+    type: object
+    required: [name, version, state]
+    properties:
+      name: { $ref: "k07-definition.schema.yaml#/$defs/Key" }
+      version: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
+      description: { type: string, maxLength: 2000 }
+      purpose: { type: string, maxLength: 64 }
+      inputs:
+        description: What a run is started with, by name; all of them have to be given
+        type: object
+        additionalProperties: { $ref: "k07-definition.schema.yaml#/$defs/Field" }
+      registry_entry: { $ref: "common.yaml#/$defs/Id" }
+      state: { type: string, enum: [proposed, admitted] }
+  RunNew:
+    type: object
+    required: [definition, inputs]
+    additionalProperties: false
+    properties:
+      definition: { $ref: "k07-definition.schema.yaml#/$defs/Key" }
+      version:
+        description: Refused when this version is not the one admitted in the area; without it the admitted one is used
+        allOf: [{ $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }]
+      inputs: { type: object, maxProperties: 50 }
+  RunState:
+    description: >
+      Waiting is a run that waits for a time, an event, a task or an agent, or that stands still because of
+      a halt or because something it needs does not answer; then error says why, and it goes on by itself.
+    type: string
+    enum: [running, waiting, completed, failed, cancelled]
+  Failure:
+    description: Why a run or a step has failed or stands still (ADR-0042)
+    type: object
+    required: [code]
+    properties:
+      code: { $ref: "common.yaml#/$defs/ProblemCode" }
+      origin:
+        description: First cause in another component
+        allOf: [{ $ref: "common.yaml#/$defs/ProblemOrigin" }]
+  WorkflowRun:
+    type: object
+    required: [id, definition, version, state, person, started]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      definition: { $ref: "k07-definition.schema.yaml#/$defs/Key" }
+      version: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
+      state: { $ref: "#/$defs/RunState" }
+      person:
+        description: The person the run belongs to
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      trigger:
+        description: Event or declaration that has started the run without its person
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+      error: { $ref: "#/$defs/Failure" }
+      steps:
+        description: Every step of the definition in its order; only in the answer about one run
+        type: array
+        maxItems: 50
+        items: { $ref: "#/$defs/StepRun" }
+      started: { $ref: "common.yaml#/$defs/Timestamp" }
+      ended: { $ref: "common.yaml#/$defs/Timestamp" }
+  StepRun:
+    type: object
+    required: [id, kind, state]
+    properties:
+      id: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      kind: { type: string, enum: [agent, action, task, condition, wait, notify, campaign] }
+      state:
+        description: Skipped is a step that the run has gone past
+        type: string
+        enum: [pending, running, waiting, done, skipped, failed]
+      attempt: { type: integer, minimum: 1, maximum: 2 }
+      outcome: { type: string, description: What somebody has decided in a task }
+      session: { $ref: "common.yaml#/$defs/Id" }
+      action: { $ref: "common.yaml#/$defs/Id" }
+      task: { $ref: "common.yaml#/$defs/Id" }
+      until: { $ref: "common.yaml#/$defs/Timestamp", description: End of the time that the step has }
+      error: { $ref: "#/$defs/Failure" }
+      flags: { $ref: "#/$defs/Flags" }
+      started: { $ref: "common.yaml#/$defs/Timestamp" }
+      ended: { $ref: "common.yaml#/$defs/Timestamp" }
+  Flags:
+    description: What the session that produced an output has touched (I-07, K07 LLD 4)
+    type: object
+    additionalProperties: false
+    properties:
+      untrusted_input: { type: boolean }
+      sensitive_data: { type: boolean }
+      external_effect: { type: boolean }
+  TaskState: { type: string, enum: [open, done, timed_out, cancelled] }
+  Task:
+    type: object
+    required: [id, run, step, definition, title, outcomes, state, created]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      step: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      definition: { $ref: "k07-definition.schema.yaml#/$defs/Key" }
+      title: { type: string, maxLength: 200 }
+      group: { type: string, description: "Group whose members may complete it; absent when it is for the caller alone" }
+      outcomes:
+        type: array
+        minItems: 1
+        maxItems: 10
+        items: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      four_eyes: { type: boolean }
+      reason_required: { type: boolean }
+      state: { $ref: "#/$defs/TaskState" }
+      outcome: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      due: { $ref: "common.yaml#/$defs/Timestamp" }
+      completed: { $ref: "common.yaml#/$defs/Timestamp" }
+  TaskDetail:
+    allOf:
+      - $ref: "#/$defs/Task"
+      - type: object
+        required: [person]
+        properties:
+          person:
+            description: The person the run belongs to
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+          binding:
+            description: Hash of the bound content of a decision (K07 LLD 3.1)
+            allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+          form: { $ref: "k07-definition.schema.yaml#/$defs/Form" }
+          shows:
+            description: What belongs to the task, in the order of the definition
+            type: array
+            maxItems: 50
+            items: { $ref: "#/$defs/Shown" }
+          preview: { $ref: "#/$defs/ActionPreview" }
+  Shown:
+    type: object
+    required: [from, value]
+    properties:
+      from:
+        description: The step that the value comes from, or inputs for what the run was started with
+        allOf: [{ $ref: "k07-definition.schema.yaml#/$defs/Name" }]
+      value: { description: "Object with the fields below, or a text that an agent has written" }
+      fields:
+        type: object
+        additionalProperties: { $ref: "k07-definition.schema.yaml#/$defs/Field" }
+      flags:
+        description: With untrusted_input K01 marks the value as content from outside
+        allOf: [{ $ref: "#/$defs/Flags" }]
+  ActionPreview:
+    description: >
+      The action that a later step will declare, with parameters that do not change any more. K11 still
+      decides about it when it is declared.
+    type: object
+    required: [action_type, tool, target, parameters]
+    properties:
+      action_type: { type: string }
+      tool: { type: string }
+      target: { type: string }
+      parameters: { type: object }
+  TaskResult:
+    type: object
+    required: [outcome]
+    additionalProperties: false
+    properties:
+      outcome: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      reason: { type: string, minLength: 1, maxLength: 2000, description: Required when the task says so }
+      binding:
+        description: The binding that the person has seen in getTask; required when the task has one
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      values: { type: object, maxProperties: 100, description: Fields of the form }

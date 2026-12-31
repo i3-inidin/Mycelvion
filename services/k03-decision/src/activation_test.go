@@ -46,17 +46,46 @@ func (s *stage) activate(version int, mode string) (policySet, problem.Problem) 
 	return activated, refused
 }
 
-// reads reports whether Anna may read a document that only a rule of the set sales opens to her.
-func (s *stage) reads() bool {
+// answer returns what Anna gets who wants to read a document that only a rule of the set sales opens to her:
+// allow, deny, or the code of a halt.
+func (s *stage) answer() string {
 	s.t.Helper()
 	asked := decision.Question{Action: "read", Resource: document("doc-1", "g-other")}
 	asked.Resource.Attributes["area"] = "sales"
 	calls := s.calls("k09", callctx.Token{Subject: anna, Area: "sales"})
 	decided, err := decision.NewClient(calls, servicetest.Catalogue(s.t, "k09")).Decide(under(s.t, answering), asked)
-	if err != nil {
+	switch received, isHalt := client.Received(err); {
+	case isHalt:
+		return received.Code
+	case err != nil:
 		s.t.Fatal(err)
+	case decided.Allowed():
+		return "allow"
 	}
-	return decided.Allowed()
+	return "deny"
+}
+
+// reads reports whether Anna may read that document.
+func (s *stage) reads() bool {
+	s.t.Helper()
+	got := s.answer()
+	if got != "allow" && got != "deny" {
+		s.t.Fatal(got)
+	}
+	return got == "allow"
+}
+
+// ends checks the entry after a switch: the unit says there which version is in force now, once for all its
+// instances and in the run of the switch.
+func (s *stage) ends(index int, activated policySet) {
+	s.t.Helper()
+	s.proves(index+1, "", "in_force")
+	entries := s.Chain.Entries("k03.policy-set")
+	fields := fieldsOf(s.t, entries[index+1])
+	if fields["switch_ref"] != string(activated.Evidence.Hash) || fields["version"] != float64(activated.Version) ||
+		entries[index+1].Run != entries[index].Run {
+		s.t.Errorf("the end of the switch to version %d is %v", activated.Version, fields)
+	}
 }
 
 // salespeople runs the unit with two policy administrators, of whom Anna also sells.
@@ -111,7 +140,8 @@ func TestEveryInstanceDecidesByTheNewRules(t *testing.T) {
 			t.Errorf("after the %s of version %d an instance decides by the old rules", step.mode, step.version)
 		}
 		first.proves(entries, bob, step.mode)
-		entries++
+		first.ends(entries, activated)
+		entries += 2
 		hears(t, heard, activated)
 	}
 	first.signed(1)

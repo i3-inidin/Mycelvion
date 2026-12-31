@@ -71,6 +71,8 @@ type Experience struct {
 	failure  string
 	closed   string
 	silent   bool
+
+	instructions []Instruction
 }
 
 // StartExperience starts a K12 that nobody has told anything.
@@ -81,6 +83,7 @@ func StartExperience(t *testing.T, kernel *trusttest.Kernel) *Experience {
 		Catalogue: made.Errors, Verifier: kernel.Issuer.Verifier("k12"),
 		Provided: []server.Provided{{Contract: experience.Contract, Handlers: server.Handlers{
 			"recall": made.recall, "addFeedback": made.addFeedback, "recordRun": made.recordRun,
+			"addInstruction": made.addInstruction,
 		}}},
 	})
 	return made

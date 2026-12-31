@@ -55,8 +55,8 @@ func Administration(entries Entries, rights Rights) server.Handlers {
 }
 
 // listProviders returns all providers, also withdrawn ones.
-func (a *administration) listProviders(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-	if err := a.require(ctx, installation); err != nil {
+func (a *administration) listProviders(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if err := a.mayRead(ctx, request); err != nil {
 		return nil, err
 	}
 	view, err := a.entries.Read(ctx, "")
@@ -92,16 +92,22 @@ func (a *administration) changeProvider(ctx context.Context, request *server.Req
 	})
 }
 
-// listModels returns all models. K15, K16 and the quality runner read them on their own account; K01
-// only shows them to a person who has the right.
-func (a *administration) listModels(ctx context.Context, request *server.Request) (*server.Answer, error) {
+// mayRead lets the components that the contract names read on their own account. K01 only shows providers
+// and models to a person who has the right.
+func (a *administration) mayRead(ctx context.Context, request *server.Request) error {
 	switch {
 	case request.Call.Token != nil:
-		if err := a.require(ctx, installation); err != nil {
-			return nil, err
-		}
+		return a.require(ctx, installation)
 	case strings.HasPrefix(request.Call.Caller, "k01"):
-		return nil, Catalogue.New("forbidden.denied", problem.WithCause(errors.New("no person behind the call")))
+		return Catalogue.New("forbidden.denied", problem.WithCause(errors.New("no person behind the call")))
+	}
+	return nil
+}
+
+// listModels returns all models.
+func (a *administration) listModels(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if err := a.mayRead(ctx, request); err != nil {
+		return nil, err
 	}
 	view, err := a.entries.Read(ctx, "")
 	if err != nil {

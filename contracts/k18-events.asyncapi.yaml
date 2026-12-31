@@ -63,7 +63,7 @@ operations:
     channel: { $ref: "#/channels/operations" }
   publishSecrets:
     action: send
-    description: "K18 publishes these events on mycelvion.k18.secrets: changed. Only the secret's owner subscribes to its subject."
+    description: "K18 publishes these events on mycelvion.k18.secrets: changed. All holders of secrets follow this one subject; a holder passes over the secrets of others."
     channel: { $ref: "#/channels/secrets" }
 components:
   schemas:

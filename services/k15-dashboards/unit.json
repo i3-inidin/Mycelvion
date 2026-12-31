@@ -5,7 +5,7 @@
   "calls": [],
   "programs": ["k15-logs", "k15-metrics", "k15-traces"],
   "program": {
-    "image": "grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7",
+    "image": "grafana/grafana:13.4.1-distroless@sha256:f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c",
     "user": "472:472",
     "port": 3000,
     "health": "/api/health",

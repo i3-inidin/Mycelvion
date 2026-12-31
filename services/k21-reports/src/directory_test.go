@@ -101,9 +101,11 @@ func (r *register) getAgent(_ context.Context, request *server.Request) (*server
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return server.JSON(http.StatusOK, map[string]any{
-		"name": "assistant", "pseudonym": agent, "state": "active", "version": "1", "owner": owner,
+		"name": "assistant", "pseudonym": agent, "state": "active", "owner": owner,
 		"responsible": r.responsible, "area": "works", "autonomy_ceiling": "supervised", "max_runtime": "PT1H",
 		"allowed_scopes": []string{"read:calendar/self"}, "admission_ref": registered,
+		"qualification_review_due": "2027-06-01T00:00:00Z", "revision": 1,
+		"evidence": wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256([]byte(agent))},
 	}), nil
 }
 
@@ -151,7 +153,7 @@ func (r *register) checkAdmission(_ context.Context, request *server.Request) (*
 // entry returns an entry of a tool in the area of its owner.
 func entry(name, state string, by, deputy wire.Pseudonym) map[string]any {
 	return map[string]any{
-		"id": wire.NewID(), "kind": "tool", "name": name, "subject": name, "state": state, "area": areas[by],
+		"id": wire.NewID(), "kind": "tool", "name": name, "subject": name, "state": state, "area": areaOf(by),
 		"owner": by, "responsible": deputy, "purpose": "operations", "risk_class": "limited",
 		"created": "2026-01-14T12:00:00Z",
 	}

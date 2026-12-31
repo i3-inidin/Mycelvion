@@ -14,26 +14,28 @@ What is built:
 - **Reports:** everybody who is signed in reports the behaviour of an agent or a tool. The report is a signal like the others, takes effect only with its proof, and the answer does not say whether the agent or tool exists.
 - **Revalidation:** by rule, or because somebody who handles the incident asks for it, K04 is asked to block the agent until it has passed its tests again. The incident is `revalidating` when K04 has reported the block, and `acknowledged` when the agent runs again. If K04 does not report it in time, the revalidation has failed, which is an incident of its own. An agent that is not admitted, or that runs outside the platform and has no tests, is not blocked: the incident says so, and nothing else follows.
 - **Obligations:** somebody has to acknowledge an incident, K11 has to find out how an execution ended, an agent needs a new responsible person, a passed revalidation has to be confirmed, and an admission has to be renewed before its last day. Those who answer for it see until when. What nobody has done in time is an incident.
+- **Data of people:** the unit is a holder of personal data. For a person who asks K17 for it, K21 hands over or erases their reports and notes and the incidents and obligations that they answer for. The incidents themselves stay.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k21.incidents.v1` | 0.4 | provided |
+| `k21.incidents.v1` | 0.5 | provided |
 | `k21.report.v1` | 0.2 | published |
 | `k21.configuration.v1` | 0.1 | read at the start |
 | `k02.events.v1`, `k04.events.v1`, `k06.events.v1`, `k08.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
 | `k04.registry.v1` | 0.10 | called for those who answer for a tool or another entry, and for the admission of an agent |
 | `k14.halt.v1` | 0.5 | called to order halts, and followed |
+| `k17.privacy.v1`, `k17.events.v1` | – | called and followed through [go-privacy](../../libs/go-privacy/README.md): requests of people, their confirmation, and legal holds |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K13, K14, a PostgreSQL database of its own and the event transport.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K13, K14, K17, a PostgreSQL database of its own and the event transport.
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. They speak as the components whose events the unit follows. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with. The tests themselves play K04, K14 and what K02 knows of agents.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. They speak as the components whose events the unit follows. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with. K17 is the one of [go-privacy](../../libs/go-privacy/README.md). The tests themselves play K04, K14 and what K02 knows of agents.
 
 ## Configuration
 
@@ -44,6 +46,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K21_CONFIGURATION_FILE` | – | File with the configuration of the installation |
 | `MYCELVION_K21_K04_ADDRESS` | – | Address of the registry |
 | `MYCELVION_K21_FACTS_ADDRESS` | `K02_ADDRESS` | Address of K02's directory, if the installation runs it apart |
+| `MYCELVION_K21_K17_ADDRESS` | – | Address of K17, which has the requests of people and the legal holds |
 
 The configuration is a JSON document of the contract [`k21.configuration.v1`](../../contracts/k21-configuration.schema.yaml). It says what follows from which signals. The product brings a rule for every signal ([`product.json`](src/config/product.json)), so `{}` is enough to begin with. An installation writes only what it wants to have otherwise:
 
@@ -75,7 +78,7 @@ A unit with a rule that can never work, such as a halt of a tool for signals tha
 
 The configuration of the unit that started last counts. Give all instances the same one.
 
-`MYCELVION_K21_DATABASE_CONNECTIONS` has to be larger than eight: up to six connections wait for K03, K13 or the event transport, and signals and readers need others.
+`MYCELVION_K21_DATABASE_CONNECTIONS` has to be larger than nine: up to seven connections wait for K03, K13, K17 or the event transport, and signals and readers need others.
 
 ## Operations
 
@@ -91,6 +94,7 @@ Health as in every unit. One log line per request, without content.
 | `evidence of incidents` | Entries wait because K13 does not take them. Incidents open all the same; their events wait for the entries |
 | `events of incidents` | Events wait because the event transport does not take them, so K01 has not told anybody yet |
 | `events` | The unit cannot follow the events of others, or has refused one that does not match its contract |
+| `data requests` | Requests of people wait, most likely because K17 or K13 does not answer. Nothing is erased before they do, but every request has a due date |
 
 A signal that names something in a form that no contract can carry counts without it; its codes say `unreadable.` and the part.
 
@@ -100,6 +104,7 @@ A signal that names something in a form that no contract can carry counts withou
 | K13 | No rule changes, and nobody reports something or handles an incident: `halted.evidence`. Signals go on, see the notice above |
 | K14 | Signals and reports go on; halts wait, see the notice above. K03 decides nothing without K14, so nobody sees or changes incidents after some seconds |
 | K02, K04 | An incident opens without its owners, and no agent is blocked for its tests, see the notices above |
+| K17 | Nothing changes for signals and people. Requests of people about their data wait |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
 | Event transport | Signals wait there, up to 7 days |
 
@@ -111,6 +116,8 @@ A signal that names something in a form that no contract can carry counts withou
 - Only K08 reads an incident without a person behind the call, and never what people wrote.
 - Somebody who may not read an incident gets the same answer as for one that does not exist.
 - K21 keeps who reported something or wrote a note, only for requests of these people about their own data, and shows it to nobody.
+- Only K17 gets what names a person, and only for an access request that it has sent itself. It does not hear who else is named there.
+- Nothing is erased while a legal hold keeps it, or without its entry in the evidence chain. The entry names the records and not the person.
 - The unit checks no halts itself: people have to be able to report something while everything else stands still.
 - K21 orders halts only by a rule that is in force, on its own account and never for the whole installation. It cannot release one.
 - No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.

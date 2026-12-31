@@ -92,7 +92,7 @@ func (h *history) change(name, writer string, fields object, different object) o
 	if count := len(h.entries); count > 0 {
 		previous = h.entries[count-1]["leaf"]
 	}
-	versions := map[string]int{"system.restore": 2}
+	versions := map[string]int{"system.restore": 3, "k13.timestamp": 2}
 	entry := object{
 		"type": name, "version": max(1, versions[name]), "time": wire.At(at).String(),
 		"source": "spiffe://" + installation + "/" + writer, "purpose": "answer",

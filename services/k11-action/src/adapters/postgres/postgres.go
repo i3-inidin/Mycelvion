@@ -1,8 +1,8 @@
-// Package postgres keeps attempts, declarations and referrals in the unit's own database (K11 LLD 3). It
-// locks the attempts of a plan step before the rules of the domain decide about them, so several instances
-// of the unit never give an attempt away twice.
+// Package postgres keeps attempts, declarations, referrals and executions in the unit's own database (K11
+// LLD 3 and 4). It locks the attempts of a plan step before the rules of the domain decide about them, so
+// several instances of the unit never give an attempt away twice.
 //
-// Rows are locked in the order attempt, referral, declaration, so nobody waits in a circle.
+// Rows are locked in the order attempt, referral, declaration, execution, so nobody waits in a circle.
 package postgres
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/referral"
 )
 
@@ -43,8 +44,13 @@ type Journal interface {
 	Refused(ctx context.Context, tx pgx.Tx, denied declaration.Declaration) error
 	// Undecided proves that a referral has ended without a decision.
 	Undecided(ctx context.Context, tx pgx.Tx, about referral.Referral) error
-	// Ended proves how the attempt of a declaration has ended, and lets NoteEnd keep the entry.
+	// Ended proves how the attempt of a declaration has ended, and lets Notes keep the entry.
 	Ended(ctx context.Context, tx pgx.Tx, last declaration.Declaration, ended declaration.End) error
+	// Settled says and proves what became of an execution and with it of its attempt, lets Notes keep both
+	// entries, and tells K16 whether the action counts.
+	Settled(ctx context.Context, tx pgx.Tx, settled execution.Execution) error
+	// Prove brings everything into the evidence chain that waits for it.
+	Prove(ctx context.Context) error
 }
 
 // Records keeps declarations, attempts and referrals. It implements declaration.Records.

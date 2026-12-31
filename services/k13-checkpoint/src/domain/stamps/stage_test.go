@@ -90,8 +90,7 @@ func (s *stage) State(context.Context) (stamps.State, error) {
 		state.Stamp = s.kept[len(s.kept)-1]
 	}
 	for _, each := range s.signed {
-		covered := each.Epoch == state.Stamp.Epoch && each.Size <= state.Stamp.Size
-		if each.Epoch == state.Checkpoint.Epoch && !covered {
+		if each.Epoch > state.Stamp.Epoch || (each.Epoch == state.Stamp.Epoch && each.Size > state.Stamp.Size) {
 			state.Since = each.Created
 			break
 		}
@@ -143,6 +142,7 @@ func (s *stage) write(entries []stamps.Entry) {
 			s.t.Error(err)
 		}
 		var said struct {
+			Epoch    uint64         `json:"epoch"`
 			Size     uint64         `json:"size"`
 			Provider string         `json:"provider"`
 			Hash     wire.Hash      `json:"token_hash"`
@@ -157,7 +157,7 @@ func (s *stage) write(entries []stamps.Entry) {
 		case said.Reason != "":
 			s.written = append(s.written, "gap "+s.period(said.From, said.To)+" "+said.Reason)
 		case said.Hash == wire.SHA256(fmt.Appendf(nil, "token over %d", said.Size)) && said.Provider == "authority":
-			s.written = append(s.written, fmt.Sprintf("stamp %d", said.Size))
+			s.written = append(s.written, fmt.Sprintf("stamp %d/%d", said.Epoch, said.Size))
 		default:
 			s.t.Errorf("entry %s", text)
 		}

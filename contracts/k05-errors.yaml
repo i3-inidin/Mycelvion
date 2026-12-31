@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k05.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.4.0
 description: >
   Errors of the assistant. That it has no answer, or that a part it needs does not work, is an answer
   and not an error (K05 LLD 7). Codes that every component has are in error-reasons.yaml.
@@ -16,3 +16,13 @@ errors:
       The conversation has as many questions as the installation allows (setting QUESTIONS of K05). The
       person goes on in a new conversation.
     alert: none
+  - code: internal.lost
+    status: 500
+    title: The instance that had the question has ended
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      An instance of K05 ended without its usual stop while it worked on a question, e.g. for lack of
+      memory. Nobody got an answer. The evidence chain has this reason in the end of the question (f.answer);
+      nobody else gets it. Look at the last log lines of the instance.
+    alert: warning

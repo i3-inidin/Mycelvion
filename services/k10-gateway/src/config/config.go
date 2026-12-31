@@ -6,9 +6,12 @@ import (
 	_ "embed"
 	"encoding/json/v2"
 	"fmt"
+	"regexp"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 )
 
 //go:embed generated/k10.configuration.v1.json
@@ -25,9 +28,10 @@ type Config struct {
 	// BudgetAddress is where K16 is, AdapterAddress where the unit is that calls the providers.
 	BudgetAddress, AdapterAddress string
 	// MaskingAddress is where the program is that finds personal data, and MaskingLanguages in which
-	// languages it has to look for them.
+	// languages it has to look for them. MaskingPatterns find what it cannot know.
 	MaskingAddress   string
 	MaskingLanguages []string
+	MaskingPatterns  []masking.Pattern
 }
 
 // Read reads the settings and the document that they name.
@@ -47,28 +51,39 @@ func Read(settings *config.Reader) (Config, error) {
 	if err := settings.Err(); err != nil {
 		return Config{}, err
 	}
-	var err error
-	if read.MaskingLanguages, err = languagesOf(text); err != nil {
+	if err := read.decide(text); err != nil {
 		return Config{}, fmt.Errorf("configuration: %w", err)
 	}
 	return read, nil
 }
 
-// languagesOf returns the languages of the texts in the installation.
-func languagesOf(text []byte) ([]string, error) {
+// decide takes over what the operator has decided about masking.
+func (c *Config) decide(text []byte) error {
 	if err := document.CheckDocument(text); err != nil {
-		return nil, err
+		return err
 	}
 	var read struct {
 		Masking struct {
 			Languages []string `json:"languages"`
+			Patterns  []struct {
+				Name    string    `json:"name"`
+				Area    wire.Area `json:"area"`
+				Pattern string    `json:"pattern"`
+			} `json:"patterns"`
 		} `json:"masking"`
 	}
 	if err := json.Unmarshal(text, &read); err != nil {
-		return nil, fmt.Errorf("read document: %w", err)
+		return fmt.Errorf("read document: %w", err)
 	}
-	if len(read.Masking.Languages) == 0 {
-		return []string{"de", "en"}, nil
+	if c.MaskingLanguages = read.Masking.Languages; len(c.MaskingLanguages) == 0 {
+		c.MaskingLanguages = []string{"de", "en"}
 	}
-	return read.Masking.Languages, nil
+	for _, each := range read.Masking.Patterns {
+		form, err := regexp.Compile(each.Pattern)
+		if err != nil {
+			return fmt.Errorf("the pattern %q: %w", each.Name, err)
+		}
+		c.MaskingPatterns = append(c.MaskingPatterns, masking.Pattern{Area: each.Area, Form: form})
+	}
+	return nil
 }

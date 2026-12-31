@@ -8,8 +8,8 @@ info:
   tags:
   - name: k06
     description: "K06 Agent runtime"
-  version: "0.3.0"
-  description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
+  version: "0.4.0"
+  description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references. The tests of K08 have no events: what they run is no agent yet.\n"
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k06.events.v1
@@ -101,16 +101,15 @@ components:
                 run:
                   $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Agent"
                 version:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 mode:
                   type: string
                   enum:
                   - interactive
                   - trigger
                   - workflow
-                  - test
                 trigger:
                   $ref: "common.yaml#/$defs/Id"
     SessionBlocked:
@@ -123,14 +122,17 @@ components:
               type: object
               required:
               - session
+              - run
               - agent
               - flags
               - refused
               properties:
                 session:
                   $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Agent"
                 flags:
                   type: object
                   properties:
@@ -146,8 +148,11 @@ components:
                   - untrusted_input
                   - sensitive_data
                   - external_effect
-                target:
-                  type: string
+                tool:
+                  description: The tool that would have acted, by the name that K04 has registered, without its version
+                  $ref: "k04-registry.schemas.yaml#/$defs/Subject"
+                action:
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     SessionEnded:
@@ -160,23 +165,19 @@ components:
               type: object
               required:
               - session
+              - run
               - agent
               - reason
+              - steps
               properties:
                 session:
                   $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Agent"
                 reason:
-                  type: string
-                  enum:
-                  - done
-                  - failed
-                  - stopped
-                  - killed
-                  - limit
-                  - timeout
-                  - revoked
+                  $ref: "k06-runtime.schemas.yaml#/$defs/EndReason"
                 steps:
                   type: integer
     TriggerFired:
@@ -195,11 +196,11 @@ components:
                 trigger:
                   $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Agent"
                 session:
                   $ref: "common.yaml#/$defs/Id"
                 source_event:
-                  type: string
+                  $ref: "common.yaml#/$defs/Id"
     TriggerPaused:
       name: k06.trigger.paused
       payload:
@@ -215,15 +216,7 @@ components:
                 trigger:
                   $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
                   description: Agent that the trigger starts; K21 tells its responsible person of a loop
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Agent"
                 reason:
-                  type: string
-                  enum:
-                  - delegation
-                  - admission
-                  - halt
-                  - owner
-                  - expired
-                  - sign_in_required
-                  - loop
+                  $ref: "k06-runtime.schemas.yaml#/$defs/PauseReason"

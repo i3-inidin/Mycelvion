@@ -161,6 +161,30 @@ func TestAStreamWithoutNewsStaysAlive(t *testing.T) {
 	}
 }
 
+func TestTheLastEventHasTheFormOfTheOperation(t *testing.T) {
+	inner := problem.Shared("k13").New("halted.keys")
+	write := func(*server.Events) error {
+		return problem.Shared("k09").New("halted.evidence", problem.Via("k13", "writeEntry", inner))
+	}
+	reduced := func(failure *problem.Problem) *server.Answer {
+		answer := server.JSON(failure.Status, problem.Problem{
+			Type: failure.Type, Title: failure.Title, Status: failure.Status, Code: failure.Code,
+		})
+		answer.MediaType = problem.ContentType
+		return answer
+	}
+	running := streaming(t, "readSlowly", write, func(settings *server.Settings) {
+		settings.Provided[0].Forms = map[string]server.Form{"readSlowly": reduced}
+	})
+	received := lastEvent(t, running.follow(t.Context(), "/v1/slow"))
+	if received == nil || received.Code != "k09.halted.evidence" || received.Origin != nil || received.Hops != nil {
+		t.Errorf("the caller gets %+v", received)
+	}
+	if record := <-running.records; record.Origin != "k13.halted.keys" {
+		t.Errorf("the record names the origin %q", record.Origin)
+	}
+}
+
 func TestAStreamWithoutAnEventForItJustEnds(t *testing.T) {
 	running := streaming(t, "watchNotes", func(*server.Events) error { return errors.New("disk on fire") }, nil)
 	if received := lastEvent(t, running.follow(t.Context(), "/v1/changes")); received != nil {

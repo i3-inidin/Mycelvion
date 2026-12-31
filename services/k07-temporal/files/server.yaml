@@ -1,0 +1,83 @@
+# The engine of K07 (K07-D1): one process with all services of Temporal, for one installation.
+# Everybody but its companion is out of reach, so nothing in here has TLS or a password.
+log:
+  stdout: true
+  level: warn
+
+persistence:
+  # Can never be changed for an installation that has run once.
+  numHistoryShards: 64
+  defaultStore: default
+  visibilityStore: visibility
+  # Each of the four services below has its own connections to both. Together they stay below the 50 that
+  # the companion gives a program (libs/go-store).
+  datastores:
+    default:
+      sql:
+        pluginName: postgres12_pgx
+        databaseName: temporal
+        connectAddr: companion:5432
+        connectProtocol: tcp
+        user: temporal
+        maxConns: 8
+        maxIdleConns: 2
+        maxConnLifetime: 1h
+    visibility:
+      sql:
+        pluginName: postgres12_pgx
+        databaseName: temporal_visibility
+        connectAddr: companion:5432
+        connectProtocol: tcp
+        user: temporal
+        maxConns: 4
+        maxIdleConns: 1
+        maxConnLifetime: 1h
+
+global:
+  membership:
+    maxJoinDuration: 30s
+    # The services find each other in their own container.
+    broadcastAddress: 127.0.0.1
+
+services:
+  frontend:
+    rpc:
+      grpcPort: 7233
+      httpPort: 7243
+      membershipPort: 6933
+      bindOnIP: 0.0.0.0
+  history:
+    rpc:
+      grpcPort: 7234
+      membershipPort: 6934
+      bindOnIP: 127.0.0.1
+  matching:
+    rpc:
+      grpcPort: 7235
+      membershipPort: 6935
+      bindOnIP: 127.0.0.1
+  worker:
+    rpc:
+      grpcPort: 7239
+      membershipPort: 6939
+      bindOnIP: 127.0.0.1
+
+clusterMetadata:
+  enableGlobalNamespace: false
+  failoverVersionIncrement: 10
+  masterClusterName: active
+  currentClusterName: active
+  clusterInformation:
+    active:
+      enabled: true
+      initialFailoverVersion: 1
+      rpcName: frontend
+      rpcAddress: 127.0.0.1:7233
+      httpAddress: 127.0.0.1:7243
+
+dcRedirectionPolicy:
+  policy: noop
+
+dynamicConfigClient:
+  filepath: /etc/k07-temporal/dynamic.yaml
+  pollInterval: 60s
