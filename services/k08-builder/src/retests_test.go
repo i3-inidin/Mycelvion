@@ -118,6 +118,7 @@ func (s *stage) keeps(entry, incident wire.ID) {
 }
 
 func TestAnAgentIsTestedAgainWithTheCasesOfItsIncident(t *testing.T) {
+	t.Parallel()
 	stage, listener := startWithEvents(t)
 	draft, incident := stage.versioned(), wire.NewID()
 	blocked := stage.blocked(stage.registry(), draft.Entry, incident)
@@ -141,6 +142,7 @@ func TestAnAgentIsTestedAgainWithTheCasesOfItsIncident(t *testing.T) {
 }
 
 func TestTheResponsiblePersonNamesTheCases(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	draft, incident := stage.versioned(), wire.NewID()
 	blocked := stage.blocked(stage.registry(), draft.Entry, incident)
@@ -182,6 +184,7 @@ func TestTheResponsiblePersonNamesTheCases(t *testing.T) {
 }
 
 func TestAnAgentThatFailsAgainNeedsANewVersion(t *testing.T) {
+	t.Parallel()
 	stage, listener := startWithEvents(t)
 	draft, incident := stage.versioned(), wire.NewID()
 	blocked := stage.blocked(stage.registry(), draft.Entry, incident)
@@ -202,6 +205,7 @@ func TestAnAgentThatFailsAgainNeedsANewVersion(t *testing.T) {
 }
 
 func TestARunWithoutAVerdictNeedsTheCasesAgain(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	draft, incident, announce := stage.versioned(), wire.NewID(), stage.registry()
 	blocked := stage.blocked(announce, draft.Entry, incident)
@@ -232,6 +236,7 @@ func TestARunWithoutAVerdictNeedsTheCasesAgain(t *testing.T) {
 }
 
 func TestEveryIncidentOfAnAgentNeedsItsCases(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	draft, announce, id := stage.versioned(), stage.registry(), wire.NewID()
 	first, second := wire.NewID(), wire.NewID()

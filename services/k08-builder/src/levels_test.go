@@ -22,6 +22,7 @@ func levelOf(values ...string) *regexp.Regexp {
 }
 
 func TestWhatK15SeesOfTestRuns(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	sees := func(what, level string, values ...string) {
 		t.Helper()

@@ -39,6 +39,7 @@ func publishes(draft, run wire.ID, version string) request {
 }
 
 func TestATestedDraftBecomesAVersion(t *testing.T) {
+	t.Parallel()
 	stage, listener := startWithEvents(t)
 	draft, run := stage.publishable()
 	wanted := publishes(draft.ID, run.ID, "1.0.0")
@@ -76,6 +77,7 @@ func TestATestedDraftBecomesAVersion(t *testing.T) {
 // TestAReportSaysHowOftenTheSameHasFailed is about an agent that does not pass every time. It can be published, but
 // whoever admits it sees that.
 func TestAReportSaysHowOftenTheSameHasFailed(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, first := stage.publishable()
 	guesses := standin.Script{Answer: "Order 17 is late."}
@@ -96,6 +98,7 @@ func TestAReportSaysHowOftenTheSameHasFailed(t *testing.T) {
 }
 
 func TestAPublishedDraftStaysAsItIs(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	stage.must(publishes(draft.ID, run.ID, "1.0.0"), nil)
@@ -125,6 +128,7 @@ func TestAPublishedDraftStaysAsItIs(t *testing.T) {
 }
 
 func TestOnlyWhatHasPassedIsPublished(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	stage.directory.addVersion(draft.Entry, "1.0.0", ofAgent(nil), nil)
@@ -159,6 +163,7 @@ func TestOnlyWhatHasPassedIsPublished(t *testing.T) {
 }
 
 func TestWhatTheRegistryDoesNotTakeIsNotPublished(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	wanted := publishes(draft.ID, run.ID, "1.0.0")
@@ -178,6 +183,7 @@ func TestWhatTheRegistryDoesNotTakeIsNotPublished(t *testing.T) {
 }
 
 func TestPublishingGoesOnWhereItBrokeOff(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	tested := ofAgent(members{"tools": []string{"crm.search"}})

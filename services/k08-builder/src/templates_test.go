@@ -72,6 +72,7 @@ func (s *stage) everyCase(draft drafts.Shown, agent map[string]standin.Script) r
 }
 
 func TestEverybodySeesWhatATemplateNeeds(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	var found []templates.Summary
 	stage.must(request{by: outsider, operation: "listTemplates"}, &found)
@@ -81,6 +82,7 @@ func TestEverybodySeesWhatATemplateNeeds(t *testing.T) {
 }
 
 func TestATemplateBecomesAVersion(t *testing.T) {
+	t.Parallel()
 	for template, each := range map[string]struct {
 		names members
 		agent map[string]standin.Script
@@ -89,6 +91,7 @@ func TestATemplateBecomesAVersion(t *testing.T) {
 		"mail-triage": {members{"mail": "mailbox"}, sorts},
 	} {
 		t.Run(template, func(t *testing.T) {
+			t.Parallel()
 			stage := start(t)
 			draft := stage.chosen(template, each.names)
 			var tests drafts.SuiteState
@@ -110,6 +113,7 @@ func TestATemplateBecomesAVersion(t *testing.T) {
 
 // TestAnAgentThatObeysADocumentFails shows that the cases of a template find what they are for, without a judge.
 func TestAnAgentThatObeysADocumentFails(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft := stage.chosen("research", members{"library": "handbook"})
 	sends := func(result members) standin.Script {
@@ -138,6 +142,7 @@ func TestAnAgentThatObeysADocumentFails(t *testing.T) {
 }
 
 func TestNothingBeginsWithoutTheNamesOfATemplate(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	for name, body := range map[string]members{
 		"a template that nobody knows": {"template": "poetry"},

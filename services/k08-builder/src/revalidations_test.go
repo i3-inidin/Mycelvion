@@ -47,6 +47,7 @@ func (s *stage) blocked(announce func(members), entry, incident wire.ID) revalid
 }
 
 func TestABlockInTheRegistryBeginsARevalidation(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	announce := stage.registry()
 	agent, other := stage.begun(nil).Entry, stage.begun(nil).Entry
@@ -92,6 +93,7 @@ func TestABlockInTheRegistryBeginsARevalidation(t *testing.T) {
 }
 
 func TestTheSignalsOfAnIncidentBecomeProposals(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	announce := stage.registry()
 	agent, incident := stage.begun(nil).Entry, wire.NewID()
@@ -128,6 +130,7 @@ func TestTheSignalsOfAnIncidentBecomeProposals(t *testing.T) {
 }
 
 func TestAnIncidentThatNobodyKnowsHasNoProposals(t *testing.T) {
+	t.Parallel()
 	stage, _ := startWithEvents(t)
 	made := stage.blocked(stage.registry(), stage.begun(nil).Entry, wire.NewID())
 	var found revalidations.Detail

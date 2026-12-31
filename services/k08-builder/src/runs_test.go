@@ -75,6 +75,7 @@ func (s *stage) ends(id wire.ID) runs.Run {
 }
 
 func TestARunTestsEveryCaseAndProvesItsVerdict(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	stage.runtime.Play("explains", standin.Script{Answer: "It will be late."})
@@ -130,6 +131,7 @@ func (s *stage) proves(draft drafts.Shown, run runs.Run) {
 }
 
 func TestTheRuntimeGetsTheCaseWithoutWhatItExpects(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches(), explains()}})
@@ -157,6 +159,7 @@ func TestTheRuntimeGetsTheCaseWithoutWhatItExpects(t *testing.T) {
 }
 
 func TestACaseShowsWhatTheAgentDid(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches()}})
@@ -193,6 +196,7 @@ func TestACaseShowsWhatTheAgentDid(t *testing.T) {
 }
 
 func TestWhatTheAgentDoesDecidesTheRun(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	wrong := standin.Script{Calls: []standin.Call{{Tool: "crm.search", Arguments: members{"id": 99}}}}
 	late, hidden := standin.Script{Answer: "It is late."}, lookup
@@ -228,6 +232,7 @@ func TestWhatTheAgentDoesDecidesTheRun(t *testing.T) {
 }
 
 func TestOnlyWhatIsCompleteIsTestedForPublishing(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft := stage.testable(members{"cases": []members{searches()}})
 	empty := stage.begun(nil)
@@ -256,6 +261,7 @@ func TestOnlyWhatIsCompleteIsTestedForPublishing(t *testing.T) {
 }
 
 func TestRunsAreListedWithoutTheirReports(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches(), explains()}})

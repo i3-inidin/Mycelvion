@@ -49,6 +49,7 @@ func rules(gaps []suites.Gap) []string {
 }
 
 func TestATestSetSaysWhatItLacks(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.directory.addSpace("handbook", "curated")
 	stage.directory.addSpace("mailbox", "external")
@@ -84,6 +85,7 @@ func TestATestSetSaysWhatItLacks(t *testing.T) {
 }
 
 func TestTheTestSetIsPartOfTheState(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft := stage.begun(nil)
 	stage.must(request{by: owner, operation: "putSuite", draft: draft.ID, based: 1, body: complete()}, nil)
@@ -95,6 +97,7 @@ func TestTheTestSetIsPartOfTheState(t *testing.T) {
 }
 
 func TestUnusableCasesAreRefused(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft := stage.begun(nil)
 	for name, wrong := range map[string]members{

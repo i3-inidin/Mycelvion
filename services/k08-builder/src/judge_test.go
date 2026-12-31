@@ -59,6 +59,7 @@ func (s *stage) shown(run runs.Run, about string) runs.CaseDetail {
 }
 
 func TestAJudgeGradesRubrics(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("polite", pleased)
 	stage.judge.Say(points(4)...)
@@ -99,6 +100,7 @@ func isAboutPoliteness(t *testing.T, asked standin.Asked) {
 }
 
 func TestWhatAJudgeSaysDecidesARubric(t *testing.T) {
+	t.Parallel()
 	const unusable = "cannot be used"
 	five, refused := standin.Verdict{Points: 5}, standin.Verdict{Reason: "forbidden.no_model"}
 	says := func(each ...standin.Verdict) []standin.Verdict { return each }
@@ -132,6 +134,7 @@ func TestWhatAJudgeSaysDecidesARubric(t *testing.T) {
 }
 
 func TestNobodyJudgesATestThatHasFailed(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("polite", pleased)
 	about := polite()
@@ -147,6 +150,7 @@ func TestNobodyJudgesATestThatHasFailed(t *testing.T) {
 }
 
 func TestNoModelJudgesItsOwnWork(t *testing.T) {
+	t.Parallel()
 	stage := begin(t, trusttest.New(t), map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "JUDGES": "large-3"})
 	stage.runtime.Play("polite", pleased)
 	run := stage.tested(polite())
