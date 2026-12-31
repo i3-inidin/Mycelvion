@@ -1,6 +1,6 @@
 //! Where a component publishes an event, and which form the event has.
 
-use mycelvion_contract::Contract;
+use mycelvion_contract::{Contract, EventType};
 
 const EVENTS: &[u8] = include_bytes!("generated/k18.events.v1.json");
 
@@ -15,11 +15,17 @@ fn an_event_has_its_subject_and_form() {
     assert!(events.operations().is_empty());
     let locked = events.event_type("k18.key.locked").unwrap();
     assert_eq!(locked.subject(), "mycelvion.k18.keys");
-    let mut names = events.event_types().iter().map(|event| event.name());
+    let mut names = events.event_types().iter().map(EventType::name);
     assert_eq!(names.next(), Some("k18.key.created"));
     for (data, fits) in [
-        (r#"{"key":"k19.action-token/post-quantum@1","reason":"halt"}"#, true),
-        (r#"{"key":"k19.action-token/post-quantum@1","reason":"mood"}"#, false),
+        (
+            r#"{"key":"k19.action-token/post-quantum@1","reason":"halt"}"#,
+            true,
+        ),
+        (
+            r#"{"key":"k19.action-token/post-quantum@1","reason":"mood"}"#,
+            false,
+        ),
         (r#"{"reason":"halt"}"#, false),
         ("[]", false),
     ] {

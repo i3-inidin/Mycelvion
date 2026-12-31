@@ -41,7 +41,9 @@ impl Publisher {
     pub(crate) fn new(base: &mut Base, contract: Contract) -> Self {
         let server = base.settings.optional("EVENTS_SERVER");
         let attributes = &[Name::Subject, Name::Outcome];
-        let published = base.telemetry.counter("events.published", "{event}", attributes);
+        let published = base
+            .telemetry
+            .counter("events.published", "{event}", attributes);
         Self {
             contract,
             identity: Arc::clone(&base.identity),

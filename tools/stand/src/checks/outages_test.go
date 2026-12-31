@@ -44,12 +44,12 @@ func TestStrangersAreWhatNoProbeNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := strangers(units)
-	for _, place := range []string{"k02", "k03", "k10", "k13", "k14-1", "k18", "k22"} {
+	for _, place := range []string{"k01", "k02", "k03", "k10", "k13", "k14-1", "k18", "k22"} {
 		if slices.Contains(gone.away, place) {
 			t.Errorf("%s goes away with what nobody needs", place)
 		}
 	}
-	for _, place := range []string{"k01", "k05", "k13-checkpoint", "k15-collector", "k18-features"} {
+	for _, place := range []string{"k05", "k13-checkpoint", "k15-collector", "k18-features"} {
 		if !slices.Contains(gone.away, place) {
 			t.Errorf("%s stays although no probe needs it", place)
 		}

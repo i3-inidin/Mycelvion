@@ -10,7 +10,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::Duration;
 
 use mycelvion_callctx::{Call, Pending};
-use mycelvion_contract::{Catalogue, Cause, Problem, Unusable, with_causes};
+use mycelvion_contract::{Catalogue, Cause, Unusable, with_causes};
 use mycelvion_service::{Client, Input, Provider};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};

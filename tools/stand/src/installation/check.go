@@ -93,7 +93,7 @@ func (f *faults) contracts(unit Unit) {
 		switch {
 		case componentOf(name) != unit.Component():
 			f.add("%s provides %s of another component", unit.Name, name)
-		case len(providers[name]) > 0 && !(unit.OneOfSeveral && f.several(providers[name][0])):
+		case len(providers[name]) > 0 && (!unit.OneOfSeveral || !f.several(providers[name][0])):
 			f.add("%s is provided by %s and by %s", name, providers[name][0], unit.Workload)
 		}
 		providers[name] = append(providers[name], unit.Workload)

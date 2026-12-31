@@ -95,7 +95,13 @@ async fn an_event_that_cannot_be_sent_says_why() {
         (own.address(), "k18-nats", "k18.unknown", "halt", unknown),
         (own.address(), "k18-nats", LOCKED, "mood", wrong_form),
         (own.address(), "k18-other", LOCKED, "halt", wrong_name),
-        (other.address(), "k18-nats", LOCKED, "halt", "refuses: Authorization Violation"),
+        (
+            other.address(),
+            "k18-nats",
+            LOCKED,
+            "halt",
+            "refuses: Authorization Violation",
+        ),
         (&nowhere, "k18-nats", LOCKED, "halt", "Connection refused"),
     ] {
         let database = LocalDatabase::new("k18").await.unwrap();
@@ -114,5 +120,8 @@ async fn a_unit_needs_the_address_of_the_transport() {
     let database = LocalDatabase::new("k18").await.unwrap();
     let ended = watch(&database, &[], async |_| {}).await;
     let reason = with_causes(ended.unwrap_err().as_ref());
-    assert!(reason.contains("MYCELVION_K18_EVENTS_ADDRESS is not set"), "{reason}");
+    assert!(
+        reason.contains("MYCELVION_K18_EVENTS_ADDRESS is not set"),
+        "{reason}"
+    );
 }

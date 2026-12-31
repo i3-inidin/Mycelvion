@@ -73,11 +73,11 @@ func Halts(ctx context.Context, stand *containers.Stand, units *installation.Ins
 	}
 	table := &strings.Builder{}
 	table.WriteString("| Halt | Units | Half | 99 of 100 | Longest | Slowest unit |\n|---|---|---|---|---|---|\n")
-	err = who.measure(ctx, gates, repeats, prompt, "all instances of K14 work", table)
+	err = who.measure(ctx, gates, trialRun{"all instances of K14 work", repeats, prompt}, table)
 	if hangErr := stand.Freeze(ctx, silentNode); hangErr != nil {
 		return errors.Join(err, hangErr)
 	}
-	hangs := who.measure(ctx, gates, 1, haltState, "one instance of K14 hangs", table)
+	hangs := who.measure(ctx, gates, trialRun{"one instance of K14 hangs", 1, haltState}, table)
 	err = errors.Join(err, hangs, stand.Thaw(ctx, silentNode))
 	fmt.Print(table)
 	return errors.Join(err, summed("How long a halt takes to stop every unit", table.String()))
@@ -166,27 +166,32 @@ func weight(of edge) int {
 	return 1
 }
 
+// trialRun is one measurement: under which circumstances, how often, and how long a halt may take then.
+type trialRun struct {
+	name   string
+	times  int
+	within time.Duration
+}
+
 // measure halts the installation again and again and writes a line about how long it takes until every
 // unit stops, counted from the moment at which the officer sends the order.
-func (o *officers) measure(
-	ctx context.Context, gates []gate, times int, within time.Duration, name string, table *strings.Builder,
-) error {
+func (o *officers) measure(ctx context.Context, gates []gate, of trialRun, table *strings.Builder) error {
 	var took []stop
-	for number := range times {
-		all, err := o.once(ctx, gates, fmt.Sprintf("stand/%d", number+1), within)
+	for number := range of.times {
+		all, err := o.once(ctx, gates, fmt.Sprintf("stand/%d", number+1), of.within)
 		took = append(took, all...)
 		if err != nil {
-			return fmt.Errorf("while %s: %w", name, err)
+			return fmt.Errorf("while %s: %w", of.name, err)
 		}
 	}
 	slices.SortFunc(took, func(a, b stop) int { return cmp.Compare(a.after, b.after) })
 	at := func(share float64) time.Duration { return took[int(share*float64(len(took)-1))].after }
 	last := took[len(took)-1]
-	fmt.Fprintf(table, "| %d times, while %s | %d | %s | %s | %s | %s |\n", times, name, len(gates),
+	fmt.Fprintf(table, "| %d times, while %s | %d | %s | %s | %s | %s |\n", of.times, of.name, len(gates),
 		at(0.5).Round(time.Millisecond), at(0.99).Round(time.Millisecond),
 		last.after.Round(time.Millisecond), last.unit)
-	if last.after > within {
-		return fmt.Errorf("while %s: %s stops only after %s", name, last.unit, last.after)
+	if last.after > of.within {
+		return fmt.Errorf("while %s: %s stops only after %s", of.name, last.unit, last.after)
 	}
 	return nil
 }

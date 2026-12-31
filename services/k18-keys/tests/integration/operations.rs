@@ -204,7 +204,7 @@ async fn only_its_person_opens_a_ring() {
         let reported = unit.collector.reported("k18");
         assert!(!reported.contains(PERSON) && !reported.contains(OTHER));
     });
-    test.await;
+    Box::pin(test).await;
 }
 
 #[tokio::test]

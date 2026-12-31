@@ -190,10 +190,22 @@ mod tests {
     async fn everything_else_is_an_error() {
         const WELCOME: &str = "INFO {}\r\nPONG\r\n";
         for (greeting, reply, reason) in [
-            ("INFO {}\r\n-ERR 'Authorization Violation'\r\n", "", "refuses: Authorization"),
+            (
+                "INFO {}\r\n-ERR 'Authorization Violation'\r\n",
+                "",
+                "refuses: Authorization",
+            ),
             ("HTTP/1.1 400 Bad Request\r\n", "", "not in the protocol"),
-            (WELCOME, "-ERR 'Permissions Violation'\r\n", "refuses: Permissions"),
-            (WELCOME, "HMSG INBOX 1 16 16\r\nNATS/1.0 503\r\n\r\n\r\n", "nobody answers"),
+            (
+                WELCOME,
+                "-ERR 'Permissions Violation'\r\n",
+                "refuses: Permissions",
+            ),
+            (
+                WELCOME,
+                "HMSG INBOX 1 16 16\r\nNATS/1.0 503\r\n\r\n\r\n",
+                "nobody answers",
+            ),
             (WELCOME, "MSG INBOX 1 1000\r\nyes", "eof"),
             (WELCOME, "", "ended the connection"),
         ] {

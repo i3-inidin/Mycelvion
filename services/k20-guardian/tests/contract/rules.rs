@@ -16,8 +16,16 @@ async fn a_payment_that_a_prohibition_speaks_about_is_blocked() {
     let keys = &around.keys.keys;
     around.rulebook.says(Ok(json!([
         prohibition(keys, "baseline.other", "deny if input.mode != \"write\""),
-        prohibition(keys, "baseline.large", "deny if input.parameters.amount_cents > 100000"),
-        prohibition(keys, "baseline.outside", "deny if input.target != \"erp:company-02\""),
+        prohibition(
+            keys,
+            "baseline.large",
+            "deny if input.parameters.amount_cents > 100000"
+        ),
+        prohibition(
+            keys,
+            "baseline.outside",
+            "deny if input.target != \"erp:company-02\""
+        ),
     ])));
     let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
@@ -42,7 +50,11 @@ async fn nothing_goes_on_without_rules_that_count() {
         Err("unavailable.not_built"),
         Err("halted.evidence"),
         Ok(json!([])),
-        Ok(json!([prohibition(&foreign, "baseline.silent", "deny := false")])),
+        Ok(json!([prohibition(
+            &foreign,
+            "baseline.silent",
+            "deny := false"
+        )])),
     ] {
         let around = Around::start().await;
         around.rulebook.says(says.clone());
