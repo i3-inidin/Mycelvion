@@ -93,10 +93,10 @@ func (f *faults) contracts(unit Unit) {
 		switch {
 		case componentOf(name) != unit.Component():
 			f.add("%s provides %s of another component", unit.Name, name)
-		case providers[name] != "":
-			f.add("%s is provided by %s and by %s", name, providers[name], unit.Workload)
+		case len(providers[name]) > 0 && !(unit.OneOfSeveral && f.several(providers[name][0])):
+			f.add("%s is provided by %s and by %s", name, providers[name][0], unit.Workload)
 		}
-		providers[name] = unit.Workload
+		providers[name] = append(providers[name], unit.Workload)
 	}
 	for _, name := range unit.Calls {
 		if !f.units.mayCall(unit.Workload, name) {
@@ -108,6 +108,13 @@ func (f *faults) contracts(unit Unit) {
 	if err != nil {
 		f.add("%w", err)
 	}
+}
+
+// several reports whether a workload says that others provide the same as it does.
+func (f *faults) several(workload string) bool {
+	return slices.ContainsFunc(f.units.Units, func(each Unit) bool {
+		return each.Workload == workload && each.OneOfSeveral
+	})
 }
 
 // door checks that somebody from outside gets only into K01, and that it is clear where. Other is the

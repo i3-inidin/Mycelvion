@@ -61,6 +61,15 @@ type Browser struct {
 	page   string
 }
 
+// Fault is the page of a server that cannot do what the person wants.
+type Fault struct {
+	Status int
+	Page   string
+}
+
+// Error implements error.
+func (f *Fault) Error() string { return fmt.Sprintf("a page with status %d:\n%s", f.Status, f.Page) }
+
 // NewBrowser returns a browser without any cookies. Its way ends at Home, which K01 reads.
 func NewBrowser(way http.RoundTripper) (*Browser, error) {
 	jar, err := cookiejar.New(nil)
@@ -122,7 +131,10 @@ func (b *Browser) send(request *http.Request) (*url.URL, error) {
 		return nil, err
 	}
 	b.page = string(text)
-	if response.StatusCode != http.StatusFound && response.StatusCode != http.StatusSeeOther {
+	switch status := response.StatusCode; {
+	case status >= http.StatusInternalServerError:
+		return nil, &Fault{status, b.page}
+	case status != http.StatusFound && status != http.StatusSeeOther:
 		return nil, nil
 	}
 	return response.Location()

@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -120,14 +120,23 @@ func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 func (s *Stand) Ready(ctx context.Context) error {
 	waiting := places(s.installation.Units)
 	return retry(ctx, readyWait, func() error {
-		var reasons []error
-		waiting = slices.DeleteFunc(waiting, func(place string) bool {
-			reason := s.ready(ctx, place)
+		reasons := make([]error, len(waiting))
+		var group sync.WaitGroup
+		for index, place := range waiting {
+			group.Go(func() {
+				if reason := s.ready(ctx, place); reason != nil {
+					reasons[index] = fmt.Errorf("%s: %w", place, reason)
+				}
+			})
+		}
+		group.Wait()
+		var missing []string
+		for index, reason := range reasons {
 			if reason != nil {
-				reasons = append(reasons, fmt.Errorf("%s: %w", place, reason))
+				missing = append(missing, waiting[index])
 			}
-			return reason == nil
-		})
+		}
+		waiting = missing
 		return errors.Join(reasons...)
 	})
 }

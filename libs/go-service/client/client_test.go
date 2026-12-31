@@ -170,6 +170,28 @@ func TestBrokenAnswersAreNotUsed(t *testing.T) {
 	}
 }
 
+// An error answer that ends in the middle says that the provider has stopped, not that it breaks the contract.
+func TestAnAnswerThatStopsIsNone(t *testing.T) {
+	for _, mediaType := range []string{problem.ContentType, "application/json"} {
+		installation := servicetest.New(t)
+		calls := installation.Client("k05", client.Provider{
+			Workload: "k09",
+			Address: installation.Listen("k09", true, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", mediaType)
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(`{"code":`))
+				_ = http.NewResponseController(w).Flush()
+				panic(http.ErrAbortHandler)
+			})),
+			Contract: contract.MustLoad([]byte(testContract)),
+		}, nil)
+		_, err := calls.Call(servicetest.Run(t), "read", client.Input{}, nil)
+		if code, _ := codeOf(t, err); code != "k05.unavailable.provider" {
+			t.Errorf("%s: code %q", mediaType, code)
+		}
+	}
+}
+
 func TestOneRepeatOnlyWhereItIsSafe(t *testing.T) {
 	cases := []struct {
 		name, operation string

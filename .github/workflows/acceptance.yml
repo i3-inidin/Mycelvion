@@ -1,0 +1,44 @@
+# Accepts the whole platform: every check of the stand, also those that take long (ADR-0043, point 5).
+# It runs for every commit on main, for a pull request with the label "acceptance", and by hand.
+name: acceptance
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Naming the shell makes GitHub set pipefail: a step fails when any part of a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+# A newer run of a pull request ends the one before; on main every commit has its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: all units
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'acceptance')
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        name: List the units
+        run: python3 tools/ci/changed_units.py --all | tee -a "$GITHUB_OUTPUT"
+
+  platform:
+    name: platform
+    needs: plan
+    uses: ./.github/workflows/platform.yml
+    with:
+      images: ${{ needs.plan.outputs.images }}
+      all: true

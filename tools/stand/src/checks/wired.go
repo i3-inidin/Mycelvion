@@ -39,7 +39,7 @@ func Wired(ctx context.Context, stand *containers.Stand, units *installation.Ins
 	if err := stand.Ready(ctx); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
 	}
-	calls := callers{stand, units}
+	calls := callers{stand: stand, units: units}
 	if err := calls.released(ctx); err != nil {
 		return err
 	}
