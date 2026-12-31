@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k17.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.1
+version: 0.3.0
 description: >
   Errors of data requests and legal holds (K17 LLD 3). Codes that every component has are in
   error-reasons.yaml.
@@ -71,6 +71,17 @@ errors:
     admin_message: >
       The request or the legal hold is in another state than the action needs, e.g. there is no proof
       package before a request is complete, and nothing to settle before a holder has left something open.
+    alert: none
+  - code: conflict.legal_hold
+    status: 409
+    title: A legal hold keeps this data
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      One of the objects that were to be erased belongs to somebody whose data a legal hold keeps, or the
+      request itself is about such a person. The detail names the objects and nobody under a hold. Nothing was
+      decided, proven or erased. Decide without these objects, or wait for the end of the hold; the people
+      with legal-hold.read see the holds.
     alert: none
   - code: conflict.export_over
     status: 409

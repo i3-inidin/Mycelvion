@@ -36,7 +36,7 @@ func (e *Executor) check(ctx context.Context, order Order) (*job, error) {
 	checked := &job{Executor: e, order: order}
 	for _, passes := range []func(context.Context) error{
 		checked.belongs, checked.hasToken, checked.isTheSame, checked.isAdmitted, checked.isClean,
-		checked.isNotHalted, checked.isReachable, checked.hasReceipt,
+		checked.isNotHalted, checked.canBeSent, checked.hasReceipt,
 	} {
 		if err := passes(ctx); err != nil {
 			return nil, err
@@ -113,7 +113,7 @@ func (j *job) isAdmitted(ctx context.Context) error {
 	if why := declaration.Unusable(admission, tool, j.declared.Action, acting); why != "" {
 		return fmt.Errorf("%w: %s", declaration.ErrDenied, why)
 	}
-	j.manifest, j.resource, j.way = admission.Manifest, target.Resource, wayTo(tool, admission.Manifest)
+	j.manifest, j.resource, j.way = admission.Manifest, target.Resource, wayTo(tool, version, admission.Manifest)
 	return nil
 }
 
@@ -155,9 +155,10 @@ func (j *job) isNotHalted(context.Context) error {
 	return nil
 }
 
-// isReachable asks the adapter, so that a tool that is down costs nobody a step.
-func (j *job) isReachable(ctx context.Context) error {
-	return j.Adapters.Check(ctx, j.way, j.declared.Action)
+// canBeSent asks the adapter, so that a tool that is down, or that has no way for this action, costs nobody a
+// step.
+func (j *job) canBeSent(ctx context.Context) error {
+	return j.Adapters.Check(ctx, j.planned())
 }
 
 // hasReceipt completes the execution. Its receipt is signed now: when K18 does not answer, the token is not

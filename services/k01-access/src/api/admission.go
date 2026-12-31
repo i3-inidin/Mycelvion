@@ -199,7 +199,17 @@ func changes(operation *contract.Operation) bool {
 // notOpen returns the problem of a session that does not go on.
 func notOpen(err error) error {
 	if errors.Is(err, session.ErrOver) {
-		return Catalogue.New("forbidden.signed_out", problem.WithCause(err))
+		return because("forbidden.signed_out", err)
 	}
 	return err
+}
+
+// because returns a problem of K01 for an error that K02 has caused. If K02 has refused something, the way back
+// to its reason stays, so that the log names it. Nobody outside learns it.
+func because(reason string, err error) *problem.Problem {
+	made := Catalogue.New(reason, problem.WithCause(err))
+	if own, isProblem := problem.As(err); isProblem {
+		made.Provider, made.Origin, made.Hops = own.Provider, own.Origin, own.Hops
+	}
+	return made
 }

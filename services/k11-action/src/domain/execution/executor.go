@@ -66,8 +66,9 @@ type Receipts interface {
 
 // Adapters reach the tools (K11 LLD 4.1).
 type Adapters interface {
-	// Check asks whether a tool can be reached for a type of action, without any effect there.
-	Check(ctx context.Context, way Way, action string) error
+	// Check asks whether an action could be sent now, without any effect at the tool. What it gets has neither
+	// a token nor a receipt, because the token is not used yet.
+	Check(ctx context.Context, planned Shipment) error
 	// Perform hands an action over. An error means that nothing has reached the tool. That there was no answer
 	// is an outcome and no error.
 	Perform(ctx context.Context, sent Shipment) (Outcome, error)

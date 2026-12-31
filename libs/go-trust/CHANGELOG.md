@@ -44,7 +44,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.KeySetSince`: a key set that is new enough to tell whether a signature by an unknown key counts.
 - `keys.Service.Published`: the one way to check the signature of another component. `Vault.Lock` and `Vault.Renew` make an emergency rotation in tests.
 - A refusal of the token endpoint names the evidence entry of K02, and a halt its origin. The stand-in for K02 answers in the same way.
+- `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 
 ### Changed
 
@@ -69,6 +71,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The stand-in for K13 fails with the codes of K13, such as `halted.log`, and not only with those that every component has.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - The stand-in for K18 has a key that exists only on request not before its component has asked for it.
 - When the stand-in for K02 halts, it answers no question about people either.

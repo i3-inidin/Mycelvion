@@ -24,8 +24,8 @@ func TestPersonalDataNeedsAMask(t *testing.T) {
 	if code != "" || !done.Masked || !w.proven[0].Masked || !slices.Equal(w.texts, []string{"text of <PERSON>"}) {
 		t.Errorf("%q, done %+v, the model got %q", code, done, w.texts)
 	}
-	w.expect("mask", "reserve 1 for first", "call first", "call second", "commit 1 for second",
-		"prove first:failed second:complete")
+	w.expect("mask", "reserve 1 for first", "begin first", "call first", "begin second", "call second",
+		"commit 1 for second", "prove first:failed second:complete")
 	if done, _ := w.embed(t.Context(), candidate("home", 1)); done.Masked || w.texts[0] != "text of Anna" {
 		t.Errorf("done %+v, the model at home got %q", done, w.texts)
 	}

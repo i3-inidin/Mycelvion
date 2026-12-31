@@ -50,6 +50,7 @@ var refusals = []struct {
 	{requests.ErrUnfit, "invalid.request", true},
 	{requests.ErrPart, "invalid.holder", false},
 	{requests.ErrState, "conflict.state", false},
+	{requests.ErrHeld, "conflict.legal_hold", true},
 	{requests.ErrNotTheirs, "forbidden.denied", false},
 	{requests.ErrOver, "conflict.export_over", false},
 	{requests.ErrPlace, "invalid.request", true},

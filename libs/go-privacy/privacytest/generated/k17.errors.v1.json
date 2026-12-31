@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k17-errors.yaml by tools/contracts/generate.py",
  "contract": "k17.errors.v1",
- "version": "0.2.1",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -69,6 +69,15 @@
    "reaction": "abort",
    "person_message": "changed_meanwhile",
    "admin_message": "The request or the legal hold is in another state than the action needs, e.g. there is no proof package before a request is complete, and nothing to settle before a holder has left something open.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.legal_hold",
+   "status": 409,
+   "title": "A legal hold keeps this data",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "One of the objects that were to be erased belongs to somebody whose data a legal hold keeps, or the request itself is about such a person. The detail names the objects and nobody under a hold. Nothing was decided, proven or erased. Decide without these objects, or wait for the end of the hold; the people with legal-hold.read see the holds.",
    "alert": "none"
   },
   {
