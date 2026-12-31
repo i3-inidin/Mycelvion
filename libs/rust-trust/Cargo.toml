@@ -41,7 +41,6 @@ features = ["aws-lc-sys", "alloc"]
 
 [dev-dependencies]
 tokio = { version = "1.55.1", features = ["io-util", "macros", "net", "rt", "test-util"] }
-tokio-util = "0.7.20"
 
 [lints.rust]
 missing_docs = "deny"

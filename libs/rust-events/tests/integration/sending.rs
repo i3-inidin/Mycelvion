@@ -4,12 +4,13 @@ use std::time::Duration;
 
 use mycelvion_contract::with_causes;
 use mycelvion_events::local_transport::LocalTransport;
+use mycelvion_service::local_installation::Reserved;
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_wire::Id;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
-use crate::unit::{EVENTS, free, watch};
+use crate::unit::{EVENTS, watch};
 
 const LOCKED: &str = "k18.key.locked";
 
@@ -87,7 +88,8 @@ async fn an_event_that_cannot_be_sent_says_why() {
     let start = |workload| LocalTransport::start(installation.authority(), workload, EVENTS);
     let own = start("k18").await.unwrap();
     let other = start("k18-secrets").await.unwrap();
-    let nowhere = free().await;
+    // Nobody listens there.
+    let nowhere = Reserved::new().unwrap();
     let unknown = "k18.events.v1 has no event k18.unknown";
     let wrong_form = "event does not match the contract: /data/reason";
     let wrong_name = "k18-nats answered instead of k18-other";
@@ -102,7 +104,13 @@ async fn an_event_that_cannot_be_sent_says_why() {
             "halt",
             "refuses: Authorization Violation",
         ),
-        (&nowhere, "k18-nats", LOCKED, "halt", "Connection refused"),
+        (
+            &nowhere.address,
+            "k18-nats",
+            LOCKED,
+            "halt",
+            "Connection refused",
+        ),
     ] {
         let database = LocalDatabase::new("k18").await.unwrap();
         let settings = [("EVENTS_ADDRESS", address), ("EVENTS_SERVER", server)];

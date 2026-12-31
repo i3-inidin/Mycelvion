@@ -2,7 +2,7 @@
 
 import unittest
 
-from targets import chosen, images_in
+from targets import chosen, images_in, programs_of
 
 SERVICES = ["services/k03-decision", "services/k13-evidence"]
 OLD, NEW = "nats:2.0@sha256:" + "0" * 64, "nats:2.1@sha256:" + "1" * 64
@@ -42,6 +42,15 @@ class Targets(unittest.TestCase):
         self.assertEqual(images_in(f'"example.org/cache:1.0@{digest}"'), [])
         with self.assertRaisesRegex(ValueError, "without the name"):
             images_in(f'image = name + "@{digest}"')
+
+    def test_the_bases_of_our_own_images_are_no_programs(self) -> None:
+        programs, pinned = (
+            {image.split(":")[0] for image in programs_of("HEAD", with_bases=each)} for each in (False, True)
+        )
+        for base in ("golang", "node", "rust"):
+            with self.subTest(base=base):
+                self.assertNotIn(base, programs)
+                self.assertIn(base, pinned)
 
     def test_another_rule_applies_to_everything(self) -> None:
         self.assertEqual(targets("tools/supply-chain/exceptions.toml"), ["repository", *SERVICES, OLD])

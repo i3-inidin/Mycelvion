@@ -6,15 +6,13 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_events::{Outbox, TABLE};
-use mycelvion_service::local_installation::generated_catalogue;
+use mycelvion_service::local_installation::{Reserved, generated_catalogue, run_while};
 use mycelvion_service::{Base, Component, Parts, Server, Settings, run};
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_store::{Database, SignIn, Step};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::join;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
 
 /// The events of the unit.
 pub const EVENTS: &[u8] = include_bytes!("generated/k18.events.v1.json");
@@ -44,14 +42,14 @@ pub async fn watch(
     events: &[(&'static str, &str)],
     look: impl AsyncFnOnce(Report),
 ) -> Result<(), Cause> {
-    let health = free().await;
+    let health = Reserved::new()?;
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let mut values = database.settings(directory)?;
     let own = [
         ("INSTALLATION", "test"),
         ("PROFILE", "development"),
         ("LISTEN", "127.0.0.1:0"),
-        ("HEALTH_LISTEN", health.as_str()),
+        ("HEALTH_LISTEN", health.address.as_str()),
     ];
     let own = own.iter().chain(events);
     values.extend(own.map(|(name, value)| (*name, (*value).to_owned())));
@@ -66,19 +64,8 @@ pub async fn watch(
         let authority = Arc::clone(&authority);
         Box::pin(async move { authority.identity(name.component()).await })
     });
-    let stop = CancellationToken::new();
-    let looking = async {
-        look(Report(health)).await;
-        stop.cancel();
-    };
-    let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
-    ended
-}
-
-/// Returns an address on which nobody listens.
-pub async fn free() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().to_string()
+    let looking = look(Report(health.address.clone()));
+    run_while(|stop| run(unit, settings, stop), looking).await
 }
 
 /// The health report of a running unit.

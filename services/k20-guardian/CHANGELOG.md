@@ -23,3 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Limits for recipients: at most two requests of one agent to the same external domain and to the same internal address in 24 hours, or what the document says (`k20.configuration.v1` 0.3). They are counted with the mark on the token in one statement, for all instances together, and the database shows no recipient. Without the key with which earlier requests were counted the unit halts.
 - Halts, the end of the action token and the remaining time are checked once more directly before a request goes to the tool.
 - Requests that pass every check reach the tool.
+- The event `k20.blocked` (`k20.events.v1` 0.5). It says whether anything was sent to the tool with the token, so that K11 can believe a block. Events wait in the database while the event transport is away.
+
+### Changed
+
+- A block uses up its action token. A later request with the same token is blocked as well.

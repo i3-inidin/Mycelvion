@@ -10,6 +10,9 @@ use serde_json::json;
 
 use crate::domain::ports::{Evidence, Record};
 
+/// The form of the guardian, as entries and events name it.
+pub(super) const PROTOCOL: &str = "rest";
+
 /// Writes the entries of one guardian.
 pub struct Chain {
     writer: Arc<Writer>,
@@ -35,7 +38,7 @@ impl Evidence for Chain {
     ) -> Pending<'a, Result<EvidenceRef, Problem>> {
         let mut fields = json!({
             "guardian": self.guardian,
-            "protocol": "rest",
+            "protocol": PROTOCOL,
             "source": "k11",
             "result": "block",
             "reason": record.reason,

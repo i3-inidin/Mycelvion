@@ -5,7 +5,10 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/application"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/datarequests"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/notices"
@@ -34,11 +38,42 @@ import (
 // dataPurpose is the key purpose of what the unit keeps in its database.
 const dataPurpose = "k01.data"
 
-// version is set when the image is built.
-var version = "development"
+// What is set when the image is built: the version, and the digest of the web application in the image.
+var (
+	version           = "development"
+	applicationDigest string
+)
+
+// applicationPlace is where the image has the web application.
+var applicationPlace = "/application"
+
+// examining is the argument with which the build of the image lets the program look at the files.
+const examining = "-check-application"
 
 func main() {
-	os.Exit(unit.Main(component(), os.Args[1:]))
+	arguments := os.Args[1:]
+	if slices.Equal(arguments, []string{examining}) {
+		os.Exit(examined(os.Stderr))
+	}
+	os.Exit(unit.Main(component(), arguments))
+}
+
+// examined says whether the unit could start with the web application in the image, as an exit code.
+func examined(report io.Writer) int {
+	if _, err := given(); err != nil {
+		_, _ = fmt.Fprintln(report, err)
+		return 1
+	}
+	return 0
+}
+
+// given returns the web application in the image.
+func given() (*application.Application, error) {
+	found, err := application.Load(os.DirFS(applicationPlace), applicationDigest)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", applicationPlace, err)
+	}
+	return found, nil
 }
 
 // component describes the unit.
@@ -46,8 +81,12 @@ func component() unit.Component {
 	return unit.Component{Workload: "k01", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit and opens both doors.
+// build connects the unit and opens both doors. Without the web application it does not start.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	pages, err := given()
+	if err != nil {
+		return nil, err
+	}
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
@@ -69,13 +108,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	services.Application = pages
 	outside := inside
-	outside.Log, outside.Provided = outer.Log(), api.Outside(services)
+	outside.Log, outside.Provided, outside.UnknownForm = outer.Log(), api.Outside(services), api.Nothing
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err
 	}
-	outer.Serve(api.Front(answering))
+	outer.Serve(api.Protected(answering))
 	return base.Serve(inside)
 }
 

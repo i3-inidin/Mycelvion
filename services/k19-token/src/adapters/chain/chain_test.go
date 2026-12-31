@@ -43,6 +43,8 @@ func TestWhatIsProvenComesBack(t *testing.T) {
 	}
 	write("consumed", map[string]any{"jti": issued[1].ID, "result": "mismatch"})
 	write("consumed", map[string]any{"jti": issued[2].ID, "result": "consumed"})
+	// The chain goes on in a new epoch, and what is left of the one before still counts.
+	kernel.Chain.Lose(len(kernel.Chain.Entries("")))
 	write("revoked", map[string]any{"jti": issued[0].ID, "scope": "token", "reason": "replaced", "count": 1})
 	write("revoked", map[string]any{
 		"scope": "installation", "reason": "restore", "count": 0, "revision": 12, "epoch": 9,

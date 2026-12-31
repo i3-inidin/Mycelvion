@@ -33,3 +33,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A question no longer waits for deletions that are under way, nor for other questions.
+- After a restore, deletions from before a loss in the evidence chain are carried out again. The unit read only the epoch after the loss, and logged that no deletion is missing.
