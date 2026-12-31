@@ -36,6 +36,8 @@ type Records interface {
 
 	Spaces(ctx context.Context, area wire.Area) ([]knowledge.Space, error)
 	Statements(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Statement, error)
+	// NewestStatements returns the IDs of statements that have a text, the newest first.
+	NewestStatements(ctx context.Context, wanted knowledge.Selection) ([]wire.ID, error)
 	// Marks returns what decides the data class of these objects and the trust in them, also of deleted ones.
 	Marks(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Mark, error)
 }
