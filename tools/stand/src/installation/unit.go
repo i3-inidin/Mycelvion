@@ -44,9 +44,9 @@ type Unit struct {
 	DatabaseOf string `json:"database_of"`
 	Keeper     string `json:"-"`
 
-	Volumes   []Volume  `json:"volumes"`
-	Instances int       `json:"instances"`
-	Outside   string    `json:"outside"`
+	Volumes   []Volume `json:"volumes"`
+	Instances int      `json:"instances"`
+	Outside   string   `json:"outside"`
 	// Configuration is the contract of the document that configures the unit, Document the one that the
 	// unit gets here: tests/configuration.json of its service.
 	Configuration string `json:"configuration"`
