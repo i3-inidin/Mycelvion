@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
 
 const (
@@ -185,6 +186,41 @@ func TestWhoFollowsTheDeletionsMissesNone(t *testing.T) {
 			t.Errorf("%v finds %v until %d", step.query, numbers, watermark)
 		}
 	}
+}
+
+func TestAHolderComparesWhatItCites(t *testing.T) {
+	stage := deskWith(t, func(*stage) {})
+	object, passage := stage.put("Trips are free.", shared)
+	erased, _ := stage.put("Trips are long.", nil)
+	stage.officer().must(audit, "erase", erasing(wire.NewID(), erased), nil)
+	person, second := stage.writer(employee), stage.writer(colleague)
+	var old, rejected, now retrieval.Statement
+	person.must(learning, "createStatement", saying("Nobody pays.", nil, passage), &old)
+	person.must(learning, "createStatement", saying("Some pay.", nil, passage), &rejected)
+	second.must(learning, "createStatement", saying("No one pays.", replacingIt(old.ID), passage), &now)
+	second.must(learning, "reviewStatement", reviewing(rejected.ID, knowledge.Rejected, "No."), nil)
+	type reference struct {
+		ID    wire.ID            `json:"id"`
+		State knowledge.Standing `json:"state"`
+	}
+	expected := []reference{
+		{object, knowledge.InForce}, {erased, knowledge.Deleted}, {old.ID, knowledge.Ended},
+		{rejected.ID, knowledge.Ended}, {now.ID, knowledge.InForce}, {wire.NewID(), knowledge.Unknown},
+	}
+	var asked []wire.ID
+	for _, each := range expected {
+		asked = append(asked, each.ID)
+	}
+	var answer struct {
+		References []reference `json:"references"`
+	}
+	input := client.Input{Body: map[string]any{"references": asked}}
+	stage.from("k05", nil).must(following, "checkReferences", input, &answer)
+	if !slices.Equal(answer.References, expected) {
+		t.Errorf("answered is %+v, expected %+v", answer.References, expected)
+	}
+	stage.from("k17", nil).refuses(following, "checkReferences", input, "k09.forbidden.edge")
+	stage.from("k05", nil).refuses(question, "checkReferences", input, "k09.invalid.request")
 }
 
 func TestNothingErasedIsGivenOutAfterARestore(t *testing.T) {

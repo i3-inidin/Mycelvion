@@ -116,6 +116,9 @@ type Knowledge struct {
 	released []Passage
 	searches []Search
 	gone     []deletion
+	states   map[wire.ID]string
+	blank    bool
+	distort  func([]Reference) []Reference
 	failure  string
 }
 
@@ -127,6 +130,7 @@ func StartKnowledge(t *testing.T, kernel *trusttest.Kernel) *Knowledge {
 		Catalogue: made.Errors, Verifier: kernel.Issuer.Verifier("k09"),
 		Provided: []server.Provided{{Contract: knowledge.Contract, Handlers: server.Handlers{
 			"retrieve": made.retrieve, "getPassage": made.getPassage, "listDeletions": made.listDeletions,
+			"checkReferences": made.checkReferences,
 		}}},
 	})
 	return made
