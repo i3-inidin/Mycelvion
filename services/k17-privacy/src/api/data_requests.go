@@ -6,8 +6,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"net/http"
+	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -27,6 +27,13 @@ type Docket interface {
 	Confirm(
 		ctx context.Context, id wire.ID, component string, said requests.Confirmation,
 	) (wire.EvidenceRef, error)
+	// Erasures returns a page of the erasures that a holder has confirmed since a time, and where the next one
+	// starts, or an empty ID.
+	Erasures(
+		ctx context.Context, component string, since time.Time, after wire.ID,
+	) ([]requests.Erased, wire.ID, error)
+	// Wanted says whether a holder may still act on a request that K17 has sent it.
+	Wanted(ctx context.Context, id wire.ID, component string) (bool, error)
 	Decide(
 		ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
 	) (requests.Request, error)
@@ -50,7 +57,8 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	d := dataRequests{docket, rights, people}
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
-		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export,
+		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export, "listErasures": d.erasures,
+		"checkRequest": d.check,
 	}
 }
 
@@ -183,16 +191,13 @@ func (d dataRequests) list(ctx context.Context, request *server.Request) (*serve
 
 // confirm records what the calling component has done.
 func (d dataRequests) confirm(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := forHolders(request); err != nil {
+	holder, err := asHolder(request)
+	if err != nil {
 		return nil, err
 	}
 	said := requests.Confirmation{Round: 1}
 	if err := read(request, &said); err != nil {
 		return nil, err
-	}
-	holder, found := holders.Find(request.Call.Caller)
-	if !found {
-		return nil, refusal(requests.ErrHolder)
 	}
 	entry, err := d.docket.Confirm(ctx, wire.ID(request.Path["request"]), holder.Component, said)
 	if err != nil {

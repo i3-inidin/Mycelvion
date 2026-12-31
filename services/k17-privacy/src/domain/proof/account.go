@@ -10,6 +10,13 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
+// afterRestore says what becomes of an erasure when a backup from before it is put back (K17 LLD 3.6), and what
+// the installation then cannot know.
+const afterRestore = "A backup from before this erasure can have data of the person until it expires. If one is " +
+	"put back, the components erase again what they have confirmed for this request. An installation that has " +
+	"lost the request as well does not know of it any more; then this package shows that the erasure was carried " +
+	"out and has to be carried out again."
+
 // account is the request as the package has it.
 type account struct {
 	ID       wire.ID        `json:"id"`
@@ -29,6 +36,8 @@ type account struct {
 	// in this package does not have.
 	Evidence     []wire.EvidenceRef `json:"evidence"`
 	WithoutProof []wire.EvidenceRef `json:"without_proof,omitempty"`
+	// AfterRestore is only there for an erasure.
+	AfterRestore string `json:"after_restore,omitzero"`
 }
 
 // part is what a holder has confirmed.
@@ -41,6 +50,15 @@ type part struct {
 	Entry        wire.EvidenceRef   `json:"entry"`
 	Evidence     []wire.EvidenceRef `json:"evidence,omitempty"`
 	Certificates []wire.ID          `json:"destruction_certificates,omitempty"`
+	// Repetition is missing if no data had come back from a backup until the package was made.
+	Repetition *repetition `json:"repetition,omitempty"`
+}
+
+// repetition is what has become of data that had come back; with a legal hold it is there again.
+type repetition struct {
+	At     wire.Timestamp   `json:"at"`
+	Result requests.Result  `json:"result"`
+	Entry  wire.EvidenceRef `json:"entry"`
 }
 
 // unasked is a component that has data of people and that no request asks.
@@ -74,11 +92,18 @@ func (m Maker) describe(request requests.Request, earlier []wire.EvidenceRef, no
 		Area: request.Area, Opened: wire.At(request.Opened), Due: wire.At(request.Due),
 		Delayed: !request.Delayed.IsZero(), Evidence: request.Entries, WithoutProof: earlier,
 	}
+	if request.Kind == requests.Erasure {
+		made.AfterRestore = afterRestore
+	}
 	for _, each := range request.Parts {
-		made.Holders = append(made.Holders, part{
+		confirmed := part{
 			Component: each.Component, State: each.State, Round: each.Round, Confirmed: wire.At(each.Confirmed),
 			Entry: each.Evidence, Evidence: each.Said.Evidence, Certificates: each.Said.Certificates,
-		})
+		}
+		if last := each.Repetition; !last.At.IsZero() {
+			confirmed.Repetition = &repetition{last.At, last.Result, last.Evidence}
+		}
+		made.Holders = append(made.Holders, confirmed)
 	}
 	for _, each := range m.NotAsked {
 		made.NotAsked = append(made.NotAsked, unasked(each))
