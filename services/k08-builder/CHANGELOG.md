@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Publishing: a draft that has passed its tests becomes a version in K04, and K08 announces it.
 - Revalidations: when K04 blocks an agent because of an incident, K08 keeps that it has to be tested again, and says what follows from the signals that K21 has. The responsible person names the cases of the incident, K08 tests the version with them, and tells K04 how that has ended. The cases stay in every later test of the agent.
 - Reviews: a person decides a case about which the judge has no usable opinion, or opinions that lie apart.
+- Measurements for K15: how test runs end, and what waits for people.
 - Templates: a draft can begin with a research assistant or with a mail triage, both with their tests. Whoever begins it says which knowledge space of the installation the template means.
 
 ### Changed

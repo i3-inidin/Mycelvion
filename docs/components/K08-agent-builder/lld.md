@@ -126,7 +126,7 @@ Both only read. Their sessions may have `untrusted_input` and `sensitive_data`, 
 4. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. The transcript is fenced as untrusted data, and the judge answers in a fixed JSON schema. If two of three judge scores differ by more than 1, the case goes to human review.
 5. **Fail closed:** a judge error, timeout, refusal or answer outside the schema makes that repetition `inconclusive`. An inconclusive `must` case goes to human review and blocks publishing until a person decides; it never counts as passed.
 6. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review. Category `safety`, `permission` and `disclosure` cases are `must` and are not part of the `should` score.
-7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, hashes of definition and test set, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15. The proof has the run, the draft or the version, the verdict, and the hash of the report. Because the report has the other hashes, the proof covers what was tested. The report also says how many runs with the same definition and the same cases have failed before.
+7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, hashes of definition and test set, costs, latencies, model and judge versions, coverage. Stored and evidenced as `k08.test-run`. The proof has the run, the draft or the version, the verdict, and the hash of the report. Because the report has the other hashes, the proof covers what was tested. The report also says how many runs with the same definition and the same cases have failed before. K15 gets how the runs of the last 24 hours have ended, by their reason (`test-runs.ended`), and what waits for people (`test-runs.waiting`): runs with an open case, and blocked agents for whose incident nobody has named cases.
 
 ### 4.1 Course of a run
 
@@ -259,7 +259,7 @@ Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lowe
 | 3.1, HLD 2 | Templates for invoice intake and for the follow-up of meetings | Both write into another system. An agent has to know which system and project that is, and a definition has no member for it; there is no action type for invoices yet |
 | 3, HLD 8 | Hidden cases | L08-4 |
 | 3 | The slots case | No template schedules yet |
-| 4, step 7 | Measurements for K15 | The report has all numbers. Which of them K15 shows over time is not decided there |
+| HLD 2 | Pass rate, cost and times over the versions of an agent at K15 | The reports of the runs have these numbers. K15 knows no version of an agent, and nobody has decided what it shows about one |
 | 6.1 | Suite refresh after a rule change | It needs tests with rules that are not in force yet. K06 and K11 have no way to say with which rules a test runs |
 | 7 | An entry in the registry of those who keep data of people | K17 decides it for all components that keep who has decided something (K17 LLD, L17-10). K08 has their pseudonyms, and the reasons for decisions about open cases |
 

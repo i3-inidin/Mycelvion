@@ -63,6 +63,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	verdicts.Attach(base)
 	atOnce := base.Settings.Number("TESTS_AT_ONCE", testsAtOnce, 1, maxAtOnce)
 	records := postgres.New(database, base.Catalogue, verdicts, atOnce)
+	records.Measure()
 	judges, err := config.Judges(base.Settings)
 	if err != nil {
 		return nil, err

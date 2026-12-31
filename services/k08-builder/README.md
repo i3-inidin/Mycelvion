@@ -59,6 +59,11 @@ Health as in every unit. One log line per request, without content.
 | Event transport | Events wait in the database; the health report has the notice `events`. K08 learns of blocked agents when the transport answers again |
 | Database | Everything answers `halted.provider`, and the unit is not ready |
 
+Measurements besides those of every unit, the same from every instance:
+
+- `test-runs.ended`: test runs of the last 24 hours that have ended, by reason (`author`, `publish`, `revalidation`) and by how (`passed`, `failed`, `aborted`).
+- `test-runs.waiting`: what waits for people, `review` for runs with an open case and `cases` for blocked agents for whose incident nobody has named cases. K08 reminds nobody of either.
+
 The notices `tests of agents` and `verdicts of test runs` in the health report say that runs do not go on, and why. When an instance ends in the middle of a step, another one takes that test within a minute, or within three when the judge had it.
 
 ## Security notes
