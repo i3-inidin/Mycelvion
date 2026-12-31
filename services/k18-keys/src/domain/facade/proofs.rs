@@ -97,6 +97,11 @@ impl Proofs {
         }
     }
 
+    /// Gives the purposes that are not served their next chance at once.
+    pub(super) fn hurry(&self) {
+        self.write().tried = None;
+    }
+
     /// Keeps what the last attempt with a purpose has shown.
     fn note(&self, rule: &Rule, proof: &Result<(), Refusal>) {
         let mut known = self.write();
@@ -166,24 +171,46 @@ impl Facade {
     #[must_use]
     pub fn unserved(&self) -> Option<String> {
         let known = self.proofs.read();
-        let unserved = known.unserved.iter();
+        let unserved = self.faulty(&known).into_iter();
         let lines: Vec<String> = unserved
             .map(|(name, why)| format!("{name}: {why}"))
             .collect();
         (!lines.is_empty()).then(|| lines.join("; "))
     }
 
+    /// Leaves out what only waits for the comparison with the evidence chain. The key store has no
+    /// part in that, and the comparison has a notice of its own.
+    fn faulty<'a>(&self, known: &'a Known) -> Vec<(&'a str, &'a str)> {
+        let rules = self.admission.rules();
+        let waits = |purpose: &str| {
+            let rule = rules.of(purpose);
+            rule.is_some_and(|rule| self.admission.comparison().check(rule).is_err())
+        };
+        let unserved = known.unserved.iter();
+        unserved
+            .filter(|(purpose, _)| !waits(purpose))
+            .map(|(purpose, why)| (purpose.as_str(), why.as_str()))
+            .collect()
+    }
+
     /// Returns the health for other components. They learn what does not work; why is in the log.
     #[must_use]
     pub fn health(&self) -> Health {
         let known = self.proofs.read();
-        let unserved: Vec<&str> = known.unserved.keys().map(String::as_str).collect();
+        let unserved = self.faulty(&known).into_iter();
+        let unserved: Vec<&str> = unserved.map(|(purpose, _)| purpose).collect();
         let (state, reason) = if self.table.outage().is_some() {
             ("halted", Some("the journal cannot be written".to_owned()))
         } else if known.outage().is_some() {
             ("halted", Some("the key store serves nothing".to_owned()))
         } else if let Err(refusal) = self.admission.backlog().check() {
             ("halted", Some(refusal.to_string()))
+        } else if !self.admission.comparison().is_open() {
+            let reason = "nobody knows yet which keys are destroyed, so those that can end stop";
+            ("degraded", Some(reason.to_owned()))
+        } else if unserved.is_empty() && !self.admission.comparison().is_done() {
+            let reason = "not compared yet with what the evidence chain knows as destroyed";
+            ("degraded", Some(reason.to_owned()))
         } else if unserved.is_empty() {
             ("ready", None)
         } else {
@@ -227,6 +254,7 @@ impl Facade {
     }
 
     async fn prove_purpose(&self, rule: &Rule) -> Result<(), Refusal> {
+        self.admission.comparison().check(rule)?;
         let target = Target::new(rule, None)?;
         for kind in rule.kinds() {
             let key = target.key(kind);

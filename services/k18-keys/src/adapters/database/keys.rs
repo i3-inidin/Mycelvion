@@ -38,11 +38,16 @@ const ADD: &str = "WITH added AS (
     )
     SELECT count(*) FROM added";
 
+/// Leaves out the versions of a ring that is destroyed as a whole; only one version has an `@`.
 const DUE: &str = "SELECT due.* FROM unnest($1, $2) AS rule (purpose, latest)
     CROSS JOIN LATERAL (
         SELECT * FROM keys
         WHERE keys.purpose = rule.purpose AND replaced_at IS NULL AND destroyed_at IS NULL
             AND (active_from <= latest OR locked_at IS NOT NULL)
+            AND NOT EXISTS (
+                SELECT FROM destructions
+                WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions)
+                    AND strpos(destructions.subject, '@') = 0)
         ORDER BY active_from LIMIT 100
     ) AS due
     ORDER BY due.purpose, due.active_from";

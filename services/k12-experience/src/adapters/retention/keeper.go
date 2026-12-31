@@ -53,8 +53,10 @@ type Holds interface {
 
 // People knows who has left the organisation; identity.People does.
 type People interface {
-	// Standing returns how it stands with a person now. Who left before the given time is gone.
-	Standing(ctx context.Context, person wire.Pseudonym, before time.Time) (identity.Standing, error)
+	// Standing returns how it stands with a person now. Who left before the grace began is gone.
+	Standing(
+		ctx context.Context, person wire.Pseudonym, now time.Time, grace time.Duration,
+	) (identity.Standing, error)
 }
 
 // Seals opens what K12 has sealed; keys.Box does.
@@ -223,7 +225,7 @@ func (k *Keeper) leaver(ctx context.Context, noted postgres.Leaver, now time.Tim
 	if kept, err := k.Holds.Keep(ctx, noted.Person); err != nil || kept {
 		return err
 	}
-	standing, err := k.People.Standing(ctx, noted.Person, now.Add(-farewell))
+	standing, err := k.People.Standing(ctx, noted.Person, now, farewell)
 	switch {
 	case errors.Is(err, identity.ErrUnknown):
 		k.Log.Warn("a personal store stays, because K02 does not know its person")

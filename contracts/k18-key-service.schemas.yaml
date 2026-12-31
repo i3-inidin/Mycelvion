@@ -214,7 +214,11 @@ $defs:
       reason:
         type: string
         enum: [data_subject_erasure, retention_end, compromise, replacement]
-      request: { $ref: "common.yaml#/$defs/Id" }
+      request:
+        description: >
+          The process that asked for it. When a restore had brought the key back, the certificate of
+          its first destruction (K18 LLD 6.2)
+        $ref: "common.yaml#/$defs/Id"
       state:
         description: >
           requested means that nobody can use the key any more, executed that the key store has

@@ -12,8 +12,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// timeout bounds one question to K02.
-const timeout = 2 * time.Second
+const (
+	// timeout bounds one question to K02.
+	timeout = 2 * time.Second
+	// ahead is how far the clock of K02 may be ahead of the one here.
+	ahead = 5 * time.Minute
+)
 
 var (
 	// ErrUnclear is wrapped when K02 has answered, but does not say whether the person is there or has left.
@@ -55,10 +59,12 @@ type facts struct {
 	Cut wire.Timestamp `json:"revoked_before"`
 }
 
-// Standing returns how it stands with a person now. Long enough ago is before the given time; who came back
-// and left again is gone only since then. It is an error when K02 does not say it clearly. No error names
-// the person, because errors are logged.
-func (p *People) Standing(ctx context.Context, person wire.Pseudonym, before time.Time) (Standing, error) {
+// Standing returns how it stands with a person now. Who left before the grace began is gone; who came back
+// and left again left only then. It is an error when K02 does not say it clearly. No error names the person,
+// because errors are logged.
+func (p *People) Standing(
+	ctx context.Context, person wire.Pseudonym, now time.Time, grace time.Duration,
+) (Standing, error) {
 	var found facts
 	path := map[string]string{"principal": string(person)}
 	_, err := p.Calls.Call(ctx, "getFacts", client.Input{Path: path}, &found)
@@ -68,11 +74,11 @@ func (p *People) Standing(ctx context.Context, person wire.Pseudonym, before tim
 	if err != nil {
 		return "", err
 	}
-	return found.standing(person, before)
+	return found.standing(person, now, grace)
 }
 
 // standing reads the answer about a person. Who is suspended has not left: they can come back.
-func (f facts) standing(person wire.Pseudonym, before time.Time) (Standing, error) {
+func (f facts) standing(person wire.Pseudonym, now time.Time, grace time.Duration) (Standing, error) {
 	if f.Principal != person || f.Kind != "person" {
 		return "", fmt.Errorf("%w: the answer is about somebody else", ErrUnclear)
 	}
@@ -81,7 +87,10 @@ func (f facts) standing(person wire.Pseudonym, before time.Time) (Standing, erro
 		if f.Cut.IsZero() {
 			return "", fmt.Errorf("%w: it does not say since when", ErrUnclear)
 		}
-		if f.Cut.Before(before) {
+		if f.Cut.After(now.Add(ahead)) {
+			return "", fmt.Errorf("%w: it names a time that has not come yet", ErrUnclear)
+		}
+		if f.Cut.Before(now.Add(-grace)) {
 			return Gone, nil
 		}
 		return Recent, nil

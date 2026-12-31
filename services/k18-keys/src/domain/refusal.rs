@@ -1,7 +1,7 @@
 //! Why the facade does not do what it was asked (K18 LLD 4.10). The caller learns only the code;
 //! the reason is for the journal and the log.
 
-use mycelvion_contract::{Cause, Problem};
+use mycelvion_contract::{Cause, Class, Problem};
 
 use super::journal::Outcome;
 
@@ -75,6 +75,17 @@ impl Refusal {
             Self::Journal(_) => "halted.journal",
             Self::Defect(_) => "internal.unexpected",
         }
+    }
+
+    /// Reports whether a component that was asked has said nothing: it did not answer, or it cannot
+    /// say anything now. A refusal, or an answer that makes no sense, is not silence.
+    #[must_use]
+    pub fn is_silence(&self) -> bool {
+        let Self::Problem(problem) = self else {
+            return false;
+        };
+        let answer = problem.received().unwrap_or(problem);
+        matches!(answer.class(), Class::Halted | Class::Unavailable)
     }
 
     /// Returns what the journal says about the call.

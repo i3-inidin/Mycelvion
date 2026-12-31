@@ -227,6 +227,7 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
 | L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
 | L17-14 | A legal hold names people of the area only. Nobody can hold the data of an external party (`x-…`, ADR-0027), e.g. in a dispute with a customer whose conversation is in the evidence chain; it ends with its retention | Decide with the front of K01 (stage 3): a hold also takes the reference of an external party |
+| L17-17 | K17 opens requests and legal holds only for people whom K02 knows. The personal store in K12 of somebody whom K02 will never know again therefore stays for good | A kind of request of its own that concerns only K12 and needs a second person (K12 LLD 7, L12-7) |
 
 ---
 
