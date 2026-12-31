@@ -18,7 +18,8 @@ var answers = []string{"forbidden.signed_out", "forbidden.foreign_page", "halted
 // fromSession are those from the operations for which K01 opens the session and counts the call. It may need a
 // new token from K02 for that.
 var fromSession = []string{
-	"unavailable.too_many", "unavailable.provider", "halted.provider", "internal.bad_response",
+	"unavailable.too_many", "unavailable.provider", "unavailable.configuration", "halted.provider",
+	"internal.bad_response",
 }
 
 // refusals are the errors that the server raises by itself, before or instead of the handler (package
