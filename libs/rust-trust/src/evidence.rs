@@ -1,6 +1,8 @@
-//! Writes entries into the evidence chain of K13 (K13 LLD 2 and 3; contracts k13.evidence.v1 and
-//! k13.event-types.v1). An entry counts only when K13 has confirmed it; without the confirmation
-//! the component halts (I-03). Nothing waits here to be written later.
+//! Writes entries into the evidence chain of K13 and finds them there (K13 LLD 2, 3 and 5.1;
+//! contracts k13.evidence.v1 and k13.event-types.v1). An entry counts only when K13 has confirmed
+//! it; without the confirmation the component halts (I-03). Nothing waits here to be written later.
+
+mod reader;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,6 +13,8 @@ use mycelvion_service::{Client, Input, Provider, Recorder, RefusedCall};
 use mycelvion_wire::{EvidenceRef, Hash, Id};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+pub use reader::{Reader, Stored};
 
 /// The interface of K13, and the types of entries with their writers and fields.
 pub(crate) const CONTRACT: &[u8] = include_bytes!("generated/k13.evidence.v1.json");
@@ -80,7 +84,7 @@ struct Acceptance {
 /// Writes the entries of one component.
 pub struct Writer {
     workload: String,
-    calls: Client,
+    calls: Arc<Client>,
     catalogue: Arc<Catalogue>,
     types: Contract,
 }
@@ -95,10 +99,16 @@ impl Writer {
     pub fn new(workload: &str, calls: Client, catalogue: Arc<Catalogue>) -> Result<Self, Unusable> {
         Ok(Self {
             workload: workload.to_owned(),
-            calls,
+            calls: Arc::new(calls),
             catalogue,
             types: Contract::load(TYPES)?,
         })
+    }
+
+    /// Returns what finds the entries of the component, over the same connection.
+    #[must_use]
+    pub fn reader(&self) -> Reader {
+        Reader::new(Arc::clone(&self.calls), Arc::clone(&self.catalogue))
     }
 
     /// Writes an entry and returns its place in the chain after it is durable.
