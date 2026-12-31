@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Stands before a program that is not ours, such as a search engine or an object store. Most of these programs know no certificates with ML-DSA, and the installation allows no others ([K18 LLD](../../docs/components/K18-keys-package-operations/lld-operations.md) 5.1). The companion has the certificate of the program, e.g. `k09-search`, lets in only the units that use it, and passes their requests on. In the other direction it passes the calls of the program on, to the workloads named for it, and it lends the program a database. One companion serves one program.
+Stands before a program that is not ours, such as a search engine or an object store. Most of these programs know no certificates with ML-DSA, and the installation allows no others ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.1). The companion has the certificate of the program, e.g. `k09-search`, lets in only the units that use it, and passes their requests on. In the other direction it passes the calls of the program on, to the workloads named for it, and it lends the program a database. One companion serves one program.
 
 The work is done by the package `companion` of [go-service](../../libs/go-service/README.md) and by `Lend` of [go-store](../../libs/go-store/README.md); this unit gives them settings, evidence and health.
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`mycelvion-installer readiness` checks whether an installation has everything it needs ([K18 LLD](../../docs/components/K18-keys-package-operations/lld-operations.md) 5.5). A person starts it, after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. An item that has not passed also says what somebody has to do, and in which steps of the guide. It repairs nothing, and it never guesses: what it could not see is `unknown`.
+`mycelvion-installer readiness` checks whether an installation has everything it needs ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.5). A person starts it, after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. An item that has not passed also says what somebody has to do, and in which steps of the guide. It repairs nothing, and it never guesses: what it could not see is `unknown`.
 
 It does not know what runs the units. It asks them over their contracts, at the addresses that somebody has written down for it.
 
