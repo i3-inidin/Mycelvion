@@ -203,7 +203,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `PersonalStore` | Pseudonym of the person | `owner` | | K12 |
 | `Model` | Model ID | `data_classes`, `location` | | K10 |
 | `ModelCatalogue` | `installation` (providers and models) or `area/<area>` (its routing rules) | | `area` | K10 |
-| `Target` | ID of the target in the crossing | `area`, `data_class`, `kind` | `owner`, `reference` | K02, K09, K11 |
+| `Target` | ID of the target in the crossing; `workflow:<name>` for a workflow | `area`, `data_class`, `kind` | `owner`, `reference` | K02, K07, K09, K11 |
 | `Group` | IDM object ID | `area` | | K07 |
 | `Agent` | Pseudonym | `area`, `state`, `autonomy_ceiling`, `risk_class` | `person`, `listed` (without it nobody may ask the agent for something) | K01, K02, K04 |
 | `ExternalAgent` | ID of the allow-list entry | `area`, `domain`, `state` | | K01, K02, K04 |

@@ -92,6 +92,9 @@ func TestPurposesAsShipped(t *testing.T) {
 		len(purpose.DataClasses) == 0 {
 		t.Errorf("answering questions is %+v", purpose)
 	}
+	if purpose, _ := current.Purpose("personal-memory"); !slices.Equal(purpose.Paths, []string{"f", "l"}) {
+		t.Errorf("the own memory is %+v", purpose)
+	}
 	if purpose, known := current.Purpose("operations"); !known || purpose.AgentsAllowed {
 		t.Errorf("operations are %+v", purpose)
 	}

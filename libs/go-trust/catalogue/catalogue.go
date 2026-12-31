@@ -46,7 +46,9 @@ type Class struct {
 type Purpose struct {
 	ID string `json:"id"`
 	// DataClasses are those that the purpose allows.
-	DataClasses   []string `json:"data_classes"`
+	DataClasses []string `json:"data_classes"`
+	// Paths are the ways through the platform that the purpose has: f, w, h or l (K03 LLD 2.1).
+	Paths         []string `json:"paths"`
 	AgentsAllowed bool     `json:"agents_allowed"`
 }
 
