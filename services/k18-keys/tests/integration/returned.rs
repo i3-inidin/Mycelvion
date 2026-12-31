@@ -53,6 +53,8 @@ async fn a_key_that_opens_data_waits_for_a_person() {
     finish(&bench).await;
     assert_eq!(bench.evidence.destroyed.lock().unwrap().len(), 1);
     assert_eq!(wrap(&bench).await.unwrap().key.as_str(), SECOND);
+    // The chain hears of locks only when a halt was the reason.
+    assert!(bench.evidence.locked.lock().unwrap().is_empty());
     let bench = bench.restart().await;
     assert!(bench.facade.undecided().is_some());
 

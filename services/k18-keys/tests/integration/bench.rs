@@ -101,7 +101,8 @@ impl Bench {
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
         let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
         let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
-        let (used_holds, list) = (Arc::clone(&holds), Arc::clone(&table));
+        let (list, locks) = (Arc::clone(&table), Arc::clone(&table));
+        let used_holds = Arc::clone(&holds);
         let ports = Ports {
             table,
             store: used_store,
@@ -109,6 +110,7 @@ impl Bench {
             sections,
             destructions,
             list,
+            locks,
             evidence: used_evidence,
             halts: used_halts,
             holds: used_holds,

@@ -1,5 +1,6 @@
 //! What an instance knows about its database (K18 LLD 6.2). One that was put back lacks what the
-//! evidence chain knows, so nothing that can end is used before the two were compared.
+//! evidence chain knows, so no key that it can call destroyed or locked is used before the two were
+//! compared.
 
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
@@ -130,18 +131,18 @@ impl Comparison {
         matches!(self.state(), State::Assumed(_) | State::Done(_))
     }
 
-    /// Lets the keys of a purpose pass that nobody can have destroyed, and all of them once nothing
-    /// can be missing.
+    /// Lets the keys of a purpose pass that nobody can have destroyed or locked, and all of them
+    /// once nothing can be missing.
     ///
     /// # Errors
     ///
     /// Returns [`Refusal::Evidence`] for the others.
     pub fn check(&self, rule: &Rule) -> Result<(), Refusal> {
-        if !rule.ends() || self.is_open() {
+        if !rule.waits_for_chain() || self.is_open() {
             return Ok(());
         }
         let purpose = &rule.purpose;
-        let reason = format!("nobody knows yet which keys of {purpose} are destroyed");
+        let reason = format!("nobody knows yet which keys of {purpose} are destroyed or locked");
         Err(Refusal::Evidence(reason))
     }
 }

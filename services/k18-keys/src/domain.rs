@@ -8,6 +8,7 @@ pub mod evidence;
 pub mod facade;
 pub mod journal;
 pub mod keys;
+pub mod lock_list;
 pub mod rate;
 pub mod refusal;
 pub mod rings;
