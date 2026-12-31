@@ -2,10 +2,11 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.29 (the readiness check says what to do, and in which step of the guide, 5.5; draft 0.28: a guardian of K20 reaches the tool that it guards, 6.3; draft 0.27: after a restore every unit whose database was put back is started again, 6.2; draft 0.26: units wait at their start, and programs that have to be started again, 5.1 and 5.6; how a unit says that it can do its work, 5.6; files that another unit gives out, 5.1; programs that are called with gRPC, and programs with a database, 5.1; whether a hold keeps the ring of an external party, 4.8; who uses `k18.secret`, 3; programs with consumers in other components, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; how the readiness check looks at an installation, its results and its report, 5.5; several units of one program, programs that people start, 5.1; calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; calls of programs that are not ours and checks of their files, 5.1; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 31 Dec 2026, draft 0.30 (package and operations moved to part 4, which keeps the numbers 5 and 6; draft 0.29: the readiness check says what to do, and in which step of the guide, 5.5; draft 0.28: a guardian of K20 reaches the tool that it guards, 6.3; draft 0.27: after a restore every unit whose database was put back is started again, 6.2; draft 0.26: units wait at their start, and programs that have to be started again, 5.1 and 5.6; how a unit says that it can do its work, 5.6; files that another unit gives out, 5.1; programs that are called with gRPC, and programs with a database, 5.1; whether a hold keeps the ring of an external party, 4.8; who uses `k18.secret`, 3; programs with consumers in other components, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; how the readiness check looks at an installation, its results and its report, 5.5; several units of one program, programs that people start, 5.1; calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; calls of programs that are not ours and checks of their files, 5.1; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
+| **Part 4** | [lld-operations.md](lld-operations.md): package and operations, sections 5 and 6 |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
 ---
@@ -284,154 +285,11 @@ sequenceDiagram
 
 ## 5. Package
 
-### 5.1 Structure
-
-```
-charts/mycelvion/
-  Chart.yaml                  version = platform version
-  values.yaml                 defaults
-  profiles/
-    small.yaml                k3s, one VM, one instance per service, OpenBao
-    standard.yaml             Kubernetes, highly available, ≥ 2 instances
-    development.yaml          store-test allowed, CI only
-  sites/
-    a-azure.yaml              Key Vault, Workload Identity, Azure Disk/Files
-    b-datacentre.yaml         HSM or Sigillarch, customer storage classes
-    c-inidin.yaml             Sigillarch, remote access for operation by us
-  charts/                     sub-charts per component (k01 … k21) and per data store
-  key-rules.json              only to replace the key rules of the release (4.3), signed
-  feature-catalogue.yaml      switchable features and hard limits (part 2), signed
-  network.yaml                allowed connections (6.3), made from the descriptions of the units
-```
-
-- Each unit describes in its `unit.json` ([`k18.unit.v1`](../../../contracts/k18-unit.schema.yaml), ADR-0043) which contracts it provides and calls, which events it publishes and follows, whether it has a database, what it reaches outside, and who comes in from outside; the last is true only of units of K01. Several units provide the same contract only if each of them says that it is one of several, such as the connectors of K09; whoever calls it gets the address of each. Allowed connections, event rights and addresses are made from these descriptions and the contracts; nobody writes them a second time. A program that runs as several units has one description for each, `unit.<part>.json` beside the first; they have the database and the configuration in common. Units of one component with programs of their own can work with one database as well, as the two of K09 do; one of them has it, the other names that one. A program that people start themselves, such as the verifier of K13, says so, and no installation runs it. The same holds for a set of files that another unit gives out, such as the web application of K01, which runs in the browsers of people: it names that unit, and its files are in the image of that unit.
-- **Programs that are not ours**, such as a search engine, an object store or text extraction, have a description as well: image, user, port, and what they may write to. Most of them know no certificates with ML-DSA, so none is in the network of the components itself. The unit `k18-companion` stands before each of them (L18-6): it has the certificate of the program, e.g. `k09-search`, lets in only the units that use it, bounds their requests, records everyone else in K13, and reaches the program over a way that no other unit has. It tells the program in the header `Mycelvion-Caller` who calls. A program is asked over HTTP, and one that speaks gRPC, such as the engine of K07, over HTTP/2 with the outcome of each call. Files such as the configuration of a program lie beside its description, which also names the commands of the image that check them, e.g. the tests of alert rules: a program does not start with files that it does not accept. A program that every unit uses, the collector of K15, says so in its description, and every unit gets its address. A program that people open through another component, such as the dashboards of K15 through K01, names that component as a consumer; otherwise only units of its own component may use it. PostgreSQL and NATS need no companion; their TLS stacks verify ML-DSA certificates.
-- **Calls of such a program**, for example of the collector to the stores of K15, go through its companion as well. The program asks it for `/<workload>/<path>` at an address that leads only from the program to the companion, and the companion passes the call on with the certificate of the program. It does so only for the workloads named for the program; every other wish is refused and recorded like a stranger at the entrance. The companion sets the call context, because the program knows none: the purpose `system.program-call`, a run, a trace and a deadline. The limits are those of the requests to the program, counted for themselves.
-- **The database of such a program**, for example of the engine of K07, is a database of the installation like any other: one database and one role for the program, a certificate and a password for every connection. The program gets neither of them. It asks its companion, which signs in at the server and then passes the connection on. A program that wants several databases gets a schema for each in the one it has. Its description can name an image and commands that make and renew its tables; whoever runs the program runs them before every start, in the place of the program.
-- **A program that ends by itself** although nothing in it is broken, such as the engine of K07 when its database is not there yet, says so in its description, with the reason. Whoever runs it starts it again whenever it ends, and reports every such start. For every other program, and for every unit of ours, an end is a fault that has to be seen: nobody hides it by starting them again.
-- An installation is created from `values.yaml` + a profile + a site + the customer's values.
-- Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
-- **Event transport (ADR-0036):** NATS with JetStream as a sub-chart; one server in `small`, three nodes with stream replication 3 in `standard`. mTLS only with K22 certificates (TLS 1.3, `X25519MLKEM768`); each SPIFFE ID maps to a NATS user that may publish only under `mycelvion.<kNN>.>` and subscribe only to the subjects its contracts consume. The readiness check verifies the mapping and that an unknown certificate is refused.
-
-### 5.2 Build pipeline (at INIDIN OÜ)
-
-1. Reproducible build per component; base images without a shell (distroless) where possible.
-2. **SBOM** per image (CycloneDX) and provenance (SLSA provenance).
-3. **Licence check** against the allow list from ADR-0011; a violation fails the build. Code adopted from our own projects is listed with origin and commit in `NOTICE` (ADR-0016).
-4. Signing of images, chart, SBOM and provenance with cosign. The signing key lives in an HSM or Sigillarch at INIDIN OÜ, not in CI.
-5. Storage in INIDIN OÜ's OCI registry in the EU. Customers can mirror into their own registry.
-
-### 5.3 Offline package
-
-A signed archive with chart, all images, SBOMs, signatures, the cosign verification key and verification instructions. For installations without internet; updates arrive the same way. Time stamps for K13 are then added later (ADR-0006).
-
-### 5.4 Deployment site A: Azure
-
-- **Variant A1:** offered as a Kubernetes application in Azure Marketplace on the customer's AKS. The deployment installs Flux and the chart with profile `standard` and site `a-azure`.
-- **Variant A2:** for small customers, a template (Bicep) that creates a VM with k3s and installs the chart with profile `small`.
-- Access to Key Vault via Workload Identity, without stored secrets.
-- Whether we operate as a Managed Application or the customer operates themselves is a contractual question; the package supports both.
-
-
-### 5.5 Readiness check
-
-A person starts `mycelvion-installer readiness`. It goes through the items of the [installation guide](../../operations/installation.md) and says for each one whether something is missing, where, and why. It repairs nothing, changes no configuration and does not know what runs the units: it asks the units, the database and the event transport over their contracts.
-
-- **Results.** `pass`: everything that belongs to the item was seen and is right. `fail`: something is wrong or missing. `unknown`: nothing wrong was seen, but not everything could be looked at. The worst finding is the result of an item, the worst item that of the report. What the check cannot see never counts as passed.
-- **Report.** Every item with its findings, in plain words and with the exact cause: as text for people and as a document ([`k18.readiness.v1`](../../../contracts/k18-readiness.schema.yaml)).
-- **Where the installation answers** is in a document that whoever runs the units makes from their descriptions (5.1): [`k18.installation.v1`](../../../contracts/k18-installation.schema.yaml). They also open the way to all units for the time of the check; no unit has such a way (6.3).
-- **Identity.** The program has a certificate of its own with the name `k18-installer` (K22 LLD 3), and no other rights: no access token, no purpose in the key service, no user of the database or of the event transport.
-- **What to do.** An item that has not passed says what somebody has to do, and in which steps of the guide. CI compares the items and their steps with the guide, so no step by hand is left out of the report.
-- **People** confirm what no program sees: R-12 to R-14, R-17 and R-18. What they say about it is in the report; the evidence chain gets only the numbers of these items.
-- **Evidence.** Two entries `k18.readiness` in one run. The first one comes before everything else and shows that K13 takes entries; the second one has the results and the hash of the report. When K13 does not take one of them, `chain` fails and the report says so.
-- **When.** After the installation, after every change at the IdP or in Microsoft 365, and before each update of an installation in the channel `fast`.
-
-| Item | What the check looks at |
-|---|---|
-| R-01 | Every address of every unit: the unit proves its name with a valid certificate, and it is ready (5.6) |
-| R-02 | K18 serves all purposes. The signatures of a checkpoint made during the check are valid, so the key store has just signed |
-| R-03 | The database proves its name and lets nobody in without a password; the object storage can be written |
-| R-04 | The public address shows a certificate for its name from an authority that counts for this installation, valid for at least 30 more days |
-| R-06 | The checkpoint with the last time stamp. The stamp must be valid with one of the certificates that the person has taken from the trusted list of the EU |
-| R-08, R-09 | What K02 says about its connection to the IdP and about the groups there |
-| `chain` | The first entry of the check is in the tree of a new checkpoint with valid signatures; K13 signs without delay, and no gap in the time stamps is open |
-| `events` | The event transport proves its name, and refuses a stranger as well as a certificate without rights there, such as the one of the check; every unit has the rights of its contracts and no others (5.1) |
-| Others | What the guide says |
-
-### 5.6 Health of a unit
-
-Every unit answers one question of other components itself: can you do your work, since when, and if not, for whom do you wait ([`k18.unit-health.v1`](../../../contracts/k18-unit-health.openapi.yaml))? The frame of the units answers, so no component has code for it; for a program that is not ours, its companion does.
-
-- **Ready** is a unit that has started and lacks nothing it needs: a current certificate and revocation list (K22), the halt state (K14), the cut-off list of tokens (K02), its database, and what its component adds. It looks at all of this every ten seconds and whenever somebody asks.
-- **At its start** a unit waits for whom it needs, however long that takes. So the units can start in any order, also all at once after a loss of power, and nobody has to start one again because another came later. Only a refusal ends the start, such as a wrong certificate or a setting that is missing.
-- **For whom it waits:** the name of each missing component and the code with which the unit answers its own callers meanwhile, no addresses and no texts of errors. A reason of its own, such as a program behind it that does not answer, names nobody. The whole reason is in the log of the unit and in the health report on its machine.
-- **At any time:** a unit answers as soon as it has its certificate, also while it starts, during a halt and without the trust kernel, because then somebody wants to know. Until its component is there, everything else gets `unavailable.starting`; the callers report that to K15, not the unit.
-- **Who may ask:** the readiness check (5.5) and K15. Everyone else gets `forbidden.edge`. That is in the log and raises an alert, but it is no entry in the evidence chain: the answer must not depend on K13.
-- **K22** does not have the operation. Whoever has got a certificate has seen that it works.
-
----
+Moved to [part 4](lld-operations.md), with the numbers 5.1 to 5.6.
 
 ## 6. Operations
 
-### 6.1 Updates
-
-| Step | Setting |
-|---|---|
-| Channels | `stable` (default, every 2 weeks) and `fast` (weekly); security fixes immediately in both |
-| Source | Flux `OCIRepository` with cosign signature verification against INIDIN OÜ's verification key; unsigned charts are never applied |
-| Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule |
-| Databases | Only "expand, then contract": version n adds, version n+1 at the earliest removes. So n-1 keeps running on the new schema. |
-| Rollout | Component by component; health checks: readiness, error rate, contract probes, no gap in the K13 chain |
-| Rollback | Automatic by Flux if a health check fails for 10 minutes |
-| Proof | Every update and rollback as a `k18.update.*` event in K13 |
-| Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
-
-### 6.2 Backup and restore
-
-- Velero backs up the Kubernetes objects; each data store additionally backs up with its own method (e.g. CloudNativePG with continuous backup). All backups are encrypted with `k18.backup`.
-- Default: daily full, continuous for databases, retention 30 days. Restore targets: data loss at most 15 minutes, duration at most 4 hours.
-- The facade tracks for each key which backups still contain it. This yields `backup_free_from` (4.8).
-- **After every restore**, before any crossing reopens:
-  1. The facade reapplies the destruction list from K13. Keys destroyed after the backup are locked immediately and destroyed again (I-09).
-  2. K19 revokes all open action tokens, K02 all access tokens (HLD K19).
-  3. K13 checks the chain for gaps and records the restore.
-  4. Whoever puts a database back **starts every unit that works with it again, all instances of each**. A unit that runs on does not see that its database is an older one, and nothing in this section stops it. K18, K13 and K02 come first, because steps 1 to 3 need them. The start of the others counts as done when no instance from before is left: some become ready only after the halt, because they have to write into the chain (K13 LLD 6.1), and until then they answer nothing. The table below says what is missing without the start.
-  5. K14 lifts the halt only after these four steps, with an observation phase.
-- **What units do only at a start** (step 4):
-
-  | Unit | Without a new start after its database was put back |
-  |---|---|
-  | `k05-assistant` | Conversations that were deleted can be read again (K05 LLD 3.2) |
-  | `k09-ingest`, `k09-retrieval` | Documents that were deleted are found again (K09 LLD 3.4) |
-  | `k19-token` | The ledger is not compared with the chain, so a token that was used can count as unused. Only the announcement `k18.restore` makes it begin a new epoch while it runs (K19 LLD 6) |
-  | `k11-action` | If the backup is older than the last change of its rules, guardians get older rules than those by which K11 decides (K11 LLD 3.2) |
-  | `k21-reports` | If the backup is older than the last change of its configuration, the rules of before count (K21 LLD 2.1) |
-  | `k12-experience` | If the backup is older than the first record of an area in a year, an instance goes on with a hash key that the database does not have any more, and another one makes a new key |
-  | `k18-keys` | If the backup is older than the last update, keys that came with it are missing: the unit creates only those of purposes that have not worked since its start |
-  | `k13-acceptor` | The log is not compared with the last checkpoint, and no new epoch can begin (K13 LLD 4.1, 6.1) |
-  | `k07-temporal` | The engine is a program that is not ours and has parts of its database in memory. What it does with an older one while it runs is not tested |
-  | Every other unit with a database | If the backup is older than the last update, tables or columns are missing: a unit brings its database to its own version only when it starts |
-
-  K03 and K18 (feature switches, secrets) also compare their databases with the chain every minute while they run. The nodes of K14 are never put back from a backup (K14 LLD), and a guardian begins with an empty database (K20 LLD 2.5).
-- Restore is drilled quarterly per installation: by us for site C, for A and B with a tool the customer can run.
-
-### 6.3 Network
-
-- Default in every namespace: all traffic denied (NetworkPolicy). Only what is listed in `network.yaml` is allowed.
-- Ingress from outside only to K01 (and to the JWKS endpoint for target systems and guardians).
-- Egress to the outside only for: K09 (sources), K10 (model providers), K11 (targets, stage 2), K13 (time-stamping service), K02 (IDM), K01 `k01-front` (external agents on an area's allow-list, K01 LLD part 2, 5; the operator's customer app backend and the domains of domain-bound agent keys, part 2, 3.1; stage 3), K01 `k01-voice` (call control API of the telephony provider of each configured voice line, K01 LLD part 3, 2; stage 4), K20 (each guardian only the one tool that it guards, K20-D5, stage 2; the operator's smarthost and SMS provider for one-time codes, ADR-0030, stage 3), Flux (registry). Per target as a list of host names via an egress proxy. The `k01-front` list is generated from the allow-list entries and the operator's app backend, and the `k01-voice` list from the line's adapter; neither accepts a host from an agent or a requester. Fetches of domain-bound agent keys use a separate path-pinned rule of the egress proxy: `k01-front` may GET only `https://<domain>/.well-known/mycelvion-agent-keys.json` for a domain that K09 returned from the CRM for the conversation's reference, port 443, no redirects, at most 64 KiB (K01 LLD part 2, 3.1; G-51).
-- Internally: only mTLS with K22 certificates (4.9).
-
-### 6.4 Observability
-
-- OpenTelemetry Collector as part of the package; tracing, metrics and logs of all components.
-- Logs contain no content and no real names; people only as pseudonyms. Evaluation per person is excluded (I-12); K15 aggregates.
-- K18 metrics: signatures per purpose, facade latency (target: 95th percentile ≤ 20 ms excluding store latency), error rate per adapter, age of the oldest pending journal takeover, days until the next rotation per key.
-
-### 6.5 Access by us
-
-- For site A (if we operate) and C: access only on request, time-limited (default 4 hours), approved by the customer and recorded as an event in K13. No permanent access.
-- Even then there is no access to content and the personal store (I-13, 4.5).
+Moved to [part 4](lld-operations.md), with the numbers 6.1 to 6.5.
 
 ---
 

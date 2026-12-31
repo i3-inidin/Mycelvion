@@ -25,7 +25,7 @@
 
 Two units are our own: [`k15-quality-runner`](../../../services/k15-quality-runner/README.md), which answers the contract `k15.quality.v1` and has the name `k15` in its certificate, and [`k15-anomaly`](../../../services/k15-anomaly/README.md).
 
-The programs that are not ours run as units behind companions ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Their configuration is in the directory `files/` of their service.
+The programs that are not ours run as units behind companions ([K18 LLD](../K18-keys-package-operations/lld-operations.md) 5.1). Their configuration is in the directory `files/` of their service.
 
 | Unit | Program in the smallest profile | Asked by |
 |---|---|---|

@@ -36,7 +36,7 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go to the `Recorder` before the answer leaves, unless the handler has already recorded them; if that fails, the answer is what the recorder returns, normally `halted.evidence`. Operations that also run during a halt are named with `Provided::during_halt`.
 
-Every unit has one operation more than its component: `getUnitHealth` says whether the unit is ready, since when, and for which components it waits ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.6). The unit answers it as soon as it has its certificate, also while its component starts, during a halt and without the trust kernel. A condition of readiness (`Health::add`) names a missing component through its error: a problem with a provider in it, as `Client`, `rust-store` and `rust-trust` return them (`Problem::with_provider`).
+Every unit has one operation more than its component: `getUnitHealth` says whether the unit is ready, since when, and for which components it waits ([K18 LLD](../../docs/components/K18-keys-package-operations/lld-operations.md) 5.6). The unit answers it as soon as it has its certificate, also while its component starts, during a halt and without the trust kernel. A condition of readiness (`Health::add`) names a missing component through its error: a problem with a provider in it, as `Client`, `rust-store` and `rust-trust` return them (`Problem::with_provider`).
 
 ## Contracts
 

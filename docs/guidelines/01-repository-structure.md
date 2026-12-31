@@ -47,7 +47,7 @@ A service has no `Dockerfile` of its own. All services of one language are built
 
 One program **MAY** run as several units if they need different rights or different ways to them, such as that of K02: the first unit is described in `unit.json`, every further one in `unit.<part>.json`. They share the image, the database and the configuration; what they do not share is a reason for a service of its own. A program that people start themselves, outside of an installation, such as the verifier of K13, says `"standalone": true` in its `unit.json`. A set of files that another unit gives out, such as the web application of K01, says `"served_by": "<unit>"`: it is built into the image of that unit and has none of its own.
 
-A program that is not ours, such as a search engine, has a directory in `services/` as well, with only `unit.json`, which says how it runs, a README with its purpose, its licence and what to check before a new version, and, if the program needs any, its configuration in `files/`. `k18-companion` gives it its place in the installation ([K18 LLD](../components/K18-keys-package-operations/lld.md) 5.1).
+A program that is not ours, such as a search engine, has a directory in `services/` as well, with only `unit.json`, which says how it runs, a README with its purpose, its licence and what to check before a new version, and, if the program needs any, its configuration in `files/`. `k18-companion` gives it its place in the installation ([K18 LLD](../components/K18-keys-package-operations/lld-operations.md) 5.1).
 
 Unit tests sit where the language expects them (Rust: in the module; Python, TypeScript, Go: next to the file or in `tests/unit/`), but the choice is the same for all services of one language.
 
