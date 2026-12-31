@@ -68,6 +68,7 @@ type parts struct {
 	facts    *postgres.Facts
 	pilots   *postgres.Pilots
 	over     *postgres.Retention
+	losses   *postgres.Losses
 	// pause and comparison are the constants above, except in tests.
 	pause      time.Duration
 	comparison time.Duration
@@ -88,7 +89,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	chosen := config.Read(base.Settings)
+	chosen, err := config.Read(base.Settings)
+	if err != nil {
+		return nil, err
+	}
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -104,12 +108,13 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made := &parts{
 		kernel: kernel, rights: kernel.Decisions(), pause: pause, comparison: comparison,
 		people:  identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
-		journal: journal.New(database, kernel.Evidence(), bus, postgres.Told, base.Log),
+		journal: journal.New(database, journal.Chain{Write: kernel.Evidence(), Read: kernel.Written()}, bus,
+			postgres.Told, base.Log),
 	}
 	service := kernel.Keys(false)
 	records := postgres.Records{
 		Database: database, Catalogue: api.Catalogue, Texts: service.Box(texts), Journal: made.journal,
-		Now: time.Now,
+		Comparison: postgres.NewComparison(), Now: time.Now,
 	}
 	made.holds, made.pilots = &postgres.Holds{Records: records}, &postgres.Pilots{Records: records}
 	made.over = &postgres.Retention{Records: records, Keep: chosen.Keep, Log: base.Log}
@@ -126,6 +131,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},
+	}
+	made.losses = &postgres.Losses{
+		Records: records, Chain: made.journal, Requests: made.requests, Keep: chosen.Keep, Handled: chosen.Handled,
+		Log: base.Log,
 	}
 	made.facts, err = sheet(kernel, chosen, records)
 	return made, err
@@ -173,10 +182,12 @@ func registry() []requests.Holder {
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	rounds.Start(base, "reviews of legal holds", made.pause, made.holds.Review)
-	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
+	compared := made.losses.Comparison.First()
+	rounds.Start(base, "comparisons with the evidence chain", made.pause, made.losses.Compare)
+	rounds.Start(base, "requests of people", made.pause, rounds.After(compared, made.requests.Proceed))
 	rounds.Start(base, "comparisons of the fact sheet", made.comparison, made.facts.Compare)
 	rounds.Start(base, "pilots", made.pause, made.pilots.Look)
-	rounds.Start(base, "deletions at the end of retention", made.pause, made.over.Delete)
+	rounds.Start(base, "deletions at the end of retention", made.pause, rounds.After(compared, made.over.Delete))
 	handlers := api.Holds(made.holds, made.rights, made.people)
 	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
 	maps.Copy(handlers, api.Transparency(made.facts, made.rights))

@@ -35,6 +35,9 @@ func (r *Requests) Erasures(
 	ctx context.Context, component string, since time.Time, after wire.ID,
 ) (found []requests.Erased, next wire.ID, err error) {
 	err = r.Database.Read(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, confirmedErasures, component, since, string(after), page+1)
 		if err != nil {
 			return err
@@ -57,6 +60,9 @@ func (r *Requests) Erasures(
 func (r *Requests) Wanted(ctx context.Context, id wire.ID, component string) (wanted bool, err error) {
 	var asked bool
 	err = r.Database.Read(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, stillWanted, string(id), component).Scan(&wanted, &asked)
 	})
 	switch {

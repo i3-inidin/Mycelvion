@@ -98,7 +98,7 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 3. Have an audit package made for the time of the entry and check it with [`k13-verifier`](../k13-verifier/README.md). It lists every entry whose writer may not write it.
 4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it, by its hash: the number comes again in another epoch.
 
-**A unit stops at an entry, and its log says that `this release does not know the version` of the type.** The message names the entry as above. A newer release of the unit has written it, and then somebody has put the older one back. The unit has acted upon nothing. Install a release that knows the version; the unit goes on by itself then.
+**A unit stops at an entry, and its log says that `this release does not know the version` of the type.** The message names the entry as above. A newer release of the unit has written it: during an update, while instances of both releases run, or before somebody put the older one back. The unit has acted upon nothing. Finish the update, or install a release that knows the version; the unit goes on by itself then. Until that release is there, do not restart the instances that are still running, because some units read their entries at the start.
 
 ## Security notes
 

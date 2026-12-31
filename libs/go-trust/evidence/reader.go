@@ -32,8 +32,8 @@ var ErrEpoch = errors.New("the evidence chain has begun a new epoch")
 var ErrWriter = errors.New("this unit may not write the type")
 
 // ErrVersion means that an entry has a version of its type that this release does not know, for example because a
-// newer one has written it before a rollback. What it says is not certain then, so none of the answer is given back
-// either.
+// newer one has written it, during an update or before a rollback. What it says is not certain then, so none of the
+// answer is given back either.
 var ErrVersion = errors.New("this release does not know the version of the type")
 
 // Reader finds entries of the component (K13 LLD 5.1).

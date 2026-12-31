@@ -14,7 +14,7 @@
     "routes": [
       { "action": "payment.create", "method": "POST", "path": "/companies/{$target}/payments" },
       { "action": "payment.approve", "method": "PUT", "path": "/companies/{$target}/payments/{payment}/approval" },
-      { "action": "file.write", "method": "POST", "path": "/folders/{$target}/files" }
+      { "action": "file.write", "method": "POST", "path": "/folders/{$target}/files", "place": "location" }
     ]
   }
 }

@@ -12,6 +12,8 @@ use serde_json::{Map, Value};
 use super::Contradiction;
 use super::action_type::{ActionType, ActionTypes, Form};
 
+mod place;
+
 /// What stands in a path for the target.
 const TARGET: &str = "$target";
 
@@ -41,6 +43,12 @@ pub struct Description {
     /// The name of the target, when the path does not name one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The parameter that has to say the same as the resource of the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// The parameter that names a place inside the target, so that nobody can compare it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place_inside: Option<String>,
 }
 
 /// All routes to a tool.
@@ -56,6 +64,7 @@ struct Route {
     segments: Vec<Segment>,
     /// The target of a path that does not name one.
     target: Option<Arc<Target>>,
+    place: Option<String>,
 }
 
 enum Segment {
@@ -70,6 +79,8 @@ pub struct Found {
     pub action: Arc<ActionType>,
     /// The target.
     pub target: Arc<Target>,
+    /// The parameter that has to say the same as the resource of the target.
+    pub place: Option<String>,
     /// The parameters in the path.
     pub values: Map<String, Value>,
 }
@@ -146,11 +157,17 @@ impl Route {
             }
             _ => return Err("either its path or its target has to name the target".to_owned()),
         };
+        if let Some(name) = place::compared(described, action)? {
+            let own = target.as_ref().map(|own| &own.name);
+            let is_meant = |one: &&Arc<Target>| own.is_none_or(|name| *name == one.name);
+            place::can_be(name, action, targets.values().filter(is_meant))?;
+        }
         Ok(Self {
             method: described.method.parse().map_err(|_| "no method")?,
             action: Arc::clone(action),
             segments,
             target,
+            place: described.place.clone(),
         })
     }
 
@@ -203,6 +220,7 @@ impl Route {
         Some(Found {
             action: Arc::clone(&self.action),
             target: target?,
+            place: self.place.clone(),
             values,
         })
     }

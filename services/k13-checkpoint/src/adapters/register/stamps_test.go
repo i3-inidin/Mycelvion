@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/checkpointtest"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
@@ -119,6 +120,20 @@ func TestATimeStampCoversWhatWasBefore(t *testing.T) {
 		t.Errorf("the same once more: %t, %v", added, err)
 	}
 	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp@2 {"size":5}`}) {
+		t.Errorf("entries %q", entries)
+	}
+}
+
+func TestAnEntryOfAnOlderReleaseIsSentWithoutAVersion(t *testing.T) {
+	kept := open(t).Stamps()
+	err := kept.store.Write(t.Context(), func(tx pgx.Tx) error {
+		old := outbox.Message{ID: wire.NewID(), Kind: "k13.timestamp", Content: []byte(`{"size":5}`)}
+		return outbox.Put(t.Context(), tx, old)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := kept.written(t); !slices.Equal(entries, []string{`k13.timestamp@0 {"size":5}`}) {
 		t.Errorf("entries %q", entries)
 	}
 }

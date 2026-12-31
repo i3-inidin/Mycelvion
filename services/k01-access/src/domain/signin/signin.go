@@ -73,6 +73,8 @@ var (
 	ErrRefused = errors.New("k02 does not let the person in")
 	// ErrAway means that K02 or the IDM cannot sign anybody in at the moment.
 	ErrAway = errors.New("k02 cannot sign anybody in")
+	// ErrUnusable means that K02 cannot use the answer of the IDM. An administrator has to look at the connection.
+	ErrUnusable = errors.New("k02 cannot use the answer of the idm")
 )
 
 // Provider is K02, over which people sign in.

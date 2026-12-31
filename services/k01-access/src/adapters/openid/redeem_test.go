@@ -94,8 +94,10 @@ func TestACodeBringsAPerson(t *testing.T) {
 	if begun.SignedIn.IsZero() || !begun.Ends.After(begun.SignedIn) || begun.Idle < 5*time.Minute {
 		t.Errorf("the session is from %s to %s", begun.SignedIn, begun.Ends)
 	}
-	if _, err := visit.k02.Redeem(visit.ctx, visit.code, visit.proof); !errors.Is(err, signin.ErrStale) {
-		t.Errorf("the code is good twice: %v", err)
+	_, err = visit.k02.Redeem(visit.ctx, visit.code, visit.proof)
+	refusal, isProblem := problem.As(err)
+	if !errors.Is(err, signin.ErrStale) || !isProblem || refusal.First().Code != "k02.forbidden.denied" {
+		t.Errorf("the code is good twice, or the refusal of K02 is lost: %v", err)
 	}
 }
 

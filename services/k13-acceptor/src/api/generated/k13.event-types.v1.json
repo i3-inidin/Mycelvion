@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.65.0",
+ "version": "0.67.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -840,6 +840,17 @@
    "persons": ""
   },
   {
+   "type": "k17.loss",
+   "version": 1,
+   "writers": [
+    "k17"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k17.loss",
+   "persons": ""
+  },
+  {
    "type": "k17.configuration",
    "version": 1,
    "writers": [
@@ -1582,6 +1593,11 @@
      },
      "request": {
       "$ref": "#/$defs/common.Id"
+     },
+     "decision": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "reason": {
       "type": "string",
@@ -4263,6 +4279,12 @@
      "reason_hash": {
       "$ref": "#/$defs/common.Hash"
      },
+     "objects_count": {
+      "type": "number"
+     },
+     "objects_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "proof_hash": {
       "$ref": "#/$defs/common.Hash"
      }
@@ -4309,6 +4331,35 @@
      },
      "reason_hash": {
       "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k17.loss": {
+    "type": "object",
+    "properties": {
+     "loss": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "access",
+       "erasure",
+       "rectification",
+       "objection",
+       "legal_hold",
+       "proposed_hold"
+      ]
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "handled"
+      ]
+     },
+     "until": {
+      "$ref": "#/$defs/common.Timestamp"
      }
     },
     "additionalProperties": false

@@ -41,12 +41,16 @@ type keptEntry struct {
 	Fields  jsontext.Value `json:"fields"`
 }
 
-// Relay returns who sends the entries that came with a change.
+// Relay returns who sends the entries that came with a change. An entry without a version comes from a release that
+// kept the fields alone.
 func (s *Stamps) Relay(log *slog.Logger, send Send) *outbox.Relay {
 	return outbox.NewRelay(s.store, log, func(ctx context.Context, message outbox.Message) error {
 		var entry keptEntry
 		if err := json.Unmarshal(message.Content, &entry); err != nil {
 			return fmt.Errorf("entry %s in the outbox: %w", message.Kind, err)
+		}
+		if entry.Version == 0 {
+			entry.Fields = message.Content
 		}
 		return send(ctx, message.ID, stamps.Entry{Type: message.Kind, Version: entry.Version, Fields: entry.Fields})
 	})

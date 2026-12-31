@@ -76,6 +76,11 @@ func New(provider Provider, transport http.RoundTripper, catalogue *problem.Cata
 	}
 }
 
+// Timeout returns how long a call waits for the provider when the run leaves it more time.
+func (c *Client) Timeout() time.Duration {
+	return c.provider.Timeout
+}
+
 // Input holds the parts of a request. Body is encoded as JSON; Raw is sent as it is.
 type Input struct {
 	Path      map[string]string

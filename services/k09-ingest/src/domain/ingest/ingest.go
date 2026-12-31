@@ -78,9 +78,7 @@ type People interface {
 
 // Deletions deletes objects.
 type Deletions interface {
-	Delete(
-		ctx context.Context, objects []wire.ID, reason knowledge.Reason, request wire.ID,
-	) ([]knowledge.Deletion, error)
+	Delete(ctx context.Context, objects []wire.ID, cause knowledge.Cause) ([]knowledge.Deletion, error)
 }
 
 // Service carries out what connectors deliver.

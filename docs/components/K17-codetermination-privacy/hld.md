@@ -36,7 +36,7 @@ K17 gives employee representatives, data protection officers and data subjects w
 | Provided | Registry of the holders of personal data: K01, K02, K05, K09, K12, K13 and K16 in stage 1; and of the components that have such data and are not asked, with the reason | `k17.holders.v1` (YAML catalogue) |
 | Used | Data of an access request, page by page, from the holder that the registry names | contract of the holder, e.g. `k16.budget.v1` |
 | Used | Destruction of the keys of a person | `k18.key-service.v1` |
-| Used | Erasure of objects that the controller has decided about | `k09.retrieval.v1` |
+| Used | Erasure of objects that the controller has decided about, and before it whose data that takes | `k09.retrieval.v1` |
 | Used | Whether a person is known, and their areas | `k02.identity.v1` |
 | Used | Configuration facts | K03 catalogues and policies, K10 catalogue, K16 budgets |
 | Used | Evidence | `k13.evidence.v1` |

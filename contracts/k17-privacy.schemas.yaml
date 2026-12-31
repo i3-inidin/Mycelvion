@@ -279,7 +279,9 @@ $defs:
     properties:
       decision: { type: string, enum: [settle, reject] }
       holder: { $ref: "#/$defs/Component" }
-      justification: { type: string }
+      justification:
+        description: Empty when K17 knows the decision only from the evidence chain, which never has the words
+        type: string
       at: { $ref: "common.yaml#/$defs/Timestamp" }
   ExportPage:
     description: A page of what one holder has about the person, as the holder gave it
@@ -353,7 +355,9 @@ $defs:
       change: { type: string, enum: [proposed, confirmed, rejected, release_proposed, release_rejected, released] }
       by: { $ref: "#/$defs/Person" }
       at: { $ref: "common.yaml#/$defs/Timestamp" }
-      justification: { type: string }
+      justification:
+        description: Missing for a proposal, and for a step that K17 knows only from the evidence chain
+        type: string
   LegalHoldDecision:
     type: object
     required: [decision, justification]

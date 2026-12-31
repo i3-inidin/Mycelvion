@@ -64,6 +64,13 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
             "no limits for recipients apply to these action types"
         );
     }
+    let places = document.places_inside();
+    if !places.is_empty() {
+        info!(
+            ?places,
+            "nobody compares these parameters with the target, because they name places inside it"
+        );
+    }
 
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
     let database = Database::start(base, config.database, &STEPS, AWAY).await?;

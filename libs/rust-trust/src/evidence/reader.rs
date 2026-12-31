@@ -46,8 +46,8 @@ impl Stored {
 
 /// An entry upon which this release may not act (K13 LLD 2.2). Somebody has written one of an exact
 /// type who may not, or its type has a version that this release does not know, for example because
-/// a newer one wrote it before a rollback. Nothing of the answer is given back, and the reading
-/// ends there every time until people have looked at it.
+/// a newer one wrote it, during an update or before a rollback. Nothing of the answer is given
+/// back, and the reading ends there every time until people have looked at it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}, hash {leaf}: {fault}")]
 pub struct Foreign {

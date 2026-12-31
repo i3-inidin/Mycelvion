@@ -27,6 +27,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - A sender can ask with `GET /` which requests the unit takes (`k20.routes.v1` 0.1, `k20.stop.v1` 0.2). The answer does not name the address of the tool, and a halt stops it.
 
+- A request is blocked if a parameter names another place than the target (`place` of a route, `k20.configuration.v1` 0.5, `k20.routes.v1` 0.2), or if a mail does not say that it leaves from the target. A route for an action type with such a parameter has to say whether it names the target (`place`) or something inside it (`place_inside`, only where `k11.action-types.v1` 0.7 allows it); otherwise the unit does not start.
+
 ### Changed
 
 - A request that is blocked because of its body, its route or a header names its action token and uses it up, like every other block. K11 learns that nothing was sent.
