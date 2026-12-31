@@ -6,4 +6,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
-- The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet. Lines can be administered only through `k01`.
+- The unit as a hull: identity, contracts, halts and evidence; its operations are not built yet. Lines can be administered only through `k01`.

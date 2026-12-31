@@ -14,19 +14,16 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-voice/src/api"
 )
 
-// withoutEvents are the settings of a unit whose event transport is not there, which must not stop it.
-var withoutEvents = map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}
-
 // The unit keeps its contracts, whether an operation is built or not.
 func TestContracts(t *testing.T) {
-	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: withoutEvents})
+	contracttest.Check(t, contracttest.Unit{Component: component()})
 }
 
 // The token of an administrator counts only when the unit for the organisation's people passes it on.
 func TestNobodyFromOutsideAdministersLines(t *testing.T) {
 	kernel := trusttest.New(t)
 	provider := client.Provider{
-		Workload: "k01-voice", Address: kernel.Start(component(), withoutEvents).Address(), Contract: api.VoiceLines,
+		Workload: "k01-voice", Address: kernel.Start(component(), nil).Address(), Contract: api.VoiceLines,
 	}
 	administrator := kernel.Issuer.Session(callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp41"})
 	for workload, expected := range map[string]string{
@@ -48,7 +45,7 @@ func TestNobodyFromOutsideAdministersLines(t *testing.T) {
 // An adapter that offers a call learns that nobody answers it yet.
 func TestNoCallIsTaken(t *testing.T) {
 	kernel := trusttest.New(t)
-	address := kernel.Start(component(), withoutEvents).Address()
+	address := kernel.Start(component(), nil).Address()
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address+"/voice/v1/calls", nil)
 	if err != nil {
 		t.Fatal(err)

@@ -5,7 +5,6 @@ import (
 	"context"
 	"os"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -29,9 +28,6 @@ func component() unit.Component {
 func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := events.Connect(base, nil); err != nil {
 		return nil, err
 	}
 	settings := kernel.Guarded(kernel.Halts(false),

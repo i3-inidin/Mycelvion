@@ -4,7 +4,7 @@
 
 Answers calls that a telephony provider hands over, as conversations with front agents. Design: [HLD](../../docs/components/K01-access/hld.md), [LLD part 3](../../docs/components/K01-access/lld-voice.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k01.unavailable.not_built` until it is built. So does `/voice/v1/calls`, where the adapters of telephony providers will open their connections. Whom the unit will call, and what for, is in LLD part 3, 2.1.
+The unit is a hull: identity, contracts, halts and evidence are real, and every operation answers `k01.unavailable.not_built` until it is built. So does `/voice/v1/calls`, where the adapters of telephony providers will open their connections. Whom the unit will call, and what for, is in LLD part 3, 2.1.
 
 ## Contracts
 
@@ -25,7 +25,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K01_`.
+Only the settings of every unit ([go-service](../../libs/go-service/README.md)) and of the trust kernel ([go-trust](../../libs/go-trust/README.md)), with the prefix `MYCELVION_K01_`.
 
 ## Operations
 
