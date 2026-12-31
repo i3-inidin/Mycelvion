@@ -4,7 +4,7 @@
 
 The web application of K01: people work with the knowledge of their organisation in a browser. This unit is no program that runs in an installation, but a set of files; [`k01-access`](../k01-access/README.md) has them in its image and gives them out (`served_by` in `unit.json`). Design: [LLD](../../docs/components/K01-access/lld.md) 2.1, sign-in and session in its [part 4](../../docs/components/K01-access/lld-edge.md).
 
-Built so far: the way to the sign-in and back, signing out, questions with their answers, the messages for the person, and what people read when something does not work. A conversation is there until the person closes the application; opening an earlier one is not built yet, and its address says so. Tasks, incidents and requests about the own data are only told, not opened.
+Built so far: the way to the sign-in and back, the end of a session, questions with their answers, the messages for the person, and what people read when something does not work. A conversation is there until the person closes the application; opening an earlier one is not built yet, and its address says so. Tasks, incidents and requests about the own data are only told, not opened.
 
 | Directory | What is in it |
 |---|---|
@@ -18,7 +18,7 @@ Built so far: the way to the sign-in and back, signing out, questions with their
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.4 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
+| `k01.web.v1` | 0.4 | called: `getSession`, `glanceAtSession`, `continueSession`, `signOut`; `signIn` is opened by the browser |
 | `k01.api.v1` | 0.12 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
 | `k01.errors.v1` | 0.4 | which text a person reads for which error |
 
@@ -47,5 +47,8 @@ None of its own. The page says which version it is. A person who asks for help h
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
 - An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself.
 - Questions, answers, sources and messages are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source or a workflow could name anything there. The address in a message is shown in full.
-- Questions, answers and messages are only in the memory of the page. They are gone when the person signs out or closes it.
+- Questions, answers and messages are only in the memory of the page. They are gone when the session ends, in every tab, and when the person closes the page. What somebody has written and not sent goes with them.
+- Nothing that the application does by itself keeps a session alive. Only what a person does counts, and `continueSession` belongs to one button.
+- When the time of a session is over and K01 does not say within five seconds that it goes on, the application treats it as over. Meanwhile nothing personal can be seen. It ends the session at K01 too before it says so; if K01 does not confirm that, it asks the person to close the browser.
+- Tabs tell each other only that something has changed, and ask K01 themselves.
 - After a fault of its own the application stops and says so.

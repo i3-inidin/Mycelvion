@@ -16,9 +16,25 @@
       "heading": "Sie haben sich abgemeldet",
       "text": "Bei Ihrer Organisation sind Sie vielleicht noch angemeldet. An einem Gerät, das auch andere benutzen, melden Sie sich bitte auch dort ab."
     },
+    "ended": {
+      "heading": "Ihre Sitzung ist beendet",
+      "text": "Auf dieser Seite ist nichts davon geblieben, auch nicht, was Sie geschrieben und nicht gesendet hatten. Bitte melden Sie sich wieder an, um weiterzumachen."
+    },
+    "unconfirmed": {
+      "heading": "Bitte schließen Sie Ihren Browser",
+      "text": "Auf dieser Seite ist nichts von Ihrer Sitzung geblieben, aber die Plattform hat ihr Ende nicht bestätigt. Bis dahin kann vielleicht jeder damit weitermachen, der diesen Browser benutzt. Bitte schließen Sie alle Fenster des Browsers."
+    },
     "no_session": {
       "heading": "Sie sind nicht angemeldet",
       "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
+    },
+    "ending": {
+      "label": "Ende Ihrer Sitzung",
+      "text": "Ihre Sitzung endet um {time}.",
+      "unused": "Die Plattform hat eine Weile nichts von Ihnen gehört. Was Sie hier lesen und schreiben, erreicht sie erst, wenn Sie etwas senden.",
+      "final": "Sie lässt sich nicht verlängern. Danach können Sie sich wieder anmelden.",
+      "gone": "Mit ihr verschwindet alles auf dieser Seite, auch was Sie geschrieben und nicht gesendet haben.",
+      "go_on": "Angemeldet bleiben"
     }
   },
   "navigation": {
@@ -26,7 +42,8 @@
     "questions": "Fragen",
     "unseen": "neu: {number}",
     "elsewhere": "in anderen Bereichen: {number}",
-    "unknown": "nicht lesbar"
+    "unknown": "nicht lesbar",
+    "as_of": "Stand {time}"
   },
   "conversation": {
     "heading": "Fragen Sie das Wissen Ihrer Organisation",
@@ -134,6 +151,8 @@
       "all_seen": "Sie haben alle Nachrichten gesehen.",
       "none": "Hier gibt es keine Nachrichten für Sie."
     },
+    "changed": "Ihre Nachrichten haben sich inzwischen geändert.",
+    "show": "Anzeigen",
     "all_seen": "Ich habe alle gesehen",
     "older": "Ältere Nachrichten zeigen",
     "no_older": "Ältere Nachrichten gibt es nicht.",

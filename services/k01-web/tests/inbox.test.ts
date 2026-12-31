@@ -3,7 +3,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Inbox, type InboxState, type Part, type Post } from "../src/domain/messages/inbox.ts";
+import {
+  type CountState,
+  Inbox,
+  type InboxState,
+  type Part,
+  type Post,
+} from "../src/domain/messages/inbox.ts";
 import { canBeSeen, type Content, type Message } from "../src/domain/messages/message.ts";
 import { Trouble } from "../src/domain/trouble.ts";
 
@@ -128,6 +134,47 @@ test("one thing is done after the other", async () => {
   assert.deepEqual(seenOf(inbox), ["1"]);
 });
 
+test("a look in between changes the number and no message", async () => {
+  const post = new FakePost([message(1)]);
+  const inbox = new Inbox(post);
+  inbox.hear(undefined, new Date());
+  assert.deepEqual(inbox.count.now(), { kind: "failed" });
+  await inbox.look();
+  const known = countOf(inbox);
+  assert.deepEqual([known.count, known.isOld], [{ unseen: 1, elsewhere: [] }, false]);
+  const later = new Date(known.asOf.getTime() + 60_000);
+  const count = { unseen: 3, elsewhere: [{ area: "latvia", unseen: 1 }] };
+  inbox.hear(count, later);
+  assert.deepEqual(inbox.count.now(), { kind: "there", count, asOf: later, isOld: false });
+  assert.deepEqual([idsOf(inbox), partOf(inbox).unseen], [["1"], 1]);
+  await inbox.lookFurther();
+  assert.equal(partOf(inbox).unseen, 1);
+});
+
+test("a count that nobody could renew keeps its age", async () => {
+  const post = new FakePost([message(1), message(2)]);
+  const inbox = new Inbox(post);
+  await inbox.look();
+  const { asOf, count } = countOf(inbox);
+  inbox.hear(undefined, new Date(asOf.getTime() + 60_000));
+  assert.deepEqual(inbox.count.now(), { kind: "there", count, asOf, isOld: true });
+  post.works = 0;
+  await inbox.look();
+  assert.deepEqual(inbox.count.now(), { kind: "there", count, asOf, isOld: true });
+  post.works = 1;
+  await inbox.look();
+  assert.equal(countOf(inbox).isOld, false);
+});
+
+test("what the person has just seen is not new again because of an earlier look", async () => {
+  const inbox = new Inbox(new FakePost([message(1), message(2)]));
+  await inbox.look();
+  const asked = new Date(Date.now() - 1);
+  await inbox.see([message(1)]);
+  inbox.hear({ unseen: 2, elsewhere: [] }, asked);
+  assert.equal(countOf(inbox).count.unseen, 1);
+});
+
 test("a fault of the program is none of the texts for people", async () => {
   const fault = new TypeError("no such thing");
   const post = new FakePost([]);
@@ -147,6 +194,12 @@ function partOf(inbox: Inbox): Part {
   const state = inbox.state.now();
   assert.ok(state.kind === "there");
   return state.part;
+}
+
+function countOf(inbox: Inbox): Extract<CountState, { readonly kind: "there" }> {
+  const state = inbox.count.now();
+  assert.ok(state.kind === "there");
+  return state;
 }
 
 function failureOf(inbox: Inbox): Failure | undefined {

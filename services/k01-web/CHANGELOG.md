@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- People learn two minutes before that their session ends, and can go on with it. After the end nothing personal is left in any tab, and the session has ended at K01 too, or the page says that nobody has confirmed it.
+- The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.
 - People read what the platform has to tell them, say what they have seen, and learn in which other areas something waits. Every page has an address, and the conversation stays while another one is open.
 - People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it. They can stop a question.
 - The application leads people to the sign-in and back, and lets them sign out.

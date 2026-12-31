@@ -16,9 +16,25 @@
       "heading": "You have signed out",
       "text": "You may still be signed in at your organisation. On a device that others use as well, please sign out there too."
     },
+    "ended": {
+      "heading": "Your session has ended",
+      "text": "Nothing of it is left on this page, also not what you had written and not sent. Please sign in again to go on."
+    },
+    "unconfirmed": {
+      "heading": "Please close your browser",
+      "text": "Nothing of your session is left on this page, but the platform has not confirmed that it has ended. Until then, whoever uses this browser may be able to go on with it. Please close all windows of the browser."
+    },
     "no_session": {
       "heading": "You are not signed in",
       "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
+    },
+    "ending": {
+      "label": "End of your session",
+      "text": "Your session ends at {time}.",
+      "unused": "The platform has not heard from you for a while. What you read and write here does not reach it before you send something.",
+      "final": "It cannot go on for longer. After that you can sign in again.",
+      "gone": "Everything on this page goes with it, also what you have written and not sent.",
+      "go_on": "Stay signed in"
     }
   },
   "navigation": {
@@ -26,7 +42,8 @@
     "questions": "Questions",
     "unseen": "new: {number}",
     "elsewhere": "in other areas: {number}",
-    "unknown": "could not be read"
+    "unknown": "could not be read",
+    "as_of": "as of {time}"
   },
   "conversation": {
     "heading": "Ask the knowledge of your organisation",
@@ -134,6 +151,8 @@
       "all_seen": "You have seen all messages.",
       "none": "There are no messages for you here."
     },
+    "changed": "Your messages have changed meanwhile.",
+    "show": "Show them",
     "all_seen": "I have seen all of these",
     "older": "Show older messages",
     "no_older": "There are no older messages.",

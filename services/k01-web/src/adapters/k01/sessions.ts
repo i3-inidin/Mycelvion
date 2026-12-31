@@ -3,10 +3,10 @@
 
 import { Client, Contract, type Operation } from "@mycelvion/contract";
 
-import type { Session, Sessions } from "../../domain/access/access.ts";
+import type { End, Glance, Session, Sessions } from "../../domain/access/access.ts";
 import { answered } from "./failures.ts";
 import contract from "./generated/k01.web.v1.json" with { type: "json" };
-import type { Operations } from "./generated/k01.web.v1.ts";
+import type { Operations, Session as Sent } from "./generated/k01.web.v1.ts";
 import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
 
 const PROOF = "Mycelvion-CSRF";
@@ -27,14 +27,33 @@ export class K01Sessions implements Sessions {
 
   /** Returns the session of this browser. */
   async current(): Promise<Session> {
+    const asked = Date.now();
     const { body } = await answered(this.#client.call("getSession", {}));
-    this.#proof = body.csrf;
-    return { area: body.area, areas: body.areas };
+    return this.#take(body, asked);
+  }
+
+  /** Looks at the session in between. It does not live longer because of that. */
+  async glance(): Promise<Glance> {
+    const asked = Date.now();
+    const { body } = await answered(this.#client.call("glanceAtSession", {}));
+    const { unseen, elsewhere = [] } = body.messages;
+    return { session: this.#take(body.session, asked), count: { unseen, elsewhere } };
+  }
+
+  /** Goes on with the session, because the person wants to. */
+  async goOn(): Promise<Session> {
+    const asked = Date.now();
+    const { body } = await answered(this.#client.call("continueSession", {}));
+    return this.#take(body, asked);
   }
 
   /** Ends the session. */
   async end(): Promise<void> {
     await answered(this.#client.call("signOut", {}));
+  }
+
+  /** Forgets what is left of a session that has ended. */
+  forget(): void {
     this.#proof = undefined;
   }
 
@@ -52,5 +71,24 @@ export class K01Sessions implements Sessions {
       throw new Error(`${operation.id} needs a session`);
     }
     return { [PROOF]: this.#proof };
+  };
+
+  /** Keeps the proof of a session, and returns the session as the domain knows it. */
+  #take(sent: Sent, asked: number): Session {
+    this.#proof = sent.csrf;
+    const { person, area, areas } = sent;
+    return { person, area, areas, end: endOf(sent, asked) };
+  }
+}
+
+/**
+ * Returns when a session ends. The clock of this device can be wrong, so only the time counts that
+ * is left by the clock of K01, from the moment of the question on.
+ */
+export function endOf(sent: Pick<Sent, "now" | "unused_until" | "ends">, asked: number): End {
+  const end = Date.parse(sent.unused_until);
+  return {
+    at: new Date(asked + end - Date.parse(sent.now)),
+    isFinal: end >= Date.parse(sent.ends),
   };
 }

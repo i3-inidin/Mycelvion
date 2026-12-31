@@ -4,6 +4,9 @@ import type { Tab } from "../../domain/access/access.ts";
 
 const SIGN_IN = "sign-in";
 
+/** Leads to the other tabs of the application. Only pages of this address can use it. */
+const others = new BroadcastChannel("session");
+
 /** The tab of the browser in which the application is open. */
 export const tab: Tab = {
   page: () => location.pathname,
@@ -32,4 +35,19 @@ export const tab: Tab = {
       // hasBegunSignIn finds out about this by itself.
     }
   },
+
+  tellOthers() {
+    // The others ask K01 themselves how it stands, so nobody has to believe this.
+    others.postMessage("changed");
+  },
 };
+
+/** Calls a function when the person is back at this tab, and when another tab has news. */
+export function whenBack(work: () => void): void {
+  others.addEventListener("message", work);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      work();
+    }
+  });
+}
