@@ -1,7 +1,6 @@
 //! Single connections to a database. The server is known by a certificate of the installation, and
 //! the unit by its certificate and a password.
 
-use std::io;
 use std::ops::Deref;
 use std::pin::pin;
 use std::sync::Arc;
@@ -10,18 +9,27 @@ use std::time::Duration;
 use mycelvion_contract::with_causes;
 use mycelvion_identity::Identity;
 use mycelvion_service::Settings;
-use tokio::net::TcpStream;
 use tokio::time::{Instant, timeout};
 use tokio_postgres::config::{ChannelBinding, SslMode};
-use tokio_postgres::{Client, Config, Connection};
+use tokio_postgres::{Client, Config, Connection, Socket};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use tracing::warn;
 
 use crate::Fault;
-use crate::secure::{Secure, Secured};
+use crate::secure::{Secured, Security};
 
 /// The time for a connection with its handshake and the sign-in.
 const CONNECT: Duration = Duration::from_secs(5);
+/// The time in which the machine of the server has to answer a new connection. That does not depend
+/// on how much the server has to do, and one packet may get lost.
+const REACH: Duration = Duration::from_secs(2);
+/// A connection ends when the machine of the server confirms nothing for this time, as after a loss
+/// of its power. That needs Linux.
+const SILENCE: Duration = Duration::from_secs(3);
+/// The time between two questions to the machine of the server when nothing else is said.
+const SIGNS: Duration = Duration::from_secs(1);
+/// How many of these questions may stay without an answer.
+const MISSED: u32 = 3;
 /// A connection lives shorter than a certificate, so that a revoked one does not stay in use.
 const LIFE: Duration = Duration::from_hours(1);
 /// The time in which a connection that nobody has any more ends properly.
@@ -85,7 +93,12 @@ impl Access {
             .application_name(identity.name().component())
             .options(OPTIONS)
             .ssl_mode(SslMode::Require)
-            .channel_binding(ChannelBinding::Disable);
+            .channel_binding(ChannelBinding::Disable)
+            .connect_timeout(REACH)
+            .tcp_user_timeout(SILENCE)
+            .keepalives_idle(SIGNS)
+            .keepalives_interval(SIGNS)
+            .keepalives_retries(MISSED);
         Self {
             address: sign_in.address,
             server: sign_in.server,
@@ -106,16 +119,13 @@ impl Access {
     }
 
     async fn connect(&self) -> Result<Session, Fault> {
-        let failed = |error: io::Error| Fault::Away(error.into());
-        let stream = TcpStream::connect(&self.address).await.map_err(failed)?;
-        stream.set_nodelay(true).map_err(failed)?;
+        let (host, port) = place(&self.address)
+            .ok_or_else(|| Fault::Defect("its address is not of the form host:port".into()))?;
         let connector = self.identity.connector(&self.server);
-        let host = self.address.rsplit_once(':').map(|(host, _)| host);
-        let secure = Secure {
-            connector: connector.map_err(|error| Fault::Defect(error.into()))?,
-            host: host.unwrap_or_default().to_owned(),
-        };
-        let (client, connection) = self.settings.connect_raw(stream, secure).await?;
+        let security = Security(connector.map_err(|error| Fault::Defect(error.into()))?);
+        let mut settings = self.settings.clone();
+        settings.host(host).port(port);
+        let (client, connection) = settings.connect(security).await?;
         let end = CancellationToken::new();
         tokio::spawn(carry(connection, end.clone()));
         Ok(Session {
@@ -124,6 +134,13 @@ impl Access {
             _end: end.drop_guard(),
         })
     }
+}
+
+/// Splits an address of the form host:port. An IPv6 address is in brackets there, and here not.
+fn place(address: &str) -> Option<(&str, u16)> {
+    let (host, port) = address.rsplit_once(':')?;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    Some((host, port.parse().ok()?))
 }
 
 /// An open connection. It ends when nobody has it any more.
@@ -150,7 +167,7 @@ impl Deref for Session {
 }
 
 /// Carries the messages of a connection until it breaks or nobody has it any more.
-async fn carry(connection: Connection<TcpStream, Secured>, left: CancellationToken) {
+async fn carry(connection: Connection<Socket, Secured>, left: CancellationToken) {
     let mut connection = pin!(connection);
     let ended = tokio::select! {
         ended = &mut connection => ended,

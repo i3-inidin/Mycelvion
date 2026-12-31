@@ -187,7 +187,15 @@ impl Database {
 ///
 /// Returns [`Fault::Away`] when no answer comes, and else what the database says.
 pub async fn answered<T>(answer: impl Future<Output = Result<T, Error>>) -> Result<T, Fault> {
-    match timeout(ANSWER, answer).await {
+    within(ANSWER, answer).await
+}
+
+/// Waits for the answer to a statement for the given time.
+pub(crate) async fn within<T>(
+    limit: Duration,
+    answer: impl Future<Output = Result<T, Error>>,
+) -> Result<T, Fault> {
+    match timeout(limit, answer).await {
         Ok(answer) => answer.map_err(Fault::from),
         Err(_) => Err(Fault::silent()),
     }
