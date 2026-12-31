@@ -77,7 +77,7 @@ func (d *Desk) take(
 	made := &job{leave: leave, call: request.Call, until: time.Now().Add(d.Time)}
 	dialogue, err := open(owner)
 	if err == nil {
-		question.Run = request.Call.Run
+		question.Run, question.Direct = request.Call.Run, request.Call.Token.Actor == nil
 		made.work, err = d.Assistant.Begin(ctx, dialogue, question)
 	}
 	if err != nil {

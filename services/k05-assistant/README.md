@@ -4,7 +4,7 @@
 
 Answers questions of people and agents from sources it has checked. Design: [HLD](../../docs/components/K05-assistant/hld.md), [LLD](../../docs/components/K05-assistant/lld.md).
 
-Built are the conversations (begin, list, read, delete, retention, legal holds), the questions of people with their answers, as one document or as a stream, the preferences of people, their feedback, and what people can ask for their data: to get all their conversations, and to have them erased. Questions of agents are not built; their operations answer `k05.unavailable.not_built`.
+Built are the conversations (begin, list, read, delete, retention, legal holds), the questions of people with their answers, as one document or as a stream, the preferences of people and what they want to be remembered, their feedback, and what people can ask for their data: to get all their conversations, and to have them erased. Questions of agents are not built; their operations answer `k05.unavailable.not_built`.
 
 | Package | What it does |
 |---|---|
@@ -15,17 +15,17 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/endings` | When and how the content of a conversation goes |
 | `src/domain/deletions` | What goes from kept answers when K09 deletes what they rest on |
 | `src/domain/later` | What another component can also take later |
-| `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class |
+| `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class, and what the person wants to be remembered |
 | `src/domain/searching`, `src/domain/passages` | The evidence for a plan, from several searches |
 | `src/domain/composing` | A model writes an answer from the evidence; the draft is read while it is written |
 | `src/domain/checking` | What of a draft counts: released sources, support, contradictions, or the reason for no answer |
-| `src/domain/preferences` | What a person has said about the form of answers |
+| `src/domain/preferences` | What a person has said about the form of answers, and the memory that has it |
 | `src/domain/rating` | What a person thinks of an answer |
 | `src/domain/models` | What an order to a model says, and where in it every text has its place |
 | `src/domain/protection` | The highest of several data classes |
 | `src/domain/parallel` | Several things at the same time that are only of use together |
 | `src/adapters/knowledge`, `src/adapters/models` | Questions to K09, what it has deleted, and orders to K10 |
-| `src/adapters/experience` | Preferences from K12, and records of runs and ratings for it |
+| `src/adapters/experience` | Preferences from K12, and for it what is to be remembered, records of runs and ratings |
 | `src/adapters/failures` | What a failed call means for an answer |
 | `src/adapters/postgres` | Conversations in the database, sealed |
 | `src/adapters/journal` | Entries of the evidence chain |
@@ -40,12 +40,12 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 
 | Contract | Version | Role |
 |---|---|---|
-| `k05.assistant.v1` | 0.6 | provided |
+| `k05.assistant.v1` | 0.7 | provided |
 | `k05.events.v1` | 0.2 | published |
 | `k09.retrieval.v1` | 0.13 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.5 | called: plans, answers, checks |
-| `k12.experience.v1` | 0.7 | called: preferences, records of runs, feedback |
+| `k12.experience.v1` | 0.7 | called: preferences, what is to be remembered, records of runs, feedback |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.5, 0.2, 0.2 | legal holds and requests of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -84,6 +84,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 | `answers.abstained` (`kind`) | Abstentions by their reason |
 | `answers.impossible` (`kind`, `code`) | Questions without an answer because something did not work: what was missing, and the error code of its cause |
 | `preferences.unread` (`code`) | Answers without the preferences of their person, by the error code of the cause |
+| `instructions.handled` (`kind`) | What people want to be remembered, by what came of it: `stored`, `full`, `failed`, `not_here`, `unclear` |
 | `questions.waiting` | Questions in line |
 | `conversations.ended` | Ended conversations whose content is still there; legal holds count too |
 | `data-requests.waiting` (`kind`), `data-requests.confirmed` (`kind`, `outcome`) | Requests of people that K17 waits for, and what it was told |
@@ -93,6 +94,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 | Not ready: `catalogues` | K03 has not yet said which data classes there are; without them no text goes to a model | Look at K03 |
 | Log line `a question has no answer, because a part does not work` | The person has got an answer that says what is missing; the line has the error and its code | Look at the component in the code |
 | Log line `an answer does without the preferences of the person` | K12 is down, not built or too slow; the answer says `memory: unavailable` | Look at the component in the code |
+| Log line `K12 has not stored what a person wants to be remembered` | K12 is down, not built, too slow or refuses it; the answer says `failed`, and the unit does not try again | Look at the component in the code |
 | Notice `run records` | K12 does not take the records of runs for now; the answers go out all the same, but nobody can rate them | Look at the component in the notice; the records are sent again |
 | Log line `K12 has no record of a run, so it takes no feedback about the answer` | K12 is not built, was away for longer than the token of the person was valid, or has refused the record | Look at the component in the code |
 | Log line `K12 has taken a rating, but there is no event for it` | The rating counts, but K15 does not hear of it | Look at the database |
@@ -111,6 +113,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 - What the assistant wants from a model is a constant of the program (`models.Instruction`). The words of the person are the last message; everything that others have written, earlier answers included, is context that K10 marks as data. The models get no tools.
 - A question is in the evidence chain before anything happens with it, and so is its end before the answer goes out, whatever the end is. The entries have hashes, references and classes, never a text.
 - The preferences of a person come from K12 with the token of that person, and only the model that writes gets them, as words of the person. In the evidence chain are the IDs of the entries.
+- Only quotes from a question go into the memory of its person, and only if the person has written it, as far as the request shows that: nothing from MCP, REST or somebody who acts for the person. The answer shows what was stored.
 - An agent gets no answer yet: its step token has to be checked and used up first.
 - Nothing that a model writes goes out unchecked. A claim needs passages that K09 released for this question, and a second model that sees nothing but the claim and those passages has to find it in them.
 - What rests on a deleted original goes from every kept answer, with an entry in the evidence chain that names the original and the number of claims.
