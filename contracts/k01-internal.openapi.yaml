@@ -1,0 +1,316 @@
+openapi: "3.1.0"
+info:
+  title: K01 for the other components
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  version: "0.1.0"
+  description: >
+    What K01 does for other components of the installation. It is at the inner door only, so nobody outside
+    can reach any of it. K01 has one queue for everything that people are to be told (K01 LLD 5.1): K07
+    hands over the messages of workflows here. What K21 and K17 want people to know comes with their events
+    and needs no call. K17 gets here what K01 has about a person. Errors: k01-errors.yaml.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.internal.v1
+  x-mycelvion-consumers: [k07, k17]
+servers:
+  - url: "https://k01.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - mtls: []
+tags:
+  - name: Messages
+  - name: Data requests
+paths:
+  /v1/messages:
+    post:
+      tags: [Messages]
+      operationId: sendMessages
+      x-mycelvion-consumers: [k07]
+      summary: Tell up to 500 people something
+      description: >
+        Puts a message for up to 500 people into the queue. With the answer all of it is stored, and K01
+        does the rest. The caller has decided who gets it and that they may; K01 asks nobody again. A
+        message whose ID is known changes nothing when it is the same one, and is conflict.idempotency
+        when it is another. A channel that K01 does not have is unavailable.not_built: K01 never takes
+        another one instead.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageNew" }
+      responses:
+        "202":
+          description: Stored for every recipient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageState" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/messages/{message}:
+    parameters:
+      - { name: message, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    get:
+      tags: [Messages]
+      operationId: getMessages
+      x-mycelvion-consumers: [k07]
+      summary: For how many people a message is where, and never for whom
+      description: >
+        For how many people a message of the caller is where. A message stays known for 30 days after its
+        until. Then it is not found any more, like one of somebody else.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Numbers of people
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageState" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+    delete:
+      tags: [Messages]
+      operationId: withdrawMessages
+      x-mycelvion-consumers: [k07]
+      summary: Take a message back from everybody who does not have it yet
+      description: >
+        Whoever does not have the message yet will not get it. Those who have a text keep it. A message of
+        the kind task also goes from the messages of those who have it, because the task does not wait
+        any more. Twice is the same as once.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "204": { description: Taken back }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/data-requests/{request}/records:
+    get:
+      tags: [Data requests]
+      operationId: exportRecords
+      x-mycelvion-consumers: [k17]
+      summary: What K01 has about the person of an access request, only for K17
+      description: >
+        The sessions of the person of an access request and what K01 has told them (GDPR Art. 15), the
+        oldest first. K01 knows the request from the event k17.request.opened, and answers for any other
+        one that it does not exist. The certificate names K17, the purpose is system.data-requests. The
+        reference in the confirmation of K01 is this address (K01 LLD 5.2).
+      parameters:
+        - { name: request, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: after
+          in: query
+          description: The next of the answer before; without it the export starts at the oldest record
+          schema: { $ref: "common.yaml#/$defs/Id" }
+      responses:
+        "200":
+          description: Records of the person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonalExport" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from K02 (audience k01), bound to the key of the caller. No operation here takes one.
+  parameters:
+    Purpose: { name: Mycelvion-Purpose, in: header, required: true, schema: { type: string } }
+    Run: { name: Mycelvion-Run, in: header, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+  schemas:
+    Language: { type: string, pattern: "^[a-z]{2,3}(-[A-Z]{2})?$" }
+    Wording:
+      description: Plain text; K01 shows it as it is, and nothing in it becomes a link or a format
+      type: object
+      required: [subject, text]
+      additionalProperties: false
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        text: { type: string, minLength: 1, maxLength: 4000 }
+    Wordings:
+      description: The same text per language, e.g. de
+      type: object
+      minProperties: 1
+      maxProperties: 40
+      propertyNames: { $ref: "#/components/schemas/Language" }
+      additionalProperties: { $ref: "#/components/schemas/Wording" }
+    MessageNew:
+      description: >
+        A message for people. kind message is a text of the caller, to which a task can belong. kind task
+        says that a task waits: K01 does that in its own words, with the title of the task.
+      type: object
+      required: [id, kind, area, workflow, run, recipients, until]
+      additionalProperties: false
+      properties:
+        id:
+          description: Name of the message, given by the caller
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        kind: { type: string, enum: [message, task] }
+        area:
+          description: The message belongs to this area; people have it when they work there (I-15)
+          allOf: [{ $ref: "common.yaml#/$defs/Area" }]
+        workflow:
+          description: Name of the workflow, shown as the sender
+          type: string
+          maxLength: 64
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        run:
+          description: Run of the workflow
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        recipients:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { $ref: "k17-privacy.schemas.yaml#/$defs/Person" }
+        texts: { $ref: "#/components/schemas/Wordings" }
+        language:
+          description: For everybody whose own language is not among the texts; one of theirs
+          allOf: [{ $ref: "#/components/schemas/Language" }]
+        link:
+          description: Shown in full below the text
+          type: string
+          format: uri
+          pattern: "^https://"
+          maxLength: 500
+        title: { type: string, minLength: 1, maxLength: 200, description: What the person has to do }
+        task:
+          description: The task of the recipients, for getTask of K07; the application leads there
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        channel:
+          description: any leaves it to K01
+          type: string
+          enum: [any, web, teams, mail]
+          default: any
+        rate_per_minute:
+          description: >
+            At most so many people get it in a minute. Messages of the same run that have a rate come one
+            after the other, so a caller with more than 500 recipients needs not wait between two calls.
+            Without a rate everybody gets it as soon as the channel can do that.
+          type: integer
+          minimum: 10
+          maximum: 2000
+        until:
+          description: Nobody gets it after this time, which is at most 90 days ahead
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+      oneOf:
+        - description: A text of the caller
+          required: [texts, language]
+          properties: { kind: { const: message }, title: false }
+        - description: A task that waits
+          required: [title, task]
+          properties: { kind: { const: task }, texts: false, language: false, link: false }
+    MessageState:
+      description: >
+        For how many people a message is where; together they are all recipients. For a message to few
+        people the numbers say something about each of them, so whoever shows them to anybody does it for
+        at least five recipients (K07 LLD 5.1).
+      type: object
+      required: [id, queued, delivered, undeliverable, expired, withdrawn]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        queued: { type: integer, minimum: 0, description: "It waits for its turn, or for the person to come" }
+        delivered:
+          description: The person has it. On the web that is when their web application has got it
+          type: integer
+          minimum: 0
+        undeliverable:
+          description: The person had left or was erased before they had it
+          type: integer
+          minimum: 0
+        expired: { type: integer, minimum: 0, description: The person did not come for it in time }
+        withdrawn: { type: integer, minimum: 0, description: Taken back before the person had it }
+    PersonalExport:
+      type: object
+      required: [records]
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/PersonalRecord" }
+        next:
+          description: Only when there are more records; the caller sends it as after
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+    PersonalRecord:
+      description: >
+        Something that K01 has about the person. session: they are signed in to the web application.
+        message: something that K01 has told them, or that waits for them.
+      type: object
+      required: [id, record, time]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        record: { type: string, enum: [session, message] }
+        time:
+          description: "session: when they proved at the IDM who they are. message: since when it is there"
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+        area:
+          description: "session: where they work. message: where it belongs, if it belongs to an area"
+          allOf: [{ $ref: "common.yaml#/$defs/Area" }]
+        areas:
+          description: "session: all areas of the person at the sign-in"
+          type: array
+          items: { $ref: "common.yaml#/$defs/Area" }
+        used:
+          description: "session: the last request"
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+        until:
+          description: "session: when it ends at the latest. message: nobody gets it after that"
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+        kind: { $ref: "k01-api.schemas.yaml#/$defs/MessageKind" }
+        workflow: { type: string, description: "message: the workflow that has sent it" }
+        about:
+          description: "message: the task, the incident or the data request that it is about"
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        title: { type: string }
+        texts: { $ref: "#/components/schemas/Wordings" }
+        language: { type: string }
+        link: { type: string }
+        severity: { $ref: "k21-incidents.schemas.yaml#/$defs/Severity" }
+        outcome: { $ref: "k01-api.schemas.yaml#/$defs/MessageOutcome" }
+        delivered:
+          description: "message: when the person got it"
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+        seen:
+          description: "message: when the person has said that they have seen it"
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Conflict:
+      description: Another message has this ID, or another request this key
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Halted:
+      description: Halted, or a dependency (K13, K14, K18) unavailable; the caller must halt, not retry blindly
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }

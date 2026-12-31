@@ -38,6 +38,22 @@ type Parts struct {
 	// Own is the contract of the component with the export that the registry of the holders names; nil
 	// when it names none.
 	Own *contract.Contract
+	// Ended hears how a request of somebody has ended, whether or not the component had to do with it. It
+	// runs in the transaction in which the library notes the end; after an error the event comes again.
+	// Only K01 needs it, because it tells the person (K01 LLD 5.1); for every other component it is nil.
+	Ended func(ctx context.Context, tx pgx.Tx, end End) error
+}
+
+// End is what became of a request of a person.
+type End struct {
+	// Event is the identifier of the event, and the same when it comes again.
+	Event   wire.ID
+	At      time.Time
+	Request wire.ID
+	Kind    Kind
+	Subject wire.Pseudonym
+	// Rejected says that the controller has refused the request; otherwise K17 has completed it.
+	Rejected bool
 }
 
 // Holder carries out the requests of people in a component.
@@ -105,7 +121,7 @@ func export(own holders.Holder, provided *contract.Contract) (*contract.Operatio
 		own.Export.Operation, own.Export.Contract)
 }
 
-// take keeps a request, or what became of it. Other events are for K01 and K21.
+// take keeps a request, or what became of it. Other events are for K21.
 func (h *Holder) take(ctx context.Context, event events.Event) error {
 	var said struct {
 		Task
@@ -116,19 +132,19 @@ func (h *Holder) take(ctx context.Context, event events.Event) error {
 	if err := event.Decode(&said); err != nil {
 		return err
 	}
-	request := string(said.Request)
 	err := h.parts.Database.Write(ctx, func(tx pgx.Tx) error {
 		var err error
 		switch event.Type {
 		case "k17.request.opened", "k17.request.resumed":
 			if slices.Contains(said.Holders, h.own.Component) {
-				_, err = tx.Exec(ctx, accept, request, string(said.Kind), string(said.Subject), said.Due.Time,
-					max(said.Round, 1))
+				_, err = tx.Exec(ctx, accept, string(said.Request), string(said.Kind), string(said.Subject),
+					said.Due.Time, max(said.Round, 1))
 			}
-		case "k17.request.completed":
-			_, err = tx.Exec(ctx, end, request)
-		case "k17.request.rejected":
-			_, err = tx.Exec(ctx, drop, request)
+		case "k17.request.completed", "k17.request.rejected":
+			err = h.close(ctx, tx, End{
+				Event: event.ID, At: event.Time.Time, Request: said.Request, Kind: said.Kind, Subject: said.Subject,
+				Rejected: event.Type == "k17.request.rejected",
+			})
 		}
 		return err
 	})
@@ -140,6 +156,18 @@ func (h *Holder) take(ctx context.Context, event events.Event) error {
 	default: // The next round is due already.
 	}
 	return nil
+}
+
+// close notes the end of a request, and tells the unit when it wants to know.
+func (h *Holder) close(ctx context.Context, tx pgx.Tx, ended End) error {
+	statement := end
+	if ended.Rejected {
+		statement = drop
+	}
+	if _, err := tx.Exec(ctx, statement, string(ended.Request)); err != nil || h.parts.Ended == nil {
+		return err
+	}
+	return h.parts.Ended(ctx, tx, ended)
 }
 
 // Fault says why requests of people cannot be carried out or confirmed; nil if nothing is wrong.

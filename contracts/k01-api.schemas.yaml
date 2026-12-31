@@ -87,3 +87,64 @@ $defs:
         description: "Plan summary or step action and target; never content of other people"
       evidence:
         $ref: "common.yaml#/$defs/EvidenceRef"
+  MessageKind:
+    description: >
+      message: a text that a workflow sends. task: a task of a workflow waits for the person. incident:
+      something about an agent or a tool for which the person answers. data_request: a request about their
+      own data has ended.
+    type: string
+    enum: [message, task, incident, data_request]
+  MessageOutcome:
+    description: How a request about the own data has ended
+    type: string
+    enum: [completed, rejected]
+  Message:
+    description: >
+      Something that the person is told (K01 LLD 5.1). Only a message of a workflow brings its own words;
+      the web application finds those for all others.
+    type: object
+    required: [id, kind, time, seen]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      kind: { $ref: "#/$defs/MessageKind" }
+      area:
+        description: Where it belongs, and where the person can open what it is about; missing if it belongs to no area
+        allOf: [{ $ref: "common.yaml#/$defs/Area" }]
+      time:
+        description: Since when it is there
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+      seen: { type: boolean, description: The person has said that they have seen it }
+      workflow: { type: string, maxLength: 64, description: "message, task: the workflow that sends it" }
+      subject: { type: string, maxLength: 200, description: "message: plain text, like text" }
+      text: { type: string, maxLength: 4000 }
+      language: { type: string, description: "message: of subject and text" }
+      link: { type: string, format: uri, maxLength: 500, description: "message: to be shown in full" }
+      title: { type: string, maxLength: 200, description: "task: what the person has to do" }
+      about:
+        description: "message, task: the task. incident: the incident. data_request: the request"
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+      severity: { $ref: "k21-incidents.schemas.yaml#/$defs/Severity" }
+      outcome: { $ref: "#/$defs/MessageOutcome" }
+  MessageList:
+    type: object
+    required: [messages, unseen]
+    properties:
+      messages:
+        type: array
+        maxItems: 200
+        items: { $ref: "#/$defs/Message" }
+      unseen:
+        description: How many the person has not seen yet, of all that belong to this area or to none
+        type: integer
+        minimum: 0
+      elsewhere:
+        description: >
+          Other areas in which some wait that the person has not seen. They get them when they work there
+          (I-15).
+        type: array
+        items:
+          type: object
+          required: [area, unseen]
+          properties:
+            area: { $ref: "common.yaml#/$defs/Area" }
+            unseen: { type: integer, minimum: 1 }

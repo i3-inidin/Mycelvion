@@ -1,5 +1,6 @@
 # Path items of k01-api.openapi.yaml (k01.api.v1) for what belongs to a person, and for what they answer
-# for: delegations, budgets, data requests, memory, unresolved actions, reports, incidents and obligations.
+# for: delegations, budgets, messages, data requests, memory, unresolved actions, reports, incidents and
+# obligations.
 # Kept here because of the size target (guideline 2.2). Versioned with k01-api.openapi.yaml. The component
 # behind each operation is in the K01 LLD part 4, 1.1. Licence: AGPL-3.0-only
 me-delegations:
@@ -99,6 +100,67 @@ me-budgets:
             schema:
               type: array
               items: { $ref: "k16-budget.schemas.yaml#/$defs/Budget" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-messages:
+  get:
+    tags: [Self-service]
+    operationId: myMessages
+    security:
+      - session: []
+      - accessToken: []
+    summary: What the platform has to tell the person, the newest first
+    description: >
+      Messages to the person (K01 LLD 5.1) that belong to the area in which they work, or to none. A
+      message counts as delivered as soon as it was in an answer. What it is about has an operation of its
+      own, and only that one says whether the person may see it.
+    parameters:
+      - name: language
+        in: query
+        description: >
+          What the person reads, e.g. de. A text that does not have this language comes in the one that its
+          sender has chosen
+        schema: { type: string, pattern: "^[a-z]{2,3}(-[A-Z]{2})?$" }
+      - name: before
+        in: query
+        description: Go on after this message, the last one of the page before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k01-api.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Messages; fewer than the limit means that these are the last ones
+        content:
+          application/json:
+            schema: { $ref: "k01-api.schemas.yaml#/$defs/MessageList" }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
+me-messages-seen:
+  post:
+    tags: [Self-service]
+    operationId: seenMessages
+    summary: The person has seen some of their messages
+    description: >
+      Marks messages of the person as seen. One that is not there any more is left out. K01 tells nobody
+      who has seen what.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [messages]
+            additionalProperties: false
+            properties:
+              messages:
+                type: array
+                minItems: 1
+                maxItems: 200
+                uniqueItems: true
+                items: { $ref: "common.yaml#/$defs/Id" }
+    responses:
+      "204": { description: Noted }
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
       "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-requests:

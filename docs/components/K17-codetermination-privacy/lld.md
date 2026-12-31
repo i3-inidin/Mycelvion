@@ -27,7 +27,7 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 | Component | Personal data | Access (Art. 15) | Erasure (Art. 17) |
 |---|---|---|---|
 | K02 | Directory entry, names, delegations, standing orders, order key | Export of the person's directory entry, delegations, standing orders, agents | Row data key destroyed, standing orders ended; pseudonym kept as tombstone. Ring `k02.order/<pseudonym>` (3.4) |
-| K01 | Sessions | Active sessions | Sessions deleted |
+| K01 | Sessions, messages to the person | Active sessions, and the messages that are still there (K01 LLD 5.2) | Sessions ended; pseudonym removed from the messages, so that only numbers stay |
 | K05 | Conversations | Export of conversations | Conversation keys destroyed |
 | K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
 | K12 | Personal store, run records, feedback | Run records with the person's feedback. Of the personal store only the number of entries: nobody but the person can open them (I-13), and K01 shows them to the person | Personal store deleted; run records stay as numbers without person, run, agent and references. Ring `k12.user/<pseudonym>` (3.4) |
