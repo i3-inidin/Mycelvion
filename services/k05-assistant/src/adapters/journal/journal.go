@@ -93,11 +93,11 @@ func (j *Journal) ClaimsRemoved(ctx context.Context, conversation, original wire
 	return err
 }
 
-// Endings implements endings.Chain.
+// Endings implements endings.Chain. It reads all epochs of the chain: what has ended before a loss stays ended.
 func (j *Journal) Endings(
 	ctx context.Context, since time.Time, take func(ending endings.Ending, destroyed bool) error,
 ) error {
-	return j.written.Each(ctx, conversationType, since, func(entry evidence.Stored) error {
+	return j.written.Since(ctx, conversationType, since, func(entry evidence.Stored) error {
 		var fields conversationFields
 		if err := json.Unmarshal(entry.Fields, &fields); err != nil {
 			return fmt.Errorf("entry %d: %w", entry.Sequence, err)

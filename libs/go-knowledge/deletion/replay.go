@@ -88,8 +88,8 @@ func (r *replay) missing() error {
 	return r.state
 }
 
-// run compares until nothing is missing. It asks again after a pause, because whatever it needs can come
-// later than the unit: the evidence chain, or the other unit with the deletions that it has proven.
+// run compares until nothing is missing. It asks again after a pause, because the evidence chain can come later
+// than the unit.
 func (r *replay) run(ctx context.Context) error {
 	for {
 		state := r.compare(ctx)
@@ -126,15 +126,16 @@ func (r *replay) note(ctx context.Context, state error) {
 }
 
 // compare carries out what is missing: first the deletions that were in effect before, and then those that
-// were only proven. An error says what is still missing.
+// were only proven. An error says what is still missing. The next attempt then begins at the same place, also
+// after another start.
 func (r *replay) compare(ctx context.Context) error {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(purpose))
 	defer cancel()
-	until, _, err := r.database.Unbroken(ctx)
+	since, err := r.database.BeginReplay(ctx)
 	if err != nil {
 		return err
 	}
-	proven, err := r.proven(ctx, until.Add(-overlap))
+	proven, err := r.proven(ctx, since.Add(-overlap))
 	if err != nil {
 		return err
 	}
@@ -146,15 +147,18 @@ func (r *replay) compare(ctx context.Context) error {
 		return err
 	}
 	if missing > 0 {
-		return r.catalogue.New("halted.deletions",
-			problem.WithCause(fmt.Errorf("%d deletions are missing that another unit has proven", missing)))
+		cause := fmt.Errorf("%d deletions are missing, and the evidence chain does not have them", missing)
+		return r.catalogue.New("halted.deletions", problem.WithCause(cause))
 	}
-	return r.each(ctx, proven, r.deleteAnew)
+	if err := r.each(ctx, proven, r.deleteAnew); err != nil {
+		return err
+	}
+	return r.database.EndReplay(ctx)
 }
 
-// proven returns the deletions that the evidence chain knows since a time, in their order.
+// proven returns the deletions that the evidence chain knows since a time, in their order and over all epochs.
 func (r *replay) proven(ctx context.Context, since time.Time) (found []knowledge.Deletion, err error) {
-	err = r.written.Each(ctx, kind, since, func(stored evidence.Stored) error {
+	err = r.written.Since(ctx, kind, since, func(stored evidence.Stored) error {
 		var fields entry
 		if err := json.Unmarshal(stored.Fields, &fields); err != nil {
 			return fmt.Errorf("entry %d about a deletion: %w", stored.Sequence, err)

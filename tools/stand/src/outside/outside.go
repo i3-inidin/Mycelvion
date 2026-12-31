@@ -12,8 +12,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 const (
@@ -30,11 +32,14 @@ const (
 
 	// anchorFile has the certificate of the authority of the outside world, identityFile the key and the
 	// certificate of a program, stampsFile those for time stamps, peopleFile the people with their
-	// passwords.
+	// passwords, and secretsFile what the customer's administrator proves themselves with.
 	anchorFile   = "anchor.pem"
 	identityFile = "identity.pem"
 	stampsFile   = "stamps.pem"
 	peopleFile   = "people.json"
+	secretsFile  = "secrets.json"
+	// AdministratorFile has the settings with which Keycloak makes its administrator at the first start.
+	AdministratorFile = "administrator.env"
 )
 
 // The directories of the outside world: one for each of its programs, one with a directory for each door
@@ -49,9 +54,16 @@ const (
 // Doors are the hosts of the units that have an outer door, by who comes in there (contract k18.unit.v1).
 var Doors = map[string]string{"people": PlatformHost, "customers": FrontHost}
 
-// unknown stands in the configuration document of a unit for the authority of the outside world, which
-// exists only while the stand runs.
-const unknown = "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n"
+// What the configuration document of a unit has in the place of something that exists only while the stand
+// runs.
+const (
+	// unknown stands for the authority of the outside world.
+	unknown = "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n"
+	// unknownToken stands for the hash of the token with which the identity provider pushes, and unknownDay
+	// for the last day of this token.
+	unknownToken = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	unknownDay   = "2000-01-01"
+)
 
 // Create writes everything the outside world needs into a directory. The customer has a group with
 // people in it for each of the names.
@@ -60,13 +72,14 @@ func Create(directory string, groups []string) error {
 	if err != nil {
 		return err
 	}
-	people := peopleOf(groups)
+	people, own := peopleOf(groups), newSecrets()
 	realm, realmErr := realmOf(groups, people)
+	kept, keptErr := json.Marshal(own)
 	list, listErr := json.Marshal(people)
 	provider, providerErr := authority.certify(ProviderHost)
 	supplier, supplierErr := authority.certify(StampHost, ToolHost)
 	stamps, stampsErr := authority.issue(timestamptest.Template())
-	if err := errors.Join(realmErr, listErr, providerErr, supplierErr, stampsErr); err != nil {
+	if err := errors.Join(realmErr, keptErr, listErr, providerErr, supplierErr, stampsErr); err != nil {
 		return err
 	}
 	// Keycloak runs as a user of its own, so everybody on this machine can read its people. They exist
@@ -76,7 +89,8 @@ func Create(directory string, groups []string) error {
 	}
 	access := []byte("Bearer " + rand.Text())
 	files := map[string][]byte{
-		anchorFile: authority.anchor(), peopleFile: list,
+		anchorFile: authority.anchor(), peopleFile: list, secretsFile: kept,
+		AdministratorFile:                  own.environment(),
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		SupplierFiles + "/" + identityFile: supplier,
@@ -107,15 +121,29 @@ func write(name string, content []byte, directory, file os.FileMode) error {
 	return os.WriteFile(name, content, file)
 }
 
-// Fill puts the authority of the outside world into a configuration document that names it.
+// Fill puts the authority of the outside world and the token of its identity provider into a configuration
+// document that names them.
 func Fill(directory string, document []byte) ([]byte, error) {
 	anchor, err := fs.ReadFile(os.DirFS(directory), anchorFile)
 	if err != nil {
 		return nil, err
 	}
-	before, beforeErr := json.Marshal(unknown)
-	after, afterErr := json.Marshal(string(anchor))
-	return bytes.ReplaceAll(document, before, after), errors.Join(beforeErr, afterErr)
+	own, err := secretsOf(directory)
+	if err != nil {
+		return nil, err
+	}
+	for _, each := range [][2]string{
+		{unknown, string(anchor)}, {unknownToken, string(wire.SHA256([]byte(own.Push)))},
+		{unknownDay, time.Now().Add(pushLife).UTC().Format(time.DateOnly)},
+	} {
+		before, beforeErr := json.Marshal(each[0])
+		after, afterErr := json.Marshal(each[1])
+		if err := errors.Join(beforeErr, afterErr); err != nil {
+			return nil, err
+		}
+		document = bytes.ReplaceAll(document, before, after)
+	}
+	return document, nil
 }
 
 // People returns the passwords of the people of the customer by their names.

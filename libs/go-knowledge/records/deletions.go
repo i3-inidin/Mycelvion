@@ -25,6 +25,9 @@ const (
 SELECT coalesce((SELECT deleted FROM deletion JOIN whole ON sequence = number), 'epoch'),
   coalesce(max(sequence) - min(sequence) + 1 - count(*), 0) FROM deletion`
 
+	beginReplay = "UPDATE deletion_replay SET since = least(since, $1) RETURNING since"
+	endReplay   = "UPDATE deletion_replay SET since = NULL"
+
 	deletions = `SELECT sequence, object, reason, coalesce(request::text, ''), deleted, evidence,
   ARRAY(SELECT DISTINCT derivative.id::text FROM derivative
     JOIN derivative_input ON derivative_input.derivative = derivative.id
@@ -79,6 +82,28 @@ func (d *Database) Unbroken(ctx context.Context) (until time.Time, missing int64
 		return tx.QueryRow(ctx, unbroken).Scan(&until, &missing)
 	})
 	return until, missing, err
+}
+
+// BeginReplay returns since when a unit has to compare the deletions with the evidence chain: the last one up to
+// which no number is missing, or an earlier one if a unit has begun there and not finished.
+func (d *Database) BeginReplay(ctx context.Context) (since time.Time, err error) {
+	err = d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		until, _, err := d.Unbroken(ctx)
+		if err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, beginReplay, until).Scan(&since)
+	})
+	return since, err
+}
+
+// EndReplay notes that everything the evidence chain knows is deleted here. Whatever another unit still does then
+// was done already.
+func (d *Database) EndReplay(ctx context.Context) error {
+	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, endReplay)
+		return err
+	})
 }
 
 // Deletions returns the next deletions after a number, in their order.
