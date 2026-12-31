@@ -27,7 +27,9 @@ Built so far: the way to the sign-in and back, signing out, and what people read
 
 ## Test
 
-`tools/ci/check-typescript.sh services/k01-web` runs every check; `node --test` in this directory runs only the tests.
+`tools/ci/check-typescript.sh services/k01-web` runs every check; `node --test` in this directory runs only the tests. The environment variable `TEST_BROWSER` names the program for those in `tests/browser`: the headless shell of Chrome in the version that belongs to `playwright-core`. Without it they fail.
+
+In the browser, a stand-in for K01 (`tests/stand-in`) gives out the application, with the same content security policy, and answers it. The tests do what a person does and look for what a person sees, also with the keyboard alone. At every state they look for faults in accessibility, in light and dark colours, in a wide window and at 400 %. What a program cannot tell, such as whether a text can be understood, somebody has to look at. Other browsers than Chrome are not tested.
 
 ## Configuration
 

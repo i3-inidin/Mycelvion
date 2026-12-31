@@ -1,0 +1,198 @@
+// A stand-in for K01 that runs inside a test. It gives out the application, signs everybody in and
+// answers what a test wants. For the person at the browser it behaves as K01 does (K01 LLD part 4).
+
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname, join } from "node:path";
+
+import { Contract, type Operation } from "@mycelvion/contract";
+import { Catalogue } from "@mycelvion/problem";
+
+import errors from "../../src/adapters/k01/generated/k01.errors.v1.json" with { type: "json" };
+import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
+
+/** The reference of everything that this K01 answers. */
+export const RUN = "019b7000-0000-7000-8000-000000000001";
+
+const CATALOGUE = Catalogue.load("k01", errors);
+const OPERATIONS = Contract.load("k01.web.v1", web).operations;
+const COOKIE = "session=open";
+const PROOF = "proof-".padEnd(43, "x");
+const TYPES: Readonly<Record<string, string>> = {
+  ".css": "text/css",
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain",
+};
+/** The headers that K01 gives to every answer at the outer door. */
+const PROTECTION = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join("; "),
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
+/** A K01 for one test. */
+export class K01 {
+  /** Where the browser finds it. */
+  readonly address: string;
+  /** The operations that somebody has called, in their order. */
+  readonly called: string[] = [];
+  /** Requests that K01 would not get from its application. */
+  readonly faults: string[] = [];
+  /** Operations that fail, with the code of their error; without one there is no answer at all. */
+  readonly failing = new Map<string, string | undefined>();
+  /** The areas of the person. */
+  areas = ["estonia"];
+  /** Whether the browser of the person keeps cookies. */
+  hasCookies = true;
+  readonly #files: string;
+  readonly #server: Server;
+  #wanted = "/";
+
+  private constructor(files: string, server: Server) {
+    const { port } = server.address() as AddressInfo;
+    this.address = `http://localhost:${String(port)}`;
+    this.#files = files;
+    this.#server = server;
+    server.on("request", (request, response) => {
+      void this.#answer(request, response);
+    });
+  }
+
+  /** Starts a K01 that gives out the files of a directory. */
+  static async start(files: string): Promise<K01> {
+    const server = createServer().listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return new K01(files, server);
+  }
+
+  /** Ends it, whatever is still open. */
+  stop(): void {
+    this.#server.closeAllConnections();
+    this.#server.close();
+  }
+
+  async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const { pathname, searchParams } = new URL(request.url ?? "", this.address);
+    if (pathname === "/idm") {
+      // Another name is another site: the first request after it brings no cookie of ours along.
+      const back = `${this.address}/signed-in?state=1&amp;iss=https:%2F%2Fidm.example&amp;code=1`;
+      response.setHeader("Content-Type", "text/html");
+      response.end(`<!doctype html><title>IDM</title><a href="${back}">Go on</a>`);
+      return;
+    }
+    const operation = OPERATIONS.find((each) => fits(each, request.method, pathname));
+    if (operation === undefined) {
+      this.faults.push(`${String(request.method)} ${pathname} is not in the contract`);
+      response.writeHead(404).end();
+      return;
+    }
+    this.called.push(operation.id);
+    for (const [name, value] of Object.entries({ ...PROTECTION, "Mycelvion-Run": RUN })) {
+      response.setHeader(name, value);
+    }
+    if (this.failing.has(operation.id)) {
+      refuse(response, this.failing.get(operation.id));
+    } else if (operation.security.length > 0 && request.headers.cookie !== COOKIE) {
+      refuse(response, "forbidden.signed_out");
+    } else {
+      this.#checkProof(operation, request);
+      await this.#serve(operation, response, pathname, searchParams);
+    }
+  }
+
+  async #serve(
+    { id }: Operation,
+    response: ServerResponse,
+    path: string,
+    query: URLSearchParams,
+  ): Promise<void> {
+    switch (id) {
+      case "openApplication":
+      case "openConversation":
+        await this.#give(response, "index.html");
+        return;
+      case "getAsset":
+        await this.#give(response, path);
+        return;
+      case "signIn":
+        this.#wanted = query.get("return_to") ?? "/";
+        lead(response, `${this.address.replace("localhost", "127.0.0.1")}/idm`);
+        return;
+      case "signedIn":
+        if (this.hasCookies) {
+          response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
+        }
+        lead(response, this.#wanted);
+        return;
+      case "getSession":
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify(this.#session()));
+        return;
+      case "signOut":
+        response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
+        response.writeHead(204).end();
+        return;
+      default:
+        refuse(response, "unavailable.not_built");
+    }
+  }
+
+  async #give(response: ServerResponse, file: string): Promise<void> {
+    response.setHeader("Content-Type", TYPES[extname(file)] ?? "");
+    response.end(await readFile(join(this.#files, file)));
+  }
+
+  #session(): object {
+    const at = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
+    return {
+      person: `p-${"0".repeat(26)}`,
+      area: this.areas[0],
+      areas: this.areas,
+      signed_in: at(0),
+      unused_until: at(30),
+      ends: at(480),
+      csrf: PROOF,
+    };
+  }
+
+  #checkProof({ id, security }: Operation, { headers }: IncomingMessage): void {
+    const isProven =
+      headers["mycelvion-csrf"] === PROOF && headers["sec-fetch-site"] === "same-origin";
+    if (security.some((way) => way.includes("csrf")) && !isProven) {
+      this.faults.push(`${id} came without the proof that it is from the application`);
+    }
+  }
+}
+
+/** Tells whether a request is for an operation. */
+function fits(operation: Operation, method: string | undefined, path: string): boolean {
+  const pattern = operation.path.replaceAll(/\{\w+\}/g, "[^/]+");
+  return operation.method === method && new RegExp(`^${pattern}$`).test(path);
+}
+
+function lead(response: ServerResponse, address: string): void {
+  response.writeHead(303, { Location: address }).end();
+}
+
+/** Answers with an error of the catalogue, or ends the connection. */
+function refuse(response: ServerResponse, code: string | undefined): void {
+  if (code === undefined) {
+    response.destroy();
+    return;
+  }
+  const { body } = CATALOGUE.create(code);
+  response.setHeader("Content-Type", "application/problem+json");
+  response.writeHead(body.status).end(JSON.stringify(body));
+}

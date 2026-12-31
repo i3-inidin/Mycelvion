@@ -30,7 +30,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - `tsconfig`: `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`.
 - Format: Prettier, `printWidth: 100` (from `.editorconfig`).
 - Lint: ESLint with `typescript-eslint` strict type-checked; `max-lines: 500`, `max-lines-per-function: 80`, `max-depth: 4`, `max-params: 5`, `complexity: 15`; no `any`.
-- Tests: `node --test`, in `tests/`.
+- Tests: `node --test`, in `tests/`. Whatever a person sees in a browser is also tested in one, with `playwright-core` and the Chrome pinned in CI. Each of these tests lets `axe-core` look at every state that it reaches, in light and dark colours, in a wide window and at 400 % (WCAG 2.2 AA).
 - Supply chain: `pnpm audit`; the licences and known vulnerabilities of all packages in the lock file (chapter 6.4); no install scripts from dependencies unless allowed in `pnpm-workspace.yaml` (`allowBuilds`).
 - Allowed packages: what the language, the browser and Node.js have first, then the list in [ADR-0041](../decisions/ADR-0041.md).
 
