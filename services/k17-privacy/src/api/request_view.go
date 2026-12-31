@@ -42,6 +42,7 @@ type holderPart struct {
 	ObjectsOpen  int                `json:"objects_open,omitzero"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+	Repeated     wire.Timestamp     `json:"repeated,omitzero"`
 }
 
 // destroyedKey is an order to K18 to destroy a ring of the person.
@@ -74,7 +75,9 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 		Evidence: request.Evidence,
 	}
 	for index, each := range request.Parts {
-		part := holderPart{Component: each.Component, State: each.State, Asked: moment(each.Asked)}
+		part := holderPart{
+			Component: each.Component, State: each.State, Asked: moment(each.Asked), Repeated: moment(each.Repeated),
+		}
 		if each.State != requests.PartWaiting {
 			part.Confirmed, part.Export, part.Note = moment(each.Confirmed), each.Said.Export != "", each.Said.Note
 			part.Evidence, part.Certificates = each.Said.Evidence, each.Said.Certificates

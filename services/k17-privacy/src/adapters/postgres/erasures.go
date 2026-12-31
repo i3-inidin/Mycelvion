@@ -1,0 +1,68 @@
+// What a holder has confirmed about erasures, for its database that came back from a backup (K17 LLD 3.6).
+
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
+)
+
+const (
+	// confirmedErasures leaves out what a legal hold has kept, and what K17 still waits for. What the holder had
+	// done before the controller refused the request stays done, so that is there.
+	confirmedErasures = `SELECT id::text, subject, due, round
+FROM data_request_part JOIN data_request ON id = request
+WHERE component = $1 AND confirmed >= $2 AND state IN ('done', 'nothing_held', 'partial', 'settled')
+  AND kind = 'erasure' AND ($3 = '' OR id > nullif($3, '')::uuid)
+ORDER BY id LIMIT $4`
+	saveRepetition = `UPDATE data_request_part SET repeated = $3, repeated_evidence = $4
+WHERE request = $1 AND component = $2`
+)
+
+// Erasures returns the erasures that a holder has confirmed since a time, from the one after the given ID on. The
+// last value is where the next page starts; it is empty if there is none.
+func (r *Requests) Erasures(
+	ctx context.Context, component string, since time.Time, after wire.ID,
+) (found []requests.Erased, next wire.ID, err error) {
+	err = r.Database.Read(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, confirmedErasures, component, since, string(after), page+1)
+		if err != nil {
+			return err
+		}
+		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (each requests.Erased, err error) {
+			var due time.Time
+			err = row.Scan(&each.Request, &each.Subject, &due, &each.Round)
+			each.Due = wire.At(due)
+			return each, err
+		})
+		return err
+	})
+	if err != nil || len(found) <= page {
+		return found, "", err
+	}
+	return found[:page], found[page-1].Request, nil
+}
+
+// repeated proves that a holder has erased again and returns the entry. The same repetition has one entry.
+func (r *Requests) repeated(
+	ctx context.Context, tx pgx.Tx, request *requests.Request, component string, said requests.Confirmation,
+) (wire.EvidenceRef, error) {
+	part := request.Part(component)
+	if !part.Repeat(said) {
+		return part.Repetition, nil
+	}
+	step := requests.Step{Change: requests.WasRepeated, Holder: component, Result: said.Result}
+	entry, err := r.prove(ctx, request, step)
+	if err != nil {
+		return wire.EvidenceRef{}, err
+	}
+	if _, err := tx.Exec(ctx, saveRepetition, string(request.ID), component, part.Repeated, entry); err != nil {
+		return wire.EvidenceRef{}, err
+	}
+	return entry, r.save(ctx, tx, *request)
+}

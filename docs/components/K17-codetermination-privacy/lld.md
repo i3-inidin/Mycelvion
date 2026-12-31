@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.20 (how long K17 keeps its own records 2; where the code differs 9; what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 31 Dec 2026, draft 0.21 (what is erased again after a restore 3.6; draft 0.20: how long K17 keeps its own records 2; where the code differs 9; what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -132,7 +132,7 @@ Who has decided is in the evidence chain; the request shows the decision and its
 
 | File | Content |
 |---|---|
-| `request.json` | The request: what every holder has confirmed, with the references and certificates that it has named; how far each key is; what the controller has decided, without the words; the components that are not asked, with the reason (2); all entries of K17 about it |
+| `request.json` | For an erasure what becomes of it when a backup from before is put back (3.6). The request: what every holder has confirmed, with the references and certificates that it has named; how far each key is; what the controller has decided, without the words; the components that are not asked, with the reason (2); all entries of K17 about it |
 | `certificates.json` | Destruction certificates of K18, as K18 has sent them; only if there are any |
 | `package.jsonl` | K17's entries about the request with their inclusion proofs, and the checkpoint of K13 to which these lead. It has the form of the audit packages of K13 (K13 LLD 5.2), so the verifier of K13 checks it |
 | `manifest.json` | Request, installation, time and the SHA-256 of every file above |
@@ -152,6 +152,26 @@ The package has nobody's words, no content and no objects of others. It names pe
 - **Events** go out after the entry they carry, at least once, from the unit's own outbox.
 - **Free texts** (notes, case references, justifications) are sealed with the purpose `k17.data` in the unit's database.
 - **Halts:** K17 asks for no halt itself, because requests and holds carry out a legal duty and call no agent and no tool. During a halt of the whole installation K03 decides nothing and K18 opens no key for K17: officers cannot act then, nobody can write a text, and no key is destroyed. Holders still learn which holds there are and can confirm. What waits goes on after the halt; deadlines go on during it.
+
+### 3.6 After a restore
+
+A backup can have data of somebody who was erased since. The database of the holder then has it again, and the note that it was erased is gone with the same restore. K17 still knows, so the holder asks it (`GET /v1/erasures`):
+
+1. **When.** The database of every holder has the time until which it is complete. A unit asks at each start, from one day before that time on, and when it sees while it runs that the time has gone back. Without a time it asks for everything that K17 still has.
+2. **What it learns.** The erasures that this holder has confirmed itself: request, pseudonym, due date and round. The certificate names the holder, so it learns nothing about other holders, and no pseudonym that it did not get with the event before. What was refused for a legal hold or never confirmed is not in the list: K17 sends its event for that again (3.2, 3.3).
+3. **What it does.** What its database knows as erased stays as it is, because this is noted in the transaction in which the data goes. Everything else goes the way of a request once more (3.2), with the question for legal holds. A hold that is in force now keeps what came back; the holder asks again every hour, because K17 has its confirmation and sends no event.
+4. **Before it answers.** A unit that takes the gate of the library is not ready until this is done, and refuses every call. If K17 does not answer, nobody knows whether something is missing, so the unit stays closed.
+5. **Who learns of it.** If the holder has found something, it confirms with `repeated`. K17 takes that after the end of the request too: it changes no result, stands in the request as the time of the last repetition, and in the evidence chain as `k17.request` with the change `repeated`, once for each repetition.
+
+**K02** cannot wait for K17, which needs its tokens first (I-23). Its own entries `k02.person` with the change `erased` name the pseudonym as their principal, so K02 finds in the evidence chain whom it has erased (K02 LLD 3.7). K05 and K09 repeat from the evidence chain as well, by conversation and by object (K05 LLD 3.2, K09 LLD 3.4); asking K17 comes on top.
+
+**The pseudonym** stays the same for ever: K02 keeps it as a tombstone, and nobody gets it a second time. After the erasure it leads to nobody, and it is still the only name under which the data in a backup is found.
+
+**What nobody can repeat:**
+
+- **K17's own database is from the same backup.** Its entries in the evidence chain have the request and not the person, unless they opened it themself. So K17 cannot name an erasure that it has lost (9, L17-15).
+- **The evidence chain has lost the entries as well.** Then nothing in the installation knows of the erasure. K13 says which entries are lost (`system.restore`, K13 LLD 6.1). Whoever has the proof package of the request can show that it has to be carried out again; `request.json` says so (3.4).
+- **Data that came after the backup** is lost and not erased. What a source delivers again, a holder may take in again, e.g. K09 (K09 LLD 12).
 
 ---
 
@@ -205,7 +225,7 @@ Mycelvion is built by INIDIN OÜ under Estonian and EU law. Relevant: GDPR, the 
 
 ## 7. Tests
 
-Complete erasure across all holders with proof package verification by the K13 verifier; no request completes without the confirmation of every holder; legal hold blocks destruction and retention, needs two people for set and release, erasure during a hold answers in time; access export completeness; no pseudonym, name or free text in logs, measurements and evidence; review role cannot reach individual data; fact sheet changes with configuration; deadline alerts.
+Complete erasure across all holders with proof package verification by the K13 verifier; no request completes without the confirmation of every holder; a holder whose database came back from a backup erases again before it answers; legal hold blocks destruction and retention, needs two people for set and release, erasure during a hold answers in time; access export completeness; no pseudonym, name or free text in logs, measurements and evidence; review role cannot reach individual data; fact sheet changes with configuration; deadline alerts.
 
 ---
 
@@ -227,6 +247,7 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
 | L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
 | L17-14 | A legal hold names people of the area only. Nobody can hold the data of an external party (`x-…`, ADR-0027), e.g. in a dispute with a customer whose conversation is in the evidence chain; it ends with its retention | Decide with the front of K01 (stage 3): a hold also takes the reference of an external party |
+| L17-15 | After a restore of its own database K17 does not know the requests that were opened since the backup (3.6) | K02 puts the request into its entry `k02.person` (`erased`) and names the erasures since a time to K17 only. K17 reads its own entries `k17.request`, takes every erasure up again whose person K02 or the entry itself names, under the same identifier and in a new round, and says in its health report and in the evidence chain which requests it could not take up. Until then it answers no holder |
 
 ---
 
@@ -237,6 +258,9 @@ Where the code knowingly differs from this design (guideline 4).
 | Design | Code | Why |
 |---|---|---|
 | 2, 3.3: K09 lists documents of others that mention the person | K09 does not look for them. It confirms every erasure as `partial` with a note that says so, and the data protection officer settles that part | K09 has only the pseudonym, and texts have names (K09 LLD 3.7, 12) |
+| 3.6: a unit does not answer before it has erased again | The library repeats in every holder that uses it, and the health report says what is missing. No unit takes its gate yet | Each holder follows in a change of its own |
+| 3.6: K02 repeats from the evidence chain | Until then only K17 names the erasures to K02, and K02 answers meanwhile | Follows with the change of K02 |
+| 3.6, L17-15: K17 after a restore of its own database | Not built. K17 names only what its database has, and does not notice that something is missing | The contract of K02 comes first |
 | 4.2, contract: the fact sheet as PDF | `format=pdf` answers `k17.unavailable.not_built`; markdown and JSON are there | Making a PDF needs a library that no ADR allows yet. K01 can print the sheet |
 | 4.1: people-related agents wait for the review role and a data protection impact assessment, and stand in the fact sheet | Not built. The sheet has no agents | The contracts have no place for the approval (L17-13), and the template of the assessment is a legal text that nobody has written yet |
 | 4.1: changes flagged `co_determination` notify the review role and can wait for its approval | Not built | L17-13 |

@@ -47,6 +47,9 @@ type partRow struct {
 	Said      *requests.Confirmation `json:"confirmation"`
 	Confirmed *time.Time             `json:"confirmed"`
 	Evidence  *wire.EvidenceRef      `json:"evidence"`
+	Repeated  *time.Time             `json:"repeated"`
+	// Repetition is the entry about it.
+	Repetition *wire.EvidenceRef `json:"repetition"`
 }
 
 // decisionRow is a decision of the controller as it is stored.
@@ -80,7 +83,7 @@ func (r requestRow) request(holders []requests.Holder) requests.Request {
 		found.Parts[index] = requests.Part{
 			Component: each.Component, First: each.First, State: each.State, Round: each.Round,
 			Asked: value(each.Asked), Said: value(each.Said), Confirmed: value(each.Confirmed),
-			Evidence: value(each.Evidence),
+			Evidence: value(each.Evidence), Repeated: value(each.Repeated), Repetition: value(each.Repetition),
 			Exports: slices.ContainsFunc(holders, func(holder requests.Holder) bool {
 				return holder.Component == each.Component && holder.Exports
 			}),

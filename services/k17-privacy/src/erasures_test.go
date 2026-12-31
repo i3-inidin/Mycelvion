@@ -1,0 +1,112 @@
+// Tests of what K17 tells a holder whose database came back from a backup (K17 LLD 3.6).
+
+package main
+
+import (
+	"net/url"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// confirmedBy returns the requests of the erasures that a holder has confirmed since a time.
+func (s *stage) confirmedBy(component string, since time.Time) (found []wire.ID) {
+	s.t.Helper()
+	var page struct {
+		Erasures []struct {
+			Request wire.ID        `json:"request"`
+			Subject wire.Pseudonym `json:"subject"`
+			Round   int            `json:"round"`
+		} `json:"erasures"`
+	}
+	if code := s.ask(component, "listErasures", sinceThen(since), &page); code != "" {
+		s.t.Fatalf("%s asks for its erasures: %q", component, code)
+	}
+	for _, each := range page.Erasures {
+		if each.Subject != mia && each.Subject != mats || each.Round != 1 {
+			s.t.Errorf("K17 names %+v", each)
+		}
+		found = append(found, each.Request)
+	}
+	return found
+}
+
+// sinceThen is the question for everything since a time.
+func sinceThen(at time.Time) client.Input {
+	return client.Input{Query: url.Values{"since": {wire.At(at).String()}}}
+}
+
+// A holder learns of the erasures that it has confirmed itself, and of no others.
+func TestAHolderLearnsWhatItHasErased(t *testing.T) {
+	s := start(t)
+	begin := s.now()
+	first := s.opens(mia, "erasure")
+	s.done(first.ID, 1, "done", "k02")
+	s.pass(time.Hour)
+	s.expect(first.asked(1, "k02"), first.asked(1, others...))
+	s.done(first.ID, 1, "done", "k12", "k21")
+	s.done(first.ID, 1, "refused_legal_hold", "k16")
+	access := s.opens(mats, "access")
+	s.done(access.ID, 1, "nothing_held", "k12")
+	second := s.opens(mats, "erasure")
+	s.done(second.ID, 1, "nothing_held", "k02")
+	for _, each := range []struct {
+		component string
+		since     time.Time
+		wanted    []wire.ID
+	}{
+		{"k02", begin, []wire.ID{first.ID, second.ID}},
+		{"k02", begin.Add(time.Minute), []wire.ID{second.ID}},
+		{"k12", begin, []wire.ID{first.ID}},
+		{"k16", begin, nil},
+		{"k09", begin, nil},
+	} {
+		if found := s.confirmedBy(each.component, each.since); !slices.Equal(found, each.wanted) {
+			t.Errorf("%s learns of %q instead of %q", each.component, found, each.wanted)
+		}
+	}
+	code := s.send(s.Client("k12", s.provider(), nil), "audit", "listErasures", sinceThen(begin), nil)
+	if code != "forbidden.denied" {
+		t.Errorf("a holder asks for another purpose: %q", code)
+	}
+	s.silent()
+}
+
+// What a holder has erased again is in the evidence chain once and stands in the request, whose result it does not
+// change.
+func TestAnErasureThatWasCarriedOutAgain(t *testing.T) {
+	s := start(t)
+	made := s.opens(mia, "erasure")
+	at := wire.At(s.now().Add(time.Hour))
+	again := map[string]any{"result": "done", "round": 1, "repeated": at}
+	if code := s.confirms("k12", made.ID, again); code != "forbidden.holder" {
+		t.Errorf("a holder that was not asked erases again: %q", code)
+	}
+	s.done(made.ID, 1, "done", "k02")
+	for range 2 {
+		if code := s.confirms("k02", made.ID, again); code != "" {
+			t.Fatalf("K02 has erased again: %q", code)
+		}
+	}
+	wanted := []string{"opened", "confirmed k02 done", "repeated k02 done"}
+	if found := s.proofs(); !slices.Equal(found, wanted) {
+		t.Errorf("evidence %q", found)
+	}
+	found := s.sees(mia, made.ID)
+	if found.State != "waiting_for_holders" || found.part("k02") != "done" {
+		t.Errorf("after the repetition: %+v", found)
+	}
+	for _, each := range found.Holders {
+		if repeated := each.Repeated.Equal(at.Time); repeated != (each.Component == "k02") {
+			t.Errorf("%s has erased again at %s", each.Component, each.Repeated)
+		}
+	}
+	code := s.confirms("k02", made.ID, map[string]any{"result": "partial", "round": 1})
+	if code != "conflict.confirmed" {
+		t.Errorf("another result without a repetition: %q", code)
+	}
+	s.silent()
+}

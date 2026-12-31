@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"net/http"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -27,6 +28,11 @@ type Docket interface {
 	Confirm(
 		ctx context.Context, id wire.ID, component string, said requests.Confirmation,
 	) (wire.EvidenceRef, error)
+	// Erasures returns a page of the erasures that a holder has confirmed since a time, and where the next one
+	// starts, or an empty ID.
+	Erasures(
+		ctx context.Context, component string, since time.Time, after wire.ID,
+	) ([]requests.Erased, wire.ID, error)
 	Decide(
 		ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
 	) (requests.Request, error)
@@ -50,7 +56,7 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	d := dataRequests{docket, rights, people}
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
-		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export,
+		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export, "listErasures": d.erasures,
 	}
 }
 

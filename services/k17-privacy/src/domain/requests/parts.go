@@ -50,6 +50,9 @@ type Part struct {
 	Said      Confirmation
 	Confirmed time.Time
 	Evidence  wire.EvidenceRef
+	// Repeated is when the holder last learned that it had to erase again, and Repetition is the entry about it.
+	Repeated   time.Time
+	Repetition wire.EvidenceRef
 }
 
 // Confirmation is what a holder says about its part, as the contract has it.
@@ -62,6 +65,8 @@ type Confirmation struct {
 	Certificates []wire.ID          `json:"destruction_certificates,omitempty"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+	// Repeated is when the holder has learned that it has to erase again; zero in every other confirmation.
+	Repeated wire.Timestamp `json:"repeated,omitzero"`
 }
 
 // same says whether two confirmations have the same content.

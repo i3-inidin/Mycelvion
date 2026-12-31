@@ -11,6 +11,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | Decisions of the controller (LLD 3.3) | built |
 | Handing over the data of an access request (LLD 3) | built |
 | Destruction of keys, proof package (LLD 3.4) | built |
+| Erasures that a holder has to carry out again after a restore (LLD 3.6); after a restore of the database of K17 itself not yet | built |
 | Fact sheet and records of processing (LLD 4.2); as PDF not yet | built |
 | Pilot mode of an area (LLD 5) | built |
 
@@ -18,7 +19,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.8 | provided |
+| `k17.privacy.v1` | 0.9 | provided |
 | `k17.events.v1` | 0.4 | published |
 | `k17.holders.v1` | 0.7 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
@@ -98,6 +99,8 @@ Health as in every unit. Notices that need somebody although the unit works:
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
 
+**After a restore of a holder** nothing has to be done here: the holder asks for its erasures and carries them out again, and the request shows when (`repeated`). **After a restore of the database of K17 itself** the requests that were opened since the backup are gone, and no notice says so. People have to open them again. A proof package that somebody has kept shows which erasure it was.
+
 A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date. An erasure is `closing` as long as K18 has not destroyed every key of the person; `keys` in the request says how far it is. Every request is `closing` until its proof package is there, usually for a minute.
 
 One log line per request, without content.
@@ -107,6 +110,7 @@ One log line per request, without content.
 - A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`, `privacy.manage`, `privacy.read`, `pilot.manage`), always for the area of the token. A hold of another area is answered like one that does not exist, and so is every request that the caller may not see.
 - Everybody can open and see their own requests without a right. So the unit itself refuses agents and every other purpose than `audit` there.
 - A holder confirms only its own part: the certificate names it. It confirms a round, so a late confirmation from before the erasure in K02 counts for nothing.
+- After a restore a holder learns the pseudonyms of the erasures that it has confirmed itself, and nothing about others. The question needs the certificate of a holder and the purpose `system.data-requests`.
 - Nobody can complete a request without a holder. K17 signs a proof package only after it has checked the checkpoint and the proof of every entry itself.
 - The data of an access request is only for the person concerned and for the data protection officer who has opened the request for them. K17 gets each page from its holder in that moment, writes the entry `k17.access-request` before anybody gets it, and keeps and logs nothing of it.
 - A decision about a request needs `privacy.manage` in its area. K09 erases objects in the name of the person who decides, and only those that it has listed itself.
