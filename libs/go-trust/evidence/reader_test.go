@@ -178,7 +178,7 @@ func TestAnEntryOfSomebodyElseEndsTheReading(t *testing.T) {
 		"of a run": func() error { return reader.OfRun(ctx, own.Run, "w.deletion", 0, take) },
 	} {
 		err := read()
-		const place = `entry 1 of epoch 1, type w.deletion, by "spiffe://test/k09-connector-files"`
+		const place = `entry 1 of epoch 1, type w.deletion, by "spiffe://test/k09-connector-files", hash sha256:`
 		if !errors.Is(err, evidence.ErrWriter) || !strings.Contains(err.Error(), place) || count != 1 {
 			t.Errorf("%s: %d entries were taken, %v", name, count, err)
 		}

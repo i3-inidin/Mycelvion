@@ -7,7 +7,7 @@ What a Rust component needs from the trust kernel, so that failing closed exists
 | Part | What it does |
 |---|---|
 | `Kernel` | Connects a unit with the parts below, from its settings |
-| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `rust-service`. `Reader` finds the component's own entries of a type since a time, over all epochs, for a component whose database was put back |
+| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `rust-service`. `Reader` finds the entries of a type that the units of the component have written since a time, over all epochs and with the unit of each, for a component whose database was put back |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `revocations` | Follows K02's cut-off list, with which `rust-callctx` checks access tokens |
 | `keys` | Keeps the verification keys of K18 for the purposes that a component names; data keys that K18 wraps and opens, with which a component seals its data and finds sealed values by an index |
@@ -20,7 +20,7 @@ Not here, because no Rust component needs it: decisions of K03, signatures of K1
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.61 | entries are checked with it before they are sent |
+| `k13.event-types.v1` | 0.64 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.6 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k18.key-service.v1` | 0.6 | called |
@@ -52,6 +52,7 @@ Not a program.
 ## Security notes
 
 - What `Reader` finds is everything or an error, never a part.
+- Some types are exact in the catalogue ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 2.2): a component acts upon their entries, so only the units that the catalogue names may write them. K13 refuses all others, and `Reader` looks again. When somebody else has written one, nothing is given back, and the answer is `halted.evidence` with `evidence::Foreign` as its reason: number, epoch, type, source and hash of the entry. Ask `Foreign::behind` before you take the code for a K13 that does not answer; this is an answer. In tests `Chain::forge` keeps an entry that K13 would refuse.
 - An entry counts only when K13 has confirmed it within two seconds. Otherwise the answer is `halted.evidence`, and the component takes no effect. Nothing is kept to be written later.
 - When K13 refuses a component as a writer, that is a halt too: the component cannot give evidence.
 - Until the first halt state, and 30 seconds after the last confirmed one, every call halts. A state older than the known one is not a confirmation, because it could lack a halt.
