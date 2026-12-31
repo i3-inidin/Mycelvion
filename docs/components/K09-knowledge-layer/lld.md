@@ -443,6 +443,7 @@ Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.l
 | L09-3 | Embedding model per data class | K10 chooses one model per generation, for content without a label (3.1). Whether an area needs a second one for a higher class is open; until then such objects are found by their words |
 | L09-4 | Rights for OData and REST sources beyond `mapped` | Per customer source in the connector configuration |
 | L09-5 | Originals store at site A (Azure) | S3-compatible gateway or Blob adapter; check in the K18 deployment design |
+| L09-6 | A hit of a live search (4.1, step 3) that K09 has never ingested has no object in its database, so `POST /v1/references` (3.4) would call it `unknown`, and K05 would hold back every claim about it for good | To be solved before a connector with live search is built. K09 has to know what it has released from there under which ID, without its content, or say in the answer that the question does not apply to it |
 
 ---
 
