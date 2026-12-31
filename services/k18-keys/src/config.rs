@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use mycelvion_service::Settings;
+use mycelvion_store::SignIn;
 
-use crate::adapters::database::SignIn;
 use crate::adapters::openbao::Place;
 
 /// The file of the key store for development in the directory that a unit has for its state.
@@ -51,21 +51,11 @@ impl Config {
     /// Reads the settings of a unit with this profile. Their faults are in the settings
     /// afterwards.
     pub fn read(settings: &mut Settings, profile: &str) -> Self {
-        let server = settings.optional("DATABASE_SERVER");
         let [lowest, highest] = RETENTIONS;
         Self {
             issuer: settings.text("ISSUER"),
             backups: settings.duration("BACKUP_RETENTION", RETENTION, lowest, highest),
-            database: SignIn {
-                address: settings.endpoint("DATABASE_ADDRESS"),
-                server: server.unwrap_or_else(|| "k18-database".to_owned()),
-                name: settings.text("DATABASE_NAME"),
-                user: settings.text("DATABASE_USER"),
-                password: settings
-                    .file("DATABASE_PASSWORD_FILE")
-                    .trim_ascii()
-                    .to_vec(),
-            },
+            database: SignIn::read(settings),
             store: store(settings, profile),
         }
     }

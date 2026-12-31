@@ -6,13 +6,11 @@ use std::sync::Arc;
 
 use mycelvion_callctx::Pending;
 use mycelvion_contract::{Cause, with_causes};
+use mycelvion_store::{Access, Fault, Parameter, Row, Session, Type, answered};
 use mycelvion_wire::{Hash, Timestamp};
 use tokio::sync::{mpsc, oneshot};
-use tokio_postgres::Row;
-use tokio_postgres::types::Type;
 use tracing::{info, warn};
 
-use super::{Access, Parameter, Session, answered, refusal};
 use crate::domain::Refusal;
 use crate::domain::journal::{Chain, Journal, JournalRef, Record};
 
@@ -160,7 +158,7 @@ async fn take(session: &Session) -> Result<i32, Refusal> {
     for number in 1_i32.. {
         let named: [Parameter<'_>; 1] = [(&number, Type::INT4)];
         let answer = answered(session.query_typed_one(TAKE, &named)).await?;
-        if answer.try_get(0).map_err(refusal)? {
+        if answer.try_get(0).map_err(Fault::from)? {
             return Ok(number);
         }
     }

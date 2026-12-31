@@ -32,18 +32,13 @@ In CI the whole platform runs together, and `stand check keys` ([stand](../../to
 
 ## Configuration
 
-Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`), with the prefix `MYCELVION_K18_`, and:
+Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)), of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`) and of the database ([rust-store](../../libs/rust-store/README.md)), with the prefix `MYCELVION_K18_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K18_ISSUER` | – | Address of K02 as it stands in access tokens |
 | `MYCELVION_K18_K17_ADDRESS` | – | Address of K17, which knows the legal holds |
 | `MYCELVION_K18_BACKUP_RETENTION` | `720h` | How long the longest-lived backup of the key store or of this database is kept, from `1h` to `87600h`. It stands in every destruction certificate, so it must not be shorter than the truth |
-| `MYCELVION_K18_DATABASE_ADDRESS` | – | PostgreSQL as `host:port`; it must speak TLS 1.3 with `X25519MLKEM768` and show a certificate of the installation |
-| `MYCELVION_K18_DATABASE_SERVER` | `k18-database` | Name in that certificate |
-| `MYCELVION_K18_DATABASE_NAME` | – | Name of the database, which belongs to the unit alone |
-| `MYCELVION_K18_DATABASE_USER` | – | User that owns the database |
-| `MYCELVION_K18_DATABASE_PASSWORD_FILE` | – | File with the password of the user |
 | `MYCELVION_K18_STATE_DIR` | – | Directory in which the key store for development keeps its file; not needed with another one |
 | `MYCELVION_K18_STORE` | `test` in the profile `development` | The key store: `openbao`, or `test`, which no other profile may have |
 | `MYCELVION_K18_K18_STORE_ADDRESS` | – | Address of OpenBao; it must speak the TLS of the installation and show a certificate with the name `k18-store` |

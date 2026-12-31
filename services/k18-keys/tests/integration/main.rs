@@ -3,7 +3,6 @@
 
 mod bench;
 mod caller;
-mod container;
 mod destruction;
 mod facade;
 mod journal;
