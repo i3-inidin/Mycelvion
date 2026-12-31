@@ -69,6 +69,8 @@ type answers struct {
 // judge accepts every answer that a unit gives for itself.
 func (a *answers) judge(operation *contract.Operation, allowed bool, refusal *problem.Problem) error {
 	switch {
+	case asksForHealth(operation):
+		return told(allowed, refusal)
 	case !allowed && refusal == nil:
 		return errors.New("the unit does what a stranger wants")
 	case !allowed && !refusal.HasReason("forbidden.edge"):

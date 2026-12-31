@@ -9,7 +9,7 @@ use std::time::Duration;
 use http::StatusCode;
 use mycelvion_callctx::DEADLINE;
 use mycelvion_service::local_installation::Installation;
-use mycelvion_service::{Answer, Outcome, Parts, Provided, Request, Server, listen};
+use mycelvion_service::{Acceptors, Answer, Outcome, Parts, Provided, Request, Server, listen};
 use mycelvion_wire::Timestamp;
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
@@ -125,12 +125,12 @@ async fn a_handler_that_fails_gives_an_error_of_its_component() {
 async fn the_end_does_not_wait_for_a_connection_without_a_request() {
     let installation = Installation::new().unwrap();
     let identity = installation.identity("k09").await.unwrap();
-    let acceptor = identity.acceptor(true).unwrap();
+    let acceptors = Acceptors::of(&identity).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let stop = CancellationToken::new();
     let server = server(parts(&Arc::default()));
-    let running = tokio::spawn(listen(listener, acceptor, server, stop.clone()));
+    let running = tokio::spawn(listen(listener, acceptors, server, stop.clone()));
     let _silent = TcpStream::connect(address).await.unwrap();
     let secured = TcpStream::connect(address).await.unwrap();
     let caller = installation.identity("k05").await.unwrap();

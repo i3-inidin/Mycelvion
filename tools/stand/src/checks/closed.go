@@ -35,9 +35,14 @@ const memory = time.Minute
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
 // (I-03): every operation answers every component with a halt. It neither does what was asked, nor does
 // it refuse for a reason that is missing in the evidence chain. Callers from outside who show nothing get
-// nothing either. Only the telemetry works, so that somebody notices, and what the design lets go on. K22
-// goes on, because the callers of this check get their certificates from it.
+// nothing either. Only the telemetry works, so that somebody notices, and what the design lets go on; and
+// every unit still says how it is. K22 goes on, because the callers of this check get their certificates
+// from it.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
+	// While a unit starts, it answers everything with that, whoever else is there.
+	if err := stand.Ready(ctx); err != nil {
+		return fmt.Errorf("not every unit can do its work:\n%w", err)
+	}
 	signer, err := jose.GenerateLocalSigner()
 	if err != nil {
 		return err
@@ -84,6 +89,8 @@ func goesOn(operation *contract.Operation) bool {
 // halted is the judge of a stand without a trust kernel.
 func halted(operation *contract.Operation, allowed bool, refusal *problem.Problem) error {
 	switch {
+	case asksForHealth(operation):
+		return told(allowed, refusal)
 	case allowed && goesOn(operation) && (refusal == nil || refusal.Class == problem.Invalid):
 		return nil
 	case refusal == nil:

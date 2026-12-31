@@ -80,6 +80,7 @@ impl Problem {
             class,
             retry_after: seconds.filter(|wait| *wait > 0).map(Duration::from_secs),
             cause: None,
+            provider: None,
             alert: Alert::Page,
         })))
     }

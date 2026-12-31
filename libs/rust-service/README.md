@@ -6,10 +6,10 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 
 | Part | What it does |
 |---|---|
-| `main`, `run`, `Component`, `Base` | Start, enrolment, parts beside the server, orderly end |
+| `main`, `run`, `Component`, `Base` | Start, enrolment, the entrance for other components, parts beside the server, orderly end |
 | `Settings` | Reads settings from the environment and reports all faults together |
-| `Health` | Tells on the loopback interface whether the unit is alive and ready |
-| `Server`, `Provided`, `listen` | Serves contracts: checks each request, runs the handler, checks the answer |
+| `Health` | Knows whether the unit is ready, since when, and why not |
+| `Server`, `Provided`, `listen`, `Acceptors` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `Host`, `Base::listen` | A second listener for requests that belong to no contract, such as those a proxy passes on |
 | `Visit`, `Accounts` | What a request leaves behind, whoever answers it: evidence of a refusal, measurement, step of its run, log line |
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
@@ -21,6 +21,7 @@ A request passes these checks in this order; the first that fails gives the code
 
 | Check | Code |
 |---|---|
+| The component of the unit has started | `unavailable.starting` |
 | The operation is in the contract | `invalid.not_found` |
 | The caller has a certificate of the installation | `forbidden.identity` |
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
@@ -35,11 +36,14 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go to the `Recorder` before the answer leaves, unless the handler has already recorded them; if that fails, the answer is what the recorder returns, normally `halted.evidence`. Operations that also run during a halt are named with `Provided::during_halt`.
 
+Every unit has one operation more than its component: `getUnitHealth` says whether the unit is ready, since when, and for which components it waits ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.6). The unit answers it as soon as it has its certificate, also while its component starts, during a halt and without the trust kernel. A condition of readiness (`Health::add`) names a missing component through its error: a problem with a provider in it, as `Client`, `rust-store` and `rust-trust` return them (`Problem::with_provider`).
+
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.5 | the codes above |
+| `k18.unit-health.v1` | 0.1 | provided for every unit; no `unit.json` names it |
 | `k15.telemetry.v1` | 0.17 | embedded: the names and values that may leave a unit, and what is said about each measurement |
 | Interface catalogue, sections 2 to 5 | 1.8 | implemented |
 
@@ -77,7 +81,10 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 - Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code; `calls.duration` by operation, provider and code; `refusals`, what an agent wanted and did not get; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base::telemetry`. One that the contract names must be as the contract says; otherwise it does not leave the unit and counts in `telemetry.lost`.
 - `clock.error` is missing: the system tells it only through a call that needs `unsafe` code, which this library does not contain.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
-- During the start `/readyz` names the component the unit waits for. When a part of the unit ends or panics, the unit ends and names the part.
+- `/readyz` says since when the unit is ready or not, all reasons why it is not, and which components it waits for. Other components learn the same over `k18.unit-health.v1`, but not the reasons. The unit looks at its conditions every ten seconds and whenever somebody asks.
+- Two lines of the log say how far a start is: `answering other components`, when the unit has its certificate, and `ready`, when its component is there. A second listener takes requests only from then on. Until then everybody needs a certificate, also for operations that ask for none.
+- The unit does not count the requests that it refuses because it is still starting (`unavailable.starting`). The callers count them; otherwise every new start would look like a fault of the unit.
+- When a part of the unit ends or panics, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work.
 - At the end no new request begins; running ones get 20 seconds, then the parts of the unit end.
 

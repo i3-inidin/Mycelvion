@@ -11,7 +11,7 @@ It does not know what runs the units. It asks them over their contracts, at the 
 | `src/domain/readiness` | The items of the guide, and how the result of a report comes about |
 | `src/domain/installation` | Where an installation answers |
 | `src/adapters/authority` | What it means when K22 gives the check no certificate |
-| `src/adapters/units` | R-01: whether every unit answers under its own name |
+| `src/adapters/units` | R-01: whether every unit answers under its own name and is ready |
 | `src/api` | The report, as a document and as text |
 | `src/config` | The command line and the files it names |
 
@@ -24,6 +24,7 @@ What this version looks at: R-01, and what people confirm for R-12 to R-14. All 
 | `k18.installation.v1` | 0.1 | read: where the installation answers |
 | `k18.readiness.v1` | 0.1 | written: the report as a document |
 | `k22.certificates.v1` | 0.1 | consumed, for the certificate of the check |
+| `k18.unit-health.v1` | 0.1 | consumed: every unit says whether it is ready |
 
 ## Run locally
 
@@ -75,7 +76,9 @@ None. Everything is on the command line.
 
 - **Ways.** For the time of the check it needs a way to every address in the file. No unit has such a way (K18 LLD 6.3), so whoever runs the units opens it for the check and closes it again.
 - **Time.** The check ends after five minutes at the latest. What it has not reached by then is `unknown`.
-- **Whether a unit is ready now** (its database answers, its halts are fresh) is not in the report yet, so R-01 cannot pass. A unit says it at two places, and the check can ask at neither of them: on its own machine, where only its runtime asks (`/unit -health`), and in the measurements that K15 collects (`mycelvion.<kNN>.ready`). Whoever runs the units can see it there. A Go unit opens its address for others only after its whole start, so a unit that has proved its name has at least started.
+- **A unit that is not ready** says since when, and for which other components it waits (K18 LLD 5.6). When many wait for the same one, look at that one first. A unit that waits for nobody has a reason of its own, and its log names it. The check does not wait: a unit that still starts is not ready.
+- **K22** has no operation for that. It proves its name at each of its addresses, and the certificate of the check shows that it works.
+- **A unit that does not know the question**, because it is older, or that refuses it, stays `unknown`. The cause has its answer.
 
 ## Security notes
 
