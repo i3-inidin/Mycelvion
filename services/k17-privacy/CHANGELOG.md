@@ -18,3 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Data of an access request: for seven days the person concerned gets what every holder has about them, page by page and straight from the holder. A holder without an export in the registry can no longer name one in a partial result.
 - K09 hands over what it has about a person.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).
+
+### Fixed
+
+- After an emergency rotation of the key for checkpoints, a checkpoint by the new key was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first.
