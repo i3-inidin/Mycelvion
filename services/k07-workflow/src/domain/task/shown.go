@@ -5,7 +5,9 @@ package task
 import (
 	"encoding/json/jsontext"
 	"fmt"
+	"strings"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/definition"
 )
 
@@ -30,21 +32,55 @@ type Shown struct {
 	Flags  Flags                       `json:"flags,omitzero"`
 }
 
-// Shows returns what the person sees, in the order of the definition and unshortened. A step that this run has
-// gone past is not there. When something is missing that every run has, that is an error: nobody decides
-// without it.
-func (t *Task) Shows(outputs map[string]Output) ([]Shown, error) {
-	shown := []Shown{}
+// Content is what a person gets to see for a task (TaskDetail in the contract).
+type Content struct {
+	// Shows is in the order of the definition, and every value is whole.
+	Shows []Shown `json:"shows"`
+	// Absent names the steps that belong to the task and that this run has gone past, so that nobody takes the
+	// rest for everything.
+	Absent []string `json:"absent,omitzero"`
+	// Preview is the action that comes later, if the task shows one.
+	Preview *Preview `json:"preview,omitzero"`
+}
+
+// Preview is the action that a later step declares (ActionPreview in the contract), as K11 has answered about it
+// in a dry run (K11 LLD 3.6). The later step declares exactly this.
+type Preview struct {
+	ActionType string `json:"action_type"`
+	// Tool is the name with the version that K04 had admitted when K11 was asked.
+	Tool   string `json:"tool"`
+	Target string `json:"target"`
+	// Parameters are in the normal form that K11 has returned, not as K07 has worked them out.
+	Parameters jsontext.Value `json:"parameters"`
+	// Hash is that of the parameters, from the same answer. K07 never works it out itself.
+	Hash wire.Hash `json:"params_hash"`
+}
+
+// isWhole reports whether everything is there that K11 has to say, for one version of the tool.
+func (p *Preview) isWhole() bool {
+	if p == nil {
+		return false
+	}
+	_, version, _ := strings.Cut(p.Tool, "@")
+	return version != "" && len(p.Parameters) > 0 && p.Hash != ""
+}
+
+// Shows returns what the person sees, without the preview. When something is missing that every run has, that
+// is an error: nobody decides without it.
+func (t *Task) Shows(outputs map[string]Output) (Content, error) {
+	content := Content{Shows: []Shown{}}
 	for _, source := range t.Definition.Shows(t.Step) {
 		output, there := outputs[source.Name]
 		switch {
 		case there:
-			shown = append(shown, Shown{
+			content.Shows = append(content.Shows, Shown{
 				From: source.Name, Value: output.Value, Fields: source.Fields, Flags: output.Flags,
 			})
 		case source.Always:
-			return nil, fmt.Errorf("the task %s shows %s, and the run does not have it", t.Step.ID, source.Name)
+			return Content{}, fmt.Errorf("the task %s shows %s, and the run does not have it", t.Step.ID, source.Name)
+		default:
+			content.Absent = append(content.Absent, source.Name)
 		}
 	}
-	return shown, nil
+	return content, nil
 }

@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k07-workflow.openapi.yaml contracts/k07-workflow.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k07-workflow.openapi.yaml contracts/k07-workflow.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
  "contract": "k07.workflow.v1",
- "version": "0.5.1",
+ "version": "0.5.2",
  "consumers": [
   "k01",
   "k08"
@@ -1570,7 +1570,7 @@
       "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
      },
      "tool": {
-      "description": "Tool by its name in K04; a run uses the version that is admitted then",
+      "description": "Tool by its name in K04. The step uses the version that is admitted when it begins, or the one that a decision before it has bound\n",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
      },
@@ -2110,7 +2110,7 @@
         ]
        },
        "binding": {
-        "description": "Hash of the bound content of a decision (K07 LLD 3.1)",
+        "description": "Hash of the bound content of a decision (K07 LLD 3.1), SHA-256 over the canonical JSON (RFC 8785) of Bound\n",
         "allOf": [
          {
           "$ref": "#/$defs/common.Hash"
@@ -2128,6 +2128,14 @@
          "$ref": "#/$defs/k07-workflow.Shown"
         }
        },
+       "absent": {
+        "description": "Earlier steps that belong to the task and that this run has gone past, so shows does not have them. K01 says so\n",
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+         "$ref": "#/$defs/k07-definition.Name"
+        }
+       },
        "preview": {
         "$ref": "#/$defs/k07-workflow.ActionPreview"
        }
@@ -2136,6 +2144,7 @@
     ]
    },
    "k07-workflow.Shown": {
+    "description": "K01 shows every value whole. Where a page shows less, e.g. a cut text or a field that is folded away, it says so at that place and leads to the rest (K07 LLD 3.1).\n",
     "type": "object",
     "required": [
      "from",
@@ -2170,28 +2179,60 @@
     }
    },
    "k07-workflow.ActionPreview": {
-    "description": "The action that a later step will declare, with parameters that do not change any more. K11 still decides about it when it is declared.\n",
+    "description": "The action that a later step will declare, exactly as it is here. It is what K11 has answered in a dry run (evaluateDeclaration, K11 LLD 3.6), which is no permission: K11 still decides about the action when it is declared.\n",
     "type": "object",
     "required": [
      "action_type",
      "tool",
      "target",
-     "parameters"
+     "parameters",
+     "params_hash"
     ],
     "properties": {
      "action_type": {
-      "type": "string"
+      "$ref": "#/$defs/k11-action.ActionType"
      },
      "tool": {
-      "type": "string"
+      "description": "With the version that was admitted when K11 was asked; the later step takes no other one",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k11-action.ToolRef"
+       }
+      ]
      },
      "target": {
-      "type": "string"
+      "$ref": "#/$defs/k11-action.Target"
      },
      "parameters": {
-      "type": "object"
+      "type": "object",
+      "description": "In the normal form that K11 has returned"
+     },
+     "params_hash": {
+      "description": "Hash of the normalised parameters as K11 gives it (K11 LLD 2.2); K07 never works it out",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
      }
     }
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k11-action.ToolRef": {
+    "description": "Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}@(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k11-action.Target": {
+    "description": "Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The operator names the targets in the configuration of K11 (K11 LLD 2.5); self is the principal's own.\n",
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 256,
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
    },
    "op.getTask.200": {
     "$ref": "#/$defs/k07-workflow.TaskDetail"

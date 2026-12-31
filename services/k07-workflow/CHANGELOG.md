@@ -10,7 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet, except those on definitions.
 - The engine as a program of its own, `k07-temporal`, and the connection with it: a run goes on at its time or when there is news, and stands still while K07 cannot work. No run uses it yet.
 - Definitions are read from YAML and from K04. Whatever can be known before a run is checked: order, names and times, what the expressions read and give, and what a person sees for a task.
+- The binding of a decision, in a form that is proposed and not confirmed yet (K07 LLD 8, L07-4), and the steps that a task shows and that the run has gone past. No operation uses them yet.
 - The rules for inputs, form values, messages and tasks, which do not depend on where a run keeps its state. No operation uses them yet.
 - More checks of definitions: limits of values fit their type and leave room for a value, reminders come before the deadline of their campaign, and confirmations are recorded elsewhere only for `compliance-attestation`. A workflow that is admitted already and fails one of them is no longer offered (K07 LLD 3); the log says why, and its author registers a corrected version.
 - The unit waits for its engine for as long as that is away at the start, and ends at once when somebody else answers in its place.
-- The contracts of stage 2: `k07.workflow.v1` 0.5.1, `k07.definition.v1` 0.2, `k07.events.v1` 0.2.
+- The contracts of stage 2: `k07.workflow.v1` 0.5.2, `k07.definition.v1` 0.2, `k07.events.v1` 0.2.
