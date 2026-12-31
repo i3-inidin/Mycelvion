@@ -4,15 +4,15 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), and the administration of sources and knowledge spaces (LLD 2.3 and 2.4). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), and the deletion log with the erasures that K17 decides about (LLD 3.4). Not built yet: live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.13 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace` |
+| `k09.retrieval.v1` | 0.14 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
 | `k09.availability.v1` | 0.2 | provided |
-| `k09.events.v1` | 0.2 | published: `k09.source.state` |
+| `k09.events.v1` | 0.2 | published: `k09.source.state`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k10.model.v1` | 0.4 | called for the vector of a question (`embed`), on behalf of its person |
 | `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions |
@@ -52,5 +52,6 @@ Health as in every unit. One log line per request, without content. The unit is 
 - Originals are given out only under the purposes `answer-question`, `act-on-behalf` and `audit`.
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
 - K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
+- Only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
 - A change takes effect only with its entry in the evidence chain (I-03). If the transaction fails after the entry was written, the entry stands for a change without effect.
 - `trust` cannot be set: it follows from who can write into the source (ADR-0037), and a wish for another value is refused.
