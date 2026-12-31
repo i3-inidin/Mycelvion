@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 7. Licence: AGPL-3.0-only
+// Version: 8. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -66,6 +66,12 @@ when { principal in Mycelvion::Group::"rule-admins" };
 @reason("K11 LLD 3.4: people who decide actions that a rule refers to a person")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"action.approve", resource is Mycelvion::Target)
 when { principal in Mycelvion::Group::"action-approvers" };
+
+// Whom a workflow asks is in its definition, which somebody else has admitted (K04).
+@id("default.task.members-complete")
+@reason("K07 LLD 3: the members of a group complete the tasks that a workflow has for it")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"task.complete", resource is Mycelvion::Group)
+when { principal in resource };
 
 @id("default.audit.auditors-read")
 @reason("K13 LLD 5.1: internal audit and security read the entries of their area")
