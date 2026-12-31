@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	databaseImage = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
-	eventsImage   = "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f"
+	eventsImage = "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f"
 
 	// platform is the network of all units; it has no way to the outside. Only a unit whose
 	// description names something outside, or somebody who comes in from there, is also in the open one.
@@ -90,7 +89,7 @@ func (s *Stand) composeFile() ([]byte, error) {
 	content := file{
 		Name:     "mycelvion",
 		Networks: map[string]network{platform: {Internal: true, IPAM: within(subnet)}},
-		Services: map[string]service{databaseName: s.database(), eventsName: s.events()},
+		Services: map[string]service{eventsName: s.events()},
 		Volumes:  map[string]struct{}{},
 	}
 	for _, unit := range s.installation.Units {
@@ -106,6 +105,11 @@ func (s *Stand) composeFile() ([]byte, error) {
 			content.Services[place] = described
 		}
 	}
+	connections, err := demand(content.Services)
+	if err != nil {
+		return nil, err
+	}
+	content.Services[databaseName] = s.database(connections)
 	if err := s.addOutside(&content); err != nil {
 		return nil, err
 	}
@@ -230,6 +234,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"
+		settings["DATABASE_CONNECTIONS"] = strconv.Itoa(connectionsOf(unit))
 	}
 	return settings
 }
@@ -242,28 +247,6 @@ func addressOf(workload string) string {
 
 func addressSetting(workload string) string {
 	return strings.ToUpper(strings.ReplaceAll(workload, "-", "_")) + "_ADDRESS"
-}
-
-// database returns PostgreSQL with post-quantum TLS only. A client needs a certificate of the
-// installation and a password.
-func (s *Stand) database() service {
-	described := s.container(databaseName, databaseImage)
-	described.Environment = map[string]string{ //nolint:gosec // names the file of the password
-		"PGDATA": "/data/database", "POSTGRES_PASSWORD_FILE": "/run/input/password",
-	}
-	described.Volumes = []volume{
-		s.input("programs/"+databaseName, "/run/input"), s.mount("data/"+databaseName, "/data"),
-	}
-	described.Temporary = []string{"/tmp", "/var/run/postgresql"}
-	described.Command = []string{"postgres"}
-	for _, setting := range []string{
-		"ssl=on", "ssl_min_protocol_version=TLSv1.3", "ssl_groups=X25519MLKEM768",
-		"ssl_cert_file=/run/input/identity.pem", "ssl_key_file=/run/input/identity.pem",
-		"ssl_ca_file=/run/input/anchors.pem", "hba_file=/run/input/access.conf",
-	} {
-		described.Command = append(described.Command, "-c", setting)
-	}
-	return described
 }
 
 // events returns the server of the event transport.
