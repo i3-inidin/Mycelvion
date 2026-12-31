@@ -19,7 +19,7 @@ const (
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 	// updateRequest leaves out what the outbox marks (Told). The note goes with the end of the request.
 	updateRequest = `UPDATE data_request SET evidence = $2, resumed = $3, delayed = $4, ended = $5, rejected = $6,
-  erased = $7, note = CASE WHEN $5::timestamptz IS NULL THEN note END WHERE id = $1`
+  erased = $7, entries = $8, note = CASE WHEN $5::timestamptz IS NULL THEN note END WHERE id = $1`
 	// savePart keeps what has become of a holder's part. The parts of a new request are not there yet.
 	savePart = `INSERT INTO data_request_part
   (request, component, first, state, round, asked, confirmation, confirmed, evidence)
@@ -34,7 +34,7 @@ ON CONFLICT (request, component) DO UPDATE SET state = excluded.state, round = e
 	lockRequest = "SELECT id FROM data_request WHERE id = $1 FOR UPDATE"
 
 	selectRequests = `SELECT id::text, kind, subject, opener, area, note, opened, due, evidence, resumed, erased,
-  told, delayed, ended, rejected,
+  told, delayed, ended, rejected, entries,
   (SELECT jsonb_agg(jsonb_build_object('component', component, 'first', first, 'state', state, 'round', round,
     'asked', asked, 'confirmation', confirmation, 'confirmed', confirmed, 'evidence', evidence)
     ORDER BY component) FROM data_request_part WHERE request = data_request.id) AS parts,
@@ -59,9 +59,11 @@ type Requests struct {
 	Records
 	// Holders are those that a new request asks: the registry of the holders.
 	Holders []requests.Holder
-	// Objects erases the objects that the controller has chosen, and Keys destroys the rings of a person.
+	// Objects erases the objects that the controller has chosen, Keys destroys the rings of a person, and
+	// Proofs makes the proof packages.
 	Objects Eraser
 	Keys    Destroyer
+	Proofs  Maker
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
 }
@@ -91,7 +93,7 @@ func (r *Requests) Open(
 			return "", err
 		}
 		opened := requests.Step{Change: requests.WasOpened}
-		if made.Evidence, err = r.Journal.Changed(ctx, made, opened); err != nil {
+		if made.Evidence, err = r.prove(ctx, &made, opened); err != nil {
 			return "", err
 		}
 		if _, err := r.ask(ctx, tx, &made); err != nil {
@@ -113,7 +115,7 @@ func (r *Requests) ask(ctx context.Context, tx pgx.Tx, request *requests.Request
 		if !each.New || each.Round == 1 {
 			continue
 		}
-		reference, err := r.Journal.Changed(ctx, *request, requests.Step{Change: requests.WasResumed})
+		reference, err := r.prove(ctx, request, requests.Step{Change: requests.WasResumed})
 		if err != nil {
 			return false, err
 		}
@@ -148,7 +150,7 @@ func (r *Requests) Confirm(
 		part := request.Part(component)
 		if changed {
 			confirmed := requests.Step{Change: requests.WasConfirmed, Holder: component, Result: said.Result}
-			if part.Evidence, err = r.Journal.Changed(ctx, *request, confirmed); err != nil {
+			if part.Evidence, err = r.prove(ctx, request, confirmed); err != nil {
 				return err
 			}
 			err = r.save(ctx, tx, *request)
@@ -177,7 +179,7 @@ func (r *Requests) lock(ctx context.Context, tx pgx.Tx, statement string, id wir
 // save keeps what has become of a request and its parts.
 func (r *Requests) save(ctx context.Context, tx pgx.Tx, request requests.Request) error {
 	_, err := tx.Exec(ctx, updateRequest, string(request.ID), filled(request.Evidence), filled(request.Resumed),
-		filled(request.Delayed), filled(request.Ended), request.Refused, filled(request.Erased))
+		filled(request.Delayed), filled(request.Ended), request.Refused, filled(request.Erased), request.Entries)
 	if err != nil {
 		return err
 	}
