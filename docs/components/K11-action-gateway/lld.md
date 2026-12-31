@@ -347,7 +347,7 @@ The same action can then be executed later, as long as its action token lasts. O
 - the guardian is that of the same tool and knows the declared version, and its headers for the idempotency key and the correlation are those of the manifest;
 - exactly one route is for this action type and target;
 - every parameter in the path has one spelling only: a whole number, or a text without a slash, a backslash, a percent sign, a semicolon, a question mark, a number sign and control characters;
-- the parameter that the route calls its `place` is, letter by letter, what the tool calls the target;
+- the parameter that the route calls its `place` is, letter by letter, what the tool calls the target; one that the route calls `place_inside` names something inside the target and is not compared (K20 LLD 5.1);
 - the body has no more than 1 MiB.
 
 It looks for halts of the tool, of the action type and of the action token before it asks the guardian, as the gateway has done before; the guardian looks again directly before the tool. All three name the tool by its ID in K04, without the version.

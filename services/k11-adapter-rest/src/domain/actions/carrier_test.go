@@ -2,6 +2,7 @@ package actions_test
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"slices"
@@ -145,10 +146,15 @@ func TestACheckSendsNothing(t *testing.T) {
 	}
 }
 
-// An operator leaves out the place when the parameter names something inside the target.
-func TestWithoutAPlaceNothingIsCompared(t *testing.T) {
+// The operator has said that the parameter names something inside the target.
+func TestAPlaceInsideTheTargetIsNotCompared(t *testing.T) {
 	w, decided := newWorld(t), note()
-	w.routes.Routes[0].Place, decided.Parameters["location"] = "", jsontext.Value(`"minutes/2027"`)
+	w.routes = actions.Routes{}
+	inside := strings.Replace(guide, `"place"`, `"place_inside"`, 1)
+	if err := json.Unmarshal([]byte(inside), &w.routes); err != nil {
+		t.Fatal(err)
+	}
+	decided.Parameters["location"] = jsontext.Value(`"minutes/2027"`)
 	if outcome, err := w.carrier.Perform(t.Context(), decided); err != nil || outcome.State != actions.Done {
 		t.Errorf("%+v, %v", outcome, err)
 	}
