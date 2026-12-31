@@ -36,7 +36,7 @@ func (e *entrance) asIDM(method, path, body string) (*http.Response, string) {
 
 // success returns the status with which an operation says that it has worked.
 func success(operation *contract.Operation) int {
-	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusNoContent} {
+	for _, status := range []int{http.StatusOK, http.StatusCreated, http.StatusAccepted, http.StatusNoContent} {
 		if _, declared := operation.Responses[strconv.Itoa(status)]; declared {
 			return status
 		}

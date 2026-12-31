@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 |
+| **Version** | 31 Dec 2026, draft 0.8 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -33,9 +33,10 @@ The operation says what somebody wants, so it has the purpose:
 |---|---|
 | `answer-question` | Conversations, questions, search, passages |
 | `learn` | What a person thinks of an answer (`giveFeedback`) |
-| `act-on-behalf` | Tasks of the personal assistant, requests to agents |
-| `personal-memory` | What belongs to the person: delegations, budgets, assistant, referrals, standing orders, inbox, activity, and the directory of agents |
-| `audit` | Requests about the person's own data (`privacyRequest`) |
+| `act-on-behalf` | What agents do: tasks of the personal assistant, requests to agents and their directory, referrals, unresolved actions |
+| `personal-memory` | What belongs to the person: delegations, budgets, memory, assistant, standing orders, inbox, activity |
+| `audit` | Requests about the person's own data |
+| `operations` | Reports about agents and tools, incidents, obligations |
 | `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
 | `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 
@@ -45,14 +46,22 @@ Before a sign-in, nobody knows whose request it is. There K01 only bounds how ma
 
 ### 1.1 What other components answer
 
-K01 keeps neither conversations nor knowledge. It hands these operations on, for the person, with a token for the component that has the answer:
+K01 keeps neither conversations nor knowledge, nor what the platform knows about a person. It hands these operations on, for the person, with a token for the component that has the answer:
 
 | Operation of `k01.api.v1` | Who answers |
 |---|---|
 | `listConversations`, `startConversation`, `getConversation`, `deleteConversation`, `ask`, `giveFeedback` | K05, in the operations of the same names |
 | `search`, `cite` | K09, in `retrieve` and `getPassage` |
+| `myReferrals`, `decideMyReferral`, `listUnresolved`, `getExecution`, `resolveExecution` | K11, in `listApprovals`, `decideReferral` and the operations of the same names |
+| `agentDirectory` | K04, in `listDirectory` |
+| `myMemory`, `remember`, `changeMemory`, `forget` | K12, in `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry` |
+| `myBudgets` | K16, in `listBudgets` |
+| `myPrivacyRequests`, `privacyRequest`, `getPrivacyRequest`, `getPrivacyExport`, `getPrivacyProof` | K17, in `listRequests`, `openRequest`, `getRequest`, `getExport`, `getProofPackage` |
+| `reportBehaviour`, `listIncidents`, `getIncident`, `updateIncident`, `revalidateIncident`, `listObligations` | K21, in the operations of the same names |
 
-- **Only what the contract of K01 knows goes on:** the path, the parameters it names, and the body. No other parameter, no header and no cookie. The channel of a new conversation comes from K01, whatever the request says about it.
+- **Only what the contract of K01 knows goes on:** the path, the parameters it names, and the body. No other parameter, no other header and no cookie. The channel of a new conversation comes from K01, whatever the request says about it.
+- **The component decides who may see and do what.** K01 only narrows what is a person's own matter: `myBudgets` asks for the budgets of the person, also when they may see all of the area, and `privacyRequest` has no place for the name of somebody else. The same people do that in the views for their role (part 1, 3).
+- **The key `Idempotency-Key` goes on as it is.** The component remembers it for the person and the operation, so nobody can meet the key of somebody else.
 - **The answer comes back as it is,** after the check against both contracts.
 - **What the person can change, they learn.** The component refuses in its own words, and K01 says what these mean outside:
 

@@ -33,14 +33,23 @@ var purposes = purposesOf(map[string][]string{
 	"answer-question": {
 		"listConversations", "startConversation", "getConversation", "deleteConversation", "ask", "search", "cite",
 	},
-	"learn":         {"giveFeedback"},
-	"act-on-behalf": {"requestAgent", "getAgentRequest", "startTask", "getTask", "continueTask"},
-	"audit":         {"privacyRequest"},
+	"learn": {"giveFeedback"},
+	"act-on-behalf": {
+		"requestAgent", "getAgentRequest", "agentDirectory", "startTask", "getTask", "continueTask",
+		"myReferrals", "decideMyReferral", "listUnresolved", "getExecution", "resolveExecution",
+	},
+	"audit": {
+		"myPrivacyRequests", "privacyRequest", "getPrivacyRequest", "getPrivacyExport", "getPrivacyProof",
+	},
+	"operations": {
+		"reportBehaviour", "listIncidents", "getIncident", "updateIncident", "revalidateIncident",
+		"listObligations",
+	},
 	"personal-memory": {
 		"myDelegations", "delegate", "revokeMyDelegation", "reviewMyDelegations", "myBudgets", "myAssistant",
-		"activateMyAssistant", "myReferrals", "decideMyReferral", "myStandingOrders", "signStandingOrder",
-		"revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox", "decideInboundRequest",
-		"myAgentActivity", "agentDirectory",
+		"activateMyAssistant", "myMemory", "remember", "changeMemory", "forget", "myStandingOrders",
+		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
+		"decideInboundRequest", "myAgentActivity",
 	},
 	"system.sessions": {"getSession", "signOut", "chooseArea"},
 })

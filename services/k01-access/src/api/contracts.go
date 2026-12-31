@@ -19,10 +19,22 @@ var (
 	errorsText []byte
 	//go:embed generated/k02.scim.v1.json
 	directoryText []byte
+	//go:embed generated/k04.registry.v1.json
+	registryText []byte
 	//go:embed generated/k05.assistant.v1.json
 	assistantText []byte
 	//go:embed generated/k09.retrieval.v1.json
 	knowledgeText []byte
+	//go:embed generated/k11.action.v1.json
+	actionText []byte
+	//go:embed generated/k12.experience.v1.json
+	experienceText []byte
+	//go:embed generated/k16.budget.v1.json
+	budgetText []byte
+	//go:embed generated/k17.privacy.v1.json
+	privacyText []byte
+	//go:embed generated/k21.incidents.v1.json
+	incidentsText []byte
 )
 
 var (
@@ -36,10 +48,6 @@ var (
 	})
 	// Directory is the contract of K02 with which the customer's IDM brings its people through K01.
 	Directory = contract.MustLoad(directoryText)
-	// Assistant is the contract of K05, which talks to people through K01.
-	Assistant = contract.MustLoad(assistantText)
-	// Knowledge is the contract of K09, in which people search through K01.
-	Knowledge = contract.MustLoad(knowledgeText)
 	// Catalogue has every error K01 can return.
 	Catalogue = problem.MustLoad("k01", errorsText)
 )
