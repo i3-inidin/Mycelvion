@@ -59,6 +59,8 @@ type Issuer struct {
 	// people are those K02 knows, by IDM connection and subject; ended are those without a session.
 	people map[subject]wire.Pseudonym
 	ended  []wire.Pseudonym
+	// groups has the members of each group by its name and area.
+	groups map[groupIn][]wire.Pseudonym
 	// signIns are the sign-ins under way by the value that goes on with each, sessions what became of
 	// them by their id_token.
 	visitor  Visitor
@@ -87,7 +89,7 @@ func startIssuer(kernel *Kernel) *Issuer {
 	issuer := &Issuer{
 		t: kernel.t, catalogue: servicetest.Catalogue(kernel.t, "k02"), signer: signer,
 		revoked: []revocation{}, people: map[subject]wire.Pseudonym{},
-		signIns: map[string]*signIn{}, sessions: map[string]*signIn{},
+		groups: map[groupIn][]wire.Pseudonym{}, signIns: map[string]*signIn{}, sessions: map[string]*signIn{},
 	}
 	verifier := issuer.Verifier("k02")
 	issuer.Address = kernel.Serve("k02", server.Settings{
@@ -96,7 +98,8 @@ func startIssuer(kernel *Kernel) *Issuer {
 			"token": issuer.token, "jwks": issuer.jwks, "listRevocations": issuer.listRevocations,
 			"resolvePeople": issuer.resolvePeople, "releaseUserAssertion": issuer.releaseUserAssertion,
 			"pushAuthorization": issuer.pushAuthorization, "authorize": issuer.authorize,
-			"callback": issuer.callback, "endSession": issuer.endSession, "clientKeys": issuer.clientKeys,
+			"callback": issuer.callback, "endSession": issuer.endSession,
+			"clientKeys": issuer.clientKeys, "listGroupMembers": issuer.listGroupMembers,
 		}}},
 	})
 	// The address is the name of the issuer; nobody calls it before the test knows it.

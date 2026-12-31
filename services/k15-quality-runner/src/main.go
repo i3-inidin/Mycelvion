@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/adapters/assistant"
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/adapters/levels"
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/adapters/proofs"
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/api"
@@ -109,6 +110,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Catalogue: base.Catalogue, Log: base.Log,
 	})
 	base.Go("quality runs", runner.Work)
+	standing := levels.New(base.Telemetry, made.records, made.settings, base.Log)
+	base.Go("levels of the pilot targets", standing.Work)
 	answers := api.New(made.records, runner, made.rights, made.settings)
 	return base.Serve(made.kernel.Guarded(made.kernel.Halts(false),
 		server.Provided{Contract: api.Quality, Handlers: answers.Handlers()}))

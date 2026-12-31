@@ -1,9 +1,10 @@
-// Tests of what a second person can make of a statement.
+// Tests of what a second person can make of a statement, and of what follows from its sources.
 
 package knowledge_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
@@ -82,6 +83,36 @@ func TestAStatementHasTheHighestClassOfItsSources(t *testing.T) {
 	}
 }
 
+func TestAStatementOfAModelIsAsTrustworthyAsItsSources(t *testing.T) {
+	source, outside := takenOver(), true
+	source.ID, source.Writers = "wiki", knowledge.Curated
+	sources := map[wire.ID]knowledge.Source{source.ID: source}
+	syncs := map[wire.ID]knowledge.Sync{source.ID: {OpenContainers: []string{"guests"}}}
+	marks := map[wire.ID]knowledge.Mark{
+		"a":       {Source: "wiki", Origin: knowledge.Origin{Container: "team"}},
+		"b":       {Source: "wiki", Origin: knowledge.Origin{Container: "team", ExternalAuthor: &outside}},
+		"c":       {Source: "wiki", Origin: knowledge.Origin{Container: "guests"}},
+		"d":       {Source: "gone", Origin: knowledge.Origin{Container: "team"}},
+		"deleted": {Source: "wiki"},
+	}
+	for objects, expected := range map[string]knowledge.Trust{
+		"a": "internal", "a b": "external", "c a": "external", "a d": "external", "a deleted": "external",
+		"a unknown": "external",
+	} {
+		statement := knowledge.Statement{Generated: true}
+		for object := range strings.FieldsSeq(objects) {
+			statement.Sources = append(statement.Sources, knowledge.Support{Object: wire.ID(object)})
+		}
+		if trust := statement.TrustOf(marks, sources, syncs); trust != expected {
+			t.Errorf("of a model, on %q: %s", objects, trust)
+		}
+		statement.Generated = false
+		if trust := statement.TrustOf(marks, sources, syncs); trust != knowledge.TrustInternal {
+			t.Errorf("of a person, on %q: %s", objects, trust)
+		}
+	}
+}
+
 func TestWhatAStatementSaysAboutItself(t *testing.T) {
 	old := wire.NewID()
 	statement := knowledge.Statement{ID: wire.NewID(), Relations: []knowledge.Relation{
@@ -96,6 +127,10 @@ func TestWhatAStatementSaysAboutItself(t *testing.T) {
 	}
 	if statement.TextPlace() == statement.ReasonPlace() {
 		t.Error("text and justification are sealed for the same place")
+	}
+	itself := knowledge.Support{Passage: statement.ID, Object: statement.ID, Revision: 1}
+	if statement.Itself() != itself {
+		t.Errorf("it is cited as %+v", statement.Itself())
 	}
 	support := knowledge.Support{Passage: "p", Object: "o", Revision: 3}
 	if support.Ref() != "o/p@3" {

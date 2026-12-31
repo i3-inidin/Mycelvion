@@ -45,7 +45,9 @@ ON CONFLICT (id) DO UPDATE SET status = excluded.status, reviewer = excluded.rev
   SELECT derivative FROM derivative_input JOIN deletion USING (object)
   WHERE object = ANY($1::uuid[]) AND reason <> 'source_deleted')`
 
-	marks = "SELECT id, source, label FROM object WHERE id = ANY($1::uuid[])"
+	marks = `SELECT id, source, label, container, external_author, coalesce(media_type, '')
+FROM object LEFT JOIN revision ON revision.object = object.id AND number = object.revision
+WHERE id = ANY($1::uuid[])`
 )
 
 // Statements returns the statements with these IDs. What nobody knows is missing.
@@ -125,15 +127,19 @@ func queue(all *pgx.Batch, statement *knowledge.Statement) error {
 	return nil
 }
 
-// Marks returns what decides the data class of these objects, also of deleted ones. What nobody knows is
-// missing.
+// Marks returns what decides the data class of these objects and the trust in them, also of deleted ones.
+// What nobody knows is missing.
 func (d *Database) Marks(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Mark, error) {
 	found := map[wire.ID]knowledge.Mark{}
 	err := d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var object wire.ID
 		var mark knowledge.Mark
 		rows, _ := tx.Query(ctx, marks, convert[string](objects))
-		_, err := pgx.ForEachRow(rows, []any{&object, &mark.Source, &mark.Label}, func() error {
+		into := []any{
+			&object, &mark.Source, &mark.Label, &mark.Origin.Container, &mark.Origin.ExternalAuthor,
+			&mark.Origin.MediaType,
+		}
+		_, err := pgx.ForEachRow(rows, into, func() error {
 			found[object] = mark
 			return nil
 		})

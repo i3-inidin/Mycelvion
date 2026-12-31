@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   1. Give everybody who administers policy sets or stops in an area the role for it in the configuration of K02: `policy-admins`, `halt-operators`, or `halt-installation` for the whole installation. Rights that came from a rule of the area end with the upgrade, and bans of the area as well.
   2. Look for policy sets that name one of these actions, or that disable `default.policy.admins-manage`, `default.halt.operators`, `default.halt.installation` or `default.review.reviewers-read`, and put a version without that into force. Whatever is left is in the health report after the upgrade (`rules without effect`). A rule about all actions is not named there; it no longer counts for these five.
 - `based_on` of a proposal names the version that the evidence chain has in force, also when the database has another one or none. Whoever names another one learns the right one.
+- An area whose version in force has no valid signature of K03 halts with `k03.halted.consistency`, on all instances, and the list of policy sets says so. The unit starts nevertheless, so people can put the area right and release halts. Signatures are checked again once a minute: when the key `k03.policy` is halted, every area with policy sets of its own halts until it has new versions.
 
 ### Added
 

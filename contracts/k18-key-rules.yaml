@@ -25,7 +25,7 @@
 # can use it.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.5.0
+version: 0.6.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -209,3 +209,8 @@ rules:
     sign: [k19]
     rotation_days: 30
     max_per_second: 2000
+  - purpose: k20.data
+    wrap: [k20]
+    unwrap: [k20]
+    rotation_days: 365
+    max_per_second: 100

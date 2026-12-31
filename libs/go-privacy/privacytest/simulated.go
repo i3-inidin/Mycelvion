@@ -43,6 +43,9 @@ var Budget = contract.MustLoad(budgetText)
 type Simulation struct {
 	// Ended is the part of the same name of the library, for its own tests.
 	Ended func(ctx context.Context, tx pgx.Tx, end privacy.End) error
+	// Open is what the simulation leaves to the controller at the end of every erasure; empty means
+	// nothing.
+	Open string
 
 	database *store.Store
 	holder   *privacy.Holder
@@ -98,8 +101,14 @@ func (s *Simulation) access(ctx context.Context, tx pgx.Tx, task privacy.Task) (
 func (s *Simulation) erase(ctx context.Context, tx pgx.Tx, task privacy.Task) (privacy.Answer, error) {
 	done, err := tx.Exec(ctx, "DELETE FROM usage WHERE id IN (SELECT id FROM usage WHERE person = $1 LIMIT $2)",
 		string(task.Subject), simulatedPage)
-	if err != nil || done.RowsAffected() == 0 {
-		return privacy.NothingHeld(), err
+	if err != nil {
+		return privacy.Answer{}, err
+	}
+	if done.RowsAffected() == 0 && s.Open != "" {
+		return privacy.LeavesOpen(s.Open, privacy.Proof{}), nil
+	}
+	if done.RowsAffected() == 0 {
+		return privacy.NothingHeld(), nil
 	}
 	return privacy.GoesOn(time.Time{}, privacy.Proof{}), nil
 }

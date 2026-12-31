@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -41,20 +42,20 @@ type Once func(
 
 // policySet is PolicySet of the contract.
 type policySet struct {
-	Set             string           `json:"set"`
-	Tier            policy.Tier      `json:"tier"`
-	Area            wire.Area        `json:"area,omitzero"`
-	Version         int              `json:"version"`
-	BasedOn         int              `json:"based_on,omitzero"`
-	State           lifecycle.State  `json:"state"`
-	Hash            wire.Hash        `json:"hash"`
-	Signature       jsontext.Value   `json:"signature,omitzero"`
-	CoDetermination bool             `json:"co_determination,omitzero"`
-	ProposedBy      wire.Pseudonym   `json:"proposed_by,omitzero"`
-	ApprovedBy      wire.Pseudonym   `json:"approved_by,omitzero"`
-	Changed         wire.Timestamp   `json:"changed,omitzero"`
-	Evidence        wire.EvidenceRef `json:"evidence,omitzero"`
-	Disputed        string           `json:"disputed,omitzero"`
+	Set             string             `json:"set"`
+	Tier            policy.Tier        `json:"tier"`
+	Area            wire.Area          `json:"area,omitzero"`
+	Version         int                `json:"version"`
+	BasedOn         int                `json:"based_on,omitzero"`
+	State           lifecycle.State    `json:"state"`
+	Hash            wire.Hash          `json:"hash"`
+	Signature       *jose.SignatureSet `json:"signature,omitzero"`
+	CoDetermination bool               `json:"co_determination,omitzero"`
+	ProposedBy      wire.Pseudonym     `json:"proposed_by,omitzero"`
+	ApprovedBy      wire.Pseudonym     `json:"approved_by,omitzero"`
+	Changed         wire.Timestamp     `json:"changed,omitzero"`
+	Evidence        wire.EvidenceRef   `json:"evidence,omitzero"`
+	Disputed        string             `json:"disputed,omitzero"`
 }
 
 // policySetContent is PolicySetContent of the contract.
@@ -83,10 +84,21 @@ var refusals = map[error]string{
 func describe(version lifecycle.Version) policySet {
 	return policySet{
 		Set: version.Set, Tier: version.Tier, Area: version.Area, Version: version.Number, BasedOn: version.BasedOn,
-		State: version.State, Hash: version.Hash, Signature: version.Signature,
+		State: version.State, Hash: version.Hash, Signature: signatureOf(version),
 		CoDetermination: version.CoDetermination, ProposedBy: version.ProposedBy, ApprovedBy: version.ApprovedBy,
 		Changed: version.Changed, Evidence: version.Evidence, Disputed: version.Disputed,
 	}
+}
+
+// signatureOf returns the signature of a version, or nil when it has none or when what the database has is no pair
+// of signatures. The contract has no place for that, and people still have to see the version. Disputed says about
+// the one in force that it has no valid signature.
+func signatureOf(version lifecycle.Version) *jose.SignatureSet {
+	signature, err := jose.ParseSignatureSet(version.Signature)
+	if err != nil || len(signature.Signatures) != 2 {
+		return nil
+	}
+	return &signature
 }
 
 // refuse turns what the domain refuses into a problem of the catalogue. The proposer learns everything

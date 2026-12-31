@@ -21,7 +21,7 @@
 #             its use (ISO 8601)
 x-mycelvion-contract: k17.holders.v1
 x-mycelvion-consumers: [all]
-version: 0.6.0
+version: 0.7.0
 description: >
   The components that keep personal data. K17 asks each of the holders in every request and never says
   that a request is complete before all have confirmed. A component that begins to keep personal data
@@ -53,11 +53,15 @@ holders:
     erasure: All conversations are deleted, and with them the keys that open them
     export: { contract: k05.assistant.v1, operation: exportConversations }
   - component: k09
-    holds: Objects of sources that belong to the person, e.g. of their own mailbox
-    access: List of these objects
+    holds: >-
+      Objects of sources that belong to the person, e.g. of their own mailbox, and statements that they
+      have written, answer for or have reviewed
+    access: List of these objects, and these statements with what the person has written
     erasure: >-
-      These objects are erased with everything derived from them; objects of others that mention the
-      person are listed for the decision of the controller
+      The objects are erased with everything derived from them. The statements stay under a pseudonym that
+      leads to nobody any more. K09 cannot look for the person in objects of others, because it knows no
+      names; it says so every time, and the controller decides what else is erased
+    export: { contract: k09.retrieval.v1, operation: exportRecords }
   - component: k12
     holds: Personal store, run records and feedback
     access: >-

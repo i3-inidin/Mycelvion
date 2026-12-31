@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (what the application does, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 30 Dec 2026, draft 0.13 (what the application does, also with questions, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -55,6 +55,9 @@ The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a pers
 **The application** (`k01-web`):
 
 - **Entry.** It asks for its session first. Without one it leads the person to the sign-in by itself, but only once: if they come back without a session, for example because their browser refuses cookies, they get a page that says so. Whoever has signed out gets a page too, which reminds them of the session at their IDM.
+- **Questions.** One at a time. The application says what the assistant is doing and shows every part of an answer as soon as K05 has checked it, but only the event `done` is the answer: without it, nothing is left of what was there before (K05 LLD 2.6). What the person has written stays theirs until the question is settled. If they stop it, if something does not work, or if the assistant could not find out, it is back in the field.
+- **Answers.** Every one has the notice that an AI has made it (hard limit H-04), its status and what that means, at every part the numbers of its sources, and its entry in the evidence chain. A source shows its status, its last change, the end of its validity and the passage. Only addresses with `http` or `https` become links. That the assistant abstains and that it could not find out are two different things, and each has its reason in words. The same goes for sources that did not respond or say something else, for parts that were removed later, and for what the person wants to be remembered.
+- **Texts of others** (questions, answers, sources) are shown as text and never as HTML. Nobody knows their language, so the page says that too, and a screen reader does not read them in the wrong one.
 - **Errors.** The code of an error leads to its text in K01's catalogue (`person_message`, ADR-0042). The application adds two texts of its own: no answer came, or this page and K01 do not understand each other, which loading the page again solves. With the text comes the run as the reference for support, and nothing else that K01 said. An error never looks like an empty result, and the application sends nothing a second time by itself.
 - **Its own faults.** After one it stops and says so, because nobody knows what the page still shows rightly.
 - **Languages.** German and English, after the setting of the browser; everybody else gets English.
@@ -179,7 +182,10 @@ K07 hands over with `sendMessages` (contract `k01.internal.v1`), up to 500 peopl
 - **Teams and mail.** Each has a queue that sends: Teams proactive messages within Microsoft's limits per app, mail through K11 `mail.send` in batches. What fails comes again with growing pauses until `until`. Who names a channel gets this one or an error, never another one. `any` leaves the choice to K01, and that is the web.
 - **Rate.** Every recipient has a time from which the message is theirs. With `rate_per_minute` these times lie apart, and the messages of one run follow each other. So a campaign keeps its rate however many calls it takes.
 - **Taking back.** `withdrawMessages` ends a message for everybody who does not have it yet. A notice about a task also goes from the messages of those who have it.
-- **People who have left** (event `k02.person.deprovisioned`): what waits for them is undeliverable, and so is what comes later.
+- **Incidents.** K21 names the people who answer for the agent or tool. When it says that operations have to know too, K01 asks K02 who has the role `incident-admins` in the area of the incident (`listGroupMembers`). A new notice about the same incident takes the place of the older one, and the end of the incident takes it back. If nobody can be found who has to know, or the incident has no area, the health report says so until the incident is closed (`people to tell`).
+- **Requests.** After a completed erasure there is nobody to tell.
+- **Notices** from events can be found for 90 days. They have the name of their event, so an event that comes twice tells nobody twice.
+- **People who have left** (event `k02.person.deprovisioned`): what waits for them is undeliverable, and so is what comes later. K01 remembers who has left until they come back, for at most 90 days: no workflow runs longer. Whoever is only suspended keeps what waits.
 - **Numbers, not names.** The sender learns for how many people a message is where (`getMessages`), and never for whom. That a person has seen a message is only for themselves.
 - **Texts** come from the definition of a workflow, never from an agent (K07 LLD 2.1). K01 seals them with `k01.data` and shows them as plain text.
 - **End.** A message goes 30 days after its `until`. If a legal hold keeps what K01 has about a recipient, their part stays (K17 LLD 3.1).
@@ -192,11 +198,13 @@ K01 keeps two things with the pseudonym of a person, and answers for them to K17
 | Request | Sessions | Messages |
 |---|---|---|
 | Access | When the person signed in, their areas, the last use and the end | Each one with its text in all languages, when it was delivered and when seen |
-| Erasure | All of them end as if the person had signed out (part 4, 3) | The pseudonym is removed. What was not delivered yet is undeliverable; numbers stay |
+| Erasure | All of them end as if the person had signed out (part 4, 3) | The pseudonym is removed. What was not delivered yet is undeliverable; numbers stay. When nobody is left for whom a message is, its words go in the same transaction |
 | Rectification, objection | The controller decides: they say what has happened, so there is nothing that K01 could correct | The same |
 
 - K17 gets the data with `exportRecords`. It has neither the id_token nor anything of the cookie: whoever has these can act as the person.
 - That there was a session stays in the evidence chain, which K13 answers for. So a legal hold keeps no session from ending.
+- **The words of a message can name somebody.** With the last recipient who has a pseudonym go the sealed texts, link and title with their wrapped key, the outcome of a request, the workflow, the task, and the hash by which K01 recognises a repeat. What stays says nothing about a person: sender, kind, area, run, times and numbers. As long as somebody else can read the message, it stays as it is, because it is theirs too.
+- **That somebody has left** (5.1) K01 notes with nothing but the pseudonym, and it goes after 90 days, not with an erasure: without it a late message would bring the pseudonym back. K02 keeps the pseudonym too, and after the erasure it leads to nobody.
 - The counts for the limits (part 4, 1) have the pseudonym for a minute and go by themselves. They are in no answer.
 
 ---

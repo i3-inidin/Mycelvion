@@ -37,7 +37,10 @@ func TestTheProofsOfAllStepsAreConfirmed(t *testing.T) {
 }
 
 func TestAnswersThatK17CannotUseAreFaults(t *testing.T) {
-	many := slices.Repeat(proof(1).Evidence, maxProof+1)
+	var many []wire.EvidenceRef
+	for number := range uint64(maxProof + 1) {
+		many = append(many, proof(number).Evidence...)
+	}
 	for name, tried := range map[string]struct {
 		kind   Kind
 		answer Answer
@@ -69,5 +72,27 @@ func TestNothingFoundForAccessIsNothingHeld(t *testing.T) {
 	}
 	if last, err := searched.after(NothingHeld(), nil); err != nil || last.said.Result != resultNothingHeld {
 		t.Errorf("after the search: %+v, %v", last, err)
+	}
+}
+
+// A component that is asked again names the same proofs once more. They must not use up what a confirmation
+// can hold.
+func TestAProofThatIsNamedAgainCountsOnce(t *testing.T) {
+	first, second := proof(1), proof(2)
+	both := Proof{Evidence: slices.Concat(first.Evidence, second.Evidence)}
+	said, err := confirmation{}.with(Erasure, false, LeavesOpen("a part is open", first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said, err = said.with(Erasure, true, LeavesOpen("a part is open", both))
+	if err != nil || !slices.Equal(said.Evidence, both.Evidence) {
+		t.Errorf("confirmed are %+v, %v", said.Evidence, err)
+	}
+}
+
+func TestAnAnswerCanHaveANote(t *testing.T) {
+	said, err := confirmation{}.with(Access, false, NothingHeld().Noting("not looked for in letters"))
+	if err != nil || said.Result != resultNothingHeld || said.Note != "not looked for in letters" {
+		t.Errorf("confirmed is %+v, %v", said, err)
 	}
 }

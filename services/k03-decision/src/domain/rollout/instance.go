@@ -12,7 +12,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
-	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
 // Parts are what an instance works with. All of them are needed.
@@ -20,7 +19,6 @@ type Parts struct {
 	Store   Store
 	Proofs  Proofs
 	Checker *lifecycle.Checker
-	Signer  lifecycle.Signer
 	// Book is empty at first.
 	Book *Book
 	// Notice hears of a failure when it begins or becomes another one, and nil when it is over.
@@ -52,9 +50,9 @@ func (i *Instance) ID() string {
 	return i.id
 }
 
-// Start loads the rules in force and joins the others. An instance that cannot read all of them does
-// not join: nobody has to wait for it, and an old release goes on when a new one does not understand
-// the rules of an area.
+// Start loads the rules in force and joins the others. An area whose rules are not proven halts and hinders
+// nobody. An instance that does not know that yet, or that cannot read proven rules, does not join: nobody has
+// to wait for it, and an old release goes on when a new one does not understand the rules of an area.
 func (i *Instance) Start(ctx context.Context) error {
 	if err := i.load(ctx); err != nil {
 		return err
@@ -186,21 +184,34 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 
 // follow lets the rules in the book count until then, after it has loaded those of another generation. From
 // time to time it loads the same ones again, only to compare them with the evidence chain: when nobody knows
-// the result, the rules from the last time go on.
+// the result, the rules from the last time go on, and they already do so while it waits for K13 or K18.
 func (i *Instance) follow(ctx context.Context, generation int64, until time.Time) {
-	isBehind := generation != i.generation
-	if isBehind || time.Since(i.compared) >= patrol {
-		if err := i.load(ctx); isBehind && err != nil {
+	if generation != i.generation {
+		if err := i.load(ctx); err != nil {
 			i.Book.fallBehind(err)
 			return
 		}
+		i.Book.confirm(until)
+		return
 	}
 	i.Book.confirm(until)
+	if i.isDue() {
+		_ = i.load(ctx) // The book has noted the failure.
+	}
 }
 
-// load takes over the rules in force, as far as the evidence chain knows them. An area where the store says
-// something else halts, on every instance in the same way, and the others go on. So does an area whose
-// rules this instance cannot read; then it counts as behind and tries again until it has all of them.
+// isDue reports whether the store has to be compared with the evidence chain again. An instance that is prepared
+// leaves that for later, because it can take longer than its rules count then. But a preparation ends within its
+// Life. One that lasts longer in the store must not keep anybody from comparing.
+func (i *Instance) isDue() bool {
+	age := time.Since(i.compared)
+	return age >= patrol+Life || i.prepared == "" && age >= patrol
+}
+
+// load takes over the rules in force, as far as the evidence chain knows them and K03 has signed them. An area
+// where that is not so halts, on every instance in the same way, and the others go on. So does an area whose
+// rules this instance cannot read, or about which it has no answer; then it counts as behind and tries again
+// until it has all of them.
 func (i *Instance) load(ctx context.Context) error {
 	i.compared = time.Now()
 	var versions []lifecycle.Version
@@ -216,7 +227,7 @@ func (i *Instance) load(ctx context.Context) error {
 	}
 	i.generation = none
 	read := func(area []lifecycle.Version) page {
-		sets, err := i.read(ctx, area)
+		sets, err := i.Checker.With(area)
 		if err != nil {
 			return page{failure: err}
 		}
@@ -230,20 +241,6 @@ func (i *Instance) load(ctx context.Context) error {
 		i.generation = generation
 	}
 	return nil
-}
-
-// read returns the sets of an area with the versions in force there. K03 has signed every one of them.
-func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.Sets, error) {
-	for _, version := range area {
-		statement, err := version.Statement()
-		if err == nil {
-			err = i.Signer.Verify(ctx, statement, version.Signature)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("signature of version %d of %s: %w", version.Number, version.Set, err)
-		}
-	}
-	return i.Checker.With(area)
 }
 
 // try loads a version beside the rules in force, only to see that it can. A set that contradicts the evidence
