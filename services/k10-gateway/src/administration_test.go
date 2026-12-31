@@ -206,6 +206,24 @@ func TestTheRulesOfAnAreaChangeTogether(t *testing.T) {
 	if code != "" || output.Header.Get("ETag") != `"2"` || len(rules) != 1 || rules[0].Mode != fixed.Mode {
 		t.Errorf("rules %+v, %s", rules, code)
 	}
+	// The others hear of the two changes that took effect, and of nothing else.
+	const changed = "k10.rules.changed"
+	stage.expect("k10.provider.changed", "k10.model.changed", changed, changed)
+	revision := 0
+	for _, event := range stage.heard {
+		if event.Type != changed {
+			continue
+		}
+		revision++
+		told := decode[struct {
+			Area     wire.Area        `json:"area"`
+			Revision int              `json:"revision"`
+			Evidence wire.EvidenceRef `json:"evidence"`
+		}](t, event.Data)
+		if told.Area != area || told.Revision != revision || told.Evidence.Sequence == 0 {
+			t.Errorf("the others heard %+v", told)
+		}
+	}
 }
 
 func TestQualityResultsDecideTheState(t *testing.T) {

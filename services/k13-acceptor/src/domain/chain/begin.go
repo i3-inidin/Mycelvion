@@ -67,7 +67,7 @@ func (c *Chain) begin(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.active, c.next = c.next, active{}
-	c.head, c.past, c.waits = Head{}, nil, true
+	c.head, c.past, c.waits, c.foreign = Head{}, nil, true, nil
 	c.traced, c.identified = false, false
 	return nil
 }

@@ -102,6 +102,12 @@ func TestWhatK13ShouldNotHaveWrittenIsFound(t *testing.T) {
 		"a unit of a component that may": {func(h *history) {
 			h.add("k13.timestamp", "k13-checkpoint", object{"epoch": 1, "size": 15, "provider": "tsa.example.org"})
 		}, valid, "\nVALID."},
+		"a unit that an exact type does not name": {func(h *history) {
+			h.add("w.deletion", "k09-connector-files", object{})
+		}, notValid, "spiffe://example/k09-connector-files may not write w.deletion"},
+		"a unit that an exact type names": {func(h *history) {
+			h.add("w.deletion", "k09-ingest", object{})
+		}, valid, "\nVALID."},
 		"a type that is newer than this program": {func(h *history) {
 			h.add("k05.new", "k05", object{})
 		}, incomplete, "1 entries have only the fields they may have. This program does not know their types"},

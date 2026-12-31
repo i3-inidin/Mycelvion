@@ -115,8 +115,9 @@ types:
         location: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
       additionalProperties: false
   ticket.create:
-    # The requester is always the principal; K11 sets it, the parameters cannot name another
-    # person (K03 default.org.ticket-self, scope ticket/self).
+    # The requester is always the principal; the parameters cannot name another person (K03
+    # default.org.ticket-self, scope ticket/self). K11 opens no ticket until it can tell the
+    # ticket system who the requester is (K11 LLD 10).
     mode: write
     tool_class: B
     token_lifetime_s: 120

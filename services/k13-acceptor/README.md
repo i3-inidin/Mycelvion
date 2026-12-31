@@ -24,7 +24,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.48 | decides which entries are taken |
+| `k13.event-types.v1` | 0.61 | decides which entries are taken |
 | `k13.events.v1` | 0.4 | published: `k13.heartbeat` and `k13.halted` |
 | `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
@@ -67,6 +67,13 @@ The volume of the log has one directory for each epoch (`epoch-1`, `epoch-2`), a
 
 The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. With the reason `epoch` it says that a new epoch waits for two people; then it takes entries, but not from everybody. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
+**An installation keeps its name when it is restored elsewhere.** `INSTALLATION` in the settings of every unit has to be what it was before, on other machines and at another site, too. The name is in every checkpoint and in the source of every entry, and nothing can change it there. This is what somebody sees who restores under another name:
+
+- The acceptor halts with `consistency` and says that the last checkpoint is not valid, and `k13-checkpoint` says `halted` and that a note was changed. Nothing was changed. In a later epoch the acceptor says that the first entry `is by "spiffe://customer-a/k13", and only "spiffe://customer-b/k13" may write it`; the two names show it.
+- If the database of `k13-checkpoint` is empty and the log is still in its first epoch, nothing halts, and that is worse: no component finds what it has written, so deletions, switched-off features and destroyed secrets are not repeated. Whoever restores without that database compares the name before the first start.
+
+Stop all units, give them the old name, and start them again. If they have written under the other name meanwhile, restore once more from the backup before that.
+
 **After a restore**, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If both come from the same backup, give `k13-checkpoint` the checkpoints that were kept outside of the installation before the acceptor starts ([its README](../k13-checkpoint/README.md#operations)). If nothing is lost, the unit goes on by itself. Otherwise it halts with `consistency`, and the readiness report says that the log has fewer entries than the last checkpoint or than the index. Then this is the way on (LLD 6.1):
 
 1. Look for a newer backup of the volume. What the next steps give up stays lost. Never delete checkpoints or rows of the index: they show what is missing.
@@ -77,10 +84,17 @@ The chain halts with the reason `log` when a store does not work, or when after 
    - **Feature switches and secrets.** K18 repeats by itself what the chain still has, also from before the loss. What the chain has lost, it cannot repeat: if its database comes from the same backup, a feature can be on again or a secret readable that somebody has switched off or destroyed after it. Look at both in K01, and repeat what is missing. Repeat also what was answered with an error shortly before the loss and has had no effect.
    - **Start every unit again whose database was restored,** all instances, before the halt is released (K18 LLD 6.2, step 4). It matters most for K05 and both units of K09: they repeat deletions only at a start. One that runs on does not see that its database is an older one, and shows after the release what was deleted.
    - **Do not wait until they are ready.** K09 can become ready only after the release, because it has to write when it repeats a deletion. Until each of them has repeated the deletions that the chain still has, it refuses every call, so nobody gets to see deleted documents or conversations meanwhile. K19 begins a new epoch of its tokens before.
-5. Two people release the halt of the installation in K14. If there is none, order one first. Until then only K01, K02, K03, K14, K18, K19 and K22 can write; all others get `k13.halted.epoch`. The readiness report has a notice with the name `epoch`. Afterwards the log has the line `two people have confirmed the epoch, entries are taken from everybody`. Then look whether K09 and K05 become ready. If K09 stays closed with `k09.halted.deletions`, the chain has lost a deletion that K09 needs; it never opens by itself then (K09 LLD 8). If the database of K05 or K09 comes from the same backup as the log, what was deleted after it is there again without a trace: carry out again the requests for erasure that were decided since then.
+5. Two people release the halt of the installation in K14. If there is none, order one first. Until then only K01, K02, K03, K14, K18, K19 and K22 can write; all others get `k13.halted.epoch`. The readiness report has a notice with the name `epoch`. If somebody else than K14 has written a release, it does not count, and until the epoch is confirmed the notice names the entry and who wrote it; afterwards only the log has it. Afterwards the log has the line `two people have confirmed the epoch, entries are taken from everybody`. Then look whether K09 and K05 become ready. If K09 stays closed with `k09.halted.deletions`, the chain has lost a deletion that K09 needs; it never opens by itself then (K09 LLD 8). If the database of K05 or K09 comes from the same backup as the log, what was deleted after it is there again without a trace: carry out again the requests for erasure that were decided since then.
 6. Take the three settings out, and make a backup of the volume and of both databases at once. A restore to a state from before the new epoch would have no way on (LLD, L13-9).
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
+
+**A unit stops at an entry, and its log says `this unit may not write the type`.** The unit has found an entry that it would act upon, such as a deletion, and somebody else has written it. The message names the number of the entry, its epoch and the source, for example `entry 4711 of epoch 1, type w.deletion, by "spiffe://customer-a/k09-connector-files"`. This unit takes no such entry, so either it comes from a release that still took it, or this unit is not what it should be. Treat it as a security incident:
+
+1. Leave the unit closed. It has acted upon nothing. There is no setting that lets it pass the entry.
+2. Stop the program that the source names (`k09-connector-files` in the example), and let it enrol for no new certificate. Whoever wrote one such entry can have done more with that name. Its last certificate holds for up to 24 hours: K22 can revoke one, but no unit of the platform asks it to yet.
+3. Have an audit package made for the time of the entry and check it with [`k13-verifier`](../k13-verifier/README.md). It lists every entry whose writer may not write it.
+4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it.
 
 ## Security notes
 

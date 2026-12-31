@@ -1,12 +1,13 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k18.readiness:0.1"
+$id: "urn:mycelvion:contracts:k18.readiness:0.2"
 title: "K18 report of a readiness check (contract k18.readiness.v1)"
 description: >
   What `mycelvion-installer readiness` found out about an installation (K18 LLD 5.5). People read it to learn
   what is missing, so there is no result without the list: every item of the installation guide is here, with
   what was found, where, and the exact cause if something is wrong. What the check could not see is unknown and
-  never counts as passed. The evidence chain keeps the results and the hash of this JSON document.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  never counts as passed. An item that has not passed also says what somebody has to do, and in which steps of
+  the guide. The evidence chain keeps the results and the hash of this JSON document.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k18.readiness.v1
 x-mycelvion-consumers: [k18]
 type: object
@@ -56,6 +57,20 @@ $defs:
         pattern: "^(R-[0-9]{2}|chain|events|question-path)$"
       title: { type: string, minLength: 1, maxLength: 120 }
       result: { $ref: "#/$defs/Result" }
+      steps:
+        description: >
+          The steps of the installation guide in which somebody does what belongs to the item. Missing when it
+          is a prerequisite, which is there before the first step
+        type: array
+        minItems: 1
+        maxItems: 20
+        uniqueItems: true
+        items: { type: integer, minimum: 1, maximum: 99 }
+      to_do:
+        description: What somebody has to do so that the item passes, in plain words. Missing when it has passed
+        type: string
+        minLength: 1
+        maxLength: 600
       findings:
         description: What the result rests on; at least the reason why nothing could be found out
         type: array

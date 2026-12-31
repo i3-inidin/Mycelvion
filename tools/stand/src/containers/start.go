@@ -166,6 +166,7 @@ func (s *Stand) createDatabases(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("the database does not answer: %w", err)
 	}
+	err = s.checkConnections(ctx, connection)
 	for _, unit := range s.installation.Units {
 		if unit.Keeper == unit.Workload {
 			err = errors.Join(err, s.createDatabase(ctx, connection, unit))

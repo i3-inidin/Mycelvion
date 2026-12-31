@@ -8,7 +8,7 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.8.0"
+  version: "0.9.0"
   description: "K11 referrals, findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain\
     \ references and codes, never content.\n"
   license:
@@ -178,7 +178,8 @@ components:
       name: k11.execution.unresolved
       description: >
         The outcome of an execution is not known (pending), or was found out later. What it was and who
-        did it are there if K11 still knows them, so that K21 finds who answers for it.
+        did it are there if K11 still knows them, so that K21 finds who answers for it. Only the
+        guardian resolves an execution as blocked (K11 LLD 4).
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -209,12 +210,14 @@ components:
                   - pending
                   - done
                   - not_executed
+                  - blocked
                   - unknown
                 resolved_by:
                   type: string
                   enum:
                   - target
                   - observer
+                  - guardian
                   - person
     ReconciliationFinding:
       name: k11.reconciliation.finding

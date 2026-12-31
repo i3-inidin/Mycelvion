@@ -243,6 +243,7 @@ func (a *Administration) ReplaceRules(
 	}
 	return &next, records.Prove(ctx, Change{
 		Object: objectRules, ID: string(next.Area), Kind: kind, Revision: next.Revision, Entry: next.List,
+		Events: []Event{{"k10.rules.changed", map[string]any{"area": next.Area, "revision": next.Revision}, true}},
 	})
 }
 

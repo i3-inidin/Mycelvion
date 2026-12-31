@@ -7,8 +7,8 @@ description: >
   sends, so a target cannot speak in its name.
   forwarded: the rest of the answer is that of the target.
   stopped: nothing was forwarded. The body is this problem (application/problem+json), with status 403
-  for a block, 503 for a halt or for a target that cannot be reached, and 501 for a part of the
-  guardian that is not built yet.
+  for a block, 503 for a halt, for a target that cannot be reached or for a request whose body did not
+  arrive as a whole, and 501 for a part of the guardian that is not built yet.
   unanswered: the request was forwarded, but no complete answer came back, so nobody knows whether the
   target has acted. The body is this problem with status 502.
   routes: the answer to the question which requests the guardian takes (k20.routes.v1). It is about no

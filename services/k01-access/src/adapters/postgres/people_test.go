@@ -50,6 +50,9 @@ func TestAnExportHasAllThatThereIsAboutAPerson(t *testing.T) {
 	if len(first.Records) != 200 || first.Next != begun.ID || first.Records[199].What != personal.Session {
 		t.Fatalf("the first page has %d records and leads to %q", len(first.Records), first.Next)
 	}
+	if connection := first.Records[199].Connection; connection != "partners" {
+		t.Errorf("the connection of the session is %q", connection)
+	}
 	last := export(first.Next)
 	if len(last.Records) != 1 || last.Next != "" {
 		t.Fatalf("the last page is %+v", last)

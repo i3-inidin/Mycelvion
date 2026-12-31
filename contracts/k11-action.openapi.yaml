@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.10.0"
+  version: "0.11.0"
   description: >
     Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5) and the
     rulebook (K11 LLD). Agents call with the step token of their plan step (audience k11, DPoP with the
@@ -165,8 +165,9 @@ paths:
       x-mycelvion-consumers: [k01]
       summary: Unresolved executions the caller has to resolve (people only)
       description: >
-        Executions of tools that prove nothing (guarantee unverifiable), whose answer was lost, for the
-        principal of the run and the people who answer for the tool; oldest first (ADR-0034).
+        Executions of tools that prove nothing (guarantee unverifiable), whose answer was lost, and those of
+        idempotent tools whose guardian has contradicted the answer (K11 LLD 4), for the principal of the
+        run and the people who answer for the tool; oldest first (ADR-0034).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -250,9 +251,10 @@ paths:
       x-mycelvion-consumers: [k01]
       summary: A person says what became of an unresolved execution (ADR-0034)
       description: >
-        A person resolves an unresolved execution of an unverifiable tool; only the run's principal or
-        the people who answer for the tool, never an agent (ADR-0034). Tools of the other guarantees are
-        resolved by the target or the observer (conflict.execution_state).
+        A person resolves an unresolved execution of an unverifiable tool, or of an idempotent one whose
+        guardian has contradicted it (K11 LLD 4); only the run's principal or the people who answer for
+        the tool, never an agent (ADR-0034). Everything else is resolved by the target, the observer or
+        the guardian (conflict.execution_state).
       parameters:
         - $ref: "#/components/parameters/Execution"
         - $ref: "#/components/parameters/Purpose"

@@ -11,8 +11,8 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | Contract | Version | Role |
 |---|---|---|
 | `k20.guardian.v1` | 0.5 | provided |
-| `k20.errors.v1` | 0.1 | the errors of the unit |
-| `k20.events.v1` | 0.5 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
+| `k20.errors.v1` | 0.2 | the errors of the unit |
+| `k20.events.v1` | 0.6 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
 | `k20.configuration.v1` | 0.4 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
@@ -20,7 +20,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k11.rule-corpus.v1` | 0.1 | tests: a rule means what it means in K11 |
 | `k11.rulebook.v1` | 0.3 | tests: the functions that a rule can call |
-| `k11.action.v1` | 0.10 | asked for the rule documents in force, every minute |
+| `k11.action.v1` | 0.11 | asked for the rule documents in force, every minute |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.2 | what a sender gets in place of the answer of the tool |
@@ -50,9 +50,11 @@ The unit reads the document once, when it starts. A document that does not match
 
 ## Operations
 
+**An installation can have only one guardian for now**, and so only one tool behind it: all guardians would share a name and the subject of their events, and one could report for another that nothing was sent ([LLD](../../docs/components/K20-guardians/lld.md) 5.1, L20-10). K11 does not start with a second one in its configuration. Several instances of the one guardian are no problem.
+
 Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements, and questions about the routes `routes`. `refusals` counts what an agent wanted and did not get, by agent, tool, type of the action and code, when the signature of the action token is valid. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
 
-The adapter of K11 has no routes of its own. It asks for those of the document with `GET /` at the address for the requests to the tool, without an action token, and only the senders of the document get an answer (`k20.routes.v1`). A wrong route in the document is therefore used by the adapter as well and shows nowhere as a block: **check each route against the documentation of the tool before you approve the document.**
+The adapter of K11 has no routes of its own. It asks for those of the document with `GET /` at the address for the requests to the tool, without an action token, and only the senders of the document get an answer (`k20.routes.v1`). A wrong route in the document is therefore used by the adapter as well and shows nowhere as a block: **check each route against the documentation of the tool before you approve the document.** Two resources that differ only in upper and lower case are two targets here, although a tool may take them for one.
 
 `places` is a notice when a route does not compare a parameter with the target although it names a place at the tool, e.g. `location` of `file.write`. Add `place` to the route, unless the parameter names something inside the target.
 

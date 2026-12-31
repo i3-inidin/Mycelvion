@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Consumers per operation, the events of streams, and the types of the evidence chain with their writers and fields.
 - Consumers of events.
 - Package `sample`: messages that match a contract, for tests.
+- Exact types of the evidence chain: their writers are names of units, and no other unit of the component may write them.
 
 ### Changed
 

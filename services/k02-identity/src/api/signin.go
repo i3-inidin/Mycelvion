@@ -75,6 +75,8 @@ func notPushed(err error) error {
 	switch {
 	case errors.As(err, &fault) && fault.Answer == signin.InvalidClient:
 		return Catalogue.New("forbidden.identity", problem.WithCause(err))
+	case errors.As(err, &fault) && errors.Is(err, signin.ErrUnknownIDM):
+		return Catalogue.New("invalid.connection", problem.WithCause(err))
 	case errors.As(err, &fault):
 		return Catalogue.New("invalid.request", problem.WithCause(err))
 	case errors.Is(err, signin.ErrNoIDM):

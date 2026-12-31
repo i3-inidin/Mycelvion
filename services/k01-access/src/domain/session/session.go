@@ -19,6 +19,8 @@ import (
 var (
 	// ErrOver means that there is no such session, or that it has ended.
 	ErrOver = errors.New("the session is over")
+	// ErrGoesOn means that the time of a session is not over.
+	ErrGoesOn = errors.New("the session goes on")
 	// ErrAway means that nobody can say now whether the session goes on: K02, or what K01 needs to ask it, cannot
 	// be reached or cannot answer.
 	ErrAway = errors.New("no answer about the session")
@@ -37,6 +39,9 @@ type Session struct {
 	// Areas are all areas of the person in alphabetical order; they work in one of them at a time.
 	Areas []wire.Area
 	Area  wire.Area
+	// Connection is the one to the IDM that the sign-in named. It is empty if it named none, and in sessions of
+	// a version that did not keep it.
+	Connection string
 	// SignedIn is when the person has proved at the IDM who they are.
 	SignedIn time.Time
 	// Used is when K01 asked for the last token that K02 has given, Ends when the session ends in any case.
@@ -78,6 +83,9 @@ type Store interface {
 	// Close ends the session with a value whose time is over, if it is still there. Without that, a token
 	// for which K01 has asked before could bring it back.
 	Close(ctx context.Context, value string) error
+	// CloseIfOver does the same only if the time of the session is over at that moment, and reports whether
+	// the session goes on instead. A token that comes at the same time counts either before it or not at all.
+	CloseIfOver(ctx context.Context, value string) (goesOn bool, err error)
 	// Expire ends all sessions whose time is over.
 	Expire(ctx context.Context) error
 }

@@ -57,6 +57,10 @@ fn a_value_has_one_spelling_and_leads_nowhere_else() {
         "/company%2001/leave/.%3Bb/2027",
         "/company%2001/leave/a%3Bb/2027",
         "/company%2001/leave/a;b/2027",
+        "/company%2001/leave/7%3F/2027",
+        "/company%2001/leave/7%23/2027",
+        "/company%2001/leave/%3F/2027",
+        "/company%2001/leave/a%23b/2027",
         "/company%2001/leave/../2027",
         "/company%2001/leave/%2E%2E/2027",
         "/company%2001/leave/./2027",
@@ -152,10 +156,7 @@ fn a_description_that_contradicts_itself_is_refused() {
         ),
         (
             "same action and target",
-            json!([
-                route(leave, "/a", own),
-                route(leave, "/{$target}/b", none)
-            ]),
+            json!([route(leave, "/a", own), route(leave, "/{$target}/b", none)]),
         ),
     ];
     for (expected, described) in cases {
@@ -167,7 +168,8 @@ fn a_description_that_contradicts_itself_is_refused() {
 #[test]
 fn an_action_can_have_a_route_for_each_target() {
     let route = |path: &str, target: &str| {
-        json!({"action": "hr.leave-request", "method": "PUT", "path": path, "target": target})
+        let action = "hr.leave-request";
+        json!({"action": action, "method": "PUT", "path": path, "target": target})
     };
     let described = json!([
         route("/one", "hr:company-01"),
@@ -191,7 +193,9 @@ fn a_target_is_there_once() {
 
 #[test]
 fn a_target_whose_resource_cannot_be_in_a_path_is_refused() {
-    for resource in [".", "..", "..;", "a;b", "a%2Fb", "50%", "a/b", "a\\b", ""] {
+    for resource in [
+        ".", "..", "..;", "a;b", "a?", "a#b", "a%2Fb", "50%", "a/b", "a\\b", "",
+    ] {
         let targets = json!([{"name": "hr:one", "resource": resource}]);
         let targets = serde_json::from_value(targets).unwrap();
         let reason = Routes::new(&[], &types(), targets).err();

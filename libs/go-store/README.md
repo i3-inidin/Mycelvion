@@ -46,6 +46,8 @@ Settings of a unit with a database, in addition to those of [go-service](../go-s
 
 The server needs `ssl_groups = X25519MLKEM768`, TLS 1.3, an ML-DSA-65 certificate of the installation, and access lines of the form `hostssl … scram-sha-256 clientcert=verify-ca`.
 
+**How many connections the server has to allow:** at least the sum of `DATABASE_CONNECTIONS` over all instances of all units that use it, and what it keeps for its administrator in addition (`superuser_reserved_connections` and `reserved_connections`). With the defaults that is 10 for each instance of a unit and 50 for the companion of a program such as the engine of K07, which opens the connections of the program; a unit in Rust needs fewer. The standard of PostgreSQL, 100, is not enough for all units. If `max_connections` is smaller, nobody notices it until there is load: then the server refuses a unit with `53300`, "remaining connection slots are reserved", and the unit refuses its callers although nothing is broken.
+
 A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.mod`, which every service does (guideline 7.6). Without it Go 1.27 tells the server that it does not accept ML-DSA signatures in certificates, and OpenSSL refuses the connection with "no suitable signature algorithm". Go 1.28 no longer sends that statement.
 
 ## Operations

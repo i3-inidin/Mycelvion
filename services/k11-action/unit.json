@@ -15,6 +15,9 @@
     "k19.action-token.v1"
   ],
   "publishes": "k11.events.v1",
+  "follows": [
+    { "contract": "k20.events.v1", "subject": "mycelvion.k20.verdicts" }
+  ],
   "watches": [
     { "contract": "k04.events.v1", "subject": "mycelvion.k04.admissions" },
     { "contract": "k04.events.v1", "subject": "mycelvion.k04.entries" }

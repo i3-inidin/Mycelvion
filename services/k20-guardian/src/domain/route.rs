@@ -280,10 +280,11 @@ fn check_place<'a>(
 }
 
 /// Reads a text in a path. Each has one spelling only, and none could lead a reader to another
-/// path, also one that decodes it twice or cuts off what follows a semicolon (RFC 3986, 3.3).
+/// path, also one that decodes it twice, that reads the decoded path again and ends it at a question
+/// mark or a number sign, or that cuts off what follows a semicolon (RFC 3986, 3.3).
 fn value(text: &str) -> Option<String> {
     let value = decode(text)?;
-    let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%' | ';') || letter.is_control();
+    let leads_away = |letter: char| r"/\%?#;".contains(letter) || letter.is_control();
     let is_plain = !matches!(value.as_str(), "" | "." | "..") && !value.contains(leads_away);
     (is_plain && encode(&value) == text).then_some(value)
 }

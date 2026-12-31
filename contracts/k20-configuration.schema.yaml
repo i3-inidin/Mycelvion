@@ -119,8 +119,9 @@ $defs:
       resource:
         description: >
           What the tool calls the target. In a path it stands percent-encoded, so it has no slash,
-          backslash, percent sign, semicolon or control character, and is neither . nor .. The guardian
-          does not start with another one, because no request could reach it.
+          backslash, percent sign, question mark, number sign, semicolon or control character, and is
+          neither . nor .. The guardian does not start with another one, because no request could reach
+          it. Two that differ only in case are two targets, although a tool may take them for one.
         type: string
         minLength: 1
         maxLength: 255

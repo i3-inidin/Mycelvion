@@ -39,6 +39,7 @@ type standIns struct {
 	revision *knowledge.Revision
 	text     *derivation.Text
 	queue    []*waiting
+	choice   knowledge.Choice
 
 	// faults are the errors of the steps that fail.
 	faults map[string]error
@@ -74,6 +75,7 @@ func newParts() *standIns {
 			Complete: true,
 		},
 		queue:     []*waiting{{Job: knowledge.Job{Work: knowledge.Derive, Object: object, Revision: 3}}},
+		choice:    knowledge.Choice{Change: 1, Settled: true},
 		faults:    map[string]error{},
 		meanwhile: func(context.Context) {},
 	}
@@ -150,12 +152,19 @@ func (r records) PutBack(ctx context.Context, job knowledge.Job, setback knowled
 	for _, each := range r.queue {
 		if each.Job == job {
 			each.due, each.final = time.Now().Add(setback.Pause), setback.Final
+			if setback.Refused.Change > 0 && setback.Refused != r.choice {
+				each.due = time.Now()
+			}
 		}
 		if each.Job == job && setback.Excused {
 			each.Attempt--
 		}
 	}
 	return ctx.Err()
+}
+
+func (r records) Choice(context.Context) (knowledge.Choice, error) {
+	return r.choice, r.faults["choice"]
 }
 
 func (records) Pending(context.Context) (map[knowledge.Work]knowledge.Pending, error) {

@@ -128,10 +128,15 @@ impl Guard {
         self.ports.halts.check(call, &[self.own.tool.in_halts()])
     }
 
-    /// Blocks a request whose body could not be read.
-    pub async fn block(&self, call: &Call, headers: &HeaderMap, block: Block) -> Outcome {
-        let token = self.token_in(headers).await.map(|token| token.claims);
-        self.stop(call, block.into(), token).await
+    /// Stops a request without its body. Only a block uses up the token, and during a halt nothing
+    /// is blocked.
+    pub async fn unread(&self, call: &Call, headers: &HeaderMap, stop: Stop) -> Outcome {
+        let stop = self.is_open(call).err().map_or(stop, Stop::from);
+        let token = match stop {
+            Stop::Blocked(_) => self.token_in(headers).await,
+            Stop::Missing(_) => None,
+        };
+        self.stop(call, stop, token.map(|token| token.claims)).await
     }
 
     /// Reads a request. One that is blocked here names its token all the same.
