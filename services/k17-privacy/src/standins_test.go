@@ -156,6 +156,7 @@ func (k *knowledge) orders() []string {
 var followed = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k17.requests"},
 	{Provider: api.Events, Subject: "mycelvion.k17.legal-holds"},
+	{Provider: api.Events, Subject: "mycelvion.k17.configuration"},
 }
 
 // heard keeps the events that the consumer got.
