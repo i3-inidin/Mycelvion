@@ -1,0 +1,671 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
+ "contract": "k11.rulebook.v1",
+ "version": "",
+ "consumers": [
+  "k01",
+  "k08",
+  "k20"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k11-rulebook.RuleDocument": {
+    "description": "A version of a rule document. Its tests are only in the answer for a single version.",
+    "type": "object",
+    "required": [
+     "content",
+     "version",
+     "state",
+     "hash"
+    ],
+    "properties": {
+     "content": {
+      "$ref": "#/$defs/k11-rulebook.RuleContent"
+     },
+     "version": {
+      "$ref": "#/$defs/k11-rulebook.RuleVersion"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "proposed",
+       "approved",
+       "shadow",
+       "active",
+       "superseded",
+       "rejected"
+      ]
+     },
+     "hash": {
+      "description": "SHA-256 over the RFC 8785 canonical JSON of the content without its tests",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "signature": {
+      "description": "Ed25519 and ML-DSA-65 (K18, purpose k11.rule-document), without payload, over the RFC 8785 canonical JSON of {\"area\", \"hash\", \"id\", \"version\"}; area is \"\" for a shipped document. From the activation on. Whoever evaluates a document checks the hash and both signatures first.\n",
+      "$ref": "#/$defs/common.SignatureSet"
+     },
+     "proposed_by": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Pseudonym; missing for shipped documents"
+     },
+     "approved_by": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Pseudonym of the second person"
+     },
+     "justification": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Why the second person approved or rejected it"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "Time of the last change of the state"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k11-rulebook.RuleContent": {
+    "description": "What somebody proposes. It never changes afterwards; a change is a new version.",
+    "type": "object",
+    "required": [
+     "id",
+     "tier",
+     "type",
+     "title",
+     "reason_code",
+     "owner",
+     "action_types",
+     "rego",
+     "tests"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k11-rulebook.RuleId"
+     },
+     "area": {
+      "description": "The only area in which the rule applies. Shipped documents have none and apply everywhere.",
+      "$ref": "#/$defs/common.Area"
+     },
+     "based_on": {
+      "description": "Version this one replaces; required as soon as the document has an active one",
+      "$ref": "#/$defs/k11-rulebook.RuleVersion"
+     },
+     "tier": {
+      "$ref": "#/$defs/k11-rulebook.Tier"
+     },
+     "type": {
+      "$ref": "#/$defs/k11-rulebook.RuleType"
+     },
+     "title": {
+      "description": "The rule in words for the people who decide",
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 200
+     },
+     "reason_code": {
+      "$ref": "#/$defs/k11-rulebook.ReasonCode"
+     },
+     "owner": {
+      "description": "Who answers for the rule: a pseudonym or a role",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "source": {
+      "description": "Where the rule comes from, e.g. a law or a policy of the company",
+      "type": "string",
+      "maxLength": 500
+     },
+     "action_types": {
+      "description": "Action types the rule is evaluated for; \"*\" stands for all",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^(\\*|[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31})$"
+      }
+     },
+     "data_classes": {
+      "description": "Data classes the rule is evaluated for; without it all. Not for a prohibition, because a guardian does not know the class.\n",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "relaxes": {
+      "description": "For an exception, the one condition or referral of the tier default it relaxes",
+      "$ref": "#/$defs/k11-rulebook.RuleId"
+     },
+     "approval_minutes": {
+      "description": "For a referral, how long a confirmation can be used (K11 LLD 3.4)",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 1440,
+      "default": 15
+     },
+     "rego": {
+      "description": "One Rego module (OPA 1.x syntax) of the package rule, which defines nothing but the rule its type names and helpers. It reads nothing but the input, and only members RuleInput has. It can call the functions listed here, besides the operators of the language: they compute with their arguments and need neither network, clock, chance nor environment (K11 LLD 3.2). Another one joins the list when the evaluators of K11 and K20 both have it.\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536,
+      "x-mycelvion-functions": [
+       "abs",
+       "array.concat",
+       "array.slice",
+       "ceil",
+       "concat",
+       "contains",
+       "count",
+       "endswith",
+       "floor",
+       "indexof",
+       "intersection",
+       "is_array",
+       "is_boolean",
+       "is_null",
+       "is_number",
+       "is_object",
+       "is_set",
+       "is_string",
+       "lower",
+       "max",
+       "min",
+       "object.get",
+       "object.keys",
+       "regex.match",
+       "replace",
+       "round",
+       "sort",
+       "split",
+       "startswith",
+       "strings.any_prefix_match",
+       "strings.any_suffix_match",
+       "substring",
+       "sum",
+       "time.clock",
+       "time.date",
+       "time.parse_rfc3339_ns",
+       "time.weekday",
+       "to_number",
+       "trim",
+       "trim_prefix",
+       "trim_space",
+       "trim_suffix",
+       "union",
+       "upper"
+      ]
+     },
+     "tests": {
+      "description": "Cases that must give the expected result before the version is stored: at least one in which the rule speaks and one in which it does not\n",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k11-rulebook.RuleTest"
+      }
+     }
+    }
+   },
+   "k11-rulebook.RuleId": {
+    "description": "Name of a rule document, unique in the installation; baseline. and default. are taken",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k11-rulebook.RuleVersion": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000000
+   },
+   "k11-rulebook.Tier": {
+    "description": "baseline and default are shipped or, for default, set by an area; an exception relaxes one condition or referral of the tier default and never a rule of the baseline.\n",
+    "type": "string",
+    "enum": [
+     "baseline",
+     "default",
+     "exception"
+    ]
+   },
+   "k11-rulebook.RuleType": {
+    "description": "What the module may define and what it may look at. prohibition defines deny and sees only the action itself (action, mode, target, parameters, facts), so that the executor and the guardians can evaluate it too; nothing relaxes it, because they would not know. condition defines deny, referral defines refer, exception defines relax; these three see the whole input. The rule is true or false; when it has no value, it does not speak.\n",
+    "type": "string",
+    "enum": [
+     "prohibition",
+     "condition",
+     "referral",
+     "exception"
+    ]
+   },
+   "k11-rulebook.ReasonCode": {
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_]{1,62}$"
+   },
+   "k11-rulebook.RuleTest": {
+    "type": "object",
+    "required": [
+     "name",
+     "expected",
+     "input"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "expected": {
+      "type": "boolean",
+      "description": "Whether the rule speaks (denies, refers or relaxes) in this case"
+     },
+     "input": {
+      "$ref": "#/$defs/k11-rulebook.RuleInput"
+     }
+    }
+   },
+   "k11-rulebook.RuleInput": {
+    "description": "The document input of the module. For a prohibition only action, mode, target, parameters and facts are there. A test may leave out what its rule does not look at.\n",
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Action type, e.g. mail.send"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "write",
+       "change",
+       "delete"
+      ]
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Target of the plan step, e.g. graph:mailbox/self"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Normalised parameters (K11 LLD 2.2)"
+     },
+     "facts": {
+      "$ref": "#/$defs/k11-rulebook.Facts"
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "Time of the evaluation"
+     },
+     "tool": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "purpose": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "data_class": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "principal": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Pseudonym"
+     },
+     "agent": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Pseudonym"
+     },
+     "autonomy": {
+      "type": "string",
+      "maxLength": 32,
+      "description": "Effective autonomy of the run, e.g. supervised"
+     },
+     "access": {
+      "description": "What K03 decided about the same declaration",
+      "type": "object",
+      "required": [
+       "policy_version",
+       "rules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "policy_version": {
+        "type": "string",
+        "maxLength": 64
+       },
+       "rules": {
+        "type": "array",
+        "maxItems": 200,
+        "items": {
+         "type": "string",
+         "maxLength": 200
+        }
+       }
+      }
+     },
+     "record": {
+      "description": "What the target itself says about the object of the action, read by K11 and never taken from the declaration. For payment.create it is the invoice: state (open, paid or blocked), creditor, currency and amount_cents, which is what is still to be paid. Missing when the tool cannot read it, so a rule that needs it has to deny without it.\n",
+      "type": "object"
+     },
+     "history": {
+      "description": "Earlier declarations of the same run that came to nothing, oldest first",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k11-rulebook.Past"
+      }
+     }
+    }
+   },
+   "k11-rulebook.Facts": {
+    "description": "What the detectors found in the parameters and the content: numbers and codes, never a value they found, so facts can be hashed and shown. K11 and K20 have independent detectors; the corpus k11-detector-corpus.yaml says what both have to find (K20 LLD 3).\n",
+    "type": "object",
+    "required": [
+     "recipients",
+     "ibans",
+     "attachments",
+     "amounts",
+     "personal_data"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "recipients": {
+      "type": "object",
+      "required": [
+       "count",
+       "internal",
+       "external_domains"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different addresses"
+       },
+       "internal": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Those in a domain of the organisation"
+       },
+       "external_domains": {
+        "description": "Domains of the others in lower case and ASCII form, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 253
+        }
+       }
+      }
+     },
+     "ibans": {
+      "type": "object",
+      "required": [
+       "count",
+       "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different account numbers"
+       },
+       "forms": {
+        "description": "How they were written, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "base64",
+          "plain",
+          "separated",
+          "split",
+          "words"
+         ]
+        }
+       }
+      }
+     },
+     "attachments": {
+      "type": "object",
+      "required": [
+       "count",
+       "bytes",
+       "types",
+       "signs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "bytes": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "types": {
+        "description": "Media types by the content, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 128
+        }
+       },
+       "signs": {
+        "description": "archive, encrypted and executable by the content; sensitive_name by the name; mismatch when name and content do not fit together\n",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "archive",
+          "encrypted",
+          "executable",
+          "mismatch",
+          "sensitive_name"
+         ]
+        }
+       }
+      }
+     },
+     "amounts": {
+      "description": "Amounts of money in the text, a number next to the mark of a currency",
+      "type": "object",
+      "required": [
+       "count",
+       "largest_cents"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different amounts"
+       },
+       "largest_cents": {
+        "description": "Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything above. Where a number can be read in two ways, the larger one counts.\n",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "personal_data": {
+      "type": "object",
+      "required": [
+       "count",
+       "classes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different values"
+       },
+       "classes": {
+        "description": "Classes that were found, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "email",
+          "iban",
+          "national_id",
+          "phone"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k11-rulebook.Past": {
+    "type": "object",
+    "required": [
+     "action",
+     "target",
+     "params",
+     "ended"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "params": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "ended": {
+      "description": "denied by a step of the decision, rejected by a person or blocked by a guardian",
+      "type": "string",
+      "enum": [
+       "denied",
+       "rejected",
+       "blocked"
+      ]
+     },
+     "step": {
+      "description": "For a denial, the step of the decision that ended it",
+      "type": "string",
+      "enum": [
+       "validation",
+       "k03",
+       "k16",
+       "rulebook"
+      ]
+     }
+    }
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "document": {
+    "title": "K11 rulebook (contract k11.rulebook.v1)",
+    "description": "Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them with its own evaluator on its own facts (K20 LLD 2). Version 0.2.0.\n",
+    "x-mycelvion-contract": "k11.rulebook.v1",
+    "x-mycelvion-consumers": [
+     "k01",
+     "k08",
+     "k20"
+    ],
+    "$ref": "#/$defs/k11-rulebook.RuleDocument"
+   }
+  }
+ }
+}

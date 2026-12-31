@@ -9,6 +9,7 @@ pub mod ports;
 pub mod receipt;
 pub mod rest;
 pub mod route;
+pub mod rulebook;
 #[cfg(test)]
 mod sample;
 pub mod token;
