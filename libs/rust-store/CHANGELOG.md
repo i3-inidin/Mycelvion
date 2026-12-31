@@ -16,3 +16,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - A connection to a server that has vanished without a word ends after 3 to 4 seconds, also when nobody asks anything over it, and a new one gives up after 2 seconds.
 - A unit no longer waits for ever at its start when the server hangs while the schema is brought up to date.
+- `local_database`, a PostgreSQL server in a container for tests. A test can back its database up and put it back.

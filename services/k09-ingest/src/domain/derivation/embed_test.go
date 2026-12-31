@@ -111,7 +111,9 @@ func TestARefusalHoldsForAllItemsOfTheClass(t *testing.T) {
 		}
 		parts.work(t, time.Second)
 		// Nobody waits for the refusal, and the gateway is asked only once.
-		refused := knowledge.Setback{Failure: "k09.forbidden.denied", Pause: 24 * time.Hour, Excused: true}
+		refused := knowledge.Setback{
+			Failure: "k09.forbidden.denied", Pause: 24 * time.Hour, Excused: true, Refused: parts.choice,
+		}
 		if len(parts.calls) != 1 || !slices.Equal(parts.setbacks, slices.Repeat([]knowledge.Setback{refused}, 3)) {
 			t.Errorf("after %d questions: %+v", len(parts.calls), parts.setbacks)
 		}
@@ -119,6 +121,40 @@ func TestARefusalHoldsForAllItemsOfTheClass(t *testing.T) {
 		parts.work(t, 25*time.Hour)
 		if last := parts.steps[len(parts.steps)-1]; last != "finish embed" || len(parts.vectors) != 2 {
 			t.Errorf("a day later the last step is %s", last)
+		}
+	})
+}
+
+func TestAChangeOfTheChoiceEndsARefusal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		parts := newPassages(t, 2)
+		parts.in.Model, parts.refused = "words/1", []string{"internal"}
+		// The choice changes while the gateway still answers by the one before. The next question succeeds.
+		parts.answering = func(context.Context) {
+			switch len(parts.calls) {
+			case 1:
+				parts.choice = knowledge.Choice{Change: 2}
+			case 2:
+				parts.refused = nil
+			}
+		}
+		parts.work(t, time.Second)
+		if len(parts.calls) != 2 || len(parts.setbacks) != 1 || parts.setbacks[0].Refused.Change != 1 {
+			t.Errorf("after %d questions: %+v", len(parts.calls), parts.setbacks)
+		}
+		if last := parts.steps[len(parts.steps)-1]; last != "finish embed" || len(parts.vectors) != 2 {
+			t.Errorf("the last step is %s", last)
+		}
+	})
+}
+
+func TestWithoutTheChoiceNobodyIsAsked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		parts := newPassages(t, 2)
+		parts.faults["choice"] = problems.New("unavailable.provider")
+		parts.work(t, time.Second)
+		if len(parts.calls) != 0 || len(parts.setbacks) != 1 || !parts.setbacks[0].Excused {
+			t.Errorf("after %d questions: %+v", len(parts.calls), parts.setbacks)
 		}
 	})
 }

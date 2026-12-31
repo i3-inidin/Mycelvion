@@ -88,9 +88,11 @@ func (m *Messages) List(
 		if err != nil {
 			return err
 		}
-		if made, err = waiting(ctx, tx, reader); err != nil {
+		count, err := waiting(ctx, tx, reader)
+		if err != nil {
 			return err
 		}
+		made = &message.List{Count: count}
 		for _, each := range found {
 			if slices.Contains(there, each.ID) {
 				made.Messages = append(made.Messages, each.Shown)
@@ -133,15 +135,23 @@ func (m *Messages) page(
 	return found, err
 }
 
-// waiting returns a list without messages that says how many the person has not seen. An area to which they
-// do not belong any more is left out: they could not go there.
-func waiting(ctx context.Context, tx pgx.Tx, reader message.Reader) (*message.List, error) {
+// Count implements api.Messages. Nothing counts as delivered because of it.
+func (m *Messages) Count(ctx context.Context, reader message.Reader) (made message.Count, err error) {
+	err = m.store.Read(ctx, func(tx pgx.Tx) error {
+		made, err = waiting(ctx, tx, reader)
+		return err
+	})
+	return made, err
+}
+
+// waiting returns how many messages the person has not seen. An area to which they do not belong any more is
+// left out: they could not go there.
+func waiting(ctx context.Context, tx pgx.Tx, reader message.Reader) (made message.Count, err error) {
 	rows, err := tx.Query(ctx, unseenOf, string(reader.Person))
 	if err != nil {
-		return nil, err
+		return made, err
 	}
 	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[message.Waiting])
-	made := &message.List{}
 	for _, each := range all {
 		switch {
 		case each.Area == "" || each.Area == reader.Area:

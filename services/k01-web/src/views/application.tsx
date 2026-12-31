@@ -61,9 +61,11 @@ function Outside({ access, state }: OutsideProps) {
   const texts = useTexts();
   switch (state.kind) {
     case "starting":
+    case "leaving":
       return <p role="status">{texts.access.starting}</p>;
     case "signed_out":
-      return <SignedOut access={access} why={state.why} />;
+      // Another reason is another page, so whoever has lost the focus goes on at its heading.
+      return <SignedOut key={state.why} access={access} state={state} />;
     case "failed":
       return <Failed access={access} trouble={state.trouble} />;
   }

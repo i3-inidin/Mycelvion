@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.26.0
+  version: 0.26.1
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -266,11 +266,13 @@ paths:
       security:
         - mtls: []
       x-mycelvion-consumers: [k01]
-      summary: End the session of a person who signs out
+      summary: End a session that has ended at its client
       description: >
-        From now on the id_token with this sid gives no access token any more. K01 forgets the tokens
-        it already has; they run out within 5 minutes. A session that has ended already is no error,
-        that of another unit is one. The person stays signed in at the IDM.
+        K01 calls it for every end of a session: because the person signs out or signs in anew, or
+        because its time is over at K01. From now on the id_token with this sid gives no access token
+        any more. K01 forgets the tokens it already has; they run out within 5 minutes. A session that
+        has ended already is no error, that of another unit is one. The person stays signed in at the
+        IDM.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

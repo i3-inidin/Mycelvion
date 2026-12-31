@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -14,9 +14,9 @@ errors:
     reaction: person
     person_message: sign_in
     admin_message: >
-      The request has no session and no access token, or the session has ended: nobody used it for 30
-      minutes, eight hours are over, the person signed out, or K02 gives no token for it any more. The
-      person signs in again.
+      The request has no session and no access token, or the session has ended: nobody used it for as
+      long as K02 lets it rest (30 minutes at most), eight hours are over, the person signed out, or K02
+      gives no token for it any more. The person signs in again.
     alert: none
   - code: forbidden.sign_in
     status: 403
@@ -47,6 +47,16 @@ errors:
       A browser came back from K02 with a sign-in that it had not begun here, that is older than ten
       minutes, or that was completed already. The person begins again. If this happens to everybody,
       compare the redirect address in the configuration of K02 with the address of the outer edge.
+    alert: none
+  - code: conflict.goes_on
+    status: 409
+    title: The session goes on
+    reaction: person
+    person_message: changed_meanwhile
+    admin_message: >
+      A page took the session of the person for over and wanted to end it only in that case (signOut with
+      only_if_over). It goes on, e.g. because the person has gone on in another tab, and nothing has
+      changed. The page looks at the session again. There is nothing to do.
     alert: none
   - code: conflict.state
     status: 409

@@ -12,6 +12,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -19,13 +21,16 @@ import (
 const (
 	// webCaller is what the log and the evidence chain call the web application as a caller.
 	webCaller = "outside-web"
+	// goingOn and choosing are the operations that get a token for a session themselves.
+	goingOn  = "continueSession"
+	choosing = "chooseArea"
 	// proofHeader has the proof that a request comes from the web application itself.
 	proofHeader = "Mycelvion-CSRF"
 )
 
 // alone are the operations that need nobody but K01. They run during a halt and when K02 does not answer,
 // so that the application can say what is going on.
-var alone = []string{"getSession", "signOut"}
+var alone = []string{"getSession", "glanceAtSession", "signOut"}
 
 // purposes has the purpose of every operation that people call. What somebody calls says what for; the
 // caller cannot choose.
@@ -51,7 +56,7 @@ var purposes = purposesOf(map[string][]string{
 		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
 		"decideInboundRequest", "myAgentActivity", "myMessages", "seenMessages",
 	},
-	"system.sessions": {"getSession", "signOut", "chooseArea"},
+	"system.sessions": {"getSession", "glanceAtSession", goingOn, "signOut", choosing},
 })
 
 // purposesOf turns the list around.
@@ -65,10 +70,17 @@ func purposesOf(operations map[string][]string) map[string]string {
 	return turned
 }
 
+// Halts knows what is halted.
+type Halts interface {
+	// CheckUse returns nil when no halt covers the call or anything it uses.
+	CheckUse(call callctx.Call, uses ...halt.Use) *problem.Problem
+}
+
 // admission decides who comes in at the outer door.
 type admission struct {
 	sessions *session.Service
 	limits   *limit.Service
+	halts    Halts
 	// origins refuses what the browser itself says comes from another site.
 	origins http.CrossOriginProtection
 }
@@ -96,6 +108,9 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 		return call, Catalogue.New("forbidden.signed_out")
 	}
 	call.Caller = webCaller
+	if fromElsewhere(request.Header) {
+		return call, Catalogue.New("forbidden.foreign_page", problem.WithCause(errors.New("sent by another site")))
+	}
 	if changes(operation) {
 		err := a.origins.Check(request)
 		if err == nil && !session.Proves(value, request.Header.Get(proofHeader)) {
@@ -110,22 +125,49 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	}
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
+	if operation.ID == goingOn || operation.ID == choosing {
+		return call, a.withoutToken(ctx, call, value, operation.ID)
+	}
 	token, err := a.sessions.Open(ctx, value)
 	if err != nil {
 		return call, notOpen(err)
 	}
 	call.Token = token
-	return call, a.count(ctx, token, operation.ID)
+	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
+}
+
+// withoutToken lets in who wants to go on with a session, in the same area or in another one. There is no token
+// yet that would say in which area that is, so K01 itself looks whether this one is halted. For another one the
+// handler does so, which knows it. That the area is halted in which somebody works does not keep them there.
+func (a *admission) withoutToken(ctx context.Context, call callctx.Call, value, operation string) error {
+	found, err := a.sessions.Look(ctx, value)
+	if err != nil {
+		return notOpen(err)
+	}
+	if operation == goingOn {
+		if err := haltOf(a.halts, call, found.Area); err != nil {
+			return err
+		}
+	}
+	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation)
+}
+
+// haltOf returns the problem of a halt that stops a call in an area, or nil.
+func haltOf(halts Halts, call callctx.Call, area wire.Area) error {
+	if halted := halts.CheckUse(call, halt.Use{Scope: halt.Area, Target: string(area)}); halted != nil {
+		return halted
+	}
+	return nil
 }
 
 // count refuses the request of a person who has used up this minute.
-func (a *admission) count(ctx context.Context, token *callctx.Token, operation string) error {
+func (a *admission) count(ctx context.Context, who limit.Who, operation string) error {
 	kinds := []limit.Kind{limit.Calls}
 	if operation == "ask" {
 		kinds = append(kinds, limit.Questions)
 	}
 	for _, kind := range kinds {
-		wait, err := a.limits.Take(ctx, limit.Who{Person: token.Subject, Client: token.Client}, kind)
+		wait, err := a.limits.Take(ctx, who, kind)
 		if err != nil {
 			return err
 		}
@@ -134,6 +176,16 @@ func (a *admission) count(ctx context.Context, token *callctx.Token, operation s
 		}
 	}
 	return nil
+}
+
+// fromElsewhere reports whether the browser says that a page of another host has sent a request. The cookie
+// of the session comes along from every host of the same site (SameSite=Strict), and also a request that
+// changes nothing can get a token, so such a page could keep a session alive. Whoever opens an address
+// themselves is not meant ("none"), nor is an old browser that says nothing: for that one the cookie and the
+// proof have to do.
+func fromElsewhere(header http.Header) bool {
+	site := header.Get("Sec-Fetch-Site")
+	return site == "same-site" || site == "cross-site"
 }
 
 // changes reports whether an operation changes something, so that a request over a session has to prove
@@ -146,11 +198,8 @@ func changes(operation *contract.Operation) bool {
 
 // notOpen returns the problem of a session that does not go on.
 func notOpen(err error) error {
-	switch {
-	case errors.Is(err, session.ErrOver):
+	if errors.Is(err, session.ErrOver) {
 		return Catalogue.New("forbidden.signed_out", problem.WithCause(err))
-	case errors.Is(err, session.ErrForeignArea):
-		return Catalogue.New("forbidden.denied", problem.WithCause(err))
 	}
 	return err
 }

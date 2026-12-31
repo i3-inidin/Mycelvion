@@ -1,6 +1,7 @@
-//! Writing evidence to a stand-in that checks every entry as K13 does.
+//! Writing evidence to a stand-in that checks every entry as K13 does, and finding it there.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use mycelvion_callctx::Call;
 use mycelvion_contract::Problem;
@@ -9,6 +10,7 @@ use mycelvion_service::{Input, Parts, Provided, Server};
 use mycelvion_trust::evidence::{self, Entry, Writer};
 use mycelvion_trust::halt;
 use mycelvion_trust::local_kernel::{LocalKernel, parts};
+use mycelvion_wire::Timestamp;
 use serde_json::{Value, json};
 
 use crate::HALTS;
@@ -95,6 +97,45 @@ async fn without_a_confirmation_the_component_halts() {
     }
     kernel.chain.fail(None);
     writer.write(&call, section(7)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_component_finds_its_own_entries_of_all_epochs() {
+    let kernel = LocalKernel::start().await.unwrap();
+    let (writer, call) = (writer(&kernel, "k18").await, Call::start("operations"));
+    let start = Timestamp::now();
+    let mut places = Vec::new();
+    // More than one answer has room for, and an epoch without any entry.
+    for entries in [5, 0, 1] {
+        for last in 0..entries {
+            places.push(writer.write(&call, section(last)).await.unwrap());
+        }
+        kernel.chain.begin_epoch();
+    }
+    let fields = json!({"operation": "sign", "code": "k18.forbidden.rule"});
+    let other = Entry::new("system.refused", fields);
+    writer.write(&call, other).await.unwrap();
+    let reader = writer.reader();
+    let found = reader.since(&call, KIND, start).await.unwrap();
+    let lasts: Vec<_> = found.iter().map(|entry| &entry.fields["to"]).collect();
+    assert_eq!(lasts, [0, 1, 2, 3, 4, 0]);
+    let leaves = found.iter().map(|entry| (entry.sequence, &entry.leaf));
+    let written = places.iter().map(|place| (place.sequence, &place.hash));
+    assert!(leaves.eq(written));
+    let later = start.after(Duration::from_hours(1));
+    assert!(reader.since(&call, KIND, later).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_part_of_the_entries_is_no_answer() {
+    let kernel = LocalKernel::start().await.unwrap();
+    let writer = writer(&kernel, "k18").await;
+    let call = Call::start("operations");
+    writer.write(&call, section(7)).await.unwrap();
+    kernel.chain.fail(Some("halted.provider"));
+    let start = Timestamp::now().before(Duration::from_hours(1));
+    let halted = writer.reader().since(&call, KIND, start).await.unwrap_err();
+    assert_eq!(halted.code(), "k18.halted.evidence");
 }
 
 /// Asks K14 for its state as a component that is not among its consumers, and returns the answer.

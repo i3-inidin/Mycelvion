@@ -39,6 +39,8 @@ type Records interface {
 	Finish(ctx context.Context, job knowledge.Job) error
 	PutBack(ctx context.Context, job knowledge.Job, setback knowledge.Setback) error
 	Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pending, error)
+	// Choice returns what is known about the models that K10 lets this unit use.
+	Choice(ctx context.Context) (knowledge.Choice, error)
 
 	Source(ctx context.Context, id wire.ID) (*knowledge.Source, error)
 	Sources(ctx context.Context, area wire.Area) ([]knowledge.Source, error)
@@ -146,8 +148,9 @@ type Service struct {
 	Gate      Gate
 	Problems  *problem.Catalogue
 	Log       *slog.Logger
-	// Waiting and GivenUp hold how much work of every kind is left.
-	Waiting, GivenUp telemetry.Gauge
+	// Waiting, Refused and GivenUp hold how much work of every kind is left. What was refused waits for a
+	// change of the choice of models.
+	Waiting, Refused, GivenUp telemetry.Gauge
 
 	refusals refusals
 }

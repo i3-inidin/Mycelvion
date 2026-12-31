@@ -7,7 +7,8 @@ import type { Locator } from "playwright-core";
 
 import type { Answer, Citation, Claim } from "../../src/adapters/k01/generated/k01.api.v1.ts";
 import type { Asked } from "../stand-in/desk.ts";
-import { problem, RUN } from "../stand-in/k01.ts";
+import { problem } from "../stand-in/answers.ts";
+import { RUN } from "../stand-in/k01.ts";
 import { assertAccessible } from "./accessibility.ts";
 import { alert, heading } from "./sight.ts";
 import { type Visit, visitSignedIn, type Wishes } from "./visit.ts";
@@ -108,9 +109,11 @@ test("sources that contradict each other are shown, but only the web can be open
     outcome: "abstained",
     abstention: "contradictory",
     conflicting: [CONTRACT, strange],
+    withheld_contradictions: 1,
   });
   await heading(page, "Sources that contradict each other").waitFor();
   await page.getByText("javascript:alert(1)").waitFor();
+  await page.getByText("because they cannot be checked at the moment: 1.").waitFor();
   assert.equal(await page.getByRole("link", { name: "Framework contract 2024" }).count(), 1);
   assert.equal(await page.getByRole("link", { name: "Note of the purchasing" }).count(), 0);
   await assertAccessible(page);
@@ -126,12 +129,16 @@ test("a person learns what is missing, what differs and what is remembered", asy
     memory: "applied",
     remembered: [{ state: "stored", text: "in Stichpunkten" }, { state: "unclear" }],
     removed_claims: 2,
+    withheld_claims: 1,
+    removed_contradictions: 3,
   });
   await page.getByText("Die Antwort ist vollständig.").waitFor();
   await heading(page, "Quellen, die etwas anderes sagen").waitFor();
   for (const text of [
     "Einige Quellen haben nicht geantwortet. Es kann also etwas fehlen: E-Mail, carrier-pigeon.",
-    "weil ihre Quelle gelöscht wurde: 2.",
+    "weil ihre Quelle gelöscht wurde oder nicht mehr gilt: 2.",
+    "weil sich ihre Quelle zurzeit nicht prüfen lässt: 1.",
+    "weil sie gelöscht wurden oder nicht mehr gelten: 3.",
     "Die Form der Antwort richtet sich nach dem, was sich der Assistent über Sie merken soll.",
     "Der Assistent merkt sich ab jetzt: „in Stichpunkten“",
     "Es wurde nichts gespeichert.",

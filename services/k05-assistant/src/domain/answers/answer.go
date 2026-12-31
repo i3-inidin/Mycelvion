@@ -161,6 +161,12 @@ type Answer struct {
 	Remembered []Remembered `json:"remembered,omitempty"`
 	// RemovedClaims is how many claims were taken out later, because what they rested on is gone.
 	RemovedClaims int `json:"removed_claims,omitzero"`
+	// WithheldClaims is how many claims are held back for now, because K09 does not know what they rest on.
+	WithheldClaims int `json:"withheld_claims,omitzero"`
+	// RemovedContradictions and WithheldContradictions are the same for the sources in Conflicting and Differing.
+	// Without them it would look as if nobody had contradicted.
+	RemovedContradictions  int `json:"removed_contradictions,omitzero"`
+	WithheldContradictions int `json:"withheld_contradictions,omitzero"`
 	// Evidence is the entry f.answer.
 	Evidence wire.EvidenceRef `json:"evidence,omitzero"`
 }
@@ -187,19 +193,40 @@ func unquoted(citations []Citation) []Citation {
 // Without returns the answer without everything that rests on an original or a statement that is gone, and how
 // many claims went. A claim goes also when it has other passages, because they were checked together.
 func (a Answer) Without(gone wire.ID) (Answer, int) {
-	cites := func(each Citation) bool { return each.Original == gone }
-	left := slices.DeleteFunc(slices.Clone(a.Claims), func(claim Claim) bool {
+	left, claims, contradictions := a.without(func(each Citation) bool { return each.Original == gone })
+	left.RemovedClaims += claims
+	left.RemovedContradictions += contradictions
+	return left, claims
+}
+
+// Withhold returns the answer as others get it while K09 does not know some originals or statements: without
+// everything that rests on them, and with the number of claims and contradictions that are missing for that.
+func (a Answer) Withhold(unknown []wire.ID) Answer {
+	if len(unknown) == 0 {
+		return a
+	}
+	left, claims, contradictions := a.without(func(each Citation) bool {
+		return slices.Contains(unknown, each.Original)
+	})
+	left.WithheldClaims, left.WithheldContradictions = claims, contradictions
+	return left
+}
+
+// without returns the answer without some citations and the claims that have one of them, and how many claims and
+// contradictions went.
+func (a Answer) without(cites func(Citation) bool) (left Answer, claims, contradictions int) {
+	left = a
+	left.Claims = slices.DeleteFunc(slices.Clone(a.Claims), func(claim Claim) bool {
 		return slices.ContainsFunc(claim.Citations, cites)
 	})
-	removed := len(a.Claims) - len(left)
-	a.Claims, a.Status = left, ""
-	for _, claim := range left {
-		a.Status = Weaker(a.Status, claim.Status)
+	left.Status = ""
+	for _, claim := range left.Claims {
+		left.Status = Weaker(left.Status, claim.Status)
 	}
-	a.Conflicting = slices.DeleteFunc(slices.Clone(a.Conflicting), cites)
-	a.Differing = slices.DeleteFunc(slices.Clone(a.Differing), cites)
-	a.RemovedClaims += removed
-	return a, removed
+	left.Conflicting = slices.DeleteFunc(slices.Clone(a.Conflicting), cites)
+	left.Differing = slices.DeleteFunc(slices.Clone(a.Differing), cites)
+	contradictions = len(a.Conflicting) + len(a.Differing) - len(left.Conflicting) - len(left.Differing)
+	return left, len(a.Claims) - len(left.Claims), contradictions
 }
 
 // Originals returns every original and statement that the answer cites, each once.

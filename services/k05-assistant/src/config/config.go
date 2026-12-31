@@ -24,6 +24,8 @@ type Config struct {
 	// DeletionPause is the time between two rounds that delete what is due, and between two questions to K09
 	// for what it has deleted.
 	DeletionPause time.Duration
+	// ComparisonPause is the time between two comparisons of everything that kept answers cite with K09.
+	ComparisonPause time.Duration
 }
 
 // Read reads the settings. The frame of the unit reports the faults that the reader finds.
@@ -39,5 +41,6 @@ func Read(settings *config.Reader) Config {
 		AnswerTime:       settings.Duration("ANSWER_TIME", time.Minute, 15*time.Second, 5*time.Minute),
 		Retention:        time.Duration(settings.Number("RETENTION_DAYS", 30, 1, 365)) * day,
 		DeletionPause:    settings.Duration("DELETION_PAUSE", time.Minute, 100*time.Millisecond, time.Hour),
+		ComparisonPause:  settings.Duration("COMPARISON_PAUSE", time.Hour, 100*time.Millisecond, day),
 	}
 }

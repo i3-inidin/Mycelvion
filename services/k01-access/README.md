@@ -27,8 +27,8 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 |---|---|---|
 | `k01.api.v1` | 0.12 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.1 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.5 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
-| `k02.identity.v1` | 0.25 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k01.web.v1` | 0.9 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
+| `k02.identity.v1` | 0.26 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
@@ -83,13 +83,15 @@ K02's configuration names K01 in `clients` as `k01`, with the redirect address `
 
 ## Operations
 
+An update replaces K13, K02 and K09 before K01, and K05 after it. Without `session_idle`, which K02 gives since `k02.identity.v1` 0.26, this version signs nobody in, and K01 has to know what K05 says about claims that are held back.
+
 Health as in every unit. The notice `certificate for the outside` says from 14 days before its end that the certificate ends, or why a new file cannot be used; K01 then goes on with the one it has. Replacing the file is enough, K01 reads it every minute.
 
 When the unit ends at its start with `the web application is damaged or belongs to another version`, somebody has changed the files in `/application` or mounted others there. Start it from the image as it was published. There is no setting for another application.
 
 When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
 
-K01 needs K02 every two to three minutes for each session. When K02 does not answer, the sessions stay, but requests that need a new token fail with 503 until K02 is back.
+K01 needs K02 every two to three minutes for each session in use, or every tenth of the time that K02 lets a session rest if that is shorter. When K02 does not answer, the sessions stay, and the token that K01 has works until it runs out, for five minutes at most. After that requests fail with 503 until K02 is back. Every other failure of K02 lets the requests fail at once, and K01 asks again after ten seconds: `k02 does not say how long the session waits` means that K02 is older than K01.
 
 When people get no answers, the log lines of `ask` say in `origin` which component has ended the question and why. `the stream is silent` means that K05 has let a question wait for more than three minutes, or has said nothing for 15 seconds.
 

@@ -9,9 +9,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
-// application is what the web application is called at K02 and in the evidence chain.
-const application = "s-k01"
-
 // Sessions implements session.Journal and announce.Journal.
 type Sessions struct{ chain *evidence.Writer }
 
@@ -35,10 +32,10 @@ func (s *Sessions) write(ctx context.Context, changed wire.ID, change string) er
 	_, err := s.chain.Write(ctx, evidence.Entry{
 		Type: "k01.session", Key: string(changed) + "/" + change,
 		Fields: struct {
-			Channel string `json:"channel"`
-			Change  string `json:"change"`
-			Client  string `json:"client"`
-		}{"web", change, application},
+			Channel string         `json:"channel"`
+			Change  string         `json:"change"`
+			Client  wire.Pseudonym `json:"client"`
+		}{"web", change, session.Client},
 	})
 	return err
 }

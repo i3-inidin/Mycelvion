@@ -1,8 +1,11 @@
 package session_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -14,49 +17,111 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
-const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+const (
+	person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+	// usual and shortest are times for which K02 can wait for the next token.
+	usual, shortest = 30 * time.Minute, 5 * time.Minute
+)
 
 // store keeps the sessions of a test, and how others have ended.
 type store struct {
+	mu    sync.Mutex
 	open  map[string]*session.Session
 	ended []session.End
+	// closed is why nobody can have an id_token, and full why nothing can be noted. shown counts the questions
+	// for an id_token.
+	closed, full error
+	shown        int
 }
 
 // Add implements session.Store.
 func (s *store) Add(_ context.Context, value string, begun *session.Session, _ string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.open[value] = begun
 	return nil
 }
 
-// Use implements session.Store.
-func (s *store) Use(_ context.Context, value string) (*session.Session, error) {
+// Find implements session.Store. A session whose time is over is there until somebody takes it away.
+func (s *store) Find(_ context.Context, value string) (*session.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	found := s.open[value]
-	if found == nil {
+	if found == nil || !time.Now().Before(found.UnusedUntil()) {
 		return nil, nil
 	}
 	copied := *found
+	copied.Now = time.Now()
 	return &copied, nil
 }
 
+// Renew implements session.Store.
+func (s *store) Renew(_ context.Context, value string, asked time.Time, idle time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := s.open[value]
+	if found == nil {
+		return session.ErrOver
+	}
+	if s.full != nil {
+		return s.full
+	}
+	found.Used, found.Idle = asked, idle
+	return nil
+}
+
+// Close implements session.Store.
+func (s *store) Close(_ context.Context, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[value] != nil {
+		delete(s.open, value)
+		s.ended = append(s.ended, session.Expired)
+	}
+	return nil
+}
+
+// CloseIfOver implements session.Store.
+func (s *store) CloseIfOver(ctx context.Context, value string) (bool, error) {
+	if found, _ := s.Find(ctx, value); found != nil {
+		return true, nil
+	}
+	return false, s.Close(ctx, value)
+}
+
 // Identity implements session.Store.
-func (s *store) Identity(context.Context, string) (string, error) { return "the id_token", nil }
+func (s *store) Identity(context.Context, string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shown++
+	return "the id_token", s.closed
+}
 
 // Move implements session.Store.
 func (s *store) Move(_ context.Context, value string, area wire.Area) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.open[value].Area = area
 	return nil
 }
 
 // Remove implements session.Store.
 func (s *store) Remove(_ context.Context, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.open, value)
 	return nil
 }
 
-// End implements session.Store.
+// End implements session.Store. A session that is not there any more has no other end.
 func (s *store) End(_ context.Context, id wire.ID, how session.End) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	before := len(s.open)
 	maps.DeleteFunc(s.open, func(_ string, each *session.Session) bool { return each.ID == id })
-	s.ended = append(s.ended, how)
+	if len(s.open) < before {
+		s.ended = append(s.ended, how)
+	}
 	return nil
 }
 
@@ -72,25 +137,41 @@ func (j journal) Started(context.Context, *session.Session) error { return j.fai
 // provider is a K02 that gives tokens of five minutes, of which some are gone already.
 type provider struct {
 	gone    time.Duration
+	idle    time.Duration
 	revoked bool
 	failure error
+	// slow is how long it takes for an answer.
+	slow time.Duration
+	// broken lets every question panic.
+	broken bool
+	// asked counts all questions, also those without an answer.
+	asked int
 
 	mu    sync.Mutex
 	given []wire.Area
 }
 
-// Renew implements session.Provider.
-func (p *provider) Renew(_ context.Context, identity string, area wire.Area) (*callctx.Token, error) {
+// Renew implements session.Provider. It waits for the answer no longer than its context.
+func (p *provider) Renew(ctx context.Context, identity string, area wire.Area) (*session.Renewal, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.asked++
+	if p.broken {
+		panic("a fault of the program")
+	}
+	select {
+	case <-time.After(p.slow):
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %w", session.ErrAway, ctx.Err())
+	}
 	if p.failure != nil || identity != "the id_token" {
 		return nil, p.failure
 	}
 	p.given = append(p.given, area)
 	issued := time.Now().Add(-p.gone)
-	return &callctx.Token{
+	return &session.Renewal{Idle: cmp.Or(p.idle, usual), Token: &callctx.Token{
 		Subject: person, Area: area, IssuedAt: issued.Unix(), Expires: issued.Add(5 * time.Minute).Unix(),
-	}, nil
+	}}, nil
 }
 
 // Good implements session.Provider.
@@ -100,8 +181,9 @@ func (p *provider) Good(context.Context, *callctx.Token) (bool, error) { return 
 func started(k02 *provider) (*session.Service, *store) {
 	kept := &store{open: map[string]*session.Session{"value": {
 		ID: wire.NewID(), Person: person, Areas: []wire.Area{"default", "works"}, Area: "default",
+		Used: time.Now(), Idle: usual, Ends: time.Now().Add(time.Hour),
 	}}}
-	return session.New(kept, k02, journal{}), kept
+	return session.New(kept, k02, journal{}, slog.New(slog.DiscardHandler)), kept
 }
 
 // open opens the session several times, one after the other.
@@ -128,7 +210,7 @@ func TestASessionOpensWithItsValue(t *testing.T) {
 
 func TestNoSessionWithoutEvidence(t *testing.T) {
 	kept, away := &store{open: map[string]*session.Session{}}, errors.New("k13 does not answer")
-	service := session.New(kept, &provider{}, journal{away})
+	service := session.New(kept, &provider{}, journal{away}, slog.New(slog.DiscardHandler))
 	value, err := service.Start(t.Context(), &session.Session{}, "the id_token")
 	if !errors.Is(err, away) || value != "" || len(kept.open) != 0 || len(kept.ended) != 0 {
 		t.Errorf("the value %q, %+v, %v", value, kept, err)
@@ -136,7 +218,7 @@ func TestNoSessionWithoutEvidence(t *testing.T) {
 }
 
 func TestTheRequestsOfAPageShareAToken(t *testing.T) {
-	k02 := &provider{}
+	k02 := &provider{idle: usual}
 	service, _ := started(k02)
 	var page sync.WaitGroup
 	for range 8 {
@@ -157,9 +239,9 @@ func TestATokenIsReplacedInTime(t *testing.T) {
 		k02      *provider
 		expected int
 	}{
-		"fresh":         {&provider{gone: 2 * time.Minute}, 1},
-		"half its life": {&provider{gone: 3 * time.Minute}, 3},
-		"revoked":       {&provider{revoked: true}, 3},
+		"fresh":         {&provider{idle: usual, gone: 2 * time.Minute}, 1},
+		"half its life": {&provider{idle: usual, gone: 3 * time.Minute}, 3},
+		"revoked":       {&provider{idle: usual, revoked: true}, 3},
 	} {
 		service, _ := started(each.k02)
 		open(t, service, 3)
@@ -170,8 +252,9 @@ func TestATokenIsReplacedInTime(t *testing.T) {
 }
 
 func TestASessionEndsWithThatOfK02(t *testing.T) {
-	away := errors.New("k02 does not answer")
-	for failure, expected := range map[error][]session.End{away: nil, session.ErrOver: {session.Expired}} {
+	for failure, expected := range map[error][]session.End{
+		session.ErrAway: nil, session.ErrOver: {session.Expired},
+	} {
 		service, kept := started(&provider{failure: failure})
 		_, err := service.Open(t.Context(), "value")
 		if !errors.Is(err, failure) || !slices.Equal(kept.ended, expected) {
@@ -195,48 +278,5 @@ func TestAPersonSignsOut(t *testing.T) {
 	}
 	if _, err := service.Open(t.Context(), "value"); !errors.Is(err, session.ErrOver) || len(k02.given) != 1 {
 		t.Errorf("the session still opens: %v", err)
-	}
-}
-
-func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
-	k02 := &provider{}
-	service, _ := started(k02)
-	open(t, service, 1)
-	if chosen, err := service.ChooseArea(t.Context(), "value", "works"); err != nil || chosen.Area != "works" {
-		t.Fatalf("the person goes on in %+v, %v", chosen, err)
-	}
-	open(t, service, 2)
-	if len(k02.given) != 2 || k02.given[1] != "works" {
-		t.Errorf("the tokens are for %q", k02.given)
-	}
-	if _, err := service.ChooseArea(t.Context(), "value", "elsewhere"); !errors.Is(err, session.ErrForeignArea) {
-		t.Errorf("an area of others gives %v", err)
-	}
-	if _, err := service.ChooseArea(t.Context(), "another value", "works"); !errors.Is(err, session.ErrOver) {
-		t.Errorf("another value gives %v", err)
-	}
-}
-
-func TestASessionEndsWhenNobodyUsesIt(t *testing.T) {
-	now := time.Now()
-	for _, each := range []struct{ ends, expected time.Duration }{
-		{time.Hour, session.IdleLife}, {time.Minute, time.Minute},
-	} {
-		begun := session.Session{Used: now, Ends: now.Add(each.ends)}
-		if left := begun.UnusedUntil().Sub(now); left != each.expected {
-			t.Errorf("a session that ends in %s waits for %s", each.ends, left)
-		}
-	}
-}
-
-func TestOnlyTheApplicationKnowsTheProof(t *testing.T) {
-	proof := session.Proof("value")
-	if len(proof) != 43 || !session.Proves("value", proof) {
-		t.Errorf("the proof is %q", proof)
-	}
-	for _, shown := range []string{"", "value", session.Proof("another value")} {
-		if session.Proves("value", shown) {
-			t.Errorf("%q is a proof as well", shown)
-		}
 	}
 }

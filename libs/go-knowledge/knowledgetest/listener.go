@@ -5,6 +5,8 @@ package knowledgetest
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 const (
@@ -24,28 +27,35 @@ const (
 	follower = "k12"
 )
 
-// Listener is K12, which follows events of K09.
+// Listener is K12, which follows events of K09, and whoever has events that K09 follows.
 type Listener struct {
 	// Settings are those with which the unit under test reaches the event transport.
 	Settings map[string]string
 
-	heard chan events.Event
+	installation *servicetest.Installation
+	heard        chan events.Event
 }
 
-// Listen runs the event transport, on which a unit of K09 publishes its events, and K12, which follows the
-// given subjects of them.
+// Listen runs the event transport for a unit of K09, and K12, which follows the given subjects of what the
+// unit publishes.
 func Listen(
-	t *testing.T, installation *servicetest.Installation, publisher string, published *contract.Contract,
-	subjects ...string,
+	t *testing.T, installation *servicetest.Installation, under transport.Unit, subjects ...string,
 ) *Listener {
 	t.Helper()
 	follows := make([]transport.Follow, len(subjects))
 	for index, subject := range subjects {
-		follows[index] = transport.Follow{Provider: published, Subject: subject}
+		follows[index] = transport.Follow{Provider: under.Publishes, Subject: subject}
 	}
-	carrier := eventstest.Start(t, installation, transport.Unit{Workload: publisher, Publishes: published},
-		transport.Unit{Workload: follower, Follows: follows})
-	listener := &Listener{Settings: carrier.Settings(), heard: make(chan events.Event, 100)}
+	others := map[string]transport.Unit{}
+	for _, each := range under.Follows {
+		name := each.Provider.Component()
+		others[name] = transport.Unit{Workload: name, Publishes: each.Provider}
+	}
+	units := []transport.Unit{under, {Workload: follower, Follows: follows}}
+	carrier := eventstest.Start(t, installation, slices.AppendSeq(units, maps.Values(others))...)
+	listener := &Listener{
+		Settings: carrier.Settings(), installation: installation, heard: make(chan events.Event, 100),
+	}
 	connect := func(_ context.Context, base *unit.Base) error {
 		bus, err := events.Connect(base, nil)
 		for _, follow := range follows {
@@ -65,6 +75,26 @@ func Listen(
 func (l *Listener) hear(_ context.Context, event events.Event) error {
 	l.heard <- event
 	return nil
+}
+
+// Tell publishes an event of another component that the unit under test follows.
+func (l *Listener) Tell(t *testing.T, from *contract.Contract, kind string, data any) {
+	t.Helper()
+	var bus *events.Bus
+	connect := func(_ context.Context, base *unit.Base) (err error) {
+		bus, err = events.Connect(base, from)
+		return err
+	}
+	if _, err := unittest.Run(t, l.installation, from.Component(), l.Settings, connect); err != nil {
+		t.Fatal(err)
+	}
+	event, err := bus.New(wire.NewID(), kind, data)
+	if err == nil {
+		err = bus.Publish(t.Context(), event)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Expect waits for the next event, which must be of a type, and reads its data.
