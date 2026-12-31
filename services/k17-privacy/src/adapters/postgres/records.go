@@ -1,5 +1,6 @@
-// Package postgres keeps data requests and legal holds in the database of the unit (K17 LLD 3). The proof
-// of a change is written in its transaction, before the change takes effect: without K13 nothing changes.
+// Package postgres keeps data requests, legal holds and the fact sheet in the database of the unit (K17 LLD
+// 3 to 5). The proof of a change is written in its transaction, before the change takes effect: without K13
+// nothing changes.
 package postgres
 
 import (
@@ -47,6 +48,10 @@ type Journal interface {
 	Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error
 	// HandedOver proves that somebody gets a page of what a holder has about the person of a request.
 	HandedOver(ctx context.Context, request wire.ID, holder string) error
+	// Configured proves a change of a setting or of the fact sheet, by the hash of what it is now.
+	Configured(ctx context.Context, object, change string, hash wire.Hash) error
+	// SheetChanged adds the event about another fact sheet to the transaction.
+	SheetChanged(ctx context.Context, tx pgx.Tx, hash wire.Hash) error
 }
 
 // Sealer encrypts and decrypts what people have written; keys.Box is one.

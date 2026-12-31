@@ -133,6 +133,19 @@ func (j *Journal) Erased(ctx context.Context, request requests.Request) (wire.Ev
 	}})
 }
 
+// Configured proves a change of a setting or of the fact sheet. Who has changed it is in the token.
+func (j *Journal) Configured(ctx context.Context, object, change string, hash wire.Hash) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.configuration", Fields: map[string]any{
+		"object": object, "change": change, "config_hash": hash,
+	}})
+	return err
+}
+
+// SheetChanged tells that the fact sheet reads differently.
+func (j *Journal) SheetChanged(ctx context.Context, tx pgx.Tx, hash wire.Hash) error {
+	return j.tell(ctx, tx, "k17.fact-sheet.changed", map[string]any{"hash": hash})
+}
+
 // HandedOver proves that somebody gets a page of what a holder has about the person of a request. Who that is
 // stands in the token.
 func (j *Journal) HandedOver(ctx context.Context, request wire.ID, holder string) error {

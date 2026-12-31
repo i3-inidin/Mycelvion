@@ -13,7 +13,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -233,10 +232,7 @@ func TestWhoCanOpenAndSeeRequests(t *testing.T) {
 func TestAgentsStayOutside(t *testing.T) {
 	s := start(t)
 	made := s.opens(mia, "access")
-	agent := s.Client("k01", s.provider(), s.Issuer.Session(callctx.Token{
-		Subject: mia, Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Delegation: wire.NewID(),
-		Autonomy: "supervised", Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
-	}))
+	agent := s.agentOf(mia)
 	erasure := map[string]any{"kind": "erasure"}
 	for operation, input := range map[string]client.Input{
 		"openRequest": sends(nil, erasure), "getRequest": at(made.ID), "listRequests": {},

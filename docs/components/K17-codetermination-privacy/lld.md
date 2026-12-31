@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.19 (what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 31 Dec 2026, draft 0.20 (how long K17 keeps its own records 2; where the code differs 9; what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -37,7 +37,7 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 Three components have data of people and are not asked. The registry names them under `not_asked`, each with the reason:
 
 - **K18** holds keys only. K17 has it destroy the rings of the person after all holders have confirmed; its destruction certificates are the proof (3.4).
-- **K17** itself keeps the requests of a person with their notes, and the legal holds that name them. A person sees their requests in K01. The note is deleted when a request ends; the request with its confirmations is the controller's proof that it has answered, and is deleted three years after the end (setting `KEEP_DAYS`, L17-8).
+- **K17** itself keeps the requests of a person with their notes, and the legal holds that name them. A person sees their requests in K01. The note is deleted when a request ends. The request with its confirmations and its proof package is the controller's proof that it has answered, and a legal hold that is over the proof of why data was kept: both are deleted three years after their end (setting `KEEP_DAYS`, L17-8), but nothing about a person whom a hold in force names.
 - **K19** keeps every action token in its ledger until a day after its end, with the pseudonym of the person for whom the action was authorised, hashes, and names of tools and targets (K19 LLD 7). The rows go by themselves, long before a request is due; without them a step could get a second token.
 
 A component in neither list keeps no data of people. For some of them that is not true yet (L17-10).
@@ -220,9 +220,22 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-5 | The data protection officer has to know the pseudonym of a person; no contract finds it by name | Search in the directory of K02 with `privacy.manage` |
 | L17-6 | As soon as K02 has erased the person, they have a new pseudonym and does not find the old request in K01 | The data protection officer hands over the proof package |
 | L17-7 | A person in several areas is erased in all of them, although only one controller was asked | Data protection officers of all areas of the person agree first |
-| L17-8 | How long K17 keeps its own requests and proof packages | Three years, like the class `standard` of the evidence chain; the operator can change it |
+| L17-8 | How long K17 keeps its own requests, proof packages and legal holds that are over | Three years, like the class `standard` of the evidence chain; the operator can change it |
 | L17-9 | K02 takes all groups, and with them the areas, from people who leave. So every area can hold their data and open requests for them | K02 keeps the areas that a person had last until it erases them |
 | L17-10 | K03 (versions of the policies), K04 (owners of agents, versions, admissions) and K18 (feature switches) keep who has proposed, approved or changed something, and are not in the registry yet | Under `not_asked`: these pseudonyms belong to an office and prove who has decided; after the erasure in K02 they have no name any more |
 | L17-11 | Wording, language and contact of the fact sheet belong to the customer. The statements are in English, and another wording needs another version of K17 | K01 translates the statements by their ID; a text of the customer beside the sheet when one asks for it |
 | L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
 | L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
+| L17-14 | A legal hold names people of the area only. Nobody can hold the data of an external party (`x-…`, ADR-0027), e.g. in a dispute with a customer whose conversation is in the evidence chain; it ends with its retention | Decide with the front of K01 (stage 3): a hold also takes the reference of an external party |
+
+---
+
+## 9. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| 4.2, contract: the fact sheet as PDF | `format=pdf` answers `k17.unavailable.not_built`; markdown and JSON are there | Making a PDF needs a library that no ADR allows yet. K01 can print the sheet |
+| 4.1: people-related agents wait for the review role and a data protection impact assessment, and stand in the fact sheet | Not built. The sheet has no agents | The contracts have no place for the approval (L17-13), and the template of the assessment is a legal text that nobody has written yet |
+| 4.1: changes flagged `co_determination` notify the review role and can wait for its approval | Not built | L17-13 |

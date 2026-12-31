@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/pilot"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -52,6 +53,7 @@ var refusals = []struct {
 	{requests.ErrNotTheirs, "forbidden.denied", false},
 	{requests.ErrOver, "conflict.export_over", false},
 	{requests.ErrPlace, "invalid.request", true},
+	{pilot.ErrUnfit, "invalid.request", true},
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is.
