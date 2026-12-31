@@ -82,7 +82,7 @@ func (a *answers) judge(operation *contract.Operation, allowed bool, refusal *pr
 		defer a.mu.Unlock()
 		a.unbuilt[operation.Contract().Component()+" "+operation.ID] = true
 	case allowed && disturbed(refusal):
-		return fmt.Errorf("the unit answers with %s: %w", refusal.Code, refusal)
+		return errors.New("the unit answers with " + known(refusal))
 	}
 	if operation != nil && operation.Contract().Name == keyContract {
 		return nil

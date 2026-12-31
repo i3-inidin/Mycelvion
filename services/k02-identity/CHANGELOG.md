@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The answer with a token of a session says in `session_idle` how long the session goes on without another one, so that K01 can warn the person in time.
 - `listGroupMembers`: K07 and K01 learn who belongs to a group or has a role in an area, so that a message can go to everybody.
 - Requests of people over K17: `exportPerson` hands over what K02 has about somebody, and an erasure leaves only the pseudonym. Setting `K17_ADDRESS` of the unit `token`.
+- Errors in the form of OAuth have the problem as a further field, so that components see where a halt began.
 
 ### Changed
 
