@@ -5,7 +5,6 @@ package retrieval
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -75,24 +74,61 @@ func decide[T readable](ctx context.Context, rights Rights, wanted []T) (*decide
 	return made, nil
 }
 
-// left returns which of the items are still not deleted, and the number of the last deletion.
-func (s *Service) left(ctx context.Context, items []*item) (there map[wire.ID]bool, last int64, err error) {
-	ids := make([]wire.ID, len(items))
-	for index, each := range items {
-		ids[index] = each.ID
-	}
-	there = map[wire.ID]bool{}
+// left is what the metadata still have at the last look, just before something leaves.
+type left struct {
+	items      map[wire.ID]knowledge.Object
+	statements map[wire.ID]knowledge.Statement
+	// watermark is the number of the last deletion.
+	watermark int64
+}
+
+// left looks once more at objects and statements.
+func (s *Service) left(ctx context.Context, objects, statements []wire.ID) (now left, err error) {
 	err = s.Records.Read(ctx, func(ctx context.Context) error {
-		if last, err = s.Records.Watermark(ctx); err != nil || len(ids) == 0 {
+		if now.watermark, err = s.Records.Watermark(ctx); err != nil {
 			return err
 		}
-		objects, err := s.Records.Items(ctx, ids)
-		for id := range objects {
-			there[id] = true
+		if len(objects) > 0 {
+			if now.items, err = s.Records.Items(ctx, objects); err != nil {
+				return err
+			}
+		}
+		if len(statements) > 0 {
+			now.statements, err = s.Records.Statements(ctx, statements)
 		}
 		return err
 	})
-	return there, last, err
+	return now, err
+}
+
+// last returns which of the passages are still there, with the number of the last deletion. A statement
+// leaves with the status that it has now, and not at all when it has ended or lost its worth meanwhile.
+func (s *search) last(ctx context.Context, allowed []release) (there []release, watermark int64, err error) {
+	var objects, told []wire.ID
+	for _, each := range allowed {
+		if each.said != nil {
+			told = append(told, each.said.ID)
+		} else {
+			objects = append(objects, each.item.ID)
+		}
+	}
+	now, err := s.left(ctx, objects, told)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, each := range allowed {
+		if each.said == nil {
+			if _, known := now.items[each.item.ID]; known {
+				there = append(there, each)
+			}
+			continue
+		}
+		if statement, known := now.statements[each.said.ID]; known && s.counts(&statement) {
+			each.said.Statement = statement
+			there = append(there, each)
+		}
+	}
+	return there, now.watermark, nil
 }
 
 // genuine reports whether text and path of a passage are those that the metadata have the hash of. Only a
@@ -102,14 +138,31 @@ func (s *Service) genuine(ctx context.Context, entry knowledge.Entry, known know
 	if err == nil && hash == known.Hash {
 		return true
 	}
-	s.Log.ErrorContext(ctx, "the index has another text than the metadata", slog.String("id", string(known.Passage.ID)))
+	s.forged(ctx, known.Passage.ID)
 	return false
 }
 
-// release is a passage on its way out, with the title and link of its revision.
+// forged notes in the log that a passage in the index is not the one that K09 has put there.
+func (s *Service) forged(ctx context.Context, passage wire.ID) {
+	s.Log.ErrorContext(ctx, "the index has another text than the metadata", slog.String("id", string(passage)))
+}
+
+// release is a passage on its way out.
 type release struct {
 	*hit
+	// described are the title and link of its revision. A statement has none.
 	described knowledge.Description
+	// relations are those of a statement that the person may see.
+	relations []knowledge.Relation
+}
+
+// ref returns the name of the passage in the evidence chain.
+func (r release) ref() string {
+	if r.said != nil {
+		return r.said.Itself().Ref()
+	}
+	at := r.known.Passage
+	return knowledge.Support{Passage: at.ID, Object: at.Object, Revision: at.Revision}.Ref()
 }
 
 // proof is what the entries about a release have in common.
@@ -156,8 +209,7 @@ func (s *Service) prove(ctx context.Context, released []release, by proof) ([]Ev
 	}
 	entries, made := make([]evidence.Entry, len(released)), make([]Evidence, len(released))
 	for index, each := range released {
-		passage := each.known.Passage
-		entries[index] = by.entry(fmt.Sprintf("%s/%s@%d", passage.Object, passage.ID, passage.Revision), each.item)
+		entries[index] = by.entry(each.ref(), each.whole())
 	}
 	places, err := s.Chain.WriteAll(ctx, entries)
 	if err != nil {
@@ -171,6 +223,9 @@ func (s *Service) prove(ctx context.Context, released []release, by proof) ([]Ev
 
 // evidence returns what the person gets of a passage.
 func (r release) evidence(place wire.EvidenceRef) Evidence {
+	if r.said != nil {
+		return r.quoted(place)
+	}
 	passage := r.known.Passage
 	return Evidence{
 		Passage: passage.ID, Text: r.entry.Passage.Text, Title: r.described.Title,

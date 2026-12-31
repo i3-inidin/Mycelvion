@@ -211,8 +211,11 @@ func TestWhereSomethingCanBeLeft(t *testing.T) {
 
 func TestTheClassOfAnObjectSurvivesItsDeletion(t *testing.T) {
 	database, wiki := known(t)
+	outside := true
 	object := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID
-	expected := map[wire.ID]knowledge.Mark{object: {Source: wiki, Label: "General"}}
+	expected := map[wire.ID]knowledge.Mark{object: {Source: wiki, Label: "General", Origin: knowledge.Origin{
+		Container: "sites/7", MediaType: "text/plain", ExternalAuthor: &outside,
+	}}}
 	for _, step := range []string{"before", "after"} {
 		found, err := database.Marks(t.Context(), []wire.ID{object, wire.NewID()})
 		if err != nil || !reflect.DeepEqual(found, expected) {
@@ -222,6 +225,9 @@ func TestTheClassOfAnObjectSurvivesItsDeletion(t *testing.T) {
 			if err := remove(t.Context(), database, object, knowledge.Erasure); err != nil {
 				t.Fatal(err)
 			}
+			left := expected[object]
+			left.Origin.Container = ""
+			expected[object] = left
 		}
 	}
 }

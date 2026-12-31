@@ -38,11 +38,13 @@ type Object struct {
 // Sealing is the key purpose for everything that K09 keeps sealed.
 const Sealing = "k09.data"
 
-// Mark is what decides the data class of an object, also of a deleted one.
+// Mark is what decides the data class of an object and the trust in it, also of a deleted one.
 type Mark struct {
 	Source wire.ID
 	// Label is the sensitivity label of the item, or empty.
 	Label string
+	// Origin is where its present content comes from. A deleted object has lost its container.
+	Origin Origin
 }
 
 // Held is an item that K09 has, as its connector compares it with the source. The JSON names are those of

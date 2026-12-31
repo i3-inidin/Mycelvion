@@ -1,4 +1,5 @@
 {
+  "code": "en",
   "application": {
     "name": "Mycelvion",
     "version": "Version {version}",
@@ -19,6 +20,102 @@
       "heading": "You are not signed in",
       "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
     }
+  },
+  "conversation": {
+    "heading": "Ask the knowledge of your organisation",
+    "introduction": "An AI answers from the sources that you may read, and names them. Where it finds nothing reliable, it says so.",
+    "saying": {
+      "sent": "Your question is on its way.",
+      "planning": "The assistant is working out what to look for.",
+      "retrieval": "The assistant is searching the sources that you may read.",
+      "composition": "The assistant is writing and checks every sentence. Only the complete answer counts.",
+      "answered": "The answer is complete.",
+      "not_answered": "There is no answer to this question. The reason is below it.",
+      "stopped": "You have stopped the question."
+    }
+  },
+  "question": {
+    "label": "Your question",
+    "hint": "Enter sends the question, Shift and Enter begin a new line.",
+    "send": "Ask",
+    "stop": "Stop",
+    "empty": "Please write a question first.",
+    "too_long": "This question is too long: it has {length} characters, and {longest} are possible."
+  },
+  "answer": {
+    "whole_question": "The whole question",
+    "made_by_ai": "This answer was made by an AI. Please check in the sources what matters to you.",
+    "conflicting": "Sources that contradict each other",
+    "differing": "Sources that say something else",
+    "proof": "Proof: entry {entry} in the evidence chain"
+  },
+  "source": {
+    "heading": "Sources",
+    "number": "Source {number}",
+    "new_tab": "Links open in a new tab.",
+    "untitled": "Source without a title",
+    "modified": "last changed on {date}",
+    "valid_until": "valid until {date}",
+    "quote": "What it says"
+  },
+  "status": {
+    "authoritative": {
+      "name": "Authoritative",
+      "meaning": "The answer rests on originals of your organisation, or on statements that it has declared authoritative."
+    },
+    "reviewed": {
+      "name": "Reviewed",
+      "meaning": "The answer also rests on statements that people have reviewed."
+    },
+    "proven": {
+      "name": "Proven",
+      "meaning": "The answer also rests on statements that have proven themselves in practice, but that nobody has reviewed."
+    },
+    "proposal": {
+      "name": "Proposal",
+      "meaning": "The answer also rests on statements that nobody has reviewed yet."
+    }
+  },
+  "abstained": {
+    "no_question": "What you have written has no question in it, so there is nothing to answer.",
+    "no_evidence": "Nothing was found about this in the sources that you may read.",
+    "insufficient": "What was found is not enough for a reliable answer.",
+    "contradictory": "The sources contradict each other, and none of them counts more than the others.",
+    "outdated": "What was found about this is no longer valid.",
+    "not_allowed_model": "What was found about this may not be given to any AI that is available here."
+  },
+  "unavailable": {
+    "knowledge": "The knowledge of your organisation cannot be reached at the moment. Please ask again in a few minutes.",
+    "model": "The AI cannot be reached at the moment. Please ask again in a few minutes.",
+    "budget": "There is no budget left for this question at the moment. Your administrator can say when there will be."
+  },
+  "hint": {
+    "partial": "Not all sources have responded, so something may be missing.",
+    "partial_named": "Some sources have not responded, so something may be missing: {kinds}.",
+    "removed": "Parts of this answer that were removed later, because their source was deleted: {number}.",
+    "memory": {
+      "applied": "The form of the answer follows what the assistant is to remember about you.",
+      "unavailable": "What the assistant is to remember about you could not be read, so the form of the answer may be different from what you want."
+    }
+  },
+  "remembered": {
+    "stored": "The assistant remembers this from now on: “{text}”",
+    "full": "The assistant cannot remember this, because its memory of you is full: “{text}”",
+    "failed": "The assistant could not store this. Please write it again later: “{text}”",
+    "not_here": "This was not stored, because it did not come from this application: “{text}”",
+    "unclear": "You want the assistant to remember something, but it cannot tell what exactly. Nothing was stored."
+  },
+  "kind": {
+    "graph": "Microsoft 365",
+    "webdav": "file shares (WebDAV)",
+    "imap": "mail",
+    "git": "Git",
+    "s3": "object storage (S3)",
+    "odata": "OData",
+    "rest": "applications (REST)",
+    "mcp": "applications (MCP)",
+    "files": "files",
+    "statement": "statements"
   },
   "trouble": {
     "heading": "That did not work",
