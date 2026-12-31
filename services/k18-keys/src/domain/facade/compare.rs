@@ -143,7 +143,10 @@ impl Facade {
         }
         let still = self.returned().await?;
         if let Some((left, _)) = still.iter().find(|(what, repeat)| is_left(what, repeat)) {
-            let reason = format!("a key of {} is destroyed and works", left.listed.certificate);
+            let reason = format!(
+                "a key of {} is destroyed and works",
+                left.listed.certificate
+            );
             return Err(Refusal::Defect(reason.into()));
         }
         let undecided = still.into_iter().map(|(what, _)| what.listed.certificate);
@@ -154,7 +157,11 @@ impl Facade {
     /// Begins another destruction of what a restore has brought back. Nobody asks for legal holds:
     /// that was done before the first one. The instance that keeps house finishes it.
     async fn destroy_again(&self, returned: Returned, subject: Subject) -> Result<(), Refusal> {
-        let versions: Vec<u32> = returned.versions.iter().filter_map(KeyRef::version).collect();
+        let versions: Vec<u32> = returned
+            .versions
+            .iter()
+            .filter_map(KeyRef::version)
+            .collect();
         let mut order = DestroyOrder {
             subject,
             reason: returned.listed.reason,

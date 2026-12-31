@@ -91,7 +91,10 @@ impl DestructionList for Database {
                 (&known, Type::TIMESTAMPTZ),
                 (&look.now.time(), Type::TIMESTAMPTZ),
                 (&keys, Type::TEXT_ARRAY),
-                (&column(proven, |one| one.certificate.as_str()), Type::TEXT_ARRAY),
+                (
+                    &column(proven, |one| one.certificate.as_str()),
+                    Type::TEXT_ARRAY,
+                ),
                 (&column(proven, |one| one.subject.name()), Type::TEXT_ARRAY),
                 (&column(proven, |one| one.reason.name()), Type::TEXT_ARRAY),
             ];
@@ -144,7 +147,7 @@ impl DestructionList for Database {
 }
 
 /// Returns a value of every destruction, once for each of its versions.
-fn column<'a>(proven: &'a [Proven], value: fn(&Proven) -> &str) -> Vec<&'a str> {
+fn column(proven: &[Proven], value: fn(&Proven) -> &str) -> Vec<&str> {
     let values = proven.iter().flat_map(|one| {
         let keys = one.keys.iter();
         keys.map(move |_| value(one))

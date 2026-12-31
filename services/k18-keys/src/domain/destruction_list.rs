@@ -117,9 +117,9 @@ pub fn joined(all: Vec<Returned>) -> Vec<Returned> {
     let mut joined: Vec<Returned> = Vec::new();
     for next in all {
         let key = next.versions.first().map(KeyRef::key);
-        let same = joined.iter_mut().find(|one| {
-            one.listed == next.listed && one.versions.first().map(KeyRef::key) == key
-        });
+        let same = joined
+            .iter_mut()
+            .find(|one| one.listed == next.listed && one.versions.first().map(KeyRef::key) == key);
         if let Some(one) = same {
             one.versions.extend(next.versions);
             one.versions.sort_by_key(KeyRef::version);

@@ -111,7 +111,8 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         Box::pin(facade.keep_house())
     });
     let waiting = Arc::clone(&facade);
-    base.health.add_notice("decision", move || waiting.undecided());
+    base.health
+        .add_notice("decision", move || waiting.undecided());
     let keys = Arc::clone(&facade);
     let verifier = Verifier::new(&config.issuer, base.name.number(), keys, cutoffs)?;
     let catalogue = Arc::clone(&base.catalogue);

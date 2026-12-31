@@ -49,10 +49,9 @@ impl Facade {
     /// Lets new data have a key although a person still decides about the last version.
     async fn follow_undecided(&self) -> Result<(), Refusal> {
         for (returned, repeat) in self.returned().await? {
-            if repeat == Repeat::Lock && returned.is_locked {
-                for reference in &returned.versions {
-                    self.retire(reference).await?;
-                }
+            let is_waiting = repeat == Repeat::Lock && returned.is_locked;
+            for reference in returned.versions.iter().filter(|_| is_waiting) {
+                self.retire(reference).await?;
             }
         }
         Ok(())

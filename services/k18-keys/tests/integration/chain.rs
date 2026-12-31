@@ -70,7 +70,9 @@ async fn create_with(database: &TestDatabase) {
 async fn the_unit_reads_every_epoch_of_the_chain() {
     let database = TestDatabase::new().await;
     create_with(&database).await;
-    let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+    let kernel = LocalKernel::start_in(database.installation())
+        .await
+        .unwrap();
     let erased = fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
     write(&kernel, erased).await;
     kernel.chain.begin_epoch();
@@ -87,7 +89,9 @@ async fn the_unit_reads_every_epoch_of_the_chain() {
 #[tokio::test]
 async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
     let database = TestDatabase::new().await;
-    let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+    let kernel = LocalKernel::start_in(database.installation())
+        .await
+        .unwrap();
     let certificate = Id::generate();
     // The contract lets fields be missing, and this one says nothing about the keys.
     let hidden = json!({"certificate": certificate, "grade": "N2"});
@@ -114,7 +118,9 @@ async fn nobody_has_a_key_destroyed_through_the_chain() {
         let database = TestDatabase::new().await;
         // It was just in use, which is enough only while K13 says nothing. This is an answer.
         create_with(&database).await;
-        let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+        let kernel = LocalKernel::start_in(database.installation())
+            .await
+            .unwrap();
         forge(&kernel, unit, entry);
         let test = watch_in(kernel, &database, Vec::new(), async |unit| {
             unit.shows(reason).await;
@@ -140,7 +146,9 @@ async fn a_refusal_of_k13_is_not_silence() {
     let database = TestDatabase::new().await;
     // The database was just in use, which is enough while K13 does not answer.
     create_with(&database).await;
-    let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+    let kernel = LocalKernel::start_in(database.installation())
+        .await
+        .unwrap();
     kernel.chain.fail(Some("forbidden.denied"));
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
         unit.shows("destruction list").await;
