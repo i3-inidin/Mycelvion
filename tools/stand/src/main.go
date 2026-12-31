@@ -31,7 +31,7 @@ stand [flags] check keys     checks that every component can use its keys, and n
 stand [flags] check outages  checks what happens while a part of the platform is away
 stand [flags] check halts    measures how long a halt takes to stop every unit
 stand [flags] check revocations  measures how long somebody goes on who has lost the platform
-stand [flags] check restore  puts a backup back and looks at what is left of what happened after it
+stand [flags] check restore  puts a backup back, with and without a loss, and looks at what is left
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 

@@ -78,6 +78,20 @@ func TestEveryChangeIsJudged(t *testing.T) {
 	}
 }
 
+func TestWhatIsNotLockedStopsTheRelease(t *testing.T) {
+	looked := 0
+	one := afterBackup{name: "a ring is destroyed", locked: func(context.Context) error { looked++; return nil }}
+	r := &restoring{changes: []afterBackup{{name: "somebody signs out"}, one}}
+	if err := r.locked(t.Context()); err != nil || looked != 1 {
+		t.Errorf("looked %d times: %v", looked, err)
+	}
+	open := errors.New("the unit did what was asked")
+	r.changes[1].locked = func(context.Context) error { return open }
+	if err := r.locked(t.Context()); !errors.Is(err, open) || !strings.HasPrefix(errorText(err), one.name) {
+		t.Error(err)
+	}
+}
+
 func TestTheFirstFaultEndsTheRestore(t *testing.T) {
 	var tried []string
 	one := func(what string, err error) step {

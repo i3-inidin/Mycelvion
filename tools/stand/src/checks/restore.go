@@ -35,15 +35,24 @@ type restoring struct {
 	callers
 	// changes happened after the backup.
 	changes []afterBackup
+	// copied is how far the evidence chain was right after the backup, which has no more than that.
+	copied head
+	// known are the checkpoints that somebody has kept outside, the last one first.
+	known []checkpoint
+	// used is the last use of a key that the check knows of, as the journal of K18 has it.
+	used journalEntry
 	// halt is the one that two people have ordered for the restore.
 	halt wire.ID
-	// started is when the last units were started again.
-	started time.Time
-	table   strings.Builder
+	// started is when the last units were started again, releasing when two people began to release the halt, and
+	// loss what the evidence chain says about the entries that it does not have any more.
+	started, releasing time.Time
+	loss               beginning
+	table              strings.Builder
 }
 
-// Restore makes a backup, lets people change something, and puts back only the databases, while the evidence
-// chain is whole. So the platform has to repeat what people have done.
+// Restore makes a backup, lets people change something, and puts the backup back two times. First only the
+// databases, while the evidence chain is whole, so the platform has to repeat what people have done. Then the
+// log as well, so nobody knows any more what they have done.
 func Restore(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	r := &restoring{callers: callers{stand: stand, units: units, single: true}}
 	if err := errors.Join(stand.Whole(ctx), r.released(ctx)); err != nil {
@@ -87,8 +96,13 @@ func (r *restoring) run(ctx context.Context) error {
 			return err
 		}},
 		step{"the backup", r.stand.Backup},
+		step{"how far the evidence chain is", func(ctx context.Context) (err error) {
+			r.copied, err = r.head(ctx)
+			return err
+		}},
 		step{"what happens after the backup", r.happen},
 		step{"only the databases are put back", r.whole},
+		step{"databases and log are put back", r.lost},
 		step{"the state at the end", r.stand.Whole},
 		step{"the end", func(context.Context) error { return finished() }},
 	)
@@ -115,10 +129,13 @@ func (r *restoring) whole(ctx context.Context) error {
 			before, err = r.ledger(ctx)
 			return err
 		}},
+		step{"the journal of K18", r.usesKey},
 		step{"put the databases back", func(ctx context.Context) error { return r.putBack(ctx, false) }},
 		step{"start the trust kernel", func(ctx context.Context) error { return r.start(ctx, true) }},
 		step{"start all others", func(ctx context.Context) error { return r.start(ctx, false) }},
+		step{"what is locked before the release", r.locked},
 		step{"release the halt", r.reopen},
+		step{"what K18 says about its journal", r.admitted},
 		// Nobody in the stand gets an action token yet. Without one nothing is missing in the ledger, so K19 may
 		// go on with its epoch, but never with an older one.
 		step{"the epoch of the action tokens afterwards", func(ctx context.Context) error {
@@ -188,8 +205,8 @@ func (r *restoring) reopen(ctx context.Context) error {
 		return fmt.Errorf("two people sign in before the release: %w", err)
 	}
 	for _, each := range r.changes {
-		if !each.repeated {
-			continue // K02 has to work during a halt.
+		if !each.repeated || each.locked != nil {
+			continue // K02 and the keys of K13 have to work during a halt.
 		}
 		if _, err := each.done(ctx); err == nil || !proper(err, false) {
 			return fmt.Errorf("before the release somebody can see whether %s: %w", each.name,
@@ -197,13 +214,26 @@ func (r *restoring) reopen(ctx context.Context) error {
 		}
 	}
 	who.waits = taking
-	asked := time.Now()
+	r.releasing = time.Now()
 	if err := who.release(ctx, r.halt, nil); err != nil {
 		return err
 	}
 	fmt.Printf("the platform takes the release %s after the last units were started and %s after somebody first asks "+
-		"for it (limit %s)\n", rounded(who.taken.Sub(r.started)), rounded(who.taken.Sub(asked)), rounded(taking))
+		"for it (limit %s)\n", rounded(who.taken.Sub(r.started)), rounded(who.taken.Sub(r.releasing)), rounded(taking))
 	return r.stand.Ready(ctx)
+}
+
+// locked checks what a unit has to close although it goes on during the halt.
+func (r *restoring) locked(ctx context.Context) error {
+	for _, each := range r.changes {
+		if each.locked == nil {
+			continue
+		}
+		if err := each.locked(ctx); err != nil {
+			return fmt.Errorf("%s: %w", each.name, err)
+		}
+	}
+	return nil
 }
 
 // judge looks at what is left of the changes as soon as every unit is ready. Those that are to be left must be.

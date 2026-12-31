@@ -39,23 +39,43 @@ func (c callers) ended(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ring, kept, err := external(ctx, own)
+	if err != nil {
+		return err
+	}
+	if err := c.end(ctx, own, ring); err != nil {
+		return err
+	}
+	if err := expected(kept.open(ctx, own), "k18.forbidden.destroyed"); err != nil {
+		return fmt.Errorf("a ring that is destroyed: %w", err)
+	}
+	return nil
+}
+
+// external creates the ring of a new external party and seals something with it.
+func external(ctx context.Context, own *keys.Service) (keys.Ring, sealed, error) {
 	ring := keys.Ring{
 		Purpose: "k13.person", Holder: wire.Pseudonym("x-" + strings.ToLower(rand.Text())),
 		Year: time.Now().UTC().Year(), Retention: "short",
 	}
 	// Two entries about somebody new can come at the same time, so the second attempt is no fault.
 	if err := errors.Join(own.CreateRing(ctx, ring), own.CreateRing(ctx, ring)); err != nil {
-		return fmt.Errorf("a ring for K13: %w", err)
+		return ring, sealed{}, fmt.Errorf("a ring for K13: %w", err)
 	}
 	kept, err := seal(ctx, own, ring.Purpose, ring.ID())
 	if err == nil {
 		err = kept.open(ctx, own)
 	}
 	if err != nil {
-		return fmt.Errorf("the ring of an external party: %w", err)
+		err = fmt.Errorf("the ring of an external party: %w", err)
 	}
+	return ring, kept, err
+}
+
+// end orders the destruction of a ring and waits until its certificate proves it.
+func (c callers) end(ctx context.Context, own *keys.Service, ring keys.Ring) error {
 	order := keys.Destruction{Reason: "retention_end", Request: wire.NewID(), Checked: time.Now()}
-	err = until(ctx, destroying, func() error {
+	err := until(ctx, destroying, func() error {
 		made, err := own.DestroyRing(ctx, ring, order)
 		if err != nil {
 			return err
@@ -63,12 +83,9 @@ func (c callers) ended(ctx context.Context) error {
 		return c.certified(ctx, own, made)
 	})
 	if err != nil {
-		return fmt.Errorf("the destruction of a ring: %w", err)
+		err = fmt.Errorf("the destruction of a ring: %w", err)
 	}
-	if err := expected(kept.open(ctx, own), "k18.forbidden.destroyed"); err != nil {
-		return fmt.Errorf("a ring that is destroyed: %w", err)
-	}
-	return nil
+	return err
 }
 
 // certified checks a certificate as somebody does years later: K18 has signed what it says, and the evidence

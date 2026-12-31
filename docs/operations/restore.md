@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Draft |
 | **Scope** | Databases of the units, the key store and the log of the evidence chain, from a backup of the same installation, at sites A, B and C |
-| **Tried by** | `stand check restore` in every acceptance run ([test installation](../../tools/stand/README.md)): only the databases are put back while the evidence chain is whole |
+| **Tried by** | `stand check restore` in every acceptance run ([test installation](../../tools/stand/README.md)): once only the databases are put back while the evidence chain is whole, and once databases and log from the same backup |
 
 One order for the whole installation. Why each step is needed is in the designs that it links: [K13 LLD 6.1](../components/K13-evidence-chain/lld.md), [K18 LLD 6.2](../components/K18-keys-package-operations/lld-operations.md) and [ADR-0032](../decisions/ADR-0032.md).
 
@@ -84,6 +84,7 @@ Whoever came to the installation only after the backup gets a new pseudonym at t
 
 - **What happened in the lost range.** The first entry of the new epoch has its first and last number that a checkpoint or the index knew. Entries after it may be lost as well.
 - **What a component has lost together with the chain.** Both come from the same backup and fit together, so no unit reports anything. This is why step 10 is done by people.
+- **What keys were used for.** K18 loses its journal since the backup together with its database. The chain has only the hashes of it, and K18 writes an entry `k18.journal.loss` for each part that is missing (K18 LLD 4.6). If the chain has lost it too, only the lost range shows it.
 - **What was done outside.** An action that was carried out in another system in the lost range is only in the log of that system.
 
 The lost range and the reason stand in the evidence chain for good. An auditor sees them in every audit package, and the verifier says them (K13 LLD 5.3).
