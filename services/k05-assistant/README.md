@@ -32,7 +32,6 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/adapters/announcements` | Events for K12 and K15, through the outbox |
 | `src/adapters/reports` | Measurements, and a log line for what did not work |
 | `src/adapters/requests` | What K17 asks for people: conversations for an access request, and erasure |
-| `src/adapters/schedule` | Work that no request asks for |
 | `src/api` | The operations of the contract |
 | `tests/standin` | Stand-ins for the components that K05 asks, for tests only |
 
