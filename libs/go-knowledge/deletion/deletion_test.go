@@ -92,7 +92,7 @@ func TestTheProofComesBeforeTheEffect(t *testing.T) {
 		given := &parts{missing: missing}
 		service := deletion.Service{Records: given, Chain: given, Journal: given}
 		objects := []wire.ID{wire.NewID(), wire.NewID()}
-		deleted, err := service.Delete(t.Context(), objects, knowledge.Erasure, wire.NewID())
+		deleted, err := service.Delete(t.Context(), objects, knowledge.Cause{Reason: knowledge.Erasure})
 		if (missing == "") != (err == nil) || !slices.Equal(given.notes, all[:done]) {
 			t.Errorf("without %q: %v, %v", missing, given.notes, err)
 		}

@@ -1,12 +1,14 @@
 // The operations for deletions: the log for whoever holds something derived, what of it can still be cited,
-// and erasures for K17 (K09 LLD 3.4).
+// and erasures for K17 with whose data they take (K09 LLD 3.4).
 
 package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
@@ -45,6 +47,7 @@ func Deletions(log Log, service *erasure.Service) server.Handlers {
 	made := &deleter{log, service}
 	return server.Handlers{
 		"listDeletions": made.listDeletions, "checkReferences": made.checkReferences, "erase": made.erase,
+		"listAffected": made.listAffected,
 	}
 }
 
@@ -128,14 +131,17 @@ func (d *deleter) checkReferences(ctx context.Context, request *server.Request) 
 // erase erases objects for K17.
 func (d *deleter) erase(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var wanted struct {
-		Objects []wire.ID `json:"objects"`
-		Request wire.ID   `json:"request"`
+		Objects  []wire.ID        `json:"objects"`
+		Request  wire.ID          `json:"request"`
+		Decision wire.EvidenceRef `json:"decision"`
 	}
 	if err := request.Decode(&wanted); err != nil {
 		return nil, err
 	}
 	return d.log.Once(ctx, request, func(ctx context.Context) (*server.Answer, error) {
-		result, err := d.service.Erase(ctx, request.Call.Token.Area, wanted.Objects, wanted.Request)
+		result, err := d.service.Erase(ctx, erasure.Order{
+			Area: request.Call.Token.Area, Objects: wanted.Objects, Request: wanted.Request, Decision: wanted.Decision,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -144,6 +150,41 @@ func (d *deleter) erase(ctx context.Context, request *server.Request) (*server.A
 			Unknown []wire.ID  `json:"unknown"`
 		}{shown(result.Erased), result.Unknown}), nil
 	})
+}
+
+// affected has the people whose data goes with an object.
+type affected struct {
+	Object  wire.ID          `json:"object"`
+	Persons []wire.Pseudonym `json:"persons"`
+}
+
+// listAffected says for K17 whose data an erasure would take.
+func (d *deleter) listAffected(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var asked struct {
+		Objects []wire.ID `json:"objects"`
+	}
+	if err := request.Decode(&asked); err != nil {
+		return nil, err
+	}
+	answer := struct {
+		Affected []affected `json:"affected"`
+		Gone     []wire.ID  `json:"gone"`
+	}{}
+	err := d.log.Read(ctx, func(ctx context.Context) error {
+		persons, gone, err := d.service.Concerned(ctx, request.Call.Token.Area, asked.Objects)
+		if err != nil {
+			return err
+		}
+		for _, object := range slices.Sorted(maps.Keys(persons)) {
+			answer.Affected = append(answer.Affected, affected{object, persons[object]})
+		}
+		answer.Gone = gone
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusOK, answer), nil
 }
 
 // number returns a parameter of the query, or the standard when it is missing.
