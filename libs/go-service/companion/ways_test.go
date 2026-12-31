@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,6 +63,7 @@ func (s *setup) call(caller, method, message string) (status int, answer, outcom
 }
 
 func TestCallsOfGRPCKeepTheirOutcome(t *testing.T) {
+	var heard atomic.Value
 	target := calls(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/grpc")
 		if r.URL.Path == "/calendar.Service/Unknown" {
@@ -70,17 +72,18 @@ func TestCallsOfGRPCKeepTheirOutcome(t *testing.T) {
 			return
 		}
 		question, _ := io.ReadAll(r.Body)
-		_, _ = io.WriteString(w, r.Proto+" "+r.Header.Get("Te")+" "+string(question))
+		heard.Store(r.Proto + " " + r.Header.Get("Te") + " " + string(question))
+		_, _ = io.WriteString(w, "the 4th")
 		// A server of gRPC does not announce what comes after its answer.
 		w.Header().Set(http.TrailerPrefix+"Grpc-Status", "0")
 	})
-	made := start(t, func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Proto) },
+	made := start(t, func(_ http.ResponseWriter, r *http.Request) { heard.Store(r.Proto) },
 		func(settings *companion.Settings) {
 			settings.Paths = map[string]*url.URL{"/calendar.Service": target}
 		})
 	_, text, outcome := made.call("k09-ingest", "/calendar.Service/Find", "next monday")
-	if text != "HTTP/2.0 trailers next monday" || outcome != "0" {
-		t.Errorf("the program got and gave %q with the outcome %q", text, outcome)
+	if heard.Load() != "HTTP/2.0 trailers next monday" || text != "the 4th" || outcome != "0" {
+		t.Errorf("the program got %v and gave %q with the outcome %q", heard.Load(), text, outcome)
 	}
 	if _, text, outcome := made.call("k09-ingest", "/calendar.Service/Unknown", ""); text != "" || outcome != "12" {
 		t.Errorf("a call without an answer gave %q with the outcome %q", text, outcome)
@@ -88,7 +91,7 @@ func TestCallsOfGRPCKeepTheirOutcome(t *testing.T) {
 	if status, _, _ := made.call("k05", "/calendar.Service/Find", ""); status != http.StatusForbidden {
 		t.Errorf("another component got status %d", status)
 	}
-	if _, text, refused := made.ask("k09-ingest", "/", nil); text != "HTTP/1.1" {
-		t.Errorf("any other request came as %q (%v)", text, refused)
+	if _, _, refused := made.ask("k09-ingest", "/", nil); refused != nil || heard.Load() != "HTTP/1.1" {
+		t.Errorf("any other request came as %v (%v)", heard.Load(), refused)
 	}
 }
