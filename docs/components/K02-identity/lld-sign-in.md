@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (K01 learns that a halt stopped a sign-in, section 3; a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.9 (K01 learns that a halt stopped a sign-in, section 3; draft 0.7: a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -123,7 +123,7 @@ sequenceDiagram
 
 After `login_required` K01 starts again with `prompt=login`. If K13, K18, the database or the IDM does not answer, nobody is refused: K01 gets `temporarily_unavailable`, and because nothing was decided there is no entry.
 
-**A halt is not a short fault.** When an error of the class `halted` stopped the sign-in, K02 adds `error_class=halted` to `temporarily_unavailable`, and K01 tells the person that the platform is paused instead of asking them to try again in a few minutes. An IDM that does not answer has no such mark. There is no more than the class: which component has halted is for the operator, and K02 shows no problem to somebody without a certificate; the code is in K02's log under the same run. Anybody can write the mark into the address of their own browser, so it only chooses between two texts. A refusal never has it.
+**A halt is not a short fault.** When an error of the class `halted` stopped the sign-in, K02 adds `error_class=halted` to `temporarily_unavailable`, and K01 tells the person that the platform is paused instead of asking them to try again in a few minutes. An IDM that does not answer has no such mark. There is no more than the class: which component has halted is for the operator, and K02 shows no problem to somebody without a certificate; the code is in K02's log under the same run. Anybody can write the mark into the address of their own browser, so it only chooses between two texts. A refusal never has it. Where K02 knows no client to go back to, its own page says that the platform is paused.
 
 **Order.** The directory takes over what the IDM says. Then K02 waits until K13 has every earlier change of the directory, keeps the code, writes `k02.sign-in`, and only then sends the browser on. No code leaves without its entry.
 
