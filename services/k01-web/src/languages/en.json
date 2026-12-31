@@ -232,6 +232,11 @@
     },
     "saying": {
       "looking": "The application is looking for the halts.",
+      "confirm": "The platform is taking your confirmation.",
+      "release": "The platform is taking your consent.",
+      "confirmed": "You have confirmed the halt. It is in force.",
+      "agreed": "You have agreed that the halt ends. It stays in force until a second person agrees too.",
+      "released": "The halt has been lifted and is now under observation. Actions stay stopped until that is over.",
       "none": "There is no halt that you may order or end. This does not say that nothing is halted."
     }
   },
@@ -264,6 +269,7 @@
       "other_agrees": "You have agreed that it ends. Somebody else has to agree until {time}. Until then it stays in force."
     },
     "consent_lapsed": "Somebody had agreed that this halt ends. That no longer counts, so it takes two people anew.",
+    "confirm": "Confirm this halt",
     "reason": "Reason",
     "reasons": {
       "incident": "an incident",
@@ -301,7 +307,26 @@
       "chain": "The evidence chain is checked for gaps, and the restore is recorded in it (K13).",
       "units": "Every part whose database was put back has been started again, all instances of it.",
       "rules": "In every area the rules are in force that should be."
+    },
+    "failed": {
+      "uncertain": "It is not certain how it stands with this halt now. Please look again before you repeat this.",
+      "not_done": "Nothing has come of it. How it stands with the halt is above."
     }
+  },
+  "release": {
+    "open": "End this halt",
+    "comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and a new halt of the same or an anomaly there brings the whole halt back.",
+    "all_comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and any new halt or any anomaly brings the whole halt back.",
+    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force.",
+    "second_of_two": "Somebody has already agreed. Please read why before you agree too. The longer observation of the two counts.",
+    "why": "Why can it end?",
+    "why_hint": "{shortest} to {longest} characters. Everybody who may see this halt can read it, so please name no people.",
+    "too_short": "Please write at least {shortest} characters.",
+    "too_long": "This is too long: at most {longest} characters are possible.",
+    "minutes": "Minutes of observation",
+    "minutes_hint": "1 to {minutes}. If you leave it empty, the time counts that the operator has set.",
+    "no_minutes": "Please write a whole number from 1 to {minutes}, or nothing.",
+    "send": "Agree that it ends"
   },
   "trouble": {
     "heading": "That did not work",
@@ -313,6 +338,7 @@
       "being_looked_at": "There is an error in the platform. Your administrator can see it.",
       "changed_meanwhile": "This is no longer possible. Please load the page again.",
       "check_input": "Something in your input does not fit. Please check it and try again.",
+      "halt_changed": "This halt has changed meanwhile.",
       "halts_unknown": "At the moment nobody can say what is halted. If this lasts, the platform stops everything by itself.",
       "no_connection": "The platform does not answer. Please check your connection and try again.",
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
@@ -323,7 +349,9 @@
       "queued": "Your request is waiting for its turn. You do not have to do anything.",
       "reload": "This page and the platform do not fit together any more. Please load the page again.",
       "sign_in": "The sign-in has expired. Please sign in again.",
-      "try_again_later": "This is not possible at the moment. Please try again in a few minutes."
+      "too_many_halts": "There are too many halts already. The whole installation can still be halted.",
+      "try_again_later": "This is not possible at the moment. Please try again in a few minutes.",
+      "undecided": "At the moment the platform cannot decide who may do this. Every halt stays as it is."
     }
   }
 }

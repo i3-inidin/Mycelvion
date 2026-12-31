@@ -134,7 +134,9 @@ export class K01 {
     } else {
       this.#checkProof(operation, request);
       if (this.brake.knows(operation.id)) {
-        this.brake.answer(operation.id, searchParams, response);
+        const body = operation.request && (await this.#bodyOf(operation, request));
+        const wish = { path: pathname, searchParams, body };
+        this.brake.answer(operation.id, wish, this.person, response);
       } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";
         await this.#serve(operation, response, pathname, searchParams, isLink);

@@ -2,10 +2,11 @@
 
 import type { Halt, Release, Rights } from "../../domain/halts/halt.ts";
 import type { Halts, Page } from "../../domain/halts/halts.ts";
+import type { Consent } from "../../domain/halts/release.ts";
 import { Trouble } from "../../domain/trouble.ts";
 import type { Api } from "./api.ts";
 import { answered, isMissing } from "./failures.ts";
-import type { Halt as Sent } from "./generated/k01.api.v1.ts";
+import type { Halt as Sent, HaltView } from "./generated/k01.api.v1.ts";
 
 /** How many halts come at once: as many as the contract allows. */
 const LIMIT = 200;
@@ -49,6 +50,36 @@ export class K01Halts implements Halts {
       throw thrown;
     }
   }
+
+  /** Returns one halt as it is now. */
+  async read(halt: string): Promise<Halt> {
+    const asked = Date.now();
+    const { body } = await answered(this.#api.call("getHalt", { halt }));
+    return viewed(body, asked);
+  }
+
+  /** Confirms a halt of the installation as the second person. */
+  async confirm(halt: string): Promise<Halt> {
+    const asked = Date.now();
+    const { body } = await answered(this.#api.call("confirmHalt", { halt }));
+    return viewed(body, asked);
+  }
+
+  /** Agrees that a halt ends. */
+  async release(halt: string, { justification, minutes }: Consent): Promise<Halt> {
+    const asked = Date.now();
+    const sent = {
+      justification,
+      ...(minutes !== undefined && { observation_minutes: minutes }),
+    };
+    const { body } = await answered(this.#api.call("releaseHalt", { halt, body: sent }));
+    return viewed(body, asked);
+  }
+}
+
+/** Returns the halt of an answer. */
+function viewed({ now, halt }: HaltView, asked: number): Halt {
+  return haltOf(halt, clockOf(now, asked));
 }
 
 /**

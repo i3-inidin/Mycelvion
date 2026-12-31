@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An address in a source or a message that would begin a sign-in at this installation is shown, but is no link.
 - People with several areas go from one to another, also when their own one is paused. If the answer gets lost, the page says that nobody knows the area yet, and finds it out. Until then questions wait, so that none ends up in another area.
 - People learn two minutes before that their session ends, and can go on with it. After the end nothing personal is left in any tab, and the session has ended at K01 too, or the page says that nobody has confirmed it and tries again. A session that goes on in another tab does not end because of that.
+- People confirm halts as the second person and end them. The page says whether that has worked, whether nothing has come of it, or that it is not certain.
 - People who are responsible for halts see them on a page of their own, which also opens when nothing else works. It never says that nothing is halted.
 - The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.
 - People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it, also which parts were removed later or are held back. They can stop a question.

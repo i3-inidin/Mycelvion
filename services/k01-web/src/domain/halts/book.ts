@@ -1,12 +1,26 @@
-// The halts that a person may see (K01 LLD part 4, 3.3).
+// The halts that a person may see, and what they do with them (K01 LLD part 4, 3.3).
 
 import { Changing } from "../changing.ts";
-import { Trouble, troubleIn } from "../trouble.ts";
-import { groupOf, type Halt, waitsUntil } from "./halt.ts";
-import type { BookState, Found, Halts } from "./halts.ts";
+import { Trouble, troubleIn, type TroubleText } from "../trouble.ts";
+import { groupOf, type Halt, hasSpoken, waitsUntil } from "./halt.ts";
+import type { Act, BookState, Found, Halts } from "./halts.ts";
+import type { Consent } from "./release.ts";
 
 /** Milliseconds after which the book looks when a time is over. K14 may need a moment for it. */
 const MARGIN = 1_000;
+
+/**
+ * After these the halt can be another one than the page shows: nobody has said whether K14 has done
+ * what the person wanted, or somebody else has done something.
+ */
+const UNSURE: ReadonlySet<TroubleText> = new Set([
+  "no_connection",
+  "halts_unknown",
+  "reload",
+  "being_looked_at",
+  "halt_changed",
+  "another_person",
+]);
 
 const EMPTY: BookState = {
   found: undefined,
@@ -14,6 +28,9 @@ const EMPTY: BookState = {
   isLooking: false,
   lapsed: [],
   missed: undefined,
+  open: undefined,
+  failure: undefined,
+  success: undefined,
 };
 
 /** The halts as a person sees them. It only looks when somebody wants it, or a time has run out. */
@@ -24,6 +41,8 @@ export class HaltBook {
   readonly person: string;
   readonly #halts: Halts;
   #isOpen = false;
+  /** How many times something has changed that the application has learned outside of a look. */
+  #changes = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(halts: Halts, person: string) {
@@ -43,18 +62,41 @@ export class HaltBook {
     clearTimeout(this.#timer);
   }
 
-  /** Looks for the halts anew. What is there stays until then. */
+  /** Looks for the halts anew, because the person wants to. What is there stays until then. */
   async look(): Promise<void> {
+    if (this.state.now().open === undefined) {
+      // How it stands, the halts themselves say now.
+      this.#change({ failure: undefined, success: undefined });
+    }
+    await this.#lookAgain();
+  }
+
+  /** Confirms a halt of the installation as the second person. */
+  async confirm(halt: string): Promise<void> {
+    await this.#act({ kind: "confirm", halt }, () => this.#halts.confirm(halt));
+  }
+
+  /** Ends a halt, or agrees to its end if it takes two people. */
+  async release(halt: string, consent: Consent): Promise<void> {
+    await this.#act({ kind: "release", halt }, () => this.#halts.release(halt, consent));
+  }
+
+  async #lookAgain(): Promise<void> {
     if (this.state.now().isLooking) {
       return;
     }
     this.#change({ isLooking: true });
-    await this.#lookOnce();
+    let changes: number;
+    do {
+      // What the person does meanwhile may be missing in the answer.
+      changes = this.#changes;
+      await this.#lookOnce(changes);
+    } while (changes !== this.#changes);
     this.#change({ isLooking: false });
     this.#wait();
   }
 
-  async #lookOnce(): Promise<void> {
+  async #lookOnce(changes: number): Promise<void> {
     const isRefused = await this.#askForRights();
     if (isRefused) {
       return;
@@ -62,7 +104,7 @@ export class HaltBook {
     const { found, missed } = await this.#readAll();
     if (missed?.text === "not_allowed") {
       this.#change({ found: undefined, missed });
-    } else {
+    } else if (changes === this.#changes) {
       // What was found before is better than nothing, but only as long as the page says its age.
       const lapsed = found && this.#lapsedIn(found.halts);
       this.#change({ missed, ...(found && { found }), ...(lapsed && { lapsed }) });
@@ -89,7 +131,7 @@ export class HaltBook {
     } catch (thrown) {
       const missed = troubleIn(thrown);
       const isRefused = missed.text === "not_allowed";
-      // Without an answer the page still shows the halts, and says nothing about the rights.
+      // Without an answer the page offers everything, and K14 decides about it.
       this.#change({ rights: undefined, ...(isRefused && { found: undefined, missed }) });
       return isRefused;
     }
@@ -125,6 +167,71 @@ export class HaltBook {
     }
   }
 
+  /** Does one thing after the other. A look that is under way holds nothing back. */
+  async #act(act: Act, work: () => Promise<Halt>): Promise<void> {
+    if (this.state.now().open !== undefined) {
+      return;
+    }
+    this.#change({ open: act, failure: undefined, success: undefined });
+    try {
+      this.#succeed(act, await work());
+    } catch (thrown) {
+      await this.#fail(act, troubleIn(thrown));
+    }
+    this.#wait();
+  }
+
+  #succeed(act: Act, halt: Halt): void {
+    this.#take(halt);
+    this.#change({ open: undefined, success: { act, halt } });
+  }
+
+  /**
+   * Finds out what holds after something has not worked. The answer can be lost although K14 has
+   * done what the person wanted, and a repeat would only say that the halt has changed.
+   */
+  async #fail(act: Act, trouble: Trouble): Promise<void> {
+    const isUncertain = UNSURE.has(trouble.text);
+    const halt = isUncertain ? await this.#read(act.halt) : undefined;
+    if (halt === undefined) {
+      this.#change({ open: undefined, failure: { act, trouble, isUncertain } });
+    } else if (this.#isDone(act, halt)) {
+      this.#succeed(act, halt);
+    } else {
+      this.#take(halt);
+      this.#change({ open: undefined, failure: { act, trouble, isUncertain: false } });
+    }
+  }
+
+  /** Tells whether a halt shows that this person has done what they wanted. */
+  #isDone({ kind }: Act, halt: Halt): boolean {
+    return kind === "confirm"
+      ? halt.state !== "pending" && halt.authors[1] === this.person
+      : halt.state !== "pending" && hasSpoken(halt, this.person);
+  }
+
+  /** Returns a halt as it is now, or nothing if nobody can say it. */
+  async #read(halt: string): Promise<Halt | undefined> {
+    try {
+      return await this.#halts.read(halt);
+    } catch (thrown) {
+      troubleIn(thrown);
+      return undefined;
+    }
+  }
+
+  /** Puts a halt in its place, or before all others if it is a new one. */
+  #take(halt: Halt): void {
+    this.#changes += 1;
+    const { found } = this.state.now();
+    const { halts, asOf, isComplete } = found ?? { halts: [], asOf: new Date(), isComplete: false };
+    const isKnown = halts.some(({ id }) => id === halt.id);
+    const now = isKnown
+      ? halts.map((each) => (each.id === halt.id ? halt : each))
+      : [halt, ...halts];
+    this.#change({ found: { halts: now, asOf, isComplete } });
+  }
+
   /**
    * Looks again when the time has run out in which a second person can agree: at most ten minutes
    * after somebody has done something. A look needs a token and so lets the session go on, so
@@ -141,7 +248,7 @@ export class HaltBook {
     const next = Math.min(...times.filter((time) => time > now));
     if (Number.isFinite(next)) {
       this.#timer = setTimeout(() => {
-        void this.look();
+        void this.#lookAgain();
       }, next - now + MARGIN);
     }
   }

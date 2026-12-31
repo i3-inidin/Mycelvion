@@ -1,10 +1,10 @@
-// The page on which people see what is halted (K01 LLD 2.1, K14 LLD 3.3 and 3.4).
+// The page on which people see what is halted and end it (K01 LLD 2.1, K14 LLD 3.3 and 3.4).
 
 import { useEffect } from "react";
 
 import type { HaltBook } from "../../domain/halts/book.ts";
 import { type Group, groupOf, GROUPS, type Halt } from "../../domain/halts/halt.ts";
-import type { BookState, Found } from "../../domain/halts/halts.ts";
+import type { Act, BookState, Found } from "../../domain/halts/halts.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
 import { AreaWay } from "../access/area-way.tsx";
 import { AgainButton } from "../again-button.tsx";
@@ -54,9 +54,7 @@ export function HaltsPage({ book }: HaltsPageProps) {
         <AgainButton trouble={missed} onAgain={look} />
       )}
       {rights?.isDecided === false && <p>{texts.halts.undecided}</p>}
-      {found !== undefined && (
-        <Groups halts={found.halts} lapsed={state.lapsed} person={book.person} />
-      )}
+      {found !== undefined && <Groups book={book} halts={found.halts} state={state} />}
     </AreaWay>
   );
 }
@@ -75,20 +73,33 @@ function Age({ found, isOld }: { readonly found: Found; readonly isOld: boolean 
 
 /** What the halts need that are there. */
 interface GroupsProps {
+  readonly book: HaltBook;
   readonly halts: readonly Halt[];
-  /** The IDs of halts to whose end somebody had agreed, but no second person in time. */
-  readonly lapsed: readonly string[];
-  /** The pseudonym of the person. */
-  readonly person: string;
+  readonly state: BookState;
 }
 
 /** All halts: first what waits for somebody, then what is in force, and at last what is over. */
-function Groups({ halts, lapsed, person }: GroupsProps) {
+function Groups({ book, halts, state }: GroupsProps) {
   const { code, halts: texts } = useTexts();
+  const { failure, lapsed, open, rights, success } = state;
 
   function entryOf(halt: Halt) {
     return (
-      <HaltEntry halt={halt} isLapsed={lapsed.includes(halt.id)} key={halt.id} person={person} />
+      <HaltEntry
+        actor={{ person: book.person, rights }}
+        failure={failure?.act.halt === halt.id ? failure : undefined}
+        halt={halt}
+        isBusy={open !== undefined}
+        isLapsed={lapsed.includes(halt.id)}
+        key={halt.id}
+        success={success?.act.halt === halt.id ? success : undefined}
+        onConfirm={() => {
+          void book.confirm(halt.id);
+        }}
+        onRelease={(consent) => {
+          void book.release(halt.id, consent);
+        }}
+      />
     );
   }
 
@@ -100,13 +111,14 @@ function Groups({ halts, lapsed, person }: GroupsProps) {
   groups.delete("over");
   return (
     <>
+      {/* One list for all: a halt that goes to another group keeps what somebody writes. */}
       {[...groups].flatMap(([group, members]) =>
         members.length === 0
           ? []
           : [<h2 key={group}>{texts.group[group]}</h2>, ...members.map(entryOf)],
       )}
       {over.length > 0 && (
-        <details>
+        <details open={over.some(({ id }) => id === (failure ?? success)?.act.halt)}>
           <summary>
             {filled(texts.over, { number: new Intl.NumberFormat(code).format(over.length) })}
           </summary>
@@ -118,9 +130,24 @@ function Groups({ halts, lapsed, person }: GroupsProps) {
 }
 
 /** Returns what the page says about the halts, also to people who do not see it. */
-function sayingOf({ found, isLooking, missed }: BookState, { halts: { saying } }: Texts): string {
+function sayingOf(state: BookState, { halts: { saying } }: Texts): string {
+  const { found, isLooking, missed, open, success } = state;
+  if (open !== undefined) {
+    return saying[open.kind];
+  }
   if (isLooking) {
     return saying.looking;
   }
+  if (success !== undefined) {
+    return doneBy(success.act.kind, success.halt, saying);
+  }
   return found?.halts.length === 0 && missed === undefined ? saying.none : "";
+}
+
+/** Returns what holds after the person has confirmed a halt or agreed to its end. */
+function doneBy(kind: Act["kind"], halt: Halt, saying: Texts["halts"]["saying"]): string {
+  if (kind === "confirm") {
+    return saying.confirmed;
+  }
+  return groupOf(halt) === "waiting" ? saying.agreed : saying.released;
 }

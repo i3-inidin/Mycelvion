@@ -80,6 +80,13 @@ export interface Rights {
   readonly release: readonly Scope[];
 }
 
+/** Who wants to do something. Nobody knows the rights if K01 has not said them. */
+export interface Actor {
+  /** The pseudonym of the person. */
+  readonly person: string;
+  readonly rights: Rights | undefined;
+}
+
 /** Returns until when a second person can confirm a halt or its end, if one is missing. */
 export function waitsUntil({ state, confirmUntil, release }: Halt): Date | undefined {
   switch (state) {
@@ -118,4 +125,17 @@ export function hasSpoken({ state, authors, release }: Halt, person: string): bo
   return state === "pending"
     ? authors.includes(person)
     : release?.approvals.some(({ author }) => author === person) === true;
+}
+
+/** Tells whether to offer to a person that they confirm a halt. K14 decides whether they may. */
+export function canConfirm(halt: Halt, { person, rights }: Actor): boolean {
+  const isAllowed = rights?.order.includes("installation") ?? true;
+  return halt.state === "pending" && isAllowed && !hasSpoken(halt, person);
+}
+
+/** Tells whether to offer to a person that they end a halt. K14 decides whether they may. */
+export function canRelease(halt: Halt, { person, rights }: Actor): boolean {
+  const { scope, state } = halt;
+  const isAllowed = scope !== "system" && (rights?.release.includes(scope) ?? true);
+  return state === "active" && isAllowed && !hasSpoken(halt, person);
 }

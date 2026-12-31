@@ -1,39 +1,94 @@
-// One halt: what it stops, and how it stands with it.
+// One halt: what it stops, how it stands with it, and what the person can do about it.
 
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 
-import { type Halt, hasSpoken, waitsUntil } from "../../domain/halts/halt.ts";
+import {
+  type Actor,
+  canConfirm,
+  canRelease,
+  type Halt,
+  hasSpoken,
+  waitsUntil,
+} from "../../domain/halts/halt.ts";
+import type { Failure, Success } from "../../domain/halts/halts.ts";
+import type { Consent } from "../../domain/halts/release.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
+import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
 import { momentOf } from "../times.ts";
+import { TroubleNote } from "../trouble-note.tsx";
 import { HaltFacts } from "./halt-facts.tsx";
+import { ReleaseWay } from "./release-form.tsx";
 
 /** What a halt needs. */
 export interface HaltEntryProps {
+  readonly actor: Actor;
   readonly halt: Halt;
+  /** Whether the application is doing something with a halt at the moment. */
+  readonly isBusy: boolean;
   /** Whether somebody had agreed to its end, but no second person in time. */
   readonly isLapsed: boolean;
-  /** The pseudonym of the person in front of the page. */
-  readonly person: string;
+  /** What the person has just wanted with this halt and has not worked. */
+  readonly failure: Failure | undefined;
+  /** What has just worked. */
+  readonly success: Success | undefined;
+  readonly onConfirm: () => void;
+  readonly onRelease: (consent: Consent) => void;
 }
 
-/** One halt. */
-export function HaltEntry({ halt, isLapsed, person }: HaltEntryProps) {
+/** One halt. It offers only what can help now; K14 decides whether the person may do it. */
+export function HaltEntry(props: HaltEntryProps) {
+  const { actor, halt, isBusy, isLapsed, failure, success, onConfirm, onRelease } = props;
   const texts = useTexts();
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (failure !== undefined || success !== undefined) {
+      // The button can be gone with which the person has done something.
+      takeOver(heading.current);
+    }
+  }, [failure, success]);
   const until = waitsUntil(halt);
   return (
     <article aria-labelledby={id}>
-      <h3 id={id}>{filled(texts.halt.scope[halt.scope], { target: halt.target ?? "" })}</h3>
+      <h3 id={id} ref={heading} tabIndex={-1}>
+        {filled(texts.halt.scope[halt.scope], { target: halt.target ?? "" })}
+      </h3>
       <p>
         <strong>{stateOf(halt, texts)}</strong>
       </p>
       {until !== undefined && (
-        <p>{filled(waitingOf(halt, person, texts), { time: momentOf(until, texts.code) })}</p>
+        <p>{filled(waitingOf(halt, actor.person, texts), { time: momentOf(until, texts.code) })}</p>
       )}
       {isLapsed && <p>{texts.halt.consent_lapsed}</p>}
-      <HaltFacts halt={halt} person={person} />
+      <HaltFacts halt={halt} person={actor.person} />
+      {failure !== undefined && <Failed failure={failure} />}
+      {canConfirm(halt, actor) && (
+        <button
+          aria-describedby={id}
+          aria-disabled={isBusy}
+          className="first"
+          type="button"
+          onClick={onConfirm}
+        >
+          {texts.halt.confirm}
+        </button>
+      )}
+      {canRelease(halt, actor) && (
+        <ReleaseWay halt={halt} isBusy={isBusy} name={id} onRelease={onRelease} />
+      )}
     </article>
+  );
+}
+
+/** Says what has not worked, and what holds now. */
+function Failed({ failure }: { readonly failure: Failure }) {
+  const { failed } = useTexts().halt;
+  return (
+    <>
+      <TroubleNote trouble={failure.trouble} />
+      <p>{failure.isUncertain ? failed.uncertain : failed.not_done}</p>
+    </>
   );
 }
 

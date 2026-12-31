@@ -5,14 +5,23 @@ import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { HaltBook } from "../src/domain/halts/book.ts";
-import { groupOf, type Halt, type Rights } from "../src/domain/halts/halt.ts";
+import {
+  canConfirm,
+  canRelease,
+  groupOf,
+  type Halt,
+  hasSpoken,
+  type Rights,
+} from "../src/domain/halts/halt.ts";
 import type { Halts, Page } from "../src/domain/halts/halts.ts";
+import { consentOf } from "../src/domain/halts/release.ts";
 import type { TroubleText } from "../src/domain/trouble.ts";
 import { troubleOf } from "./stand-in/sessions.ts";
 
 const ME = "p-1";
 const OTHER = "p-2";
 const RIGHTS: Rights = { isDecided: true, order: ["installation"], release: ["installation"] };
+const CONSENT = { justification: "The cause is gone.", minutes: undefined };
 const TEN_MINUTES = 600_000;
 
 /** A K01 with the halts that a test wants. It gives two at once. */
@@ -20,6 +29,8 @@ class FakeHalts implements Halts {
   readonly calls: string[] = [];
   /** Calls that fail, by their name. */
   readonly failing = new Map<string, TroubleText>();
+  /** What happens when somebody confirms a halt or agrees to its end, also if the call fails. */
+  change: ((halt: Halt) => Halt) | undefined;
   halts: Halt[];
   /** How many times the halt is gone after which the list is to go on. */
   gone = 0;
@@ -42,6 +53,33 @@ class FakeHalts implements Halts {
       halts: this.halts.slice(start, start + 2),
       isLast: start + 2 >= this.halts.length,
     }));
+  }
+
+  read(halt: string): Promise<Halt> {
+    return this.#answer("read", () => this.#find(halt));
+  }
+
+  confirm(halt: string): Promise<Halt> {
+    this.#go(halt);
+    return this.#answer("confirm", () => this.#find(halt));
+  }
+
+  release(halt: string): Promise<Halt> {
+    this.#go(halt);
+    return this.#answer("release", () => this.#find(halt));
+  }
+
+  #go(id: string): void {
+    const { change } = this;
+    if (change !== undefined) {
+      this.halts = this.halts.map((each) => (each.id === id ? change(each) : each));
+    }
+  }
+
+  #find(id: string): Halt {
+    const halt = this.halts.find((each) => each.id === id);
+    assert.ok(halt);
+    return halt;
   }
 
   #answer<T>(call: string, answer: () => T): Promise<T> {
@@ -117,6 +155,59 @@ test("without an answer about the rights the page still shows the halts", async 
   await book.look();
   const { found, rights, missed } = book.state.now();
   assert.deepEqual([found?.halts.length, rights, missed], [1, undefined, undefined]);
+  assert.ok(canRelease(haltWith("1"), { person: ME, rights }));
+});
+
+test("a consent counts although its answer was lost", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  k01.failing.set("release", "no_connection");
+  k01.change = (halt) => ({ ...halt, state: "observation", release: releaseBy(ME) });
+  await book.release("1", CONSENT);
+  const { failure, found, open, success } = book.state.now();
+  assert.deepEqual([failure, open], [undefined, undefined]);
+  assert.equal(success?.halt.state, "observation");
+  assert.equal(found?.halts[0]?.state, "observation");
+});
+
+test("the page says whether something is uncertain or has not happened", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  k01.failing.set("release", "no_connection");
+  await book.release("1", CONSENT);
+  assert.equal(book.state.now().failure?.isUncertain, false);
+  k01.failing.set("read", "no_connection");
+  await book.release("1", CONSENT);
+  assert.equal(book.state.now().failure?.isUncertain, true);
+  k01.failing.set("release", "undecided");
+  k01.calls.length = 0;
+  await book.release("1", CONSENT);
+  assert.equal(book.state.now().failure?.isUncertain, false);
+  assert.deepEqual(k01.calls, ["release"]);
+  await book.look();
+  assert.equal(book.state.now().failure, undefined);
+});
+
+test("what somebody else has done is not taken for the person's own", async () => {
+  const { book, k01 } = bookWith([pending("1", OTHER)]);
+  await book.look();
+  k01.failing.set("confirm", "halt_changed");
+  k01.change = (halt) => ({ ...halt, state: "active", authors: [OTHER, "p-3"] });
+  await book.confirm("1");
+  const { failure, found, success } = book.state.now();
+  assert.deepEqual([failure?.trouble.text, success], ["halt_changed", undefined]);
+  assert.equal(found?.halts[0]?.state, "active");
+});
+
+test("a look does not take back what the person has done meanwhile", async () => {
+  const { book, k01 } = bookWith([pending("1", OTHER)]);
+  await book.look();
+  const looking = book.look();
+  k01.change = (halt) => ({ ...halt, state: "active", authors: [OTHER, ME] });
+  await Promise.all([looking, book.confirm("1"), book.confirm("1")]);
+  assert.equal(book.state.now().found?.halts[0]?.state, "active");
+  assert.equal(k01.calls.filter((call) => call === "confirm").length, 1);
+  assert.equal(book.state.now().isLooking, false);
 });
 
 test("the page looks again by itself only when the time for a second person is over", async (t) => {
@@ -147,6 +238,21 @@ test("a page that nobody sees does not look", async (t) => {
   assert.deepEqual(k01.calls, []);
 });
 
+test("a halt offers only what can help", () => {
+  const actor = { person: ME, rights: RIGHTS };
+  assert.ok(canConfirm(pending("1", OTHER), actor));
+  assert.ok(!canConfirm(pending("1", ME), actor));
+  assert.ok(!canConfirm(pending("1", OTHER), { ...actor, rights: { ...RIGHTS, order: ["area"] } }));
+  const active = haltWith("1");
+  assert.ok(canRelease(active, actor));
+  assert.ok(!canRelease({ ...active, scope: "area" }, actor));
+  assert.ok(!canRelease({ ...active, scope: "system" }, { person: ME, rights: undefined }));
+  assert.ok(!canRelease({ ...active, state: "observation" }, actor));
+  const agreed = haltWith("1", { release: { ...releaseBy(ME), until: new Date() } });
+  assert.ok(hasSpoken(agreed, ME) && !canRelease(agreed, actor));
+  assert.ok(canRelease(agreed, { ...actor, person: OTHER }));
+});
+
 test("what waits for a second person comes before everything else", () => {
   const until = new Date();
   assert.equal(groupOf(pending("1", ME)), "waiting");
@@ -154,6 +260,21 @@ test("what waits for a second person comes before everything else", () => {
   assert.equal(groupOf(haltWith("1")), "in_force");
   assert.equal(groupOf(haltWith("1", { state: "observation" })), "observation");
   assert.equal(groupOf(haltWith("1", { state: "lapsed" })), "over");
+});
+
+test("a consent needs a justification and a time that can be", () => {
+  const why = "The cause is gone.";
+  assert.deepEqual(consentOf(` ${why}\n`, " "), {
+    consent: { justification: why, minutes: undefined },
+  });
+  assert.deepEqual(consentOf(why, " 60 "), { consent: { justification: why, minutes: 60 } });
+  assert.deepEqual(consentOf("too short", "0"), {
+    faults: { justification: "too_short", minutes: "no_minutes" },
+  });
+  assert.deepEqual(consentOf("x".repeat(1001), ""), { faults: { justification: "too_long" } });
+  for (const minutes of ["1441", "1.5", "-1", "soon"]) {
+    assert.deepEqual(consentOf(why, minutes), { faults: { minutes: "no_minutes" } });
+  }
 });
 
 /** Returns the book of a person over a K01 with some halts. */
