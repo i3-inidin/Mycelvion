@@ -1,0 +1,134 @@
+{
+ "$comment": "@generated from contracts/k20-configuration.schema.yaml contracts/k20-routes.schema.yaml by tools/contracts/generate.py",
+ "contract": "k20.routes.v1",
+ "version": "",
+ "consumers": [
+  "k11"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k20-configuration.tool": {
+    "description": "The one tool behind this guardian",
+    "type": "object",
+    "required": [
+     "id",
+     "versions"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "ID of the tool, the subject of its admission at K04 without the version",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+     },
+     "versions": {
+      "description": "The admitted versions this document was checked for. An action token for another one is blocked, so nobody forgets the guardian when a tool gets a new version.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
+      }
+     }
+    }
+   },
+   "k20-configuration.HeaderName": {
+    "type": "string",
+    "maxLength": 64,
+    "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+   },
+   "k20-configuration.Route": {
+    "type": "object",
+    "required": [
+     "action",
+     "method",
+     "path"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k20-configuration.ActionType"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ]
+     },
+     "path": {
+      "description": "Path below the address of the tool. A segment is fixed text, the parameter {name} of the action type, or {$target}, the resource of a target. Every parameter that the path does not name is a member of the JSON object in the body; DELETE has no body. There is never a query.\n",
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(/([A-Za-z0-9._~-]*[A-Za-z0-9_~-]|\\{[a-z][a-z0-9_]*\\}|\\{\\$target\\}))+$"
+     },
+     "target": {
+      "description": "The target of this route, one of targets; needed exactly when its path names none",
+      "$ref": "#/$defs/k20-configuration.TargetName"
+     },
+     "place": {
+      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well. Leave it out only when the parameter names a place inside the target; the health report then says that nobody compares it.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+     }
+    }
+   },
+   "k20-configuration.ActionType": {
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k20-configuration.TargetName": {
+    "description": "Target as a task plan and an action token name it, e.g. erp:company-01",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+   },
+   "document": {
+    "title": "The requests that a guardian takes for its tool (contract k20.routes.v1)",
+    "description": "What a sender has to know to write a request that the guardian lets through (K20 LLD 2.3, K11 LLD 4.1). The routes of a tool stand in the configuration of its guardian (k20.configuration.v1). The adapter of K11 has none of its own and asks for them with GET / at the address to which it sends its requests. No request for a tool uses GET or has an empty path, so the question cannot be taken for one. It needs neither an action token nor a receipt, and nothing of it reaches the tool. Only the senders in the configuration get the answer. It has status 200, the media type application/json and the header Mycelvion-Guardian with the value routes. Anything else, also during a halt, is k20.stop.v1. The answer says nothing about where the tool is and has no credential. It names a target only where a route is for this one alone. What the tool calls the target of any other route K11 knows from its own operator, and the guardian compares. Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k20.routes.v1",
+    "x-mycelvion-consumers": [
+     "k11"
+    ],
+    "type": "object",
+    "required": [
+     "tool",
+     "credential_header",
+     "routes"
+    ],
+    "properties": {
+     "tool": {
+      "description": "The one tool behind the guardian, with the versions that its configuration was checked for. An action token for another one is blocked, so a sender that compares them before K11 consumes the token loses nothing.\n",
+      "$ref": "#/$defs/k20-configuration.tool"
+     },
+     "credential_header": {
+      "description": "Header in which the sender puts the credential of the tool",
+      "$ref": "#/$defs/k20-configuration.HeaderName"
+     },
+     "idempotency_header": {
+      "description": "Header in which the tool takes an idempotency key. Without it the guardian lets none through.",
+      "$ref": "#/$defs/k20-configuration.HeaderName"
+     },
+     "correlation_header": {
+      "description": "Header in which the tool keeps the ID of the action token. Without it the guardian lets none through.\n",
+      "$ref": "#/$defs/k20-configuration.HeaderName"
+     },
+     "routes": {
+      "description": "The only requests that can reach the tool, as they stand in the configuration. For one action type and one target there is never more than one. Where a route has a place, a sender that compares this parameter with the resource before K11 consumes the token loses nothing.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k20-configuration.Route"
+      }
+     }
+    }
+   }
+  }
+ }
+}

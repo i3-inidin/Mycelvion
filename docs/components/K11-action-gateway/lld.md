@@ -342,6 +342,27 @@ The same action can then be executed later, as long as its action token lasts. O
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
 
+**REST** (`k11-adapter-rest`): the adapter has no routes of its own. Before every check and every action it asks the guardian which requests it takes ([`k20.routes.v1`](../../../contracts/k20-routes.schema.yaml), K20 LLD 2.3), so there is one place where they are written down. It sends nothing unless
+
+- the guardian is that of the same tool and knows the declared version, and its headers for the idempotency key and the correlation are those of the manifest;
+- exactly one route is for this action type and target;
+- every parameter in the path has one spelling only: a whole number, or a text without a slash, a backslash, a percent sign, a semicolon, a question mark, a number sign and control characters;
+- the parameter that the route calls its `place` is, letter by letter, what the tool calls the target;
+- the body has no more than 1 MiB.
+
+It looks for halts of the tool, of the action type and of the action token before it asks the guardian, as the gateway has done before; the guardian looks again directly before the tool. All three name the tool by its ID in K04, without the version.
+
+Every other parameter is a member of the JSON object in the body; `DELETE` has no body and takes no further ones. The credential in K18 is the whole value of its header. Each request goes out once, over a connection of its own, and no redirection is followed. What an answer means depends on the header `Mycelvion-Guardian`:
+
+| Answer | Outcome |
+|---|---|
+| `forwarded` with 2xx, except 202 and 207 | `done` |
+| `forwarded` with 4xx | `failed`. After 401 the credential is read again from K18 |
+| `forwarded` with anything else | `unresolved` |
+| `stopped` with a block that names this action token | `blocked` |
+| `stopped` for another reason, e.g. a halt, a tool that is down, or a token the guardian cannot read | An error: nothing was sent |
+| `unanswered`, no such header, an answer that breaks its contract, or no answer | `unresolved` |
+
 **SMTP** (`mail.send`): TLS from the first byte (RFC 8314). One message with one transaction: when the server refuses one recipient, the adapter ends the transaction, and nobody gets the mail. The two headers are longer than a line may be, so they are folded after every 76 characters, and the reader removes all white space from their values. A guardian answers a block, which HTTP answers with `403` and a problem, with the status `554 5.7.1` and the text `mycelvion-block <reason> <token jti>`. The message ID is `<<token jti>@<domain of the sender>>`; it is the `target_ref` of the execution.
 
 ---
@@ -442,4 +463,5 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | K21 hears of a declaration for another step (3.1) | Only `system.refused` says it | The event is newer than this part of the code |
+| Adapters (4.1) | `k11-adapter-rest` is built, and no operation of the gateway uses it yet. It reaches tools only through a guardian, takes no attachments, and names no `target_ref`. The adapters for other protocols are not built | A tool without a guardian and one of class A follow later; what the answer of a tool calls the new object is different for each tool and needs a place in its manifest |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

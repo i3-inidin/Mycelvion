@@ -1,0 +1,176 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k20-stop.schema.yaml by tools/contracts/generate.py",
+ "contract": "k20.stop.v1",
+ "version": "",
+ "consumers": [
+  "k01",
+  "k11"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "document": {
+    "title": "Answer of a guardian in place of the target (contract k20.stop.v1)",
+    "description": "What the sender of a request gets back from a proxy of K20 (K20 LLD 2.3). Every answer has the header Mycelvion-Guardian. Only the guardian sets it; it removes the header from what a target sends, so a target cannot speak in its name. forwarded: the rest of the answer is that of the target. stopped: nothing was forwarded. The body is this problem (application/problem+json), with status 403 for a block, 503 for a halt, for a target that cannot be reached or for a request whose body did not arrive as a whole, and 501 for a part of the guardian that is not built yet. unanswered: the request was forwarded, but no complete answer came back, so nobody knows whether the target has acted. The body is this problem with status 502. routes: the answer to the question which requests the guardian takes (k20.routes.v1). It is about no request, and the body is not this problem. An answer without the header does not come from a guardian. Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k20.stop.v1",
+    "x-mycelvion-consumers": [
+     "k01",
+     "k11"
+    ],
+    "allOf": [
+     {
+      "$ref": "#/$defs/common.Problem"
+     },
+     {
+      "type": "object",
+      "required": [
+       "reason"
+      ],
+      "properties": {
+       "reason": {
+        "description": "For a block the reason of the verdict (k20.guardian.v1), for anything else the last part of the code, e.g. halt_state, target or no_answer\n",
+        "type": "string",
+        "pattern": "^[a-z][a-z_]{1,62}$"
+       },
+       "token": {
+        "description": "ID (jti) of the action token the request came with. It is missing when the signature of the token is not valid, because everybody can write an ID into a token that nobody has signed.\n",
+        "$ref": "#/$defs/common.Id"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}
