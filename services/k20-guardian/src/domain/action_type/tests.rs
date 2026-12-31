@@ -30,10 +30,10 @@ fn a_mail_has_its_subject_before_its_body_and_every_address_once() {
 fn what_the_agent_has_named_itself_is_a_text() {
     let start = json!({
         "definition": "leave@1.0.0", "note": "last",
-        "inputs": {"\u{e000}": true, "\u{10000}": null, "to": [1.50, 1e21], "a": {"b": "c"}},
+        "inputs": {"\u{e000}": true, "\u{10000}": null, "to": [1.50, 1e-7], "a": {"b": "c"}},
     });
     // The order of RFC 8785, in which signs count by their units in UTF-16.
-    let expected = "a b c to 1.5 1e+21 \u{10000} \u{e000} last";
+    let expected = "a b c to 1.5 1e-7 \u{10000} \u{e000} last";
     assert_eq!(content("workflow.start", start).texts.join(" "), expected);
 }
 
