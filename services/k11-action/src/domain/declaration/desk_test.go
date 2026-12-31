@@ -149,10 +149,10 @@ func TestWhatCannotBeCheckedIsNotDeclared(t *testing.T) {
 		`"attachments": [{"name": "a.pdf", "passage_or_object": "k09:1"}], "body"`, 1)
 	starts := mail()
 	starts.Action, starts.Parameters = "workflow.start", []byte(`{"definition": "leave@1", "inputs": {"days": 3}}`)
-	withFile, wrong := mail(), mail()
-	withFile.Parameters = []byte(attached)
+	withFile, withMemory, wrong := mail(), mail(), mail()
+	withFile.Parameters, withMemory.Memory = []byte(attached), []wire.ID{wire.NewID()}
 	wrong.Parameters = []byte(`{"to": ["ben@example.org"], "subject": "Lunch"}`)
-	for _, wish := range []declaration.Wish{starts, withFile} {
+	for _, wish := range []declaration.Wish{starts, withFile, withMemory} {
 		if _, err := w.declare(wish); !errors.Is(err, declaration.ErrNotBuilt) {
 			t.Errorf("%s %s: %v", wish.Action, wish.Parameters, err)
 		}

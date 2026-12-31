@@ -14,7 +14,7 @@ $defs:
   ToolRef:
     description: Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0
     type: string
-    pattern: "^[a-z0-9][a-z0-9-]{1,62}@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    pattern: "^[a-z0-9][a-z0-9-]{1,62}@(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
   Target:
     description: >
       Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The
@@ -48,7 +48,6 @@ $defs:
           this one or that of the target, whichever is higher.
         type: string
         maxLength: 64
-      task: { type: string, maxLength: 200 }
       memory_entries:
         description: K12 entries the agent wants to use for this call
         type: array
@@ -74,7 +73,14 @@ $defs:
       token: { $ref: "common.yaml#/$defs/Signature", description: "Action token; only in the answer to declare" }
       token_expires: { $ref: "common.yaml#/$defs/Timestamp" }
       execution: { $ref: "common.yaml#/$defs/Id" }
-      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+      evidence:
+        description: The entry of the decision. Who may read it finds there why an action was denied.
+        $ref: "common.yaml#/$defs/EvidenceRef"
+      step_evidence:
+        description: >
+          The entry t.step, as soon as the attempt of the plan step has ended. A second attempt cites it
+          in retry_of (K11 LLD 3.5).
+        $ref: "common.yaml#/$defs/EvidenceRef"
   Referral:
     description: >
       A declaration that waits for a person. The person sees the normalised parameters, what the
