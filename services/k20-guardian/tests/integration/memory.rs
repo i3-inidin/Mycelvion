@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use k20_guardian::adapters::memory::{STEPS, UsedTokens};
 use k20_guardian::api;
+use k20_guardian::domain::limits::Counts;
 use k20_guardian::domain::ports::{Memory, Stop};
 use k20_guardian::domain::token::Token;
 use mycelvion_contract::Catalogue;
@@ -22,22 +23,36 @@ const UNKNOWN: Option<&str> = Some("k20.halted.memory");
 /// Lets a database have begun an hour earlier.
 const EARLIER: &str = "UPDATE beginning SET began = began - interval '1 hour'";
 
-/// Returns the memory of one instance of the guardian, with a connection of its own.
-async fn instance(local: &LocalDatabase) -> Arc<UsedTokens> {
+/// Returns the database as one instance of the guardian sees it, with a connection of its own.
+pub async fn connected(local: &LocalDatabase) -> Arc<Database> {
     let access = local.access(local.sign_in()).await.unwrap();
-    let database = Database::open(access, &STEPS).await.unwrap();
-    let catalogue = Catalogue::load("k20", api::ERRORS).unwrap();
-    Arc::new(UsedTokens::new(Arc::new(database), Arc::new(catalogue)))
+    Arc::new(Database::open(access, &STEPS).await.unwrap())
+}
+
+/// Returns the errors of the unit.
+pub fn catalogue() -> Arc<Catalogue> {
+    Arc::new(Catalogue::load("k20", api::ERRORS).unwrap())
+}
+
+/// Returns the memory of one instance of the guardian.
+pub async fn instance(local: &LocalDatabase) -> Arc<UsedTokens> {
+    instance_for(local, 24).await
+}
+
+/// Returns the same for an instance where requests count for so many hours.
+pub async fn instance_for(local: &LocalDatabase, hours: i32) -> Arc<UsedTokens> {
+    let database = connected(local).await;
+    Arc::new(UsedTokens::new(database, catalogue(), hours))
 }
 
 /// Runs a statement beside the guardian.
-async fn run(local: &LocalDatabase, statement: &str) {
+pub async fn run(local: &LocalDatabase, statement: &str) {
     let session = local.open().await.unwrap();
     session.batch_execute(statement).await.unwrap();
 }
 
 /// Returns a database that has begun before every token.
-async fn older() -> LocalDatabase {
+pub async fn older() -> LocalDatabase {
     let local = LocalDatabase::new("k20").await.unwrap();
     instance(&local).await;
     run(&local, EARLIER).await;
@@ -45,10 +60,11 @@ async fn older() -> LocalDatabase {
 }
 
 /// Returns a token that K19 has issued just now.
-fn issued() -> Token {
+pub fn issued() -> Token {
     let now = Timestamp::now().time().unix_timestamp();
     let claims = json!({
-        "jti": Id::generate(), "area": "default", "action": "payment.create",
+        "jti": Id::generate(), "sub": "p-01h2xcejqtf2nbrexx3vqjhp41", "area": "default",
+        "action": "payment.create",
         "tool": "erp-payments@3.2.0", "target": "erp:company-01", "mode": "write",
         "stp": {"tgt": "erp:company-01"}, "epoch": 1, "iat": now, "exp": now + 180,
     });
@@ -58,9 +74,14 @@ fn issued() -> Token {
     }
 }
 
-/// Uses a token, or returns why that is not allowed.
-async fn refused(memory: &UsedTokens, token: &Token) -> Option<String> {
-    match memory.use_once(token).await {
+/// Uses a token for a request that reaches nobody, or returns why that is not allowed.
+pub async fn refused(memory: &UsedTokens, token: &Token) -> Option<String> {
+    counted(memory, token, &Counts::default()).await
+}
+
+/// Uses a token for a request that counts, or returns why that is not allowed.
+pub async fn counted(memory: &UsedTokens, token: &Token, counts: &Counts) -> Option<String> {
+    match memory.use_once(token, counts).await {
         Ok(()) => None,
         Err(Stop::Blocked(block)) => Some(block.to_string()),
         Err(Stop::Missing(problem)) => Some(problem.code().to_owned()),

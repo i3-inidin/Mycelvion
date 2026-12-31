@@ -51,6 +51,24 @@ footer p {
   margin: 0;
 }
 
+nav {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+nav a {
+  padding-block: 0.25rem;
+}
+
+/* The page that is open. */
+[aria-current="page"] {
+  color: inherit;
+  font-weight: 600;
+  text-decoration-thickness: 3px;
+}
+
 main {
   flex: 1;
 }

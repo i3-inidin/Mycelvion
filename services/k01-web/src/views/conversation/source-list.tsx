@@ -1,6 +1,7 @@
 // Sources: where they are, how far people can rely on them, and what they say.
 
-import { canBeOpened, type Source } from "../../domain/conversation/answer.ts";
+import { canBeOpened } from "../../domain/address.ts";
+import type { Source } from "../../domain/conversation/answer.ts";
 import { filled } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
 

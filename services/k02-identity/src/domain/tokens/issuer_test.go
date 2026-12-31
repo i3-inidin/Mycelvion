@@ -61,6 +61,7 @@ func newBench(t *testing.T) *bench {
 		ID: wire.NewID(), Person: person, Client: "s-k01-web",
 		Scope:    tokens.NewScope("read:knowledge", "read:model"),
 		SignedIn: time.Now().Add(-time.Minute), Ends: time.Now().Add(time.Hour),
+		Idle: 10 * time.Minute,
 	}}
 }
 

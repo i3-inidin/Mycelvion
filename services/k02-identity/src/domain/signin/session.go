@@ -66,7 +66,7 @@ func (s *Sessions) Open(ctx context.Context, holder tokens.Holder, code tokens.C
 	}
 	session := tokens.Session{
 		ID: wire.NewID(), Person: granted.Person, Client: granted.Client, Scope: granted.Scope,
-		SignedIn: granted.SignedIn,
+		SignedIn: granted.SignedIn, Idle: s.limits.Idle,
 	}
 	if session.Ends, err = s.store.Start(ctx, session, code.Value, s.limits.Life); err != nil {
 		return nil, err
@@ -108,10 +108,14 @@ func (g Grant) differs(holder tokens.Holder, code tokens.Code) string {
 // Use implements tokens.Sessions.
 func (s *Sessions) Use(ctx context.Context, id wire.ID) (*tokens.Session, error) {
 	session, err := s.store.Use(ctx, id, s.limits.Idle)
-	if err == nil && session == nil {
-		err = fmt.Errorf("%w: it has ended", tokens.ErrNoSession)
+	switch {
+	case err != nil:
+		return nil, err
+	case session == nil:
+		return nil, fmt.Errorf("%w: it has ended", tokens.ErrNoSession)
 	}
-	return session, err
+	session.Idle = s.limits.Idle
+	return session, nil
 }
 
 // End ends a session because the person signs out at the client.

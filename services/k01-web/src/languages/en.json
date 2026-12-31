@@ -21,6 +21,13 @@
       "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
     }
   },
+  "navigation": {
+    "label": "Pages",
+    "questions": "Questions",
+    "unseen": "new: {number}",
+    "elsewhere": "in other areas: {number}",
+    "unknown": "could not be read"
+  },
   "conversation": {
     "heading": "Ask the knowledge of your organisation",
     "introduction": "An AI answers from the sources that you may read, and names them. Where it finds nothing reliable, it says so.",
@@ -117,6 +124,58 @@
     "mcp": "applications (MCP)",
     "files": "files",
     "statement": "statements"
+  },
+  "messages": {
+    "heading": "Messages",
+    "introduction": "This is what the platform has to tell you, the newest first.",
+    "saying": {
+      "looking": "The application is looking for your messages.",
+      "noting": "The platform notes what you have seen.",
+      "unseen": "New messages: {number}",
+      "all_seen": "You have seen all messages.",
+      "none": "There are no messages for you here."
+    },
+    "all_seen": "I have seen all of these",
+    "older": "Show older messages",
+    "no_older": "There are no older messages.",
+    "elsewhere": {
+      "heading": "Messages in other areas",
+      "text": "More messages wait in other areas. You get them when you work there.",
+      "number": "{area}: {number}"
+    }
+  },
+  "message": {
+    "heading": {
+      "message": "A message from a workflow",
+      "task": "A task is waiting for you",
+      "incident": "There is an incident",
+      "data_request": "Your request about your own data has ended"
+    },
+    "unseen": "New",
+    "seen": "I have seen this",
+    "workflow": "from the workflow {workflow}",
+    "has_task": "A task for you belongs to this message. Tasks cannot be opened in this application yet.",
+    "task": {
+      "not_here": "Tasks cannot be opened in this application yet."
+    },
+    "incident": {
+      "text": "It is about an agent or a tool for which you answer, or you handle the incidents of this area.",
+      "severity": "Severity: {severity}",
+      "reference": "Incident"
+    },
+    "severity": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "critical": "critical"
+    },
+    "data_request": {
+      "completed": "The request is completed: every part of the platform has done what belongs to it.",
+      "rejected": "The request was refused. Whoever is responsible for data protection in your organisation can tell you the reason.",
+      "reference": "Request"
+    },
+    "incomplete": "A part of this message is missing, so the application cannot show what it says. Your administrator can help with the reference below.",
+    "reference": "Message"
   },
   "trouble": {
     "heading": "That did not work",

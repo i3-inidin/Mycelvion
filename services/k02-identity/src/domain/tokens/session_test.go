@@ -77,6 +77,9 @@ func TestACodeBeginsASession(t *testing.T) {
 		token.Scope != "read:knowledge read:model" || token.AuthTime != b.session.SignedIn.Unix() {
 		t.Errorf("access token %+v", token)
 	}
+	if issued.Idle != 10*time.Minute {
+		t.Errorf("the session goes on for %s", issued.Idle)
+	}
 	said := b.said(issued.Identity)
 	for claim, want := range map[string]any{
 		"iss": address, "sub": person, "aud": "s-k01-web", "sid": string(b.session.ID), "nonce": "nonce of k01",
@@ -108,8 +111,13 @@ func TestASessionGivesTokensForEveryComponent(t *testing.T) {
 		token.AuthTime != b.session.SignedIn.Unix() || token.Confirmation.Thumbprint != nextKey {
 		t.Errorf("token %+v", token)
 	}
-	if issued.Identity != "" || issued.Life != 5*time.Minute {
-		t.Errorf("lives %s and comes with the id_token %q", issued.Life, issued.Identity)
+	if issued.Identity != "" || issued.Life != 5*time.Minute || issued.Idle != 10*time.Minute {
+		t.Errorf("lives %s, comes with the id_token %q, and the session goes on for %s",
+			issued.Life, issued.Identity, issued.Idle)
+	}
+	b.session.Idle = 5 * time.Minute
+	if issued, err = b.issue(request); err != nil || issued.Idle != 5*time.Minute {
+		t.Errorf("after a change by the operator: %+v, %v", issued, err)
 	}
 	b.session.Ends = time.Now().Add(2 * time.Minute)
 	if issued, err = b.issue(request); err != nil || issued.Life > 2*time.Minute {

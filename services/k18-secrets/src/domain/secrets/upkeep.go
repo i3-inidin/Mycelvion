@@ -48,6 +48,41 @@ func NewUpkeep(agenda Agenda, records Records, chain Chain) *Upkeep {
 	return &Upkeep{agenda, records, chain}
 }
 
+// reading is what a comparison finds in the evidence chain.
+type reading struct {
+	newest time.Time
+	// ended are the destructions, in the order of the chain.
+	ended []Proven
+	// since has for every version that was stored before the reading, by the hash of the entry that proves its
+	// creation, which of the destructions is the first after it. It is the first of all when the reading has
+	// not met the creation, because then that is further back, or in an earlier epoch of the chain.
+	since map[wire.Hash]int
+}
+
+// take looks at the next entry.
+func (r *reading) take(found Proven) error {
+	if found.Time.After(r.newest) {
+		r.newest = found.Time.Time
+	}
+	switch found.Change {
+	case Destruction, OverlapEnd:
+		r.ended = append(r.ended, found)
+	case Creation, Rotation:
+		if _, stored := r.since[found.Evidence.Hash]; stored {
+			r.since[found.Evidence.Hash] = len(r.ended)
+		}
+	}
+	return nil
+}
+
+// concerns reports whether a destruction comes after the creation of a version. The numbers of the two entries
+// do not say so, because they begin again in a new epoch. A version that was stored during the reading waits
+// for the next one.
+func (r *reading) concerns(destruction int, version *Version) bool {
+	first, stored := r.since[version.Evidence.Hash]
+	return stored && destruction >= first
+}
+
 // Compare destroys the versions that the evidence chain calls destroyed: the database has failed after
 // their entry, or a restore has brought them back. Nothing else follows from the chain, because it has
 // no value that is lost.
@@ -56,41 +91,42 @@ func (u *Upkeep) Compare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	newest := known
-	var ended []Proven
-	err = u.chain.Since(ctx, known.Add(-lookBack), func(found Proven) error {
-		if found.Time.After(newest) {
-			newest = found.Time.Time
-		}
-		if found.Change == Destruction || found.Change == OverlapEnd {
-			ended = append(ended, found)
-		}
-		return nil
-	})
+	// The database comes first: the chain then has the creation of every version that is found here.
+	stored, err := u.records.All(ctx, "")
 	if err != nil {
 		return err
 	}
-	for _, found := range ended {
-		if err := u.apply(ctx, found); err != nil {
+	read := &reading{newest: known, since: map[wire.Hash]int{}}
+	for _, secret := range stored {
+		for _, version := range secret.Versions {
+			read.since[version.Evidence.Hash] = 0
+		}
+	}
+	if err := u.chain.Since(ctx, known.Add(-lookBack), read.take); err != nil {
+		return err
+	}
+	for index := range read.ended {
+		if err := u.apply(ctx, read, index); err != nil {
 			return err
 		}
 	}
-	if !newest.After(known) {
+	if !read.newest.After(known) {
 		return nil
 	}
-	return u.agenda.Move(ctx, newest)
+	return u.agenda.Move(ctx, read.newest)
 }
 
 // apply destroys a version that the chain calls destroyed. After a restore a number can come a second
 // time, so the entry only counts for a version that was created before it.
-func (u *Upkeep) apply(ctx context.Context, proven Proven) error {
+func (u *Upkeep) apply(ctx context.Context, read *reading, destruction int) error {
+	proven := read.ended[destruction]
 	return u.records.Change(ctx, proven.Secret, func(book Book) error {
 		versions, err := book.Versions(ctx)
 		if err != nil {
 			return err
 		}
 		version := find(versions, proven.Version)
-		if version == nil || version.State == Destroyed || proven.Evidence.Sequence < version.Evidence.Sequence {
+		if version == nil || version.State == Destroyed || !read.concerns(destruction, version) {
 			return nil
 		}
 		version.destroy(proven.Time)

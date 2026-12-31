@@ -64,6 +64,7 @@ type Issuer struct {
 	// signIns are the sign-ins under way by the value that goes on with each, sessions what became of
 	// them by their id_token.
 	visitor  Visitor
+	idle     time.Duration
 	signIns  map[string]*signIn
 	sessions map[string]*signIn
 }
@@ -258,6 +259,9 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 	answer := map[string]any{
 		"access_token": text, "token_type": "DPoP", "expires_in": int(lifeOf(claims).Seconds()),
 		"issued_token_type": issuedType,
+	}
+	if begun != nil || form.Get("subject_token_type") == identityInput {
+		answer["session_idle"] = i.idleSeconds()
 	}
 	if begun != nil {
 		if answer["id_token"], err = i.open(ctx, begun); err != nil {

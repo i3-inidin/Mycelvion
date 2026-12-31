@@ -3,13 +3,13 @@
 import type { About } from "../domain/about.ts";
 import type { Access, AccessState } from "../domain/access/access.ts";
 import type { Assistant } from "../domain/conversation/conversation.ts";
+import type { Post } from "../domain/messages/inbox.ts";
+import type { Places } from "../domain/places.ts";
 import { filled } from "../languages/languages.ts";
 import { Failed } from "./access/failed.tsx";
-import { SessionBar } from "./access/session-bar.tsx";
 import { SignedOut } from "./access/signed-out.tsx";
-import { ConversationPage } from "./conversation/conversation-page.tsx";
-import { Headline } from "./headline.tsx";
 import { useTexts } from "./language.ts";
+import { SignedIn } from "./signed-in.tsx";
 import { useChanging } from "./use-changing.ts";
 
 const SOURCE = "https://github.com/i3-inidin/Mycelvion";
@@ -19,23 +19,28 @@ export interface ApplicationProps {
   readonly about: About;
   readonly access: Access;
   readonly assistant: Assistant;
-  /** The page that the person has opened, as a path. */
-  readonly page: string;
+  readonly places: Places;
+  readonly post: Post;
 }
 
 /** Everything that a person sees. */
-export function Application({ about, access, assistant, page }: ApplicationProps) {
+export function Application({ about, access, assistant, places, post }: ApplicationProps) {
   const texts = useTexts();
   const state = useChanging(access.state);
   return (
     <>
-      <header>
-        <p className="name">{texts.application.name}</p>
-        {state.kind === "signed_in" && <SessionBar access={access} state={state} />}
-      </header>
-      <main>
-        <Content access={access} assistant={assistant} page={page} state={state} />
-      </main>
+      {state.kind === "signed_in" ? (
+        <SignedIn access={access} assistant={assistant} places={places} post={post} state={state} />
+      ) : (
+        <>
+          <header>
+            <p className="name">{texts.application.name}</p>
+          </header>
+          <main>
+            <Outside access={access} state={state} />
+          </main>
+        </>
+      )}
       <footer>
         <p>{filled(texts.application.version, { version: about.version })}</p>
         <a href={SOURCE}>{texts.application.source}</a>
@@ -45,25 +50,18 @@ export function Application({ about, access, assistant, page }: ApplicationProps
   );
 }
 
-/** What the content needs. */
-interface ContentProps extends Omit<ApplicationProps, "about"> {
-  readonly state: AccessState;
+/** What somebody needs who is not signed in. */
+interface OutsideProps {
+  readonly access: Access;
+  readonly state: Exclude<AccessState, { readonly kind: "signed_in" }>;
 }
 
-function Content({ access, assistant, page, state }: ContentProps) {
+/** What people see who are not signed in, or of whom nobody can say it yet. */
+function Outside({ access, state }: OutsideProps) {
   const texts = useTexts();
   switch (state.kind) {
     case "starting":
       return <p role="status">{texts.access.starting}</p>;
-    case "signed_in":
-      return page === "/" ? (
-        <ConversationPage assistant={assistant} />
-      ) : (
-        <>
-          <Headline>{texts.application.name}</Headline>
-          <p>{texts.trouble.text.not_available_yet}</p>
-        </>
-      );
     case "signed_out":
       return <SignedOut access={access} why={state.why} />;
     case "failed":

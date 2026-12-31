@@ -37,8 +37,9 @@ type Position struct {
 type Book interface {
 	Position(ctx context.Context) (Position, error)
 	Move(ctx context.Context, to Position) error
-	// Has reports whether the change with a place in the evidence chain is stored.
-	Has(ctx context.Context, sequence uint64) (bool, error)
+	// Has reports whether the change is stored whose entry in the evidence chain has a hash. The number of an
+	// entry says nothing here, because numbers begin again in a new epoch of the chain.
+	Has(ctx context.Context, entry wire.Hash) (bool, error)
 	// Keep stores a change and announces it to the other components.
 	Keep(ctx context.Context, change Change) error
 	// AreasWith returns the areas in which a feature is on.
@@ -123,7 +124,7 @@ func (n *session) compare(ctx context.Context) error {
 		if !found.Kind.changes() {
 			return nil
 		}
-		known, err := n.book.Has(ctx, found.Evidence.Sequence)
+		known, err := n.book.Has(ctx, found.Evidence.Hash)
 		if err != nil || known {
 			return err
 		}
