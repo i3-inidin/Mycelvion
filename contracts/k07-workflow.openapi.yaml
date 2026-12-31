@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.4.1"
   description: >
     Workflow definitions, runs, tasks for people and the hooks of apps (K07 LLD). A run belongs to one
     person. What somebody decides in a task is their own decision in their own session and never that of
@@ -37,7 +37,9 @@ paths:
       summary: Definitions that the caller may start (K03 workflow.start)
       description: >
         The definitions that are admitted in the area of the caller and that K03 lets the caller start
-        (workflow.start), by their names, with what a run needs to be started.
+        (workflow.start), by their names, with what a run needs to be started. A definition for hand-overs
+        is not among them, because only its event starts it, and neither is one that does not pass the
+        checks of K07 (K07 LLD 2.1); why not is in the log.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -60,7 +62,8 @@ paths:
         Checks a definition completely (K07 LLD 2.1), registers it in K04 and asks for its admission in the
         area of the caller, all with the rights of the caller (K03 registry.manage). Somebody else admits
         it there. The first version of a name also makes the entry; the caller owns it and answers for it.
-        The same Idempotency-Key goes on where an attempt has stopped.
+        The same Idempotency-Key goes on where an attempt has stopped, and so does the same definition
+        with another key.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
