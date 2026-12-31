@@ -20,9 +20,9 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 |---|---|---|
 | `k17.privacy.v1` | 0.8 | provided |
 | `k17.events.v1` | 0.4 | published |
-| `k17.holders.v1` | 0.6 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.holders.v1` | 0.7 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
-| `k09.retrieval.v1` | 0.13 | called: erases the objects that the controller has chosen |
+| `k09.retrieval.v1` | 0.16 | called: erases the objects that the controller has chosen, and hands over what K09 has about a person |
 | `k01.internal.v1`, `k02.identity.v1`, `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
 | `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
@@ -43,7 +43,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | Setting | Meaning |
 |---|---|
 | `FACTS_ADDRESS` | Where K02 answers questions about people, if its directory is a unit of its own; otherwise `K02_ADDRESS` |
-| `K09_ADDRESS` | Where K09 erases objects that the controller has chosen |
+| `K09_ADDRESS` | Where K09 erases objects that the controller has chosen, and hands over what it has about a person |
 | `K13_CHECKPOINT_ADDRESS` | Where K13 gives its signed checkpoints |
 | `K01_ADDRESS`, `K02_ADDRESS`, `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS`, `K21_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
 | `K10_ADDRESS` | Where K10 has its providers and models, for the fact sheet |

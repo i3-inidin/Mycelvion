@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
+- The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
 - An index for texts that are stored only in sealed form.

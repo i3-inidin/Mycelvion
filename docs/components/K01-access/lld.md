@@ -179,7 +179,10 @@ K07 hands over with `sendMessages` (contract `k01.internal.v1`), up to 500 peopl
 - **Teams and mail.** Each has a queue that sends: Teams proactive messages within Microsoft's limits per app, mail through K11 `mail.send` in batches. What fails comes again with growing pauses until `until`. Who names a channel gets this one or an error, never another one. `any` leaves the choice to K01, and that is the web.
 - **Rate.** Every recipient has a time from which the message is theirs. With `rate_per_minute` these times lie apart, and the messages of one run follow each other. So a campaign keeps its rate however many calls it takes.
 - **Taking back.** `withdrawMessages` ends a message for everybody who does not have it yet. A notice about a task also goes from the messages of those who have it.
-- **People who have left** (event `k02.person.deprovisioned`): what waits for them is undeliverable, and so is what comes later.
+- **Incidents.** K21 names the people who answer for the agent or tool. When it says that operations have to know too, K01 asks K02 who has the role `incident-admins` in the area of the incident (`listGroupMembers`). A new notice about the same incident takes the place of the older one, and the end of the incident takes it back. If nobody can be found who has to know, or the incident has no area, the health report says so until the incident is closed (`people to tell`).
+- **Requests.** After a completed erasure there is nobody to tell.
+- **Notices** from events can be found for 90 days. They have the name of their event, so an event that comes twice tells nobody twice.
+- **People who have left** (event `k02.person.deprovisioned`): what waits for them is undeliverable, and so is what comes later. K01 remembers who has left until they come back, for at most 90 days: no workflow runs longer. Whoever is only suspended keeps what waits.
 - **Numbers, not names.** The sender learns for how many people a message is where (`getMessages`), and never for whom. That a person has seen a message is only for themselves.
 - **Texts** come from the definition of a workflow, never from an agent (K07 LLD 2.1). K01 seals them with `k01.data` and shows them as plain text.
 - **End.** A message goes 30 days after its `until`. If a legal hold keeps what K01 has about a recipient, their part stays (K17 LLD 3.1).
@@ -192,11 +195,13 @@ K01 keeps two things with the pseudonym of a person, and answers for them to K17
 | Request | Sessions | Messages |
 |---|---|---|
 | Access | When the person signed in, their areas, the last use and the end | Each one with its text in all languages, when it was delivered and when seen |
-| Erasure | All of them end as if the person had signed out (part 4, 3) | The pseudonym is removed. What was not delivered yet is undeliverable; numbers stay |
+| Erasure | All of them end as if the person had signed out (part 4, 3) | The pseudonym is removed. What was not delivered yet is undeliverable; numbers stay. When nobody is left for whom a message is, its words go in the same transaction |
 | Rectification, objection | The controller decides: they say what has happened, so there is nothing that K01 could correct | The same |
 
 - K17 gets the data with `exportRecords`. It has neither the id_token nor anything of the cookie: whoever has these can act as the person.
 - That there was a session stays in the evidence chain, which K13 answers for. So a legal hold keeps no session from ending.
+- **The words of a message can name somebody.** With the last recipient who has a pseudonym go the sealed texts, link and title with their wrapped key, the outcome of a request, the workflow, the task, and the hash by which K01 recognises a repeat. What stays says nothing about a person: sender, kind, area, run, times and numbers. As long as somebody else can read the message, it stays as it is, because it is theirs too.
+- **That somebody has left** (5.1) K01 notes with nothing but the pseudonym, and it goes after 90 days, not with an erasure: without it a late message would bring the pseudonym back. K02 keeps the pseudonym too, and after the erasure it leads to nobody.
 - The counts for the limits (part 4, 1) have the pseudonym for a minute and go by themselves. They are in no answer.
 
 ---

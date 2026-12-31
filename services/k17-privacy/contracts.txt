@@ -6,6 +6,7 @@ contracts/k10-model.openapi.yaml -> src/adapters/setup/generated/k10.model.v1.js
 contracts/k01-internal.openapi.yaml -> src/adapters/exports/generated/k01.internal.v1.json
 contracts/k02-identity.openapi.yaml -> src/adapters/exports/generated/k02.identity.v1.json
 contracts/k05-assistant.openapi.yaml -> src/adapters/exports/generated/k05.assistant.v1.json
+contracts/k09-retrieval.openapi.yaml -> src/adapters/exports/generated/k09.retrieval.v1.json
 contracts/k12-experience.openapi.yaml -> src/adapters/exports/generated/k12.experience.v1.json
 contracts/k16-budget.openapi.yaml -> src/adapters/exports/generated/k16.budget.v1.json
 contracts/k21-incidents.openapi.yaml -> src/adapters/exports/generated/k21.incidents.v1.json

@@ -45,10 +45,16 @@ type statementEvent struct {
 // employee and the colleague are among its readers and writers, the administrator is not.
 func desk(t *testing.T) *shelf {
 	t.Helper()
-	made := furnishWith(t, func(around *stage) {
+	return deskWith(t, func(around *stage) {
 		around.events = knowledgetest.Listen(t, around.Installation, "k09", api.Events, "mycelvion.k09.statements")
 		maps.Copy(around.settings, around.events.Settings)
 	})
+}
+
+// deskWith is a desk with something else around the unit than somebody who hears about its statements.
+func deskWith(t *testing.T, more func(around *stage)) *shelf {
+	t.Helper()
+	made := furnishWith(t, more)
 	for _, id := range []string{"handbook", "team"} {
 		err := made.records.SaveSpace(t.Context(), knowledge.Space{
 			ID: id, Area: area, Name: id, DataClass: "internal", Writers: []string{"editors"},

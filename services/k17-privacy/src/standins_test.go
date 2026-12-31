@@ -22,7 +22,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/objects"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 )
 
@@ -93,7 +92,6 @@ func (d *directory) fail(reason string) {
 
 // knowledge erases objects as K09 does.
 type knowledge struct {
-	address   string
 	catalogue *problem.Catalogue
 
 	mu      sync.Mutex
@@ -101,17 +99,10 @@ type knowledge struct {
 	failure string
 }
 
-// startKnowledge starts a K09 that has every object.
-func startKnowledge(t *testing.T, kernel *trusttest.Kernel) *knowledge {
+// newKnowledge returns a K09 that has every object. It answers together with its export (startShelves).
+func newKnowledge(t *testing.T) *knowledge {
 	t.Helper()
-	made := &knowledge{catalogue: servicetest.Catalogue(t, "k09")}
-	made.address = kernel.Serve("k09", server.Settings{
-		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k09"),
-		Provided: []server.Provided{{
-			Contract: objects.Contract, Handlers: server.Handlers{"erase": made.erase},
-		}},
-	})
-	return made
+	return &knowledge{catalogue: servicetest.Catalogue(t, "k09")}
 }
 
 // erase answers the operation of the same name and remembers who has had what erased.
