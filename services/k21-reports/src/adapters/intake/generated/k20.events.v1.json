@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
  "contract": "k20.events.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k11",
   "k14",
@@ -92,6 +92,27 @@
      "internal"
     ]
    },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k20-events.Agent": {
+    "description": "The agent that acts, by its pseudonym",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     {
+      "pattern": "^a-"
+     }
+    ]
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
     "type": "object",
@@ -142,10 +163,10 @@
           "$ref": "#/$defs/k20-guardian.Reason"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k20-events.Agent"
          },
          "token": {
           "$ref": "#/$defs/common.Id"
@@ -164,6 +185,19 @@
       }
      }
     ]
+   },
+   "k20-events.Tool": {
+    "description": "The tool under the name that K04 has registered, without its version",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k04-registry.Subject"
+     }
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
    },
    "event.probes.failed": {
     "allOf": [
@@ -192,10 +226,10 @@
           "type": "string"
          },
          "tool": {
-          "type": "string"
+          "$ref": "#/$defs/k20-events.Tool"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
