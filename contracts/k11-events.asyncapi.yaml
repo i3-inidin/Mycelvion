@@ -8,7 +8,7 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.6.0"
+  version: "0.7.0"
   description: "K11 referrals, findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain\
     \ references and codes, never content.\n"
   license:
@@ -90,6 +90,15 @@ components:
           $ref: "common.yaml#/$defs/Timestamp"
         data:
           type: object
+    Agent:
+      description: The agent that acts, by its pseudonym
+      allOf:
+      - $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+      - pattern: "^a-"
+    Tool:
+      description: The tool under the name that K04 has registered, without its version
+      allOf:
+      - $ref: "k04-registry.schemas.yaml#/$defs/Subject"
   messages:
     ReferralChanged:
       name: k11.referral.changed
@@ -120,7 +129,7 @@ components:
                 area:
                   $ref: "common.yaml#/$defs/Area"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 state:
                   type: string
                   enum:
@@ -148,9 +157,9 @@ components:
                 declaration:
                   $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "#/components/schemas/Agent"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 rules:
                   type: array
                   items:
@@ -184,11 +193,11 @@ components:
                 run:
                   $ref: "common.yaml#/$defs/Id"
                 agent:
-                  type: string
+                  $ref: "#/components/schemas/Agent"
                 tool:
-                  type: string
+                  $ref: "#/components/schemas/Tool"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
                 resolved_as:
@@ -220,7 +229,7 @@ components:
               - finding
               properties:
                 tool:
-                  type: string
+                  $ref: "#/components/schemas/Tool"
                 finding:
                   type: string
                   enum:
@@ -229,7 +238,7 @@ components:
                   - content_mismatch
                   - action_after_block
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
                 target_ref:
@@ -255,9 +264,9 @@ components:
                 run:
                   $ref: "common.yaml#/$defs/Id"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 tool:
-                  type: string
+                  $ref: "#/components/schemas/Tool"
                 state:
                   type: string
                   enum:
@@ -266,4 +275,6 @@ components:
                   - blocked
                   - failed
                 block_reason:
+                  description: Code of the guardian that has blocked it, as in k11.tool.v1
                   type: string
+                  pattern: "^[a-z][a-z_]{1,62}$"

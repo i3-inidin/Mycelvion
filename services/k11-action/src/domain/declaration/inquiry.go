@@ -51,13 +51,16 @@ func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
 	if err := wish.checkStep(); err != nil {
 		return nil, err
 	}
+	if len(wish.Memory) > 0 {
+		return nil, fmt.Errorf("%w: entries of the memory", ErrNotBuilt)
+	}
 	now := d.Now()
 	begun := &inquiry{Desk: d, call: wish.Call, class: wish.DataClass, declaration: Declaration{
 		ID:        wire.NewID(),
 		Attempt:   Attempt{Plan: token.Step.Plan, Step: token.Step.Number, Number: token.Step.Attempt},
 		StepToken: token.ID, StepEnds: time.Unix(token.Expires, 0), RetryOf: wish.RetryOf,
-		Caller: strings.Join([]string{wish.Call.Caller, string(token.Subject), string(token.Acting())}, " "),
-		Key:    wish.Key, Content: wish.Content, Round: 1, Until: until(ctx, now), Created: now,
+		Caller: Requester(wish.Call), Key: wish.Key, Content: wish.Content,
+		Round: 1, Until: until(ctx, now), Created: now,
 		Run: wish.Call.Run, Area: token.Area, Purpose: wish.Call.Purpose,
 		Principal: token.Subject, Acting: token.Acting(), Delegation: token.Delegation,
 		Action: wish.Action, Tool: wish.Tool, Target: wish.Target, State: Open,
@@ -79,6 +82,11 @@ func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
 	begun.kind, begun.parameters = kind, normal
 	begun.declaration.Params = normal.Hash()
 	return begun, nil
+}
+
+// Requester names who makes a request, so that nobody gets the answer to a key of somebody else.
+func Requester(call callctx.Call) string {
+	return strings.Join([]string{call.Caller, string(call.Token.Subject), string(call.Token.Acting())}, " ")
 }
 
 // checkStep compares the declaration with the plan step its token is for.
@@ -161,27 +169,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
-	switch manifest := admission.Manifest; {
-	case !admission.Admitted:
-		return ToolNotAdmitted, nil
-	case !slices.Contains(admission.ActionTypes, declared.Action) || !manifest.Offers(declared.Action):
-		return ActionNotAdmitted, nil
-	case !q.mayActAlone(admission.Autonomy):
-		return AutonomyTooHigh, nil
-	case manifest.Guarded != (tool.Guardian != nil):
-		return GuardianUnknown, nil
-	}
-	return "", nil
-}
-
-// mayActAlone reports whether the tool can be used with the autonomy of the agent. A person who acts
-// without an agent has none.
-func (q *inquiry) mayActAlone(ceiling installation.Autonomy) bool {
-	autonomy := installation.Autonomy(q.call.Token.Autonomy)
-	if _, acts := q.call.Token.Agent(); !acts {
-		return true
-	}
-	return ceiling.Reaches(autonomy)
+	return Unusable(admission, tool, declared.Action, q.call.Token), nil
 }
 
 // classify looks the purpose up and finds the data class of the action: that of what went into it or
@@ -261,7 +249,7 @@ func (q *inquiry) obeys(ctx context.Context) (bool, error) {
 	if slices.ContainsFunc(covered, func(rule string) bool { return slices.Contains(q.verdict.Rules, rule) }) {
 		decided.Referral = confirmed
 	}
-	decided.Facts, err = hashOf(q.facts)
+	decided.Facts, err = q.facts.Hash()
 	return q.verdict.Result != rulebook.Deny, err
 }
 

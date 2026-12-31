@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k11.events.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k06",
@@ -81,6 +81,27 @@
     "type": "string",
     "format": "date-time"
    },
+   "k11-events.Agent": {
+    "description": "The agent that acts, by its pseudonym",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     {
+      "pattern": "^a-"
+     }
+    ]
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
     "type": "object",
@@ -124,10 +145,10 @@
           "$ref": "#/$defs/common.Id"
          },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k11-events.Agent"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "rules": {
           "type": "array",
@@ -150,6 +171,19 @@
       }
      }
     ]
+   },
+   "k11-events.Tool": {
+    "description": "The tool under the name that K04 has registered, without its version",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k04-registry.Subject"
+     }
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
    },
    "event.findings.unresolved": {
     "allOf": [
@@ -175,13 +209,13 @@
           "$ref": "#/$defs/common.Id"
          },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k11-events.Agent"
          },
          "tool": {
-          "type": "string"
+          "$ref": "#/$defs/k11-events.Tool"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
@@ -224,7 +258,7 @@
         ],
         "properties": {
          "tool": {
-          "type": "string"
+          "$ref": "#/$defs/k11-events.Tool"
          },
          "finding": {
           "type": "string",
@@ -236,7 +270,7 @@
           ]
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
@@ -276,10 +310,10 @@
           "$ref": "#/$defs/common.Id"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "tool": {
-          "type": "string"
+          "$ref": "#/$defs/k11-events.Tool"
          },
          "state": {
           "type": "string",
@@ -291,7 +325,9 @@
           ]
          },
          "block_reason": {
-          "type": "string"
+          "description": "Code of the guardian that has blocked it, as in k11.tool.v1",
+          "type": "string",
+          "pattern": "^[a-z][a-z_]{1,62}$"
          }
         }
        }
@@ -336,7 +372,7 @@
           "$ref": "#/$defs/common.Area"
          },
          "action": {
-          "type": "string"
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "state": {
           "type": "string",

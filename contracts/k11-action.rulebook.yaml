@@ -10,7 +10,8 @@ documents:
     description: >
       Versions of the rule documents of the area of the token, newest first, together with the shipped
       ones. A component without a token gets the active documents of all areas with their signatures;
-      K20 takes the prohibitions from it (K20 LLD 2). Tests are left out.
+      K20 takes the prohibitions from it (K20 LLD 2). These are all of them, or the answer is an error:
+      nobody can see that a rule is missing. Tests are left out.
     security:
       - { mtls: [] }
       - { mtls: [], accessToken: [] }
@@ -43,7 +44,7 @@ documents:
       required: true
       content:
         application/json:
-          schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleContent" }
+          schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleProposal" }
     responses:
       "201":
         description: Proposed
@@ -73,7 +74,7 @@ documents-rule-version:
         description: Version with its content
         content:
           application/json:
-            schema: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleDocument" }
+            schema: { $ref: "k11-rulebook.schema.yaml#/$defs/TestedRuleDocument" }
       "403": { $ref: "k11-action.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k11-action.openapi.yaml#/components/responses/NotFound" }
       "503": { $ref: "k11-action.openapi.yaml#/components/responses/Halted" }

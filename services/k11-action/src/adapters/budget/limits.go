@@ -1,5 +1,5 @@
-// Package budget asks K16 whether an action still fits the limits of its area, and gives back what it holds
-// for one that does not take place (K11 LLD 3.1; contract k16.budget.v1).
+// Package budget asks K16 whether an action still fits the limits of its area, and tells it whether the
+// action took place (K11 LLD 3.1 and 4; contract k16.budget.v1).
 package budget
 
 import (
@@ -98,6 +98,34 @@ func domains(addresses []string) []string {
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
+}
+
+// Close tells K16 what became of an action that it holds room for: one that counts uses the room up, and any
+// other gives it back. An error means that K16 has not answered and has to hear it again. When it says no, it
+// would say the same later, so that is for the log: the action is missing in its limits.
+func (l *Limits) Close(ctx context.Context, reservation wire.ID, counts bool) error {
+	operation, input := "release", client.Input{Path: map[string]string{"reservation": string(reservation)}}
+	if counts {
+		// Without quantities everything counts that was reserved.
+		operation, input.Body = "commit", struct{}{}
+	}
+	_, err := l.calls.Call(ctx, operation, input, nil)
+	if received, answered := client.Received(err); answered && isFinal(received) {
+		call, _ := callctx.From(ctx)
+		l.log.ErrorContext(ctx, "k16 does not take what became of an action", "run", call.Run,
+			"operation", operation, "error", err)
+		return nil
+	}
+	return err
+}
+
+// isFinal reports whether K16 would give the same answer to the same request again.
+func isFinal(refused *problem.Problem) bool {
+	switch refused.Class {
+	case problem.Invalid, problem.Forbidden, problem.Conflict:
+		return true
+	}
+	return false
 }
 
 // Release implements declaration.Limits. K11 does it on its own account, because the token of the agent may

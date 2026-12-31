@@ -4,6 +4,7 @@
 package rulebook
 
 import (
+	"context"
 	"embed"
 	"encoding/json/v2"
 	"errors"
@@ -16,6 +17,26 @@ import (
 
 //go:embed shipped
 var shipped embed.FS
+
+// Product has the rules of the product in force in every area. No area can have rules of its own yet.
+type Product struct {
+	Rules []*Rule
+
+	book *Book
+}
+
+// NewProduct returns the shipped rules. An error is a fault of the build.
+func NewProduct() (*Product, error) {
+	rules, err := Shipped()
+	if err != nil {
+		return nil, err
+	}
+	book, err := NewBook(rules)
+	return &Product{rules, book}, err
+}
+
+// InForce returns the rules in force in an area.
+func (p *Product) InForce(context.Context, wire.Area) (*Book, error) { return p.book, nil }
 
 // Shipped returns the rules of the product in their newest versions. An error is a fault of the build.
 func Shipped() ([]*Rule, error) {

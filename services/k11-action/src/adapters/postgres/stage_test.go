@@ -23,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/referral"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
@@ -42,19 +43,22 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 // stage is a database with everything around it.
 type stage struct {
 	t *testing.T
-	// instances are two of the unit on the same database.
-	instances [2]*postgres.Records
-	database  *store.Store
+	// instances are two of the unit on the same database, and executions are theirs.
+	instances  [2]*postgres.Records
+	executions [2]*postgres.Executions
+	database   *store.Store
 
 	mu    sync.Mutex
 	clock time.Time
 	// broken lets the journal fail.
 	broken error
-	// changed, refused, undecided and over are what the journal has told.
+	// changed, refused, undecided, over, settled and adopted are what the journal has told.
 	changed   []referral.Referral
 	refused   []declaration.Declaration
 	undecided []wire.ID
 	over      []over
+	settled   []execution.Execution
+	adopted   []rulebook.Document
 	// sealed is what the box has encrypted, by its place.
 	sealed map[string][]byte
 }
@@ -75,6 +79,7 @@ func open(t *testing.T) *stage {
 		}
 		made.instances[index] = postgres.NewRecords(made.database, made, made)
 		made.instances[index].Now = made.now
+		made.executions[index] = postgres.NewExecutions(made.instances[index])
 	}
 	return made
 }

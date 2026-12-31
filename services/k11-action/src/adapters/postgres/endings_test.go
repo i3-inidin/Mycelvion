@@ -130,7 +130,7 @@ func TestAnAttemptEndsWithItsStepToken(t *testing.T) {
 		t.Errorf("before the end is proven: %v", err)
 	}
 	err := made.database.Write(t.Context(), func(tx pgx.Tx) error {
-		return postgres.NoteEnd(t.Context(), tx, first.Attempt, entry(9))
+		return postgres.Notes{}.End(t.Context(), tx, first.Attempt, entry(9))
 	})
 	if err != nil {
 		t.Fatal(err)

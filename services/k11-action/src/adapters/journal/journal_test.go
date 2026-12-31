@@ -90,6 +90,33 @@ func (c *chain) tried() (keys, entries []string) {
 	return slices.Clone(c.keys), slices.Clone(c.entries)
 }
 
+// notes keeps what is proven: attempts that have ended, executions with an outcome, and rules in force.
+type notes struct {
+	ended   chan declaration.Attempt
+	settled chan wire.ID
+	enacted chan string
+}
+
+// End implements journal.Notes.
+func (n notes) End(_ context.Context, _ pgx.Tx, at declaration.Attempt, entry wire.EvidenceRef) error {
+	n.ended <- at
+	return isPlace(entry)
+}
+
+// Outcome implements journal.Notes.
+func (n notes) Outcome(_ context.Context, _ pgx.Tx, id wire.ID, entry wire.EvidenceRef) error {
+	n.settled <- id
+	return isPlace(entry)
+}
+
+// isPlace returns an error for an entry that is none of the chain of these tests.
+func isPlace(entry wire.EvidenceRef) error {
+	if entry.Sequence != 7 {
+		return errors.New("not the place of the entry")
+	}
+	return nil
+}
+
 // stage is a journal that sends what it gets, with those who receive it.
 type stage struct {
 	*journal.Journal
@@ -97,8 +124,8 @@ type stage struct {
 
 	database *store.Store
 	chain    *chain
-	// noted are the attempts whose end is proven.
-	noted chan declaration.Attempt
+	limits   *limits
+	notes    notes
 }
 
 // start returns the stage with an empty database.
@@ -110,14 +137,17 @@ func start(t *testing.T) *stage {
 	}
 	installation := servicetest.New(t)
 	made := &stage{
-		bus: &bus{make(chan events.Event, 10)}, chain: &chain{}, noted: make(chan declaration.Attempt, 10),
+		bus: &bus{make(chan events.Event, 10)}, chain: &chain{}, limits: &limits{},
+		notes: notes{make(chan declaration.Attempt, 10), make(chan wire.ID, 10), make(chan string, 10)},
 	}
 	_, err = unittest.Run(t, installation, "k11", storetest.Settings(t, installation),
 		func(ctx context.Context, base *unit.Base) (err error) {
 			if made.database, err = store.Open(ctx, base, steps, ""); err != nil {
 				return err
 			}
-			made.Journal = journal.New(made.database, made.chain, made.bus, made.note, base.Log)
+			made.Journal = journal.New(made.database, journal.Others{
+				Bus: made.bus, Chain: made.chain, Limits: made.limits, Notes: made.notes,
+			}, base.Log)
 			made.Attach(base)
 			return nil
 		})
@@ -125,15 +155,6 @@ func start(t *testing.T) *stage {
 		t.Fatal(err)
 	}
 	return made
-}
-
-// note implements journal.Note.
-func (s *stage) note(_ context.Context, _ pgx.Tx, at declaration.Attempt, entry wire.EvidenceRef) error {
-	if entry.Sequence != 7 {
-		return errors.New("not the place of the entry")
-	}
-	s.noted <- at
-	return nil
 }
 
 // noon is when the referral of these tests expires.
@@ -234,7 +255,7 @@ func TestWhatEndsWithoutACallIsProvenInItsRun(t *testing.T) {
 	}
 	made.chain.set(false)
 	select {
-	case at := <-made.noted:
+	case at := <-made.notes.ended:
 		if at != last.Attempt {
 			t.Errorf("the end of %+v is proven", at)
 		}
