@@ -48,10 +48,18 @@ type Needs struct {
 	Tool       string
 }
 
+// Room is the answer of K16.
+type Room struct {
+	// Reservation holds the room for an action. It is empty when there is too little.
+	Reservation wire.ID
+	// Short are the limits with too little room.
+	Short []string
+}
+
 // Limits asks K16.
 type Limits interface {
-	// Reserve takes room for an action, or returns false when one of the limits has too little.
-	Reserve(ctx context.Context, needs Needs) (wire.ID, bool, error)
+	// Reserve takes room for an action. That there is too little is an answer and no error.
+	Reserve(ctx context.Context, needs Needs) (Room, error)
 	// Release gives the room back. When that fails, the reservation ends by itself.
 	Release(ctx context.Context, reservation wire.ID)
 }
