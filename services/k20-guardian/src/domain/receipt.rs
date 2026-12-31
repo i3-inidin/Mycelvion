@@ -11,7 +11,7 @@ use serde::Deserialize;
 
 use super::block::{Block, Reason};
 use super::rest::Asked;
-use super::token::{Token, check_of, only};
+use super::token::{Token, of_signature, only};
 
 /// The header with the receipt.
 pub const HEADER: HeaderName = HeaderName::from_static("mycelvion-receipt");
@@ -69,7 +69,8 @@ impl Receipts {
                 keys.find_for(PURPOSE, header.key_id.as_deref()?).cloned()
             })
         });
-        let payload = payload.map_err(|refusal| invalid(check_of(&refusal)).because(&refusal))?;
+        let refused = |refusal| of_signature(Reason::ReceiptInvalid, &refusal, keys, PURPOSE);
+        let payload = payload.map_err(refused)?;
         let checked = self.payload.check_document(&payload);
         checked.map_err(|fault| malformed(fault.to_string()))?;
         read(&payload).map_err(|error| malformed(error.to_string()))

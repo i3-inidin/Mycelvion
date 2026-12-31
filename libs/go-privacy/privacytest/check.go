@@ -65,6 +65,7 @@ func Check(
 	t.Run("asked again", run.again)
 	t.Run("erased in K02 later", run.afterwards)
 	t.Run("rectification and objection", run.others)
+	t.Run("refused, then the old event again", run.refused)
 	t.Run("nobody is named", run.silence)
 }
 
@@ -264,6 +265,41 @@ func (c *cases) others(t *testing.T) {
 	for _, kind := range []privacy.Kind{privacy.Rectification, privacy.Objection} {
 		c.k17.Confirmed(t, c.k17.Open(t, kind, c.somebody(t, true)), 1)
 	}
+}
+
+// refused: the event transport can deliver an old event again after the controller has refused the request. The
+// component does not know the request any more then, and still acts on none of its kinds.
+func (c *cases) refused(t *testing.T) {
+	for _, kind := range []privacy.Kind{
+		privacy.Access, privacy.Erasure, privacy.Rectification, privacy.Objection,
+	} {
+		person := c.somebody(t, true)
+		c.k17.Hold(person) // Otherwise the erasure is over before anybody can refuse it.
+		request := c.k17.Open(t, kind, person)
+		c.k17.Confirmed(t, request, 1)
+		c.settle(t)
+		c.k17.Reject(t, request)
+		c.k17.Release(t, person)
+		before := c.k17.Checked(request)
+		c.k17.Repeat(t, request)
+		c.settle(t)
+		if c.k17.Checked(request) == before {
+			t.Errorf("%s: the component does not ask whether the request still counts", kind)
+		}
+		if said := len(c.k17.get(t, request).said); said != 1 {
+			t.Errorf("%s: the component has acted on a request that was refused, and confirmed it %d times", kind, said)
+		}
+		if !c.Has(t, person) {
+			t.Errorf("%s: the component has erased for a request that was refused", kind)
+		}
+	}
+}
+
+// settle waits until the component is done with everything that K17 has sent it before. It takes the events in their
+// order, and works on one request after the other, the oldest first.
+func (c *cases) settle(t *testing.T) {
+	t.Helper()
+	c.expect(t, c.k17.Open(t, privacy.Access, c.somebody(t, false)), "nothing_held")
 }
 
 // silence: neither the measurements nor the log name the people.

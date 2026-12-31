@@ -96,13 +96,12 @@ func (p *Provider) receive(ctx context.Context, idToken, access, nonce string) (
 
 // identify checks an id_token (OpenID Connect Core 1.0, 3.1.3.7).
 func (p *Provider) identify(ctx context.Context, text, nonce string) (*identity, error) {
-	keys, err := p.verifier.Keys(ctx)
-	if err != nil {
+	message, err := p.verifier.Keys.VerifyCompact(ctx, text, "", jose.Expectation{
+		Type: "JWT", Algorithms: []jose.Algorithm{jose.MLDSA65},
+	})
+	if errors.Is(err, jose.ErrNoKeys) {
 		return nil, fmt.Errorf("%w: %w", callctx.ErrUnverifiable, err)
 	}
-	message, err := jose.VerifyCompact(text, jose.Expectation{
-		Type: "JWT", Algorithms: []jose.Algorithm{jose.MLDSA65}, Key: jose.KeysOf(keys, ""),
-	})
 	if err != nil {
 		return nil, err
 	}

@@ -147,12 +147,13 @@ const (
 	WasSettled   Change = "settled"
 	WasRejected  Change = "rejected"
 	WasCompleted Change = "completed"
+	WasRepeated  Change = "repeated"
 )
 
 // Step is a change of a request with what belongs to it.
 type Step struct {
 	Change Change
-	// Holder is the one that has confirmed, or whose part is settled; Result is what it has confirmed.
+	// Holder is the one that has confirmed or erased again, or whose part is settled; Result is what it says.
 	Holder string
 	Result Result
 	// Reason is the justification of a decision. Only its hash leaves K17.

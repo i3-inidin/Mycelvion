@@ -8,7 +8,7 @@ info:
   tags:
   - name: k18
     description: "K18 Keys package operations"
-  version: 0.6.0
+  version: 0.6.1
   description: >
     K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches; part 3, secrets), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
@@ -115,7 +115,7 @@ components:
                   active_from: { $ref: "common.yaml#/$defs/Timestamp" }
     KeyLocked:
       name: k18.key.locked
-      description: Emergency rotation or halt via K14; K19 and K02 invalidate open tokens.
+      description: Emergency rotation or halt via K14. K19 ends the open action tokens by this key; the others learn it from the published keys.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"

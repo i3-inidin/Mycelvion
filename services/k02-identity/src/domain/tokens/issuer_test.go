@@ -7,6 +7,7 @@ import (
 	"crypto/mldsa"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -107,9 +108,19 @@ func (b *bench) issue(request tokens.Request) (*tokens.Issued, error) {
 	}
 	return tokens.NewIssuer(tokens.Settings{
 		Address: address, Services: services, Directory: b, Sessions: b, Records: b, Signer: b.signer, Cutoffs: b,
-		Keys:      func(context.Context) (jose.KeySet, error) { return b.keys, nil },
-		KeysSince: func(context.Context, time.Time) (jose.KeySet, error) { return b.newer, b.noKeys },
+		Keys: b.check,
 	}).Issue(b.t.Context(), request)
+}
+
+// check runs a check with the keys, and once more with the newer ones when the key is unknown.
+func (b *bench) check(ctx context.Context, check func(jose.KeySet) error) error {
+	if err := b.keys.Check(ctx, check); !errors.Is(err, jose.ErrUnknownKey) {
+		return err
+	}
+	if b.noKeys != nil {
+		return fmt.Errorf("%w: %w", jose.ErrNoKeys, b.noKeys)
+	}
+	return b.newer.Check(ctx, check)
 }
 
 // given returns the claims of the token K05 was called with.
@@ -140,8 +151,7 @@ func (b *bench) sign(claims callctx.Token, signer jose.Signer) string {
 func (b *bench) read(text, audience string) *callctx.Token {
 	b.t.Helper()
 	verifier := &callctx.Verifier{
-		Issuer: address, Audience: audience, Cutoffs: b,
-		Keys: func(context.Context) (jose.KeySet, error) { return b.keys, nil },
+		Issuer: address, Audience: audience, Cutoffs: b, Keys: b.keys.Check,
 	}
 	token, err := verifier.VerifyText(b.t.Context(), text)
 	if err != nil {

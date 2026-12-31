@@ -8,6 +8,7 @@ import (
 	"crypto/mldsa"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -290,12 +291,16 @@ func (i *Issuer) read(text, holder string) (callctx.Token, error) {
 	return claims, nil
 }
 
-// keys returns the verification keys: the own one, and that of the K02 under test as soon as it has one.
-func (i *Issuer) keys(context.Context) (jose.KeySet, error) {
+// keys implements jose.Keys with the own key, and that of the K02 under test as soon as it has one.
+func (i *Issuer) keys(_ context.Context, check func(jose.KeySet) error) error {
 	i.mu.Lock()
 	vault := i.vault
 	i.mu.Unlock()
-	return jose.NewKeySet(append(vault.public(signing), i.signer.Public())...)
+	set, err := jose.NewKeySet(append(vault.public(signing), i.signer.Public())...)
+	if err != nil {
+		return fmt.Errorf("%w: %w", jose.ErrNoKeys, err)
+	}
+	return check(set)
 }
 
 // jwks publishes the verification keys.

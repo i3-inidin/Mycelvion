@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k17.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.2.1
 description: >
   Errors of data requests and legal holds (K17 LLD 3). Codes that every component has are in
   error-reasons.yaml.
@@ -33,7 +33,8 @@ errors:
     person_message: not_allowed
     admin_message: >
       A component confirmed a request in which K17 did not ask it. Requests ask the holders that were in
-      the registry when they were opened; check the versions of K17 and of the component.
+      the registry when they were opened; check the versions of K17 and of the component. It can also be a
+      unit that does not speak for its component, such as a connector: then look at what runs there.
     alert: warning
   - code: forbidden.second_person
     status: 403

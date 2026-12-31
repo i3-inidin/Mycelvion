@@ -36,6 +36,26 @@ func TestTheProofsOfAllStepsAreConfirmed(t *testing.T) {
 	}
 }
 
+// K17 learns of a repetition when a step has erased something, also when it leaves the rest open. Without a proof
+// nothing says that something had come back.
+func TestAStepWithAProofHasFoundSomething(t *testing.T) {
+	const rest = "nobody has looked for the person in letters"
+	for name, tried := range map[string]struct {
+		answer Answer
+		wanted state
+	}{
+		"erased, and a rest is open":     {LeavesOpen(rest, proof(1)), repeated},
+		"nothing found, a rest is open":  {LeavesOpen(rest, Proof{}), confirmed},
+		"nothing found":                  {NothingHeld(), confirmed},
+		"destroyed keys, a rest is open": {LeavesOpen(rest, Proof{Certificates: []wire.ID{wire.NewID()}}), repeated},
+	} {
+		request := row{Task: Task{Request: wire.NewID(), Kind: Erasure}, state: repeating}
+		if after, err := request.after(tried.answer, nil); err != nil || after.state != tried.wanted {
+			t.Errorf("%s: the request is %q (%v) instead of %q", name, after.state, err, tried.wanted)
+		}
+	}
+}
+
 func TestAnswersThatK17CannotUseAreFaults(t *testing.T) {
 	var many []wire.EvidenceRef
 	for number := range uint64(maxProof + 1) {

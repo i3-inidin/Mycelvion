@@ -158,7 +158,6 @@ func answering(t *testing.T, token server.Handler) *openid.Provider {
 	})
 	k02 := tokens.Provider(address)
 	k02.Timeout = patience
-	keys := func(context.Context) (jose.KeySet, error) { return jose.KeySet{}, nil }
-	verifier := &callctx.Verifier{Issuer: home, Audience: "k01", Keys: keys}
+	verifier := &callctx.Verifier{Issuer: home, Audience: "k01", Keys: jose.KeySet{}.Check}
 	return connect(t, installation.Client("k01", k02, nil), address, verifier)
 }
