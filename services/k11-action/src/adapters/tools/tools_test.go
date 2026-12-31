@@ -1,0 +1,220 @@
+package tools_test
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"log/slog"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/neighbourstest"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/tools"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
+)
+
+// name is that of the adapter in these tests, and unknown the message about an outcome that nobody knows.
+const (
+	name    = "k11-adapter-smtp"
+	unknown = "an adapter has not said what became of an action"
+)
+
+// The executor gets its adapters from here.
+var _ execution.Adapters = (*tools.Adapters)(nil)
+
+// stage is K11 before an adapter.
+type stage struct {
+	t        *testing.T
+	kernel   *trusttest.Kernel
+	adapter  *neighbourstest.Adapter
+	adapters *tools.Adapters
+	log      *servicetest.Log
+}
+
+// open starts an adapter.
+func open(t *testing.T) *stage {
+	t.Helper()
+	made := &stage{t: t, kernel: trusttest.New(t), log: servicetest.NewLog()}
+	made.adapter = neighbourstest.NewAdapter(t, made.kernel, name)
+	made.reach(made.adapter.Address)
+	return made
+}
+
+// reach lets K11 look for the adapter at an address.
+func (s *stage) reach(address string) {
+	calls := s.kernel.Client("k11", tools.Provider(name, address), nil)
+	s.adapters = tools.New(map[string]*client.Client{name: calls}, api.Catalogue, slog.New(s.log))
+}
+
+// within returns the context of a call of an agent.
+func (s *stage) within() context.Context {
+	return neighbourstest.Within(s.t, neighbourstest.StepToken(1))
+}
+
+// way leads to a mail server behind a guardian.
+var way = execution.Way{
+	Adapter: name, Tool: "mail-gateway", Endpoint: "smtp://k20-smtp.example.org:8465", Guardian: "k20-smtp",
+	IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
+}
+
+// mail returns a mail on its way.
+func mail() execution.Shipment {
+	return execution.Shipment{
+		Way: way, Execution: wire.NewID(), Action: "mail.send", Mode: "write", Target: neighbourstest.Mailbox,
+		Resource: "agents@example.org", Parameters: jsontext.Value(`{"body":"At noon?"}`),
+		Token: "a.b.c", Correlation: wire.NewID(), Key: string(wire.NewID()) + "/3",
+		Receipt: &jose.SignatureSet{
+			Payload: "bWFpbA", Signatures: []jose.SetSignature{{Protected: "one", Signature: "first"}},
+		},
+	}
+}
+
+func TestAnAdapterGetsEverythingItNeeds(t *testing.T) {
+	s := open(t)
+	s.adapter.Say(map[string]any{"state": "done", "target_ref": "<one@example.org>", "status": "250"})
+	sent := mail()
+	said, err := s.adapters.Perform(s.within(), sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said != (execution.Outcome{State: execution.Done, Reference: "<one@example.org>", Status: "250"}) {
+		t.Errorf("the outcome is %+v", said)
+	}
+	receipt, err := sent.Receipt.HeaderForm()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := neighbourstest.Sent{
+		Execution: sent.Execution, Action: "mail.send", Mode: "write", Target: neighbourstest.Mailbox,
+		Resource: "agents@example.org", Token: "a.b.c", Receipt: receipt, Correlation: sent.Correlation,
+		Key: sent.Key, Connection: neighbourstest.Connection{
+			Tool: "mail-gateway", Endpoint: "smtp://k20-smtp.example.org:8465", Guardian: "k20-smtp",
+			IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
+		},
+	}
+	got := s.adapter.Sent()[0]
+	if text := string(got.Parameters); text != `{"body":"At noon?"}` {
+		t.Errorf("the parameters are %s", text)
+	}
+	if got.Parameters = nil; !same(got, wanted) {
+		t.Errorf("%+v instead of %+v", got, wanted)
+	}
+}
+
+// same compares two actions without their parameters.
+func same(one, other neighbourstest.Sent) bool {
+	return one.Execution == other.Execution && one.Connection == other.Connection && one.Action == other.Action &&
+		one.Mode == other.Mode && one.Target == other.Target && one.Resource == other.Resource &&
+		one.Token == other.Token && one.Receipt == other.Receipt && one.Correlation == other.Correlation &&
+		one.Key == other.Key
+}
+
+// A tool that nobody guards and that checks nothing itself learns nothing about people and agents.
+func TestTokenAndReceiptStayWithK11(t *testing.T) {
+	s := open(t)
+	sent := mail()
+	sent.Way = execution.Way{Adapter: name, Tool: "mail-gateway", Endpoint: "smtp://mail.example.org:465"}
+	sent.Token, sent.Receipt, sent.Resource = "", nil, ""
+	if _, err := s.adapters.Perform(s.within(), sent); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.adapter.Sent()[0]; got.Token != "" || got.Receipt != "" || got.Connection.Guardian != "" {
+		t.Errorf("the adapter gets %+v", got)
+	}
+}
+
+func TestWhatAnAdapterSaysIsTheOutcome(t *testing.T) {
+	s := open(t)
+	block := map[string]any{"reason": "prohibited_content", "token": wire.NewID()}
+	for wanted, said := range map[execution.State]map[string]any{
+		execution.Failed:     {"state": "failed", "status": "550"},
+		execution.Blocked:    {"state": "blocked", "block": block},
+		execution.Unresolved: {"state": "unresolved"},
+	} {
+		s.adapter.Say(said)
+		if got, err := s.adapters.Perform(s.within(), mail()); err != nil || got.State != wanted {
+			t.Errorf("%v: %+v, %v", said, got, err)
+		}
+	}
+}
+
+func TestAnErrorOfAnAdapterMeansThatNothingWasSent(t *testing.T) {
+	s := open(t)
+	for reason, wanted := range map[string]string{
+		"unavailable.target": "k11.unavailable.target", "unavailable.credential": "k11.unavailable.credential",
+		"unavailable.not_built": "k11.unavailable.not_built", "halted.halt": "k11.halted.halt",
+		"forbidden.tool_host": "k11.forbidden.tool_host",
+		// These are faults between the units, and none of the agent.
+		"invalid.request": "k11.internal.unexpected", "forbidden.edge": "k11.internal.unexpected",
+	} {
+		s.adapter.Fail("performAction", reason)
+		s.adapter.Fail("checkTool", reason)
+		_, sending := s.adapters.Perform(s.within(), mail())
+		for _, err := range []error{sending, s.adapters.Check(s.within(), way, "mail.send")} {
+			failure, known := problem.As(err)
+			if !known || failure.Code != wanted || failure.First().Code != "k11."+reason {
+				t.Errorf("%s: %v", reason, err)
+			}
+		}
+	}
+}
+
+func TestWithoutAConnectionNothingWasSent(t *testing.T) {
+	s := open(t)
+	another := neighbourstest.NewAdapter(t, s.kernel, "k11-adapter-rest")
+	for name, address := range map[string]string{
+		"nobody is there": "https://127.0.0.1:1", "somebody else is there": another.Address,
+	} {
+		s.reach(address)
+		_, err := s.adapters.Perform(s.within(), mail())
+		if failure, known := problem.As(err); !known || failure.Code != "k11.unavailable.target" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	unknownAdapter := mail()
+	unknownAdapter.Way.Adapter = "k11-adapter-graph"
+	if _, err := s.adapters.Perform(s.within(), unknownAdapter); err == nil {
+		t.Error("an adapter that is not configured takes the action")
+	}
+	if len(another.Sent())+len(s.adapter.Sent()) > 0 {
+		t.Error("an adapter has got something")
+	}
+}
+
+// From here on the tool may have the action, whatever happens to the answer.
+func TestALostAnswerIsUnresolved(t *testing.T) {
+	s := open(t)
+	if _, err := s.adapters.Perform(s.within(), mail()); err != nil {
+		t.Fatal(err)
+	}
+	s.adapter.Delay("performAction", 5*time.Second)
+	ctx, cancel := context.WithTimeout(s.within(), time.Second)
+	defer cancel()
+	if said, err := s.adapters.Perform(ctx, mail()); err != nil || said.State != execution.Unresolved {
+		t.Errorf("no answer in time: %+v, %v", said, err)
+	}
+	s.adapter.Delay("performAction", 0)
+	if got := len(s.adapter.Sent()); got != 2 {
+		t.Errorf("the adapter has got %d actions instead of 2", got)
+	}
+	s.log.Attribute(t, unknown, "error")
+
+	s.adapter.Fail("performAction", "internal.unexpected")
+	if said, err := s.adapters.Perform(s.within(), mail()); err != nil || said.State != execution.Unresolved {
+		t.Errorf("an adapter that has failed itself: %+v, %v", said, err)
+	}
+	s.reach(s.kernel.Listen(name, true, http.HandlerFunc(func(answer http.ResponseWriter, _ *http.Request) {
+		answer.Header().Set("Content-Type", "application/json")
+		_, _ = answer.Write([]byte(`{"state": "surely"}`))
+	})))
+	if said, err := s.adapters.Perform(s.within(), mail()); err != nil || said.State != execution.Unresolved {
+		t.Errorf("an answer that is none: %+v, %v", said, err)
+	}
+}

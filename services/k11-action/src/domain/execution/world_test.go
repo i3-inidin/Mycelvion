@@ -240,7 +240,7 @@ func (w *world) Sign(_ context.Context, about execution.Execution) (execution.Re
 	return execution.Receipt{Signed: signed, Hash: wire.SHA256([]byte("receipt"))}, w.ask("receipt")
 }
 
-func (w *world) Check(context.Context, execution.Way) error { return w.ask("check") }
+func (w *world) Check(context.Context, execution.Way, string) error { return w.ask("check") }
 
 func (w *world) Perform(ctx context.Context, sent execution.Shipment) (execution.Outcome, error) {
 	w.leave()

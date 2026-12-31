@@ -1,6 +1,6 @@
-// Package tokens gets the action token for a declaration from K19 (K11 LLD 3.1 and 3.3; contract
-// k19.action-token.v1). K19 believes nobody's word: it takes the action from a decision that K11 has signed,
-// and asks K03 and K16 itself.
+// Package tokens gets the action token for a declaration from K19, reads it when the agent brings it back, and
+// has K19 use it up or end it (K11 LLD 3.1, 3.3 and 4; contract k19.action-token.v1). K19 believes nobody's
+// word: it takes the action from a decision that K11 has signed, and asks K03 and K16 itself.
 package tokens
 
 import (
@@ -39,16 +39,22 @@ func Provider(address string) client.Provider {
 	}
 }
 
-// Tokens are those of K19. It implements declaration.Tokens.
+// Keys signs what K11 says, and gives out the keys with which others sign; keys.Service does.
+type Keys interface {
+	Signer(purpose string) jose.Signer
+	KeySet(ctx context.Context, purpose string) (jose.KeySet, error)
+}
+
+// Tokens are those of K19. It implements declaration.Tokens and execution.Tokens.
 type Tokens struct {
 	calls     *client.Client
-	signer    jose.Signer
+	keys      Keys
 	catalogue *problem.Catalogue
 }
 
-// New returns the tokens of K19. The client is one for Provider, and the signer one for Purpose.
-func New(calls *client.Client, signer jose.Signer, catalogue *problem.Catalogue) *Tokens {
-	return &Tokens{calls: calls, signer: signer, catalogue: catalogue}
+// New returns the tokens of K19. The client is one for Provider.
+func New(calls *client.Client, keys Keys, catalogue *problem.Catalogue) *Tokens {
+	return &Tokens{calls: calls, keys: keys, catalogue: catalogue}
 }
 
 // wish is what K19 has to know for a token.
@@ -63,7 +69,7 @@ type wish struct {
 // Issue implements declaration.Tokens. A declaration that is decided again gets a new key, because it has a
 // new decision.
 func (t *Tokens) Issue(ctx context.Context, order declaration.Order) (declaration.Token, error) {
-	signed, err := sign(ctx, t.signer, order, time.Now())
+	signed, err := sign(ctx, t.keys.Signer(Purpose), order, time.Now())
 	if err != nil {
 		return declaration.Token{}, err
 	}
@@ -109,18 +115,4 @@ func (t *Tokens) refusal(err error) error {
 		return t.catalogue.New("internal.unexpected", problem.Via("k19", "issue", received))
 	}
 	return err
-}
-
-// Revoke implements declaration.Tokens. A token that K19 does not know has never been used.
-func (t *Tokens) Revoke(ctx context.Context, token wire.ID) (bool, error) {
-	var left struct {
-		State string `json:"state"`
-	}
-	_, err := t.calls.Call(ctx, "revoke", client.Input{
-		Path: map[string]string{"jti": string(token)}, Body: map[string]string{"reason": "withdrawn"},
-	}, &left)
-	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
-		return false, nil
-	}
-	return left.State == "consumed", err
 }

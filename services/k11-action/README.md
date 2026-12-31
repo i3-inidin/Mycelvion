@@ -19,9 +19,11 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped`, which are the only ones in force so far. The library signs them for the installation and says who may read them (LLD 3.2) |
 | `adapters/registry` | Asks K04 which tools are admitted, and reads their manifests (LLD 2.5) |
 | `adapters/budget` | Reserves room in the limits of K16 for an action, and says whether the action has used it (LLD 3.1 and 4) |
-| `adapters/tokens` | Signs the decision, and gets the action token for it from K19 (LLD 3.3) |
+| `adapters/tokens` | Signs the decision and gets the action token for it from K19 (LLD 3.3); reads the token when the agent brings it back, and has K19 use it up (LLD 4) |
+| `adapters/receipts` | Signs what K11 is about to send (LLD 4) |
+| `adapters/tools` | Hands actions to the adapters, the only units that reach tools, and says what their answers mean (LLD 4.1). No operation uses it yet |
 | `adapters/proofs` | Writes declarations and decisions into the evidence chain before they take effect |
-| `adapters/neighbourstest` | Plays K04, K16 and K19 in the tests, each with its real contract; not in the program |
+| `adapters/neighbourstest` | Plays K04, K16, K19 and the adapters in the tests, each with its real contract; not in the program |
 | `adapters/postgres` | Attempts, declarations, referrals, executions and rule documents in the unit's own database (LLD 6.2) |
 | `adapters/journal` | What others hear of a change, sent after it: the events, the entries about what ends without a call, about outcomes and about rules, and what K16 has to count |
 | `adapters/upkeep` | Ends attempts and referrals whose time is over (LLD 3.5), and deletes what is older than 30 days (6.2) |
@@ -36,6 +38,9 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `k11.configuration.v1` | 0.1 | read; what the operator connects with K11 |
 | `k11.rulebook.v1` | 0.3 | provided and embedded; what a module may call and what it sees |
 | `k11.decision.v1` | 0.1 | signed; what K19 believes about an action |
+| `k11.receipt.v1` | 0.3 | signed; what K11 sends, for guardians and tools |
+| `k11.tool.v1` | 0.2 | called inside K11, as soon as actions are carried out |
+| `k19.action-token-claims.v1` | – | read; what an action token says |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1`, `k16.budget.v1`, `k19.action-token.v1` | – | called |
 | `k04.events.v1` | – | watched |
