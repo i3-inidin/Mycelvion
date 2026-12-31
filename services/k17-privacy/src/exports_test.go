@@ -57,7 +57,7 @@ func TestThePersonFetchesTheirData(t *testing.T) {
 		t.Errorf("the data can be fetched until %q", found.Until)
 	}
 	var asked, proven []string
-	for _, each := range []string{"k05", "k12", "k16"} {
+	for _, each := range []string{"k05", "k12", "k16", "k21"} {
 		first, code := s.hands(mia, made.ID, each, "")
 		if code != "" || first.Holder != each || first.Next != string(s.shelves.second) {
 			t.Fatalf("the first page of %s: %q, %+v", each, code, first)

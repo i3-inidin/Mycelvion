@@ -22,9 +22,9 @@ import (
 // others are the holders that K17 asks after K02 in an erasure.
 var others = allBut("k02")
 
-// proven is the number of entries about a request that erases no keys: that it was opened, and what every
+// stated is the number of entries about a request that erases no keys: that it was opened, and what every
 // holder has confirmed.
-var proven = len(others) + 2
+var stated = len(others) + 2
 
 // allBut returns the holders of the registry without some of them.
 func allBut(components ...string) []string {

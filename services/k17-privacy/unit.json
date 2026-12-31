@@ -13,7 +13,8 @@
     "k13.checkpoints.v1",
     "k13.evidence.v1",
     "k16.budget.v1",
-    "k18.key-service.v1"
+    "k18.key-service.v1",
+    "k21.incidents.v1"
   ],
   "publishes": "k17.events.v1",
   "database": true

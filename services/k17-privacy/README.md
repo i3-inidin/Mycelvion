@@ -22,7 +22,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | `k17.holders.v1` | 0.3 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
 | `k09.retrieval.v1` | 0.13 | called: erases the objects that the controller has chosen |
-| `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
+| `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -43,7 +43,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `FACTS_ADDRESS` | Where K02 answers questions about people, if its directory is a unit of its own; otherwise `K02_ADDRESS` |
 | `K09_ADDRESS` | Where K09 erases objects that the controller has chosen |
 | `K13_CHECKPOINT_ADDRESS` | Where K13 gives its signed checkpoints |
-| `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
+| `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS`, `K21_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
 
 ## Proof package
 
