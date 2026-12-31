@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
@@ -83,6 +84,35 @@ func TestAnInstanceAsksUntilItKnowsWhoHasSigned(t *testing.T) {
 		pass(beat)
 		first.has("sales", sales)
 		store.join(t).has("sales", sales)
+	})
+}
+
+// While K18 or K13 drops every call, a comparison takes as long as a call may take. Nobody stops deciding
+// because of that, also not while a version is being prepared, when an instance has only a few seconds.
+func TestAComparisonThatTakesLongStopsNobody(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		sales := approved(t, "sales", 1)
+		store.enforce(sales)
+		member := store.join(t)
+		store.change(func() { store.slow = brief + rush })
+		decides := func(when string, duration time.Duration) {
+			for begun := time.Now(); time.Since(begun) < duration; {
+				pass(rush / 4)
+				if err := member.Book.Current(); err != nil {
+					t.Fatalf("%s, after %s: %v", when, time.Since(begun), err)
+				}
+			}
+		}
+		decides("nothing changes", alone+patrol)
+		store.know(approved(t, "sales", 2))
+		if err := store.Begin(t.Context(), Preparation{ID: "one", Set: "sales", Number: 2}); err != nil {
+			t.Fatal(err)
+		}
+		decides("a version is being prepared", 2*patrol)
+		if _, standings := store.state(); standings[member.ID()].Prepared != "one" {
+			t.Errorf("it says %+v", standings)
+		}
+		member.has("sales", sales)
 	})
 }
 

@@ -5,8 +5,11 @@ package provenance
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
@@ -86,4 +89,34 @@ func TestWithoutK18OnlyKnownSignaturesCount(t *testing.T) {
 	if why := world.disputes()["sales"]; why == nil {
 		t.Error("a signature that was refused counts again while K18 is silent")
 	}
+}
+
+// When K18 drops every call, a comparison waits for it once, however many sets there are, and keeps nobody
+// from asking the chain meanwhile.
+func TestASilentK18IsAskedOnceForAllSets(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		world := newWorld(t)
+		for number := range 100 {
+			set := fmt.Sprintf("set-%d", number)
+			world.enforce(world.approved(set, wire.Area(set), 1), lifecycle.ToActivate)
+		}
+		world.agrees("at first")
+		world.noKeys, world.slow, world.checks = errSilent, 5*time.Second, 0
+		begun, asked := time.Now(), make(chan bool)
+		go func() {
+			time.Sleep(world.slow / 2)
+			isFree := world.history.mu.TryLock()
+			if isFree {
+				world.history.mu.Unlock()
+			}
+			asked <- isFree
+		}()
+		world.agrees("K18 drops every call")
+		if waited := time.Since(begun); waited != world.slow || world.checks != 1 {
+			t.Errorf("the comparison took %s and asked for the keys %d times", waited, world.checks)
+		}
+		if !<-asked {
+			t.Error("everybody waits for K18")
+		}
+	})
 }

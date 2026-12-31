@@ -512,9 +512,10 @@ $defs:
       disputed:
         description: >
           What is wrong, when the database of K03 contradicts the evidence chain about the version of
-          this set that is in force, or has no valid signature of K03 for it. Both versions concerned have it: the one in force in the database
-          and the one in force in the chain. The area halts until its policy administrators have put
-          the right version or a new one into force (K03 LLD 5.4). Only in answers to people.
+          this set that is in force, or has no valid signature of K03 for it. Both versions concerned
+          have it: the one in force in the database and the one in force in the chain. The area halts
+          until its policy administrators have put the right version or a new one into force (K03 LLD
+          5.4). Only in answers to people.
         type: string
   PolicySetContent:
     description: A version with everything a second person needs to decide about it

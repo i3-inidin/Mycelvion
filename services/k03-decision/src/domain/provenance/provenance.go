@@ -125,7 +125,7 @@ func (h *History) examine(
 		if err != nil {
 			return comparison{}, err
 		}
-		found, err := h.compare(ctx, versions)
+		found, err := h.compare(ctx, versions, h.check(ctx, versions))
 		if err != nil || found.moves == moves {
 			return found, err
 		}
@@ -209,20 +209,20 @@ type ended struct {
 	version lifecycle.Version
 }
 
-// compare compares the versions in force with the chain as it is now.
-func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (comparison, error) {
+// compare compares the versions in force and their signatures with the chain as it is now.
+func (h *History) compare(ctx context.Context, versions []lifecycle.Version, seals []seal) (comparison, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err := h.read(ctx); err != nil {
 		return comparison{}, err
 	}
 	found, areas := comparison{moves: h.moves}, map[string]wire.Area{}
-	for _, version := range versions {
+	for index, version := range versions {
 		areas[version.Set] = version.Area
 		known := h.of(version.Set)
 		why := known.holds(version)
 		if why == nil {
-			why = h.unsigned(ctx, version)
+			why = h.unsigned(version, seals[index])
 		}
 		if why != nil {
 			found.disputes = append(found.disputes,

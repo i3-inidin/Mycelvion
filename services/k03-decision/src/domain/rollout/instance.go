@@ -184,10 +184,11 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 
 // follow lets the rules in the book count until then, after it has loaded those of another generation. From
 // time to time it loads the same ones again, only to compare them with the evidence chain: when nobody knows
-// the result, the rules from the last time go on.
+// the result, the rules from the last time go on. That can take as long as K13 or K18 does not answer, so an
+// instance that is prepared leaves it for later: it has less time until it must have met the others again.
 func (i *Instance) follow(ctx context.Context, generation int64, until time.Time) {
 	isBehind := generation != i.generation
-	if isBehind || time.Since(i.compared) >= patrol {
+	if isBehind || i.prepared == "" && time.Since(i.compared) >= patrol {
 		if err := i.load(ctx); isBehind && err != nil {
 			i.Book.fallBehind(err)
 			return

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
@@ -38,6 +39,9 @@ type world struct {
 	// noKeys is why nobody can check a signature. A locked key counts no more.
 	noKeys   error
 	isLocked bool
+	// slow is how long the keys take to arrive, and checks how often somebody wanted them.
+	slow   time.Duration
+	checks int
 }
 
 // newWorld returns an empty chain and an empty store.
@@ -68,12 +72,16 @@ func (w *world) End(_ context.Context, begun Proof, version lifecycle.Version) e
 	return w.noEnd
 }
 
-// Verify implements Seals. The signature of these tests is the statement itself.
-func (w *world) Verify(_ context.Context, statement []byte, signature jsontext.Value) error {
-	if w.noKeys == nil && (w.isLocked || !bytes.Equal(statement, signature)) {
-		return fmt.Errorf("%w: another one", ErrSignature)
+// Check implements Seals. The signature of these tests is the statement itself.
+func (w *world) Check(context.Context) Verify {
+	w.checks++
+	time.Sleep(w.slow)
+	return func(statement []byte, signature jsontext.Value) error {
+		if w.noKeys == nil && (w.isLocked || !bytes.Equal(statement, signature)) {
+			return fmt.Errorf("%w: another one", ErrSignature)
+		}
+		return w.noKeys
 	}
-	return w.noKeys
 }
 
 // inForce returns what the store has at this moment.
