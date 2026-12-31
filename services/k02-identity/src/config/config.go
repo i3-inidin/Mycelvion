@@ -27,6 +27,7 @@ type Configuration struct {
 	Clients     []Client     `json:"clients"`
 	Sessions    Sessions     `json:"sessions"`
 	Services    []Service    `json:"services"`
+	AgentRules  []AgentRules `json:"agent_rules"`
 }
 
 // Sessions says how long people stay signed in at K01.
@@ -161,6 +162,9 @@ func Parse(text []byte) (Configuration, error) {
 		return Configuration{}, err
 	}
 	if _, err := read.PushingIDMs(); err != nil {
+		return Configuration{}, err
+	}
+	if _, err := read.RulesForAgents(); err != nil {
 		return Configuration{}, err
 	}
 	return read, nil
