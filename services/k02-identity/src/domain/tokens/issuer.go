@@ -58,7 +58,7 @@ func NewIssuer(settings Settings) *Issuer {
 // Issue answers a request with a token. An error is a recorded Refusal, or the reason why nothing can
 // be decided or recorded now.
 func (i *Issuer) Issue(ctx context.Context, request Request) (*Issued, error) {
-	claims, begun, err := i.decide(ctx, request)
+	claims, session, err := i.decide(ctx, request)
 	var refusal *Refusal
 	switch {
 	case errors.As(err, &refusal):
@@ -66,7 +66,7 @@ func (i *Issuer) Issue(ctx context.Context, request Request) (*Issued, error) {
 	case err != nil:
 		return nil, err
 	}
-	return i.give(ctx, request, claims, begun)
+	return i.give(ctx, request, claims, session)
 }
 
 // Refuse records that a request gets no token, and returns the refusal.
@@ -92,23 +92,22 @@ func (i *Issuer) refuse(
 	return refusal
 }
 
-// decide returns whom a token is about, what it is for, and until when it is valid; for a code also the
-// claims of the id_token. With a refusal it returns the subject, if that is known.
-func (i *Issuer) decide(ctx context.Context, request Request) (callctx.Token, *identity, error) {
+// decide returns whom a token is about, what it is for, and until when it is valid; for one of a session
+// also what the answer says about that. With a refusal it returns the subject, if that is known.
+func (i *Issuer) decide(ctx context.Context, request Request) (callctx.Token, ofSession, error) {
 	switch {
 	case request.Grant == Redeem:
 		return i.redeem(ctx, request)
 	case request.Grant == OwnAccount:
 		claims, err := i.ownAccount(ctx, request)
-		return claims, nil, err
+		return claims, ofSession{}, err
 	case request.Grant == Exchange && request.OfSession:
-		claims, err := i.resume(ctx, request)
-		return claims, nil, err
+		return i.resume(ctx, request)
 	case request.Grant == Exchange:
 		claims, err := i.exchange(ctx, request)
-		return claims, nil, err
+		return claims, ofSession{}, err
 	}
-	return callctx.Token{}, nil, Unbuilt()
+	return callctx.Token{}, ofSession{}, Unbuilt()
 }
 
 // ownAccount decides about a component's own token.
@@ -206,10 +205,10 @@ func (i *Issuer) standing(ctx context.Context, given callctx.Token) (time.Time, 
 }
 
 // give signs a token, records it, and only then lets it go. So no entry speaks of a token that was
-// never made, and no token leaves without its entry (I-03). With the claims of an id_token it gives
-// that as well.
+// never made, and no token leaves without its entry (I-03). When a session has begun it gives the
+// id_token as well.
 func (i *Issuer) give(
-	ctx context.Context, request Request, claims callctx.Token, begun *identity,
+	ctx context.Context, request Request, claims callctx.Token, session ofSession,
 ) (*Issued, error) {
 	claims.Issuer, claims.Audience, claims.ID = i.settings.Address, request.audience(), wire.NewID()
 	claims.Client = request.Holder.Pseudonym()
@@ -220,9 +219,10 @@ func (i *Issuer) give(
 	}
 	issued := &Issued{
 		Text: text, Scope: claims.Scope, Life: time.Duration(claims.Expires-claims.IssuedAt) * time.Second,
+		Idle: session.idle,
 	}
-	if begun != nil {
-		if issued.Identity, err = i.sign(ctx, identityType, identityContract, begun); err != nil {
+	if session.begun != nil {
+		if issued.Identity, err = i.sign(ctx, identityType, identityContract, session.begun); err != nil {
 			return nil, err
 		}
 	}
