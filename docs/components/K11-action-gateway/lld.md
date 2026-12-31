@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 31 Dec 2026, draft 0.8 (what stops an execution 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -226,10 +226,24 @@ sequenceDiagram
   X-->>A: result + receipt
 ```
 
-- The token is consumed only after all other checks have passed (Sigillarch pattern).
+- The token is consumed only after all other checks have passed (Sigillarch pattern). They are, in this order: the declaration with the step token (same person, agent, run, purpose and step), the action token (its signature, and each claim against the declaration and the key of the runtime), the parameters, the admission of the tool, the prohibitions of the rulebook, the halts, the tool itself (`checkTool`, 4.1), and the receipt, which K18 has to sign while nothing is used up yet.
 - **Step token at call time:** the execute call needs the step token for this plan step (audience `k11`, section 7), which K11 consumes once and records in `t.step`. The action token's lifetime is at most 180 s, and K19 never lets it outlive the delegation, task grant, plan or runtime (K19 LLD 1).
 - **User context:** K11 holds the credentials, the agent never does (I-22). For Graph mail, files and calendar in **interactive** runs the adapter obtains the person's user assertion for this plan step from K02 (`/v1/user-assertions`) and performs On-Behalf-Of; in **scheduled** runs (standing orders) it uses its application permission narrowed by Exchange RBAC for Applications or `Sites.Selected`, and only on the signer's own resources. Otherwise the tool's own credentials (owner `k11-adapter-<tool>` in `k18.secrets.v1`, ADR-0038).
 - **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed with `k11.receipt` twice (ES256 **and** ML-DSA-65, K18 LLD 4.11) as a JWS JSON serialization (`SignatureSet`); verifiers require both signatures. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
+- **What stops an execution** has one reaction each:
+
+  | What happens | What K11 does | Answer | End of the attempt |
+  |---|---|---|---|
+  | A check does not pass, or somebody does not answer | Nothing is stored and nothing used up | The error | None: the agent can ask again |
+  | The rules forbid the content by now, e.g. after an update of K11 | The permission is taken back: `h.decision` with `deny`, the token ends at K19, K16 gets its room back | `k11.forbidden.denied` | `refused`, `not_executed` |
+  | K19 does not say yes to the use of the token, or its answer is lost | Nothing is sent, and the token ends | `failed` | `failed`, `not_executed` |
+  | A halt after the use of the token | Nothing is sent | `failed` | `failed`, `halted` |
+  | The adapter answers, or does not | See 4.1 | The state | By the outcome |
+  | The database does not take the outcome | K11 tries again for 15 seconds, because only this instance knows the outcome | The state, or the error | By the outcome |
+  | K13 does not take the entries | The outcome is stored, and its entries follow | `k11.halted.evidence`; the same request gets the outcome as soon as its entries are there | By the outcome |
+  | The instance stops on the way | After two minutes another one asks K19 whether the token was used. If it was not, nobody can use it any more; if it was, or K19 has lost it, nobody knows | – | `failed`, `not_executed`; or `unresolved`, `internal` |
+
+  From the use of the token on K11 goes on by itself: whether its caller still waits, and whether the token of the agent has ended, changes nothing any more.
 - **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. K11 never retries it itself and never turns it into `not_executed` by waiting alone. It is resolved by the tool's outcome guarantee (2.4, ADR-0034):
   - `idempotent`: K11 writes `t.step` `unresolved` with `idempotent: true`; the agent may use the step's one retry at once, citing that entry, and K11 sends it with the same idempotency key.
   - `verifiable`: the observer resolves to `done` or `not_executed` (5). Until then K02 and K19 refuse a retry.

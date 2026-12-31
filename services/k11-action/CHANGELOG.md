@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The database for attempts, declarations and referrals, with the events `k11.referral.changed` and `k11.content.rejected`.
 - Attempts and referrals end with their time and are proven, and everything is deleted after 30 days.
 - The questions to K04, K16 and K19, the decision that K11 signs for K19, and the entries about declarations and decisions, with stand-ins for all three components.
+- The rules of an execution: everything is checked before the action token is used up, then the action is sent once at the most, and a lost answer is `unresolved`. No operation uses them yet.
 
 ### Changed
 
