@@ -35,16 +35,20 @@ type lead struct {
 	score float64
 }
 
+// isStatement reports whether the index has the passage as a statement. That has a knowledge space in the
+// place of a source.
+func (l *lead) isStatement() bool { return l.entry.Space != "" }
+
 // find asks both indexes at the same time, the one for vectors only when there are any. An index that does
 // not answer in time is missing in the answer, which says so.
 func (s *search) find(ctx context.Context) ([]lead, error) {
-	sources := s.indexed()
-	if s.question.Mode == OnlyLive || s.in.Generation == 0 || len(sources) == 0 {
+	sources, spaces := s.indexed(), s.told()
+	if s.question.Mode == OnlyLive || s.in.Generation == 0 || len(sources)+len(spaces) == 0 {
 		return nil, nil
 	}
 	limited, cancel := context.WithTimeout(ctx, time.Duration(s.question.Deadline)*time.Millisecond)
 	defer cancel()
-	wanted := knowledge.Question{Words: s.question.Words, Sources: sources, Limit: candidates}
+	wanted := knowledge.Question{Words: s.question.Words, Sources: sources, Spaces: spaces, Limit: candidates}
 	if len(s.question.Languages) > 0 {
 		wanted.Languages = s.question.Languages
 	}

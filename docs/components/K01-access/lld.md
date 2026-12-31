@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (what the application does, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 30 Dec 2026, draft 0.13 (what the application does, also with questions, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -55,6 +55,9 @@ The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a pers
 **The application** (`k01-web`):
 
 - **Entry.** It asks for its session first. Without one it leads the person to the sign-in by itself, but only once: if they come back without a session, for example because their browser refuses cookies, they get a page that says so. Whoever has signed out gets a page too, which reminds them of the session at their IDM.
+- **Questions.** One at a time. The application says what the assistant is doing and shows every part of an answer as soon as K05 has checked it, but only the event `done` is the answer: without it, nothing is left of what was there before (K05 LLD 2.6). What the person has written stays theirs until the question is settled. If they stop it, if something does not work, or if the assistant could not find out, it is back in the field.
+- **Answers.** Every one has the notice that an AI has made it (hard limit H-04), its status and what that means, at every part the numbers of its sources, and its entry in the evidence chain. A source shows its status, its last change, the end of its validity and the passage. Only addresses with `http` or `https` become links. That the assistant abstains and that it could not find out are two different things, and each has its reason in words. The same goes for sources that did not respond or say something else, for parts that were removed later, and for what the person wants to be remembered.
+- **Texts of others** (questions, answers, sources) are shown as text and never as HTML. Nobody knows their language, so the page says that too, and a screen reader does not read them in the wrong one.
 - **Errors.** The code of an error leads to its text in K01's catalogue (`person_message`, ADR-0042). The application adds two texts of its own: no answer came, or this page and K01 do not understand each other, which loading the page again solves. With the text comes the run as the reference for support, and nothing else that K01 said. An error never looks like an empty result, and the application sends nothing a second time by itself.
 - **Its own faults.** After one it stops and says so, because nobody knows what the page still shows rightly.
 - **Languages.** German and English, after the setting of the browser; everybody else gets English.

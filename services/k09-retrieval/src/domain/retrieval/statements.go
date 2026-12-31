@@ -29,6 +29,7 @@ type said struct {
 	knowledge.Statement
 	space knowledge.Space
 	class catalogue.Class
+	trust knowledge.Trust
 }
 
 // statements returns those of the statements that the reader can reach at all.
@@ -53,13 +54,9 @@ func (s *Service) statements(ctx context.Context, from *stock, ids []wire.ID) (m
 	if err != nil {
 		return nil, err
 	}
-	spaces, err := s.Records.Spaces(ctx, from.in.Area)
-	if err != nil {
-		return nil, err
-	}
 	found := map[wire.ID]*said{}
 	for id, each := range known {
-		if made := from.placed(each, spaces, marks); made != nil {
+		if made := from.placed(each, marks); made != nil {
 			found[id] = made
 			continue
 		}
@@ -70,22 +67,22 @@ func (s *Service) statements(ctx context.Context, from *stock, ids []wire.ID) (m
 
 // placed returns a statement with its space and its data class: the highest that its sources have now.
 // It returns nothing when the space may not have that class, or nobody may keep it.
-func (s *stock) placed(
-	statement knowledge.Statement, spaces []knowledge.Space, marks map[wire.ID]knowledge.Mark,
-) *said {
+func (s *stock) placed(statement knowledge.Statement, marks map[wire.ID]knowledge.Mark) *said {
 	class, known := statement.ClassOf(s.classes, marks, s.all)
 	if !known {
 		return nil
 	}
-	at := slices.IndexFunc(spaces, func(space knowledge.Space) bool { return space.ID == statement.Space })
+	at := slices.IndexFunc(s.rooms, func(space knowledge.Space) bool { return space.ID == statement.Space })
 	if at < 0 {
 		return nil
 	}
-	limit, named := s.classes.Class(spaces[at].DataClass)
+	limit, named := s.classes.Class(s.rooms[at].DataClass)
 	if !named || class.Rank > limit.Rank {
 		return nil
 	}
-	return &said{Statement: statement, space: spaces[at], class: class}
+	return &said{
+		Statement: statement, space: s.rooms[at], class: class, trust: statement.TrustOf(marks, s.all, s.syncs),
+	}
 }
 
 // id returns the statement.
@@ -161,16 +158,10 @@ func (s *Service) Statement(ctx context.Context, reader Reader, id wire.ID) (*Re
 // They see only its relations to statements that they may read as well.
 func (s *Service) Show(ctx context.Context, reading *Reading, now knowledge.Statement) (*Statement, error) {
 	made := Describe(&now, reading.class.ID)
-	made.Relations = slices.DeleteFunc(slices.Clone(now.Relations), func(relation knowledge.Relation) bool {
-		other, reached := reading.related[relation.Statement]
-		return !reached || !reading.allowed.allows(other)
-	})
-	text, err := s.Texts.Open(ctx, now.Text, now.TextPlace())
-	if err != nil {
+	made.Relations = visible(now.Relations, reading.allowed.rules)
+	var err error
+	if made.Text, err = s.text(ctx, &now); err != nil {
 		return nil, err
-	}
-	if made.Text = string(text); wire.SHA256(text) != now.Hash {
-		return nil, s.Problems.New("internal.bad_response", problem.WithCause(errChanged))
 	}
 	if now.Review != nil {
 		reason, err := s.Texts.Open(ctx, now.Review.Justification, now.ReasonPlace())
@@ -179,12 +170,23 @@ func (s *Service) Show(ctx context.Context, reading *Reading, now knowledge.Stat
 		}
 		made.Review = &Review{By: now.Review.By, At: wire.At(now.Review.At), Justification: string(reason)}
 	}
-	itself := knowledge.Support{Passage: now.ID, Object: now.ID, Revision: 1}
-	entry := proof{decided: reading.allowed, now: time.Now()}.entry(itself.Ref(), reading)
+	entry := proof{decided: reading.allowed, now: time.Now()}.entry(now.Itself().Ref(), reading)
 	if _, err := s.Chain.WriteAll(ctx, []evidence.Entry{entry}); err != nil {
 		return nil, err
 	}
 	return made, nil
+}
+
+// text opens the text of a statement.
+func (s *Service) text(ctx context.Context, of *knowledge.Statement) (string, error) {
+	text, err := s.Texts.Open(ctx, of.Text, of.TextPlace())
+	if err != nil {
+		return "", err
+	}
+	if wire.SHA256(text) != of.Hash {
+		return "", s.Problems.New("internal.bad_response", problem.WithCause(errChanged))
+	}
+	return string(text), nil
 }
 
 // Describe returns a statement as people get it, still without its text and its review.
@@ -192,16 +194,18 @@ func Describe(of *knowledge.Statement, class string) *Statement {
 	made := &Statement{
 		ID: of.ID, Area: of.Area, Space: of.Space, Status: of.Status, Origin: of.Origin(), Language: of.Language,
 		Owners: of.Owners, Relations: of.Relations, Scope: of.Scope, DataClass: class, Created: wire.At(of.Created),
-		Evidence: of.Evidence,
+		Evidence: of.Evidence, ValidFrom: moment(of.ValidFrom), ValidUntil: moment(of.ValidUntil),
 	}
 	for _, source := range of.Sources {
 		made.Sources = append(made.Sources, source.Passage)
 	}
-	if !of.ValidFrom.IsZero() {
-		made.ValidFrom = wire.At(of.ValidFrom)
-	}
-	if !of.ValidUntil.IsZero() {
-		made.ValidUntil = wire.At(of.ValidUntil)
-	}
 	return made
+}
+
+// moment returns a time as people get it, or none when there is none.
+func moment(at time.Time) wire.Timestamp {
+	if at.IsZero() {
+		return wire.Timestamp{}
+	}
+	return wire.At(at)
 }

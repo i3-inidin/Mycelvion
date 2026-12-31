@@ -57,7 +57,10 @@ $defs:
         type: boolean
         default: false
       min_status:
-        description: "Statements only from this status on: proposal, proven, reviewed, authoritative"
+        description: >
+          Statements only from this status on: proposal, proven, reviewed, authoritative. Passages of
+          sources have no status and are found all the same. No question finds a statement that is not in
+          force, so invalid and rejected are refused as invalid.request.
         $ref: "#/$defs/StatementStatus"
       languages:
         description: Only passages in these languages; passages of an unknown language are left out
@@ -149,6 +152,13 @@ $defs:
           valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
           valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
           relations: { $ref: "#/$defs/Relations" }
+          second_review:
+            description: Who as the second person decided about it last, and when; missing when nobody has
+            type: object
+            required: [by, at]
+            properties:
+              by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              at: { $ref: "common.yaml#/$defs/Timestamp" }
       score: { type: number }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
 

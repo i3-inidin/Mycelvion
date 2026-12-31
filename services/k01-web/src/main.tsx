@@ -4,9 +4,10 @@ import { createRoot } from "react-dom/client";
 
 import { aboutThis } from "./adapters/browser/page.ts";
 import { tab } from "./adapters/browser/tab.ts";
+import { K01Assistant } from "./adapters/k01/assistant.ts";
 import { K01Sessions } from "./adapters/k01/sessions.ts";
 import { Access } from "./domain/access/access.ts";
-import { languageFor, textsOf } from "./languages/languages.ts";
+import { languageFor, ownLanguageOf, textsOf } from "./languages/languages.ts";
 import { Application } from "./views/application.tsx";
 import { Broken } from "./views/broken.tsx";
 import { Language } from "./views/language.ts";
@@ -19,11 +20,17 @@ const language = languageFor(navigator.languages);
 const texts = textsOf(language);
 document.documentElement.lang = language;
 
-const access = new Access(new K01Sessions(location.origin), tab);
+const sessions = new K01Sessions(location.origin);
+const access = new Access(sessions, tab);
+const assistant = new K01Assistant(
+  location.origin,
+  sessions.proof,
+  ownLanguageOf(navigator.languages),
+);
 const root = createRoot(place);
 root.render(
   <Language value={texts}>
-    <Application about={aboutThis()} access={access} />
+    <Application about={aboutThis()} access={access} assistant={assistant} page={tab.page()} />
   </Language>,
 );
 

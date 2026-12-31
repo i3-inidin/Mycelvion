@@ -152,7 +152,7 @@ class Types:
         schema, declared = self.definitions[name], self.of(self.definitions[name])
         lines = comment(schema.get("description") if isinstance(schema, dict) else None, "")
         # Only the end of the outermost object has no indentation; an interface is one object as a whole.
-        if re.fullmatch(r"\{.*?\n\}", declared, re.S):
+        if declared.startswith("{") and declared.find("\n}") == len(declared) - 2:
             return "\n".join([*lines, f"export interface {self.names[name]} {declared}"])
         return "\n".join([*lines, f"export type {self.names[name]} = {declared};"])
 

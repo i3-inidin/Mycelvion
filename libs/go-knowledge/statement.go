@@ -136,6 +136,9 @@ func (s *Statement) Replaced() wire.ID {
 // Erased reports whether the text is gone, because the content that it rests on was erased.
 func (s *Statement) Erased() bool { return len(s.Text.Data) == 0 }
 
+// Itself returns the statement as a passage of its own, which is what people cite.
+func (s *Statement) Itself() Support { return Support{Passage: s.ID, Object: s.ID, Revision: 1} }
+
 // Entry returns what the indexes hold of the statement: its text as a passage, which is an object of its
 // own. Its status is not a part of it, because it changes.
 func (s *Statement) Entry(text string) Entry {
@@ -164,6 +167,24 @@ func (s *Statement) ClassOf(
 		}
 	}
 	return highest, len(s.Sources) > 0
+}
+
+// TrustOf returns whether the statement counts as untrusted input (ADR-0037). What a person has written is
+// as good as they are. What a model has written is only as trustworthy as the least trusted of its sources,
+// because their words can be in it. Of a deleted source nobody knows any more who could write to its place.
+func (s *Statement) TrustOf(marks map[wire.ID]Mark, sources map[wire.ID]Source, syncs map[wire.ID]Sync) Trust {
+	if !s.Generated {
+		return TrustInternal
+	}
+	for _, each := range s.Sources {
+		mark := marks[each.Object]
+		from, there := sources[mark.Source]
+		if !there || mark.Origin.Container == "" ||
+			from.TrustOf(mark.Origin, syncs[mark.Source].OpenContainers) == TrustExternal {
+			return TrustExternal
+		}
+	}
+	return TrustInternal
 }
 
 // CanBecome reports whether a second person can give the statement a status. They can reject whatever is

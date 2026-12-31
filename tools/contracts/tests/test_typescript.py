@@ -142,6 +142,13 @@ class TypesTest(unittest.TestCase):
         definitions = DEFINITIONS | {"k02-things.Id": {"type": "integer"}}
         self.assertIn("readonly id: CommonId;", module(document(definitions, KEEP)))
 
+    def test_one_of_several_objects_is_no_interface(self) -> None:
+        """TypeScript has no interface that is one object or another."""
+        options = [{"type": "object", "properties": {"kind": {"const": kind}}} for kind in (1, 2)]
+        written = module(document(DEFINITIONS | {"k01-things.Part": {"oneOf": options}}, KEEP))
+        wanted = "export type Part = {\n  readonly kind?: 1;\n} | {\n  readonly kind?: 2;\n};\n"
+        self.assertIn(wanted, written)
+
     def test_what_has_no_types_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "only for contracts with operations"):
             module({"contract": "k01.errors.v1", "errors": []})

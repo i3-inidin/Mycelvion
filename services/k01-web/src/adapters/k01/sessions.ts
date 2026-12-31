@@ -7,10 +7,9 @@ import type { Session, Sessions } from "../../domain/access/access.ts";
 import { answered } from "./failures.ts";
 import contract from "./generated/k01.web.v1.json" with { type: "json" };
 import type { Operations } from "./generated/k01.web.v1.ts";
+import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
 
 const PROOF = "Mycelvion-CSRF";
-/** Milliseconds for an answer. K01 gives up earlier, so its own error comes first. */
-const LONGEST_WAIT = 30_000;
 
 /** The session of this browser at K01. */
 export class K01Sessions implements Sessions {
@@ -21,7 +20,7 @@ export class K01Sessions implements Sessions {
     this.#client = new Client<Operations>(Contract.load("k01.web.v1", contract), {
       base,
       timeout: LONGEST_WAIT,
-      silence: LONGEST_WAIT,
+      silence: LONGEST_SILENCE,
       headers: this.proof,
     });
   }
