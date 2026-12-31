@@ -14,10 +14,15 @@ export const MINUTE = 60 * SECOND;
 
 /** A K01 with one session. Everything that it answers follows from its times. */
 export class FakeSessions implements Sessions {
+  /** What the application has asked for, in its order. */
   readonly calls: string[] = [];
+  /** Who is signed in. */
   person = "p-1";
+  /** When the session ends if nobody uses it. */
   unusedUntil: number;
+  /** When it ends in any case. */
   ends = 480 * MINUTE;
+  /** How many new messages wait. */
   unseen = 0;
   /** How long K01 needs to go on with a session. */
   slowness = 0;
@@ -28,16 +33,19 @@ export class FakeSessions implements Sessions {
     this.unusedUntil = unusedUntil;
   }
 
+  /** The session as it is now. */
   get session(): Session {
     const at = Math.min(this.unusedUntil, this.ends);
     const end = { at: new Date(at), isFinal: at === this.ends };
     return { person: this.person, area: "estonia", areas: ["estonia"], end };
   }
 
+  /** Returns the session, as long as its time is not over. */
   current(): Promise<Session> {
     return this.#answer("current", () => this.session);
   }
 
+  /** Returns the session and the number of messages. */
   glance(): Promise<Glance> {
     return this.#answer("glance", () => ({
       session: this.session,
@@ -45,6 +53,7 @@ export class FakeSessions implements Sessions {
     }));
   }
 
+  /** Goes on with the session. The time counts from the question, however long the answer takes. */
   async goOn(): Promise<Session> {
     const asked = Date.now();
     await this.#answer("go on", () => undefined);
@@ -59,18 +68,22 @@ export class FakeSessions implements Sessions {
     return this.session;
   }
 
+  /** Signs out. */
   end(): Promise<void> {
     return this.#answer("end", () => undefined);
   }
 
+  /** Only notes that it was asked for. */
   hold(): void {
     this.calls.push("hold");
   }
 
+  /** Only notes that it was asked for. */
   forget(): void {
     this.calls.push("forget");
   }
 
+  /** Returns where the sign-in begins. */
   signInAddress(): string {
     return "/sign-in";
   }
