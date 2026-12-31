@@ -4,7 +4,6 @@ package calls
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -72,14 +71,25 @@ func (g *generation) mask(ctx context.Context, finder masking.Finder) (err error
 	return err
 }
 
+// to returns the question for a model.
+func (g *generation) to(candidate routing.Candidate) Question {
+	if candidate.Unmasked() {
+		return g.question.to(candidate.Model)
+	}
+	return g.hidden.to(candidate.Model)
+}
+
+// sent implements task.
+func (g *generation) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(g.to(candidate)) }
+
 // work implements task.
 func (g *generation) work(ctx context.Context, candidate routing.Candidate, heard func()) (used, error) {
-	question, written := g.question, writing{heard: heard, audience: g.audience, problems: g.problems}
+	question, written := g.to(candidate), writing{heard: heard, audience: g.audience, problems: g.problems}
 	if !candidate.Unmasked() {
-		question, written.values = g.hidden, g.values
+		written.values = g.values
 		written.back = g.values.Stream(question.ResponseFormat != nil && question.ResponseFormat.Type == ofSchema)
 	}
-	end, err := g.carrier.Generate(ctx, candidate.Offer, question.to(candidate.Model), written.take)
+	end, err := g.carrier.Generate(ctx, candidate.Offer, question, written.take)
 	if err == nil {
 		err = written.end()
 	}
@@ -165,15 +175,11 @@ func (w *writing) message() Message {
 	return Message{Role: assistant, Content: w.text.String(), ToolCalls: w.proposals}
 }
 
-// hashOf returns the hash of the canonical form of a message.
-func hashOf(message Message) (wire.Hash, error) {
-	text, err := json.Marshal(message)
+// hashOf returns the hash of the canonical form of a question or an answer.
+func hashOf(content any) (wire.Hash, error) {
+	canonical, err := wire.Canonical(content)
 	if err != nil {
-		return "", fmt.Errorf("encode an answer: %w", err)
-	}
-	canonical, err := wire.CanonicalJSON(text)
-	if err != nil {
-		return "", fmt.Errorf("hash of an answer: %w", err)
+		return "", fmt.Errorf("hash of a question or an answer: %w", err)
 	}
 	return wire.SHA256(canonical), nil
 }

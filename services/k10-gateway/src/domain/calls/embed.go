@@ -5,6 +5,7 @@ package calls
 import (
 	"context"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
@@ -40,13 +41,20 @@ func (e *embedding) mask(ctx context.Context, finder masking.Finder) error {
 	return nil
 }
 
+// to returns the texts for a model.
+func (e *embedding) to(candidate routing.Candidate) []string {
+	if candidate.Unmasked() {
+		return e.texts
+	}
+	return e.hidden
+}
+
+// sent implements task.
+func (e *embedding) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(e.to(candidate)) }
+
 // work implements task.
 func (e *embedding) work(ctx context.Context, candidate routing.Candidate, _ func()) (used, error) {
-	texts := e.texts
-	if !candidate.Unmasked() {
-		texts = e.hidden
-	}
-	answer, err := e.carrier.Embed(ctx, candidate.Offer, texts)
+	answer, err := e.carrier.Embed(ctx, candidate.Offer, e.to(candidate))
 	e.vectors = answer.Vectors
 	return used{tokens: answer.Tokens}, err
 }

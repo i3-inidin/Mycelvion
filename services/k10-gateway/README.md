@@ -58,6 +58,8 @@ Health as in every unit. One log line per request, without content. The notice `
 
 Each instance has a circuit breaker of its own for every provider. The operation `health` shows them to K15 (`degraded` if one is not closed), and the event `k10.provider.state` tells every change; if the event transport is away, only the last state is told later.
 
+Every call to a provider has two entries `f.model`: one with the result `sent` before the provider gets anything, and one with its end. Without K13 nothing is sent. The error `k10.halted.call_unproven` means that a provider has got the data, but the caller has no answer, because K13 did not confirm the end. Its origin says why: a refusal of K02 or `k13.forbidden.identity` when the access of the person ended during the call; otherwise K02 or K13 did not answer. The entry that the error names says which model and provider it was (LLD 3.6).
+
 The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did not take. The caller has got its answer; the amount is in the entry `f.model` of the run that the log line names, and is missing in the budgets and reports of K16.
 
 The notice `masking` in the health report says why personal data cannot be masked: the analyzer does not answer, or it does not find everything in every language. Until that is repaired, only models work that may have personal data as it is; a call without such a model is refused with `k10.unavailable.masking`. The timer `mycelvion.k10.masking.duration` shows how long the search takes.

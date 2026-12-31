@@ -5,6 +5,7 @@ package calls
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
@@ -43,12 +45,13 @@ type world struct {
 	budget   float64
 	broken   map[string]error
 	protocol []string
-	proven   []Entry
+	// begun has the entries before the calls, and proven their ends.
+	begun, proven []Entry
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	errors, err := os.ReadFile("../../api/generated/k10.errors.v1.json")
+	catalogued, err := os.ReadFile("../../api/generated/k10.errors.v1.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +61,7 @@ func newWorld(t *testing.T) *world {
 	}
 	made.Engine = &Engine{
 		Health: health.NewProviders(), Carrier: made, Budgets: made, Chain: made,
-		Masking: masking.Guard{Program: made}, Problems: problem.MustLoad("k10", errors),
+		Masking: masking.Guard{Program: made}, Problems: problem.MustLoad("k10", catalogued),
 	}
 	return made
 }
@@ -127,8 +130,21 @@ func (w *world) Release(ctx context.Context, _ wire.ID) {
 	w.lasts(ctx)
 }
 
-// Prove implements Chain.
-func (w *world) Prove(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error) {
+// Begin implements Chain.
+func (w *world) Begin(_ context.Context, entry Entry) (wire.EvidenceRef, error) {
+	w.note("begin %s", entry.Model)
+	w.begun = append(w.begun, entry)
+	return placeOf(entry), w.broken["begin "+entry.Model]
+}
+
+// placeOf returns where the chain of the tests has the entry before a call.
+func placeOf(entry Entry) wire.EvidenceRef {
+	return wire.EvidenceRef{Sequence: 100, Hash: wire.SHA256([]byte(entry.Model))}
+}
+
+// End implements Chain. When it takes nothing for a token, it still takes what K10 writes on its own
+// account.
+func (w *world) End(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error) {
 	var results []string
 	for _, entry := range entries {
 		results = append(results, entry.Model+":"+string(entry.Result))
@@ -140,10 +156,14 @@ func (w *world) Prove(ctx context.Context, entries []Entry, step *steps.Entry) (
 	for index := range proofs {
 		proofs[index] = wire.EvidenceRef{Sequence: uint64(index + 1)}
 	}
-	w.note("prove %s", strings.Join(results, " "))
+	account, broken := "", w.broken["prove"]
+	if call, _ := callctx.From(ctx); errors.Is(broken, ErrToken) && call.Token == nil {
+		account, broken = "alone ", nil
+	}
+	w.note("prove %s%s", account, strings.Join(results, " "))
 	w.lasts(ctx)
 	w.proven = entries
-	return proofs, w.broken["prove"]
+	return proofs, broken
 }
 
 // lasts checks that the end of a call does not end what has to be done after it.
@@ -178,7 +198,7 @@ func candidate(id string, cents float64, classes ...string) routing.Candidate {
 // embed lets the candidates work on a call and returns the code of the error.
 func (w *world) embed(ctx context.Context, candidates ...routing.Candidate) (*Done, string) {
 	w.t.Helper()
-	w.protocol, w.proven = nil, nil
+	w.protocol, w.begun, w.proven = nil, nil, nil
 	vectors, done, err := w.Engine.Embed(ctx, &Plan{
 		call:  Call{Call: routing.Call{Task: "embed", DataClass: "internal", Input: 1_000}, Step: w.step},
 		route: routing.Route{Candidates: candidates, Rules: "works@3"},

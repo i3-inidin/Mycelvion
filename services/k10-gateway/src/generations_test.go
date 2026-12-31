@@ -182,7 +182,7 @@ func TestAStreamCanEndWithAnError(t *testing.T) {
 	stage.stock()
 	stage.Chain.Fail("halted.provider")
 	got := stage.listen(t.Context(), question("internal", nil), nil)
-	if got.end != nil || got.code != "k10.halted.evidence" || len(got.parts) != 2 {
+	if got.end != nil || got.code != "k10.halted.evidence" || len(got.parts) != 0 || len(stage.outlet.got()) != 0 {
 		t.Errorf("without K13 the stream has %+v", got)
 	}
 	stage.Chain.Fail("")

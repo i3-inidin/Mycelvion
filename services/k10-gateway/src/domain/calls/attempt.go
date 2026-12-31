@@ -59,9 +59,8 @@ func (r *run) try(ctx context.Context, candidate routing.Candidate, attempt *hea
 		// A complete answer can be empty, or come as a whole.
 		heard()
 	}
-	entry := r.entry()
-	entry.Model, entry.Provider, entry.Result = candidate.Model.ID, candidate.Provider.ID, complete
-	entry.Masked = !candidate.Unmasked()
+	entry := r.open
+	entry.Result = complete
 	if err == nil {
 		attempt.End(health.Works, 0)
 	} else {

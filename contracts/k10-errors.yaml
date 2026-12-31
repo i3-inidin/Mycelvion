@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k10.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.1
+version: 0.4.0
 description: >
   Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
   error-reasons.yaml. The last ones tell the gateway why a call to a provider failed; a caller of
@@ -68,6 +68,19 @@ errors:
     admin_message: >
       The provider ended the answer in the middle. What the caller had received is no answer. K10
       does not let another model continue it; the cost up to then is charged, see the entry f.model.
+    alert: warning
+  - code: halted.call_unproven
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      Data has gone to a provider, but K13 has not confirmed how the call ended, so the caller got no
+      answer (I-03). The entry named in this error says who asked, which model and provider got the
+      call, and the data class. A refused identity as the origin means that the access of the person or
+      agent ended during the call; K10 then writes the end on its own account, as it does when K02
+      does not answer. With any other origin check K13.
     alert: warning
   - code: invalid.model_input
     status: 422

@@ -5,6 +5,7 @@ package calls
 import (
 	"context"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
@@ -41,13 +42,20 @@ func (r *reranking) mask(ctx context.Context, finder masking.Finder) error {
 	return nil
 }
 
+// to returns the query and the documents for a model.
+func (r *reranking) to(candidate routing.Candidate) Reranking {
+	if candidate.Unmasked() {
+		return r.open
+	}
+	return r.hidden
+}
+
+// sent implements task.
+func (r *reranking) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(r.to(candidate)) }
+
 // work implements task.
 func (r *reranking) work(ctx context.Context, candidate routing.Candidate, _ func()) (used, error) {
-	wanted := r.open
-	if !candidate.Unmasked() {
-		wanted = r.hidden
-	}
-	answer, err := r.carrier.Rerank(ctx, candidate.Offer, wanted)
+	answer, err := r.carrier.Rerank(ctx, candidate.Offer, r.to(candidate))
 	r.scores = answer.Scores
 	return used{tokens: answer.Tokens}, err
 }
