@@ -132,13 +132,20 @@ impl ActionType {
                 collect(value, self.form["properties"].get(member), &mut texts)?;
             }
         }
+        Ok(Content {
+            recipients: self.recipients(parameters),
+            texts,
+        })
+    }
+
+    /// Returns the addresses that an action with these parameters reaches, in lower case.
+    #[must_use]
+    pub fn recipients(&self, parameters: &Parameters) -> BTreeSet<String> {
+        let values = parameters.values();
         let lists = self.recipients.iter();
         let lists = lists.filter_map(|member| values.get(member)?.as_array());
         let addresses = lists.flatten().filter_map(Value::as_str);
-        Ok(Content {
-            recipients: addresses.map(str::to_ascii_lowercase).collect(),
-            texts,
-        })
+        addresses.map(str::to_ascii_lowercase).collect()
     }
 }
 

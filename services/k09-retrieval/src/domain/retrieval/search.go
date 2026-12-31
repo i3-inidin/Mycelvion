@@ -88,7 +88,7 @@ func (s *search) answer(ctx context.Context, reader Reader) (*Result, error) {
 			allowed = append(allowed, release{hit: hit, described: hit.entry.Described})
 		}
 	}
-	if err := s.relate(ctx, allowed); err != nil {
+	if err := s.relate(ctx, reader, allowed); err != nil {
 		return nil, err
 	}
 	there, watermark, err := s.last(ctx, allowed)

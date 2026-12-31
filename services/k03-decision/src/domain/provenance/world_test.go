@@ -27,8 +27,12 @@ type world struct {
 	t       *testing.T
 	history *History
 	chain   []Proof
-	// given is how many entries the history has taken.
-	given int
+	// given is how many entries the history has taken, and hasLost that the next question learns of a loss.
+	given   int
+	hasLost bool
+	// epoch is the one that takes entries, and heard what was told about versions from before.
+	epoch uint64
+	heard []string
 	// stored are the versions in force, and asked is how often somebody wanted them.
 	stored []lifecycle.Version
 	asked  int
@@ -47,13 +51,28 @@ type world struct {
 // newWorld returns an empty chain and an empty store.
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	made := &world{t: t}
-	made.history = New(made, made)
+	made := &world{t: t, epoch: 1}
+	made.restart()
 	return made
 }
 
+// restart lets another instance begin.
+func (w *world) restart() {
+	w.given, w.hasLost, w.heard = 0, false, nil
+	w.history = New(w, w, func(version lifecycle.Version, since uint64) {
+		w.heard = append(w.heard, fmt.Sprintf("%s %d since epoch %d", version.Set, version.Number, since))
+	})
+}
+
+// Epoch implements Chain.
+func (w *world) Epoch() uint64 { return w.epoch }
+
 // Next implements Chain.
 func (w *world) Next(_ context.Context, take func(proof Proof) error) error {
+	if w.hasLost {
+		w.given, w.hasLost = 0, false
+		return ErrLost
+	}
 	for ; w.noChain == nil && w.given < len(w.chain); w.given++ {
 		if err := take(w.chain[w.given]); err != nil {
 			return err
@@ -103,8 +122,14 @@ func (w *world) inArea(ctx context.Context, area wire.Area) ([]lifecycle.Version
 
 // write adds an entry to the chain. Its place gives it its hash.
 func (w *world) write(proof Proof) {
-	proof.Leaf = wire.SHA256([]byte(strconv.Itoa(len(w.chain))))
+	proof.Leaf, proof.Epoch = wire.SHA256([]byte(strconv.Itoa(len(w.chain)))), w.epoch
 	w.chain = append(w.chain, proof)
+}
+
+// lose takes entries away from the end of the chain, which goes on in a new epoch.
+func (w *world) lose(count int) {
+	w.chain, w.hasLost = w.chain[:len(w.chain)-count], true
+	w.epoch++
 }
 
 // last returns the last entry of the chain.

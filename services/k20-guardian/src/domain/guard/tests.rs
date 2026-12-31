@@ -63,7 +63,11 @@ async fn nothing_goes_on_when_somebody_is_missing() {
         ("halted.keys", "halted/keys of nobody knows []", 0),
         ("halted.provider", "halted/provider of the token []", 0),
         ("halted.rules", "halted/rules of the token []", 0),
-        ("unavailable.not_built", "", 0),
+        (
+            "internal.unexpected",
+            "internal/unexpected of the token []",
+            0,
+        ),
         ("unavailable.target", "", 0),
         ("halted.memory", "halted/memory of the token []", 1),
     ] {
@@ -124,6 +128,14 @@ async fn a_prohibition_stops_a_request_before_the_tool_sees_a_connection() {
 }
 
 #[tokio::test]
+async fn a_limit_that_is_reached_blocks_and_leaves_the_token() {
+    let world = World::new(|world| world.is_full = true);
+    assert_eq!(stopped(&world).await, "k20.forbidden.limit");
+    assert_eq!(world.records(), ["limit/external_domain of the token []"]);
+    assert_eq!(world.steps(), ["opened"], "nothing is sent or used up");
+}
+
+#[tokio::test]
 async fn nobody_learns_the_id_of_a_token_that_k19_has_not_signed() {
     let world = World::new(|world| world.forger = Some(Sample::new()));
     let outcome = pass(&world, &Call::start("system.tool-call")).await;
@@ -163,6 +175,44 @@ async fn a_sender_without_time_gets_nothing_forwarded() {
     assert_eq!(problem.code(), "k20.unavailable.deadline");
     assert_eq!(world.steps(), ["opened"]);
     assert_eq!(world.records(), NOTHING);
+}
+
+#[tokio::test]
+async fn a_halt_while_the_database_lets_the_request_wait_stops_it() {
+    for (code, record) in [
+        ("halted.halt", "halted/halt of the token []"),
+        ("halted.halt_state", "halted/halt_state of the token []"),
+    ] {
+        let world = World::new(|world| world.meanwhile = Some(code));
+        assert_eq!(stopped(&world).await, format!("k20.{code}"));
+        assert_eq!(world.records(), [record]);
+        assert_eq!(world.steps(), ["opened", "used"], "nothing is sent");
+    }
+}
+
+#[tokio::test]
+async fn a_request_whose_time_ends_in_the_database_is_not_sent() {
+    let world = World::new(|world| world.wait = Duration::from_millis(59_500));
+    let mut call = Call::start("system.tool-call");
+    call.deadline = Some(Timestamp::now().after(Duration::from_mins(1)));
+    let outcome = pass(&world, &call).await;
+    let Outcome::Stopped(Failure { problem, .. }) = outcome else {
+        panic!("{outcome:?}")
+    };
+    assert_eq!(problem.code(), "k20.unavailable.deadline");
+    assert_eq!(world.steps(), ["opened", "used"], "nothing is sent");
+}
+
+#[tokio::test]
+async fn a_token_that_ends_in_the_database_is_not_sent() {
+    // It is valid for three minutes, and the clocks may differ by half a minute.
+    let world = World::new(|world| world.wait = Duration::from_secs(211));
+    assert_eq!(stopped(&world).await, "k20.forbidden.token_invalid");
+    assert_eq!(world.records(), ["token_invalid/expired of the token []"]);
+    assert_eq!(world.steps(), ["opened", "used"], "nothing is sent");
+    let world = World::new(|world| world.wait = Duration::from_secs(150));
+    let outcome = pass(&world, &Call::start("system.tool-call")).await;
+    assert!(matches!(outcome, Outcome::Forwarded(_)), "{outcome:?}");
 }
 
 #[tokio::test]
