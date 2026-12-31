@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/chain"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/exports"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/objects"
@@ -99,11 +100,16 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Now: time.Now,
 	}
 	made.holds = &postgres.Holds{Records: records}
+	sources, err := exports.New(holders.All(), chosen.HolderAddresses, kernel.Client)
+	if err != nil {
+		return nil, err
+	}
 	late := base.Telemetry.Gauge("data-requests.delayed", "{request}", telemetry.Kind, telemetry.Provider)
 	made.requests = &postgres.Requests{
 		Records: records, Holders: registry(), Keys: rings.New(service),
 		Objects: objects.New(kernel.Client(objects.Provider(chosen.ObjectsAddress)), api.Catalogue),
 		Proofs:  proofs(base, kernel, service, chosen.CheckpointsAddress),
+		Sources: sources,
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},

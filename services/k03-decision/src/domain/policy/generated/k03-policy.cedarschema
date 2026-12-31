@@ -1,10 +1,11 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.20.0 (tasks of a workflow for
-// the members of a group; administration of agents and service accounts; space of a document, an agent
-// that acts need not say whether it is listed; approving referred actions and administration of the
-// rules of K11; data requests and legal holds; incidents; administration of models, sources, knowledge
-// spaces and costs; reading registry entries, the responsible person of an entry; halt orders, reading
-// policy sets, values that not every caller knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.21.0 (review of the
+// configuration and pilot mode; tasks of a workflow for the members of a group; administration of
+// agents and service accounts; space of a document, an agent that acts need not say whether it is
+// listed; approving referred actions and administration of the rules of K11; data requests and legal
+// holds; incidents; administration of models, sources, knowledge spaces and costs; reading registry
+// entries, the responsible person of an entry; halt orders, reading policy sets, values that not every
+// caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -301,7 +302,12 @@ namespace Mycelvion {
     resource: [IdentityScope],
     context: RequestContext,
   };
-  action "privacy.manage" appliesTo {   // data requests of other people: open, see, decide (K17 LLD 3.3)
+  action "privacy.read", "privacy.manage" appliesTo {   // see how data is processed (K17 LLD 4); data requests of other people: open, see, decide (K17 LLD 3.3)
+    principal: [Person],
+    resource: [PrivacyScope],
+    context: RequestContext,
+  };
+  action "pilot.manage" appliesTo {   // switch the pilot mode (K17 LLD 5)
     principal: [Person],
     resource: [PrivacyScope],
     context: RequestContext,

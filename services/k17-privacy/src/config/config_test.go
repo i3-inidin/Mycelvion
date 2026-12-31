@@ -3,8 +3,10 @@
 package config_test
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
 )
@@ -24,7 +26,13 @@ func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 		"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory", "K09_ADDRESS": "https://k09",
 		"K13_CHECKPOINT_ADDRESS": "https://k13-checkpoint",
 	}
-	if made, err := read(both); err != nil || made.FactsAddress != "https://directory" {
+	for _, each := range holders.All() {
+		if each.Export != nil {
+			both[strings.ToUpper(each.Component)+"_ADDRESS"] = "https://" + each.Component
+		}
+	}
+	if made, err := read(both); err != nil || made.FactsAddress != "https://directory" ||
+		made.HolderAddresses["k16"] != "https://k16" {
 		t.Errorf("an own unit for the directory: %+v, %v", made, err)
 	}
 	delete(both, "FACTS_ADDRESS")
@@ -34,5 +42,10 @@ func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 	both["FACTS_ADDRESS"] = "directory"
 	if _, err := read(both); err == nil {
 		t.Error("an address without https is accepted")
+	}
+	delete(both, "FACTS_ADDRESS")
+	delete(both, "K16_ADDRESS")
+	if _, err := read(both); err == nil {
+		t.Error("nobody has said where K16 hands over data, and that is accepted")
 	}
 }

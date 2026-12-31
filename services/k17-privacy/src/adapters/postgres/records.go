@@ -45,6 +45,8 @@ type Journal interface {
 	Erased(ctx context.Context, request requests.Request) (wire.EvidenceRef, error)
 	// Ended adds the event about the end of a request, with the entry about it.
 	Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error
+	// HandedOver proves that somebody gets a page of what a holder has about the person of a request.
+	HandedOver(ctx context.Context, request wire.ID, holder string) error
 }
 
 // Sealer encrypts and decrypts what people have written; keys.Box is one.

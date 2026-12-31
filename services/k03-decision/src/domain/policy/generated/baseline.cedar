@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 8. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 9. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -93,7 +93,8 @@ forbid (principal, action in [
   Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage",
   Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage",
   Mycelvion::Action::"identity.read", Mycelvion::Action::"identity.manage", Mycelvion::Action::"identity.approve",
-  Mycelvion::Action::"privacy.manage", Mycelvion::Action::"legal-hold.read", Mycelvion::Action::"legal-hold.manage",
+  Mycelvion::Action::"privacy.read", Mycelvion::Action::"privacy.manage", Mycelvion::Action::"pilot.manage",
+  Mycelvion::Action::"legal-hold.read", Mycelvion::Action::"legal-hold.manage",
   Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage",
   Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"
 ], resource)

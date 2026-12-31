@@ -133,6 +133,15 @@ func (j *Journal) Erased(ctx context.Context, request requests.Request) (wire.Ev
 	}})
 }
 
+// HandedOver proves that somebody gets a page of what a holder has about the person of a request. Who that is
+// stands in the token.
+func (j *Journal) HandedOver(ctx context.Context, request wire.ID, holder string) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.access-request", Fields: map[string]any{
+		"request": request, "scope": holder,
+	}})
+	return err
+}
+
 // Ended tells that a request has ended.
 func (j *Journal) Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error {
 	kind := "k17.request.completed"

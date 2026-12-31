@@ -121,7 +121,7 @@ A stream of `POST /v1/generations` has any number of the events `delta` (the nex
 
 Everything that can refuse the call without a provider comes before the stream begins and is a normal error answer: identity, halt, step token, routing. Later failures, also a refused budget, are the event `error`.
 
-Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (judge models), K12 and the quality runner; embeddings and rerankings only for K09; speech only for `k01-voice`; administration only through K01; prices and quality also for K15, K16 and the quality runner with their certificate; the state of the providers only for K15.
+Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (judge models), K12 and the quality runner; embeddings and rerankings only for K09; speech only for `k01-voice`; administration only through K01; the models with their prices and quality also for K15, K16, K17 and the quality runner with their certificate, the providers also for K17, which names both in its fact sheet (K17 LLD 4); the state of the providers only for K15.
 
 ---
 
