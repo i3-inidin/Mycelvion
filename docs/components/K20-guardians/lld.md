@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -118,7 +118,8 @@ K19 makes sure that K11 consumes a token once. The guardian makes sure that a co
 - After all other checks one statement in the database of the guardian adds the `jti` to the used tokens. Whoever has added it forwards; everybody else is blocked (`used`). The limits of step 6 are counted in the same transaction. So two instances never both forward, and a faulty request does not use up a token.
 - If the database does not answer, or its answer is lost, nothing is forwarded.
 - A used token is forgotten an hour after it has expired.
-- A guardian does not take a token that was issued before its database began, because it cannot know whether it was used. After a restore of the platform K19 begins a new epoch, and no token from before is valid (K19 LLD 6).
+- The guardian cannot know whether a token was used that was issued before its database began. It answers as without a database (`memory`), and K11 can try again with a new token. The clocks of K19 and of the database may differ by 30 seconds, so nothing passes in the first half minute of a new database.
+- After a loss the guardian begins with an empty database, never with a backup, which would not know the last tokens. The limits begin at zero then. After a restore of the platform K19 begins a new epoch, and no token from before is valid (K19 LLD 6).
 
 ## 3. Detection profile
 
@@ -148,6 +149,7 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 | Configuration | Own GitOps path with its own approvers |
 | Network | Targets accept traffic only from guardian egress (SMTP relay restrictions, Graph conditional access by IP, firewall rules) |
 | Instances | ≥ 2 per translator |
+| Database | One per guardian, shared by its instances. What it has confirmed must not get lost when another server takes over, so a standby is synchronous. It needs no backup (2.5) |
 | Latency | p95 ≤ 30 ms added (without large attachments) |
 
 ### 5.1 Configuration
@@ -194,7 +196,7 @@ The codes are in [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), each w
 | No current state of K14 | Halt, `k20.halted.halt_state` |
 | K18 or K11 gives no keys or rule documents for five minutes, or a rule document is not valid | Halt, `k20.halted.keys` or `k20.halted.rules` |
 | K19 does not say the state of a token | Halt, `k20.halted.provider` |
-| Own database unavailable | Halt, `k20.halted.memory` |
+| Own database unavailable, or younger than the token | Halt, `k20.halted.memory` |
 | K13 does not confirm the entry of a block | The request is stopped all the same; the sender gets `k20.halted.evidence`, and K11 believes no block without the event |
 | Event transport unavailable | The block holds; the event waits and is shown in the health report |
 | Target not reachable, or with another certificate | `k20.unavailable.target`; the token is not used up at the guardian |
@@ -224,7 +226,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions, limits and the memory of used tokens are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 | Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
 | The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |

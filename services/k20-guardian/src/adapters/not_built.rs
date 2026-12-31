@@ -1,16 +1,16 @@
-//! Stands where a part of the guardian is not built yet, and stops every request there. Nothing
+//! Stands where a check of the guardian is not built yet, and stops every request there. Nothing
 //! reaches the tool as long as one check is missing.
 
 use std::sync::Arc;
 
 use mycelvion_callctx::{Call, Pending};
-use mycelvion_contract::{Catalogue, Problem};
+use mycelvion_contract::Catalogue;
 
-use crate::domain::ports::{Memory, Prohibitions, Stop};
+use crate::domain::ports::{Prohibitions, Stop};
 use crate::domain::rest::Asked;
 use crate::domain::token::Token;
 
-/// Says of every part that it is not built yet.
+/// Says of a check that it is not built yet.
 pub struct NotBuilt(Arc<Catalogue>);
 
 impl NotBuilt {
@@ -18,11 +18,6 @@ impl NotBuilt {
     #[must_use]
     pub fn new(catalogue: Arc<Catalogue>) -> Self {
         Self(catalogue)
-    }
-
-    fn problem(&self, part: &str) -> Problem {
-        let problem = self.0.problem("unavailable.not_built");
-        problem.because(format!("{part}: not built yet"))
     }
 }
 
@@ -33,12 +28,8 @@ impl Prohibitions for NotBuilt {
         _: &'a Asked,
         _: &'a Token,
     ) -> Pending<'a, Result<(), Stop>> {
-        Box::pin(async { Err(self.problem("prohibitions").into()) })
-    }
-}
-
-impl Memory for NotBuilt {
-    fn use_once<'a>(&'a self, _: &'a Token) -> Pending<'a, Result<(), Stop>> {
-        Box::pin(async { Err(self.problem("memory of used tokens").into()) })
+        let problem = self.0.problem("unavailable.not_built");
+        let problem = problem.because("the prohibitions are not built yet");
+        Box::pin(async { Err(problem.into()) })
     }
 }

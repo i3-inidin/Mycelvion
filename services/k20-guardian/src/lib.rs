@@ -11,12 +11,14 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_service::{Base, Component, Name, Parts, Server};
+use mycelvion_store::{Database, SignIn};
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
 use tracing::info;
 
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
+use crate::adapters::memory::{AWAY, STEPS, UsedTokens};
 use crate::adapters::not_built::NotBuilt;
 use crate::adapters::tool::{Connector, Destination};
 use crate::api::proxy::Proxy;
@@ -48,14 +50,13 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let (tool, routes) = (document.tool.id.as_str(), document.rest.routes.len());
     info!(tool, routes, "the guardian knows its tool");
 
-    let missing = Arc::new(NotBuilt::new(Arc::clone(&base.catalogue)));
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
     let ports = Ports {
         halts: halts.clone(),
         keys,
         ledger: Arc::new(TokenStates::new(tokens)),
-        prohibitions: missing.clone(),
-        memory: missing,
+        prohibitions: Arc::new(NotBuilt::new(Arc::clone(&base.catalogue))),
+        memory: memory(base, config.database).await?,
         way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
     };
@@ -70,6 +71,17 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         recorder: Some(evidence),
     });
     Ok(server?)
+}
+
+/// Opens the memory of used tokens as soon as its database answers.
+async fn memory(base: &Base, sign_in: SignIn) -> Result<Arc<UsedTokens>, Cause> {
+    let database = Database::start(base, sign_in, &STEPS, AWAY).await?;
+    let memory = Arc::new(UsedTokens::new(database, Arc::clone(&base.catalogue)));
+    base.run("used tokens", Arc::clone(&memory).forget());
+    let watched = Arc::clone(&memory);
+    base.health
+        .add_notice("used tokens", move || watched.failure());
+    Ok(memory)
 }
 
 /// Prepares the way to the tool. Every connection that is not post-quantum throughout is counted

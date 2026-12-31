@@ -20,6 +20,7 @@ mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-contract = { path = "../../libs/rust-contract" }
 mycelvion-jose-pq = { path = "../../libs/rust-jose-pq" }
 mycelvion-service = { path = "../../libs/rust-service" }
+mycelvion-store = { path = "../../libs/rust-store" }
 mycelvion-trust = { path = "../../libs/rust-trust" }
 mycelvion-wire = { path = "../../libs/rust-wire" }
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
@@ -35,6 +36,7 @@ x509-parser = "0.18.1"
 [dev-dependencies]
 mycelvion-identity = { path = "../../libs/rust-identity" }
 mycelvion-service = { path = "../../libs/rust-service", features = ["local-installation"] }
+mycelvion-store = { path = "../../libs/rust-store", features = ["local-database"] }
 mycelvion-trust = { path = "../../libs/rust-trust", features = ["local-kernel"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 tokio = { version = "1.55.1", features = ["io-util", "macros"] }

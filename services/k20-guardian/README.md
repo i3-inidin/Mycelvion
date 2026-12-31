@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the connection to it is there (`src/adapters/tool.rs`). The operations of the contract are not built either.
+The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
 
 ## Contracts
 
@@ -23,15 +23,15 @@ The unit has two listeners: one for its contract, and one for the requests to th
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K13, K14, K18 and K19. `tools/containers/build.sh services/k20-guardian` builds the image.
+The unit runs in a container with the other units of an installation; it needs K22, K13, K14, K18, K19 and a PostgreSQL database of its own. `tools/containers/build.sh services/k20-guardian` builds the image.
 
 ## Test
 
-`cargo test` in this directory; no containers. Several tests run the unit against stand-ins of the trust kernel, K19 and the tool and send it signed requests.
+`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens. Both need a PostgreSQL, which they start with Docker.
 
 ## Configuration
 
-The settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K13_ADDRESS`, `K14_ADDRESS`, `K18_ADDRESS`), with the prefix `MYCELVION_K20_`, and:
+The settings of every unit ([rust-service](../../libs/rust-service/README.md)), of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K13_ADDRESS`, `K14_ADDRESS`, `K18_ADDRESS`) and of the database ([rust-store](../../libs/rust-store/README.md): `DATABASE_…`), with the prefix `MYCELVION_K20_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -43,7 +43,9 @@ The unit reads the document once, when it starts. A document that does not match
 
 ## Operations
 
-Health as in every unit; without a current halt state the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+Health as in every unit; without a current halt state or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+
+The database holds the IDs of used tokens until an hour after their end; while they are not forgotten, `used tokens` is a notice. All instances of a guardian share it. It must not lose what it has confirmed, so `synchronous_commit` stays on and a standby is synchronous. It needs no backup: after a loss the unit starts with an empty one. In the first half minute of a new database every request ends with `k20.halted.memory`, because nobody can say whether its token was used before.
 
 `mycelvion.k20.tls.classical_handshakes` counts the connections to the tool that are not post-quantum throughout, by their part: `certificate`, or `key-exchange` where the document allows it. Both are registered exceptions ([LLD](../../docs/components/K20-guardians/lld.md) 9).
 
