@@ -4,7 +4,7 @@
     {
       "id": "mail-gateway",
       "adapter": "k11-adapter-smtp",
-      "guardian": { "name": "k20-smtp", "endpoint": "smtp://k20-smtp.example.org:8465" }
+      "guardian": { "name": "k20", "endpoint": "smtp://k20.example.org:8465" }
     },
     { "id": "erp", "adapter": "k11-adapter-rest" }
   ],

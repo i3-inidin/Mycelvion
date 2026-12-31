@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The rules of the product come into force once in every installation, signed and proven. Guardians get those in force and people can read them: `listRuleDocuments` and `getRuleDocument`.
 - The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.2). No operation uses it yet.
 - K11 follows the blocks of guardians (`k20.events.v1`) and keeps those that prove that nothing was sent. An execution becomes `blocked` with one, also when its outcome was unknown before (`k11.events.v1` 0.9: `resolved_as` has the value `blocked`; there, in `k11.action.v1` 0.11 and in `h.execution`, `resolved_by` has the value `guardian`). When the tool has confirmed what its guardian has never sent, nobody can try again before somebody has looked.
+- `k11.configuration.v1` 0.2: only one tool can have a guardian, whose name is `k20`. The unit does not start with a second one, because it could not tell which of two guardians has reported a block, or with another name, because it would never find the events.
 
 ### Fixed
 
