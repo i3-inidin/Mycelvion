@@ -100,6 +100,54 @@ names = ["GHSA-82j2-j2ch-gfr8"]
 reason = "only the tests of Garage need this version of the library; the lock file of its source names them as well"
 until = 2027-03-30
 
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-115557", "CVE-2026-84786"]
+reason = "only a program that opens TLS connections meets them (compromised certificates in Python, DANE in OpenSSL). This one speaks HTTP with its companion, and its network has nobody else in it and no way out"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-95691", "CVE-2026-107494", "CVE-2026-124709"]
+reason = "faults of QUIC in OpenSSL, which the library of Python does not offer"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-88823", "CVE-2026-95692", "CVE-2026-107493", "CVE-2026-107496", "CVE-2026-121482"]
+reason = "AES-GCM-SIV, CMS and a list of certificates that the caller of OpenSSL hands in: the library of Python uses none of them, and no package in the image has another way to OpenSSL"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-5435", "CVE-2026-19499"]
+reason = "functions of the C library that write DNS records and amounts of money; the program does neither"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-84243"]
+reason = "needs somebody who sets the environment of the program; it comes only from unit.json"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-85091"]
+reason = "only writing compressed files with gzwrite and its like meets it; Python compresses without these functions"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-136270", "CVE-2026-150246"]
+reason = "as for apache/tika: whoever uses them needs a program that has more rights than its caller; the container runs without rights and can get none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+names = ["CVE-2026-109518"]
+reason = "as for apache/tika: apt installs packages; the running container has no way to a package server, no root and a file system that nobody can write to"
+until = 2027-03-30
+
 [[unread]]
 target = "prom/prometheus:"
 path = "/bin/*"
@@ -122,6 +170,24 @@ until = 2027-03-30
 target = "quay.io/keycloak/keycloak:"
 path = "/opt/keycloak/lib/quarkus/*-bytecode.jar"
 reason = "classes that Keycloak makes from its own libraries when its image is built; the scanner knows these libraries"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/libpython3.so"
+reason = "a part of Python, whose version the scanner reads from its program"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/python3.12/lib-dynload/*"
+reason = "modules of Python itself, as libpython3.so"
+until = 2027-03-30
+
+[[unread]]
+target = "ghcr.io/data-privacy-stack/presidio-analyzer:"
+path = "/usr/local/lib/python3.12/site-packages/*"
+reason = "compiled parts of 14 packages that the scanner knows with their versions, such as numpy and spacy. What they carry inside (OpenBLAS in numpy, the crates of pydantic-core) it does not see; the container has no rights and reaches nobody but its companion"
 until = 2027-03-30
 
 [[licence]]
