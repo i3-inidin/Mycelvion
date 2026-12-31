@@ -47,21 +47,25 @@ type Chain interface {
 // lifecycle.Proofs and rollout.Proofs.
 type History struct {
 	chain Chain
+	seals Seals
 
 	mu   sync.Mutex
 	sets map[string]*line
+	// signed has for every set the hash of the statement and the signature that were valid the last time.
+	signed map[string]wire.Hash
 	// moves counts the entries about the begin and the end of a switch in any set so far.
 	moves int
 }
 
 // New returns a history that reads the chain when somebody asks.
-func New(chain Chain) *History {
-	return &History{chain: chain, sets: map[string]*line{}}
+func New(chain Chain, seals Seals) *History {
+	return &History{chain: chain, seals: seals, sets: map[string]*line{}, signed: map[string]wire.Hash{}}
 }
 
-// Compare returns for every area that contradicts the chain what is wrong there. Whoever asks for the versions
-// in force waits for a running switch, which locks the store before it writes its entry. So the versions show
-// how every switch in the chain has ended, and Compare says so there.
+// Compare returns for every area that contradicts the chain what is wrong there, or why nobody knows whether K03
+// has signed its versions. Whoever asks for the versions in force waits for a running switch, which locks the
+// store before it writes its entry. So the versions show how every switch in the chain has ended, and Compare
+// says so there.
 func (h *History) Compare(
 	ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
 ) (map[wire.Area]error, error) {
@@ -91,9 +95,13 @@ func (h *History) Proven(
 	}
 	disputed := map[string]lifecycle.Dispute{}
 	for _, each := range found.disputes {
-		if each.area == area {
-			disputed[each.set] = each.Dispute
+		if each.area != area {
+			continue
 		}
+		if !errors.Is(each.Why, lifecycle.ErrUnproven) {
+			return nil, nil, each.Why
+		}
+		disputed[each.set] = each.Dispute
 	}
 	proven := slices.DeleteFunc(slices.Clone(versions), func(version lifecycle.Version) bool {
 		_, is := disputed[version.Set]
@@ -117,7 +125,7 @@ func (h *History) examine(
 		if err != nil {
 			return comparison{}, err
 		}
-		found, err := h.compare(ctx, versions)
+		found, err := h.compare(ctx, versions, h.check(ctx, versions))
 		if err != nil || found.moves == moves {
 			return found, err
 		}
@@ -188,7 +196,7 @@ type comparison struct {
 	ended    []ended
 }
 
-// dispute is about a set of an area.
+// dispute is about a set of an area. Unless it is ErrUnproven, nobody knows yet whether there is one.
 type dispute struct {
 	set  string
 	area wire.Area
@@ -201,18 +209,22 @@ type ended struct {
 	version lifecycle.Version
 }
 
-// compare compares the versions in force with the chain as it is now.
-func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (comparison, error) {
+// compare compares the versions in force and their signatures with the chain as it is now.
+func (h *History) compare(ctx context.Context, versions []lifecycle.Version, seals []seal) (comparison, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err := h.read(ctx); err != nil {
 		return comparison{}, err
 	}
 	found, areas := comparison{moves: h.moves}, map[string]wire.Area{}
-	for _, version := range versions {
+	for index, version := range versions {
 		areas[version.Set] = version.Area
 		known := h.of(version.Set)
-		if why := known.holds(version); why != nil {
+		why := known.holds(version)
+		if why == nil {
+			why = h.unsigned(version, seals[index])
+		}
+		if why != nil {
 			found.disputes = append(found.disputes,
 				dispute{version.Set, version.Area, known.dispute(version.Area, version.Number, why)})
 		} else if switches := len(known.begun); switches > 0 {

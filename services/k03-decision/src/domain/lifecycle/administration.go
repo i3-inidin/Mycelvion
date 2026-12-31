@@ -49,8 +49,9 @@ type Proofs interface {
 	Approved(ctx context.Context, version Version) error
 	// Last returns the area of a set and its highest number so far, or zero for a new name.
 	Last(ctx context.Context, set string) (wire.Area, int, error)
-	// Proven returns the versions in force in an area about which store and chain agree, and the sets about
-	// which they do not. It asks for what is stored again when somebody changes the rules meanwhile.
+	// Proven returns the versions in force in an area about which store and chain agree and that K03 has
+	// signed, and the sets for which that is not so. It asks for what is stored again when somebody changes the
+	// rules meanwhile.
 	Proven(ctx context.Context, area wire.Area, stored Stored) ([]Version, map[string]Dispute, error)
 }
 

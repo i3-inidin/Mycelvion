@@ -1,12 +1,14 @@
 //! Stand-ins for K02, K13, K14 and K18 inside one process, so that tests can let a component write
-//! evidence, follow halts and revocations and check signatures over real connections. The module
-//! exists only behind the feature `local-kernel`; a running installation has the real ones.
+//! evidence, follow halts and revocations, check signatures and use data keys over real
+//! connections. The module exists only behind the feature `local-kernel`; a running installation
+//! has the real ones.
 
 mod chain;
 mod halts;
 mod key_service;
 mod local_keys;
 mod revoked;
+mod wrapping;
 
 use std::sync::Arc;
 
@@ -23,7 +25,7 @@ pub use local_keys::LocalKeys;
 pub use revoked::Revoked;
 
 /// The stand-ins of one installation: no entries, no halts, nothing revoked. A component that
-/// checks signatures starts a [`KeyService`] of its own.
+/// checks signatures or uses data keys starts a [`KeyService`] of its own.
 pub struct LocalKernel {
     /// Where they run and every other component can join.
     pub installation: Installation,

@@ -138,9 +138,9 @@ func (r *release) follow(
 	steps.Attach(base)
 	kept := postgres.NewPolicies(database, base.Catalogue, steps)
 	signer := signatures.Signer{Keys: kernel.Keys(false)}
-	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()))
+	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()), signer)
 	instance := rollout.NewInstance(rollout.Parts{
-		Store: kept, Proofs: history, Checker: r.administration.Checker, Signer: signer, Book: r.book,
+		Store: kept, Proofs: history, Checker: r.administration.Checker, Book: r.book,
 		Notice: unfollowed(base.Log),
 	})
 	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {

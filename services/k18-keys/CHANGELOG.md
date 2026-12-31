@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The key `k18.secret` for the unit that keeps the credentials of components. K18 creates it itself, and it stops during a halt.
 - OpenBao as key store, with the setting `STORE`. With it the unit starts in every profile.
 - The operations `destroy` and `getDestructionCertificate`: a ring ends with a signed certificate and an entry in the evidence chain, unless a legal hold of K17 keeps it. Versions that nobody needs any more go in the same way. During a halt nothing is destroyed.
+- The key `k20.data`, with which K20 hides the recipients it counts.
 - The keys `k17.data` for the free texts of K17 and `k18.data` for what people write about feature switches.
 - The takeover of the journal by K13: sections of 1,000 entries or of a minute, signed with both keys of the journal. Without it all keys but those of K13's checkpoints stop after 15 minutes. Entries that K13 has go after 30 days.
 - New versions of keys: by age, at once for a key that K14 has halted, and with `rotateKey` for the key of the edge. A halted signing key is locked for good.

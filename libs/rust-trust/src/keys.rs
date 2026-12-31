@@ -1,6 +1,9 @@
-//! Verification keys as K18 publishes them (K18 LLD 4.11; contract k18.key-service.v1). A component
-//! names a purpose, never an algorithm, and checks signatures by itself. Private keys never leave
-//! K18.
+//! Verification keys as K18 publishes them (K18 LLD 4.11; contract k18.key-service.v1), and data
+//! keys. A component names a purpose, never an algorithm, and checks signatures by itself. Private
+//! keys never leave K18.
+
+pub(crate) mod cipher;
+mod data_key;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -13,6 +16,8 @@ use mycelvion_service::{Client, Input, Provider};
 use tokio::sync::Mutex as Turn;
 use tokio::time::Instant;
 use tracing::warn;
+
+pub use data_key::{DataKey, SealError};
 
 /// The interface of K18.
 pub(crate) const CONTRACT: &[u8] = include_bytes!("generated/k18.key-service.v1.json");
@@ -36,7 +41,8 @@ pub fn provider(address: &str) -> Result<Provider, Unusable> {
     Ok(provider.failing_as("halted.keys").within(TIMEOUT))
 }
 
-/// Keeps the verification keys of every purpose that a component has asked for.
+/// Keeps the verification keys of every purpose that a component has asked for, and gets its data
+/// keys.
 pub struct Keys {
     calls: Client,
     catalogue: Arc<Catalogue>,
