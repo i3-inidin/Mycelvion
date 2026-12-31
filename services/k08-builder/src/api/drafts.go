@@ -10,7 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
-	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
 )
 
@@ -36,7 +36,7 @@ func (a *Answers) createDraft(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	by, key := person(request.Call.Token), request.Header.Get("Idempotency-Key")
-	return a.change(ctx, request, http.StatusCreated, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusCreated, func(book revalidations.Book) (any, error) {
 		return a.Drafts.Create(ctx, book, by, key, wanted)
 	})
 }
@@ -58,14 +58,14 @@ func (a *Answers) updateDraft(ctx context.Context, request *server.Request) (*se
 	if err != nil {
 		return nil, err
 	}
-	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusOK, func(book revalidations.Book) (any, error) {
 		return a.Drafts.Change(ctx, book, draftID(request), based, wanted.Manifest)
 	})
 }
 
 // deleteDraft removes a draft.
 func (a *Answers) deleteDraft(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return a.change(ctx, request, http.StatusNoContent, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusNoContent, func(book revalidations.Book) (any, error) {
 		return nil, a.Drafts.Delete(ctx, book, draftID(request))
 	})
 }
@@ -85,7 +85,7 @@ func (a *Answers) putSuite(ctx context.Context, request *server.Request) (*serve
 	if err != nil {
 		return nil, err
 	}
-	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusOK, func(book revalidations.Book) (any, error) {
 		return a.Drafts.ChangeSuite(ctx, book, draftID(request), based, suite)
 	})
 }

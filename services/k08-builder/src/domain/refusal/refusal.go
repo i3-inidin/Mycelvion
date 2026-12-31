@@ -13,6 +13,7 @@ const (
 	InvalidManifest Reason = "invalid.manifest"
 	InvalidCase     Reason = "invalid.case"
 	NoResponse      Reason = "invalid.no_response"
+	Denied          Reason = "forbidden.denied"
 	WrongState      Reason = "conflict.state"
 	WrongRevision   Reason = "conflict.revision"
 	IncompleteSuite Reason = "conflict.incomplete_suite"

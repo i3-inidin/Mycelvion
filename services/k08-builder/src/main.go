@@ -75,15 +75,15 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	attach(base, runs.NewRunner(records, with, base.Catalogue, base.Log, atOnce))
 	gate := entries.NewGate(agents, access.New(kernel.Decisions()))
+	made := drafts.NewDrafts(gate, agents, records)
+	tests := runs.New(made, gate, records, with, judges)
 	reports := incidents.New(kernel.Client(incidents.Provider(base.Settings.Address("K21_ADDRESS"))))
-	again := revalidations.New(gate, records, reports, base.Log)
+	again := revalidations.New(gate, records, reports, tests, base.Log)
 	if err := registry.Follow(bus, again.Changed); err != nil {
 		return nil, err
 	}
-	made := drafts.NewDrafts(gate, agents, records)
 	rules := api.Rules{
-		Drafts: made, Runs: runs.New(made, gate, records, with, judges),
-		Simulator: runs.NewSimulator(records, records), Revalidations: again,
+		Drafts: made, Runs: tests, Simulator: runs.NewSimulator(records, records), Revalidations: again,
 	}
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{

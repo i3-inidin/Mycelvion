@@ -19,8 +19,8 @@ import (
 
 // The statements about test runs. What can never change is not among what an update writes.
 const (
-	runColumns = `id, entry, coalesce(draft, ''), subject, reason, state, manifest_hash, suite_hash,
-  started, started_by, ended, problem, report_hash, evidence,
+	runColumns = `id, entry, coalesce(draft, ''), revalidation, incident, subject, reason, state, manifest_hash,
+  suite_hash, started, started_by, ended, problem, report_hash, evidence,
   (SELECT count(*) FROM test WHERE test.run = test_run.id AND test.state = 'ended'),
   (SELECT count(*) FROM test WHERE test.run = test_run.id)`
 	wholeRun = "SELECT " + runColumns + ", plan, report FROM test_run "
@@ -36,8 +36,9 @@ ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`
 WHERE draft = $1 AND ($2::text = '' OR id < $2::text COLLATE "C") ORDER BY id DESC LIMIT $3`
 
 	addRun = `INSERT INTO test_run
-  (id, entry, draft, subject, reason, state, manifest_hash, suite_hash, plan, started, started_by)
-VALUES ($1, $2, nullif($3::text, ''), $4, $5, $6, $7, $8, $9, $10, $11)`
+  (id, entry, draft, revalidation, incident, subject, reason, state, manifest_hash, suite_hash, plan, started,
+   started_by)
+VALUES ($1, $2, nullif($3::text, ''), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
 
 	saveRun = `UPDATE test_run SET state = $2, ended = $3, problem = $4, report = $5, report_hash = $6, evidence = $7
 WHERE id = $1`
@@ -53,9 +54,9 @@ func runOf(row pgx.CollectableRow, more ...any) (runs.Run, error) {
 	var ended *time.Time
 	var evidence []byte
 	err := row.Scan(append([]any{
-		&found.ID, &found.Entry, &found.Draft, &found.Subject, &found.Reason, &found.State, &found.ManifestHash,
-		&found.SuiteHash, &started, &found.StartedBy, &ended, &found.Problem, &found.ReportHash, &evidence,
-		&found.Progress.Done, &found.Progress.Of,
+		&found.ID, &found.Entry, &found.Draft, &found.Revalidation, &found.Incident, &found.Subject, &found.Reason,
+		&found.State, &found.ManifestHash, &found.SuiteHash, &started, &found.StartedBy, &ended, &found.Problem,
+		&found.ReportHash, &evidence, &found.Progress.Done, &found.Progress.Of,
 	}, more...)...)
 	if err != nil {
 		return runs.Run{}, err
@@ -98,7 +99,7 @@ func written[T any](value *T) (*string, error) {
 	}
 	text, err := json.Marshal(value)
 	if err != nil {
-		return nil, fmt.Errorf("content of a test run: %w", err)
+		return nil, fmt.Errorf("content for the database: %w", err)
 	}
 	made := string(text)
 	return &made, nil
@@ -149,9 +150,9 @@ func (b *book) AddRun(ctx context.Context, run runs.Run, tests []runs.Test) erro
 	if err != nil {
 		return err
 	}
-	_, err = b.tx.Exec(ctx, addRun, string(run.ID), string(run.Entry), string(run.Draft), run.Subject,
-		string(run.Reason), string(run.State), string(run.ManifestHash), string(run.SuiteHash), plan,
-		run.Started.Time, string(run.StartedBy))
+	_, err = b.tx.Exec(ctx, addRun, string(run.ID), string(run.Entry), string(run.Draft), string(run.Revalidation),
+		string(run.Incident), run.Subject, string(run.Reason), string(run.State), string(run.ManifestHash),
+		string(run.SuiteHash), plan, run.Started.Time, string(run.StartedBy))
 	if store.Repeats(err, "test_run_active") {
 		return refusal.New(refusal.RunActive, "a test run of exactly this state has not ended")
 	}
