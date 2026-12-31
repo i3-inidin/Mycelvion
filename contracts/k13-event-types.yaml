@@ -186,7 +186,8 @@ types:
     fields:
       original: { type: ref }
       derivatives: { type: ref_list }
-      request: { type: id }
+      request: { type: id, note: "with erasure: the request at K17" }
+      decision: { type: ref, note: "with erasure of objects that the controller has chosen: entry k17.request about it" }
       reason: { type: code, values: [source_deleted, erasure, retention, admin] }
       deletion_sequence: { type: number }
   k09.statement:

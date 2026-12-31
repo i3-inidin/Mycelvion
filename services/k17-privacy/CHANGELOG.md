@@ -21,3 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A holder can ask whether it may still act on a request (`checkRequest`), because one that came back with a backup can have been refused since.
 - Only the unit whose name is the number of a component confirms, checks and lists for it, no connector and no other unit.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).
+- A legal hold keeps an object also when it belongs to somebody else than the person of the request. The decision is refused with `k17.conflict.legal_hold`, which names the objects and not the person.
+
+### Fixed
+
+- The entry about a decision, with the number and the hash of the chosen objects, is written before K09 erases them. Before, the objects could be gone without any proof of who had decided it, if K13 failed in between.
