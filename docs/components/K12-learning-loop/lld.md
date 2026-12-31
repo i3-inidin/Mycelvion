@@ -172,6 +172,8 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 | Anything that is not clear: K02 does not know the person, gives another state, or does not say since when | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
 | An error, a refusal or no answer | Destroys nothing and asks again every ten minutes |
 
+The 30 days count from the later of two times: when K12 has last heard that the person left, and `revoked_before`. Only when both are long enough ago does the store end, so a K02 that knows only of an earlier time after a restore shortens nothing.
+
 In the last two cases the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
 
 ---

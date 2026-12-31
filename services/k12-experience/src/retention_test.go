@@ -195,6 +195,30 @@ func TestK02SaysWhoseStoreEnds(t *testing.T) {
 	}
 }
 
+// After a restore K02 can know only of an earlier time at which Anna left. Then what K12 has heard counts.
+func TestTheLaterOfTwoTimesCounts(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.give(t, ben)
+	first := o.now()
+	o.leaves(t, anna)
+	o.leaves(t, ben)
+	o.noted("2")
+	o.passes(0, 20)
+	o.hears(t, anna, o.now())
+	o.wait("the later time is not noted", func() bool {
+		return o.text("SELECT count(*)::text FROM personal.leaver WHERE since > $1", first) == "1"
+	})
+	// Anna comes before Ben in the same night, so their turn is over when the store of Ben is gone.
+	o.passes(0, 11)
+	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "1" })
+	if o.text("SELECT person FROM personal.store") != string(anna) || o.directory.questions() != 1 {
+		t.Errorf("a store ends too early, or K02 was asked %d times", o.directory.questions())
+	}
+	o.passes(0, 20)
+	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "0" })
+}
+
 func TestNoStoreEndsWithoutAnAnswerOfK02(t *testing.T) {
 	o := opens(t)
 	o.give(t, anna)
