@@ -197,7 +197,7 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 | Denied | `refused`, reason `not_executed` | No second attempt: the answer would be the same. Something else needs a new plan |
 | The step token expired without an execution, e.g. while a person was deciding | `failed`, reason `token_expired` | The second attempt can use the confirmation. After the end of the task grant the agent needs a new mandate; the confirmation is bound to values, not to a step, so it still counts |
 
-Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it.
+Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it; the declaration names it as `step_evidence`.
 
 ---
 
