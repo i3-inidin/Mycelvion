@@ -226,13 +226,7 @@ export class K01 {
         lead(response, `${this.address.replace("localhost", "127.0.0.1")}/idm`);
         return;
       case "signedIn":
-        this.#renew();
-        this.ends = Date.now() + 480 * MINUTE;
-        this.#isGone = false;
-        if (this.hasCookies) {
-          response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
-        }
-        lead(response, this.#wanted);
+        this.#begin(response);
         return;
       case "getSession":
         say(response, this.#session());
@@ -241,14 +235,8 @@ export class K01 {
         say(response, { session: this.#session(), messages: this.letterbox.count() });
         return;
       case "continueSession":
-        // The answer of K02 counts also when the time has run out meanwhile.
         await setTimeout(this.slow.get(id) ?? 0);
-        if (this.#isGone) {
-          refuse(response, "forbidden.signed_out");
-          return;
-        }
-        this.#renew();
-        say(response, this.#session());
+        this.#goOn(response);
         return;
       case "myMessages":
         say(response, this.letterbox.give(query));
@@ -261,6 +249,27 @@ export class K01 {
       default:
         refuse(response, "unavailable.not_built");
     }
+  }
+
+  /** Begins a session and leads to the page that the person wanted. */
+  #begin(response: ServerResponse): void {
+    this.#renew();
+    this.ends = Date.now() + 480 * MINUTE;
+    this.#isGone = false;
+    if (this.hasCookies) {
+      response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
+    }
+    lead(response, this.#wanted);
+  }
+
+  /** Goes on with the session, also when the time has run out while K02 worked on the answer. */
+  #goOn(response: ServerResponse): void {
+    if (this.#isGone) {
+      refuse(response, "forbidden.signed_out");
+      return;
+    }
+    this.#renew();
+    say(response, this.#session());
   }
 
   async #give(response: ServerResponse, file: string): Promise<void> {

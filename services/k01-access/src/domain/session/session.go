@@ -166,8 +166,13 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	return s.token(ctx, value, found)
 }
 
-// ChooseArea lets the person go on in another one of their areas.
-func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) (*Session, error) {
+// ChooseArea lets the person go on in another one of their areas, or returns ErrForeignArea or ErrOver. It
+// needs a token for that area and none for the one in which they are. If K02 does not answer they stay where
+// they are, but if it refuses the token the session is over: the areas of the person may have changed since
+// they have signed in. The area must be open before K02 is asked, and still when the person gets there.
+func (s *Service) ChooseArea(
+	ctx context.Context, value string, area wire.Area, isOpen func() error,
+) (*Session, error) {
 	found, err := s.Look(ctx, value)
 	if err != nil {
 		return nil, err
@@ -175,9 +180,18 @@ func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) 
 	if !slices.Contains(found.Areas, area) {
 		return nil, ErrForeignArea
 	}
-	if err := s.store.Move(ctx, value, area); err != nil {
+	if err := isOpen(); err != nil {
 		return nil, err
 	}
 	found.Area = area
-	return found, nil
+	if _, err := s.token(ctx, value, found); err != nil {
+		return nil, err
+	}
+	if err := isOpen(); err != nil {
+		return nil, err
+	}
+	if err := s.store.Move(ctx, value, area); err != nil {
+		return nil, err
+	}
+	return s.Look(ctx, value)
 }

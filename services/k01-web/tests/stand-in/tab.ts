@@ -26,26 +26,33 @@ export interface Refusals {
 
 /** A tab that only keeps what the application does with it. */
 export class FakeTab implements Tab {
+  /** The addresses for which the application has left the page. */
   readonly visited: string[] = [];
+  /** What the other tabs were told. */
   readonly told: News[] = [];
   #begun = false;
 
+  /** Returns the page that is open. */
   page(): string {
     return "/conversations/1";
   }
 
+  /** Notes the address and stays. */
   leaveFor(address: string): void {
     this.visited.push(address);
   }
 
+  /** Tells whether this tab has begun a sign-in. */
   hasBegunSignIn(): boolean {
     return this.#begun;
   }
 
+  /** Keeps whether it has. */
   keepSignIn(begun: boolean): void {
     this.#begun = begun;
   }
 
+  /** Notes the news. */
   tellOthers(news: News): void {
     this.told.push(news);
   }

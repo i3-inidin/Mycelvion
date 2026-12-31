@@ -92,8 +92,22 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 func (p *Provider) refused(err error) error {
 	reason := tokens.Refusal(err)
 	if reason == "" {
-		return err
+		return p.tooLate(err)
 	}
 	return p.catalogue.New("unavailable.provider",
 		problem.WithCause(fmt.Errorf("k02 refuses a request of %s: %s", self, reason)))
+}
+
+// tooLate gives the silence of K02 one code. K02 knows how long K01 waits for it, so either of them can be the
+// first to notice that the time is over. For K01 both mean that K02 has not answered. The deadline as a reason
+// would say that the run of K01 had no time left, and the administrator would look for a slow step in it.
+func (p *Provider) tooLate(err error) error {
+	received, answered := client.Received(err)
+	own, isProblem := problem.As(err)
+	if !answered || !isProblem || !received.HasReason("unavailable.deadline") {
+		return err
+	}
+	silence := p.catalogue.New("halted.provider", problem.WithProvider("k02"), problem.WithCause(err))
+	silence.Origin, silence.Hops = own.Origin, own.Hops
+	return silence
 }

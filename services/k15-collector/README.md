@@ -19,7 +19,7 @@ The units apply the same rules before anything leaves them. This filter is for t
 
 Measurements go to the store [k15-metrics](../k15-metrics/README.md), log lines to [k15-logs](../k15-logs/README.md), steps to [k15-traces](../k15-traces/README.md). The collector keeps nothing and tries nothing twice: the sender gets the answer of the store. When the store is away, the unit says in its health report that nobody observes it, and sends again.
 
-The store counts per sender what was dropped here, e.g. `count by (service_name) ({dropped!=""})` for measurements. What the sender and the scope of a report have lost counts for the first record that comes with them. A unit cannot write the mark itself: the name is not on its list.
+The alert `TelemetryDropped` names every sender from which something was dropped here. For measurements the store [k15-metrics](../k15-metrics/README.md) counts the marks itself, for lines and steps [k15-anomaly](../k15-anomaly/README.md) asks their stores. What the sender and the scope of a report have lost counts for the first record that comes with them. A unit cannot write the mark itself: the name is not on its list.
 
 ## Before a new version
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.18 (how the pilot targets stand as measurements, alerts and a dashboard, 1.2, 2.1, 3 and 4.4; who sees and starts quality runs, 4.4; what the quality runner keeps, 4.2; an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 31 Dec 2026, draft 0.19 (an alert also for what the collector takes from lines and steps, 2 and 3; how the pilot targets stand as measurements, alerts and a dashboard, 1.2, 2.1, 3 and 4.4; who sees and starts quality runs, 4.4; what the quality runner keeps, 4.2; an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-configuration.schema.yaml`](../../../contracts/k15-configuration.schema.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -32,8 +32,8 @@ The programs that are not ours run as units behind companions ([K18 LLD](../K18-
 | [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
 | [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector`, `k15-dashboards`, `k15-anomaly` |
 | [`k15-alerts`](../../../services/k15-alerts/README.md) | Alertmanager | `k15-metrics` |
-| [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector`, `k15-dashboards` |
-| [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector`, `k15-dashboards` |
+| [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector`, `k15-dashboards`, `k15-anomaly` |
+| [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector`, `k15-dashboards`, `k15-anomaly` |
 | [`k15-dashboards`](../../../services/k15-dashboards/README.md) | Grafana | K01 (L15-4) |
 
 The collector brings every report to its store and keeps nothing itself. It has no queue and tries nothing twice: the unit gets the answer of the store. When the store is away or busy, the unit keeps its report and sends it again (2.1); what a store refuses is lost, and the unit counts it. So there is one place where telemetry waits, and one that counts what is lost.
@@ -54,7 +54,7 @@ A dashboard is a file of `k15-dashboards`, and the program changes and keeps not
 - **Never:** question or answer text, passages, document titles, person pseudonyms, e-mail addresses, tokens, IP addresses of end users.
 - A run or trace id stands in steps and log lines, never in a measurement: the store keeps a series for every value.
 - The contract [`k15.telemetry.v1`](../../../contracts/k15-telemetry.yaml) is the allow-list: every name, where it may be used, and what it holds. A new name is added there first, with the question whether it can ever hold content or a person.
-- The collector drops any attribute not on the allow-list and writes into the measurement, the step or the line how many it has taken away (`dropped`). So the stores count drops per source (a rising count is an alert to the component owner).
+- The collector drops any attribute not on the allow-list and writes into the measurement, the step or the line how many it has taken away (`dropped`). So every drop has its source, and it is an alert to the owner of the component. `k15-metrics` finds the marks of measurements itself; `k15-anomaly` counts those of the last ten minutes in the stores for lines and steps and measures them (`telemetry.dropped`).
 - The collector takes the name of a sender from its certificate. No unit can report under the name of another.
 - Logs are JSON with the same allow-list; free-text messages are fixed strings from the code. The one text that is not fixed is the cause of an error. Our code makes it, and it names a field that does not fit, never the value.
 - Retention: metrics 13 months (downsampled), logs 30 days, traces 7 days.
@@ -87,6 +87,7 @@ The contract also lists the measurements that all units have, and those of singl
 | `events.delay` | subject | Time from an event until the unit has handled it |
 | `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
 | `confirmations.waiting` | kind | Only K14: halts and releases of the installation that wait for a second person |
+| `telemetry.dropped` | caller, kind | Only `k15-anomaly`: lines and steps of the last ten minutes from which the collector has taken something, by their sender |
 | `quality.share`, `quality.faults`, `quality.latency` | test_set, kind, for times also question_class | Only the quality runner: the results of the last completed run of a test set (4.3). The kind is the metric |
 | `quality.met` | test_set, kind, question_class | Only the quality runner: 1 if this result meets the pilot target of today, otherwise 0 |
 | `quality.age` | test_set | Only the quality runner: seconds since that run ended, or without one since the first run of the test set began |
@@ -210,10 +211,9 @@ What the code does differently from the sections above, and what it does not do 
 |---|---|
 | 1 | No dashboard for the costs yet: K16 measures only the budgets of areas. Nobody can open the dashboards, because K01 has no way to them (L15-4) |
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
-| 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: keys and external certificates that end |
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
 | 4 | Runs take place, but every one in an installation fails with `k15.unavailable.not_built`: nobody has tokens for test people (L15-5) |
 | 4 | The runner asks K05 alone. Nothing measures K09 by itself (HLD 2), for example whether a search finds the right passages; an answer without them lacks its claims |
 | 5 | Tools and types of actions have numbers only from the guardians (K20): K11, which knows them too, does not count its refusals yet (2.1) |
-| 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |
+| 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` names the agent, but K02 has no task plans yet, so nobody publishes it |
