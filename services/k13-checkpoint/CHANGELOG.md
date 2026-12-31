@@ -14,3 +14,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The configuration of an installation, one document of the contract `k13.configuration.v1`: which authorities are asked, whose certificates count, and how often.
 - Checkpoints that were kept outside of the installation (`known_checkpoints`): after a restore of log and register from the same backup they show whether entries are lost.
 - `latestCheckpoint` can also return the last checkpoint that has a time stamp of its own (`stamped`).
+- The change to a new epoch after a restore that has lost entries: its first entry is compared with the register, and the tree that came back is signed together with the new one.
+- `latestCheckpoint` can be limited to an epoch (`epoch`) and to trees of a size (`within`).
+- The entry `k13.timestamp` names the epoch of its checkpoint.
