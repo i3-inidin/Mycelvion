@@ -93,7 +93,7 @@ func (s *stage) ask(workload string, principal wire.Pseudonym, query url.Values)
 func TestTheFactsAboutAPerson(t *testing.T) {
 	stage := start(t)
 	person := stage.observe(ada(true, "g-works", "g-other"))
-	for _, component := range []string{"k03", "k10", "k16", "k17"} {
+	for _, component := range []string{"k03", "k10", "k12", "k16", "k17"} {
 		found, code := stage.ask(component, person.Pseudonym, nil)
 		if code != "" || found.Kind != "person" || found.State != "active" || !found.Before.IsZero() ||
 			fmt.Sprint(found.Areas, found.Groups) != "[works] [g-other g-works]" {

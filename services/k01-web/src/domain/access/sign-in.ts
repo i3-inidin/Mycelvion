@@ -53,7 +53,24 @@ export class SignIn {
   /** Begins a sign-in, and returns its connection. The first one has no name. */
   begin(): string | undefined {
     this.#memory?.keep(BEGUN, "begun");
-    return this.#named ?? this.#memory?.read(NAMED) ?? this.#memory?.read(USED);
+    return this.#linked ?? this.#memory?.read(USED);
+  }
+
+  /** Whether a link has named the connection of the next sign-in. */
+  get isFromLink(): boolean {
+    return this.#linked !== undefined;
+  }
+
+  /**
+   * Forgets what a link has named, because the person wants to sign in another way. The next
+   * sign-in goes over the connection that they have used last, unless it is the same one.
+   */
+  forgetLink(): void {
+    if (this.#memory?.read(USED) === this.#linked) {
+      this.#memory?.keep(USED, undefined);
+    }
+    this.#named = undefined;
+    this.#memory?.keep(NAMED, undefined);
   }
 
   /** Notes that no session has come of the sign-in. The next one goes over the same connection. */
@@ -71,5 +88,10 @@ export class SignIn {
     this.#memory?.keep(USED, connection);
     this.#memory?.keep(BEGUN, undefined);
     this.#memory?.keep(NAMED, undefined);
+  }
+
+  /** The connection that a link has named, to this page or to one before it in this tab. */
+  get #linked(): string | undefined {
+    return this.#named ?? this.#memory?.read(NAMED);
   }
 }

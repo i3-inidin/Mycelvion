@@ -13,7 +13,8 @@ export interface SignedOutProps {
 }
 
 /** Says why nobody is signed in, and lets the person sign in. */
-export function SignedOut({ access, state: { why, trouble } }: SignedOutProps) {
+export function SignedOut({ access, state }: SignedOutProps) {
+  const { why, trouble, isFromLink } = state;
   const texts = useTexts().access;
   return (
     <>
@@ -30,6 +31,7 @@ export function SignedOut({ access, state: { why, trouble } }: SignedOutProps) {
           />
         </>
       )}
+      {isFromLink && <p>{texts.link.text}</p>}
       <button
         className={trouble === undefined ? "first" : undefined}
         type="button"
@@ -39,6 +41,16 @@ export function SignedOut({ access, state: { why, trouble } }: SignedOutProps) {
       >
         {texts.sign_in}
       </button>
+      {isFromLink && (
+        <button
+          type="button"
+          onClick={() => {
+            access.signInAnotherWay();
+          }}
+        >
+          {texts.link.another_way}
+        </button>
+      )}
     </>
   );
 }

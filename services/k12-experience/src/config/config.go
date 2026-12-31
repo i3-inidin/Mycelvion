@@ -16,15 +16,23 @@ type Config struct {
 	Knowledge string
 	// Privacy is the address of K17, which sends the requests of people and knows the legal holds.
 	Privacy string
+	// Facts is where K02 says how it stands with people.
+	Facts string
 	// Least is how many people have to be behind a figure that others see.
 	Least reports.Least
 }
 
 // Read reads the settings. The frame of the unit reports the faults that the reader finds.
 func Read(settings *config.Reader) Config {
+	facts := "FACTS_ADDRESS"
+	if settings.Optional(facts, "") == "" {
+		// One unit of K02 answers everything unless the installation runs its directory apart.
+		facts = "K02_ADDRESS"
+	}
 	return Config{
 		Knowledge: settings.Address("K09_ADDRESS"),
 		Privacy:   settings.Address("K17_ADDRESS"),
+		Facts:     settings.Address(facts),
 		Least:     reports.Least(settings.Number("REPORT_PEOPLE", leastPeople, leastPeople, mostPeople)),
 	}
 }

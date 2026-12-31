@@ -36,7 +36,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `k11.action.v1` | 0.11 | provided |
 | `k11.events.v1` | 0.9 | published; `k11.step.refused` not yet |
 | `k11.action-types.v1` | 0.6 | embedded; the types of actions of the product |
-| `k11.configuration.v1` | 0.1 | read; what the operator connects with K11 |
+| `k11.configuration.v1` | 0.2 | read; what the operator connects with K11 |
 | `k11.rulebook.v1` | 0.3 | provided and embedded; what a module may call and what it sees |
 | `k11.decision.v1` | 0.1 | signed; what K19 believes about an action |
 | `k11.receipt.v1` | 0.3 | signed; what K11 sends, for guardians and tools |
@@ -64,7 +64,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | Setting | Meaning |
 |---|---|
 | `MYCELVION_K11_K04_ADDRESS`, `MYCELVION_K11_K16_ADDRESS`, `MYCELVION_K11_K19_ADDRESS` | Addresses of the registry, the budget and the action tokens |
-| `MYCELVION_K11_CONFIGURATION_FILE` | The document of `k11.configuration.v1`: the domains of the organisation, the tools with their adapters and guardians, and the targets. [`tests/configuration.json`](tests/configuration.json) is an example |
+| `MYCELVION_K11_CONFIGURATION_FILE` | The document of `k11.configuration.v1`: the domains of the organisation, the tools with their adapters and guardians, and the targets. [`tests/configuration.json`](tests/configuration.json) is an example. Only one tool can have a guardian for now, and the name of the guardian is `k20`; otherwise the unit does not start |
 
 An action is only allowed when K03 has a policy for it, K04 has admitted the tool, and the area has a limit in K16 for everything the action counts in. Nothing of that comes with the product.
 

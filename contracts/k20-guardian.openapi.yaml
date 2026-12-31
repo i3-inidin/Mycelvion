@@ -5,12 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.0"
+  version: "0.5.1"
   description: >
     Check of typed actions, detection profile and probe results of a guardian (K20 LLD). The proxies
     (REST, SMTP, Microsoft Graph) and the Envoy ext_authz service follow their own standards and are
     reached at an address of their own. Every request through them carries the headers
     Mycelvion-Action-Token and Mycelvion-Receipt, and what the sender gets back is k20.stop.v1.
+    Which requests a proxy takes it says itself (k20.routes.v1).
     Errors: k20-errors.yaml.
   license:
     name: AGPL-3.0-only

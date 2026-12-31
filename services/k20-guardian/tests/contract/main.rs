@@ -4,6 +4,7 @@ mod events;
 mod limits;
 mod neighbours;
 mod proxy;
+mod routes;
 mod rules;
 mod running;
 mod target;

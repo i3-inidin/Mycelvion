@@ -54,6 +54,8 @@ export type AccessState =
   | {
       readonly kind: "signed_out";
       readonly why: SignedOut;
+      /** Whether a link has chosen the connection over which the next sign-in goes. */
+      readonly isFromLink?: true;
       /** What did not work on the way out. */
       readonly trouble?: Trouble;
     }
@@ -159,7 +161,8 @@ export class Access {
         this.signIn();
       } else {
         this.#signIn.fail();
-        this.state.set({ kind: "signed_out", why: "no_session" });
+        const chosen = this.#signIn.isFromLink && { isFromLink: true as const };
+        this.state.set({ kind: "signed_out", why: "no_session", ...chosen });
       }
     }
   }
@@ -168,6 +171,12 @@ export class Access {
   signIn(): void {
     const connection = this.#signIn.begin();
     this.#tab.leaveFor(this.#sessions.signInAddress(this.#tab.page(), connection));
+  }
+
+  /** Leaves for the sign-in, but not over the connection that a link has named. */
+  signInAnotherWay(): void {
+    this.#signIn.forgetLink();
+    this.signIn();
   }
 
   /** Ends the session. If that does not work, the person learns that they are still signed in. */

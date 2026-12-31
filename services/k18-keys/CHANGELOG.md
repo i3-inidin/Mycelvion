@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- The use of a destroyed key is refused with `forbidden.destroyed`. `forbidden.state` now means a key that is only locked or replaced.
 - The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
 
 ### Added

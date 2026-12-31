@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -115,6 +116,11 @@ func (p *parts) tokenKeys(ctx context.Context) (jose.KeySet, error) {
 	return p.keys.KeySet(ctx, tokenPurpose)
 }
 
+// tokenKeysSince returns the same keys as they were at a time or later.
+func (p *parts) tokenKeysSince(ctx context.Context, since time.Time) (jose.KeySet, error) {
+	return p.keys.KeySetSince(ctx, tokenPurpose, since)
+}
+
 // connect builds the parts from the settings of the unit.
 func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	kernel, err := trust.Connect(base)
@@ -180,7 +186,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	issuer := tokens.NewIssuer(tokens.Settings{
 		Address: made.address, Services: made.services, Directory: made.people, Sessions: made.sessions,
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
-		Keys: made.tokenKeys, Cutoffs: made.revocations,
+		Keys: made.tokenKeys, KeysSince: made.tokenKeysSince, Cutoffs: made.revocations,
 	})
 	known, err := openAgents(base, made, issuer)
 	if err != nil {

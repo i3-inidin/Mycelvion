@@ -38,6 +38,10 @@
       "heading": "Sie sind nicht angemeldet",
       "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
     },
+    "link": {
+      "text": "Ein Link hat vorgegeben, über welche Organisation Sie sich anmelden. Wenn es nicht Ihre ist, melden Sie sich auf einem anderen Weg an.",
+      "another_way": "Auf einem anderen Weg anmelden"
+    },
     "ending": {
       "label": "Ende Ihrer Sitzung",
       "text": "Ihre Sitzung endet um {time}.",

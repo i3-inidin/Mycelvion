@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -15,6 +16,16 @@ import (
 )
 
 const ben wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp42"
+
+// gone returns who has left before a time.
+func (s *stage) gone(before time.Time) []postgres.Leaver {
+	s.t.Helper()
+	found, err := s.Leavers(s.t.Context(), before)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return found
+}
 
 func TestWhatIsOldEnoughGoes(t *testing.T) {
 	made, ctx, during := open(t), t.Context(), people.During("sales", noon)
@@ -65,32 +76,104 @@ func TestWhatIsOldEnoughGoes(t *testing.T) {
 	}
 }
 
-func TestWhoHasLeftIsNotedOnce(t *testing.T) {
+// Anna has a store. The days are when something became true at K02, in the order in which K12 hears it. It is
+// better to note somebody who is there than to lose somebody who has left: K02 is asked in the end.
+func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	made, ctx := open(t), t.Context()
 	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
 		t.Fatal(err)
 	}
-	// Ben has no store, and nothing is noted about them.
-	for number, person := range []wire.Pseudonym{anna, ben, anna} {
-		if err := made.Leave(ctx, person, noon.AddDate(0, 0, number)); err != nil {
+	day := func(number int) time.Time { return noon.AddDate(0, 0, number) }
+	for _, each := range []struct {
+		what  string
+		leave bool
+		day   int
+		since string
+	}{
+		{"they leave", true, 5, "5"},
+		{"the same comes again", true, 5, "5"},
+		{"they were there before that", false, 3, "5"},
+		{"they are back", false, 7, "none"},
+		{"they left before that", true, 5, "5"},
+		{"they leave again", true, 9, "9"},
+		{"the first time comes again", true, 5, "9"},
+		{"they leave once more, and nobody said that they came back", true, 12, "12"},
+	} {
+		tell := made.Return
+		if each.leave {
+			tell = made.Leave
+		}
+		if err := tell(ctx, anna, day(each.day)); err != nil {
+			t.Fatal(err)
+		}
+		since := "none"
+		if found := made.gone(day(99)); len(found) == 1 {
+			since = fmt.Sprint(int(found[0].Since.Sub(noon).Hours()) / 24)
+		}
+		if since != each.since {
+			t.Errorf("%s: gone since %s instead of %s", each.what, since, each.since)
+		}
+	}
+	if len(made.gone(day(12))) != 0 {
+		t.Error("somebody is found before their time")
+	}
+}
+
+// Ben has no store, so nothing is noted about them.
+func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
+	made, ctx := open(t), t.Context()
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	for _, person := range []wire.Pseudonym{anna, ben} {
+		if err := made.Leave(ctx, person, noon); err != nil {
 			t.Fatal(err)
 		}
 	}
-	gone := func(days int) string {
-		found, err := made.Leavers(ctx, noon.AddDate(0, 0, days))
-		if err != nil {
+	late := noon.AddDate(0, 0, 1)
+	later, before := late.AddDate(0, 0, 1), made.gone(late)
+	if len(before) != 1 || before[0].Person != anna {
+		t.Fatalf("noted: %v", before)
+	}
+	if err := made.Leave(ctx, anna, late); err != nil {
+		t.Fatal(err)
+	}
+	if err := made.Drop(ctx, before[0]); err != nil || len(made.gone(later)) != 1 {
+		t.Errorf("what K02 has said meanwhile is lost, %v", err)
+	}
+	if err := made.Drop(ctx, made.gone(later)[0]); err != nil || len(made.gone(later)) != 0 {
+		t.Errorf("the wrong note stays, %v", err)
+	}
+}
+
+func TestOnlyTheStoreThatAProcessEndsGoes(t *testing.T) {
+	made, ctx := open(t), t.Context()
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	if err := made.Leave(ctx, anna, noon); err != nil {
+		t.Fatal(err)
+	}
+	process := made.gone(noon.AddDate(0, 0, 1))[0].Process
+	for _, each := range []struct {
+		process wire.ID
+		left    bool
+	}{{wire.NewID(), true}, {process, false}} {
+		if err := made.DeletePersonal(ctx, anna, each.process); err != nil {
 			t.Fatal(err)
 		}
-		names := []wire.Pseudonym{}
-		for _, each := range found {
-			names = append(names, each.Person)
+		if _, left, err := made.Personal(ctx, anna); err != nil || left != each.left {
+			t.Errorf("the store is there: %t, %v", left, err)
 		}
-		return fmt.Sprint(names)
 	}
-	if first, second := gone(0), gone(1); first != "[]" || second != fmt.Sprint([]wire.Pseudonym{anna}) {
-		t.Errorf("at first %s, and then %s", first, second)
+	// Anna is back and has begun a new store. Whoever comes late with the end of the old one changes nothing.
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@2", []byte("wrapped")); err != nil {
+		t.Fatal(err)
 	}
-	if err := made.Return(ctx, anna); err != nil || gone(9) != "[]" {
-		t.Errorf("who came back is still noted, %v", err)
+	if err := made.DeletePersonal(ctx, anna, process); err != nil {
+		t.Fatal(err)
+	}
+	if _, left, err := made.Personal(ctx, anna); err != nil || !left {
+		t.Errorf("the new store is gone, %v", err)
 	}
 }

@@ -32,6 +32,8 @@ type bench struct {
 	t         *testing.T
 	signer    jose.Signer
 	keys      jose.KeySet
+	newer     jose.KeySet
+	noKeys    error
 	person    *directory.Person
 	session   *tokens.Session
 	cutoffs   map[string]time.Time
@@ -55,7 +57,7 @@ func newBench(t *testing.T) *bench {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &bench{t: t, signer: signer, keys: keys, person: &directory.Person{
+	return &bench{t: t, signer: signer, keys: keys, newer: keys, person: &directory.Person{
 		Pseudonym: person, State: directory.Active, Areas: []wire.Area{"trade", "works"},
 	}, session: &tokens.Session{
 		ID: wire.NewID(), Person: person, Client: "s-k01-web",
@@ -105,7 +107,8 @@ func (b *bench) issue(request tokens.Request) (*tokens.Issued, error) {
 	}
 	return tokens.NewIssuer(tokens.Settings{
 		Address: address, Services: services, Directory: b, Sessions: b, Records: b, Signer: b.signer, Cutoffs: b,
-		Keys: func(context.Context) (jose.KeySet, error) { return b.keys, nil },
+		Keys:      func(context.Context) (jose.KeySet, error) { return b.keys, nil },
+		KeysSince: func(context.Context, time.Time) (jose.KeySet, error) { return b.newer, b.noKeys },
 	}).Issue(b.t.Context(), request)
 }
 
