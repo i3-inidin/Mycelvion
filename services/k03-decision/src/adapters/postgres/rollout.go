@@ -29,7 +29,8 @@ SET preparation = $1, set_name = $2, number = $3, until = now() + make_interval(
 	// switched also ends the preparation that led to the change.
 	switched = "UPDATE rollout SET generation = generation + 1, preparation = ''"
 
-	generation = "SELECT generation FROM rollout"
+	// settled waits for the end of a switch, which holds the plan, and keeps the next one from beginning.
+	settled    = "SELECT generation FROM rollout FOR SHARE"
 	everywhere = columns + "content" + tables + "state = 'active' ORDER BY area, set_name"
 
 	hold = "INSERT INTO announcement (id, kind, content) VALUES ($1, $2, $3)"
@@ -108,18 +109,19 @@ func (p *Policies) Behind(ctx context.Context) (bool, error) {
 	return found, err
 }
 
-// InForce implements rollout.Store. Versions and generation are of the same moment.
+// InForce implements rollout.Store. Versions and generation are of the same moment, and what a switch
+// that had begun by then has changed is among them.
 func (p *Policies) InForce(ctx context.Context) ([]lifecycle.Version, int64, error) {
 	var found []lifecycle.Version
-	var number int64
-	err := p.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		if err = tx.QueryRow(ctx, generation).Scan(&number); err != nil {
+	var generation int64
+	err := p.write(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
+		if err = tx.QueryRow(ctx, settled).Scan(&generation); err != nil {
 			return err
 		}
-		found, err = p.read(context.WithValue(ctx, transaction{}, tx), everywhere)
+		found, err = p.read(ctx, everywhere)
 		return err
 	})
-	return found, number, err
+	return found, generation, err
 }
 
 // change carries out one statement.

@@ -2,9 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (how K06 knows a front session 2, error for a feature that is off 8; tests of agents 3.1; front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Version** | 31 Dec 2026, draft 0.13 (units and the way of the sandbox 1, what a sandbox has to give 1.1, order of a start 2.3, presence of the person 3.2, triggers from the signed order 5, sessions and fires at rest 7, errors 8; tests of agents 3.1; how K06 knows a front session 2, error for a feature that is off 8; front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Part 2** | [lld-session-proxy.md](lld-session-proxy.md): the session proxy and the only way of a sandbox to the platform |
+| **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); [`k06-errors.yaml`](../../../contracts/k06-errors.yaml); evidence types `k06.session` and `k06.trigger` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -15,36 +16,46 @@ flowchart LR
   K01[K01 / K07 / trigger] --> C[Controller]
   C --> K04[K04 check]
   C --> K16[K16 reserve]
+  C --> K12[K12 recall,<br/>run record]
   C --> K02[K02 runtime, task grant,<br/>standing order fire]
-  C --> S[Sandbox pod<br/>gVisor, agent loop]
+  C --> S[Sandbox<br/>gVisor, agent loop]
+  C --> DB[(Database of K06)]
+  P --> DB
   S -- only egress --> P[Session proxy<br/>flags, limits]
   P --> K10[K10]
   P --> K09[K09]
   P --> K11[K11]
-  P --> K12[K12]
   P --> K02t[K02 task plan,<br/>step tokens]
   K14[K14 halt] --> C
 ```
 
 | Block | Task | Technology |
 |---|---|---|
-| Controller | Session lifecycle, triggers, limits, kill | Go, PostgreSQL, Kubernetes API; sandboxes through `kubernetes-sigs/agent-sandbox` (section 1.1) |
-| Sandbox | Runs the agent loop for one session; holds the runtime key and DPoP key in memory | Go binary in a distroless image, `runsc` RuntimeClass, no service account token, read-only root, seccomp default, non-root |
-| Session proxy | The sandbox's only network path; mTLS to crossings with its K22 certificate; tracks flags; refuses any call that does not carry a step token for an open step of the session's signed plan; enforces step, token and time limits | Go, one per node (DaemonSet), state per session in memory and PostgreSQL |
+| Controller | Session lifecycle, triggers, limits, kill | Go, unit `k06-controller`, PostgreSQL; sandboxes through the port of section 1.1 |
+| Sandbox | Runs the agent program for one session; holds the runtime key, which also proves its calls (DPoP), in memory only | Go program `k06-agent` in a distroless image; no certificate, no database, no setting of the installation |
+| Session proxy | The sandbox's only network path; mTLS to crossings with its K22 certificate `k06-proxy`; tracks flags; refuses any call that does not carry a step token for an open step of the session's signed plan; enforces step, token and time limits | Go, unit `k06-proxy` of the same program as the controller and with the same database |
 | Trigger service | Schedules, event subscriptions, de-duplication | Go, part of the controller |
 
 ### 1.1 Sandbox lifecycle (ADR-0019)
 
-The controller does not create pods itself. It uses the resources of `kubernetes-sigs/agent-sandbox` (Apache-2.0):
+The controller starts no container itself. It has one port for sandboxes, with a claim, an end and a list of those that exist. What a sandbox has to give is written there as data for each class (`session`, `extraction`, `test`):
 
-| Resource | Use in K06 |
+| Demand | Value |
 |---|---|
-| `SandboxTemplate` | One per sandbox class (`session`, `extraction`, `test`): image digest, `runsc` RuntimeClass (or Kata per site), hardening of section 1, resource limits, network policy that allows only the session proxy |
-| `SandboxWarmPool` | Pre-started sandboxes per class and node pool; size per site, default 5 for `session`, 0 for `test` |
-| `SandboxClaim` | One per session; binds a warm sandbox to the session id, or starts a new one when the pool is empty |
-| `Sandbox` | Deleted at session end; never returned to the pool |
+| Isolation | No kernel shared with the host's programs: gVisor (`runsc`), or a microVM such as Kata where a site demands it |
+| Program | The agent program, named by the digest of its image, and nothing else |
+| Rights | Not root, no capability, no way to new privileges, the default filter for system calls |
+| Files | Read-only root, no path of the host; what the program writes is in memory and small |
+| Network | The session proxy and nothing else, not even names |
+| Given to it | No certificate, no token of a service account, no setting. Only at the claim: the session, a ticket for one use, the address of the proxy and the trust anchors to know it by |
+| Limits | Processor, memory, processes and wall time of the class |
+| Life | One session. Deleted at its end, never used again |
 
-A warm sandbox has no runtime key, no DPoP key, no token and no session data. It receives the session id only when claimed, and generates its keys after that. The controller stores its own session state in PostgreSQL; agent-sandbox state is never the source of truth. If agent-sandbox is unavailable, no session starts and the API answers 503.
+An adapter says which of these it enforces. If one is missing, or the adapter cannot say, the session does not start: `k06.unavailable.sandbox`. There is no weaker way out. The same answer comes when the runtime of the sandboxes is away.
+
+Sandboxes may wait before they are claimed (a warm pool per class; default 5 for `session`, 0 for `test`). One that waits has no key, no token and no data. It makes its key after the claim, because the ticket comes only then. The state of a session is in the database of K06; what the runtime of the sandboxes reports is never the truth about a session.
+
+ADR-0019 names `kubernetes-sigs/agent-sandbox` for installations on Kubernetes: a `SandboxTemplate` per class, a `SandboxWarmPool`, one `SandboxClaim` per session. It fits this port, and so does any other runtime that meets the table.
 
 ---
 
@@ -52,12 +63,12 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 
 1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
 2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); the agent's switchable feature on in the area (`front.agents` for front agents, `people.availability-agents` for people-related agents; K18 LLD part 2, ADR-0028), where every session that `k01-front` or `k01-voice` starts counts as one of a front agent, because these units take only requests from outside; delegation valid (K02); K16 reservation for the session's expected cost.
-3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `agent_request` for inbound requests from K01 (ADR-0022), `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
+3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `agent_request` for inbound requests from K01 (ADR-0022), `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
 4. **Plan:** the agent files its task plan with K02 (every step: crossing, kind, action or tool, target, scopes, data class, estimate). A question to the assistant is an `ask` step with crossing `k05` (K02 LLD part 2, 4.1); a request to another agent, and the answer to an inbound request, are `disclose` steps with crossing `k01` (4.2). In interactive mode K01 shows the plan to the person when a step writes or leaves the person's own data. More work later needs a new plan under the same grant.
 5. **Loop:** the agent loop runs the plan's steps. For each step it obtains one single-use step token from K02 (30 s for reads, 180 s for model calls, writes and `ask` at most) and calls through the proxy; the crossing consumes the token. A failed step may be retried once against its failure entry; a second failure ends the plan and the agent reports to the person (K02 LLD part 2, 5).
 6. **Actions:** declared to K11 (H1) with their plan step; the session waits for decision and approval; in interactive mode the person approves in K01.
-7. **Seal:** before the answer is released, the controller writes its hash to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
-8. **End:** answer delivered; run record to K12 (L1); K16 commit; plan and task grant closed in K02; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
+7. **Seal:** before the answer is released, its hash is written to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
+8. **End:** answer delivered; run record to K12 (L1); plan and task grant closed in K02; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`. The sandbox goes first when the session is killed, and last otherwise. Each of these is written down as open when the session ends and repeated until it has worked, also during a halt: nothing of a session that is over stays behind because a component was away.
 
 | State | Meaning |
 |---|---|
@@ -75,13 +86,28 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 | Wall time | `max_runtime` of the agent, at most 30 min interactive, 60 min trigger |
 | Waiting for a person | 24 h, then the session ends |
 | Parallel sessions per agent | 5; per area 50 |
-| Model tokens | from the K16 reservation |
+| Cost of its model calls | The amount reserved in K16 for the session; K10 says after each call what it cost, and the proxy adds it up |
 
+These are the limits of one session. What an agent, a person or an area may use in all is a matter of K16: K02 signs no plan before K16 has reserved its budget (K02 LLD part 2, 4), and K16 counts every action when it is declared (K11 LLD 2.1). K06 starts no step that K16 has not said yes to in this way, and it counts no actions.
 
 ### 2.2 Approved drafts and workflow starts
 
 - **Approved draft.** A session that read untrusted content and sensitive data (e.g. a customer mail and the order history) cannot send. It delivers its draft to the principal (`deliver` step, 4.2). When the person approves the draft in K01, possibly edited, K01 starts a new session of the same agent with mode `interactive` whose only input is the approved text, marked `person_approved`. That input does not set `untrusted_input`: the person has read and adopted it. The new session may read sensitive data and declare the send; K11 and the guardians check the content as usual.
 - **Workflow start.** An agent hands work to people (e.g. an escalation to the HR helpdesk) by declaring the K11 action type `workflow.start` (target kind `workflow`, the admitted K07 definition, inputs that validate against the definition's input schema). It is an external effect; the run belongs to the session's principal (K07 LLD 3).
+
+### 2.3 Order of a start
+
+| Step | Who | If it fails |
+|---|---|---|
+| 1. The checks of step 2 above | Controller | Refusal with its code; no session exists |
+| 2. Row `starting` and evidence `k06.session` (`started`) | Controller | No session (I-03) |
+| 3. Claim of a sandbox with the session and a ticket for one use | Controller | `k06.unavailable.sandbox` |
+| 4. The agent program makes its key and hands in ticket and public key; the proxy notes the key at the session | Sandbox, proxy | The session ends after 30 s without a sign of the sandbox |
+| 5. Runtime and task grant at K02 for this key | Controller, under its certificate `k06` | Refusal of K02, e.g. `k06.forbidden.delegation` |
+| 6. The program gets its brief: definition of the agent, input, scopes, limits | Proxy | As in 4 |
+
+The caller gets its answer after step 6, or as soon as one step has failed. From step 2 on a failure ends the session with `failed` and closes what has been opened (step 8 of the lifecycle). The proxy, which the sandbox can reach, never asks K02 for a runtime or a grant; only the controller does.
+
 ---
 
 ## 3. Modes and delegation
@@ -107,9 +133,19 @@ K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-bui
 | A model | A real call of K10 with a model of the definition |
 | Something its definition does not name | A refusal, as in every session |
 
-The rule of two (4), the autonomy, and the limits of steps and time work as in every session, because they are what is tested. Test sessions wait behind all others when the sandboxes are full.
+The rule of two (4), the autonomy, and the limits of steps and time work as in every session, because they are what is tested. Test sessions wait behind all others when the sandboxes are full. They have no events, because an event names the agent by its pseudonym at K02, and there is none; their entries in the evidence chain have the mode `test`.
 
 `getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
+
+### 3.2 Presence of the person
+
+A session in mode `interactive` works while its person is there, that is as long as they are signed in.
+
+- K06 needs the token of the person once: with it the controller asks K02 for the task grant of their request (`user_request`), while the call of K01 lasts. K06 keeps no token of a person, and neither the proxy nor the sandbox ever has one.
+- K02 knows the sign-in behind the grant and looks at it again before every step token. When it has ended, K02 closes the grant with its plans and says so (`k02.task-grant.closed`). K06 then ends the session with `left`, whatever it does.
+- A session that is `waiting` can outlive its grant, which ends after an hour at most. When the person answers, their token comes with the answer, and the controller gets a new grant for that request. After 24 h without an answer the session ends with `timeout`.
+- A session for an inbound request (`agent_request`), of a trigger or of a workflow step has no person who is there. Its mandate is another one, it works under a standing delegation, and it ends with its limits.
+- What the person's memory holds about the task the controller fetches at the start with the same token (K12 `recall`) and puts into the brief. Sessions without the person's token have no memory.
 
 ---
 
@@ -126,7 +162,7 @@ The proxy keeps three flags per session. They only ever switch on. Sessions of f
 The K04 admission names which two the agent may combine (`rule_of_two`). Before forwarding a call, the proxy computes the flags after the call:
 
 - If the call would set a flag the profile does not allow, or a third flag, the proxy refuses with `k06.forbidden.rule_of_two`, writes `k06.session` (`blocked`) and emits `k06.session.blocked`. The agent receives the refusal as a tool result and may continue.
-- For K09 reads, the proxy adds the filter that excludes content which would set a forbidden flag (e.g. `trust: internal` only, or data class ≤ `internal`), so that reads succeed with less instead of failing.
+- For K09 reads, the proxy leaves out the passages that would set a forbidden flag, or whose data class is above that of the step, and says how many (part 2, 4), so that reads succeed with less instead of failing.
 - Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
 
 ### 4.1 Structured extraction
@@ -146,8 +182,12 @@ This is what makes the reference example work: the 8:00 mail summary reads the o
 | Kind | Source | Rules |
 |---|---|---|
 | `schedule` | Cron expression with time zone | At most every 5 min |
-| `event` | CloudEvents type and filter from K07, K09 (new or changed object in a space), K11 (action executed) | De-duplicated by event id; rate limit per trigger (default 60/h) |
+| `event` | CloudEvents type and filter from K07, K09 (new or changed object in a space), K11 (action executed) | De-duplicated by event id; at most as many fires in an hour as the order says, never more than 60 |
 | `manual` | Person presses start in K01, or "run now" on a schedule or event trigger | Same checks as every other start: K14, K04, delegation, K16; runs in background |
+
+**What a trigger runs is what the person signed.** A trigger of the kinds `schedule` and `event` belongs to one signed standing order (K02 LLD part 2, 6) and takes agent, delegation, task, scopes, the schedule or the event, and expiry from it. K06 reads the order at K02 and keeps nothing that could differ. The order does not say the purpose, nor what happens at daylight saving and after an outage (5.1); `createTrigger` sets these. K06 also creates the trigger by itself when K02 reports the order (`k02.standing-order.signed`), with the purpose `act-on-behalf` and the defaults of 5.1. An order has one trigger.
+
+A `manual` trigger has no order. The person gives agent, delegation, task, scopes and expiry with `createTrigger`, and starts it with `fireTrigger`. The mandate of such a fire is the request of the person at that moment (`user_request`), also for "run now" on a trigger with an order; the session then goes on without the person, under the standing delegation.
 
 ### 5.1 Schedule semantics (ADR-0019)
 
@@ -168,7 +208,7 @@ This is what makes the reference example work: the 8:00 mail summary reads the o
 - An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
 - Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.
 
-A trigger names agent, purpose, input template, delegation, the signed standing order, the scopes its task needs, and expiry (≤ order expiry). It stops when K02 reports the order ended (`k02.standing-order.ended`), and pauses when the delegation is past review, when the admission is not `admitted`, when K14 halts the agent, or on a loop (5.2).
+A trigger expires when K02 reports the order ended (`k02.standing-order.ended`), and pauses when the delegation is past review, when the admission is not `admitted`, when the feature of the agent is off, when K14 halts the agent, or on a loop (5.2). Every fire, also one that did not start a session, stays with its reason for `listFires`.
 
 ### 5.2 Loop protection
 
@@ -182,7 +222,7 @@ Rate limits and K16 budgets stop a loop only late. Each session therefore carrie
 
 ## 6. Kill and halt
 
-- `k14.halted` for installation, area, agent or tool: the controller ends affected sessions within 5 s (pod deletion), K02 revokes their runtimes; pending K11 declarations are withdrawn.
+- `k14.halted` for installation, area, agent or tool: the controller ends affected sessions within 5 s (deletion of the sandbox), K02 revokes their runtimes; pending K11 declarations are withdrawn.
 - `k04.admission.changed` to `suspended` or `revalidation`: no new sessions; running sessions end after the current step.
 - `k02.delegation.revoked`: sessions on that delegation end immediately.
 - `k18.feature` with change `deactivated`: no new sessions of agents bound to that feature in the named areas; running ones end after the current step, reason `feature_off` (ADR-0028).
@@ -193,11 +233,15 @@ Rate limits and K16 budgets stop a loop only late. Each session therefore carrie
 
 | Entity | Fields |
 |---|---|
-| `session` | id, run, agent, version, area, purpose, mode, delegation, task grant, task plans, trigger, state, flags, steps, started, ended, end reason, reservation |
-| `step` | session, number, kind (`model`, `knowledge`, `memory`, `action`, `extraction`, `message`), target, result class, tokens, duration, flags after |
-| `trigger` | id, agent, person (pseudonym), kind, spec, purpose, input template, delegation, standing order, scopes, state (`active`, `paused`, `expired`), last fired |
+| `session` | id, run, person (pseudonym), agent, version, area, purpose, mode, delegation, workflow step or request, trigger, runtime with its public key, task grant, newest task plan, state, flags, highest data class read, steps, cost, started, ended, end reason; sealed: input, open question, answer |
+| `step` | session, number, kind (`model`, `knowledge`, `memory`, `tool`, `action`, `ask`, `disclose`, `deliver`, `extraction`, `message`), plan and step in it, attempt, target, result class, cost, duration, flags after |
+| `message` | session, number, whose word it is, fetched by the agent; sealed: text |
+| `definition` | hash of the manifest, manifest of the admitted version (from K04) |
+| `trigger` | id, agent, person (pseudonym), kind, schedule or event, purpose, delegation, standing order, scopes, expiry, state (`active`, `paused`, `expired`), pause reason, last fired; sealed: task |
+| `fire` | trigger, scheduled time (unique with the trigger), source event (unique with the trigger), state (`waiting`, `started`, `skipped`, `missed`), reason, session, what caused it (5.2) |
+| `closing` | session, what is still to be closed (sandbox, runtime, task grant, declarations, run record, events), next try |
 
-Step content is not stored by K06; content lives in the run record (K12, pseudonymised) and the evidence chain.
+K06 does not store the content of steps; content lives in the run record (K12, pseudonymised) and the evidence chain. What it has to keep until somebody fetches it is sealed with a data key of the purpose `k06.data` (K18): the input until the sandbox has it, messages, the open question, the answer and the task of a trigger. All of it is deleted 30 days after the session has ended (configurable); what is left then says nothing about what the session was about.
 
 ---
 
@@ -210,14 +254,20 @@ Step content is not stored by K06; content lives in the run record (K12, pseudon
 | `k06.forbidden.rule_of_two` | Call would combine three properties or one the profile does not allow |
 | `k06.forbidden.delegation` | No valid delegation, standing order or task grant |
 | `k06.forbidden.plan` | Call outside the session's signed plan, or without a step token |
+| `k06.forbidden.session` | Only at the session proxy: the caller has not proven to be the agent program of a session (part 2, 3) |
 | `k06.conflict.limit` | Parallel session limit reached |
-| `k06.halted` | K14 halt in scope |
+| `k06.conflict.ended` | The session or the trigger has ended |
+| `k06.conflict.used_up`, `k06.conflict.busy` | Only for the agent program: a limit of the session is reached; another call is under way, or the session waits for somebody (part 2, 3) |
+| `k06.unavailable.sandbox` | No sandbox, or none that gives what its class demands (1.1) |
+| `k06.halted.*` | K14 halt in scope, or its state, K13 or the keys not known |
+
+Codes that every component has are in [`error-reasons.yaml`](../../../contracts/error-reasons.yaml).
 
 ---
 
 ## 9. Operations and tests
 
-Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; warm sandboxes hold no keys before a claim; answer withheld when the seal write fails; schedule semantics (daylight saving gap and overlap, catch-up, lateness, one fire per time under concurrent controllers, manual start passes all checks, one failing trigger does not stop others); filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; self-trigger and chain-length loops through K11 events, K09 change events and inbound hooks; pause on `sign_in_required`; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
+Controller with 2 instances, which share the work on triggers by locks in the database; proxy with 2 instances, each of which can serve every sandbox (part 2, 1); sandboxes apart from the other programs of the installation. Tests: each flag and each combination; warm sandboxes hold no keys before a claim; answer withheld when the seal write fails; schedule semantics (daylight saving gap and overlap, catch-up, lateness, one fire per time under concurrent controllers, manual start passes all checks, one failing trigger does not stop others); filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; self-trigger and chain-length loops through K11 events, K09 change events and inbound hooks; pause on `sign_in_required`; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
 
 ---
 

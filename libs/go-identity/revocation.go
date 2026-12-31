@@ -84,7 +84,6 @@ func (t *Trust) loadList(ctx context.Context, key listKey) error {
 func (t *Trust) fetchList(ctx context.Context, key listKey) error {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
-	asked := t.now()
 	der, err := t.source.RevocationList(ctx, key.authority, key.partition)
 	if err != nil {
 		return fmt.Errorf("load revocation list %s/%d: %w", key.authority, key.partition, err)
@@ -100,10 +99,6 @@ func (t *Trust) fetchList(ctx context.Context, key listKey) error {
 	}
 	previous := t.lists[key]
 	if previous != nil && parsed.Number.Cmp(previous.number) < 0 {
-		// A load that was already under way when the newer list arrived was only overtaken by it.
-		if asked.Before(previous.loaded) {
-			return nil
-		}
 		return fmt.Errorf("revocation list %s/%d went back: %w", key.authority, key.partition, ErrNoFreshList)
 	}
 	t.lists[key] = t.follow(previous, parsed)

@@ -6,10 +6,13 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -107,6 +110,43 @@ func (c *component) exchange(
 		c.t.Fatal(err)
 	}
 	return response.StatusCode, received
+}
+
+// Without TLS there is no HTTP/2, and only HTTP/1.1 has one time limit for everything it reads.
+func TestAnAnswerCanTakeLongerThanItsRequest(t *testing.T) {
+	handler, err := server.New(server.Settings{
+		Catalogue: servicetest.Catalogue(t, "k09"), Log: slog.New(slog.DiscardHandler), Verifier: &callctx.Verifier{},
+		Provided: []server.Provided{{
+			Contract: contract.MustLoad(testContract),
+			Handlers: server.Handlers{"readOpen": func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(500 * time.Millisecond):
+					return server.JSON(http.StatusOK, note{"at last"}), nil
+				}
+			}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hurried := httptest.NewUnstartedServer(handler)
+	hurried.Config.ReadTimeout = 50 * time.Millisecond
+	hurried.Start()
+	defer hurried.Close()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, hurried.URL+"/v1/open", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := hurried.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("status %d", response.StatusCode)
+	}
 }
 
 func TestEveryCheckHasItsOwnCode(t *testing.T) {

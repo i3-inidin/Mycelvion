@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/deletions"
 )
 
 // Subjects of K09 that say what is gone.
@@ -45,19 +46,24 @@ func Provider(address string) client.Provider {
 // part is a part of the deletion log. The watermark is the number of the last deletion in the log.
 type part struct {
 	Deletions []struct {
-		Object   wire.ID `json:"object"`
-		Sequence int64   `json:"sequence"`
+		Object wire.ID `json:"object"`
+		// Statements became invalid with the object, because they name it as a source.
+		Statements []wire.ID `json:"statements"`
+		Sequence   int64     `json:"sequence"`
 	} `json:"deletions"`
 	Watermark int64 `json:"watermark"`
 }
 
-// objects returns what is gone.
-func (p part) objects() []wire.ID {
-	gone := make([]wire.ID, 0, len(p.Deletions))
+// gone returns the originals and statements that are gone, each with the cause.
+func (p part) gone() map[wire.ID]string {
+	causes := make(map[wire.ID]string, len(p.Deletions))
 	for _, each := range p.Deletions {
-		gone = append(gone, each.Object)
+		causes[each.Object] = deletions.Original
+		for _, statement := range each.Statements {
+			causes[statement] = deletions.Statement
+		}
 	}
-	return gone
+	return causes
 }
 
 // end returns the number of the last deletion in the part.

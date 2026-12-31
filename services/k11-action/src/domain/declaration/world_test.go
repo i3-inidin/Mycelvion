@@ -158,16 +158,19 @@ func (w *world) Decide(_ context.Context, question decision.Question) (decision.
 	if w.allowed {
 		result = "allow"
 	}
-	decided := decision.Decision{ID: wire.NewID(), Result: result, PolicyVersion: "7"}
+	decided := decision.Decision{ID: wire.NewID(), Result: result, PolicyVersion: "7", Rules: []string{"baseline-1"}}
 	return decided, w.ask("k03")
 }
 
-func (w *world) Reserve(_ context.Context, needs declaration.Needs) (wire.ID, bool, error) {
+func (w *world) Reserve(_ context.Context, needs declaration.Needs) (declaration.Room, error) {
 	w.needs = needs
-	if err := w.ask("k16"); err != nil || !w.fits {
-		return "", false, err
+	if err := w.ask("k16"); err != nil {
+		return declaration.Room{}, err
 	}
-	return wire.NewID(), true, nil
+	if !w.fits {
+		return declaration.Room{Short: []string{"mail.per-agent-day"}}, nil
+	}
+	return declaration.Room{Reservation: wire.NewID()}, nil
 }
 
 func (w *world) Release(ctx context.Context, _ wire.ID) {

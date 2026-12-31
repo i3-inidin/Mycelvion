@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.10 (the web frontend is a unit of its own, 1; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -35,7 +35,7 @@ flowchart LR
 | Channel core | Shared library: token exchange per audience, purpose, run ID, `traceparent`, uniform errors | Go |
 | Session store | Sessions with references to K02 tokens (encrypted) | PostgreSQL |
 
-All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k01-api`, plus the TypeScript `k01-teams`).
+All Go parts are one program, the unit `k01-access`. The web frontend is a unit of its own, `k01-web`, but it runs in the browser: its files are in the image of `k01-access`, which gives them out. The Teams adapter is the unit `k01-teams`.
 
 ---
 
@@ -81,7 +81,7 @@ The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a pers
 
 ### 2.4 REST
 
-`k01.api.v1` exposes the same functions as the web app for programs: ask (one answer, or the events of K05 as a stream), own conversations, feedback on own answers, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01` (part 4, 1).
+`k01.api.v1` exposes the same functions as the web app for programs: ask (one answer, or the events of K05 as a stream), own conversations, feedback on own answers, search, cite, own delegations and their reviews, own budget, own memory, own data requests, reports about agents and tools, incidents and obligations, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01` (part 4, 1).
 
 ### 2.5 Slack (stage 2) and A2A (stage 3)
 
@@ -121,8 +121,10 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 | My agents | Agents the person owns or is responsible for; reviews; the personal instance (2.7) | K02 |
 | My agents' activity | What the person's agents did: plans, steps, standing order fires and answered inbound requests where the person is principal, from K02 plans and K13 entries, under purpose `personal-memory`; no administrator sees this view | K02, K13 |
 | Referrals | Declarations referred to the person as approver; confirm or reject with a justification | K11 |
+| Unresolved actions | Actions of the person's agents, or of a tool they answer for, of which nobody knows whether they took place; the person looks it up in the target system and says so (ADR-0034) | K11 |
 | My budget | Own consumption against budgets | K16 |
-| My data | Request access or erasure; see personal memory | K17, K12 |
+| My data | Request access, erasure, rectification or objection; read what each component has, and the proof; see, add, change and delete personal memory | K17, K12 |
+| Reports and incidents | Report what an agent or a tool has done; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
 | Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
 | Administration | Policy sets, catalogues, sources, routing rules, budgets, halts, for authorised roles | K03, K09, K10, K16, K14 |
 

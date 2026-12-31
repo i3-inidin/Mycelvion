@@ -1,0 +1,95 @@
+// Tests of an instance that compares the store with the evidence chain.
+
+package rollout
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
+)
+
+// An area where the store contradicts the evidence chain halts on every instance in the same way. Neither
+// the other areas nor an instance that starts have to wait for the end of that.
+func TestAContradictionHaltsItsArea(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		sales, works := approved(t, "sales", 1), approved(t, "works", 1)
+		store.enforce(sales)
+		store.enforce(works)
+		first := store.join(t)
+		reason := fmt.Errorf("%w: somebody was here", lifecycle.ErrUnproven)
+		store.change(func() { store.disputed = map[wire.Area]error{"sales": reason, "support": reason} })
+		pass(patrol)
+		second := store.join(t)
+		works = approved(t, "works", 2)
+		store.enforce(works)
+		pass(beat)
+		for _, member := range []*member{first, second} {
+			member.halts("sales")
+			member.halts("support")
+			member.has("works", works)
+			member.has("desk")
+			if _, err := member.Book.InForce("sales"); !errors.Is(err, lifecycle.ErrUnproven) {
+				t.Errorf("whoever asks does not learn why: %v", err)
+			}
+			if member.Book.Current() != nil || !errors.Is(member.Book.Failures(), lifecycle.ErrUnproven) {
+				t.Errorf("health: %v, %v", member.Book.Current(), member.Book.Failures())
+			}
+		}
+		if first.Book.Version() != second.Book.Version() {
+			t.Errorf("the rules have the names %s and %s", first.Book.Version(), second.Book.Version())
+		}
+		plan, standings := store.state()
+		for name, standing := range standings {
+			if standing.Generation != plan.Generation {
+				t.Errorf("the others wait for %s", name)
+			}
+		}
+
+		store.change(func() { store.disputed = nil })
+		pass(patrol)
+		first.has("sales", sales)
+		second.has("sales", sales)
+		heard := first.heard()
+		if len(heard) != 2 || !strings.Contains(heard[0], "somebody was here") || heard[1] != "" {
+			t.Errorf("heard %q", heard)
+		}
+	})
+}
+
+// The rules in the book are from the last comparison. They go on without another one until somebody changes
+// the rules: nobody takes over what the evidence chain has not confirmed.
+func TestWithoutTheEvidenceChainNobodyTakesOverRules(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		sales := approved(t, "sales", 1)
+		store.enforce(sales)
+		member := store.join(t)
+		store.change(func() { store.silent = errGone })
+		pass(patrol + 2*beat)
+		member.has("sales", sales)
+		if member.Book.Current() != nil || !errors.Is(member.Book.Uncompared(), errGone) {
+			t.Errorf("health: %v, %v", member.Book.Current(), member.Book.Uncompared())
+		}
+		if err := store.enter(t).Start(t.Context()); !errors.Is(err, errGone) {
+			t.Errorf("an instance starts: %v", err)
+		}
+		if _, standings := store.state(); len(standings) != 1 {
+			t.Error("the others wait for an instance that has not started")
+		}
+		next := approved(t, "sales", 2)
+		store.enforce(next)
+		pass(beat)
+		member.halts("sales")
+		member.halts("works")
+
+		store.change(func() { store.silent = nil })
+		pass(beat)
+		member.has("sales", next)
+		if heard := member.heard(); member.Book.Uncompared() != nil || len(heard) != 2 || heard[1] != "" {
+			t.Errorf("heard %q, health: %v", heard, member.Book.Uncompared())
+		}
+	})
+}

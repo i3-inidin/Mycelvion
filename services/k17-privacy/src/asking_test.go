@@ -49,7 +49,7 @@ func TestAnErasureGoesOnAfterALegalHold(t *testing.T) {
 	s.done(made.ID, 1, "done", "k02")
 	s.pass(time.Hour)
 	s.reaches(mia, made.ID, "k16", "refused_legal_hold")
-	s.done(made.ID, 1, "done", others[:5]...)
+	s.done(made.ID, 1, "done", allBut("k02", "k16")...)
 	if found := s.sees(mia, made.ID); found.State != "kept_by_legal_hold" || !k16.Has(t, mia) {
 		t.Errorf("under the hold: %+v", found)
 	}

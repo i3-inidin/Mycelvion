@@ -6,28 +6,11 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
-	"sync/atomic"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
 )
-
-// heldSource hands over its first list only when the test allows it.
-type heldSource struct {
-	*localca.Authority
-	used         atomic.Bool
-	signed, goOn chan struct{}
-}
-
-func (s *heldSource) RevocationList(ctx context.Context, authority string, partition int) ([]byte, error) {
-	der, err := s.Authority.RevocationList(ctx, authority, partition)
-	if s.used.CompareAndSwap(false, true) {
-		close(s.signed)
-		<-s.goOn
-	}
-	return der, err
-}
 
 // oldSource hands over the same list again and again.
 type oldSource struct {
@@ -48,23 +31,6 @@ func trustInUse(t *testing.T, authority *localca.Authority) *identity.Trust {
 		t.Fatal(err)
 	}
 	return trust
-}
-
-func TestAnOvertakenListIsNoError(t *testing.T) {
-	ctx, authority := context.Background(), newAuthority(t, "test")
-	trust := trustInUse(t, authority)
-	source := &heldSource{Authority: authority, signed: make(chan struct{}), goOn: make(chan struct{})}
-	trust.SetSource(source)
-	slow := make(chan error, 1)
-	go func() { slow <- trust.RefreshLists(ctx) }()
-	<-source.signed
-	if err := trust.RefreshLists(ctx); err != nil {
-		t.Fatal(err)
-	}
-	close(source.goOn)
-	if err := <-slow; err != nil {
-		t.Errorf("a list that a newer one overtook gives %v", err)
-	}
 }
 
 func TestAListThatGoesBackIsRefused(t *testing.T) {

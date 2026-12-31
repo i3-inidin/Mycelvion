@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use http::{HeaderName, Uri};
 use mycelvion_contract::{Cause, Contract};
 use mycelvion_service::Settings;
+use mycelvion_store::SignIn;
 use serde::Deserialize;
 
 use crate::domain::action_type::{self, ActionTypes};
@@ -27,6 +28,8 @@ pub struct Config {
     pub listen: String,
     /// Where K19 is.
     pub ledger: String,
+    /// The database of the guardian.
+    pub database: SignIn,
 }
 
 impl Config {
@@ -38,6 +41,7 @@ impl Config {
                 .optional("TOOL_LISTEN")
                 .unwrap_or_else(|| LISTEN.to_owned()),
             ledger: settings.address("K19_ADDRESS"),
+            database: SignIn::read(settings),
         }
     }
 }

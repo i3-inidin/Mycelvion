@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/ci"))
 
-from changed_units import changed_files, find_units  # noqa: E402
+from changed_units import changed_files, find_units, images  # noqa: E402
 
 TOOLS = ("tools/supply-chain/", ".github/workflows/supply-chain.yml")
 BASES = "tools/containers/"
@@ -91,7 +91,7 @@ def main() -> None:
         return
     # An all-zero base is what GitHub sends for the first push of a branch.
     base = arguments.base if arguments.base.strip("0") else ""
-    services = sorted(unit for unit in find_units() if unit.startswith("services/"))
+    services = images(find_units())
     changed = changed_files(base) if base else list(TOOLS)
     known = programs_of(base) if base else set()
     targets = chosen(changed, services, programs_of("HEAD"), known)

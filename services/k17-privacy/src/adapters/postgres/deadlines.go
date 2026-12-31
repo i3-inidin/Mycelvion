@@ -1,5 +1,5 @@
 // What becomes due in data requests without anybody who calls: the next holders, repeats, holders whose
-// data no legal hold keeps any more, and the alert about those that are missing.
+// data no legal hold keeps any more, the destruction of keys, and the alert about those that are missing.
 
 package postgres
 
@@ -22,21 +22,24 @@ import (
 
 const (
 	unfinished = "SELECT id::text FROM data_request WHERE ended IS NULL ORDER BY id"
-	// lockFree leaves out a request that somebody else is changing at the moment. The next round sees it.
-	lockFree = lockRequest + " SKIP LOCKED"
+	// lockFree leaves out a request that has ended in the meantime, or that somebody else is changing at the
+	// moment. The next round sees it.
+	lockFree = "SELECT id FROM data_request WHERE id = $1 AND ended IS NULL FOR UPDATE SKIP LOCKED"
 	// heldFor returns the holders whose data of a person a legal hold keeps.
 	heldFor = `SELECT DISTINCT unnest(holders) FROM legal_hold JOIN legal_hold_person ON hold = id
 WHERE person = $1 AND ` + inForce
 )
 
-// late counts the requests that holders have not confirmed after too long a time.
+// late counts the requests that wait for too long a time.
 type late struct {
 	requests int
-	// parts has their number by holder and kind.
+	// unproven has the number of those that wait only for their proof package.
+	unproven int
+	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 }
 
-// add counts a request if holders are missing for too long.
+// add counts a request if somebody is missing for too long.
 func (l *late) add(request *requests.Request) {
 	missing := request.Missing()
 	if request.Delayed.IsZero() || len(missing) == 0 {
@@ -53,37 +56,59 @@ func (l *late) add(request *requests.Request) {
 
 // notice says how many there are and who is missing; it is empty if there are none.
 func (l *late) notice() string {
-	if l.requests == 0 {
-		return ""
+	var said []string
+	if l.requests > 0 {
+		said = append(said, fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
+			strings.Join(slices.Sorted(maps.Keys(l.parts)), ", ")))
 	}
-	return fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
-		strings.Join(slices.Sorted(maps.Keys(l.parts)), ", "))
+	if l.unproven > 0 {
+		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
+	}
+	return strings.Join(said, "; ")
 }
 
-// Proceed looks at every request that has not ended. The notice names the delayed ones. An error in one
-// request does not hold up the others; when a provider does not answer, all of them wait.
+// Proceed looks at every request that has not ended, and ends those for which nothing is left to do. The
+// notice names the delayed ones. An error in one request does not hold up the others, but without the
+// evidence chain all of them wait. If K18 does not answer, it gets no more orders in this round, and
+// everything else is done.
 func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	open, err := r.unfinished(ctx)
 	if err != nil {
 		return "", err
 	}
-	found := late{parts: map[string]map[requests.Kind]int{}}
+	found, orders := late{parts: map[string]map[requests.Kind]int{}}, true
+	var finished []*requests.Request
 	for _, id := range open {
-		request, failure := r.proceed(ctx, id)
-		if stopped, known := problem.As(failure); known && stopped.Class == problem.Halted {
+		request, failure := r.proceed(ctx, id, orders)
+		stopped, known := problem.As(failure)
+		if known && stopped.HasReason("halted.evidence") {
 			return "", failure
 		}
+		if known && stopped.HasReason("halted.keys") {
+			orders = false
+		}
 		err = errors.Join(err, failure)
-		if failure == nil && request != nil {
+		if request != nil {
 			found.add(request)
 		}
+		if request != nil && request.Finished() {
+			finished = append(finished, request)
+		}
 	}
-	for _, holder := range r.Holders {
-		for _, kind := range requests.Kinds {
+	r.measure(found)
+	unproven, failure := r.finish(ctx, finished)
+	found.unproven = unproven
+	return found.notice(), errors.Join(err, failure)
+}
+
+// measure reports for each component how many requests wait for it, also that there are none.
+func (r *Requests) measure(found late) {
+	for _, kind := range requests.Kinds {
+		r.Measure(kind, requests.KeyService, found.parts[requests.KeyService][kind])
+		for _, holder := range r.Holders {
 			r.Measure(kind, holder.Component, found.parts[holder.Component][kind])
 		}
 	}
-	return found.notice(), err
 }
 
 // unfinished returns the requests that have not ended, the oldest first.
@@ -99,43 +124,80 @@ func (r *Requests) unfinished(ctx context.Context) (found []wire.ID, err error) 
 	return found, err
 }
 
-// proceed does what is due in one request and returns it; nil if somebody else has it at the moment.
-func (r *Requests) proceed(ctx context.Context, id wire.ID) (request *requests.Request, err error) {
+// proceed does what is due in one request and returns it; nil if it has ended or somebody else has it.
+// Orders says whether K18 gets any. That it does not answer is an error too, but all the rest is kept.
+func (r *Requests) proceed(
+	ctx context.Context, id wire.ID, orders bool,
+) (request *requests.Request, err error) {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(privacy.Purpose))
 	defer cancel()
+	var unanswered error
 	err = r.Database.Write(ctx, func(tx pgx.Tx) error {
 		if request, err = r.lock(ctx, tx, lockFree, id); err != nil || request == nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, heldFor, string(request.Subject))
+		now := r.Now()
+		held, err := r.held(ctx, tx, request.Subject)
 		if err != nil {
 			return err
 		}
-		held, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		released := request.Release(held, r.Now())
-		delayed, err := r.delay(ctx, tx, request)
-		if err != nil {
-			return err
-		}
+		released := request.Release(held, now)
 		asked, err := r.ask(ctx, tx, request)
-		if err != nil || !released && !delayed && !asked {
+		if err != nil {
+			return err
+		}
+		destroyed := false
+		if orders {
+			destroyed, unanswered = r.destroy(ctx, request, held, now)
+		}
+		told, err := r.tell(ctx, tx, request)
+		if err != nil || !released && !asked && !destroyed && !told {
 			return err
 		}
 		return r.save(ctx, tx, *request)
 	})
-	return request, err
+	return request, errors.Join(err, unanswered)
 }
 
-// delay tells once that holders are missing for too long. It says whether it has.
+// tell writes down once that nothing of the person is left, and once that somebody is missing for too long.
+// It says whether it has.
+func (r *Requests) tell(ctx context.Context, tx pgx.Tx, request *requests.Request) (bool, error) {
+	erased, err := r.erased(ctx, request)
+	if err != nil {
+		return false, err
+	}
+	delayed, err := r.delay(ctx, tx, request)
+	return erased || delayed, err
+}
+
+// held returns the holders whose data of a person a legal hold keeps.
+func (r *Requests) held(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) ([]string, error) {
+	rows, err := tx.Query(ctx, heldFor, string(person))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// erased proves once that nothing of the person is left. It says whether it has.
+func (r *Requests) erased(ctx context.Context, request *requests.Request) (done bool, err error) {
+	if !request.Destroyed() || request.Erased != (wire.EvidenceRef{}) {
+		return false, nil
+	}
+	if request.Erased, err = r.Journal.Erased(ctx, *request); err != nil {
+		return false, err
+	}
+	request.Entries = append(request.Entries, request.Erased)
+	return true, nil
+}
+
+// delay tells once that somebody is missing for too long. It says whether it has.
 func (r *Requests) delay(ctx context.Context, tx pgx.Tx, request *requests.Request) (bool, error) {
 	missing := request.Delay(r.Now())
 	if len(missing) == 0 {
 		return false, nil
 	}
-	entry, err := r.Journal.Changed(ctx, *request, requests.Step{Change: requests.WasDelayed, Missing: missing})
+	entry, err := r.prove(ctx, request, requests.Step{Change: requests.WasDelayed, Missing: missing})
 	if err != nil {
 		return false, err
 	}

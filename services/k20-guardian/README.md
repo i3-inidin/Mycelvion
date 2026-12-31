@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool. The operations of the contract are not built either.
+The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, and `detect` finds in the content what the prohibitions will ask about. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
 
 ## Contracts
 
@@ -16,6 +16,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
+| `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.1 | what a sender gets in place of the answer of the tool |
@@ -23,15 +24,15 @@ The unit has two listeners: one for its contract, and one for the requests to th
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K13, K14, K18 and K19. `tools/containers/build.sh services/k20-guardian` builds the image.
+The unit runs in a container with the other units of an installation; it needs K22, K13, K14, K18, K19 and a PostgreSQL database of its own. `tools/containers/build.sh services/k20-guardian` builds the image.
 
 ## Test
 
-`cargo test` in this directory; no containers. Several tests run the unit against stand-ins of the trust kernel and K19 and send it signed requests.
+`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens. Both need a PostgreSQL, which they start with Docker.
 
 ## Configuration
 
-The settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K13_ADDRESS`, `K14_ADDRESS`, `K18_ADDRESS`), with the prefix `MYCELVION_K20_`, and:
+The settings of every unit ([rust-service](../../libs/rust-service/README.md)), of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K13_ADDRESS`, `K14_ADDRESS`, `K18_ADDRESS`) and of the database ([rust-store](../../libs/rust-store/README.md): `DATABASE_…`), with the prefix `MYCELVION_K20_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -39,13 +40,18 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)) a
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
 | `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
 
-The unit reads the document once, when it starts. A document that does not match its contract, or that contradicts itself, ends the start.
+The unit reads the document once, when it starts. A document that does not match its contract, that contradicts itself, or whose trust anchor cannot be read, ends the start.
 
 ## Operations
 
-Health as in every unit; without a current halt state the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+Health as in every unit; without a current halt state or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+
+The database holds the IDs of used tokens until an hour after their end; while they are not forgotten, `used tokens` is a notice. All instances of a guardian share it. It must not lose what it has confirmed, so `synchronous_commit` stays on and a standby is synchronous. It needs no backup: after a loss the unit starts with an empty one. In the first half minute of a new database every request ends with `k20.halted.memory`, because nobody can say whether its token was used before.
+
+`mycelvion.k20.tls.classical_handshakes` counts the connections to the tool that are not post-quantum throughout, by their part: `certificate`, or `key-exchange` where the document allows it. Both are registered exceptions ([LLD](../../docs/components/K20-guardians/lld.md) 9).
 
 ## Security notes
 
 - The unit holds no credential of the tool: K11 sends it with each request (ADR-0033). The document that configures it never contains one.
+- The tool is known by its certificate, which has to come from the trust anchor of the document. The authorities of the operating system count for nothing.
 - What a guardian detects can be read without a certificate, so that nobody expects more of it than it does.

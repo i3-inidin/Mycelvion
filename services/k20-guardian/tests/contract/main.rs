@@ -2,6 +2,8 @@
 
 mod proxy;
 mod running;
+mod target;
+mod tool;
 mod unit;
 
 use std::collections::BTreeSet;

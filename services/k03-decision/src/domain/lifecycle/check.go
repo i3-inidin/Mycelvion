@@ -76,7 +76,7 @@ func (c *Checker) With(versions []Version) (*policy.Sets, error) {
 func (c *Checker) readKept(versions []Version) ([]*policy.Set, error) {
 	sets := make([]*policy.Set, 0, len(versions))
 	for _, version := range versions {
-		if err := version.intact(); err != nil {
+		if err := version.Intact(); err != nil {
 			return nil, err
 		}
 		set, err := c.read(version)

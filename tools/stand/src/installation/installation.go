@@ -41,7 +41,8 @@ func Load(repository fs.FS) (*Installation, error) {
 	return loaded, loaded.check()
 }
 
-// readUnits reads all descriptions. A program that people start themselves is left out.
+// readUnits reads all descriptions. What no installation runs is left out: a program that people start
+// themselves, and files that another unit gives out.
 func (i *Installation) readUnits(repository fs.FS) error {
 	paths, err := fs.Glob(repository, "services/*/unit*.json")
 	if err != nil {
@@ -57,7 +58,7 @@ func (i *Installation) readUnits(repository fs.FS) error {
 			first[unit.Name] = unit.Workload
 		}
 		switch {
-		case unit.Standalone:
+		case unit.Standalone, unit.ServedBy != "":
 		case !unit.Companion:
 			i.Units = append(i.Units, unit)
 		case i.Companion != nil:

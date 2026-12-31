@@ -35,6 +35,8 @@ type stage struct {
 	// settings are those of the unit.
 	settings map[string]string
 	unit     *trusttest.Unit
+	// address is that of the unit, also when it is not ready.
+	address string
 	// events are those that K12 gets.
 	events *knowledgetest.Listener
 }
@@ -68,7 +70,7 @@ func prepare(t *testing.T, subjects ...string) *stage {
 func (s *stage) run() {
 	s.t.Helper()
 	s.unit = s.Start(component(), s.settings)
-	s.unit.Address()
+	s.address = s.unit.Address()
 }
 
 // expect waits for the next event, which must be of a type, and reads its data.
@@ -77,11 +79,12 @@ func (s *stage) expect(kind string, data any) {
 	s.events.Expect(s.t, kind, data)
 }
 
-// caller calls the unit as K01 does for a person.
+// caller calls the unit as another component does.
 type caller struct {
 	stage *stage
 	calls *client.Client
-	token callctx.Token
+	// token is that of the person behind the calls, or nil.
+	token *callctx.Token
 }
 
 // as returns the calls of a person in an area.
@@ -90,11 +93,20 @@ func (s *stage) as(person wire.Pseudonym, area wire.Area) *caller {
 	return s.with(callctx.Token{Subject: person, Area: area, Scope: "read:knowledge"})
 }
 
-// with returns the calls with a token.
+// with returns the calls of K01 with a token.
 func (s *stage) with(token callctx.Token) *caller {
 	s.t.Helper()
-	provider := client.Provider{Workload: "k09", Address: s.unit.Address(), Contract: api.Retrieval}
-	return &caller{s, s.Client("k01", provider, s.Issuer.Session(token)), token}
+	return s.from("k01", &token)
+}
+
+// from returns the calls of a component, for the person of a token or on its own account.
+func (s *stage) from(workload string, token *callctx.Token) *caller {
+	s.t.Helper()
+	provider := client.Provider{Workload: "k09", Address: s.address, Contract: api.Retrieval}
+	if token == nil {
+		return &caller{s, s.Client(workload, provider, nil), nil}
+	}
+	return &caller{s, s.Client(workload, provider, s.Issuer.Session(*token)), token}
 }
 
 // call calls an operation and returns the refusal, or nil.
@@ -110,7 +122,7 @@ func (c *caller) fetch(
 ) (*client.Output, *problem.Problem) {
 	c.stage.t.Helper()
 	call := callctx.NewCall(purpose)
-	call.Token = &c.token
+	call.Token = c.token
 	ctx, cancel := callctx.With(c.stage.t.Context(), call)
 	defer cancel()
 	output, err := c.calls.Call(ctx, operation, input, answer)

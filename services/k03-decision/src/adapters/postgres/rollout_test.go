@@ -223,31 +223,46 @@ func TestInstancesPrepareOneVersionAtATime(t *testing.T) {
 	begin("four", nil)
 }
 
-// An instance that joins while the rules change gets the new ones: it waits until the step is kept.
-func TestNobodyJoinsDuringASwitch(t *testing.T) {
-	sets, _ := proposed(t, 1)
-	if err := sets.Begin(t.Context(), rollout.Preparation{ID: "one", Set: "sales", Number: 1}); err != nil {
-		t.Fatal(err)
-	}
-	joined := make(chan int64, 1)
-	enforce(t, sets, 1, lifecycle.ToActivate, func(ctx context.Context) {
-		if _, err := sets.Missing(ctx, "one"); err != nil {
-			t.Error(err)
-		}
-		go func() {
+// An instance that joins while the rules change gets the new ones: it waits until the step is kept. So does
+// whoever compares the rules in force with the evidence chain, where the entry of the step already stands.
+func TestNobodySeesHalfASwitch(t *testing.T) {
+	for name, ask := range map[string]func(sets *postgres.Policies) (int64, error){
+		"an instance has joined": func(sets *postgres.Policies) (int64, error) {
 			plan, err := sets.Meet(t.Context(), rollout.Standing{Instance: "late"})
-			if err != nil {
+			return plan.Generation, err
+		},
+		"somebody has the rules in force": func(sets *postgres.Policies) (int64, error) {
+			found, generation, err := sets.InForce(t.Context())
+			if len(found) != 1 || found[0].Number != 1 {
+				t.Errorf("in force are %+v", found)
+			}
+			return generation, err
+		},
+	} {
+		sets, _ := proposed(t, 1)
+		if err := sets.Begin(t.Context(), rollout.Preparation{ID: "one", Set: "sales", Number: 1}); err != nil {
+			t.Fatal(err)
+		}
+		answered := make(chan int64, 1)
+		enforce(t, sets, 1, lifecycle.ToActivate, func(ctx context.Context) {
+			if _, err := sets.Missing(ctx, "one"); err != nil {
 				t.Error(err)
 			}
-			joined <- plan.Generation
-		}()
-		select {
-		case <-joined:
-			t.Error("an instance has joined before the switch was kept")
-		case <-time.After(200 * time.Millisecond):
+			go func() {
+				generation, err := ask(sets)
+				if err != nil {
+					t.Error(err)
+				}
+				answered <- generation
+			}()
+			select {
+			case <-answered:
+				t.Errorf("%s before the switch was kept", name)
+			case <-time.After(200 * time.Millisecond):
+			}
+		})
+		if generation := <-answered; generation != 1 {
+			t.Errorf("%s of generation %d", name, generation)
 		}
-	})
-	if generation := <-joined; generation != 1 {
-		t.Errorf("the plan is of generation %d", generation)
 	}
 }

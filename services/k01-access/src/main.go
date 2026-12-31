@@ -6,8 +6,10 @@ package main
 import (
 	"context"
 	"os"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/door"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -90,8 +92,20 @@ func connect(
 		return sweep(ctx, report, sessions.Expire, limits.Forget)
 	})
 	return api.Services{
-		Identity: kernel.Client(api.IdentityProvider(k02)),
-		SignIns:  signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions),
-		Sessions: sessions, Limits: limits,
+		Identity:   kernel.Client(api.IdentityProvider(k02)),
+		Directory:  kernel.Client(api.DirectoryProvider(base.Settings.Address("K02_DIRECTORY_ADDRESS"))),
+		Components: components(base, kernel),
+		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions),
+		Sessions:   sessions, Limits: limits,
 	}, nil
+}
+
+// components returns a client for each component that answers people, by its number.
+func components(base *unit.Base, kernel *trust.Kernel) map[string]*client.Client {
+	clients := map[string]*client.Client{}
+	for _, provider := range api.Components {
+		provider.Address = base.Settings.Address(strings.ToUpper(provider.Workload) + "_ADDRESS")
+		clients[provider.Workload] = kernel.Client(provider)
+	}
+	return clients
 }

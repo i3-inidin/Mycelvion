@@ -30,6 +30,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/lost"
 )
 
 const (
@@ -72,6 +73,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	gate := endGate{made.halts, made.finisher}
 	made.endConversations(base, gate, chosen.DeletionPause)
+	made.endLostQuestions(base, gate)
 	if err := made.followDeletions(base, gate, chosen); err != nil {
 		return nil, err
 	}
@@ -83,6 +85,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	maps.Copy(handlers, api.Exports(desk))
 	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
 	maps.Copy(handlers, api.Ratings(made.kept, made.memory, base.Log))
+	maps.Copy(handlers, api.Health(base.Health.Report))
 	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
 	// A question keeps its request while it waits and while it is answered. The line bounds both, and it is
 	// the only one that sends a question away.
@@ -169,6 +172,20 @@ func (p *parts) endConversations(base *unit.Base, gate server.Gate, pause time.D
 	base.Health.AddNotice("ended conversations", p.finisher.Fault)
 	left := base.Telemetry.Gauge("conversations.ended", "{conversation}")
 	base.Telemetry.Before(func() { left.Set(float64(p.finisher.Left())) })
+}
+
+// endLostQuestions starts the search for questions whose instance has died.
+func (p *parts) endLostQuestions(base *unit.Base, gate server.Gate) {
+	finder := lost.New(p.kept, p.journal)
+	schedule.New(base, gate).Repeat(schedule.Work{
+		Name: "lost questions", Purpose: "operations", Do: func(ctx context.Context) error {
+			ended, err := finder.Round(ctx)
+			if ended > 0 {
+				base.Log.Warn("questions had no end, because their instance has died", "count", ended)
+			}
+			return err
+		},
+	}, lost.Patience)
 }
 
 // followDeletions starts the work on what K09 deletes: no kept answer may rest on it any more.

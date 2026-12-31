@@ -25,6 +25,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/provenance"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/review"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/shadow"
@@ -56,7 +57,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	people, admissions, err := know(base, kernel, bus)
+	known, err := know(base, kernel, bus)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +75,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	engine, follower := product.engine, kernel.Halts(false)
 	written := journal.Journal{Chain: kernel.Evidence()}
-	engine.Facts, engine.Admissions, engine.Halts = people, admissions, halts.State{Follower: follower}
-	engine.Evidence, engine.Alarm = written, alarm(base.Log)
-	engine.Comparer = decision.NewComparer(product.shadows, people)
+	engine.Facts, engine.Agents, engine.Admissions = known.people, known.agents, known.admissions
+	engine.Halts, engine.Evidence, engine.Alarm = halts.State{Follower: follower}, written, alarm(base.Log)
+	engine.Comparer = decision.NewComparer(product.shadows, known.people)
 	base.Go("comparisons with versions in shadow mode", engine.Comparer.Run)
 	product.administration.Evidence = written
 	answers := api.Answers{
@@ -84,7 +85,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Reviews: &review.Reviews{Chain: journal.Past{Written: kernel.Written()}, Decider: engine},
 		Health: func() api.Health {
 			return api.Health{
-				State: state(base.Health.Report()), PolicyVersion: product.book.Version(), FactsAge: people.Age(),
+				State: state(base.Health.Report()), PolicyVersion: product.book.Version(),
+				FactsAge: max(known.people.Age(), known.agents.Age()),
 			}
 		},
 	}
@@ -93,13 +95,24 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	return base.Serve(guarded)
 }
 
+// knowledge is what the unit remembers for a short time of K02 and K04.
+type knowledge struct {
+	people     *facts.Cache
+	agents     *facts.Agents
+	admissions *facts.Admissions
+}
+
 // know connects the facts of K02 and the admissions of K04 with the events that make them outdated.
-func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (*facts.Cache, *facts.Admissions, error) {
+func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (knowledge, error) {
 	settings := config.Read(base.Settings)
 	directory := identity.NewFacts(kernel.Client(identity.Provider(settings.FactsAddress)), base.Catalogue)
-	people := facts.NewCache(directory.About)
-	admissions := facts.NewAdmissions(registry.New(kernel.Client(registry.Provider(settings.RegistryAddress))).Check)
-	return people, admissions, errors.Join(identity.Watch(bus, people), registry.Watch(bus, admissions))
+	admitted := registry.New(kernel.Client(registry.Provider(settings.RegistryAddress)))
+	known := knowledge{
+		people: facts.NewCache(directory.About), agents: facts.NewAgents(directory),
+		admissions: facts.NewAdmissions(admitted.Check),
+	}
+	return known, errors.Join(
+		identity.Watch(bus, known.people, known.agents), registry.Watch(bus, known.admissions))
 }
 
 // release is what the product release brings: an engine, the rules in force, which are the shipped ones
@@ -112,7 +125,8 @@ type release struct {
 	shadows *shadow.Versions
 }
 
-// follow connects the rules in force with the database, where the instances of the unit agree on them.
+// follow connects the rules in force with the database, where the instances of the unit agree on them, and
+// with the evidence chain, which says whether they are the right ones.
 func (r *release) follow(
 	ctx context.Context, base *unit.Base, kernel *trust.Kernel, bus *events.Bus,
 ) (*postgres.Policies, error) {
@@ -124,7 +138,11 @@ func (r *release) follow(
 	steps.Attach(base)
 	kept := postgres.NewPolicies(database, base.Catalogue, steps)
 	signer := signatures.Signer{Keys: kernel.Keys(false)}
-	instance := rollout.NewInstance(kept, r.administration.Checker, signer, r.book, unfollowed(base.Log))
+	history := provenance.New(journal.NewProofs(kernel.Evidence(), kernel.Written()))
+	instance := rollout.NewInstance(rollout.Parts{
+		Store: kept, Proofs: history, Checker: r.administration.Checker, Signer: signer, Book: r.book,
+		Notice: unfollowed(base.Log),
+	})
 	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {
 		return nil, err
 	}
@@ -133,7 +151,9 @@ func (r *release) follow(
 	database.Last(instance.Leave)
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
-	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
+	base.Health.AddNotice("comparison with the evidence chain", r.book.Uncompared)
+	r.administration.Store, r.administration.Proofs = kept, history
+	r.administration.Instances, r.administration.Signer = instance, signer
 	r.shadows = shadow.NewVersions(kept, r.administration.Checker, r.administration.Switches)
 	base.Go("versions in shadow mode", r.shadows.Run)
 	database.Last(r.shadows.Finish)
@@ -179,14 +199,18 @@ func state(report unit.Report) string {
 	return "ready"
 }
 
-// unfollowed reports when the instance cannot follow the rules in force, and when it can again.
+// unfollowed reports when the instance cannot follow the rules in force, and when it can again. Somebody who
+// has changed the store is another matter than a neighbour that does not answer.
 func unfollowed(log *slog.Logger) func(err error) {
 	return func(err error) {
-		if err != nil {
+		switch {
+		case err == nil:
+			log.Info("the rules in force are confirmed again")
+		case errors.Is(err, lifecycle.ErrUnproven):
+			log.Error("policy sets are not those of the evidence chain, and their areas halt", "error", err)
+		default:
 			log.Warn("the rules in force are not confirmed", "error", err)
-			return
 		}
-		log.Info("the rules in force are confirmed again")
 	}
 }
 

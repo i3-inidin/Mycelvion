@@ -1,0 +1,433 @@
+# Path items /v1/agents* and /v1/runtimes* of k02-identity.openapi.yaml (k02.identity.v1), moved here
+# to keep the contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Licence: AGPL-3.0-only
+agents:
+  get:
+    tags: [Agents]
+    operationId: listAgents
+    x-mycelvion-consumers: [k01]
+    summary: Agents of the area of the token, by pseudonym
+    description: >
+      Active agents for everybody in the area, because people choose from them whom they let act; an
+      organisational one only for the people who may use it. All others only for their owner, the
+      responsible person and whoever K03 lets read them (identity.read).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - { name: state, in: query, required: false, schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentState" } }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this agent, the last one of the page before
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Agent definitions; fewer than the limit means that these are the last ones
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Agents]
+    operationId: createAgent
+    x-mycelvion-consumers: [k01]
+    summary: Create an agent definition (state draft); only people
+    description: >
+      The caller owns the agent, or K03 lets them administer the agents of the area (identity.manage).
+      Owner and responsible person are active people of the area, and every scope follows a pattern of
+      k03.catalogues.v1. Nothing can be done with a draft: a person records the qualification review
+      and then switches it on (K02 LLD part 5, 4).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf: [{ $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinitionNew" }]
+            unevaluatedProperties: false
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  get:
+    tags: [Agents]
+    operationId: getAgent
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k21]
+    summary: One agent definition, with those who answer for it
+    description: >
+      For people as in the list; an agent the caller may not see is not found. Without a token K06 asks to
+      run a session (purpose system.agent-sessions), and K21 to find who answers for an agent that
+      something was reported about (purpose system.incidents). K03 asks getFacts.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Agent definition
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+  patch:
+    tags: [Agents]
+    operationId: changeAgent
+    x-mycelvion-consumers: [k01]
+    summary: Change owner, responsible person, ceiling, scopes, registry entry or state
+    description: >
+      The owner changes everything and can hand the agent over. Administrators (K03, identity.manage)
+      change everything but the people: for them they propose a reassignment. The responsible person can
+      suspend the agent and switch it on again. To become or stay active it needs an admission of K04 in
+      its area that covers its ceiling and running time, and reviews that are not overdue. Retired is
+      the end.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/IfMatch"
+    requestBody:
+      required: true
+      content:
+        application/merge-patch+json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinitionChange" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-deployments:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  get:
+    tags: [Agents]
+    operationId: listDeployments
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k07]
+    summary: Deployments of an agent, except withdrawn ones
+    description: >
+      Everybody sees their own personal instance (K01 LLD 2.7). Owner, responsible person and whoever K03
+      lets read the agents of the area (identity.read) see all of them. K06 and K07 see all of them with
+      their certificate, before they register a runtime (purpose system.agent-sessions).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: person
+        in: query
+        required: false
+        description: Only the personal instance of this person
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this deployment, the last one of the page before
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Limit"
+    responses:
+      "200":
+        description: Deployments; fewer than the limit means that these are the last ones
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Agents]
+    operationId: createDeployment
+    x-mycelvion-consumers: [k01]
+    summary: Put an active agent into operation, or activate the own personal instance
+    description: >
+      Of an agent that is admitted as personal, everybody in the area can have one instance, for
+      themselves only. Every other agent is put into operation by its owner or an administrator (K03,
+      identity.manage). K02 asks K04 whether the version is admitted, here and at the start of every
+      runtime.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/DeploymentNew" }]
+            unevaluatedProperties: false
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-deployments-deployment:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+    - { name: deployment, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  patch:
+    tags: [Agents]
+    operationId: changeDeployment
+    x-mycelvion-consumers: [k01]
+    summary: List a deployment in the agent directory, set its version, or withdraw it
+    description: >
+      By the person of a personal instance, otherwise by the owner, the responsible person or an
+      administrator (K03, identity.manage). Withdrawing is the end: its runtimes are killed.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/merge-patch+json:
+          schema:
+            type: object
+            minProperties: 1
+            additionalProperties: false
+            properties:
+              listed: { type: boolean }
+              manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
+              state: { const: withdrawn }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-reviews:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  post:
+    tags: [Agents]
+    operationId: recordReview
+    x-mycelvion-consumers: [k01]
+    summary: Record a qualification or oversight review by a person
+    description: >
+      Qualification: the responsible person has the competence, training and authority to oversee this
+      agent (EU AI Act, Art. 26(2)); recorded by the owner or an administrator (K03, identity.manage),
+      never by the responsible person about themselves. Oversight: how the agent worked since the last
+      review (Art. 14 and 26(5)); recorded by the responsible person, the owner or an administrator. A
+      failed review suspends the agent (K02 LLD part 5, 4).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf: [{ $ref: "k02-identity.agents.schemas.yaml#/$defs/ReviewNew" }]
+            unevaluatedProperties: false
+    responses:
+      "201":
+        description: Recorded
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Review" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-reassignments:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  post:
+    tags: [Agents]
+    operationId: proposeReassignment
+    x-mycelvion-consumers: [k01]
+    summary: Propose a new owner or responsible person (K02 LLD part 5, 1)
+    description: >
+      By an administrator of the area (K03, identity.manage). It takes effect when a second one confirms
+      it, and expires after 7 days. An agent has one open proposal at a time; its definition shows it.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            allOf: [{ $ref: "k02-identity.agents.schemas.yaml#/$defs/ReassignmentNew" }]
+            unevaluatedProperties: false
+    responses:
+      "201":
+        description: Proposed
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Reassignment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-reassignments-reassignment-confirmation:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+    - { name: reassignment, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  post:
+    tags: [Agents]
+    operationId: confirmReassignment
+    x-mycelvion-consumers: [k01]
+    summary: Confirm or reject; never by the proposer
+    description: >
+      By a second administrator of the area (K03, identity.approve). The new people are checked again.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [decision]
+            additionalProperties: false
+            properties:
+              decision: { type: string, enum: [confirm, reject] }
+    responses:
+      "200":
+        description: Decided
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Reassignment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+runtimes:
+  post:
+    tags: [Runtimes]
+    operationId: startRuntime
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k06, k07]
+    summary: Register the runtime of an agent with its public key
+    description: >
+      The controller of K06 calls with its certificate and the purpose system.agent-sessions, as soon as
+      the sandbox has made its key; K07 does so for the steps of a workflow that it carries out itself.
+      The agent must be active, somebody must answer for it, no review may be overdue, and K04 must admit
+      it (K02 LLD part 5, 3). The same key again gets the same runtime as long as it runs; no key ever
+      belongs to two runtimes.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/RuntimeStart" }
+    responses:
+      "201":
+        description: Runtime registered
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Runtime" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+runtimes-runtime:
+  parameters:
+    - { name: runtime, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Runtimes]
+    operationId: getRuntime
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k07]
+    summary: One runtime and its state
+    description: >
+      For the component that has registered it, with its certificate (purpose system.agent-sessions), for
+      the owner of the agent, the responsible person and whoever K03 lets read the agents of the area
+      (identity.read).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Runtime
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Runtime" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+  delete:
+    tags: [Runtimes]
+    operationId: stopRuntime
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k06, k07]
+    summary: Stop a runtime at the end of its session, or kill it
+    description: >
+      The component that has registered the runtime stops it with its certificate (purpose
+      system.agent-sessions). The owner of the agent, the responsible person and administrators (K03,
+      identity.manage) can only kill it. Its grants and plans end with it, and no component takes its
+      tokens any more. K02 does the same when K14 halts the agent, its area or the installation. A runtime
+      that has ended already is no error.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: reason
+        in: query
+        required: true
+        schema: { type: string, enum: [stopped, killed] }
+    responses:
+      "204": { description: Ended; its tokens are on the revocation list }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

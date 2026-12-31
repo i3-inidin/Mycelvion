@@ -31,9 +31,10 @@ func Sessions(front Offer) server.Handlers {
 }
 
 // start checks what the unit can know before it reads the admission of the agent (K06 LLD 2, step 2).
+// Without a token the area is that of the delegation, which the unit does not read yet.
 func (s *sessions) start(_ context.Context, request *server.Request) (*server.Answer, error) {
-	if slices.Contains(outward, request.Call.Caller) {
-		if err := s.front.Check(request.Call.Token.Area); err != nil {
+	if token := request.Call.Token; token != nil && slices.Contains(outward, request.Call.Caller) {
+		if err := s.front.Check(token.Area); err != nil {
 			return nil, err
 		}
 	}

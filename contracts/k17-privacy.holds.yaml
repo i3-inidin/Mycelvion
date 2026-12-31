@@ -34,7 +34,7 @@ legal-holds:
   get:
     tags: [Legal holds]
     operationId: checkLegalHolds
-    x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18]
+    x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18, k21]
     summary: Holds that keep data of a person; a holder asks before it deletes, K18 before a destruction
     description: >
       Holds in force that name a person. A holder asks before it deletes data of the person, for a request
@@ -49,8 +49,14 @@ legal-holds:
       - name: pseudonym
         in: query
         required: true
-        description: The person; for anybody else than a person the answer is empty
-        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+        description: >
+          The person. For everybody else the answer is empty, also for an external party, who can have a ring
+          in the evidence chain and whom no hold can name
+        schema:
+          type: string
+          anyOf:
+            - $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym"
+            - $ref: "k02-identity.facts.schemas.yaml#/$defs/Requester"
     responses:
       "200":
         description: Holds in force, an empty list when there is none; never the case

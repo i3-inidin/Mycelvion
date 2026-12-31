@@ -16,9 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/signed/signedtest"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree/treetest"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
@@ -89,42 +87,6 @@ func (a *acceptor) client(workload string, tokens client.Tokens) *client.Client 
 func (a *acceptor) writer(workload string, tokens client.Tokens) *evidence.Writer {
 	a.t.Helper()
 	return evidence.NewWriter(workload, a.client(workload, tokens), servicetest.Catalogue(a.t, workload))
-}
-
-// volume returns the directory of the log.
-func (a *acceptor) volume() *os.Root {
-	a.t.Helper()
-	root, err := os.OpenRoot(a.settings["LOG_DIR"])
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	a.t.Cleanup(func() { _ = root.Close() })
-	return root
-}
-
-// entries returns what is in the log of a unit that has ended.
-func (a *acceptor) entries() []entry.Entry {
-	a.t.Helper()
-	log, err := tree.Open(a.settings["LOG_DIR"], epoch)
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	defer func() { _ = log.Close() }()
-	size, err := log.Size(a.t.Context())
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	contents, err := log.Read(a.t.Context(), chain.Section{First: 0, Count: size})
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	found := make([]entry.Entry, len(contents))
-	for index, content := range contents {
-		if found[index], err = entry.Parse(content); err != nil {
-			a.t.Fatal(err)
-		}
-	}
-	return found
 }
 
 // question is an entry of K05.

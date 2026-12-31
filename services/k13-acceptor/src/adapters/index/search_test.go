@@ -19,7 +19,7 @@ func TestASearchFindsWhatAQuerySelects(t *testing.T) {
 		entries[minutes].Entry.Time = at(minutes)
 	}
 	entries[1].Entry.Run, entries[4].Entry.Run = other, other
-	entries[2].Entry.Source, entries[4].Entry.Source = "spiffe://test/k09", "spiffe://test/k09"
+	entries[2].Entry.Source, entries[4].Entry.Source = "spiffe://test/k09", "spiffe://test/k09-ingest"
 	entries[3].Entry.Type, entries[4].Entry.Type = "f.answer", "f.answer"
 	entries[0].Entry.Area, entries[4].Entry.Area = "sales", "sales"
 	if err := index.Reserve(t.Context(), entries); err != nil {
@@ -30,7 +30,9 @@ func TestASearchFindsWhatAQuerySelects(t *testing.T) {
 		expected []uint64
 	}{
 		"everything":    {chain.Query{}, []uint64{0, 1, 2, 3, 4}},
-		"source":        {chain.Query{Source: source}, []uint64{0, 1, 3}},
+		"component":     {chain.Query{Component: source}, []uint64{0, 1, 3}},
+		"all its units": {chain.Query{Component: "spiffe://test/k09"}, []uint64{2, 4}},
+		"half a name":   {chain.Query{Component: "spiffe://test/k0"}, nil},
 		"run":           {chain.Query{Run: run}, []uint64{0, 2, 3}},
 		"type":          {chain.Query{Type: "f.answer"}, []uint64{3, 4}},
 		"area":          {chain.Query{Area: "sales"}, []uint64{0, 4}},
@@ -39,7 +41,7 @@ func TestASearchFindsWhatAQuerySelects(t *testing.T) {
 		"later entries": {chain.Query{First: 2}, []uint64{2, 3, 4}},
 		"number":        {chain.Query{Limit: 2}, []uint64{0, 1}},
 		"all together": {chain.Query{
-			Source: "spiffe://test/k09", Run: other, Type: "f.answer", Area: "sales", From: at(4), To: at(5),
+			Component: "spiffe://test/k09", Run: other, Type: "f.answer", Area: "sales", From: at(4), To: at(5),
 			First: 4, Limit: 1,
 		}, []uint64{4}},
 		"nothing":           {chain.Query{Type: "f.model"}, nil},

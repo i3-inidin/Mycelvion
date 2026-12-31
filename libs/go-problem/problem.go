@@ -59,6 +59,10 @@ type Problem struct {
 	// never travels in the body. A handler sets it only when it has gone on with an earlier run than that
 	// of its request.
 	Run wire.ID `json:"-"`
+	// Provider is the workload of the component whose failure led to the problem, e.g. k13 or k18-database;
+	// empty when the reason is the component's own. It never travels: the caller learns the way of an error
+	// from Hops, and those exist only when the provider has answered.
+	Provider string `json:"-"`
 
 	cause error
 }
@@ -117,10 +121,16 @@ func WithRetryAfter(wait time.Duration) Option {
 	return func(p *Problem) { p.RetryAfter = wait }
 }
 
+// WithProvider names the component whose failure led to the new problem, e.g. one that did not answer.
+func WithProvider(workload string) Option {
+	return func(p *Problem) { p.Provider = workload }
+}
+
 // Via records that the new problem exists because a provider answered with received: the origin is
 // kept, and the provider's operation and code become the newest hop.
 func Via(component, operation string, received *Problem) Option {
 	return func(p *Problem) {
+		p.Provider = component
 		origin := received.First()
 		p.Origin = &origin
 		hops := append([]Hop{}, received.Hops...)
@@ -131,6 +141,25 @@ func Via(component, operation string, received *Problem) Option {
 		p.Hops = hops
 		p.cause = received
 	}
+}
+
+// Lacking returns the problems inside an error that name the component whose failure they tell: without
+// whom something does not work, and with which code.
+func Lacking(err error) []*Problem {
+	if found, is := err.(*Problem); is && found.Provider != "" {
+		return []*Problem{found}
+	}
+	switch wrapping := err.(type) {
+	case interface{ Unwrap() error }:
+		return Lacking(wrapping.Unwrap())
+	case interface{ Unwrap() []error }:
+		var all []*Problem
+		for _, each := range wrapping.Unwrap() {
+			all = append(all, Lacking(each)...)
+		}
+		return all
+	}
+	return nil
 }
 
 // As returns the problem inside an error, if there is one.

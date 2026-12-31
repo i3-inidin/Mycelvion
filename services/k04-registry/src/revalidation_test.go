@@ -106,6 +106,27 @@ func TestAnIncidentBlocksAnAgentUntilItHasPassed(t *testing.T) {
 	}
 }
 
+// K08 has no tests for such an agent. K21 sees in the check why there is no block (K21 LLD 2.2).
+func TestAnAgentOutsideThePlatformIsNotBlocked(t *testing.T) {
+	stage, _ := startWithEvents(t)
+	desk := stage.register(entry(registry.Agent, nil))
+	version := versionOf("1.0.0", ofClient(), members{"origin": "external"})
+	if code := stage.addVersion(owner, desk.ID, version); code != "" {
+		t.Fatalf("version: %s", code)
+	}
+	made := stage.admitted(desk, "1.0.0")
+	stage.speaker("k21", incidents.Contract)("k21.incident.consequence", asksForTests(wire.NewID(), desk.ID))
+	stage.wait("the refusal in the log", func() bool {
+		return slices.ContainsFunc(stage.unit.Log.Messages(), func(message string) bool {
+			return strings.Contains(message, "an incident changes nothing here")
+		})
+	})
+	found := stage.check("k21", parts{"kind": "agent", "subject": string(desk.ID)})
+	if !found.Admitted || found.Admission != made.ID || found.Origin != registry.External {
+		t.Errorf("K21 learns %+v", found)
+	}
+}
+
 // The block waits until it can be proven, and the health report says that it waits.
 func TestABlockWaitsForItsProof(t *testing.T) {
 	stage, _ := startWithEvents(t)

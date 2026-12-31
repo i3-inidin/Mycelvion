@@ -26,12 +26,12 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.22 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.24 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
-| `k02.events.v1` | 0.3 | published |
-| `k02.scim.v1` | 0.1 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
-| `k02.configuration.v1` | 0.8 | read at the start |
+| `k02.events.v1` | 0.4 | published |
+| `k02.scim.v1` | 0.2 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
+| `k02.configuration.v1` | 0.9 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
@@ -125,7 +125,7 @@ With SCIM, a change at the IDM has its effect at once: somebody who is disabled 
 ```
 
 1. An administrator makes the token from 256 random bits and puts only its hash here: `openssl rand -base64 32 | tr -d '\n' | tee token | sha256sum`. The file `token` goes to the IDM's administrator on a safe way and is deleted afterwards. K02 does not start with a token that is valid for more than 90 days. For a change without a gap, two tokens can be valid at once.
-2. The IDM's administrator enters the address `<ISSUER>/scim/v2` and the token. The edge of the installation passes this path on to the unit `directory`.
+2. The IDM's administrator enters the address `<ISSUER>/scim/v2` and the token. K01 passes this path on from its outer door to the unit `directory`.
 3. **`externalId` must be the identifier that a sign-in brings** as `subject_claim`, and it must never change: at Microsoft Entra ID that is `objectId`, whose claim is `oid`. Entra ID maps another attribute to `externalId` by itself, so this mapping has to be changed before the first push.
 4. `groups` says whether the IDM pushes its groups as well. If it does not, every sign-in brings the groups of a person up to date.
 5. Somebody who is pushed may use the platform and needs no allowed group. What the IDM pushes is decided there, by assigning people to the application.

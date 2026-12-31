@@ -48,8 +48,8 @@ type Mask struct {
 	values   map[string]string
 }
 
-// Of masks the texts of a call. Placeholders have numbers if somebody has to put the values back. The
-// numbers begin above those that the texts themselves have, so nobody can smuggle one in.
+// Of masks the texts of a call. Placeholders have numbers if somebody has to put the values back or to tell
+// them apart. The numbers begin above those that the texts themselves have, so nobody can smuggle one in.
 func Of(ctx context.Context, finder Finder, texts []string, numbered bool) (*Mask, error) {
 	mask := &Mask{
 		numbered: numbered, masked: map[string]string{}, last: map[string]int{}, given: map[value]string{},

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -43,11 +44,11 @@ func Open(ctx context.Context, base *unit.Base) (*Register, error) {
 	return &Register{opened}, nil
 }
 
-// Latest implements checkpoints.Register.
-func (r *Register) Latest(ctx context.Context) (checkpoints.Signed, error) {
+// Last implements checkpoints.Register.
+func (r *Register) Last(ctx context.Context, of checkpoints.Which) (checkpoints.Signed, error) {
 	var found checkpoints.Signed
 	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		found, err = latest(ctx, tx)
+		found, err = last(ctx, tx, of)
 		return err
 	})
 	if err != nil {
@@ -61,11 +62,11 @@ func (r *Register) Find(ctx context.Context, epoch, size uint64) (checkpoints.Si
 	var found checkpoints.Signed
 	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
 		if epoch == 0 {
-			last, err := latest(ctx, tx)
+			newest, err := last(ctx, tx, checkpoints.Which{})
 			if err != nil {
 				return err
 			}
-			epoch = last.Epoch
+			epoch = newest.Epoch
 		}
 		found, err = read(ctx, tx, "WHERE c.epoch = $1 AND c.size = $2", epoch, size)
 		return err
@@ -78,24 +79,29 @@ func (r *Register) Find(ctx context.Context, epoch, size uint64) (checkpoints.Si
 
 // Add implements checkpoints.Register.
 func (r *Register) Add(ctx context.Context, after checkpoints.Tree, next checkpoints.Signed) error {
-	err := r.store.Write(ctx, func(tx pgx.Tx) error {
-		// Whoever comes second waits here and then finds the checkpoint of the first.
-		if _, err := tx.Exec(ctx, "LOCK TABLE checkpoints IN SHARE ROW EXCLUSIVE MODE"); err != nil {
-			return err
-		}
-		last, err := latest(ctx, tx)
-		if err != nil && !errors.Is(err, checkpoints.ErrNotFound) {
-			return err
-		}
-		if last.Tree != after {
-			return checkpoints.ErrOvertaken
-		}
-		return insert(ctx, tx, next, "")
-	})
+	err := r.follow(ctx, after, func(tx pgx.Tx) error { return insert(ctx, tx, next, "") })
 	if err != nil {
 		return fmt.Errorf("add the checkpoint of size %d: %w", next.Size, err)
 	}
 	return nil
+}
+
+// follow makes a change if the last checkpoint is still that of a tree. Whoever comes second waits here, and then
+// finds the checkpoint of the first.
+func (r *Register) follow(ctx context.Context, after checkpoints.Tree, change func(tx pgx.Tx) error) error {
+	return r.store.Write(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "LOCK TABLE checkpoints IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+		newest, err := last(ctx, tx, checkpoints.Which{})
+		if err != nil && !errors.Is(err, checkpoints.ErrNotFound) {
+			return err
+		}
+		if newest.Tree != after {
+			return checkpoints.ErrOvertaken
+		}
+		return change(tx)
+	})
 }
 
 // Keep implements checkpoints.Register. A time stamp is one over a note, so it is only added to the note it
@@ -164,9 +170,19 @@ func name(ctx context.Context, tx pgx.Tx, keys []jose.PublicKey) ([]string, erro
 	return names, nil
 }
 
-// latest returns the last checkpoint of the last epoch.
-func latest(ctx context.Context, tx pgx.Tx) (checkpoints.Signed, error) {
-	return read(ctx, tx, "ORDER BY c.epoch DESC, c.size DESC LIMIT 1")
+// last returns the last checkpoint of those that are looked at. The pair of epoch and size lets the search begin
+// where the first one can be.
+func last(ctx context.Context, tx pgx.Tx, of checkpoints.Which) (checkpoints.Signed, error) {
+	epoch, within := of.Epoch, of.Within
+	if epoch == 0 {
+		epoch = math.MaxInt64
+	}
+	if within == 0 {
+		within = math.MaxInt64
+	}
+	return read(ctx, tx, `WHERE (c.epoch, c.size) <= ($1, $2) AND c.size <= $2 AND c.epoch >= $3
+		AND (NOT $4 OR EXISTS (SELECT FROM stamps s WHERE s.epoch = c.epoch AND s.size = c.size))
+		ORDER BY c.epoch DESC, c.size DESC LIMIT 1`, epoch, within, of.Epoch, of.Stamped)
 }
 
 // read returns the checkpoint that a condition selects.

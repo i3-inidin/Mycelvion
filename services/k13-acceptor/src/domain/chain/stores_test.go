@@ -21,8 +21,12 @@ import (
 // errStore is the failure of a store.
 var errStore = errors.New("the store does not answer")
 
-// state is what survives a restart.
+// state is what survives a restart of an epoch.
 type state struct {
+	epoch uint64
+	// past has the states of the epochs that have ended, by their numbers.
+	past map[uint64]*state
+
 	mu sync.Mutex
 	// chance is the probability that an operation fails; random decides.
 	chance float64
@@ -49,8 +53,8 @@ type state struct {
 
 func newState(seed uint64) *state {
 	return &state{
-		random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
-		keys:   map[chain.Key]uint64{}, contents: map[uint64][]byte{},
+		epoch: 1, random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
+		keys: map[chain.Key]uint64{}, contents: map[uint64][]byte{},
 		changed: map[uint64]bool{}, unreadable: map[uint64]bool{}, people: personaltest.New(),
 	}
 }
@@ -58,7 +62,8 @@ func newState(seed uint64) *state {
 // ports returns everything the chain works with.
 func (s *state) ports() chain.Ports {
 	return chain.Ports{
-		Index: memoryIndex{s}, Tree: memoryTree{s}, Keys: s.people, Checkpoints: memoryCheckpoints{s},
+		Index: memoryIndex{s}, Tree: memoryTree{s}, Archive: memoryArchive{s}, Keys: s.people,
+		Checkpoints: memoryCheckpoints{s},
 	}
 }
 
@@ -83,7 +88,7 @@ func (i memoryIndex) fails() (failed, worked bool) {
 	return failed || i.indexDown, worked && !i.indexDown
 }
 
-func (i memoryIndex) Find(_ context.Context, keys []chain.Key) (map[chain.Key]uint64, error) {
+func (i memoryIndex) Find(_ context.Context, size uint64, keys []chain.Key) (map[chain.Key]uint64, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if failed, _ := i.fails(); failed {
@@ -91,7 +96,7 @@ func (i memoryIndex) Find(_ context.Context, keys []chain.Key) (map[chain.Key]ui
 	}
 	found := map[chain.Key]uint64{}
 	for _, key := range keys {
-		if sequence, used := i.keys[key]; used {
+		if sequence, used := i.keys[key]; used && sequence < size {
 			found[key] = sequence
 		}
 	}
@@ -319,6 +324,35 @@ func (t memoryTree) Probe(context.Context) error {
 		return errStore
 	}
 	return nil
+}
+
+// memoryArchive implements chain.Archive.
+type memoryArchive struct{ *state }
+
+func (a memoryArchive) Ended(number, size uint64, root wire.Hash) (chain.Index, chain.Record, error) {
+	ended, there := a.past[number]
+	if !there {
+		return nil, nil, fmt.Errorf("epoch %d: %w", number, chain.ErrContradiction)
+	}
+	return memoryIndex{ended}, memoryRecord{memoryTree{ended}, size, root}, nil
+}
+
+// memoryRecord is the log of an epoch that has ended, with the tree that the next one says is left.
+type memoryRecord struct {
+	memoryTree
+	size uint64
+	root wire.Hash
+}
+
+func (r memoryRecord) Root(ctx context.Context, of uint64) (wire.Hash, error) {
+	left, err := r.memoryTree.Root(ctx, r.size)
+	if err != nil {
+		return "", err
+	}
+	if left != r.root || of > r.size {
+		return "", fmt.Errorf("tree of %d entries: %w", of, chain.ErrContradiction)
+	}
+	return r.memoryTree.Root(ctx, of)
 }
 
 // broken returns what is wrong with the chain in the log, or nil.

@@ -30,7 +30,7 @@ K07 runs workflows: triggers, steps and approvals by people. It connects standar
 | Direction | Interface | Contract |
 |---|---|---|
 | Provided | Definitions, runs, tasks, inbound hooks | `k07.workflow.v1` (OpenAPI) |
-| Provided | Events: run started and ended, task created and completed | `k07.events.v1` (AsyncAPI) |
+| Provided | Events: run started and ended, task created, completed and ended, event of an app | `k07.events.v1` (AsyncAPI) |
 | Used | Admission of workflows and apps | `k04.registry.v1` |
 | Used | Agent steps | `k06.runtime.v1` |
 | Used | Action steps and approvals | `k11.action.v1` |

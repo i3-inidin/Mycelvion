@@ -79,6 +79,7 @@ func TestQuestionMustBeUnderstood(t *testing.T) {
 		{"costs of another area", "cost.read", entry("CostScope", "finance", "area", "sales")},
 		{"data requests of another area", "privacy.manage", entry("PrivacyScope", "finance", "area", "sales")},
 		{"rule documents of another area", "rule.read", entry("RuleSet", "finance", "area", "sales")},
+		{"agents of another area", "identity.read", entry("IdentityScope", "finance", "area", "sales")},
 		{"use of knowledge elsewhere", "knowledge.manage", entry("KnowledgeScope", "area/finance", "area", "sales")},
 		{"routing in an area nobody names", "model.manage", entry("ModelCatalogue", "area/finance")},
 		{"all models as those of an area", "model.manage", entry("ModelCatalogue", "installation", "area", "sales")},

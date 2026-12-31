@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.18.0
+version: 0.24.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -128,6 +128,10 @@ system_purposes:
     description: Read which operator features are on in which area (K18 LLD part 2, 4.4)
   - id: system.catalogues
     description: Read these catalogues from K03
+  - id: system.policy-sets
+    description: >
+      Compare the policy sets of K03 with the evidence chain, and write there which version is in force
+      (K03 LLD 5.4)
   - id: system.model-call
     description: Pass a decided model call to the unit of K10 that calls providers (K10 LLD 1.1)
   - id: system.model-catalogue
@@ -170,7 +174,12 @@ system_purposes:
       read the log of the target there (K11 LLD 4)
   - id: system.provisioning
     description: >
-      Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)
+      Take over people and groups from the customer's IDM, keep the connection to it (K02 LLD 6), and ask
+      K03 whether the rules that give a service account its rights are in force (K02 LLD part 3)
+  - id: system.agent-sessions
+    description: >
+      Run the session of an agent: K06 and K07 register its runtime, get its task grant, file and close
+      its plan, and read the agent, delegation or plan it is about (K02 LLD part 5, 3)
   - id: system.checkpoint
     description: Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)
   - id: system.sign-in
@@ -184,7 +193,8 @@ scope_patterns:
   - pattern: knowledge
     covers: { entity: [Document, KnowledgeSpace] }
   - pattern: space/<id>
-    covers: { entity: [KnowledgeSpace], id: "<id>" }
+    covers: { entity: [Document, KnowledgeSpace], id: "<id>" }
+    note: The space itself, and the documents whose source belongs to it
   - pattern: model
     covers: { entity: [Model] }
   - pattern: personal/self

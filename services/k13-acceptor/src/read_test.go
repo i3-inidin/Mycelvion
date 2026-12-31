@@ -23,12 +23,13 @@ import (
 
 // shown is an entry as the contract returns it.
 type shown struct {
-	Epoch    uint64            `json:"epoch"`
-	Sequence uint64            `json:"sequence"`
-	Leaf     wire.Hash         `json:"leaf"`
-	Source   string            `json:"source"`
-	Fields   map[string]string `json:"fields"`
-	Previous wire.Hash         `json:"previous"`
+	Epoch    uint64         `json:"epoch"`
+	Sequence uint64         `json:"sequence"`
+	Leaf     wire.Hash      `json:"leaf"`
+	Type     string         `json:"type"`
+	Source   string         `json:"source"`
+	Fields   map[string]any `json:"fields"`
+	Previous wire.Hash      `json:"previous"`
 }
 
 // three writes three entries of K05 in the run of the context, with keys that begin with a name.
@@ -112,6 +113,30 @@ func TestASearchFindsTheEntriesOfARun(t *testing.T) {
 	query.Del("after")
 	if foreign, _ := search(unit.client("k09", nil)); len(foreign) != 0 {
 		t.Errorf("another component found %+v", foreign)
+	}
+}
+
+// The units of a component share its data: after a restore each has to find what another one has written.
+func TestTheUnitsOfAComponentSeeEachOther(t *testing.T) {
+	unit, ctx := start(t), servicetest.Run(t)
+	passage := evidence.Entry{Type: "f.retrieval.evidence", Key: "a", Fields: map[string]any{"decision": "allowed"}}
+	if _, err := unit.writer("k09-ingest", nil).Write(ctx, passage); err != nil {
+		t.Fatal(err)
+	}
+	call, _ := callctx.From(ctx)
+	ofRun := client.Input{Query: url.Values{"run": {string(call.Run)}}}
+	for caller, expected := range map[string]int{"k09": 1, "k09-ingest": 1, "k09-library": 1, "k05": 0} {
+		calls := unit.client(caller, nil)
+		_, err := calls.Call(ctx, "getEntry", client.Input{Path: map[string]string{"sequence": "0"}}, nil)
+		if found := err == nil; found != (expected == 1) {
+			t.Errorf("%s: %v", caller, err)
+		}
+		var page struct {
+			Entries []shown `json:"entries"`
+		}
+		if _, err := calls.Call(ctx, "searchEntries", ofRun, &page); err != nil || len(page.Entries) != expected {
+			t.Errorf("%s finds %+v, %v", caller, page.Entries, err)
+		}
 	}
 }
 

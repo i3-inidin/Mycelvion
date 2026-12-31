@@ -30,18 +30,15 @@ const (
 // API answers the operations of the acceptor.
 type API struct {
 	own   identity.Name
-	epoch uint64
 	rules *intake.Rules
 	chain *chain.Chain
 
 	decisions Decisions
 }
 
-// New returns the answers of a unit with this name about the chain of an epoch.
-func New(
-	own identity.Name, epoch uint64, rules *intake.Rules, entries *chain.Chain, decisions Decisions,
-) *API {
-	return &API{own, epoch, rules, entries, decisions}
+// New returns the answers of a unit with this name about a chain.
+func New(own identity.Name, rules *intake.Rules, entries *chain.Chain, decisions Decisions) *API {
+	return &API{own, rules, entries, decisions}
 }
 
 // Provided returns the contract with the operations that are built.

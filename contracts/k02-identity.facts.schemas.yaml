@@ -1,0 +1,138 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k02-identity.facts.schemas"
+title: "Data types of k02.identity.v1: facts for decisions"
+description: >
+  What getFacts of k02-identity.openapi.yaml answers (K02 LLD 3.5). Part of k02.identity.v1;
+  versioned with it. The facts are what a decision looks at and nothing else: no names, no reasons
+  in words, no proof of a sign-in.
+x-mycelvion-contract: k02.identity.v1
+$defs:
+  Facts:
+    description: >
+      Whatever was asked for and does not belong to the principal is missing, as if it did not exist
+    type: object
+    required: [principal, kind, state, areas, groups, as_of]
+    properties:
+      principal: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      kind:
+        description: A service is a component of the platform, a service account that of an agent (ADR-0025)
+        type: string
+        enum: [person, agent, service, service_account]
+      state:
+        type: string
+        enum: [requested, active, suspended, deprovisioned, erased, draft, retired, rejected]
+      areas:
+        type: array
+        items: { $ref: "common.yaml#/$defs/Area" }
+      groups:
+        description: >
+          Group ids (no display names), the groups K02 keeps for the users of service accounts, and the
+          names of those roles that hold in every area of the person
+        type: array
+        items: { type: string }
+      roles:
+        description: >
+          The roles that the configuration gives the groups of the person, each with an area in which it
+          holds (K02 LLD 3.4); persons only
+        type: array
+        items:
+          type: object
+          required: [role, area]
+          properties:
+            role: { $ref: "k02-identity.schemas.yaml#/$defs/Role" }
+            area: { $ref: "common.yaml#/$defs/Area" }
+      manager:
+        description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+      agent: { $ref: "#/$defs/AgentFacts" }
+      account: { $ref: "#/$defs/AccountFacts" }
+      runtime: { $ref: "#/$defs/RuntimeFacts" }
+      delegation: { $ref: "#/$defs/DelegationFacts" }
+      step: { $ref: "#/$defs/StepFacts" }
+      requester:
+        description: Only if asked for; the outside requester of a conversation with this service account
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/ExternalParty" }]
+      as_of: { $ref: "common.yaml#/$defs/Timestamp" }
+    if: { properties: { kind: { const: agent } } }
+    then: { required: [agent] }
+    else:
+      if: { properties: { kind: { const: service_account } } }
+      then: { required: [account] }
+  AgentFacts:
+    description: The definition of an agent; agents only
+    type: object
+    required: [autonomy_ceiling, blocked]
+    properties:
+      autonomy_ceiling: { $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }
+      blocked:
+        description: >
+          Why the agent may not act although its state is active (K02 LLD part 5, 3, check 4): nobody answers
+          for it any more, or one of its reviews is overdue. Empty if nothing is in its way.
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [responsible_inactive, review_overdue] }
+      admission_ref:
+        description: Its entry in the K04 registry; missing as long as it has none
+        type: string
+      service_account:
+        description: The account under which an organisational agent acts, and only under it (ADR-0025)
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+  AccountFacts:
+    description: The service account of an organisational agent; service accounts only
+    type: object
+    required: [owner, users, external]
+    properties:
+      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      users:
+        description: Id of the group of those who may use and instruct the agent; it is among their groups
+        type: string
+      external: { type: boolean, description: The agent talks to people outside the organisation (ADR-0027) }
+  RuntimeFacts:
+    description: Only if asked for, on the facts of its agent, and only as long as it runs
+    type: object
+    required: [id, manifest_hash, environment]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      manifest_hash:
+        description: Hash of the manifest it runs with; K04 says whether this version is admitted
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      environment: { type: string, enum: [test, production] }
+      person:
+        description: The person for whom a personal instance acts, and for nobody else (K01 LLD 2.7)
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+  DelegationFacts:
+    description: Only if asked for; a delegation to an agent by which it acts for the principal
+    type: object
+    required: [id, agent, area, scopes, mode, autonomy, state]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      scopes:
+        type: array
+        minItems: 1
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      mode: { type: string, enum: [once, interactive, standing] }
+      autonomy: { $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }
+      state:
+        description: At the time as_of; pending before the delegation begins. Only active permits anything.
+        type: string
+        enum: [pending, active, review_overdue, expired, revoked, closed]
+  StepFacts:
+    description: Only if asked for together with its delegation; a step of a plan that was signed under it
+    type: object
+    required: [open, planned]
+    properties:
+      open:
+        description: >
+          The plan is neither closed nor past its deadline, a token for the step was issued, and how the
+          step ended is not known
+        type: boolean
+      planned: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStep" }
+  Requester:
+    description: Pseudonym of an outside requester (ExternalParty)
+    type: string
+    pattern: "^x-[0-9a-z]{26}$"

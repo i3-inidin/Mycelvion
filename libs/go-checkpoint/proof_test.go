@@ -11,6 +11,7 @@ import (
 	"github.com/transparency-dev/merkle/testonly"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/checkpointtest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -104,5 +105,27 @@ func TestEveryEntryIsAtItsPlace(t *testing.T) {
 				t.Errorf("another entry at %d in %d: %v", sequence, size, err)
 			}
 		}
+	}
+}
+
+// The tree for the tests of others proves what this package checks.
+func TestATreeForOtherTestsProvesItsEntries(t *testing.T) {
+	var leaves []wire.Hash
+	for index := range 7 {
+		leaves = append(leaves, wire.SHA256([]byte(strconv.Itoa(index))))
+	}
+	made := checkpointtest.Grow(t, leaves...)
+	said := made.Checkpoint(origin)
+	for index, leaf := range leaves {
+		proof, err := made.Inclusion(uint64(index), said.Size)
+		if err == nil {
+			err = said.Includes(uint64(index), leaf, proof)
+		}
+		if err != nil {
+			t.Errorf("entry %d: %v", index, err)
+		}
+	}
+	if _, err := made.Inclusion(7, said.Size); err == nil {
+		t.Error("the tree proves an entry that it does not have")
 	}
 }

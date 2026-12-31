@@ -7,4 +7,5 @@ contracts/k20-configuration.schema.yaml -> src/config/generated/k20.configuratio
 contracts/k11-action-types.yaml -> src/domain/generated/k11.action-types.v1.json
 contracts/k11-receipt.schema.yaml -> src/domain/generated/k11.receipt.v1.json
 contracts/k19-action-token.schema.yaml -> src/domain/generated/k19.action-token-claims.v1.json
+contracts/k11-detector-corpus.yaml -> tests/corpus/generated/k11.detector-corpus.v1.json
 contracts/k11-parameter-corpus.yaml -> tests/corpus/generated/k11.parameter-corpus.v1.json

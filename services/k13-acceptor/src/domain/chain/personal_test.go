@@ -37,7 +37,7 @@ func TestWhatIsSaidAboutPeopleIsNeverStoredInPlaintext(t *testing.T) {
 		running, stop := start(t, over)
 		defer stop()
 		places := write(t, running, draft("1", "a"), about("2", "Erika Mustermann"))
-		found, err := running.Entry(t.Context(), places[1].Sequence)
+		found, err := running.Entry(t.Context(), 1, places[1].Sequence)
 		if parts := found.Entry.PersonalParts; err != nil || len(parts) != 1 || parts[0].Ring != ring+"2000/standard" {
 			t.Fatalf("entry %+v, %v", found.Entry, err)
 		}
@@ -131,7 +131,7 @@ func TestAPartIsUnderTheRingOfTheYearInWhichItIsStored(t *testing.T) {
 		defer stop()
 		over.people.Answer(2*time.Second, nil)
 		place := write(t, running, about("1", "a"))
-		found, err := running.Entry(t.Context(), place[0].Sequence)
+		found, err := running.Entry(t.Context(), 1, place[0].Sequence)
 		if err != nil || found.Entry.Time.Year() != 2001 || found.Entry.PersonalParts[0].Ring != ring+"2001/standard" {
 			t.Errorf("entry %+v, %v", found.Entry, err)
 		}

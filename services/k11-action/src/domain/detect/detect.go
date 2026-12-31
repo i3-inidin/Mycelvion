@@ -3,9 +3,12 @@
 package detect
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // Content is what leaves with an action.
@@ -23,6 +26,15 @@ type Facts struct {
 	Attachments  Attachments  `json:"attachments"`
 	Amounts      Amounts      `json:"amounts"`
 	PersonalData PersonalData `json:"personal_data"`
+}
+
+// Hash returns the hash by which the evidence chain names the facts.
+func (f Facts) Hash() (wire.Hash, error) {
+	text, err := wire.Canonical(f)
+	if err != nil {
+		return "", fmt.Errorf("write the facts for their hash: %w", err)
+	}
+	return wire.SHA256(text), nil
 }
 
 // Recipients says whom the action reaches.

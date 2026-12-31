@@ -79,8 +79,8 @@ func (k *Known) identify(installation string, published jose.KeySet) error {
 	return nil
 }
 
-// trace proves that the tree contains what was kept outside. That, too, is necessary once: from then on the
-// last checkpoint stands for all before it.
+// trace proves that the evidence chain contains what was kept outside. That, too, is necessary once: from then
+// on the last checkpoint stands for all before it.
 func (s *Signer) trace(ctx context.Context, tree Tree) error {
 	if len(s.known) == 0 {
 		return nil
@@ -90,10 +90,30 @@ func (s *Signer) trace(ctx context.Context, tree Tree) error {
 		return err
 	}
 	for len(s.known) > 0 {
-		if err := s.compare(ctx, published, s.known[0].Signed, tree); err != nil {
+		if err := s.place(ctx, published, s.known[0].Signed, tree); err != nil {
 			return err
 		}
 		s.known = s.known[1:]
+	}
+	return nil
+}
+
+// place proves that one of them is part of the tree. One of an earlier epoch has to be part of what is left of
+// that epoch, or to lie within what the evidence chain itself says is lost.
+func (s *Signer) place(ctx context.Context, published jose.KeySet, known Signed, tree Tree) error {
+	if known.Epoch == tree.Epoch {
+		return s.compare(ctx, published, known, tree)
+	}
+	closed, err := s.ports.Register.Closed(ctx, known.Epoch)
+	switch {
+	case err != nil:
+		return fmt.Errorf("the checkpoint of size %d that was kept outside is about epoch %d: %w", known.Size,
+			known.Epoch, err)
+	case known.Size <= closed.Restored.Size:
+		return s.compare(ctx, published, known, closed.Restored)
+	case known.Size > closed.Signed:
+		return fmt.Errorf("%w: a tree of epoch %d with %d entries was signed, and the evidence chain says that only "+
+			"those up to %d are lost", ErrContradiction, known.Epoch, known.Size, closed.Signed)
 	}
 	return nil
 }

@@ -1,14 +1,14 @@
 {
  "$comment": "@generated from contracts/k17-holders.yaml by tools/contracts/generate.py",
  "contract": "k17.holders.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
  "content": {
   "x-mycelvion-contract": "k17.holders.v1",
-  "version": "0.2.0",
-  "description": "The components that keep personal data. K17 asks each of them in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change; without that K17 would forget it.\n",
+  "version": "0.3.0",
+  "description": "The components that keep personal data. K17 asks each of the holders in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change, as a holder, or under not_asked with the reason why no request has to ask it; without that K17 would forget it.\n",
   "holders": [
    {
     "component": "k01",
@@ -82,6 +82,34 @@
      "contract": "k16.budget.v1",
      "operation": "exportUsage"
     }
+   },
+   {
+    "component": "k21",
+    "holds": "Reports of the person about agents and tools, their notes on incidents, and which incidents and obligations they answer for",
+    "access": "These reports and notes, and the incidents and obligations that the person answers for",
+    "erasure": "The words of the person are deleted and their pseudonym is removed; the reports and incidents themselves stay, because they are about an agent or a tool",
+    "export": {
+     "contract": "k21.incidents.v1",
+     "operation": "exportIncidents"
+    }
+   }
+  ],
+  "not_asked": [
+   {
+    "component": "k17",
+    "holds": "Requests of people with their confirmations, and legal holds with the people they name",
+    "reason": "A person sees their own requests in K01. Requests and holds are the proof of the controller, so no erasure ends them; they go when their own retention is over"
+   },
+   {
+    "component": "k18",
+    "holds": "Keys of people for the data in the holders",
+    "reason": "K17 itself has them destroyed for an erasure, after all holders have confirmed"
+   },
+   {
+    "component": "k19",
+    "holds": "Pseudonyms of the people for whom an action was authorised, with hashes and names of tools",
+    "reason": "The ledger needs every token for a day, otherwise a step could get a second one, and then deletes it by itself. What has happened with a token is in the evidence chain",
+    "ends_after": "P1D"
    }
   ]
  }

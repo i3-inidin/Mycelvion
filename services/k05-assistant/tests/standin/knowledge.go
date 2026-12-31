@@ -115,7 +115,7 @@ type Knowledge struct {
 	find     func(Search) Hits
 	released []Passage
 	searches []Search
-	gone     []wire.ID
+	gone     []deletion
 	failure  string
 }
 
