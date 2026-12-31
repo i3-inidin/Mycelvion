@@ -21,6 +21,8 @@ type carried struct {
 		Model    string `json:"model"`
 	} `json:"target"`
 	Inputs      []string        `json:"inputs"`
+	Query       string          `json:"query"`
+	Documents   []string        `json:"documents"`
 	Messages    []calls.Message `json:"messages"`
 	Longest     int             `json:"max_output_tokens"`
 	Temperature *float64        `json:"temperature"`
@@ -118,6 +120,30 @@ func (o *outlet) generateAt(_ context.Context, request *server.Request) (*server
 
 // embedAt answers with the length of each text.
 func (o *outlet) embedAt(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	return o.whole(ctx, request, func(call carried) (string, any) {
+		vectors := make([][]float32, len(call.Inputs))
+		for index, text := range call.Inputs {
+			vectors[index] = []float32{float32(len(text)), 0.5}
+		}
+		return "vectors", vectors
+	})
+}
+
+// rerankAt answers with the length of each document.
+func (o *outlet) rerankAt(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	return o.whole(ctx, request, func(call carried) (string, any) {
+		scores := make([]float64, len(call.Documents))
+		for index, document := range call.Documents {
+			scores[index] = float64(len(document))
+		}
+		return "scores", scores
+	})
+}
+
+// whole answers in one piece. The given function says with what, and under which name.
+func (o *outlet) whole(
+	ctx context.Context, request *server.Request, answer func(call carried) (string, any),
+) (*server.Answer, error) {
 	waits, err := o.receive(request)
 	if err != nil {
 		return nil, err
@@ -127,13 +153,9 @@ func (o *outlet) embedAt(ctx context.Context, request *server.Request) (*server.
 		waits <- ctx.Err()
 		return nil, ctx.Err()
 	}
-	call := o.got()[len(o.got())-1]
-	vectors := make([][]float32, len(call.Inputs))
-	for index, text := range call.Inputs {
-		vectors[index] = []float32{float32(len(text)), 0.5}
-	}
+	name, content := answer(o.got()[len(o.got())-1])
 	return server.JSON(http.StatusOK, map[string]any{
-		"vectors": vectors, "tokens": map[string]int{"input": 1_000, "output": 0},
+		name: content, "tokens": map[string]int{"input": 1_000, "output": 0},
 	}), nil
 }
 

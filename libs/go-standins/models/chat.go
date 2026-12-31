@@ -1,8 +1,10 @@
-// The interface of OpenAI: /chat/completions as a stream, and /embeddings.
+// The interface of OpenAI: /chat/completions as a stream, and /embeddings. The interface /rerank, which
+// model servers have beside it, is here too.
 
 package models
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"slices"
 	"strings"
@@ -26,12 +28,17 @@ func readChat(body []byte) (call, error) {
 				Schema map[string]any `json:"schema"`
 			} `json:"json_schema"`
 		} `json:"response_format"`
-		Input []string `json:"input"`
+		Input     []string `json:"input"`
+		Query     string   `json:"query"`
+		Documents []string `json:"documents"`
 	}
 	if err := json.Unmarshal(body, &asked); err != nil {
 		return call{}, err
 	}
-	read := call{model: asked.Model, schema: asked.ResponseFormat.JSONSchema.Schema, inputs: asked.Input}
+	read := call{
+		model: asked.Model, schema: asked.ResponseFormat.JSONSchema.Schema, inputs: asked.Input,
+		query: asked.Query, documents: asked.Documents,
+	}
 	for _, each := range asked.Messages {
 		read.messages = append(read.messages, each.Content)
 	}
@@ -54,6 +61,30 @@ func (c call) vectors() map[string]any {
 		})
 	}
 	return map[string]any{"data": data, "usage": map[string]any{"prompt_tokens": tokens, "total_tokens": tokens}}
+}
+
+// scores says for each document how many of the words of the query it has, and begins with the best one.
+func (c call) scores() map[string]any {
+	type result struct {
+		Index int     `json:"index"`
+		Score float64 `json:"relevance_score"`
+	}
+	results, tokens := make([]result, len(c.documents)), 0
+	query := strings.Fields(c.query)
+	for index, document := range c.documents {
+		words, common := strings.Fields(document), 0
+		for _, word := range query {
+			if slices.Contains(words, word) {
+				common++
+			}
+		}
+		tokens += len(query) + len(words)
+		results[index] = result{index, float64(common) / float64(len(query))}
+	}
+	slices.SortStableFunc(results, func(a, b result) int { return cmp.Compare(b.Score, a.Score) })
+	return map[string]any{
+		"results": results, "usage": map[string]any{"prompt_tokens": tokens, "total_tokens": tokens},
+	}
 }
 
 // chat implements voice.
