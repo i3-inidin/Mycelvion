@@ -5,6 +5,7 @@
     "k17.privacy.v1"
   ],
   "calls": [
+    "k01.internal.v1",
     "k02.identity.v1",
     "k03.decision.v1",
     "k05.assistant.v1",
