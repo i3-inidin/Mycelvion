@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k11-errors.yaml by tools/contracts/generate.py",
  "contract": "k11.errors.v1",
- "version": "0.4.0",
+ "version": "0.4.1",
  "consumers": [
   "all"
  ],
@@ -12,7 +12,7 @@
    "title": "The parameters do not fit the action",
    "reaction": "abort",
    "person_message": "check_input",
-   "admin_message": "The declared parameters do not match the schema of the action type (k11-action-types.yaml); the detail names the member, never its value. Nothing was decided and the step is still open. A repeated case points to an agent that uses the tool wrongly.",
+   "admin_message": "The declared parameters do not match the schema of the action type (k11-action-types.yaml); the detail names the member, never its value. Or they match, but the adapter cannot write one of them into a request to this tool, e.g. an invoice number with a slash that belongs into a path. In both cases nothing was used up and the step is still open. A repeated case points to an agent that uses the tool wrongly.",
    "alert": "none"
   },
   {

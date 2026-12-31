@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.4.1
 description: >
   Errors of the action gateway. A denied declaration is not an error but the result deny, and an
   execution that failed, was blocked or is unresolved has a state (K11 LLD 3.1 and 4). Codes that
@@ -15,8 +15,10 @@ errors:
     person_message: check_input
     admin_message: >
       The declared parameters do not match the schema of the action type (k11-action-types.yaml); the
-      detail names the member, never its value. Nothing was decided and the step is still open. A
-      repeated case points to an agent that uses the tool wrongly.
+      detail names the member, never its value. Or they match, but the adapter cannot write one of them
+      into a request to this tool, e.g. an invoice number with a slash that belongs into a path. In both
+      cases nothing was used up and the step is still open. A repeated case points to an agent that uses
+      the tool wrongly.
     alert: none
   - code: invalid.rule_document
     status: 422

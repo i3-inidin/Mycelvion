@@ -57,6 +57,10 @@ func TestTheAdapterGetsWhatWasDeclared(t *testing.T) {
 	if sent.Correlation != w.declared.Token.ID || sent.Key != string(w.declared.Attempt.Plan)+"/3" {
 		t.Errorf("the tool knows the action as %s and %s", sent.Correlation, sent.Key)
 	}
+	if asked := w.planned; asked.Way != sent.Way || asked.Way.Version != "1.4.0" || asked.Target != mailbox ||
+		asked.Resource != sent.Resource || string(asked.Parameters) != string(sent.Parameters) {
+		t.Errorf("the adapter was asked about %+v before", asked)
+	}
 }
 
 func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
