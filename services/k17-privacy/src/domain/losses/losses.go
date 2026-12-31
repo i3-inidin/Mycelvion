@@ -1,0 +1,205 @@
+// Package losses has the rules by which K17 compares its database with its own entries in the evidence chain (K17
+// LLD 3.6). A database that came back from a backup lacks what was decided since. It knows no database and no other
+// component.
+package losses
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
+)
+
+var (
+	// ErrNotCompared is returned as long as nobody knows what the database lacks.
+	ErrNotCompared = errors.New("the database was not compared with the evidence chain yet")
+	// ErrHolds is returned when the database lacks legal holds. Nobody can say then whose data has to stay.
+	ErrHolds = errors.New("the database lacks legal holds that are in force by the evidence chain")
+)
+
+// LegalHold is the kind of a loss that is a legal hold. Every other kind is that of a request.
+const LegalHold = "legal_hold"
+
+const (
+	// overlap is read again in every comparison, because the clock of K17 is not that of the evidence chain.
+	overlap = 24 * time.Hour
+	// tolerance is how far ahead of the clock the time of the last comparison may be.
+	tolerance = time.Minute
+	// margin keeps apart what has just gone at the end of retention and what is missing.
+	margin = 24 * time.Hour
+)
+
+// Since returns the time from which on a comparison has to read entries. Before is when the last one began: nil if
+// there was none. One that lies ahead says nothing, because a clock was wrong.
+func Since(before *time.Time, now time.Time) time.Time {
+	if before == nil || before.After(now.Add(tolerance)) {
+		return time.Unix(0, 0)
+	}
+	return before.Add(-overlap)
+}
+
+// Origin is where an entry stands and who has caused it.
+type Origin struct {
+	At    time.Time
+	Area  wire.Area
+	By    wire.Pseudonym
+	Entry wire.EvidenceRef
+}
+
+// Loss is a request or a legal hold that the database lacks. At is the time of the opening, or of the last entry about
+// the hold.
+type Loss struct {
+	ID   wire.ID
+	Kind string
+	Area wire.Area
+	At   time.Time
+}
+
+// Refusal is a request that the controller has refused.
+type Refusal struct {
+	ID wire.ID
+	Origin
+}
+
+// Hold is a legal hold that is in force. Confirmed is empty when the second person confirmed it before the time from
+// which on the entries were read.
+type Hold struct {
+	Loss
+	Confirmed Origin
+}
+
+// request is what the entries say about a request.
+type request struct {
+	kind                      requests.Kind
+	opened, refused, complete Origin
+}
+
+// hold is what they say about a legal hold.
+type hold struct {
+	last      holds.Change
+	area      wire.Area
+	at        time.Time
+	confirmed Origin
+}
+
+// Said is what the evidence chain says about requests and legal holds. The entries come in their order.
+type Said struct {
+	requests map[wire.ID]*request
+	holds    map[wire.ID]*hold
+}
+
+// Request takes an entry about a request.
+func (s *Said) Request(id wire.ID, kind requests.Kind, change requests.Change, origin Origin) {
+	if s.requests == nil {
+		s.requests = map[wire.ID]*request{}
+	}
+	found := s.requests[id]
+	if found == nil {
+		found = &request{kind: kind}
+		s.requests[id] = found
+	}
+	switch change {
+	case requests.WasOpened:
+		found.opened = origin
+	case requests.WasRejected:
+		found.refused = origin
+	case requests.WasCompleted:
+		found.complete = origin
+	}
+}
+
+// Hold takes an entry about a legal hold.
+func (s *Said) Hold(id wire.ID, change holds.Change, origin Origin) {
+	if s.holds == nil {
+		s.holds = map[wire.ID]*hold{}
+	}
+	found := s.holds[id]
+	if found == nil {
+		found = &hold{area: origin.Area}
+		s.holds[id] = found
+	}
+	found.last, found.at = change, origin.At
+	if change == holds.Confirmation {
+		found.confirmed = origin
+	}
+}
+
+// Refused returns every request that the controller has refused, in the order of their identifiers.
+func (s *Said) Refused() (found []Refusal) {
+	for _, id := range slices.Sorted(maps.Keys(s.requests)) {
+		if each := s.requests[id]; !each.refused.At.IsZero() {
+			found = append(found, Refusal{ID: id, Origin: each.refused})
+		}
+	}
+	return found
+}
+
+// Opened returns every request that was opened and has to be in the database: not a refused one, which leaves
+// nothing to do, and not one that was complete before the given time, because it may have gone at the end of
+// retention.
+func (s *Said) Opened(over time.Time) (found []Loss) {
+	for _, id := range slices.Sorted(maps.Keys(s.requests)) {
+		each := s.requests[id]
+		gone := !each.complete.At.IsZero() && each.complete.At.Before(over.Add(margin))
+		if each.opened.At.IsZero() || !each.refused.At.IsZero() || gone {
+			continue
+		}
+		found = append(found, Loss{ID: id, Kind: string(each.kind), Area: each.opened.Area, At: each.opened.At})
+	}
+	return found
+}
+
+// InForce returns every legal hold that keeps data.
+func (s *Said) InForce() (found []Hold) {
+	for _, id := range slices.Sorted(maps.Keys(s.holds)) {
+		each := s.holds[id]
+		switch each.last {
+		case holds.Confirmation, holds.ReleaseProposal, holds.ReleaseRejection:
+			found = append(found, Hold{
+				Loss: Loss{ID: id, Kind: LegalHold, Area: each.area, At: each.at}, Confirmed: each.confirmed,
+			})
+		}
+	}
+	return found
+}
+
+// Count is how many losses of a kind there are, and when the last of them came into being.
+type Count struct {
+	Kind   string
+	Number int
+	Last   time.Time
+}
+
+// Notice says what the database lacks; it is empty if that is nothing. It has the time that an administrator has to
+// name when everything is dealt with.
+func Notice(counts []Count) string {
+	if len(counts) == 0 {
+		return ""
+	}
+	numbers := map[string]int{}
+	for _, each := range counts {
+		switch each.Kind {
+		case string(requests.Erasure), LegalHold:
+			numbers[each.Kind] += each.Number
+		default:
+			numbers[""] += each.Number
+		}
+	}
+	var said []string
+	for _, each := range []struct{ kind, text string }{
+		{string(requests.Erasure), "erasures"}, {LegalHold, "legal holds"}, {"", "other requests"},
+	} {
+		if numbers[each.kind] > 0 {
+			said = append(said, fmt.Sprintf("%s: %d", each.text, numbers[each.kind]))
+		}
+	}
+	last := slices.MaxFunc(counts, func(a, b Count) int { return a.Last.Compare(b.Last) })
+	return fmt.Sprintf("the database lacks what the evidence chain has: %s, the last of %s",
+		strings.Join(said, ", "), wire.At(last.Last))
+}

@@ -57,7 +57,7 @@ func (d dataRequests) erasures(ctx context.Context, request *server.Request) (*s
 	}
 	page, next, err := d.docket.Erasures(ctx, holder.Component, since.Time, wire.ID(request.Query.Get("after")))
 	if err != nil {
-		return nil, err
+		return nil, refusal(err)
 	}
 	return server.JSON(http.StatusOK, struct {
 		Erasures []requests.Erased `json:"erasures"`

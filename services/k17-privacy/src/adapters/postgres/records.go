@@ -68,7 +68,9 @@ type Records struct {
 	Catalogue *problem.Catalogue
 	Texts     Sealer
 	Journal   Journal
-	Now       func() time.Time
+	// Comparison knows whether the database can lack what was decided.
+	Comparison *Comparison
+	Now        func() time.Time
 }
 
 // seal encrypts a text for its place in the database. An empty text is NULL there.
