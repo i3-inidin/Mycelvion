@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -24,6 +25,11 @@ const pageSize = 500
 // ErrEpoch means that K13 has lost entries and begun a new epoch (K13 LLD 6.1). What a component has read before
 // can be lost there, so it has to begin again with an empty Mark.
 var ErrEpoch = errors.New("the evidence chain has begun a new epoch")
+
+// ErrWriter means that an entry of an exact type comes from somebody who may not write it. K13 takes none like
+// this. A component acts upon such entries, so none of the answer is given back, and the reading ends there every
+// time until people have looked at it (README, "An entry of somebody else").
+var ErrWriter = errors.New("this unit may not write the type")
 
 // Reader finds entries of the component (K13 LLD 5.1).
 type Reader struct{ calls *client.Client }
@@ -42,6 +48,8 @@ type Stored struct {
 	Run      wire.ID        `json:"run"`
 	Leaf     wire.Hash      `json:"leaf"`
 	Time     wire.Timestamp `json:"time"`
+	// Source is the name in the certificate of the unit that wrote the entry, in its URI form.
+	Source string `json:"source"`
 	// Area, Principal and Actor are those of the token with which the entry was written.
 	Area      wire.Area      `json:"area"`
 	Principal wire.Pseudonym `json:"principal"`
@@ -53,6 +61,19 @@ type Stored struct {
 // Reference returns the place of the entry.
 func (s Stored) Reference() wire.EvidenceRef {
 	return wire.EvidenceRef{Sequence: s.Sequence, Hash: s.Leaf}
+}
+
+// writer returns the workload that wrote the entry, or an empty text when Source is not the name of one.
+func (s Stored) writer() string {
+	source, err := url.Parse(s.Source)
+	if err != nil {
+		return ""
+	}
+	name, err := identity.ParseName(source)
+	if err != nil {
+		return ""
+	}
+	return name.Component
 }
 
 // Mark is how far a component has read the entries of a type. The zero value is the beginning of the chain.
@@ -179,6 +200,21 @@ type answer struct {
 	Next    *uint64  `json:"next_after"`
 }
 
+// check returns an error when somebody has written an entry of an exact type who may not.
+func (a answer) check(name string) error {
+	kind, known := Types.EvidenceType(name)
+	if !known {
+		return fmt.Errorf("type %.80q of entries is not in the catalogue", name)
+	}
+	for _, entry := range a.Entries {
+		if kind.Exact && !kind.AllowsWriter(entry.writer()) {
+			return fmt.Errorf("entry %d of epoch %d, type %s, by %.200q: %w",
+				entry.Sequence, a.Epoch, name, entry.Source, ErrWriter)
+		}
+	}
+	return nil
+}
+
 // page asks for the entries behind a mark, or for those of the current epoch when the mark names none.
 func (r *Reader) page(ctx context.Context, query url.Values, at Mark) (answer, error) {
 	query = maps.Clone(query)
@@ -193,6 +229,9 @@ func (r *Reader) page(ctx context.Context, query url.Values, at Mark) (answer, e
 	_, err := r.calls.Call(ctx, "searchEntries", client.Input{Query: query}, &found)
 	if err == nil && (found.Epoch == 0 || at.epoch > 0 && found.Epoch != at.epoch) {
 		err = fmt.Errorf("K13 answers for epoch %d instead of %d", found.Epoch, at.epoch)
+	}
+	if err == nil {
+		err = found.check(query.Get("type"))
 	}
 	return found, err
 }
