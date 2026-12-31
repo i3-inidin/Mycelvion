@@ -228,6 +228,7 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | L19-3 | K11 names the key of the runtime (1) | K02 could keep it in the actor of an exchanged token; then the member of the request goes |
 | L19-4 | ADR-0038 has K19 compare `retry_of` with K13. Without a token K13 shows an entry only to the component that wrote it, and with one only to auditors and the person (K13 LLD 5.1) | K13 lets K02 and K19 read entries of the type `t.step` by their number. For K19 the gain is small, because the entry and the statement about it both come from K11 |
 | L19-5 | K18 cannot see when K19 has revoked after a restore: it does not follow `k19.events.v1` | K18 follows `k19.epoch.changed` before it reports `tokens_revoked` |
+| L19-6 | The ledger keeps pseudonyms of people until a day after the end of a token, and K19 is not in the registry of the components that keep data of people (K17 LLD 2) | K17 names K19 among those it does not ask: what the ledger says about a person is in the evidence chain too, and after a day nothing of it is left. To delete it earlier could give a plan step a second token |
 
 ---
 
