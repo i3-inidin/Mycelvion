@@ -151,6 +151,8 @@ type Declaration struct {
 	// Reservation is what K16 holds for the action.
 	Reservation wire.ID
 	Token       Token
+	// Execution is the one that carries the action out, as soon as there is one.
+	Execution wire.ID
 }
 
 // Decision is what K11 has decided, and on what it rests.
