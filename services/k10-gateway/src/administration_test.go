@@ -78,8 +78,10 @@ func TestChangesOfTheCatalogueAreProvenAndTold(t *testing.T) {
 		models[0].State != catalogue.Measuring || *models[0].Prices.OutputPerMTok != 1500 {
 		t.Errorf("models %+v, %s", models, code)
 	}
-	if _, code := stage.as("k16", "").call("listModels", client.Input{}, nil); code != "" {
-		t.Errorf("K16 gets %s", code)
+	for component, operation := range map[string]string{"k16": "listModels", "k17": "listProviders"} {
+		if _, code := stage.as(component, "").call(operation, client.Input{}, nil); code != "" {
+			t.Errorf("%s of %s: %s", operation, component, code)
+		}
 	}
 }
 
@@ -135,8 +137,10 @@ func TestNothingChangesWithoutRightOrProof(t *testing.T) {
 	if _, code := stranger.call("listProviders", client.Input{}, nil); code != "k10.forbidden.denied" {
 		t.Errorf("the view without the right: %q", code)
 	}
-	if _, code := stage.as("k01", "").call("listModels", client.Input{}, nil); code != "k10.forbidden.denied" {
-		t.Errorf("K01 without a person: %q", code)
+	for _, operation := range []string{"listModels", "listProviders"} {
+		if _, code := stage.as("k01", "").call(operation, client.Input{}, nil); code != "k10.forbidden.denied" {
+			t.Errorf("%s of K01 without a person: %q", operation, code)
+		}
 	}
 	unfit := provider("example")
 	unfit.Family = "anthropic"

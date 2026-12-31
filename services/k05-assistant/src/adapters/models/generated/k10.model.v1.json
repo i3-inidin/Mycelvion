@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.catalogue.yaml contracts/k10-model.openapi.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k10.model.v1",
- "version": "0.5.3",
+ "version": "0.5.4",
  "consumers": [
   "k01",
   "k05",
@@ -11,7 +11,8 @@
   "k10-quality-runner",
   "k12",
   "k15",
-  "k16"
+  "k16",
+  "k17"
  ],
  "operations": [
   {
@@ -428,12 +429,16 @@
    "summary": "All providers, also withdrawn ones",
    "security": [
     [
+     "mtls"
+    ],
+    [
      "accessToken",
      "mtls"
     ]
    ],
    "consumers": [
-    "k01"
+    "k01",
+    "k17"
    ],
    "parameters": [
     {
@@ -611,7 +616,8 @@
     "k01",
     "k10-quality-runner",
     "k15",
-    "k16"
+    "k16",
+    "k17"
    ],
    "parameters": [
     {

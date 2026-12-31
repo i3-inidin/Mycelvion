@@ -9,8 +9,14 @@ admin-providers:
     tags: [Catalogue]
     operationId: listProviders
     summary: All providers, also withdrawn ones
-    description: "All providers, also withdrawn ones."
-    x-mycelvion-consumers: [k01]
+    description: >
+      All providers, also withdrawn ones. K17 reads them with its certificate for the fact sheet
+      (K17 LLD 4); a person needs the K03 right model.manage.
+    x-mycelvion-consumers: [k01, k17]
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
     parameters:
       - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
@@ -88,9 +94,9 @@ admin-models:
     operationId: listModels
     summary: All models with their prices and scores, also withdrawn ones
     description: >
-      All models with their prices and scores, also withdrawn ones. K15, K16 and the quality runner
+      All models with their prices and scores, also withdrawn ones. K15, K16, K17 and the quality runner
       read them with their certificate; a person needs the K03 right model.manage.
-    x-mycelvion-consumers: [k01, k10-quality-runner, k15, k16]
+    x-mycelvion-consumers: [k01, k10-quality-runner, k15, k16, k17]
     security:
       - mtls: []
       - mtls: []
