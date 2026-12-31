@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.12 |
+| **Version** | 31 Dec 2026, draft 0.14 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -37,7 +37,7 @@ The operation says what somebody wants, so it has the purpose:
 | `personal-memory` | What belongs to the person: messages, delegations, budgets, memory, assistant, standing orders, inbox, activity |
 | `audit` | Requests about the person's own data |
 | `operations` | Reports about agents, tools and components, incidents, obligations |
-| `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
+| `system.sessions` | The session itself: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut` |
 | `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 
 **Limits.** A person can make 600 calls in a minute with each of their clients, and ask the assistant 60 questions among them (part 1, 5). The web application is one of the clients. K01 counts in its database, so that all instances count together, and refuses everything beyond with 429 `unavailable.too_many` and `Retry-After` until the next minute. When it cannot count, it refuses. A count is removed as soon as its minute is over, so nobody can see in it when somebody was at work.
@@ -130,26 +130,37 @@ sequenceDiagram
 | Value of the cookie | SHA-256 | Finding the session |
 | id_token | Sealed with `k01.data` | Every further token |
 | Pseudonym, areas, chosen area, time of the sign-in, id of K02's session | As they are | `getSession`, evidence, signing out |
-| Begin, last use, end | As they are | The end of the session |
+| Begin, last use, end; how long K02 waits for the next token. The last use is when K01 asked for the last token that K02 has given | As they are | The end of the session |
 | Run of the sign-in | As it is | All entries about the session are in this run |
 
 There is no name, no address and no description of the browser, and no access token.
 
-**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left. K01 checks its token against the cut-off list with every request, as every component does with the tokens of its callers. If something it names was revoked, K01 asks for a new one. When K02 gives none any more, the session is over. When K02 cannot be asked, the session stays and the call fails with `halted.provider` or `unavailable.provider`; what K01 already has works until it runs out.
+**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left, or when it is older than a tenth of the time that the session may rest ("Rest" below). K01 checks its token against the cut-off list with every request, as every component does with the tokens of its callers. If something it names was revoked, K01 asks for a new one. Two things can go wrong with that, and K01 keeps them apart:
 
-**During a halt** nothing works that needs a token, but the application can still say what is going on: `getSession` and `signOut` need nobody but K01.
+- **K02 gives none any more** (`invalid_grant`, or a token that is revoked already). The session is over at once, whatever the token that K01 still has would allow.
+- **K02 does not answer**, or says that it cannot at the moment. The session stays. The token that K01 has works until it runs out, and K01 asks K02 again after ten seconds at the earliest. The last use does not move, so `unused_until` stays the true end. Without a token that still works the call fails with `halted.provider` or `unavailable.provider`. Going on with the session always needs a new token, so it fails as well.
+
+**During a halt** nothing works that needs a token, but the application can still say what is going on: `getSession`, `glanceAtSession` and `signOut` need nobody but K01.
+
+**Rest.** K02 ends a session for which nobody has asked for a token for a time that the operator chooses, 5 to 30 minutes (K02 LLD part 4, 4). K02 says it with every token (`session_idle`, in seconds), and K01 has no value of its own: an answer without it is an error.
+
+- K01 counts from the moment when it asked for the last token, so it is never later than K02. The newest answer counts. All times of a session are by the clock of the database, also the `now` that the application gets with them. If the operator chooses a shorter time, K01 learns it with the next token; when K02 refuses a token before that, the session is over, whatever K01 has worked out.
+- **Somebody who works does not lose their session.** K02 sees tokens and no requests. With a request K01 therefore gets a new token as soon as the one it has is older than a tenth of the time. With 5 minutes that is every 30 seconds, and after the last request the session goes on for at least 4 minutes and 30 seconds. Every instance has tokens of its own, which can only make this more often.
+- **A look in between** (`glanceAtSession`) is for the application while the person does nothing. K01 answers from its database, reads the session without changing it, and asks K02 for nothing. It is an operation of its own, so no page can say of another request that it does not count, and none can use this one to keep a session alive. It says until when the session goes on and how many messages wait. Without the cookie of a session it says nothing, like everything else.
+- **Going on** (`continueSession`) is for a person who says that they want to. It needs the proof that the application sends it, and always gets a new token. If K02 answers after the time is over, that is still in time, because K01 had asked before; but not if somebody has ended the session meanwhile. K01 cannot know whether a person has pressed the button; that the application calls it only then is a rule for the application.
+- **During an update** a version of K01 that does not know these times yet works beside the new one on the same database (K18 LLD 6.1). It counts 30 minutes from the last request. The sessions that it begins get these 30 minutes as well, and so do those that were there before, until K01 gets their next token. If K02 has ended one of them earlier, it refuses that token.
 
 **Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. Without a choice it is the first one in alphabetical order, as in K02.
 
-**Requests from other pages.** A request that changes something needs the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. In addition K01 refuses such a request when the browser itself says that it comes from another origin (`Sec-Fetch-Site`, `Origin`). Both are `forbidden.foreign_page`.
+**Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. All of this is `forbidden.foreign_page`.
 
 **End.** A session ends with the first of these:
 
 | When | How |
 |---|---|
-| The person signs out | The session is gone when the answer comes. K01 tells K02 at once and, if K02 does not answer, again until it does or its session has run out by itself |
+| The person signs out | The session is gone when the answer comes. K01 tells K02 at once and, if K02 does not answer, again until it does or its session has run out by itself. This also holds for a session whose time is over already: K01 takes it away and answers `forbidden.signed_out`, so that no token that is still under way can bring it back |
 | The person signs in anew in the same browser | The new session replaces the one before. It goes on in the same area if the person still belongs to it, so nobody finds themselves in another one after a fresh sign-in |
-| 30 min without a request | K01 looks at the last use, K02 at the last token; the earlier one counts |
+| Nobody has used it for the time that the operator has chosen in K02, 30 min at most | Both count from the last token ("Rest" above) |
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
 
@@ -219,3 +230,4 @@ What the design foresees and K01 cannot do yet:
 | The outer door shows only a certificate that is signed with ML-DSA. Browsers do not accept one yet; whether an IDM that pushes its people does has to be asked before it is connected | Go 1.27 decides for a whole process whether classical signatures are allowed. PostgreSQL accepts the connection of a process only when they are not, and K01 keeps its sessions there. Whatever shows them an ES256 certificate must therefore be **another process, one without a database**: today a TLS proxy of the operator in front of the outer door. It has the certificate for the host name and reaches the door with TLS 1.3 and X25519MLKEM768; the certificate of the door is then from an authority of the operator, which the proxy trusts. The proxy sees cookies and tokens, so it needs the same protection as K01. It adds no address of a device, neither in a header nor in a log that leaves it | Go 1.28. Then K01 shows an ES256 certificate itself, as a registered exception for this one listener (guideline 7.6) |
 | The key of this certificate is in a file and not in K18 (`k01.edge-tls`) | K18 signs with this key, but nothing obtains a certificate for it yet | K01 signs its handshakes with K18 |
 | Messages reach people only in the web application. A message for Teams or mail is refused with `unavailable.not_built`, and K01 chooses no other channel for it (part 1, 5.1) | The unit `k01-teams` is not there yet, and K11 has no connector that sends mail | Each of them is there |
+| The application does not look at its session in between, does not warn people of the end and offers no way to go on. Whoever sends something after the end reads that the sign-in has expired, and gets to a new one when they load the page again or sign out | `glanceAtSession` and `continueSession` come first, so that the application can be built against them | The application uses them (part 1, 2.1) |

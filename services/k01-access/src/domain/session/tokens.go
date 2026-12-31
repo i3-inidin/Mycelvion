@@ -4,6 +4,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"sync"
 	"time"
@@ -14,6 +15,10 @@ import (
 
 // maxHeld bounds the tokens in memory. Every one of them can be had again.
 const maxHeld = 10_000
+
+// pause is how long K01 works with the token that it has before it asks a K02 again that has not answered.
+// Otherwise every request would wait for that, one after the other.
+const pause = 10 * time.Second
 
 // tokens has the last token of each session.
 type tokens struct {
@@ -26,6 +31,8 @@ type tokens struct {
 type slot struct {
 	mu    sync.Mutex
 	token *callctx.Token
+	// asked is when K01 asked for the token, and missed when K02 last did not answer to such a question.
+	asked, missed time.Time
 }
 
 // of returns the place for a session.
@@ -72,7 +79,12 @@ func (s *slot) idle() bool {
 		return false
 	}
 	defer s.mu.Unlock()
-	return s.token == nil || !fresh(s.token)
+	return s.token == nil || !lives(s.token)
+}
+
+// lives reports whether a token has not run out.
+func lives(token *callctx.Token) bool {
+	return time.Until(time.Unix(token.Expires, 0)) > 0
 }
 
 // fresh reports whether at least half of the life of a token is left. A token for another component ends
@@ -82,25 +94,70 @@ func fresh(token *callctx.Token) bool {
 	return time.Until(time.Unix(token.Expires, 0)) >= half
 }
 
+// recent reports whether K01 has asked for the token within the last tenth of the time for which K02 waits
+// for the next one. K02 sees only the tokens: with an older one, somebody who works all the time would lose
+// their session although they have just used it.
+func (s *slot) recent(idle time.Duration) bool { return time.Since(s.asked) <= idle/10 }
+
 // token returns an access token for the area in which somebody works. It is the one of an earlier request
-// as long as that one is fresh and nothing that it names has been revoked.
+// as long as that one is fresh and recent, and nothing that it names has been revoked. If K02 does not
+// answer to the wish for a new one, the earlier one works until it runs out.
 func (s *Service) token(ctx context.Context, value string, opened *Session) (*callctx.Token, error) {
 	place := s.tokens.of(opened.ID)
 	place.mu.Lock()
 	defer place.mu.Unlock()
-	if place.token != nil && place.token.Area == opened.Area && fresh(place.token) {
-		good, err := s.provider.Good(ctx, place.token)
-		if err != nil {
-			return nil, err
-		}
-		if good {
-			return place.token, nil
-		}
-	}
-	identity, err := s.store.Identity(ctx, value)
+	works, err := s.works(ctx, place.token, opened.Area)
 	if err != nil {
 		return nil, err
 	}
-	place.token, err = s.provider.Renew(ctx, identity, opened.Area)
-	return place.token, err
+	if works && fresh(place.token) && place.recent(opened.Idle) {
+		return place.token, nil
+	}
+	if works && time.Since(place.missed) < pause {
+		return place.token, nil
+	}
+	err = s.ask(ctx, value, opened, place)
+	if works && errors.Is(err, ErrAway) {
+		place.missed = time.Now()
+		return place.token, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return place.token, nil
+}
+
+// works reports whether a token can be used in an area at all.
+func (s *Service) works(ctx context.Context, token *callctx.Token, area wire.Area) (bool, error) {
+	if token == nil || token.Area != area || !lives(token) {
+		return false, nil
+	}
+	return s.provider.Good(ctx, token)
+}
+
+// renew asks K02 for a new token, whatever is left of the one that is there.
+func (s *Service) renew(ctx context.Context, value string, opened *Session) error {
+	place := s.tokens.of(opened.ID)
+	place.mu.Lock()
+	defer place.mu.Unlock()
+	return s.ask(ctx, value, opened, place)
+}
+
+// ask puts a new token into its place, which is locked. Without one, everything stays as it was: also the
+// time at which the session ends.
+func (s *Service) ask(ctx context.Context, value string, opened *Session, place *slot) error {
+	identity, err := s.store.Identity(ctx, value)
+	if err != nil {
+		return err
+	}
+	asked := time.Now()
+	given, err := s.provider.Renew(ctx, identity, opened.Area)
+	if err != nil {
+		return err
+	}
+	if err := s.store.Renew(ctx, value, asked, given.Idle); err != nil {
+		return err
+	}
+	place.token, place.asked, place.missed = given.Token, asked, time.Time{}
+	return nil
 }

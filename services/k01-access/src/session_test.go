@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -23,6 +24,9 @@ type view struct {
 	Area  wire.Area      `json:"area"`
 	Areas []wire.Area    `json:"areas"`
 	Proof string         `json:"csrf"`
+
+	Now         time.Time `json:"now"`
+	UnusedUntil time.Time `json:"unused_until"`
 }
 
 // signIn lets a person sign in who belongs to some areas.
@@ -82,6 +86,100 @@ func TestTheApplicationLearnsWhoIsSignedIn(t *testing.T) {
 	}
 }
 
+// tokensOf returns how many tokens K02 has given to K01 for the person.
+func (e *entrance) tokensOf() (count int) {
+	for _, each := range e.kernel.Issuer.Issued() {
+		if each.Subject == person && each.Audience == "k01" {
+			count++
+		}
+	}
+	return count
+}
+
+// glance looks at the session in between.
+func (e *entrance) glance() (status int, found view, unseen float64) {
+	e.t.Helper()
+	response, text := e.open(http.MethodGet, "/web/v1/session/glance")
+	var read struct {
+		Session  view           `json:"session"`
+		Messages map[string]any `json:"messages"`
+		Code     string         `json:"code"`
+	}
+	if err := json.Unmarshal([]byte(text), &read); err != nil {
+		e.t.Fatalf("a glance gives %q: %v", text, err)
+	}
+	if read.Code != "" {
+		return response.StatusCode, view{Code: read.Code}, 0
+	}
+	unseen, _ = read.Messages["unseen"].(float64)
+	return response.StatusCode, read.Session, unseen
+}
+
+func TestALookInBetweenKeepsNoSessionAlive(t *testing.T) {
+	entrance := enter(t, nil)
+	if status, refused, _ := entrance.glance(); status != http.StatusUnauthorized ||
+		refused.Code != "k01.forbidden.signed_out" {
+		t.Errorf("without a session: status %d, %+v", status, refused)
+	}
+	entrance.signIn("default", "works")
+	if _, reason := entrance.sends(told(person), "one"); reason != "" {
+		t.Fatal(reason)
+	}
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	tokens := entrance.tokensOf()
+	for range 3 {
+		status, found, unseen := entrance.glance()
+		if status != http.StatusOK || found.Name != person || found.Proof != own.Proof || unseen != 1 ||
+			!found.UnusedUntil.Equal(own.UnusedUntil) || found.Now.Before(own.Now) {
+			t.Errorf("status %d, %+v with %v messages", status, found, unseen)
+		}
+	}
+	if after := entrance.tokensOf(); after != tokens {
+		t.Errorf("K02 has given %d tokens because of it", after-tokens)
+	}
+	entrance.halt()
+	if status, _, _ := entrance.glance(); status != http.StatusOK {
+		t.Errorf("during a halt: status %d", status)
+	}
+}
+
+func TestAPersonGoesOnWithTheirSession(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn()
+	entrance.ask(http.MethodGet, ownPath, "")
+	_, before := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	const goOn = "/web/v1/session/continue"
+	if status, refused := entrance.ask(http.MethodPost, goOn, ""); status != http.StatusForbidden ||
+		refused.Code != "k01.forbidden.foreign_page" {
+		t.Errorf("without the proof: status %d, %+v", status, refused)
+	}
+	tokens := entrance.tokensOf()
+	status, after := entrance.ask(http.MethodPost, goOn, "", "Mycelvion-CSRF", before.Proof)
+	if status != http.StatusOK || after.Name != person || !after.UnusedUntil.After(before.UnusedUntil) {
+		t.Errorf("status %d, %+v; before %+v", status, after, before)
+	}
+	if entrance.tokensOf() == tokens {
+		t.Error("K02 has not heard of it")
+	}
+	// The operator can let sessions rest for less, and the newest answer of K02 counts.
+	entrance.kernel.Issuer.Idle(5 * time.Minute)
+	_, after = entrance.ask(http.MethodPost, goOn, "", "Mycelvion-CSRF", before.Proof)
+	if left := after.UnusedUntil.Sub(after.Now); left > 5*time.Minute || left < 4*time.Minute {
+		t.Errorf("a session that may rest for 5 minutes ends in %s", left)
+	}
+	entrance.kernel.Issuer.Fail("temporarily_unavailable")
+	if status, failed := entrance.ask(http.MethodPost, goOn, "", "Mycelvion-CSRF", before.Proof); status !=
+		http.StatusServiceUnavailable {
+		t.Errorf("without K02 the session goes on: status %d, %+v", status, failed)
+	}
+	entrance.kernel.Issuer.Fail("")
+	entrance.kernel.Issuer.EndSession(person)
+	if status, over := entrance.ask(http.MethodPost, goOn, "", "Mycelvion-CSRF", before.Proof); status !=
+		http.StatusUnauthorized || over.Code != "k01.forbidden.signed_out" {
+		t.Errorf("a session that K02 has ended: status %d, %+v", status, over)
+	}
+}
+
 func TestAPersonGoesOnInAnotherArea(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.signIn("default", "works")
@@ -127,6 +225,25 @@ func TestAnotherPageCannotUseASession(t *testing.T) {
 	}
 	if written := entrance.kernel.Chain.Entries(""); len(written) != 1 {
 		t.Errorf("the evidence chain has %d entries, expected only the begin of the session", len(written))
+	}
+}
+
+func TestAPageOfAnotherHostCannotKeepASessionAlive(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn()
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	tokens := entrance.tokensOf()
+	for _, site := range []string{"same-site", "cross-site"} {
+		for _, path := range []string{ownPath, "/api/v1/me/messages", "/web/v1/session"} {
+			status, refused := entrance.ask(http.MethodGet, path, "", "Sec-Fetch-Site", site)
+			if status != http.StatusForbidden || refused.Code != "k01.forbidden.foreign_page" {
+				t.Errorf("%s from %s: status %d, %+v", path, site, status, refused)
+			}
+		}
+	}
+	_, after := entrance.ask(http.MethodGet, "/web/v1/session", "", "Sec-Fetch-Site", "same-origin")
+	if entrance.tokensOf() != tokens || !after.UnusedUntil.Equal(own.UnusedUntil) {
+		t.Errorf("the session was %+v and is %+v", own, after)
 	}
 }
 

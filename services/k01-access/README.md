@@ -82,7 +82,7 @@ Health as in every unit. The notice `certificate for the outside` says from 14 d
 
 When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
 
-K01 needs K02 every two to three minutes for each session. When K02 does not answer, the sessions stay, but requests that need a new token fail with 503 until K02 is back.
+K01 needs K02 every two to three minutes for each session in use, or every tenth of the time that K02 lets a session rest if that is shorter. When K02 does not answer, the sessions stay, and the token that K01 has works until it runs out, for five minutes at most. After that requests fail with 503 until K02 is back.
 
 When people get no answers, the log lines of `ask` say in `origin` which component has ended the question and why. `the stream is silent` means that K05 has let a question wait for more than three minutes, or has said nothing for 15 seconds.
 

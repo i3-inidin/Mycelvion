@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,17 +18,22 @@ import (
 // The statements about sessions.
 const (
 	addSession = `INSERT INTO session (value_hash, id, person, areas, area, signed_in,
-  identity_key, identity_wrapped, identity, run, ends)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
-	useSession = `UPDATE session SET used = now()
-WHERE value_hash = $1 AND ends > now() AND used > now() - make_interval(secs => $2)
-RETURNING id, person, areas, area, signed_in, used, ends, run`
+  identity_key, identity_wrapped, identity, run, ends, used, idle_seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() - make_interval(secs => $12), $13)`
+	// goesOn is for a session whose time is not over. Everything about that goes by the clock of the database.
+	goesOn      = "ends > now() AND used > now() - make_interval(secs => idle_seconds)"
+	findSession = `SELECT id, person, areas, area, signed_in, used, ends, run, idle_seconds, now()
+FROM session WHERE value_hash = $1 AND ` + goesOn
+	// renewSession takes the newest token: answers of K02 can overtake each other.
+	renewSession = `UPDATE session SET idle_seconds = $3,
+  used = greatest(used, now() - make_interval(secs => $2)) WHERE value_hash = $1`
 	identityOfSession = "SELECT id, identity_key, identity_wrapped, identity FROM session WHERE value_hash = $1"
 	moveSession       = "UPDATE session SET area = $2 WHERE value_hash = $1"
 	removeSession     = "DELETE FROM session WHERE value_hash = $1"
+	closeSession      = "DELETE FROM session WHERE value_hash = $1 RETURNING id, run, ends"
 	endSession        = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
 	expireSessions    = `DELETE FROM session WHERE id IN (
-  SELECT id FROM session WHERE ends <= now() OR used <= now() - make_interval(secs => $1)
+  SELECT id FROM session WHERE NOT (` + goesOn + `)
   LIMIT 100 FOR UPDATE SKIP LOCKED)
 RETURNING id, run, ends`
 )
@@ -59,18 +65,20 @@ func (s *Sessions) Add(ctx context.Context, value string, begun *session.Session
 	return s.store.Write(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, addSession, hashed(value), string(begun.ID), string(begun.Person),
 			begun.Areas, string(begun.Area), begun.SignedIn,
-			string(sealed.Key), sealed.Wrapped, sealed.Data, string(begun.Run), begun.Ends)
+			string(sealed.Key), sealed.Wrapped, sealed.Data, string(begun.Run), begun.Ends,
+			time.Since(begun.Used).Seconds(), int(begun.Idle.Seconds()))
 		return err
 	})
 }
 
-// Use implements session.Store.
-func (s *Sessions) Use(ctx context.Context, value string) (*session.Session, error) {
+// Find implements session.Store.
+func (s *Sessions) Find(ctx context.Context, value string) (*session.Session, error) {
 	var found session.Session
-	err := s.store.Write(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, useSession, hashed(value), session.IdleLife.Seconds()).Scan(
+	var idle int
+	err := s.store.Read(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, findSession, hashed(value)).Scan(
 			&found.ID, &found.Person, &found.Areas, &found.Area, &found.SignedIn,
-			&found.Used, &found.Ends, &found.Run)
+			&found.Used, &found.Ends, &found.Run, &idle, &found.Now)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -78,7 +86,19 @@ func (s *Sessions) Use(ctx context.Context, value string) (*session.Session, err
 	if err != nil {
 		return nil, err
 	}
+	found.Idle = time.Duration(idle) * time.Second
 	return &found, nil
+}
+
+// Renew implements session.Store.
+func (s *Sessions) Renew(ctx context.Context, value string, asked time.Time, idle time.Duration) error {
+	return s.store.Write(ctx, func(tx pgx.Tx) error {
+		done, err := tx.Exec(ctx, renewSession, hashed(value), time.Since(asked).Seconds(), int(idle.Seconds()))
+		if err == nil && done.RowsAffected() == 0 {
+			err = session.ErrOver
+		}
+		return err
+	})
 }
 
 // Identity implements session.Store.
@@ -115,10 +135,16 @@ func (s *Sessions) End(ctx context.Context, id wire.ID, how session.End) error {
 	return err
 }
 
+// Close implements session.Store.
+func (s *Sessions) Close(ctx context.Context, value string) error {
+	_, err := s.end(ctx, session.Expired, closeSession, hashed(value))
+	return err
+}
+
 // Expire implements session.Store.
 func (s *Sessions) Expire(ctx context.Context) error {
 	for {
-		ended, err := s.end(ctx, session.Expired, expireSessions, session.IdleLife.Seconds())
+		ended, err := s.end(ctx, session.Expired, expireSessions)
 		if err != nil || ended == 0 {
 			return err
 		}
@@ -127,10 +153,10 @@ func (s *Sessions) Expire(ctx context.Context) error {
 
 // end removes the sessions that a statement returns, and announces it. It returns how many they were.
 func (s *Sessions) end(
-	ctx context.Context, how session.End, statement string, argument any,
+	ctx context.Context, how session.End, statement string, arguments ...any,
 ) (ended int, err error) {
 	err = s.store.Write(ctx, func(tx pgx.Tx) error {
-		ended, err = s.endIn(ctx, tx, how, statement, argument)
+		ended, err = s.endIn(ctx, tx, how, statement, arguments...)
 		return err
 	})
 	return ended, err
@@ -138,9 +164,9 @@ func (s *Sessions) end(
 
 // endIn does the same as part of a transaction.
 func (s *Sessions) endIn(
-	ctx context.Context, tx pgx.Tx, how session.End, statement string, argument any,
+	ctx context.Context, tx pgx.Tx, how session.End, statement string, arguments ...any,
 ) (int, error) {
-	rows, err := tx.Query(ctx, statement, argument)
+	rows, err := tx.Query(ctx, statement, arguments...)
 	if err != nil {
 		return 0, err
 	}

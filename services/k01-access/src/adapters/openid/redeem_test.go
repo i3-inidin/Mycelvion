@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -88,7 +89,7 @@ func TestACodeBringsAPerson(t *testing.T) {
 	if !slices.Equal(begun.Areas, []wire.Area{"default", "works"}) || begun.Area != "default" {
 		t.Errorf("the person is in %q of %q", begun.Area, begun.Areas)
 	}
-	if begun.SignedIn.IsZero() || !begun.Ends.After(begun.SignedIn) {
+	if begun.SignedIn.IsZero() || !begun.Ends.After(begun.SignedIn) || begun.Idle < 5*time.Minute {
 		t.Errorf("the session is from %s to %s", begun.SignedIn, begun.Ends)
 	}
 	if _, err := visit.k02.Redeem(visit.ctx, visit.code, visit.proof); !errors.Is(err, signin.ErrStale) {
@@ -124,17 +125,27 @@ func TestASessionGivesTokensUntilItEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works")
-	if err != nil || token.Subject != person || token.Area != "works" {
-		t.Fatalf("the session gives %+v, %v", token, err)
+	given, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := given.Token
+	if token.Subject != person || token.Area != "works" || given.Idle != arrival.Session.Idle {
+		t.Fatalf("the session gives %+v and waits for %s", token, given.Idle)
 	}
 	if good, err := visit.k02.Good(visit.ctx, token); !good || err != nil {
 		t.Errorf("the new token is good: %t, %v", good, err)
 	}
 	visit.issuer.Fail("temporarily_unavailable")
 	_, err = visit.k02.Renew(visit.ctx, arrival.Identity, "works")
-	if failure, isProblem := problem.As(err); !isProblem || failure.Code != "k01.unavailable.provider" {
+	if failure, isProblem := problem.As(err); !isProblem || failure.Code != "k01.unavailable.provider" ||
+		!errors.Is(err, session.ErrAway) {
 		t.Errorf("a K02 that is halted gives %v", err)
+	}
+	visit.issuer.Fail("invalid_client")
+	if _, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works"); err == nil ||
+		errors.Is(err, session.ErrAway) || errors.Is(err, session.ErrOver) {
+		t.Errorf("a K02 that does not know K01 gives %v", err)
 	}
 	visit.issuer.Fail("")
 	visit.issuer.Revoke("principal", person)

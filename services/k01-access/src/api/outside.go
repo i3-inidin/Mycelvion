@@ -46,11 +46,12 @@ func Outside(services Services) []server.Provided {
 	forms := door.Problems(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
-	signIn, own := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
+	signIn, own := &signInWay{services.SignIns}, &sessionWay{services.Sessions, services.Messages}
 	return []server.Provided{
 		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
 			"signIn": signIn.begin, "signedIn": signIn.finish,
-			"getSession": own.show, "chooseArea": own.choose, "signOut": own.leave,
+			"getSession": own.show, "glanceAtSession": own.glance, "continueSession": own.goOn,
+			"chooseArea": own.choose, "signOut": own.leave,
 		}},
 		{Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{

@@ -1,6 +1,7 @@
 package session_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -14,28 +15,61 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
-const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+const (
+	person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+	// usual and shortest are times for which K02 can wait for the next token.
+	usual, shortest = 30 * time.Minute, 5 * time.Minute
+)
 
 // store keeps the sessions of a test, and how others have ended.
 type store struct {
+	mu    sync.Mutex
 	open  map[string]*session.Session
 	ended []session.End
 }
 
 // Add implements session.Store.
 func (s *store) Add(_ context.Context, value string, begun *session.Session, _ string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.open[value] = begun
 	return nil
 }
 
-// Use implements session.Store.
-func (s *store) Use(_ context.Context, value string) (*session.Session, error) {
+// Find implements session.Store. A session whose time is over is there until somebody takes it away.
+func (s *store) Find(_ context.Context, value string) (*session.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	found := s.open[value]
-	if found == nil {
+	if found == nil || !time.Now().Before(found.UnusedUntil()) {
 		return nil, nil
 	}
 	copied := *found
+	copied.Now = time.Now()
 	return &copied, nil
+}
+
+// Renew implements session.Store.
+func (s *store) Renew(_ context.Context, value string, asked time.Time, idle time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := s.open[value]
+	if found == nil {
+		return session.ErrOver
+	}
+	found.Used, found.Idle = asked, idle
+	return nil
+}
+
+// Close implements session.Store.
+func (s *store) Close(_ context.Context, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[value] != nil {
+		delete(s.open, value)
+		s.ended = append(s.ended, session.Expired)
+	}
+	return nil
 }
 
 // Identity implements session.Store.
@@ -43,18 +77,24 @@ func (s *store) Identity(context.Context, string) (string, error) { return "the 
 
 // Move implements session.Store.
 func (s *store) Move(_ context.Context, value string, area wire.Area) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.open[value].Area = area
 	return nil
 }
 
 // Remove implements session.Store.
 func (s *store) Remove(_ context.Context, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.open, value)
 	return nil
 }
 
 // End implements session.Store.
 func (s *store) End(_ context.Context, id wire.ID, how session.End) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	maps.DeleteFunc(s.open, func(_ string, each *session.Session) bool { return each.ID == id })
 	s.ended = append(s.ended, how)
 	return nil
@@ -72,25 +112,34 @@ func (j journal) Started(context.Context, *session.Session) error { return j.fai
 // provider is a K02 that gives tokens of five minutes, of which some are gone already.
 type provider struct {
 	gone    time.Duration
+	idle    time.Duration
 	revoked bool
 	failure error
+	// slow is how long it takes for an answer.
+	slow time.Duration
+	// asked counts all questions, also those without an answer.
+	asked int
 
 	mu    sync.Mutex
 	given []wire.Area
 }
 
 // Renew implements session.Provider.
-func (p *provider) Renew(_ context.Context, identity string, area wire.Area) (*callctx.Token, error) {
+func (p *provider) Renew(_ context.Context, identity string, area wire.Area) (*session.Renewal, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.asked++
+	if p.slow > 0 {
+		time.Sleep(p.slow)
+	}
 	if p.failure != nil || identity != "the id_token" {
 		return nil, p.failure
 	}
 	p.given = append(p.given, area)
 	issued := time.Now().Add(-p.gone)
-	return &callctx.Token{
+	return &session.Renewal{Idle: cmp.Or(p.idle, usual), Token: &callctx.Token{
 		Subject: person, Area: area, IssuedAt: issued.Unix(), Expires: issued.Add(5 * time.Minute).Unix(),
-	}, nil
+	}}, nil
 }
 
 // Good implements session.Provider.
@@ -100,6 +149,7 @@ func (p *provider) Good(context.Context, *callctx.Token) (bool, error) { return 
 func started(k02 *provider) (*session.Service, *store) {
 	kept := &store{open: map[string]*session.Session{"value": {
 		ID: wire.NewID(), Person: person, Areas: []wire.Area{"default", "works"}, Area: "default",
+		Used: time.Now(), Idle: usual, Ends: time.Now().Add(time.Hour),
 	}}}
 	return session.New(kept, k02, journal{}), kept
 }
@@ -136,7 +186,7 @@ func TestNoSessionWithoutEvidence(t *testing.T) {
 }
 
 func TestTheRequestsOfAPageShareAToken(t *testing.T) {
-	k02 := &provider{}
+	k02 := &provider{idle: usual}
 	service, _ := started(k02)
 	var page sync.WaitGroup
 	for range 8 {
@@ -157,9 +207,9 @@ func TestATokenIsReplacedInTime(t *testing.T) {
 		k02      *provider
 		expected int
 	}{
-		"fresh":         {&provider{gone: 2 * time.Minute}, 1},
-		"half its life": {&provider{gone: 3 * time.Minute}, 3},
-		"revoked":       {&provider{revoked: true}, 3},
+		"fresh":         {&provider{idle: usual, gone: 2 * time.Minute}, 1},
+		"half its life": {&provider{idle: usual, gone: 3 * time.Minute}, 3},
+		"revoked":       {&provider{idle: usual, revoked: true}, 3},
 	} {
 		service, _ := started(each.k02)
 		open(t, service, 3)
@@ -170,8 +220,9 @@ func TestATokenIsReplacedInTime(t *testing.T) {
 }
 
 func TestASessionEndsWithThatOfK02(t *testing.T) {
-	away := errors.New("k02 does not answer")
-	for failure, expected := range map[error][]session.End{away: nil, session.ErrOver: {session.Expired}} {
+	for failure, expected := range map[error][]session.End{
+		session.ErrAway: nil, session.ErrOver: {session.Expired},
+	} {
 		service, kept := started(&provider{failure: failure})
 		_, err := service.Open(t.Context(), "value")
 		if !errors.Is(err, failure) || !slices.Equal(kept.ended, expected) {
@@ -199,7 +250,7 @@ func TestAPersonSignsOut(t *testing.T) {
 }
 
 func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
-	k02 := &provider{}
+	k02 := &provider{idle: usual}
 	service, _ := started(k02)
 	open(t, service, 1)
 	if chosen, err := service.ChooseArea(t.Context(), "value", "works"); err != nil || chosen.Area != "works" {
@@ -220,9 +271,9 @@ func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
 func TestASessionEndsWhenNobodyUsesIt(t *testing.T) {
 	now := time.Now()
 	for _, each := range []struct{ ends, expected time.Duration }{
-		{time.Hour, session.IdleLife}, {time.Minute, time.Minute},
+		{time.Hour, usual - time.Minute}, {time.Minute, time.Minute},
 	} {
-		begun := session.Session{Used: now, Ends: now.Add(each.ends)}
+		begun := session.Session{Used: now.Add(-time.Minute), Idle: usual, Ends: now.Add(each.ends)}
 		if left := begun.UnusedUntil().Sub(now); left != each.expected {
 			t.Errorf("a session that ends in %s waits for %s", each.ends, left)
 		}

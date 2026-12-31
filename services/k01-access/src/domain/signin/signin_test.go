@@ -70,8 +70,8 @@ type sessions struct {
 	ended wire.ID
 }
 
-// Use implements session.Store.
-func (s *sessions) Use(context.Context, string) (*session.Session, error) { return s.open, nil }
+// Find implements session.Store.
+func (s *sessions) Find(context.Context, string) (*session.Session, error) { return s.open, nil }
 
 // End implements session.Store.
 func (s *sessions) End(_ context.Context, id wire.ID, how session.End) error {

@@ -47,7 +47,13 @@ func (s *Shown) Say(content Content, language string) {
 
 // List is what a person finds, the newest first (MessageList of k01.api.v1).
 type List struct {
+	Count
+
 	Messages []Shown `json:"messages"`
+}
+
+// Count says how much a person has not seen, and nothing about what it is.
+type Count struct {
 	// Unseen counts all messages of this area and of none that the person has not seen yet.
 	Unseen int `json:"unseen"`
 	// Elsewhere has the other areas of the person in which some wait.

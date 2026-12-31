@@ -25,7 +25,7 @@ const (
 
 // alone are the operations that need nobody but K01. They run during a halt and when K02 does not answer,
 // so that the application can say what is going on.
-var alone = []string{"getSession", "signOut"}
+var alone = []string{"getSession", "glanceAtSession", "signOut"}
 
 // purposes has the purpose of every operation that people call. What somebody calls says what for; the
 // caller cannot choose.
@@ -51,7 +51,7 @@ var purposes = purposesOf(map[string][]string{
 		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
 		"decideInboundRequest", "myAgentActivity", "myMessages", "seenMessages",
 	},
-	"system.sessions": {"getSession", "signOut", "chooseArea"},
+	"system.sessions": {"getSession", "glanceAtSession", "continueSession", "signOut", "chooseArea"},
 })
 
 // purposesOf turns the list around.
@@ -96,6 +96,9 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 		return call, Catalogue.New("forbidden.signed_out")
 	}
 	call.Caller = webCaller
+	if fromElsewhere(request.Header) {
+		return call, Catalogue.New("forbidden.foreign_page", problem.WithCause(errors.New("sent by another site")))
+	}
 	if changes(operation) {
 		err := a.origins.Check(request)
 		if err == nil && !session.Proves(value, request.Header.Get(proofHeader)) {
@@ -134,6 +137,15 @@ func (a *admission) count(ctx context.Context, token *callctx.Token, operation s
 		}
 	}
 	return nil
+}
+
+// fromElsewhere reports whether the browser says that a page of another host has sent a request. The cookie
+// of the session comes along from every host of the same site (SameSite=Strict), and also a request that
+// changes nothing can get a token, so such a page could keep a session alive. Whoever opens an address
+// themselves is not meant ("none"), nor is a browser that says nothing.
+func fromElsewhere(header http.Header) bool {
+	site := header.Get("Sec-Fetch-Site")
+	return site == "same-site" || site == "cross-site"
 }
 
 // changes reports whether an operation changes something, so that a request over a session has to prove
