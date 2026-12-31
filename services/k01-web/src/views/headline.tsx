@@ -14,10 +14,21 @@ export function Headline({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** Gives the focus to a heading if a person has lost it. */
+/** Pages that have shown a heading already. */
+const begun = new WeakSet<Document>();
+
+/**
+ * Gives the focus to a heading if a person has lost it. With the first heading of a page nobody has
+ * lost anything: they start at the top of the page. The browser's own word on whether somebody has
+ * pressed something does not say that, because it can come along from the page before.
+ */
 function takeOver(heading: HTMLHeadingElement | null): void {
-  const isLost = document.activeElement === document.body;
-  if (isLost && navigator.userActivation.hasBeenActive) {
-    heading?.focus();
+  if (heading === null) {
+    return;
+  }
+  const isFirst = !begun.has(document);
+  begun.add(document);
+  if (!isFirst && document.activeElement === document.body) {
+    heading.focus();
   }
 }
