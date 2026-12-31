@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/passages"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/searching"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/tests/standin"
@@ -98,6 +99,39 @@ func TestAPassageIsReadAgain(t *testing.T) {
 	stand.Withdraw(document.ID)
 	if found, err = library.Passage(servicetest.Run(t), document.ID); found != nil || err != nil {
 		t.Errorf("a passage that is gone gives %+v, %v", found, err)
+	}
+}
+
+// Nobody takes a reference for one in force because K09 says nothing about it, or something strange.
+func TestOnlyAWholeAnswerAboutReferencesCounts(t *testing.T) {
+	kernel := trusttest.New(t)
+	stand := standin.StartKnowledge(t, kernel)
+	log := knowledge.NewLog(kernel.Client("k05", knowledge.Provider(stand.Address), nil))
+	ctx, cancel := callctx.With(t.Context(), callctx.NewCall(knowledge.DeletionPurpose))
+	defer cancel()
+	cited := []wire.ID{wire.NewID(), wire.NewID(), wire.NewID(), wire.NewID()}
+	stand.Stand("ended", cited[1])
+	stand.Stand("deleted", cited[2])
+	stand.Stand("unknown", cited[3])
+	want := []deletions.Loss{
+		{Source: cited[1], Reason: deletions.StatementEnded}, {Source: cited[2], Reason: deletions.SourceDeleted},
+		{Source: cited[3], Reason: deletions.SourceUnknown},
+	}
+	if lost, err := log.Lost(ctx, cited); err != nil || !slices.Equal(lost, want) {
+		t.Errorf("lost are %+v, %v", lost, err)
+	}
+	for name, change := range map[string]func([]standin.Reference) []standin.Reference{
+		"nothing":     func([]standin.Reference) []standin.Reference { return nil },
+		"one missing": func(all []standin.Reference) []standin.Reference { return all[1:] },
+		"one twice":   func(all []standin.Reference) []standin.Reference { return append(all, all[0]) },
+		"another one": func(all []standin.Reference) []standin.Reference {
+			return append(all, standin.Reference{ID: wire.NewID(), State: "in_force"})
+		},
+	} {
+		stand.Distort(change)
+		if lost, err := log.Lost(ctx, cited); err == nil || lost != nil {
+			t.Errorf("%s: lost are %+v, %v", name, lost, err)
+		}
 	}
 }
 

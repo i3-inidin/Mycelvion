@@ -11,16 +11,16 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
 )
 
 const (
 	conversationType = "k05.conversation"
-	// The changes of a conversation, and the reason of the last one.
+	// The changes of a conversation.
 	closed        = "closed"
 	destroyed     = "destroyed"
 	claimsRemoved = "claims_removed"
-	sourceDeleted = "source_deleted"
 )
 
 // Journal writes and reads the entries of K05.
@@ -76,19 +76,21 @@ func (j *Journal) Erased(ctx context.Context, request wire.ID, gone []endings.En
 	return j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
 }
 
-// removedFields are those of k05.conversation when claims go because an original is gone.
+// removedFields are those of k05.conversation when claims go because nobody can cite their source any more.
 type removedFields struct {
-	Conversation wire.ID `json:"conversation"`
-	Change       string  `json:"change"`
-	Reason       string  `json:"reason"`
-	Original     wire.ID `json:"original"`
-	Claims       int     `json:"claims"`
+	Conversation wire.ID          `json:"conversation"`
+	Change       string           `json:"change"`
+	Reason       deletions.Reason `json:"reason"`
+	Original     wire.ID          `json:"original"`
+	Claims       int              `json:"claims"`
 }
 
 // ClaimsRemoved implements deletions.Chain.
-func (j *Journal) ClaimsRemoved(ctx context.Context, conversation, original wire.ID, claims int) error {
+func (j *Journal) ClaimsRemoved(
+	ctx context.Context, conversation wire.ID, lost deletions.Loss, claims int,
+) error {
 	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: removedFields{
-		conversation, claimsRemoved, sourceDeleted, original, claims,
+		conversation, claimsRemoved, lost.Reason, lost.Source, claims,
 	}})
 	return err
 }

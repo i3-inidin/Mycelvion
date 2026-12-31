@@ -667,8 +667,9 @@ export interface Answer {
    */
   readonly remembered?: ReadonlyArray<Remembered>;
   /**
-   * Only in a conversation: number of claims that were taken out later, because an original or a
-   * statement they rest on was deleted (I-09)
+   * Only in a conversation: number of claims that were taken out later, because nobody can cite any
+   * more what they rest on: an original was deleted, a statement was rejected, was replaced or has
+   * lost its source, or K09 does not know it any more (I-09)
    */
   readonly removed_claims?: number;
   /** Entry f.answer */

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (statements in the deletion log 3.4, questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.9 (ended statements and the comparison with K09 3.4, questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -194,14 +194,15 @@ K05 is a holder of K17. What every holder does the same way is in [`libs/go-priv
 
 While a legal hold with holder `k05` covers the person, an erasure changes nothing: the person still has their conversations and can delete each of them (3.2). During a halt, and until a restored database has caught up with the evidence chain, every request waits, and the health report says so.
 
-### 3.4 Deleted originals (I-09)
+### 3.4 Deleted originals and ended statements (I-09)
 
-An answer is made from originals, so what rests on a deleted one goes too.
+An answer is made from originals and statements. What rests on something that nobody can cite any more goes too: a deleted original, or a statement that is not in force any more (2.4), because it was rejected, another one has replaced it, or it has lost its source. A new answer could not cite it either.
 
-1. **What is gone.** Every minute (setting) K05 reads the deletions of K09 after the last number it knows (`GET /v1/deletions`), so neither a pause nor a restore of its database loses one. Each deletion names the original and the statements that became invalid with it. An answer cites a statement by its own ID, so the original alone would not lead to it. The event `k09.derivative.invalidated` says so about a statement at once; when it is lost, the log still names the statement. When the log of K09 is shorter than what K05 knows, K09 was restored, and K05 reads it from the beginning.
-2. **What goes.** Every claim that cites it, also when the claim has other passages, because all of them were checked together. Citations of it among the contradicting or outranked sources go as well. The answer then says how many claims are missing (`removed_claims`), and its status is that of the claims that are left. The question stays; it is the person's own.
-3. **Proof.** Before an answer changes, `k05.conversation` with `claims_removed`, the original and the number of claims goes into the evidence chain.
-4. **Late answers.** K05 remembers what is gone for ten minutes, longer than an answer takes. An answer that was in work when an original was deleted can still cite it, and loses the claim in one of the next rounds.
+1. **What is gone.** Every minute (setting) K05 reads the deletions of K09 after the last number it knows (`GET /v1/deletions`), so neither a pause nor a restore of its database loses one. Each deletion names the original and the statements that became invalid with it. An answer cites a statement by its own ID, so the original alone would not lead to it. The event `k09.derivative.invalidated` says so about a statement at once. The log does not name a statement that was rejected or replaced; about these K05 hears from the event `k09.statement.changed`. When the log of K09 is shorter than what K05 knows, K09 was restored, and K05 reads it from the beginning.
+2. **Comparison.** An event can be lost, e.g. when K05 was away for longer than the transport keeps events, or when its database was restored. So at every start and every hour after that (setting) K05 asks K09 about everything that its kept answers cite, by its ID (`POST /v1/references`). Only what K09 calls in force stays. What K09 does not know goes as well: nobody could check it any more, and K05 would never hear of its deletion. When K09 does not answer, leaves something out or says something that K05 does not understand, K05 does not take it for in force: the comparison counts as not made, begins again after a minute, and the health report says so until one is complete.
+3. **What goes.** Every claim that cites it, also when the claim has other passages, because all of them were checked together. Citations of it among the contradicting or outranked sources go as well. The answer then says how many claims are missing (`removed_claims`), and its status is that of the claims that are left. The question stays; it is the person's own.
+4. **Proof.** Before an answer changes, `k05.conversation` with `claims_removed`, the original or statement, the reason and the number of claims goes into the evidence chain.
+5. **Late answers.** K05 remembers what is gone for ten minutes, longer than an answer takes. An answer that was in work when an original was deleted or a statement ended can still cite it, and loses the claim in one of the next rounds.
 
 An answer that cannot be changed does not hold up the others; the health report says that something is left, and nothing is forgotten until all is done.
 
@@ -305,6 +306,8 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | The event about a rating cannot be stored | The rating counts, because K12 has it; the log says what is missing |
 | K17 unavailable | Nothing is destroyed (3.2); requests wait |
 | K09 does not say what it has deleted | Kept answers stay as they are; K05 goes on later from the same number (3.4), and the health report says so |
+| K09 does not say what can still be cited, or its answer is not complete | Nothing counts as compared: kept answers stay as they are for now, the comparison begins again after a minute (3.4), and the health report says so |
+| An event about a statement is lost | The next comparison finds the statement, at the latest after an hour or at the next start (3.4) |
 | Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
 | Consumed-`jti` store unavailable, or K02 refuses a derived token | Agent questions refused (halt); never answered with K05's own identity |
 

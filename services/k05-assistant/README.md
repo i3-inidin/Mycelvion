@@ -13,7 +13,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/line` | Places for answers in work, and the line in front of them |
 | `src/domain/conversations` | What a conversation is and whom it belongs to |
 | `src/domain/endings` | When and how the content of a conversation goes |
-| `src/domain/deletions` | What goes from kept answers when K09 deletes what they rest on |
+| `src/domain/deletions` | What goes from kept answers when nobody can cite any more what they rest on, and the comparison with K09 that finds it |
 | `src/domain/later` | What another component can also take later |
 | `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class, and what the person wants to be remembered |
 | `src/domain/searching`, `src/domain/passages` | The evidence for a plan, from several searches |
@@ -24,7 +24,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/models` | What an order to a model says, and where in it every text has its place |
 | `src/domain/protection` | The highest of several data classes |
 | `src/domain/parallel` | Several things at the same time that are only of use together |
-| `src/adapters/knowledge`, `src/adapters/models` | Questions to K09, what it has deleted, and orders to K10 |
+| `src/adapters/knowledge`, `src/adapters/models` | Questions to K09, what it has deleted and what can still be cited, and orders to K10 |
 | `src/adapters/experience` | Preferences from K12, and for it what is to be remembered, records of runs and ratings |
 | `src/adapters/failures` | What a failed call means for an answer |
 | `src/adapters/postgres` | Conversations in the database, sealed |
@@ -42,8 +42,8 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 |---|---|---|
 | `k05.assistant.v1` | 0.8 | provided |
 | `k05.events.v1` | 0.4 | published, except `k05.step.refused`, which comes with the questions of agents |
-| `k09.retrieval.v1` | 0.14 | called: evidence, deletions |
-| `k09.events.v1` | 0.3 | followed: statements that are not valid any more |
+| `k09.retrieval.v1` | 0.19 | called: evidence, deletions, what can still be cited |
+| `k09.events.v1` | 0.4 | followed: statements that have ended with an original, and every change of a statement |
 | `k10.model.v1` | 0.5 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.7 | called: preferences, what is to be remembered, records of runs, feedback |
 | `k15.telemetry.v1` | 0.18 | reported: the measurements `answers.duration`, `answers.first_claim` and `answers.late`, for which K15 has an alert and a dashboard, besides what every unit reports |
@@ -71,6 +71,7 @@ Settings have the prefix `MYCELVION_K05_`. Besides those of every unit ([go-serv
 | `ANSWER_TIME` | 1m | Time for one answer, from the moment it has its place, 15s to 5m |
 | `RETENTION_DAYS` | 30 | Days that a conversation stays after its last question, 1 to 365 |
 | `DELETION_PAUSE` | 1m | Time between two rounds that delete what is due, and between two questions to K09 for its deletions, up to 1h |
+| `COMPARISON_PAUSE` | 1h | Time between two comparisons of everything that kept answers cite with K09, up to 24h; the first one is at the start, and one that has failed is tried again after `DELETION_PAUSE` |
 
 ## Operations
 
@@ -103,6 +104,7 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
 | Notice `deletions of K09` | Kept answers can still have claims that rest on something K09 has deleted: K09 does not say what it has deleted, or the change cannot be proven or stored | Look at the component in the notice; the unit goes on by itself where it has stopped |
+| Notice `comparison with K09` | The unit could not compare everything that kept answers cite with K09. An answer can still rest on a statement whose end nobody has told the unit | Look at the component in the notice; the comparison begins again by itself |
 | Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
 | Log line `questions had no end, because their instance has died` | An instance of the unit has ended without its usual stop while it answered, e.g. for lack of memory. Nobody got these answers; the evidence chain now says so with `k05.internal.lost` | Look at why the instance has ended |
@@ -118,6 +120,6 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 - Only quotes from a question go into the memory of its person, and only if the person has written it, as far as the request shows that: nothing from MCP, REST or somebody who acts for the person. The answer shows what was stored.
 - An agent gets no answer yet: its step token has to be checked and used up first.
 - Nothing that a model writes goes out unchecked. A claim needs passages that K09 released for this question, and a second model that sees nothing but the claim and those passages has to find it in them.
-- What rests on a deleted original goes from every kept answer, with an entry in the evidence chain that names the original and the number of claims.
+- What rests on a deleted original or on a statement that is not in force any more goes from every kept answer, with an entry in the evidence chain that names it, the reason and the number of claims. What K09 does not say anything about is never taken for in force.
 - Only K17 gets the conversations of somebody, for an access request that it has announced with an event, and they leave the unit in the moment in which it asks. An erasure takes all conversations of a person; the entry in the evidence chain names the request and not the person.
 - The content of an ended conversation goes only when K17 has said that no legal hold covers the person, and only after an entry in the evidence chain.

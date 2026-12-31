@@ -22,6 +22,10 @@
       "subject": "mycelvion.k09.derivatives"
     },
     {
+      "contract": "k09.events.v1",
+      "subject": "mycelvion.k09.statements"
+    },
+    {
       "contract": "k17.events.v1",
       "subject": "mycelvion.k17.requests"
     }

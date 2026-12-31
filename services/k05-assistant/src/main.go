@@ -188,15 +188,21 @@ func (p *parts) endLostQuestions(base *unit.Base, gate server.Gate) {
 	}, lost.Patience)
 }
 
-// followDeletions starts the work on what K09 deletes: no kept answer may rest on it any more.
+// followDeletions starts the work on what nobody can cite any more: no kept answer may rest on it.
 func (p *parts) followDeletions(base *unit.Base, gate server.Gate, chosen config.Config) error {
-	const name = "deletions of K09"
+	const name, comparing = "deletions of K09", "comparison with K09"
 	log := knowledge.NewLog(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress)))
 	cleaner := deletions.New(p.kept, log, p.journal)
 	schedule.New(base, gate).Repeat(schedule.Work{
 		Name: name, Purpose: knowledge.DeletionPurpose, Do: cleaner.Round,
 	}, chosen.DeletionPause)
 	base.Health.AddNotice(name, cleaner.Fault)
+	// It says itself when it is due, so that one that has failed does not wait for its own long pause.
+	comparison := deletions.NewComparison(p.kept, log, chosen.ComparisonPause)
+	schedule.New(base, gate).Repeat(schedule.Work{
+		Name: comparing, Purpose: knowledge.DeletionPurpose, Do: comparison.Round,
+	}, chosen.DeletionPause)
+	base.Health.AddNotice(comparing, comparison.Fault)
 	return knowledge.FollowStatements(p.bus, p.kept.Note)
 }
 

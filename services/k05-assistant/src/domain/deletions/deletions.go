@@ -1,5 +1,5 @@
-// Package deletions takes out of kept answers what rests on originals and statements that K09 has deleted
-// (I-09, K05 LLD 3.4).
+// Package deletions takes out of kept answers what rests on originals and statements that nobody can cite any
+// more: K09 has deleted them, they are not in force any more, or K09 does not know them (I-09, K05 LLD 3.4).
 package deletions
 
 import (
@@ -22,17 +22,38 @@ const (
 	patience = 3
 )
 
+// Reason says why nobody can cite something any more. The values are those of the evidence type
+// k05.conversation.
+type Reason string
+
+// The reasons.
+const (
+	// SourceDeleted is a deleted original, or a statement that has ended with one.
+	SourceDeleted Reason = "source_deleted"
+	// StatementEnded is a statement that is not in force any more, e.g. rejected or replaced.
+	StatementEnded Reason = "statement_ended"
+	// SourceUnknown is what K09 does not know, e.g. after a restore. Nobody could check it any more, and
+	// nobody would hear of its deletion.
+	SourceUnknown Reason = "source_unknown"
+)
+
+// Loss is an original or a statement that no kept answer may cite any more.
+type Loss struct {
+	Source wire.ID
+	Reason Reason
+}
+
 // Citing is a kept answer that cites something that is gone.
 type Citing struct {
 	Conversation, Answer wire.ID
 	// Gone are the originals and statements in question.
-	Gone []wire.ID
+	Gone []Loss
 }
 
 // Part is a part of the deletion log of K09.
 type Part struct {
 	// Gone are the originals, and the statements that became invalid with them.
-	Gone []wire.ID
+	Gone []Loss
 	// Last is the number of the last deletion in the part, and End that of the last one in the log.
 	Last, End int64
 }
@@ -42,7 +63,7 @@ type Store interface {
 	// Reached returns the number of the last deletion of K09 that the store knows.
 	Reached(ctx context.Context) (int64, error)
 	// Learn remembers what is gone, and the number that is reached with it.
-	Learn(ctx context.Context, gone []wire.ID, reached int64) error
+	Learn(ctx context.Context, gone []Loss, reached int64) error
 	// Citing returns answers that cite something it remembers, in the order of their IDs and after one.
 	Citing(ctx context.Context, after wire.ID, most int) ([]Citing, error)
 	// Change replaces an answer by what change makes of it, as long as it is there.
@@ -59,8 +80,8 @@ type Log interface {
 
 // Chain is the evidence chain (K13).
 type Chain interface {
-	// ClaimsRemoved writes that claims of a conversation go because an original is gone.
-	ClaimsRemoved(ctx context.Context, conversation, original wire.ID, claims int) error
+	// ClaimsRemoved writes that claims of a conversation go because of a loss.
+	ClaimsRemoved(ctx context.Context, conversation wire.ID, lost Loss, claims int) error
 }
 
 // Cleaner follows the deletions of K09.
@@ -160,7 +181,7 @@ func (c *Cleaner) clean(ctx context.Context) error {
 func (c *Cleaner) without(ctx context.Context, which Citing) func(answers.Answer) (answers.Answer, error) {
 	return func(answer answers.Answer) (answers.Answer, error) {
 		for _, gone := range which.Gone {
-			left, removed := answer.Without(gone)
+			left, removed := answer.Without(gone.Source)
 			if err := c.chain.ClaimsRemoved(ctx, which.Conversation, gone, removed); err != nil {
 				return answer, err
 			}

@@ -1,4 +1,4 @@
-// What K09 has deleted, and the kept answers that cite it (K05 LLD 3.4).
+// What nobody can cite any more, and the kept answers that do (K05 LLD 3.4).
 
 package postgres
 
@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,14 +21,19 @@ const (
 	selectReached = "SELECT reached FROM deletion_log"
 	updateReached = "UPDATE deletion_log SET reached = $1"
 	deleteDeleted = "DELETE FROM deleted WHERE learnt < $1"
-	// insertDeleted counts from now also for what is known: it can be deleted again after a restore of K09.
-	insertDeleted = `INSERT INTO deleted (object, learnt)
-SELECT DISTINCT unnest($1::text[])::uuid, $2::timestamptz
+	// insertDeleted counts from now also for what is known: it can be deleted again after a restore of K09. The
+	// first reason stays. Every instance adds them in the same order, so none waits for one that waits in turn.
+	insertDeleted = `INSERT INTO deleted (object, reason, learnt)
+SELECT DISTINCT ON (given.object) given.object, given.reason, $3::timestamptz
+FROM unnest($1::text[]::uuid[], $2::text[]) AS given (object, reason) ORDER BY given.object
 ON CONFLICT (object) DO UPDATE SET learnt = excluded.learnt`
 
 	selectCiting = `SELECT conversation::text, answer::text,
-  ARRAY(SELECT object::text FROM deleted WHERE object = ANY (turn.originals) ORDER BY object)
+  ARRAY(SELECT object::text FROM deleted WHERE object = ANY (turn.originals) ORDER BY deleted.object),
+  ARRAY(SELECT reason FROM deleted WHERE object = ANY (turn.originals) ORDER BY deleted.object)
 FROM turn WHERE originals && ARRAY(SELECT object FROM deleted) AND answer > $1 ORDER BY answer LIMIT $2`
+	selectCited = `SELECT answer::text, originals::text[] FROM turn
+WHERE answer > $1 AND originals <> '{}' ORDER BY answer LIMIT $2`
 	selectSealed = `SELECT key, wrapped, content FROM turn JOIN conversation ON conversation.id = turn.conversation
 WHERE answer = $1`
 	// changeTurn changes nothing when another instance was faster.
@@ -42,9 +48,10 @@ func (s *Store) Reached(ctx context.Context) (reached int64, err error) {
 }
 
 // Learn implements deletions.Store.
-func (s *Store) Learn(ctx context.Context, gone []wire.ID, reached int64) error {
+func (s *Store) Learn(ctx context.Context, gone []deletions.Loss, reached int64) error {
 	return s.database.Write(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, insertDeleted, texts(gone), s.Now()); err != nil {
+		sources, reasons := split(gone)
+		if _, err := tx.Exec(ctx, insertDeleted, sources, reasons, s.Now()); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, updateReached, reached)
@@ -52,11 +59,37 @@ func (s *Store) Learn(ctx context.Context, gone []wire.ID, reached int64) error 
 	})
 }
 
-// Note remembers a statement that is gone because an event says so. How far the deletion log is read stays as
-// it is.
-func (s *Store) Note(ctx context.Context, statement wire.ID) error {
-	_, err := s.change(ctx, insertDeleted, []string{string(statement)}, s.Now())
+// Note implements deletions.Citations. How far the deletion log is read stays as it is.
+func (s *Store) Note(ctx context.Context, gone ...deletions.Loss) error {
+	sources, reasons := split(gone)
+	_, err := s.change(ctx, insertDeleted, sources, reasons, s.Now())
 	return err
+}
+
+// split returns losses as the database takes them.
+func split(gone []deletions.Loss) (sources, reasons []string) {
+	for _, each := range gone {
+		sources, reasons = append(sources, string(each.Source)), append(reasons, string(each.Reason))
+	}
+	return sources, reasons
+}
+
+// Cited implements deletions.Citations.
+func (s *Store) Cited(ctx context.Context, after wire.ID, most int) (cited []wire.ID, last wire.ID, err error) {
+	err = s.database.Read(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, selectCited, cmp.Or(string(after), lowest), most)
+		if err != nil {
+			return err
+		}
+		var originals []string
+		_, err = pgx.ForEachRow(rows, []any{&last, &originals}, func() error {
+			cited = append(cited, identifiers(originals)...)
+			return nil
+		})
+		return err
+	})
+	slices.Sort(cited)
+	return slices.Compact(cited), last, err
 }
 
 // Citing implements deletions.Store.
@@ -69,9 +102,12 @@ func (s *Store) Citing(ctx context.Context, after wire.ID, most int) ([]deletion
 		}
 		found, err = pgx.CollectRows(rows, func(from pgx.CollectableRow) (deletions.Citing, error) {
 			var each deletions.Citing
-			var gone []string
-			err := from.Scan(&each.Conversation, &each.Answer, &gone)
-			each.Gone = identifiers(gone)
+			var sources, reasons []string
+			err := from.Scan(&each.Conversation, &each.Answer, &sources, &reasons)
+			for index, source := range sources {
+				loss := deletions.Loss{Source: wire.ID(source), Reason: deletions.Reason(reasons[index])}
+				each.Gone = append(each.Gone, loss)
+			}
 			return each, err
 		})
 		return err

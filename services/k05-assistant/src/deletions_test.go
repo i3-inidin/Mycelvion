@@ -1,4 +1,4 @@
-// Tests of what becomes of kept answers when K09 deletes what they rest on (I-09, K05 LLD 3.4).
+// Tests of what becomes of kept answers when nobody can cite any more what they rest on (I-09, K05 LLD 3.4).
 
 package main
 
@@ -37,6 +37,16 @@ func (s *stage) loses(id wire.ID) {
 	s.wait("the end of a claim", func() bool { return s.kept(id).RemovedClaims == 1 })
 }
 
+// proves checks the last entry about a conversation: a claim went because of a source.
+func (s *stage) proves(id, source wire.ID, reason string) {
+	s.t.Helper()
+	fields := s.written("k05.conversation", "")
+	if fields["conversation"] != string(id) || fields["change"] != "claims_removed" || fields["claims"] != 1.0 ||
+		fields["reason"] != reason || fields["original"] != string(source) {
+		s.t.Errorf("the entry says %v", fields)
+	}
+}
+
 func TestAClaimGoesWithItsOriginal(t *testing.T) {
 	t.Parallel()
 	stage := startWith(t, quick)
@@ -51,11 +61,7 @@ func TestAClaimGoesWithItsOriginal(t *testing.T) {
 	if len(left.Claims) != 1 || left.Claims[0].Text != "Book early." || left.Question != question {
 		t.Errorf("the answer is %+v", left)
 	}
-	fields := stage.written("k05.conversation", "")
-	if fields["conversation"] != string(id) || fields["change"] != "claims_removed" || fields["claims"] != 1.0 ||
-		fields["reason"] != "source_deleted" || fields["original"] != string(train.Anchor.Object) {
-		t.Errorf("the entry says %v", fields)
-	}
+	stage.proves(id, train.Anchor.Object, "source_deleted")
 	// A restored database has the claim again, and an older number.
 	stage.restart("DELETE FROM turn", "INSERT INTO turn SELECT * FROM backup", "DELETE FROM deleted",
 		"UPDATE deletion_log SET reached = 1")
@@ -82,11 +88,22 @@ func TestWithoutK09AClaimStaysUntilItAnswers(t *testing.T) {
 // invalidates lets K09 say that something derived from an original is not valid any more.
 func (o *office) invalidates(kind string, derivative wire.ID) {
 	o.t.Helper()
-	event, err := events.New(knowledge.Events, "test/k09-ingest", wire.NewID(), "k09.derivative.invalidated",
-		map[string]any{
-			"derivative": derivative, "kind": kind, "cause": wire.NewID(),
-			"evidence": wire.EvidenceRef{Sequence: 3, Hash: wire.SHA256([]byte("deletion"))},
-		})
+	o.says(knowledge.Derivatives, "k09.derivative.invalidated", map[string]any{
+		"derivative": derivative, "kind": kind, "cause": wire.NewID(),
+	})
+}
+
+// changes lets K09 say which status a statement has now.
+func (o *office) changes(statement wire.ID, status string) {
+	o.t.Helper()
+	o.says(knowledge.Statements, "k09.statement.changed", map[string]any{"statement": statement, "status": status})
+}
+
+// says lets K09 publish an event.
+func (o *office) says(subject, kind string, data map[string]any) {
+	o.t.Helper()
+	data["evidence"] = wire.EvidenceRef{Sequence: 3, Hash: wire.SHA256([]byte("change"))}
+	event, err := events.New(knowledge.Events, "test/k09-ingest", wire.NewID(), kind, data)
 	if err != nil {
 		o.t.Fatal(err)
 	}
@@ -95,7 +112,7 @@ func (o *office) invalidates(kind string, derivative wire.ID) {
 		o.t.Fatal(err)
 	}
 	stream := o.carrier.Connect(o.t, "k09-ingest")
-	if _, err := stream.Publish(o.t.Context(), knowledge.Derivatives, text); err != nil {
+	if _, err := stream.Publish(o.t.Context(), subject, text); err != nil {
 		o.t.Fatal(err)
 	}
 }
@@ -114,9 +131,52 @@ func TestALostEventAboutAStatementIsMadeGood(t *testing.T) {
 	if left := stage.kept(id); len(left.Claims) != 1 || left.Claims[0].Text != "Take the train." {
 		t.Errorf("the answer is %+v", left)
 	}
-	if fields := stage.written("k05.conversation", ""); fields["original"] != string(statement.Statement.ID) {
-		t.Errorf("the entry says %v", fields)
+	stage.proves(id, statement.Statement.ID, "source_deleted")
+}
+
+// No event and no deletion says anything here, as if they were lost.
+func TestWhatNobodyHasSaidIsFoundByComparing(t *testing.T) {
+	t.Parallel()
+	stage := startWith(t, map[string]string{"DELETION_PAUSE": "100ms", "COMPARISON_PAUSE": "100ms"})
+	train, statement := standin.Original("Take the train."), standin.Kept("reviewed", "Book early.")
+	stage.knowledge.Release(train, statement)
+	stage.models.Set(standin.Draft, both)
+	_, id := stage.ask("", question)
+	stage.knowledge.Stand("ended", statement.Statement.ID)
+	stage.loses(id)
+	stage.proves(id, statement.Statement.ID, "statement_ended")
+
+	compared := func() bool { return stage.notice("comparison with K09") == nil }
+	stage.knowledge.Fail("halted.provider")
+	stage.wait("a notice", func() bool { return !compared() })
+	stage.knowledge.Stand("unknown", train.Anchor.Object)
+	if left := stage.kept(id); left.RemovedClaims != 1 {
+		t.Errorf("without an answer of K09 there is %+v", left)
 	}
+	stage.knowledge.Fail("")
+	stage.wait("the end of the last claim", func() bool { return stage.kept(id).RemovedClaims == 2 })
+	stage.proves(id, train.Anchor.Object, "source_unknown")
+	stage.wait("the end of the notice", compared)
+}
+
+// A second person has rejected one of two statements, and has raised the other one.
+func TestAClaimGoesWithARejectedStatement(t *testing.T) {
+	t.Parallel()
+	o := opens(t)
+	raised, rejected := standin.Kept("reviewed", "Take the train."), standin.Kept("reviewed", "Book early.")
+	o.knowledge.Find(func(standin.Search) standin.Hits {
+		return standin.Hits{Passages: []standin.Passage{raised, rejected}}
+	})
+	o.knowledge.Release(raised, rejected)
+	o.models.Set(standin.Draft, both)
+	_, id := o.ask("", question)
+	o.changes(raised.Statement.ID, "authoritative")
+	o.changes(rejected.Statement.ID, "rejected")
+	o.loses(id)
+	if left := o.kept(id); len(left.Claims) != 1 || left.Claims[0].Text != "Take the train." {
+		t.Errorf("the answer is %+v", left)
+	}
+	o.proves(id, rejected.Statement.ID, "statement_ended")
 }
 
 // K09 says at once in an event that a statement is not valid any more.

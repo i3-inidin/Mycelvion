@@ -21,7 +21,7 @@ var errDown = errors.New("down")
 // world is everything around the cleaner.
 type world struct {
 	kept    map[wire.ID]answers.Answer
-	known   []wire.ID
+	known   []deletions.Loss
 	reached int64
 	before  time.Time
 	broken  []wire.ID
@@ -35,7 +35,7 @@ type world struct {
 
 func (w *world) Reached(context.Context) (int64, error) { return w.reached, nil }
 
-func (w *world) Learn(_ context.Context, gone []wire.ID, reached int64) error {
+func (w *world) Learn(_ context.Context, gone []deletions.Loss, reached int64) error {
 	w.known, w.reached = append(w.known, gone...), reached
 	return nil
 }
@@ -43,8 +43,12 @@ func (w *world) Learn(_ context.Context, gone []wire.ID, reached int64) error {
 func (w *world) Citing(_ context.Context, after wire.ID, most int) ([]deletions.Citing, error) {
 	var found []deletions.Citing
 	for _, id := range slices.Sorted(maps.Keys(w.kept)) {
-		originals := w.kept[id].Originals()
-		gone := slices.DeleteFunc(originals, func(each wire.ID) bool { return !slices.Contains(w.known, each) })
+		originals, gone := w.kept[id].Originals(), []deletions.Loss{}
+		for _, each := range w.known {
+			if slices.Contains(originals, each.Source) {
+				gone = append(gone, each)
+			}
+		}
 		if id > after && len(gone) > 0 && len(found) < most {
 			found = append(found, deletions.Citing{Conversation: "talk " + id, Answer: id, Gone: gone})
 		}
@@ -74,14 +78,24 @@ func (w *world) Forget(_ context.Context, before time.Time) error {
 func (w *world) After(_ context.Context, number int64) (deletions.Part, error) {
 	end := int64(len(w.log))
 	from, to := min(number, end), min(number+2, end)
-	return deletions.Part{Gone: w.log[from:to], Last: to, End: end}, w.down
+	return deletions.Part{Gone: deleted(w.log[from:to]...), Last: to, End: end}, w.down
 }
 
-func (w *world) ClaimsRemoved(_ context.Context, conversation, original wire.ID, claims int) error {
+func (w *world) ClaimsRemoved(
+	_ context.Context, conversation wire.ID, lost deletions.Loss, claims int,
+) error {
 	if w.chain == nil {
-		w.entries = append(w.entries, fmt.Sprintf("%s: %s, %d", conversation, original, claims))
+		w.entries = append(w.entries, fmt.Sprintf("%s: %s %s, %d", conversation, lost.Source, lost.Reason, claims))
 	}
 	return w.chain
+}
+
+// deleted returns the losses that deletions are.
+func deleted(originals ...wire.ID) (gone []deletions.Loss) {
+	for _, each := range originals {
+		gone = append(gone, deletions.Loss{Source: each, Reason: deletions.SourceDeleted})
+	}
+	return gone
 }
 
 // keep adds an answer with one claim for each original.
@@ -113,7 +127,8 @@ func TestWhatRestsOnDeletedOriginalsGoes(t *testing.T) {
 	if world.left("1") != 1 || world.kept["1"].RemovedClaims != 2 || world.left("2") != 1 {
 		t.Errorf("left is %+v", world.kept)
 	}
-	if want := []string{"talk 1: a, 1", "talk 1: c, 1"}; !slices.Equal(world.entries, want) {
+	want := []string{"talk 1: a source_deleted, 1", "talk 1: c source_deleted, 1"}
+	if !slices.Equal(world.entries, want) {
 		t.Errorf("the chain has %q", world.entries)
 	}
 	if world.reached != 3 || !world.before.Equal(noon.Add(-10*time.Minute)) {
@@ -142,7 +157,7 @@ func TestAShorterLogCountsFromItsBeginning(t *testing.T) {
 }
 
 func TestWithoutK09WhatIsKnownGoesAllTheSame(t *testing.T) {
-	world := &world{known: []wire.ID{"a"}, reached: 1, down: errDown}
+	world := &world{known: deleted("a"), reached: 1, down: errDown}
 	world.keep("1", "a")
 	cleaner := world.cleaner()
 	if err := cleaner.Round(t.Context()); !errors.Is(err, errDown) || cleaner.Fault() == nil {
