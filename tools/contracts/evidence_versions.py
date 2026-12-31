@@ -99,6 +99,18 @@ def number_faults(new: Path, document: dict) -> list[str]:
     return list(dict.fromkeys(result))
 
 
+def ended_faults(new: Path, document: dict) -> list[str]:
+    """Return the types that are gone although readers act upon their entries: a reader stops at an unknown type."""
+    present = {name for name, _ in current(new).keys() | following(new).keys()}
+    # The version that was written last says whether somebody still read the type then.
+    last = {name: node for (name, _), node in sorted(released(document).items())}
+    return [
+        f"{name} is gone, and somebody reads its entries; keep the type, also when nobody writes it any more"
+        for name, node in last.items()
+        if name not in present and node.get("exact")
+    ]
+
+
 def exception_faults(new: Path, old: Path | None = None) -> list[str]:
     """Return which types are written at once although readers of the last release would stop at their entries."""
     refused = "readers of the last release stop at it for good, so it cannot have k13_first; make it the next version"

@@ -89,6 +89,12 @@ class Released(Catalogue):
         described = generate.generate(planned / evidence_versions.CATALOGUE)
         self.assertEqual((described["types"], [each["type"] for each in described["next"]]), ([], ["f.access"]))
         document, faults = self.compare(written, self.release(None))
+        gone = "f.access is gone, and somebody reads its entries; keep the type, also when nobody writes it any more"
+        self.assertEqual((list(document["released"]), faults), (["f.access"], [gone]))
+        # One release later it is still missed.
+        self.assertIn(gone, self.compare(self.release(None, document), self.release(None, document), "1.1.0")[1])
+        unread = self.release({**FIRST, "exact": False})
+        document, faults = self.compare(unread, self.release(None))
         self.assertEqual((list(document["released"]), faults), (["f.access"], []))
 
     def test_an_exact_type_keeps_its_writers(self) -> None:
@@ -228,6 +234,8 @@ class Repository(Catalogue):
     def test_a_release_has_to_be_compared_with(self) -> None:
         self.commit({**FIRST, "next": SECOND}, "v1.0.0")
         self.assertEqual(self.run_tool("--check", "HEAD")[0], 0)  # the release that is being made
+        self.assertEqual(self.run_tool("--release")[0], 0)  # and here it was made
+        self.git("checkout", "--", ".")
         self.commit(SECOND)
         code, said = self.run_tool("--check", "HEAD^")
         self.assertEqual(code, 1)
@@ -239,6 +247,31 @@ class Repository(Catalogue):
                                            "compared with release v1.0.0; 0 fault(s)"))  # fmt: skip
         self.git("tag", "--delete", "v1.0.0")
         self.assertEqual(self.run_tool("--check", "HEAD^")[0], 1)
+
+    def test_a_change_is_not_compared_with_itself(self) -> None:
+        self.commit({**FIRST, "next": SECOND}, "v1.0.0")
+        self.run_tool("--release")
+        self.commit({**FIRST, "next": SECOND})
+        self.git("tag", "base")
+        self.commit({**FIRST, "fields": {}}, "v9.0.0")
+        self.commit({**FIRST, "fields": {}})
+        self.run_tool("--release")
+        self.commit({**FIRST, "fields": {}})
+        code, said = self.run_tool("--check", "base")
+        self.assertEqual(code, 1)
+        self.assertIn("release v9.0.0 is not in the history of the commit to compare with", said)
+
+    def test_a_check_without_a_commit_writes_nothing(self) -> None:
+        self.commit({**FIRST, "next": SECOND}, "v1.0.0")
+        self.commit(SECOND)
+        path = self.root / "contracts" / released.RELEASED
+        before = path.read_bytes()
+        with mock.patch("sys.stderr"):
+            for empty in ("", " "):
+                with self.assertRaises(SystemExit) as ended:
+                    self.run_tool("--check", empty)
+                self.assertEqual(ended.exception.code, 2)
+        self.assertEqual(path.read_bytes(), before)
 
     def test_what_was_released_cannot_be_taken_away(self) -> None:
         self.commit({**FIRST, "next": SECOND}, "v1.0.0")

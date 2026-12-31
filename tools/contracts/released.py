@@ -14,9 +14,10 @@ release tag, or when an installation could not be updated or rolled back compone
   type cannot have it, because the readers of the last release would stop at the new entries;
 - K13 of this release has to take what the last one wrote, in the same form;
 - a number means the same for good, also that of a next version, and so do the field types;
-- an exact type keeps its writers, because readers refuse the entries of anybody else.
-A release tag is v<major>.<minor>.<patch>. One on the commit that is checked out does not count: it is
-the release that is being made.
+- an exact type keeps its writers, because readers refuse the entries of anybody else, and it stays in
+  the catalogue, because they stop at a type that they do not know.
+A release tag is v<major>.<minor>.<patch>, on a commit that the given one contains. One on the commit
+that is checked out does not count for a check: it is the release that is being made.
 
 Usage: tools/contracts/released.py                    after a version was raised
        tools/contracts/released.py --release          after a release was made and has its tag
@@ -40,6 +41,7 @@ from evidence_versions import (
     CATALOGUE,
     Key,
     current,
+    ended_faults,
     exception_faults,
     kept_faults,
     number_faults,
@@ -85,7 +87,8 @@ def compared(new: Path, old: Path, document: dict) -> tuple[dict, list[str]]:
     """Return the document as it has to be after the last release, and what is wrong with the catalogue."""
     before = read(old / RELEASED)
     result = updated(document, before, current(old), current(new))
-    faults = update_faults(old, before, new, result) + number_faults(new, result) + exception_faults(new, old)
+    faults = update_faults(old, before, new, result) + number_faults(new, result)
+    faults += exception_faults(new, old) + ended_faults(new, result)
     return result, faults if current(old) else [*faults, "the last release has no types to compare with"]
 
 
@@ -103,10 +106,20 @@ def newest(tags: list[str], here: list[str]) -> str | None:
     return max((each for each in found if each[1] not in here), default=(None, None))[1]
 
 
-def last_release() -> dict | None:
-    """Return the last release and its commit."""
-    name = newest(git("tag").decode().split(), git("tag", "--points-at", "HEAD").decode().split())
+def last_release(*, made: bool) -> dict | None:
+    """Return the last release and its commit. A tag on the commit that is checked out counts once it was made."""
+    here = [] if made else git("tag", "--points-at", "HEAD").decode().split()
+    name = newest(git("tag").decode().split(), here)
     return name and {"release": name, "commit": git("rev-parse", f"{name}^{{commit}}").decode().strip()}
+
+
+def is_part_of(commit: str, later: str) -> bool:
+    """Return whether a commit is a later one or stands before it."""
+    command = ["git", "merge-base", "--is-ancestor", commit, later]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, check=False)
+    if result.returncode not in (0, 1):
+        raise SystemExit(f"{' '.join(command)} failed: {result.stderr.decode(errors='replace')}")
+    return result.returncode == 0
 
 
 def unpacked(commit: str, directory: Path, *paths: str) -> Path:
@@ -148,6 +161,9 @@ def checked(document: dict, last: dict | None, commit: str, directory: Path) -> 
     if last is None:
         faults += number_faults(CONTRACTS, document) + exception_faults(CONTRACTS)
         return [*notes, "there is no release yet to compare with"], faults
+    if not is_part_of(last["commit"], commit):
+        # Otherwise a change that brings its own release tag would be compared with itself.
+        return notes, [*faults, f"release {last['release']} is not in the history of the commit to compare with"]
     old = unpacked(last["commit"], directory / "last", "contracts", GENERATED)
     wanted, found = compared(CONTRACTS, old / "contracts", document)
     faults += found + schema_faults(old)
@@ -175,12 +191,14 @@ def main() -> int:
     choice.add_argument("--check", metavar="COMMIT", help="write nothing and compare with this commit")
     choice.add_argument("--release", action="store_true", help="take the newest release tag as the last release")
     arguments = parser.parse_args()
-    document, last = read(CONTRACTS / RELEASED), last_release()
+    if arguments.check is not None and not arguments.check.strip():
+        parser.error("--check needs a commit")
+    document, last = read(CONTRACTS / RELEASED), last_release(made=arguments.release)
     if arguments.release and last is None:
         raise SystemExit("no release has a tag, or the tags are not here")
     with tempfile.TemporaryDirectory() as name:
         directory = Path(name)
-        if arguments.check:
+        if arguments.check is not None:
             notes, faults = checked(document, last, arguments.check, directory)
         else:
             notes, faults = written(document, last if arguments.release else document.get("last"), directory)
