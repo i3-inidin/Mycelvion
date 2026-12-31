@@ -30,6 +30,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - A request that is blocked because of its body, its route or a header names its action token and uses it up, like every other block. K11 learns that nothing was sent.
-- A value in a path has no semicolon, because some servers cut off what follows it. A target whose resource cannot be in a path ends the start.
+- A request whose body does not arrive as a whole ends with `k20.unavailable.incomplete` (`k20.errors.v1` 0.2) and is no longer a block: its action token stays as it is, and it does not count as a refusal.
+- During a halt a request that cannot be read does not use up its action token either.
+- A value in a path has no semicolon, question mark or number sign, because some servers cut off what follows them. A target whose resource cannot be in a path ends the start.
 - A document with two routes for the same action type and target ends the start (`k20.configuration.v1` 0.4), because a sender would have to guess.
 - A block uses up its action token. A later request with the same token is blocked as well.

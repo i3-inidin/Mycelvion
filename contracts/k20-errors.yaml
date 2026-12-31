@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.1
+version: 0.2.0
 description: >
   Errors of the guardians (K20 LLD 2.3 and 7). Every code of the class forbidden is a block: nothing
   was forwarded, and the entry h.guardian names the exact check. A halt is no block. Codes that every
@@ -126,6 +126,17 @@ errors:
       The target could not be reached, or it did not prove who it is with the trust anchor in the
       configuration of the guardian. Nothing was forwarded. Check the target, its certificate and the
       way from the guardian to it.
+    alert: warning
+  - code: unavailable.incomplete
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The body of the request did not arrive as a whole: the connection of the sender broke, or it took
+      longer than 30 seconds. Nothing was forwarded and the action token is not used up. Check the way
+      from K11 to the guardian and the load of both.
     alert: warning
   - code: unavailable.no_answer
     status: 502

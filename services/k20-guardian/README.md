@@ -11,7 +11,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | Contract | Version | Role |
 |---|---|---|
 | `k20.guardian.v1` | 0.5 | provided |
-| `k20.errors.v1` | 0.1 | the errors of the unit |
+| `k20.errors.v1` | 0.2 | the errors of the unit |
 | `k20.events.v1` | 0.5 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
 | `k20.configuration.v1` | 0.4 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
@@ -52,7 +52,7 @@ The unit reads the document once, when it starts. A document that does not match
 
 Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements, and questions about the routes `routes`. `refusals` counts what an agent wanted and did not get, by agent, tool, type of the action and code, when the signature of the action token is valid. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
 
-The adapter of K11 has no routes of its own. It asks for those of the document with `GET /` at the address for the requests to the tool, without an action token, and only the senders of the document get an answer (`k20.routes.v1`). A wrong route in the document is therefore used by the adapter as well and shows nowhere as a block: **check each route against the documentation of the tool before you approve the document.**
+The adapter of K11 has no routes of its own. It asks for those of the document with `GET /` at the address for the requests to the tool, without an action token, and only the senders of the document get an answer (`k20.routes.v1`). A wrong route in the document is therefore used by the adapter as well and shows nowhere as a block: **check each route against the documentation of the tool before you approve the document.** Two resources that differ only in upper and lower case are two targets here, although a tool may take them for one.
 
 The unit reads the rule documents of K11 when it starts and every minute after that, and uses the last ones for five minutes at the most. `prohibitions` is a notice when they are not renewed, and when a rule cannot be read; every request that such a rule is about ends with `k20.halted.rules`. The log names the prohibitions in force whenever they have changed, and for each rule without an answer the rule, the line and the reason.
 
