@@ -134,12 +134,13 @@ types:
     fields:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
-      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on an original or a statement that nobody can cite any more (I-09)" }
-      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended, source_unknown], note: "with claims_removed: source_deleted: the original is deleted, or the statement ended with one; statement_ended: K09 says that the statement is not in force any more, e.g. rejected or replaced; source_unknown: K09 does not know what the claims rested on, e.g. after a restore" }
+      change: { type: code, values: [closed, destroyed, claims_removed, claims_withheld, claims_given_back], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on an original or a statement that nobody can cite any more (I-09); claims_withheld: K09 does not know what they rest on, e.g. after a restore, so nobody gets them for now; claims_given_back: K09 knows it again, and it is in force" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended], note: "with claims_removed: source_deleted: the original is deleted, or the statement ended with one; statement_ended: K09 says that the statement is not in force any more, e.g. rejected or replaced" }
       questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
       original: { type: id, note: "with claims_removed: the object or statement of K09" }
-      claims: { type: number, note: "with claims_removed: how many were taken out" }
+      originals: { type: ref_list, note: "with claims_withheld and claims_given_back: the objects and statements of K09 in one answer" }
+      claims: { type: number, note: "with claims_removed, claims_withheld and claims_given_back: how many" }
   w.ingest:
     version: 1
     writers: [k09]

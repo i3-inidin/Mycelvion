@@ -1330,7 +1330,9 @@
       "enum": [
        "closed",
        "destroyed",
-       "claims_removed"
+       "claims_removed",
+       "claims_withheld",
+       "claims_given_back"
       ]
      },
      "reason": {
@@ -1340,8 +1342,7 @@
        "retention",
        "erasure",
        "source_deleted",
-       "statement_ended",
-       "source_unknown"
+       "statement_ended"
       ]
      },
      "questions": {
@@ -1352,6 +1353,15 @@
      },
      "original": {
       "$ref": "#/$defs/common.Id"
+     },
+     "originals": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
      },
      "claims": {
       "type": "number"
