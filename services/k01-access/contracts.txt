@@ -11,4 +11,6 @@ contracts/k12-experience.openapi.yaml -> src/api/generated/k12.experience.v1.jso
 contracts/k16-budget.openapi.yaml -> src/api/generated/k16.budget.v1.json
 contracts/k17-privacy.openapi.yaml -> src/api/generated/k17.privacy.v1.json
 contracts/k21-incidents.openapi.yaml -> src/api/generated/k21.incidents.v1.json
+contracts/k02-events.asyncapi.yaml -> src/adapters/notices/generated/k02.events.v1.json
+contracts/k21-report.asyncapi.yaml -> src/adapters/notices/generated/k21.report.v1.json
 contracts/k02-id-token.schema.yaml -> src/adapters/openid/generated/k02.id-token.v1.json

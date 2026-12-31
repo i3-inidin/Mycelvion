@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 const (
 	dueOf  = "SELECT due FROM recipient WHERE person = $1 AND message = $2"
 	pageOf = `SELECT message, kind, coalesce(area, ''), coalesce(workflow, ''), coalesce(about, ''), due,
-  seen IS NOT NULL, content_key, content_wrapped, content
+  seen IS NOT NULL, coalesce(severity, ''), coalesce(outcome, ''), content_key, content_wrapped, content
 FROM delivery
 WHERE person = $1 AND shown AND (area IS NULL OR area = $2)
   AND ($3::timestamptz IS NULL OR (due, message) < ($3, $4))
@@ -35,11 +36,28 @@ WHERE person = $1 AND shown AND seen IS NULL GROUP BY area ORDER BY area`
 WHERE person = $1 AND message = ANY ($2) AND delivered IS NOT NULL AND seen IS NULL`
 )
 
-// sealedMessage is a message for its person whose words are still sealed.
+// sealedMessage is a message for its person whose words are still sealed. A notice has none.
 type sealedMessage struct {
 	message.Shown
 
-	words keys.Sealed
+	words sealedWords
+}
+
+// sealedWords are the words of a message as they are in the database.
+type sealedWords struct {
+	key           *wire.KeyRef
+	wrapped, data []byte
+}
+
+// open returns the words of a message. A notice has none; for every other kind the lack of them is an error.
+func (w sealedWords) open(ctx context.Context, m *Messages, id wire.ID, kind message.Kind) (message.Content, error) {
+	if !kind.Worded() {
+		return message.Content{}, nil
+	}
+	if w.key == nil {
+		return message.Content{}, fmt.Errorf("the message %s has lost its words", id)
+	}
+	return m.opened(ctx, id, keys.Sealed{Key: *w.key, Wrapped: w.wrapped, Data: w.data})
 }
 
 // List implements api.Messages. A message is delivered only after its words are there, and only what is
@@ -54,7 +72,7 @@ func (m *Messages) List(
 	ids := make([]string, len(found))
 	for index := range found {
 		each := &found[index]
-		says, err := m.opened(ctx, each.ID, each.words)
+		says, err := each.words.open(ctx, m, each.ID, each.Kind)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +124,7 @@ func (m *Messages) page(
 		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (each sealedMessage, err error) {
 			var due time.Time
 			err = row.Scan(&each.ID, &each.Kind, &each.Area, &each.Workflow, &each.About, &due, &each.Seen,
-				&each.words.Key, &each.words.Wrapped, &each.words.Data)
+				&each.Severity, &each.Outcome, &each.words.key, &each.words.wrapped, &each.words.data)
 			each.Time = wire.At(due)
 			return each, err
 		})

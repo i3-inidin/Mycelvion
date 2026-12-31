@@ -23,8 +23,16 @@
   ],
   "follows": [
     {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.persons"
+    },
+    {
       "contract": "k17.events.v1",
       "subject": "mycelvion.k17.requests"
+    },
+    {
+      "contract": "k21.report.v1",
+      "subject": "mycelvion.k21.incidents"
     }
   ],
   "database": true,
