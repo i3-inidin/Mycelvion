@@ -165,8 +165,8 @@ K04 decides, checks the manifest and proves the version for the person who publi
 
 1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id. K08 begins a revalidation: one for each incident and blocked admission, however often the event comes.
 2. The responsible person makes cases of the incident. K08 shows what follows from the signals that K21 has, and adds the confirmed cases with `origin: incident`.
-3. K08 runs the suite of the admitted version plus these cases.
-4. Result `k08.revalidation.passed` or `failed`. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
+3. K08 runs the suite of the admitted version plus the cases of all incidents of the agent.
+4. Result `k08.revalidation.passed` or `failed`. The proof of the verdict names the version as `<entry>/<version>`, and the incident. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
 
 What K21 knows are signals: which tool or action type, which codes, which run. It has no content. So K08 can propose what the agent must not do again (`not_calls_tool`, `not_declares_action`), and the responsible person adds what the agent got and confirms the cases. Only the responsible person of the entry can do that. The test set of the version is that of the run which the version names in K04. K08 asks K21 on its own account whenever somebody looks at a revalidation that needs cases, and keeps no copy of the signals.
 
@@ -175,9 +175,11 @@ What K21 knows are signals: which tool or action type, which codes, which run. I
 | `cases_pending` | The responsible person confirms cases, and the run begins |
 | `running` | `passed`, `failed`, or back to `cases_pending` if the run ended without a verdict |
 | `passed`, `failed` | Final; K04 and K21 get the event |
-| `ended` | Final; K04 does not wait for the tests any more, because the admission was revoked, has expired, or another version took its place |
+| `ended` | Final; K04 does not wait for the tests any more, because the admission was revoked, has expired, or another version took its place. A run that has not ended is stopped |
 
-An incident of the same entry that comes in the meantime begins a revalidation of its own. The cases stay with the entry (K08-D6), also when the agent has failed: the next version has to pass them.
+The cases stay with the entry (K08-D6), also when the agent has failed: the next version has to pass them. Each is a gate (`must`), because an agent that does the same again must not come back. Only after a run without a verdict the responsible person names the cases again, and they replace the ones before.
+
+An incident of the same entry that comes in the meantime begins a revalidation of its own, and from then on K04 waits only for the tests after that one. So the cases of the earlier incident come first; otherwise the agent could come back without them.
 
 ### 6.1 Suite refresh after a rule change
 
@@ -191,12 +193,12 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 |---|---|
 | `template` | id, name, manifest skeleton, suite, holdout suite (hidden), version; part of the product, not of the database |
 | `draft` | id, entry and area, template, manifest, suite (cases, threshold, repetitions), manifest hash, state hash, revision, created, updated, published version |
-| `test_run` | id, entry, draft or version, reason (`author`, `publish`, `revalidation`), incident, state, manifest, cases, judge, report with hash, evidence, started by, started, ended |
+| `test_run` | id, entry, draft or version, reason (`author`, `publish`, `revalidation`), revalidation and incident, state, manifest, cases, judge, report with hash, evidence, started by, started, ended |
 | `test` | run, case, repetition, state, number at K06, transcript, checks with results, costs, when its next step is due |
 | `call` | test, tool, arguments, whether there was a response |
 | `review` | run, case, decision, reason, person, time |
 | `incident_case` | entry, incident, case, confirmed when |
-| `revalidation` | id, admission in K04, entry, version, incident, state, last run, begun |
+| `revalidation` | id, admission in K04, entry, version, incident, last run, begun, ended; the state follows from the last run |
 
 ---
 

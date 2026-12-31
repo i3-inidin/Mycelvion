@@ -22,6 +22,7 @@ import (
 // follows are the events of K08 that the consumer of the tests gets.
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k08.runs"}, {Provider: api.Events, Subject: "mycelvion.k08.publishing"},
+	{Provider: api.Events, Subject: "mycelvion.k08.revalidations"},
 }
 
 // startWithEvents runs the unit with an event transport and a consumer of its events.

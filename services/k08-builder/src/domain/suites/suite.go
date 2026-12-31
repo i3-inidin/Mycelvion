@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/expressions"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 )
@@ -44,6 +45,22 @@ func Read(text []byte) (Suite, error) {
 		each.complete()
 	}
 	return made, Verify(made.Cases)
+}
+
+// OfIncident returns the cases that somebody has made of an incident. The contract has checked their form. Every one
+// is a gate: an agent that does the same again must not come back.
+func OfIncident(cases []Case, incident wire.ID) ([]Case, error) {
+	for index := range cases {
+		each := &cases[index]
+		switch {
+		case each.Origin != Incident || each.Incident != incident:
+			return nil, each.refuse("it is not one of this incident")
+		case each.Severity != Must:
+			return nil, each.refuse("a case of an incident is a gate, so its severity is must")
+		}
+		each.complete()
+	}
+	return cases, nil
 }
 
 // Verify refuses cases that cannot be run and graded together.

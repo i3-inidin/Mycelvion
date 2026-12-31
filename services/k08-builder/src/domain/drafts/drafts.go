@@ -40,6 +40,8 @@ type Records interface {
 	Drafts(ctx context.Context, of []wire.ID, after wire.ID, limit int) ([]Summary, error)
 	// Tested returns what a test run of an entry has tested, or nil when the entry has no such run.
 	Tested(ctx context.Context, entry, run wire.ID) (*Tested, error)
+	// IncidentCases returns the cases that people have made of the incidents of an entry.
+	IncidentCases(ctx context.Context, entry wire.ID) ([]suites.Case, error)
 }
 
 // Book is the drafts inside of one change.
@@ -51,6 +53,8 @@ type Book interface {
 	InTest(ctx context.Context, draft wire.ID) (bool, error)
 	// DeleteDraft removes a draft with its test runs.
 	DeleteDraft(ctx context.Context, id wire.ID) error
+	// IncidentCases returns those of Records, with what this change has added.
+	IncidentCases(ctx context.Context, entry wire.ID) ([]suites.Case, error)
 }
 
 // Drafts applies the rules.

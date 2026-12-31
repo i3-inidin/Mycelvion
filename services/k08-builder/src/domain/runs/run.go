@@ -32,8 +32,9 @@ type Reason string
 
 // The reasons.
 const (
-	Author  Reason = "author"
-	Publish Reason = "publish"
+	Author       Reason = "author"
+	Publish      Reason = "publish"
+	Revalidation Reason = "revalidation"
 )
 
 // Run is a test run (TestRun in the contract).
@@ -41,7 +42,10 @@ type Run struct {
 	ID    wire.ID `json:"id"`
 	Entry wire.ID `json:"entry"`
 	Draft wire.ID `json:"draft,omitzero"`
-	// Subject is what was tested: the state hash of a draft.
+	// Revalidation and Incident are there when an admitted version is tested again.
+	Revalidation wire.ID `json:"revalidation,omitzero"`
+	Incident     wire.ID `json:"incident,omitzero"`
+	// Subject is what was tested: the state hash of a draft, or a version as <entry>@<version>.
 	Subject      string         `json:"subject"`
 	Reason       Reason         `json:"reason"`
 	State        State          `json:"state"`
@@ -76,9 +80,11 @@ func (r Run) aborted(code string) Run {
 // Plan is what a run tests. It stays as it is when the draft changes.
 type Plan struct {
 	Manifest jsontext.Value `json:"manifest"`
+	// Version is the one that is tested again, or empty for a draft.
+	Version string `json:"version,omitzero"`
 	// Autonomy is the highest that the agent is made for.
 	Autonomy string `json:"autonomy"`
-	// Suite is that of the draft, and Added are the cases of K08.
+	// Suite is that of the draft or of the version, and Added are the cases of K08 and of incidents.
 	Suite suites.Suite  `json:"suite"`
 	Added []suites.Case `json:"added"`
 	// Only names the cases that are tested when somebody tries out some of them.
