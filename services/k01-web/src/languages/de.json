@@ -222,6 +222,7 @@
       "no_connection": "Die Plattform antwortet nicht. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
       "not_allowed": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
       "not_available_yet": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
+      "not_supported": "Dieser Browser oder das Netz dazwischen wird nicht unterstützt. Bitte wenden Sie sich an Ihre Administration.",
       "other_session": "Diese Seite gehört zu einer früheren Anmeldung. Bitte laden Sie sie neu.",
       "paused": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
       "queued": "Ihre Anfrage wartet, bis sie an der Reihe ist. Sie müssen nichts tun.",
