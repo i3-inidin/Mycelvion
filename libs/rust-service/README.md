@@ -15,6 +15,7 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
 | `Telemetry`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `local_installation` | Components that call each other inside one test process, and a collector that keeps what they report; only with the feature `local-installation` |
+| `local_container` | A program that is not ours, such as a database, in a container for as long as a test process runs; with the same feature |
 
 A request passes these checks in this order; the first that fails gives the code.
 
@@ -48,7 +49,7 @@ Not a program. The `main` of a service calls `mycelvion_service::main` with its 
 
 ## Test
 
-`cargo test --all-features` in this directory; no containers. All connections in the tests are real TLS connections with ML-DSA-65 certificates.
+`cargo test --all-features` in this directory; no containers. All connections in the tests are real TLS connections with ML-DSA-65 certificates. `local_container` is tested where it is used, first in [`rust-store`](../rust-store/README.md).
 
 ## Configuration
 

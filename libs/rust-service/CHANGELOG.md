@@ -15,3 +15,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A second listener for requests that belong to no contract, and the same accounts for them.
 - Reports to K15: measurements, steps of runs and log lines, with the names of `k15.telemetry.v1`.
 - `local_installation`, with which tests let components call each other over real connections. Several installations can share an authority.
+- `local_container`, with which tests run a program that is not ours, such as a database.

@@ -6,6 +6,8 @@
 mod client;
 mod listen;
 #[cfg(feature = "local-installation")]
+pub mod local_container;
+#[cfg(feature = "local-installation")]
 pub mod local_installation;
 mod server;
 mod settings;
