@@ -14,12 +14,24 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // others are the holders that K17 asks after K02 in an erasure.
-var others = []string{"k01", "k05", "k09", "k12", "k13", "k16"}
+var others = allBut("k02")
+
+// allBut returns the holders of the registry without some of them.
+func allBut(components ...string) []string {
+	var found []string
+	for _, each := range holders.All() {
+		if !slices.Contains(components, each.Component) {
+			found = append(found, each.Component)
+		}
+	}
+	return found
+}
 
 // words is what a person says about a request. It stays in K17.
 const words = "Mia Sample does not want to be here any more"
