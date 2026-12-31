@@ -231,10 +231,12 @@ types:
     fields:
       epoch: { type: number, note: "epoch this entry starts; 1 is the first tree of the installation" }
       lost_from: { type: number }
-      lost_to: { type: number, note: "last entry that a checkpoint covered; nobody can know of later ones" }
+      lost_to: { type: number, note: "last entry that a checkpoint or the index knows; there may have been more" }
       last_witnessed_checkpoint:
         type: number
-        note: "size of the last one of the previous epoch with a time stamp or a witness; absent if none has"
+        note: >-
+          size of the last one of the previous epoch with a time stamp or a witness; absent if none has. One that
+          got its time stamp less than an hour before this entry may be missing here
       last_witnessed_root: { type: hash }
       restored_size: { type: number }
       restored_root: { type: hash }

@@ -315,7 +315,7 @@ No counts of total hits, denied hits or hidden documents are returned (Mnemosarc
 
 ## 5. Agents and MCP
 
-Agents (K06) use the same API with a **step token** (audience `k09`, `act` = agent, `del` = delegation, `stp` = plan step). K09 consumes the token's `jti` once in its replicated store, checks that the request matches the step's target, and writes `t.step` with result and duration (ADR-0020). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. Under an assistant step K05 calls with **derived** step tokens (`stp.drv`, K05 as outer actor): K09 consumes each once, checks that the step's crossing is `k05`, and writes no `t.step` for them (K02 LLD part 2, 4.1). K01 offers retrieval as an MCP tool (`search`, `cite`) to people's own clients; K09 itself does not speak MCP towards agents.
+Agents (K06) use the same API with a **step token** (audience `k09`, `act` = agent, `del` = delegation, `stp` = plan step). K09 consumes the token's `jti` once in its replicated store, checks that the request matches the step's target, and writes `t.step` with result and duration (ADR-0020). A token that was used before or belongs to another step is refused, and K21 hears of it (`k09.step.refused`, K02 LLD part 2, 4). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. Under an assistant step K05 calls with **derived** step tokens (`stp.drv`, K05 as outer actor): K09 consumes each once, checks that the step's crossing is `k05`, and writes no `t.step` for them (K02 LLD part 2, 4.1). K01 offers retrieval as an MCP tool (`search`, `cite`) to people's own clients; K09 itself does not speak MCP towards agents.
 
 ---
 

@@ -23,15 +23,15 @@ func (r *Register) Cross(ctx context.Context, crossing checkpoints.Crossing) err
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO closed (epoch, restored, signed) VALUES ($1, nullif($2::bigint, 0), $3)
-			ON CONFLICT DO NOTHING`, closed.Restored.Epoch, closed.Restored.Size, closed.Signed)
+		_, err := tx.Exec(ctx, `INSERT INTO closed (epoch, restored, reached) VALUES ($1, nullif($2::bigint, 0), $3)
+			ON CONFLICT DO NOTHING`, closed.Restored.Epoch, closed.Restored.Size, closed.Reached)
 		if err != nil {
 			return err
 		}
 		kept, err := ended(ctx, tx, closed.Restored.Epoch)
 		if err == nil && kept != closed {
 			err = fmt.Errorf("%w: it has ended with %d of %d entries, and now it is said to have ended with %d of %d",
-				checkpoints.ErrContradiction, kept.Restored.Size, kept.Signed, closed.Restored.Size, closed.Signed)
+				checkpoints.ErrContradiction, kept.Restored.Size, kept.Reached, closed.Restored.Size, closed.Reached)
 		}
 		return err
 	})
@@ -58,9 +58,9 @@ func (r *Register) Closed(ctx context.Context, epoch uint64) (checkpoints.Closed
 func ended(ctx context.Context, tx pgx.Tx, epoch uint64) (checkpoints.Closed, error) {
 	found := checkpoints.Closed{Restored: checkpoints.Tree{Epoch: epoch, Root: checkpoints.Nothing}}
 	var root []byte
-	err := tx.QueryRow(ctx, `SELECT coalesce(e.restored, 0), e.signed, c.root FROM closed e
+	err := tx.QueryRow(ctx, `SELECT coalesce(e.restored, 0), e.reached, c.root FROM closed e
 		LEFT JOIN checkpoints c ON c.epoch = e.epoch AND c.size = e.restored
-		WHERE e.epoch = $1`, epoch).Scan(&found.Restored.Size, &found.Signed, &root)
+		WHERE e.epoch = $1`, epoch).Scan(&found.Restored.Size, &found.Reached, &root)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return checkpoints.Closed{}, checkpoints.ErrNotFound
 	}

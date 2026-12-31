@@ -58,6 +58,14 @@ test("what is not given is not sent", async (t) => {
   ]);
 });
 
+test("a browser gets the address of a page, but not of one that the contract excludes", () => {
+  const options = { base: "https://platform.example", timeout: 1, silence: 1 };
+  const client = new Client<Operations>(Contract.load("test.shelf.v1", shelf), options);
+  const address = client.address("listThings", { shelf: "a b", old: true });
+  assert.equal(address, "https://platform.example/shelves/a%20b/things?old=true");
+  assert.throws(() => client.address("listThings", { shelf: "a", limit: 0 }), Fault);
+});
+
 test("an answer without content, and one that is a text", async (t) => {
   const client = await connect(t, (request, response) => {
     if (request.url === "/label") {

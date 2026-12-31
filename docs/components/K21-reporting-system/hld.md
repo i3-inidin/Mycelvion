@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (requests of people about their data; interfaces as in the contracts) |
+| **Version** | 31 Dec 2026, draft 0.4 (step tokens, reviews of legal holds, reports about components; requests of people about their data; interfaces as in the contracts) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K21, I-12; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.6, 3.7; [K11 LLD](../K11-action-gateway/lld.md), [K20 LLD](../K20-guardians/lld.md), [K15 LLD](../K15-observability-quality/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -13,10 +13,10 @@ K21 turns signals about misbehaving **agents and tools** into incidents with an 
 
 ## 2. Responsibility
 
-- **Inputs:** observer findings (H5), rejected content (K11, K20), failed guardian probes, unresolved actions, obligations past their deadline, anomalies (K15), recurring tool failures (K12).
+- **Inputs:** observer findings (H5), rejected content (K11, K20), failed guardian probes, unresolved actions, refused step tokens, obligations past their deadline, anomalies (K15), recurring tool failures (K12).
 - **Processing:** group signals into incidents, set severity, assign responsibility (agent owner and responsible person from K02, tool owner from K04).
 - **Outputs:** revalidation of the agent in the agent builder (K08) with a block until it passes; K14 halt by rule; notification of the responsible people.
-- **Limit:** reports concern agents and tools, never people's performance (I-12).
+- **Limit:** reports concern agents, tools and the platform itself, never people's performance (I-12).
 
 ## 3. Boundaries
 
@@ -28,9 +28,9 @@ K21 does not decide permissions or block actions itself; it asks K14 to halt and
 |---|---|---|
 | Provided | Incidents, rules, obligations; for K17 what names a person | `k21.incidents.v1` (OpenAPI) |
 | Provided | Events: incident opened, escalated, consequence, closed | `k21.report.v1` (AsyncAPI) |
-| Consumed | Signals, each as an event of the component that noticed it | `k02.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k15.events.v1`, `k20.events.v1` |
+| Consumed | Signals, each as an event of the component that noticed it | `k02.events.v1`, `k05.events.v1`, `k06.events.v1`, `k09.events.v1`, `k10.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k15.events.v1`, `k20.events.v1` |
 | Consumed | What became of a consequence | `k04.events.v1`, `k08.events.v1`, `k14.events.v1` |
-| Consumed | Requests of people about their data | `k17.events.v1` |
+| Consumed | Requests of people about their data, reviews of legal holds | `k17.events.v1` |
 | Used | Halts | `k14.halt.v1` |
 | Used | Owners | `k02.identity.v1`, `k04.registry.v1` |
 | Used | Rights of people | `k03.decision.v1` |

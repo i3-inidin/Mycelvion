@@ -120,7 +120,8 @@ func TestAnInstallationSaysOnlyWhatIsDifferent(t *testing.T) {
 	}
 	product.Deadlines.Acknowledge, changed.Deadlines.Acknowledge = nil, nil
 	if changed.Grouping != 48*time.Hour || changed.RenewAdmission != 30*24*time.Hour ||
-		changed.Deadlines.ResolveExecution != 24*time.Hour || changed.Deadlines.ConfirmRevalidation != 72*time.Hour {
+		changed.Deadlines.ResolveExecution != 24*time.Hour || changed.Deadlines.ConfirmRevalidation != 72*time.Hour ||
+		changed.Deadlines.ReviewLegalHold != 14*24*time.Hour {
 		t.Errorf("installation: %+v", changed)
 	}
 	at := slices.IndexFunc(changed.Rules, func(each rules.Setting) bool { return each.Rule.ID == "probe-failed" })

@@ -53,8 +53,9 @@ func (j *Journal) Attach(base *unit.Base) {
 	base.Go("events of data protection", j.events.Run)
 }
 
-// Held proves the last change of a legal hold. The case, the persons and the words stay in K17.
-func (j *Journal) Held(ctx context.Context, hold holds.Hold) error {
+// Held proves the last change of a legal hold and returns the entry. The case, the persons and the words
+// stay in K17.
+func (j *Journal) Held(ctx context.Context, hold holds.Hold) (wire.EvidenceRef, error) {
 	last := hold.Last()
 	fields := map[string]any{
 		"hold": hold.ID, "change": last.Change, "holders": hold.Holders, "persons_count": len(hold.Persons),
@@ -62,14 +63,24 @@ func (j *Journal) Held(ctx context.Context, hold holds.Hold) error {
 	if last.Justification != "" {
 		fields["reason_hash"] = wire.SHA256([]byte(last.Justification))
 	}
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.legal-hold", Fields: fields})
-	return err
+	return j.chain.Write(ctx, evidence.Entry{Type: "k17.legal-hold", Fields: fields})
 }
 
 // ReviewDue tells that somebody has to look whether a hold is still needed.
 func (j *Journal) ReviewDue(ctx context.Context, tx pgx.Tx, hold holds.Hold) error {
 	return j.tell(ctx, tx, "k17.legal-hold.review-due", map[string]any{
 		"hold": hold.ID, "area": hold.Area, "due": wire.At(hold.ReviewDue),
+	})
+}
+
+// Reviewed tells that people have decided whether a hold is still needed.
+func (j *Journal) Reviewed(ctx context.Context, tx pgx.Tx, hold holds.Hold, entry wire.EvidenceRef) error {
+	result := "kept"
+	if hold.State == holds.Released {
+		result = "released"
+	}
+	return j.tell(ctx, tx, "k17.legal-hold.reviewed", map[string]any{
+		"hold": hold.ID, "area": hold.Area, "result": result, "evidence": entry,
 	})
 }
 
@@ -131,6 +142,19 @@ func (j *Journal) Erased(ctx context.Context, request requests.Request) (wire.Ev
 	return j.chain.Write(ctx, evidence.Entry{Type: "k17.erasure", Fields: map[string]any{
 		"request": request.ID, "destruction_certificates": request.Certificates(),
 	}})
+}
+
+// Configured proves a change of a setting or of the fact sheet. Who has changed it is in the token.
+func (j *Journal) Configured(ctx context.Context, object, change string, hash wire.Hash) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.configuration", Fields: map[string]any{
+		"object": object, "change": change, "config_hash": hash,
+	}})
+	return err
+}
+
+// SheetChanged tells that the fact sheet reads differently.
+func (j *Journal) SheetChanged(ctx context.Context, tx pgx.Tx, hash wire.Hash) error {
+	return j.tell(ctx, tx, "k17.fact-sheet.changed", map[string]any{"hash": hash})
 }
 
 // HandedOver proves that somebody gets a page of what a holder has about the person of a request. Who that is

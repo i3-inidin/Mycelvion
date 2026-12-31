@@ -151,5 +151,11 @@ func (h Hold) Decide(order Order, now time.Time) (Hold, error) {
 // Last returns the last change.
 func (h Hold) Last() Step { return h.Steps[len(h.Steps)-1] }
 
+// Reviewed reports whether the last change has decided if the hold is still needed.
+func (h Hold) Reviewed() bool {
+	change := h.Last().Change
+	return change == Release || change == ReleaseRejection
+}
+
 // review returns when a hold has to be looked at again.
 func review(now time.Time) time.Time { return now.AddDate(0, reviewMonths, 0) }

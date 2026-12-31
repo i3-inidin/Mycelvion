@@ -16,7 +16,7 @@ use tokio::time::timeout;
 use super::running::{Around, Told, Unit};
 
 /// The ID of the token.
-const TOKEN: &str = "019413b1-8a40-7000-8000-000000000001";
+pub const TOKEN: &str = "019413b1-8a40-7000-8000-000000000001";
 
 /// The payment, and what K11 has computed for it.
 const PAYMENT: &str =
@@ -67,30 +67,34 @@ fn payment(around: &Around, call: &Call) -> Request<Full<Bytes>> {
 }
 
 /// Sends the payment as the adapter of K11.
-async fn pay(around: &Around, unit: &Unit) -> Told {
+pub async fn pay(around: &Around, unit: &Unit) -> Told {
     let call = Call::start("system.tool-call");
     unit.sender.send(payment(around, &call)).await
 }
 
-/// Sends the payment again and again, because the guardian learns of a halt a moment later.
-async fn pay_until_halted(around: &Around, unit: &Unit) -> Told {
-    loop {
-        let told = pay(around, unit).await;
-        if told.body["code"] != "k20.unavailable.not_built" {
-            return told;
+/// Sends the payment again and again as long as it is stopped with this code, because the guardian
+/// learns of a change a moment later.
+pub async fn pay_while(code: &str, around: &Around, unit: &Unit) -> Told {
+    let other = async {
+        loop {
+            let told = pay(around, unit).await;
+            if told.body["code"] != code {
+                return told;
+            }
         }
-    }
+    };
+    timeout(Duration::from_secs(10), other).await.unwrap()
 }
 
 /// Returns what stands in the only entry about a request that was stopped.
-fn entry(around: &Around) -> Value {
+pub fn entry(around: &Around) -> Value {
     let entries = around.kernel.chain.entries("h.guardian");
     assert_eq!(entries.len(), 1, "{entries:?}");
     entries[0].fields.clone()
 }
 
 /// Checks that the payment was stopped with a code, and returns the answer.
-fn stopped(told: Told, code: &str) -> Value {
+pub fn stopped(told: Told, code: &str) -> Value {
     assert_eq!(told.guardian, "stopped");
     assert_eq!(told.body["code"], code, "{told:?}");
     let reason = code.rsplit('.').next();
@@ -173,8 +177,7 @@ async fn a_halt_stops_the_payment() {
     let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.halts.set(&[(Scope::Tool, "erp-payments")]);
-        let told = pay_until_halted(&around, &unit);
-        let told = timeout(Duration::from_secs(10), told).await.unwrap();
+        let told = pay_while("k20.unavailable.not_built", &around, &unit).await;
         let body = stopped(told, "k20.halted.halt");
         assert_eq!(body["token"], Value::Null, "nobody has read it");
         let entry = entry(&around);

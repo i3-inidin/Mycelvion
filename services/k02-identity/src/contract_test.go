@@ -10,12 +10,53 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
+
+// disturbed reports whether a refusal says that something in the unit or around it does not work.
+func disturbed(refusal *problem.Problem) bool {
+	switch refusal.Class {
+	case problem.Halted, problem.Internal:
+		return true
+	case problem.Unavailable:
+		return !refusal.HasReason("unavailable.not_built")
+	}
+	return refusal.HasReason("forbidden.edge") || refusal.HasReason("forbidden.identity") ||
+		refusal.HasReason("invalid.context")
+}
+
+func TestEveryOperationHasAnAnswerForTheShortestRequest(t *testing.T) {
+	stage := start(t)
+	person, called := stage.somebody("ada"), map[string]bool{}
+	for number := range 21 {
+		name := fmt.Sprintf("k%02d", number+1)
+		calls := stage.Client(name, tokens.Provider(stage.unit.Address()), stage.source(name))
+		ctx, cancel := callctx.With(t.Context(), stage.called(person.id, name))
+		defer cancel()
+		for _, operation := range api.Identity.Operations() {
+			if !operation.AllowsCaller(name) {
+				continue
+			}
+			called[operation.ID] = true
+			if refusal, err := trial.Call(ctx, calls, operation); err != nil || refusal != nil && disturbed(refusal) {
+				t.Errorf("%s as %s: %v, %v", operation.ID, name, refusal, err)
+			}
+		}
+	}
+	for _, operation := range api.Identity.Operations() {
+		if !called[operation.ID] {
+			t.Errorf("no component may call %s", operation.ID)
+		}
+	}
+}
 
 // facts is what K03 gets about a principal.
 type facts struct {

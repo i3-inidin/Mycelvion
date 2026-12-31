@@ -8,15 +8,15 @@ info:
   tags:
   - name: k09
     description: "K09 Knowledge layer"
-  version: 0.3.0
+  version: 0.4.0
   description: >
-    K09 events (K09 LLD, sections 2.2 and 3.4), as CloudEvents 1.0. Deletion events are
+    K09 events (K09 LLD, sections 2.2, 3.4 and 5), as CloudEvents 1.0. Deletion events are
     how deletions reach K12 and every other holder of derived data (I-09). Events carry
     IDs and hashes only, never content.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k09.events.v1
-  x-mycelvion-consumers: [k05, k12, k15, k17]
+  x-mycelvion-consumers: [k05, k12, k15, k17, k21]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -44,6 +44,10 @@ channels:
     address: mycelvion.k09.sources
     messages:
       state: { $ref: "#/components/messages/SourceState" }
+  findings:
+    address: mycelvion.k09.findings
+    messages:
+      stepRefused: { $ref: "#/components/messages/StepRefused" }
 operations:
   publishOriginals:
     action: send
@@ -61,6 +65,10 @@ operations:
     action: send
     description: "K09 publishes these events on mycelvion.k09.sources: state."
     channel: { $ref: "#/channels/sources" }
+  publishFindings:
+    action: send
+    description: "K09 publishes these events on mycelvion.k09.findings: step refused."
+    channel: { $ref: "#/channels/findings" }
 components:
   schemas:
     CloudEvent:
@@ -155,3 +163,11 @@ components:
                   source: { $ref: "common.yaml#/$defs/Id" }
                   state: { type: string, enum: [configured, syncing, ready, degraded, stopped, throttled] }
                   lag_seconds: { type: integer }
+    StepRefused:
+      name: k09.step.refused
+      summary: Somebody has shown the step token of an agent a second time, or for another step
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StepRefusal" }

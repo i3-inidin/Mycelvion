@@ -12,12 +12,13 @@ use std::time::Duration;
 use mycelvion_callctx::{Pending, Verifier};
 use mycelvion_contract::{Cause, with_causes};
 use mycelvion_service::{Base, Component, Name, Parts, Server};
+use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
 use tokio::sync::watch;
 use tokio::time::sleep;
 use tracing::{info, warn};
 
-use crate::adapters::database::{Access, Database, Entries};
+use crate::adapters::database::{Entries, STEPS};
 use crate::adapters::holds::Holds;
 use crate::adapters::openbao::{self, OpenBao};
 use crate::adapters::test_store::TestStore;
@@ -34,6 +35,9 @@ const VERSION: &str = match option_env!("MYCELVION_VERSION") {
     Some(version) => version,
     None => "development",
 };
+
+/// The error of a call while the database is away.
+const AWAY: &str = "halted.journal";
 
 /// The time between two signs of life of the key store, and between two rounds of a duty.
 const PULSE: Duration = Duration::from_secs(5);
@@ -58,11 +62,11 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let evidence = kernel.evidence()?;
     let holds = Holds::new(base)?;
     base.settings.check()?;
-    let access = Arc::new(Access::new(config.database, Arc::clone(&base.identity)));
-    let table = open(base, &access).await?;
-    let (entries, writer) = Entries::new(access);
+    let table = Database::start(base, config.database, &STEPS, AWAY).await?;
+    let (entries, writer) = Entries::new(Arc::clone(table.access()));
     base.run("journal", writer);
     let journal: Arc<dyn Journal> = Arc::new(entries);
+    let key_store = config.store.workload();
     let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let ports = Ports {
         table,
@@ -76,7 +80,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     };
     let rules = Rules::parse(api::RULES)?;
     let facade = Arc::new(Facade::new(rules, config.backups, ports));
-    look_after_store(base, &facade).await;
+    look_after_store(base, &facade, key_store).await;
     look_after_evidence(base, &facade).await?;
     take_over(base, "upkeep", &facade, |facade| {
         Box::pin(facade.keep_house())
@@ -108,26 +112,20 @@ fn store(base: &Base, chosen: Store) -> Result<Arc<dyn KeyStore>, Cause> {
     })
 }
 
-/// Opens the database as soon as it answers. Without it the unit is not ready.
-async fn open(base: &Base, access: &Arc<Access>) -> Result<Arc<Database>, Cause> {
-    let opened = base.wait_for("database", async || {
-        let opened = Database::open(Arc::clone(access)).await;
-        opened.map_err(|refusal| api::problem(&base.catalogue, refusal).into())
-    });
-    let database = Arc::new(opened.await?);
-    base.run("database", Arc::clone(&database).watch());
-    let watched = Arc::clone(&database);
-    base.health.add("database", move || watched.outage());
-    Ok(database)
-}
-
 /// Lets the key store show what it can do, now and as long as the unit runs. Without any key that
-/// works the unit is not ready.
-async fn look_after_store(base: &Base, facade: &Arc<Facade>) {
+/// works the unit is not ready, and its health names the program that keeps the keys.
+async fn look_after_store(base: &Base, facade: &Arc<Facade>, program: Option<&'static str>) {
     facade.look_after_store().await;
     base.run("key store", watch_store(Arc::clone(facade)));
-    let watched = Arc::clone(facade);
-    base.health.add("key store", move || watched.outage());
+    let (watched, catalogue) = (Arc::clone(facade), Arc::clone(&base.catalogue));
+    base.health.add("key store", move || {
+        let reason = watched.outage()?;
+        let problem = catalogue.problem("halted.store").because(reason);
+        Some(match program {
+            Some(program) => problem.with_provider(program),
+            None => problem,
+        })
+    });
     let watched = Arc::clone(facade);
     base.health
         .add_notice("not served", move || watched.unserved());

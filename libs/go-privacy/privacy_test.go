@@ -4,9 +4,14 @@
 package privacy_test
 
 import (
+	"context"
+	"errors"
 	"maps"
 	"os"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
@@ -29,7 +34,13 @@ type stage struct {
 
 func start(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Simulation: &privacytest.Simulation{}, kernel: trusttest.New(t)}
+	return play(t, &privacytest.Simulation{})
+}
+
+// play runs a simulated holder that the test has made.
+func play(t *testing.T, simulation *privacytest.Simulation) *stage {
+	t.Helper()
+	made := &stage{Simulation: simulation, kernel: trusttest.New(t)}
 	carrier := eventstest.Start(t, made.kernel.Installation, privacytest.Publisher, transport.Unit{
 		Workload: "k16", Follows: []transport.Follow{{Provider: privacy.Events, Subject: privacy.Subject}},
 	})
@@ -66,5 +77,40 @@ func TestARefusedRequestIsDropped(t *testing.T) {
 	}
 	if !made.Has(t, person) {
 		t.Error("the component carries out what the controller has refused")
+	}
+}
+
+// A unit that tells people how their requests have ended hears of every end once it can note it, also of
+// a request that it had nothing to do with.
+func TestAUnitHearsHowRequestsEnd(t *testing.T) {
+	heard, failed := make(chan privacy.End, 2), false
+	made := play(t, &privacytest.Simulation{Ended: func(_ context.Context, _ pgx.Tx, end privacy.End) error {
+		if !failed {
+			failed = true
+			return errors.New("the first time fails")
+		}
+		heard <- end
+		return nil
+	}})
+	person := privacytest.Somebody()
+	completed, rejected := made.k17.Open(t, privacy.Access, person), made.k17.Open(t, privacy.Objection, person)
+	made.k17.Complete(t, completed)
+	made.k17.Reject(t, rejected)
+	for _, wanted := range []privacy.End{
+		{Request: completed, Kind: privacy.Access, Subject: person},
+		{Request: rejected, Kind: privacy.Objection, Subject: person, Rejected: true},
+	} {
+		select {
+		case got := <-heard:
+			if got.Event == "" || time.Since(got.At).Abs() > time.Minute {
+				t.Errorf("the end %+v has no event or a wrong time", got)
+			}
+			wanted.Event, wanted.At = got.Event, got.At
+			if got != wanted {
+				t.Errorf("heard %+v instead of %+v", got, wanted)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatalf("nobody says how the request %s has ended", wanted.Request)
+		}
 	}
 }

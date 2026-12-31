@@ -25,11 +25,12 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 ## 5.3 TypeScript (web interface and connectors)
 
 - Runtime: the active LTS of Node.js, pinned in `.nvmrc`; it runs the source without a build. Package manager: `pnpm` with lock file.
+- Code for the browser is made into one script with `esbuild`, by a script in `build/` of its unit. It has no inline script or style and loads nothing from another address (K01 LLD 2.1).
 - The compiler, the linter and the formatter are the same for every unit, with their settings in [`tools/typescript`](../../tools/typescript/README.md).
 - `tsconfig`: `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`.
 - Format: Prettier, `printWidth: 100` (from `.editorconfig`).
 - Lint: ESLint with `typescript-eslint` strict type-checked; `max-lines: 500`, `max-lines-per-function: 80`, `max-depth: 4`, `max-params: 5`, `complexity: 15`; no `any`.
-- Tests: `node --test`, in `tests/`.
+- Tests: `node --test`, in `tests/`. Whatever a person sees in a browser is also tested in one, with `playwright-core` and the Chrome pinned in CI. Each of these tests lets `axe-core` look at every state that it reaches, in light and dark colours, in a wide window and at 400 % (WCAG 2.2 AA).
 - Supply chain: `pnpm audit`; the licences and known vulnerabilities of all packages in the lock file (chapter 6.4); no install scripts from dependencies unless allowed in `pnpm-workspace.yaml` (`allowBuilds`).
 - Allowed packages: what the language, the browser and Node.js have first, then the list in [ADR-0041](../decisions/ADR-0041.md).
 
@@ -55,6 +56,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
 - Units share jobs, because GitHub runs only a few jobs at a time for the whole repository: `changed_units.py` opens another job only when the checks of one would take longer than about five minutes. A job checks its units one after the other, goes on when one fails, and ends with the result and the time of each.
 - A change to a contract, a library, the trust kernel, a `unit.json` or CI also runs the whole platform: `tools/stand` starts all units from their images and checks how they work together ([ADR-0043](../decisions/ADR-0043.md)). A change inside any other service runs only that service.
+- When a component is finished, the whole platform is accepted: `.github/workflows/acceptance.yml` runs every check of `tools/stand`, also those that take long, such as what happens while parts of the platform are away. It runs for every commit on `main`, for a pull request with the label `acceptance`, and by hand. A pull request that finishes a component, or changes how a unit behaves when something it needs is missing, carries the label.
 - When a change touches a lock file, an action, a base image or a pinned program, `units.yml` also calls `.github/workflows/supply-chain.yml` (chapter 6.4). `units result` stands for all of it.
 - `units result` runs only when a job of the workflow failed or ran out of time, and then it fails. Otherwise GitHub shows it as skipped, which counts as passed for branch protection. So a job that is not in its `needs` could fail without anybody noticing; a test in `tools/ci/tests` makes sure that all of them are there.
 - `check-go.sh`, `check-rust.sh` and `check-typescript.sh <directory>` in `tools/ci/` run all checks of one unit and report every failure at once; `tools/ci/check-units.sh go|rust|typescript <directory>...` does it for several. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.

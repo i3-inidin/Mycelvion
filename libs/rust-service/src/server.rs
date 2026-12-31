@@ -37,6 +37,10 @@ pub use visit::{Accounts, Visit};
 /// The requests a server works on at a time; every server has limits (guideline 6).
 const PLACES: usize = 256;
 
+/// The reason for every answer of a unit whose component is not there yet, except about its health
+/// (K18 LLD 5.6).
+const STARTING: &str = "unavailable.starting";
+
 /// Decides whether a call may start at all: the halt state of K14.
 pub trait Gate: Send + Sync {
     /// Lets a call pass.
@@ -80,6 +84,8 @@ pub struct Server {
     places: Arc<Semaphore>,
     work: TaskTracker,
     accounts: Accounts,
+    /// The reason for the answer to a request for an operation that no contract has.
+    unknown: &'static str,
 }
 
 impl Server {
@@ -107,12 +113,19 @@ impl Server {
             places: Arc::new(Semaphore::new(PLACES)),
             work: TaskTracker::new(),
             accounts,
+            unknown: "invalid.not_found",
         })
     }
 
     /// Measures every request from now on.
     pub(crate) fn reporting_to(mut self, telemetry: Telemetry) -> Self {
         self.accounts = self.accounts.reporting_to(telemetry);
+        self
+    }
+
+    /// Answers requests for all other operations as a unit that is still starting.
+    pub(crate) fn before_the_component(mut self) -> Self {
+        self.unknown = STARTING;
         self
     }
 
@@ -123,12 +136,11 @@ impl Server {
         self
     }
 
-    /// Reports whether an operation can be called without a certificate; the TLS settings of the
-    /// listener depend on it.
-    #[must_use]
-    pub fn allows_anonymous(&self) -> bool {
-        let mut operations = self.contracts().flat_map(Contract::operations);
-        operations.any(|operation| operation.callers() == Callers::Anonymous)
+    /// Reports whether a request is for one of the operations.
+    pub(crate) fn provides<B>(&self, request: &http::Request<B>) -> bool {
+        let (method, path) = (request.method(), request.uri().path());
+        self.contracts()
+            .any(|contract| contract.find(method, path).is_some())
     }
 
     /// Returns the contracts the server provides.
@@ -186,7 +198,7 @@ impl Server {
     {
         let (head, body) = request.into_parts();
         let Some((provided, operation, path)) = self.find(&head) else {
-            return Err(self.problem("invalid.not_found"));
+            return Err(self.problem(self.unknown));
         };
         operation.id().clone_into(&mut visit.operation);
         self.admit(provided, operation, &head, visit).await?;
@@ -264,6 +276,11 @@ impl Host for Server {
     fn finish(&self) -> Pending<'_, ()> {
         self.work.close();
         Box::pin(self.work.wait())
+    }
+
+    fn allows_anonymous(&self) -> bool {
+        let mut operations = self.contracts().flat_map(Contract::operations);
+        operations.any(|operation| operation.callers() == Callers::Anonymous)
     }
 }
 

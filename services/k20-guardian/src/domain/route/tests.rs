@@ -8,7 +8,7 @@ use crate::domain::action_type::ActionTypes;
 
 /// A package of the customer with a type that has all forms of parameters.
 fn types() -> ActionTypes {
-    let packages = json!({"hr.leave-request": {"parameters": {
+    let packages = json!({"hr.leave-request": {"mode": "write", "parameters": {
     "type": "object", "additionalProperties": false, "required": ["person", "year", "days"],
     "properties": {
         "person": {"type": "string"}, "year": {"type": "integer"}, "days": {"type": "number"},
@@ -152,7 +152,7 @@ fn a_target_is_there_once() {
 fn a_package_does_not_describe_types_of_the_product() {
     let schema = json!({"type": "object", "properties": {}});
     for name in ["payment.create", "payment.other"] {
-        let packages = json!({name: {"parameters": schema}});
+        let packages = json!({name: {"mode": "write", "parameters": schema}});
         let types = ActionTypes::new(serde_json::from_value(packages).unwrap());
         let reason = types.err().unwrap().to_string();
         assert!(reason.contains("name space of the product"), "{reason}");

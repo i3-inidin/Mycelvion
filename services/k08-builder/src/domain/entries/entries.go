@@ -93,6 +93,15 @@ func (g *Gate) Managed(ctx context.Context, id wire.ID) (Entry, error) {
 	return entry, g.access.Manage(ctx, entry)
 }
 
+// Answered returns an entry that the person may manage and answers for.
+func (g *Gate) Answered(ctx context.Context, id wire.ID, by Person) (Entry, error) {
+	entry, err := g.Managed(ctx, id)
+	if err == nil && entry.Responsible != by.ID {
+		return Entry{}, refusal.New(refusal.Denied, "only the responsible person of the agent can do this")
+	}
+	return entry, err
+}
+
 // Buildable returns an agent that the person may manage and that can get another version.
 func (g *Gate) Buildable(ctx context.Context, id wire.ID) (Entry, error) {
 	entry, err := g.Managed(ctx, id)

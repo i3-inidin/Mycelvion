@@ -23,19 +23,25 @@ struct Failure {
 }
 
 impl Client {
+    /// Returns the problem of a caller that lacks something of the provider, such as a state that
+    /// it follows. It names the provider, so that the health of a unit can say whom it waits for.
+    #[must_use]
+    pub fn missing(&self, reason: impl Into<Cause>) -> Problem {
+        self.failed(self.provider.failure, reason)
+    }
+
     /// Reports a provider that did not answer, or time that ran out.
     pub(super) fn no_answer(&self, call: &Call, cause: impl Into<Cause>) -> Problem {
-        let is_late = call.time_left() == Some(Duration::ZERO);
-        let code = if is_late {
-            "unavailable.deadline"
-        } else {
-            self.provider.failure
-        };
         let failure = Failure {
             what: format!("{} did not answer", self.provider.workload),
             cause: cause.into(),
         };
-        self.catalogue.problem(code).because(failure)
+        if call.time_left() != Some(Duration::ZERO) {
+            return self.missing(failure);
+        }
+        // The caller had too little time, so the provider may be as well as ever.
+        let problem = self.catalogue.problem("unavailable.deadline");
+        problem.because(failure)
     }
 
     /// Reports an answer that does not match the contract; it is not used.
@@ -44,8 +50,15 @@ impl Client {
             what: format!("{}, {}", self.provider.workload, operation.id()),
             cause: cause.into(),
         };
-        let problem = self.catalogue.problem("internal.bad_response");
-        problem.because(failure)
+        self.failed("internal.bad_response", failure)
+    }
+
+    /// Returns the problem of the caller for a failure of the provider.
+    fn failed(&self, code: &str, reason: impl Into<Cause>) -> Problem {
+        let problem = self.catalogue.problem(code);
+        problem
+            .with_provider(&self.provider.workload)
+            .because(reason)
     }
 
     /// Turns the provider's error into one of the caller, keeping origin and hops.

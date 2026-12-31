@@ -44,7 +44,7 @@ func until(ctx context.Context, wait time.Duration, look func() error) error {
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
 func Names() []string {
-	names := []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-files"}
+	names := []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-files", "k18-installer"}
 	for number := range 21 {
 		names = append(names, fmt.Sprintf("k%02d", number+1))
 	}
@@ -124,8 +124,8 @@ func (e edge) String() string {
 // call it, and as one that may not.
 func (r *round) edges(unit installation.Unit) []edge {
 	var edges []edge
-	for _, name := range unit.Provides {
-		for _, operation := range r.units.Contract(name).Operations() {
+	for _, provided := range r.contracts(unit) {
+		for _, operation := range provided.Operations() {
 			if operation.Callers() == contract.External || unit.Door != "" && fromOutside(operation) {
 				continue
 			}
@@ -145,7 +145,6 @@ func (r *round) edges(unit installation.Unit) []edge {
 func (r *round) unit(ctx context.Context, unit installation.Unit) {
 	if unit.Program != nil {
 		r.program(ctx, unit)
-		return
 	}
 	if unit.Door != "" {
 		r.door(ctx, unit)

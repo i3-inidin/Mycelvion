@@ -21,7 +21,7 @@ type proof struct {
 
 // treeHead returns size and root of the tree, for the next checkpoint.
 func (a *API) treeHead(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-	size, root, err := a.chain.Tree(ctx)
+	tree, err := a.chain.Tree(ctx)
 	if err != nil {
 		return nil, explain(err)
 	}
@@ -29,7 +29,7 @@ func (a *API) treeHead(ctx context.Context, _ *server.Request) (*server.Answer, 
 		Epoch uint64    `json:"epoch"`
 		Size  uint64    `json:"size"`
 		Root  wire.Hash `json:"root"`
-	}{a.chain.Epoch(), size, root}), nil
+	}(tree)), nil
 }
 
 // inclusionProof proves that an entry is in the tree of a size.

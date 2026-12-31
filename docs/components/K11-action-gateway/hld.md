@@ -39,7 +39,7 @@ K11 is **crossing 3**: the only way an agent changes anything outside the platfo
 | Provided | Rule documents, and what a rule sees | `k11.rulebook.v1` (JSON Schema) |
 | Provided | Signed decision for K19 | `k11.decision.v1` (JSON Schema) |
 | Provided | Execution receipt | `k11.receipt.v1` (JSON Schema) |
-| Provided | Events: referrals, findings, unresolved, reconciliation | `k11.events.v1` (AsyncAPI) |
+| Provided | Events: referrals, findings, unresolved, reconciliation, step token refused | `k11.events.v1` (AsyncAPI) |
 | Inside | Decided actions from the gateway to its adapters | `k11.tool.v1` (OpenAPI) |
 | Used | Tools, targets and domains, from the operator | `k11.configuration.v1` (JSON Schema) |
 | Used | K03, K04 (admissions, manifests), K16, K19, K14, K13, K18, K02 (upstream assertions), K12 (recall filter) | their contracts |

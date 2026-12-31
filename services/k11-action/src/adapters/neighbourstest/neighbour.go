@@ -1,6 +1,6 @@
-// Package neighbourstest plays the components that K11 asks before it decides: K04, K16 and K19. Each of them
-// serves its real contract over real connections, takes only what the real one would take, and fails or
-// answers too late when a test wants it to. Nothing here runs outside of tests.
+// Package neighbourstest plays the components that K11 asks: K04, K16 and K19 before it decides, and the adapters
+// of the tools. Each of them serves its real contract over real connections, takes only what the real one would
+// take, and fails or answers too late when a test wants it to. Nothing here runs outside of tests.
 package neighbourstest
 
 import (
@@ -32,7 +32,9 @@ type neighbour struct {
 	// Address is where it listens.
 	Address string
 
-	t         *testing.T
+	t *testing.T
+	// workload is the name in its certificate.
+	workload  string
 	catalogue *problem.Catalogue
 
 	mu       sync.Mutex
@@ -44,16 +46,15 @@ type neighbour struct {
 // newNeighbour returns a component with the errors it knows.
 func newNeighbour(t *testing.T, catalogue *problem.Catalogue) neighbour {
 	return neighbour{
-		t: t, catalogue: catalogue,
+		t: t, workload: catalogue.Component(), catalogue: catalogue,
 		failures: map[string]string{}, delays: map[string]time.Duration{}, asked: map[string]int{},
 	}
 }
 
 // serve lets the component listen. An operation without a handler answers that it is not built.
 func (n *neighbour) serve(kernel *trusttest.Kernel, provided *contract.Contract, does server.Handlers) {
-	component := n.catalogue.Component()
-	n.Address = kernel.Serve(component, server.Settings{
-		Catalogue: n.catalogue, Verifier: kernel.Issuer.Verifier(component),
+	n.Address = kernel.Serve(n.workload, server.Settings{
+		Catalogue: n.catalogue, Verifier: kernel.Issuer.Verifier(n.workload),
 		Provided: []server.Provided{{Contract: provided, Handlers: n.told(does)}},
 	})
 }
@@ -69,8 +70,10 @@ func (n *neighbour) told(does server.Handlers) server.Handlers {
 			}
 			answer, err := handler(ctx, request)
 			select {
-			case <-ctx.Done():
 			case <-time.After(delay):
+			case <-ctx.Done():
+				// The caller gives up at the same moment, and an answer could still reach it before that.
+				time.Sleep(min(delay, time.Second))
 			}
 			return answer, err
 		}

@@ -60,11 +60,8 @@ func (r *Runs) Start(
 	if missing := ready.Coverage.Missing; wanted.Reason == Publish && len(missing) > 0 {
 		return Run{}, refusal.New(refusal.IncompleteSuite, suites.InWords(missing))
 	}
-	plan := Plan{
-		Manifest: ready.Manifest, Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
-		Only: wanted.Cases, Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
-		Shares: ready.Coverage.Shares, Warnings: ready.Coverage.Warnings,
-	}
+	plan := r.plan(ready)
+	plan.Only = wanted.Cases
 	for _, id := range wanted.Cases {
 		if plan.Shown(id) == nil {
 			return Run{}, refusal.New(refusal.InvalidRequest, "cases: the test set has no case "+id)
@@ -77,6 +74,40 @@ func (r *Runs) Start(
 	})
 }
 
+// Incident is why an admitted version is tested again.
+type Incident struct {
+	ID           wire.ID
+	Revalidation wire.ID
+	Version      string
+}
+
+// Retest begins a run of an admitted version: with the test set that it was tested with, and with the cases of all
+// incidents of the agent.
+func (r *Runs) Retest(
+	ctx context.Context, book Book, by entries.Person, entry entries.Entry, because Incident,
+) (Run, error) {
+	ready, err := r.drafts.Version(ctx, book, entry, because.Version)
+	if err != nil {
+		return Run{}, err
+	}
+	plan := r.plan(ready)
+	plan.Version = because.Version
+	return r.begin(ctx, book, Run{
+		ID: wire.NewID(), Entry: entry.ID, Revalidation: because.Revalidation, Incident: because.ID,
+		Subject: string(entry.ID) + "@" + because.Version, Reason: Revalidation, State: Running,
+		ManifestHash: ready.ManifestHash, Started: wire.Now(), StartedBy: by.ID, Plan: plan,
+	})
+}
+
+// plan returns what a run tests that leaves out no case.
+func (r *Runs) plan(ready drafts.Ready) Plan {
+	return Plan{
+		Manifest: ready.Manifest, Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
+		Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
+		Shares: ready.Coverage.Shares, Warnings: ready.Coverage.Warnings,
+	}
+}
+
 // begin adds a run and lets its first test begin, if there is room for it.
 func (r *Runs) begin(ctx context.Context, book Book, run Run) (Run, error) {
 	hash, err := run.Plan.hash()
@@ -85,6 +116,9 @@ func (r *Runs) begin(ctx context.Context, book Book, run Run) (Run, error) {
 	}
 	tests := run.tests()
 	run.SuiteHash, run.Progress.Of = hash, len(tests)
+	if run.Plan.FailedBefore, err = book.FailedBefore(ctx, run); err != nil {
+		return Run{}, err
+	}
 	if err := book.AddRun(ctx, run, tests); err != nil {
 		return Run{}, err
 	}

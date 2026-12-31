@@ -35,7 +35,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 | Provided | Retrieval, objects and passages, statements, sources administration | `k09.retrieval.v1` (OpenAPI) |
 | Provided | Ingest for connector workers | `k09.ingest.v1` (OpenAPI) |
 | Implemented by connector workers | Sync, live search, fetch | `k09.connector.v1` (OpenAPI) |
-| Provided | Events: original ingested and deleted, derivative invalidated, statement changed | `k09.events.v1` (AsyncAPI) |
+| Provided | Events: original ingested and deleted, derivative invalidated, statement changed, step token refused | `k09.events.v1` (AsyncAPI) |
 | Used | Per-hit decisions | `k03.decision.v1` (gRPC batch) |
 | Used | Access tokens, upstream user assertions for On-Behalf-Of | `k02.access-token.v1`, `k02.identity.v1` |
 | Used | Embeddings, reranking | `k10.model.v1` (planned) |

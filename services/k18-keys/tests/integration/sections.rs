@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use k18_keys::adapters::database::Session;
 use k18_keys::domain::facade::SignOrder;
 use k18_keys::domain::journal::{Chain, Record};
 use k18_keys::domain::store::Input;
 use mycelvion_contract::with_causes;
 use mycelvion_jose_pq::{Algorithm, SignatureSet};
+use mycelvion_store::Session;
 use mycelvion_wire::{KeyRef, Timestamp};
 use serde_json::json;
 

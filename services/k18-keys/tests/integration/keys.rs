@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use k18_keys::adapters::database::Database;
 use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published, reference};
 use mycelvion_jose_pq::Algorithm;
+use mycelvion_store::Database;
 use mycelvion_wire::Timestamp;
 use tokio::time::sleep;
 
@@ -13,9 +13,7 @@ use crate::postgres::TestDatabase;
 const HOUR: Duration = Duration::from_hours(1);
 
 async fn table() -> Database {
-    let database = TestDatabase::new().await;
-    let access = database.access(database.sign_in()).await;
-    Database::open(access).await.unwrap()
+    TestDatabase::new().await.tables().await
 }
 
 /// Returns a version that was never used.
@@ -160,11 +158,7 @@ async fn the_newest_versions_are_due_by_age_or_by_a_lock() {
 #[tokio::test]
 async fn one_instance_keeps_house_for_all() {
     let database = TestDatabase::new().await;
-    let start = async || {
-        let access = database.access(database.sign_in()).await;
-        Database::open(access).await.unwrap()
-    };
-    let (first, second) = (start().await, start().await);
+    let (first, second) = (database.tables().await, database.tables().await);
     for _ in 0..2 {
         assert!(first.keeps_house().await.unwrap());
         assert!(!second.keeps_house().await.unwrap());

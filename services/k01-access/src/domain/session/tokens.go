@@ -36,7 +36,7 @@ func (t *tokens) of(session wire.ID) *slot {
 		return found
 	}
 	if len(t.held) >= maxHeld {
-		maps.DeleteFunc(t.held, func(_ wire.ID, each *slot) bool { return each.idle() })
+		t.clean()
 	}
 	if len(t.held) >= maxHeld {
 		clear(t.held)
@@ -51,6 +51,19 @@ func (t *tokens) drop(session wire.ID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.held, session)
+}
+
+// tidy forgets the tokens that nobody can use any more. Without it, a session that another instance has
+// ended would leave the pseudonym of the person here.
+func (t *tokens) tidy() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.clean()
+}
+
+// clean does the work of tidy. The lock is held.
+func (t *tokens) clean() {
+	maps.DeleteFunc(t.held, func(_ wire.ID, each *slot) bool { return each.idle() })
 }
 
 // idle reports whether nobody has any use for a slot.

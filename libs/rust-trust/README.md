@@ -44,7 +44,7 @@ Not a program.
 
 ## Operations
 
-- A unit is ready only with a current halt state and a current list of revocations. For K13, K14, K18 and K22 their absence is only a notice in the health report, because K02 or K14 needs them first.
+- A unit is ready only with a current halt state and a current list of revocations. Its health names K14 and K02 as the components it waits for. For K13, K14, K18 and K22 their absence is only a notice in the health report, because K02 or K14 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations and a key set that cannot be read are logged once.
 - Verification keys are read when somebody needs them and again after one minute. After a failure nobody asks K18 for two seconds.
 

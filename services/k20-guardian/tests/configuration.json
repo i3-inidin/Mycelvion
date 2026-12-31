@@ -1,5 +1,6 @@
 {
   "tool": { "id": "erp-payments", "versions": ["3.2.0"] },
+  "domains": ["example.org"],
   "senders": ["k11-adapter-rest"],
   "targets": [
     { "name": "erp:company-01", "resource": "company-01", "area": "default" },

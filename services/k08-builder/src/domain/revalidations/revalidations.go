@@ -5,10 +5,12 @@ package revalidations
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
 )
 
@@ -48,14 +50,14 @@ type Filter struct {
 type Records interface {
 	// Begin adds a revalidation, unless its incident has led to one for the same admission already.
 	Begin(ctx context.Context, begun Revalidation) error
-	// End ends what still waits for the tests of an admission.
+	// End ends what still waits for the tests of an admission, and the tests themselves.
 	End(ctx context.Context, admission wire.ID) error
 	// Revalidation returns nil when there is no such revalidation.
 	Revalidation(ctx context.Context, id wire.ID) (*Revalidation, error)
 	// Revalidations returns those of some entries, in the order of their beginning.
 	Revalidations(ctx context.Context, of []wire.ID, wanted Filter) ([]Revalidation, error)
-	// CasesOf returns the cases that somebody has made of an incident of an entry.
-	CasesOf(ctx context.Context, entry, incident wire.ID) ([]suites.Case, error)
+	// IncidentCases returns the cases that people have made of the incidents of an entry.
+	IncidentCases(ctx context.Context, entry wire.ID) ([]suites.Case, error)
 }
 
 // Revalidations applies the rules.
@@ -63,12 +65,15 @@ type Revalidations struct {
 	gate      *entries.Gate
 	records   Records
 	incidents Incidents
+	tests     *runs.Runs
 	log       *slog.Logger
 }
 
 // New returns the revalidations of an installation.
-func New(gate *entries.Gate, records Records, incidents Incidents, log *slog.Logger) *Revalidations {
-	return &Revalidations{gate: gate, records: records, incidents: incidents, log: log}
+func New(
+	gate *entries.Gate, records Records, incidents Incidents, tests *runs.Runs, log *slog.Logger,
+) *Revalidations {
+	return &Revalidations{gate: gate, records: records, incidents: incidents, tests: tests, log: log}
 }
 
 // Changed follows K04: a block begins a revalidation, and every other change of the admission ends what still waits
@@ -115,10 +120,11 @@ func (r *Revalidations) Detail(ctx context.Context, id wire.ID) (Detail, error) 
 	if _, err := r.gate.Readable(ctx, found.Entry); err != nil {
 		return Detail{}, err
 	}
-	cases, err := r.records.CasesOf(ctx, found.Entry, found.Incident)
+	cases, err := r.records.IncidentCases(ctx, found.Entry)
 	if err != nil {
 		return Detail{}, err
 	}
+	cases = slices.DeleteFunc(cases, func(each suites.Case) bool { return each.Incident != found.Incident })
 	var signals []Signal
 	if found.State == CasesPending {
 		if signals, err = r.incidents.Signals(ctx, found.Incident); err != nil {

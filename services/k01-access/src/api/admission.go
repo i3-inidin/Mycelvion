@@ -49,7 +49,7 @@ var purposes = purposesOf(map[string][]string{
 		"myDelegations", "delegate", "revokeMyDelegation", "reviewMyDelegations", "myBudgets", "myAssistant",
 		"activateMyAssistant", "myMemory", "remember", "changeMemory", "forget", "myStandingOrders",
 		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
-		"decideInboundRequest", "myAgentActivity",
+		"decideInboundRequest", "myAgentActivity", "myMessages", "seenMessages",
 	},
 	"system.sessions": {"getSession", "signOut", "chooseArea"},
 })

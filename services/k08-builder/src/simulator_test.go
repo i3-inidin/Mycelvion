@@ -31,6 +31,7 @@ func (s *stage) calls(test wire.ID, tool string, arguments members, into any) st
 }
 
 func TestTheSimulatorAnswersWithTheCase(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	_, begun, release := stage.held()
 	ids, _ := stage.runtime.Sessions("searches")

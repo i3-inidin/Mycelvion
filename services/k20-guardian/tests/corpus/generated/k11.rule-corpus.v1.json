@@ -1,0 +1,1290 @@
+{
+ "$comment": "@generated from contracts/k11-rule-corpus.yaml by tools/contracts/generate.py",
+ "contract": "k11.rule-corpus.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "k20"
+ ],
+ "content": {
+  "contract": "k11.rule-corpus.v1",
+  "version": "0.1.0",
+  "cases": [
+   {
+    "name": "every line of a rule has to be true",
+    "rule": "deny if {\n  input.action == \"mail.send\"\n  input.parameters.number > 3\n}\n",
+    "speaks": [
+     {
+      "number": 4
+     }
+    ],
+    "silent": [
+     {
+      "number": 3
+     },
+     {}
+    ]
+   },
+   {
+    "name": "one of several rules is enough",
+    "rule": "deny if input.parameters.a == 1\n\ndeny if input.parameters.b == 1\n",
+    "speaks": [
+     {
+      "a": 1
+     },
+     {
+      "b": 1
+     },
+     {
+      "a": 1,
+      "b": 1
+     }
+    ],
+    "silent": [
+     {
+      "a": 2,
+      "b": 2
+     },
+     {}
+    ]
+   },
+   {
+    "name": "only false and what is missing is not true",
+    "rule": "deny if input.parameters.value",
+    "speaks": [
+     {
+      "value": true
+     },
+     {
+      "value": 0
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": null
+     },
+     {
+      "value": []
+     }
+    ],
+    "silent": [
+     {
+      "value": false
+     },
+     {}
+    ]
+   },
+   {
+    "name": "not is true when the other rule is not, also when something is missing",
+    "rule": "deny if not known\n\nknown if input.parameters.supplier in {\"s-1\", \"s-2\"}\n",
+    "speaks": [
+     {
+      "supplier": "s-3"
+     },
+     {}
+    ],
+    "silent": [
+     {
+      "supplier": "s-1"
+     }
+    ]
+   },
+   {
+    "name": "a default of false is silence",
+    "rule": "default deny := false\n\ndeny if input.parameters.number == 1\n",
+    "speaks": [
+     {
+      "number": 1
+     }
+    ],
+    "silent": [
+     {
+      "number": 2
+     },
+     {}
+    ]
+   },
+   {
+    "name": "one member of a list for which every line is true",
+    "rule": "deny if {\n  some each in input.parameters.list\n  each.number > 10\n  startswith(each.name, \"x\")\n}\n",
+    "speaks": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 1
+       },
+       {
+        "name": "x",
+        "number": 11
+       }
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 11
+       },
+       {
+        "name": "x",
+        "number": 10
+       }
+      ]
+     },
+     {
+      "list": []
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a member and its place, which begins with 0",
+    "rule": "deny if {\n  some place, each in input.parameters.list\n  place > 0\n  each == \"x\"\n}\n",
+    "speaks": [
+     {
+      "list": [
+       "a",
+       "x"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "x",
+       "a"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the names and values of an object",
+    "rule": "deny if {\n  some name, value in input.parameters.fields\n  startswith(name, \"note\")\n  value != \"\"\n}\n",
+    "speaks": [
+     {
+      "fields": {
+       "a": "",
+       "note_1": "x"
+      }
+     }
+    ],
+    "silent": [
+     {
+      "fields": {
+       "a": "x",
+       "note_1": ""
+      }
+     },
+     {
+      "fields": {}
+     }
+    ]
+   },
+   {
+    "name": "every member, of which there may be none",
+    "rule": "deny if {\n  every each in input.parameters.list {\n    each > 0\n  }\n}\n",
+    "speaks": [
+     {
+      "list": [
+       1,
+       2
+      ]
+     },
+     {
+      "list": []
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       1,
+       0
+      ]
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a list made of another",
+    "rule": "deny if count([each | some each in input.parameters.list; each > 1]) > 1",
+    "speaks": [
+     {
+      "list": [
+       1,
+       2,
+       2
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       1,
+       1,
+       2
+      ]
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a set holds each member once",
+    "rule": "deny if count({each | some each in input.parameters.list}) > 1",
+    "speaks": [
+     {
+      "list": [
+       "a",
+       "b",
+       "a"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "a",
+       "a"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "an object made of a list has one value for each name",
+    "rule": "deny if {\n  numbers := {each.name: each.number | some each in input.parameters.list}\n  numbers.b > 5\n}\n",
+    "speaks": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 1
+       },
+       {
+        "name": "b",
+        "number": 6
+       }
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 6
+       }
+      ]
+     }
+    ],
+    "fails": [
+     {
+      "list": [
+       {
+        "name": "b",
+        "number": 6
+       },
+       {
+        "name": "b",
+        "number": 7
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a rule that collects names",
+    "rule": "deny if count(large) > 1\n\nlarge contains each.name if {\n  some each in input.parameters.list\n  each.number > 10\n}\n",
+    "speaks": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 11
+       },
+       {
+        "name": "b",
+        "number": 12
+       }
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 11
+       },
+       {
+        "name": "a",
+        "number": 12
+       }
+      ]
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a rule that collects values by name",
+    "rule": "deny if total.a > 10\n\ntotal[name] := sum([each.number | some each in input.parameters.list; each.name == name]) if {\n  some name in {\"a\", \"b\"}\n}\n",
+    "speaks": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 5
+       },
+       {
+        "name": "a",
+        "number": 6
+       }
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       {
+        "name": "a",
+        "number": 5
+       },
+       {
+        "name": "b",
+        "number": 6
+       }
+      ]
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a function of its own",
+    "rule": "deny if tenth(input.parameters.number) > 5\n\ntenth(number) := number / 10\n",
+    "speaks": [
+     {
+      "number": 51
+     }
+    ],
+    "silent": [
+     {
+      "number": 50
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a function that is only true or not",
+    "rule": "deny if large(input.parameters.number)\n\nlarge(number) if number > 10\n",
+    "speaks": [
+     {
+      "number": 11
+     }
+    ],
+    "silent": [
+     {
+      "number": 10
+     },
+     {}
+    ]
+   },
+   {
+    "name": "a value for all other cases",
+    "rule": "deny if input.parameters.number > limit\n\nlimit := 10 if {\n  input.parameters.kind == \"small\"\n} else := 100\n",
+    "speaks": [
+     {
+      "kind": "small",
+      "number": 11
+     },
+     {
+      "number": 101
+     }
+    ],
+    "silent": [
+     {
+      "kind": "small",
+      "number": 10
+     },
+     {
+      "number": 100
+     }
+    ]
+   },
+   {
+    "name": "two different answers at once are none",
+    "rule": "deny := true if input.parameters.a == 1\n\ndeny := false if input.parameters.b == 1\n",
+    "speaks": [
+     {
+      "a": 1
+     }
+    ],
+    "silent": [
+     {
+      "b": 1
+     },
+     {}
+    ],
+    "fails": [
+     {
+      "a": 1,
+      "b": 1
+     }
+    ]
+   },
+   {
+    "name": "values of different kinds have an order",
+    "rule": "deny if input.parameters.value > 5",
+    "speaks": [
+     {
+      "value": 6
+     },
+     {
+      "value": "1"
+     },
+     {
+      "value": []
+     },
+     {
+      "value": {}
+     }
+    ],
+    "silent": [
+     {
+      "value": 5
+     },
+     {
+      "value": null
+     },
+     {
+      "value": true
+     },
+     {}
+    ]
+   },
+   {
+    "name": "lists and objects are equal when everything in them is",
+    "rule": "deny if input.parameters.value == {\"a\": [1, \"x\"]}",
+    "speaks": [
+     {
+      "value": {
+       "a": [
+        1,
+        "x"
+       ]
+      }
+     }
+    ],
+    "silent": [
+     {
+      "value": {
+       "a": [
+        "x",
+        1
+       ]
+      }
+     },
+     {
+      "value": {
+       "a": [
+        1
+       ]
+      }
+     },
+     {
+      "value": {
+       "a": [
+        1,
+        "x"
+       ],
+       "b": 1
+      }
+     }
+    ]
+   },
+   {
+    "name": "multiplication comes before addition and comparison",
+    "rule": "deny if input.parameters.a + input.parameters.b * 2 - 1 > 10",
+    "speaks": [
+     {
+      "a": 2,
+      "b": 5
+     }
+    ],
+    "silent": [
+     {
+      "a": 1,
+      "b": 5
+     }
+    ]
+   },
+   {
+    "name": "a division keeps its fraction",
+    "rule": "deny if input.parameters.a / input.parameters.b > 2",
+    "speaks": [
+     {
+      "a": 5,
+      "b": 2
+     }
+    ],
+    "silent": [
+     {
+      "a": 4,
+      "b": 2
+     }
+    ],
+    "fails": [
+     {
+      "a": 1,
+      "b": 0
+     },
+     {
+      "a": "5",
+      "b": 2
+     }
+    ]
+   },
+   {
+    "name": "what is left of a division",
+    "rule": "deny if input.parameters.a % input.parameters.b == 1",
+    "speaks": [
+     {
+      "a": 7,
+      "b": 3
+     }
+    ],
+    "silent": [
+     {
+      "a": 6,
+      "b": 3
+     }
+    ],
+    "fails": [
+     {
+      "a": 1,
+      "b": 0
+     },
+     {
+      "a": 1.5,
+      "b": 1
+     }
+    ]
+   },
+   {
+    "name": "numbers without their fraction",
+    "rule": "deny if {\n  round(input.parameters.a) == 3\n  ceil(input.parameters.b) == 4\n  floor(input.parameters.c) == 5\n}\n",
+    "speaks": [
+     {
+      "a": 2.5,
+      "b": 3.1,
+      "c": 5.9
+     },
+     {
+      "a": 3.4,
+      "b": 4,
+      "c": 5
+     }
+    ],
+    "silent": [
+     {
+      "a": 2.4,
+      "b": 3.1,
+      "c": 5.9
+     },
+     {
+      "a": 3,
+      "b": 4.1,
+      "c": 5
+     },
+     {
+      "a": 3,
+      "b": 4,
+      "c": 6
+     }
+    ]
+   },
+   {
+    "name": "numbers below zero without their fraction and without their sign",
+    "rule": "deny if {\n  round(input.parameters.number) == -3\n  ceil(input.parameters.number) == -2\n  floor(input.parameters.number) == -3\n  abs(input.parameters.number) == 2.5\n}\n",
+    "speaks": [
+     {
+      "number": -2.5
+     }
+    ],
+    "silent": [
+     {
+      "number": 2.5
+     },
+     {
+      "number": -2.4
+     }
+    ]
+   },
+   {
+    "name": "the sum",
+    "rule": "deny if sum(input.parameters.list) == 6",
+    "speaks": [
+     {
+      "list": [
+       1,
+       2,
+       3
+      ]
+     },
+     {
+      "list": [
+       6
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       1,
+       2
+      ]
+     },
+     {
+      "list": []
+     }
+    ],
+    "fails": [
+     {
+      "list": [
+       1,
+       "5"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "the largest and the smallest",
+    "rule": "deny if {\n  max(input.parameters.list) == 3\n  min(input.parameters.list) == 1\n}\n",
+    "speaks": [
+     {
+      "list": [
+       3,
+       1,
+       2
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       2,
+       3
+      ]
+     },
+     {
+      "list": [
+       1,
+       2
+      ]
+     },
+     {
+      "list": []
+     }
+    ]
+   },
+   {
+    "name": "nothing has no largest member",
+    "rule": "deny if not max(input.parameters.list)",
+    "speaks": [
+     {
+      "list": []
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       0
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a number in a text",
+    "rule": "deny if to_number(input.parameters.text) > 10",
+    "speaks": [
+     {
+      "text": "11"
+     },
+     {
+      "text": "10.5"
+     },
+     {
+      "text": 11
+     }
+    ],
+    "silent": [
+     {
+      "text": "10"
+     },
+     {
+      "text": "-11"
+     },
+     {
+      "text": null
+     },
+     {
+      "text": true
+     }
+    ],
+    "fails": [
+     {
+      "text": "eleven"
+     },
+     {
+      "text": ""
+     }
+    ]
+   },
+   {
+    "name": "the length of a text is that of its letters",
+    "rule": "deny if count(input.parameters.text) == 5",
+    "speaks": [
+     {
+      "text": "größe"
+     },
+     {
+      "text": "12345"
+     }
+    ],
+    "silent": [
+     {
+      "text": "größen"
+     },
+     {
+      "text": ""
+     }
+    ],
+    "fails": [
+     {
+      "text": 5
+     }
+    ]
+   },
+   {
+    "name": "how a text begins and ends and what is in it",
+    "rule": "deny if {\n  startswith(input.parameters.text, \"ab\")\n  endswith(input.parameters.text, \"yz\")\n  contains(input.parameters.text, \"mn\")\n}\n",
+    "speaks": [
+     {
+      "text": "abmnyz"
+     }
+    ],
+    "silent": [
+     {
+      "text": "abyz"
+     },
+     {
+      "text": "ABMNYZ"
+     },
+     {
+      "text": ""
+     }
+    ],
+    "fails": [
+     {
+      "text": 1
+     }
+    ]
+   },
+   {
+    "name": "small and capital letters",
+    "rule": "deny if {\n  lower(input.parameters.text) == \"überweisung\"\n  upper(input.parameters.text) == \"ÜBERWEISUNG\"\n}\n",
+    "speaks": [
+     {
+      "text": "Überweisung"
+     },
+     {
+      "text": "ÜBERWEISUNG"
+     }
+    ],
+    "silent": [
+     {
+      "text": "Uberweisung"
+     }
+    ]
+   },
+   {
+    "name": "the place of a text is counted in letters",
+    "rule": "deny if indexof(input.parameters.text, \"b\") == 2",
+    "speaks": [
+     {
+      "text": "äab"
+     }
+    ],
+    "silent": [
+     {
+      "text": "ab"
+     },
+     {
+      "text": "a"
+     }
+    ]
+   },
+   {
+    "name": "a text that is not there has the place -1",
+    "rule": "deny if indexof(input.parameters.text, \"b\") == -1",
+    "speaks": [
+     {
+      "text": "a"
+     },
+     {
+      "text": ""
+     }
+    ],
+    "silent": [
+     {
+      "text": "ab"
+     }
+    ]
+   },
+   {
+    "name": "a part of a text",
+    "rule": "deny if substring(input.parameters.text, 1, 2) == \"öß\"\n\ndeny if substring(input.parameters.text, 2, -1) == \"cd\"\n",
+    "speaks": [
+     {
+      "text": "aößb"
+     },
+     {
+      "text": "abcd"
+     }
+    ],
+    "silent": [
+     {
+      "text": "öß"
+     },
+     {
+      "text": ""
+     }
+    ]
+   },
+   {
+    "name": "the parts between marks",
+    "rule": "deny if {\n  parts := split(input.parameters.text, \"@\")\n  count(parts) == 2\n  parts[1] == \"example.org\"\n}\n",
+    "speaks": [
+     {
+      "text": "a@example.org"
+     },
+     {
+      "text": "@example.org"
+     }
+    ],
+    "silent": [
+     {
+      "text": "a@b@example.org"
+     },
+     {
+      "text": "example.org"
+     },
+     {
+      "text": "a@example.com"
+     }
+    ]
+   },
+   {
+    "name": "texts put together",
+    "rule": "deny if concat(\"-\", input.parameters.list) == \"a-b\"",
+    "speaks": [
+     {
+      "list": [
+       "a",
+       "b"
+      ]
+     },
+     {
+      "list": [
+       "a-b"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "b",
+       "a"
+      ]
+     },
+     {
+      "list": []
+     }
+    ],
+    "fails": [
+     {
+      "list": [
+       "a",
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "name": "every place of a text is replaced",
+    "rule": "deny if replace(input.parameters.text, \" \", \"\") == \"abc\"",
+    "speaks": [
+     {
+      "text": " a b  c "
+     },
+     {
+      "text": "abc"
+     }
+    ],
+    "silent": [
+     {
+      "text": "a-b-c"
+     }
+    ]
+   },
+   {
+    "name": "what is taken off at the ends",
+    "rule": "deny if {\n  trim(input.parameters.a, \"xy\") == \"bxb\"\n  trim_prefix(input.parameters.b, \"re: \") == \"re: hello\"\n  trim_suffix(input.parameters.c, \".pdf\") == \"invoice\"\n  trim_space(input.parameters.d) == \"a b\"\n}\n",
+    "speaks": [
+     {
+      "a": "xybxbyx",
+      "b": "re: re: hello",
+      "c": "invoice.pdf",
+      "d": " a b\t\n"
+     }
+    ],
+    "silent": [
+     {
+      "a": "bxb",
+      "b": "re: hello",
+      "c": "invoice",
+      "d": "a b"
+     }
+    ]
+   },
+   {
+    "name": "one of several beginnings and one of several ends",
+    "rule": "deny if {\n  strings.any_prefix_match(input.parameters.list, [\"a.\", \"b.\"])\n  strings.any_suffix_match(input.parameters.list, {\".exe\", \".js\"})\n}\n",
+    "speaks": [
+     {
+      "list": [
+       "c",
+       "a.x",
+       "y.js"
+      ]
+     },
+     {
+      "list": [
+       "b.exe"
+      ]
+     },
+     {
+      "list": "a.js"
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "a.x"
+      ]
+     },
+     {
+      "list": [
+       "x.js"
+      ]
+     },
+     {
+      "list": []
+     }
+    ]
+   },
+   {
+    "name": "a pattern for a whole text",
+    "rule": "deny if regex.match(`^[A-Z]{2}[0-9]{2,4}$`, input.parameters.text)",
+    "speaks": [
+     {
+      "text": "AB12"
+     },
+     {
+      "text": "XY1234"
+     }
+    ],
+    "silent": [
+     {
+      "text": "AB1"
+     },
+     {
+      "text": "xAB12"
+     },
+     {
+      "text": "ab12"
+     },
+     {
+      "text": "AB12345"
+     }
+    ]
+   },
+   {
+    "name": "a pattern anywhere in a text, in small or capital letters",
+    "rule": "deny if regex.match(`(?i)(^|[^a-zäöü])(rechnung|überweisung)`, input.parameters.text)",
+    "speaks": [
+     {
+      "text": "Ihre RECHNUNG"
+     },
+     {
+      "text": "Überweisung"
+     }
+    ],
+    "silent": [
+     {
+      "text": "Abrechnung"
+     },
+     {
+      "text": ""
+     }
+    ]
+   },
+   {
+    "name": "a pattern that is none",
+    "rule": "deny if regex.match(input.parameters.pattern, \"abc\")",
+    "speaks": [
+     {
+      "pattern": "b"
+     }
+    ],
+    "silent": [
+     {
+      "pattern": "x"
+     }
+    ],
+    "fails": [
+     {
+      "pattern": "("
+     }
+    ]
+   },
+   {
+    "name": "lists put together, and a part of them",
+    "rule": "deny if {\n  whole := array.concat(input.parameters.a, input.parameters.b)\n  array.slice(whole, 1, 3) == [\"x\", \"y\"]\n}\n",
+    "speaks": [
+     {
+      "a": [
+       "a",
+       "x"
+      ],
+      "b": [
+       "y",
+       "z"
+      ]
+     },
+     {
+      "a": [],
+      "b": [
+       "a",
+       "x",
+       "y"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "a": [
+       "x"
+      ],
+      "b": [
+       "y"
+      ]
+     }
+    ],
+    "fails": [
+     {
+      "a": [
+       "a"
+      ],
+      "b": "x"
+     }
+    ]
+   },
+   {
+    "name": "a part of a list that begins before it and ends behind it",
+    "rule": "deny if array.slice(input.parameters.list, -1, 9) == [\"a\"]",
+    "speaks": [
+     {
+      "list": [
+       "a"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "a",
+       "b"
+      ]
+     },
+     {
+      "list": []
+     }
+    ]
+   },
+   {
+    "name": "a list in its order",
+    "rule": "deny if sort(input.parameters.list) == [\"B\", \"a\", \"b\"]",
+    "speaks": [
+     {
+      "list": [
+       "b",
+       "B",
+       "a"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "a",
+       "b"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "sets put together, and what they share",
+    "rule": "deny if {\n  given := {each | some each in input.parameters.list}\n  union({given, {\"a\"}}) == {\"a\", \"b\"}\n  intersection({given, {\"b\", \"c\"}}) == {\"b\"}\n  given | {\"a\"} == {\"a\", \"b\"}\n  given & {\"b\", \"c\"} == {\"b\"}\n  given - {\"a\"} == {\"b\"}\n}\n",
+    "speaks": [
+     {
+      "list": [
+       "b"
+      ]
+     },
+     {
+      "list": [
+       "a",
+       "b"
+      ]
+     }
+    ],
+    "silent": [
+     {
+      "list": [
+       "a"
+      ]
+     },
+     {
+      "list": [
+       "a",
+       "b",
+       "c"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "a member of an object, or something else when it is missing",
+    "rule": "deny if {\n  object.get(input.parameters.fields, \"kind\", \"none\") == \"none\"\n  object.get(input.parameters.fields, [\"deep\", \"down\"], 0) == 1\n  \"deep\" in object.keys(input.parameters.fields)\n}\n",
+    "speaks": [
+     {
+      "fields": {
+       "deep": {
+        "down": 1
+       }
+      }
+     }
+    ],
+    "silent": [
+     {
+      "fields": {
+       "kind": "a",
+       "deep": {
+        "down": 1
+       }
+      }
+     },
+     {
+      "fields": {
+       "deep": {}
+      }
+     },
+     {
+      "fields": {}
+     }
+    ]
+   },
+   {
+    "name": "the kind of a value",
+    "rule": "deny if {\n  is_string(input.parameters.a)\n  is_number(input.parameters.b)\n  is_boolean(input.parameters.c)\n  is_null(input.parameters.d)\n  is_array(input.parameters.e)\n  is_object(input.parameters.f)\n  is_set({input.parameters.a})\n  not is_set(input.parameters.e)\n}\n",
+    "speaks": [
+     {
+      "a": "",
+      "b": 0,
+      "c": false,
+      "d": null,
+      "e": [],
+      "f": {}
+     }
+    ],
+    "silent": [
+     {
+      "a": 0,
+      "b": 0,
+      "c": false,
+      "d": null,
+      "e": [],
+      "f": {}
+     },
+     {
+      "a": "",
+      "b": "0",
+      "c": false,
+      "d": null
+     }
+    ]
+   },
+   {
+    "name": "the day of the week",
+    "rule": "deny if {\n  moment := time.parse_rfc3339_ns(input.parameters.moment)\n  time.weekday(moment) in {\"Saturday\", \"Sunday\"}\n}\n",
+    "speaks": [
+     {
+      "moment": "2027-01-02T10:00:00Z"
+     }
+    ],
+    "silent": [
+     {
+      "moment": "2026-12-31T10:00:00Z"
+     }
+    ],
+    "fails": [
+     {
+      "moment": "2026-12-31"
+     }
+    ]
+   },
+   {
+    "name": "the hour in a place with summer time",
+    "rule": "deny if {\n  moment := time.parse_rfc3339_ns(input.parameters.moment)\n  [hour, _, _] := time.clock([moment, \"Europe/Tallinn\"])\n  hour >= 18\n}\n",
+    "speaks": [
+     {
+      "moment": "2026-07-01T15:00:00Z"
+     }
+    ],
+    "silent": [
+     {
+      "moment": "2026-12-31T15:00:00Z"
+     }
+    ]
+   },
+   {
+    "name": "the date in Greenwich",
+    "rule": "deny if time.date(time.parse_rfc3339_ns(input.parameters.moment)) == [2026, 12, 31]",
+    "speaks": [
+     {
+      "moment": "2026-12-31T23:59:59Z"
+     },
+     {
+      "moment": "2027-01-01T00:30:00+01:00"
+     }
+    ],
+    "silent": [
+     {
+      "moment": "2027-01-01T00:00:00Z"
+     }
+    ]
+   }
+  ]
+ }
+}

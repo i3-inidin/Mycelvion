@@ -1,19 +1,24 @@
-//! A payment as K11 sends it when everything is in order. Tests change one thing at a time.
+//! A payment as K11 sends it when everything is in order, and rule documents as K11 signs them.
+//! Tests change one thing at a time.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
 use mycelvion_jose_pq::{Algorithm, KeySet};
 use mycelvion_trust::local_kernel::LocalKeys;
-use mycelvion_wire::Timestamp;
+use mycelvion_wire::{Hash, Timestamp, canonical};
 use serde_json::{Value, json};
 
 use super::rest::{Arrived, Asked, Translator};
+use super::rulebook::{self, Book, Unfit};
 use super::{receipt, token};
 use crate::config::Document;
 
 /// The document of the test installation.
 pub const CONFIGURATION: &[u8] = include_bytes!("../../tests/configuration.json");
+
+/// Version 1 of the prohibition that K11 ships, without its tests.
+const SHIPPED: &str = include_str!("../../tests/shipped-prohibition.json");
 
 /// The path of the request.
 pub const PATH: &str = "/companies/company-01/payments";
@@ -169,4 +174,57 @@ pub fn translator() -> Translator {
 pub fn asked() -> Asked {
     let read = translator().read(payment().arrived());
     read.unwrap_or_else(|block| panic!("{block:?}"))
+}
+
+/// Signs rule documents like K11.
+pub struct RuleSigner(LocalKeys);
+
+impl RuleSigner {
+    /// Returns one with new keys.
+    pub fn new() -> Self {
+        let keys = LocalKeys::default();
+        let edwards = Some(Algorithm::EdDsa);
+        keys.renew(rulebook::PURPOSE, edwards).unwrap();
+        Self(keys)
+    }
+
+    /// Returns the first version of a rule document that is in force.
+    pub fn document(&self, content: &Value) -> Value {
+        let hash = Hash::sha256(&canonical(content).unwrap());
+        let area = content["area"].as_str().unwrap_or_default();
+        let signed = json!({"area": area, "hash": hash, "id": content["id"], "version": 1});
+        let signature = self.0.sign(rulebook::PURPOSE, &canonical(&signed).unwrap());
+        json!({
+            "content": content, "version": 1, "state": "active", "hash": hash,
+            "signature": signature.unwrap().detach(),
+        })
+    }
+
+    /// Returns the shipped prohibition as K11 gives it out.
+    pub fn shipped(&self) -> Value {
+        self.document(&serde_json::from_str(SHIPPED).unwrap())
+    }
+
+    /// Puts prohibitions in force, the shipped one first.
+    pub fn in_force(&self, contents: &[Value]) -> Book {
+        let mut documents = vec![self.shipped()];
+        documents.extend(contents.iter().map(|content| self.document(content)));
+        self.book(documents).unwrap()
+    }
+
+    /// Takes over a list of documents.
+    pub fn book(&self, documents: Vec<Value>) -> Result<Book, Unfit> {
+        let keys = self.0.published(rulebook::PURPOSE).unwrap().unwrap();
+        let documents = serde_json::from_value(Value::Array(documents));
+        Book::new(documents.unwrap(), &keys)
+    }
+}
+
+/// Returns the content of a prohibition for every action.
+pub fn prohibition(id: &str, rule: &str) -> Value {
+    json!({
+        "id": id, "tier": "default", "type": "prohibition", "title": "A rule of a test",
+        "reason_code": "test", "owner": "test", "action_types": ["*"],
+        "rego": format!("package rule\n{rule}\n"),
+    })
 }

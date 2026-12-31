@@ -47,20 +47,32 @@ func (j *Journal) Attach(base *unit.Base) {
 // Prove writes the verdict on a run into the evidence chain. Run and report together are the key of the entry:
 // a verdict that could not be saved afterwards is not written a second time. What was tested is in the report.
 func (j *Journal) Prove(ctx context.Context, run runs.Run) (wire.EvidenceRef, error) {
+	fields := map[string]any{
+		"test_run": run.ID, "subject": run.Draft, "reason": run.Reason, "result": run.State,
+		"report_hash": run.ReportHash,
+	}
+	if run.Reason == runs.Revalidation {
+		// The chain takes no "@" in a name.
+		fields["subject"], fields["incident"] = string(run.Entry)+"/"+run.Plan.Version, run.Incident
+	}
 	return j.chain.Write(ctx, evidence.Entry{
-		Type: "k08.test-run", Key: string(run.ID) + "/" + string(run.ReportHash), Fields: map[string]any{
-			"test_run": run.ID, "subject": run.Draft, "reason": run.Reason, "result": run.State,
-			"report_hash": run.ReportHash,
-		},
+		Type: "k08.test-run", Key: string(run.ID) + "/" + string(run.ReportHash), Fields: fields,
 	})
 }
 
-// Announce puts the event about a verdict into the outbox.
+// Announce puts the event about a verdict into the outbox. K04 waits for another one after an incident.
 func (j *Journal) Announce(ctx context.Context, tx pgx.Tx, run runs.Run) error {
-	return j.put(ctx, tx, "k08.test-run.completed", map[string]any{
+	err := j.put(ctx, tx, "k08.test-run.completed", map[string]any{
 		"test_run": run.ID, "entry": run.Entry, "subject": run.Subject, "reason": run.Reason, "result": run.State,
 		"should_score": run.Report.Score, "cost_cents": run.Report.Cost, "median_ms": run.Report.Median(),
 		"evidence": run.Evidence,
+	})
+	if err != nil || run.Reason != runs.Revalidation {
+		return err
+	}
+	return j.put(ctx, tx, "k08.revalidation."+string(run.State), map[string]any{
+		"revalidation": run.Revalidation, "entry": run.Entry, "version": run.Plan.Version, "incident": run.Incident,
+		"test_run": run.ID,
 	})
 }
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 |
+| **Version** | 31 Dec 2026, draft 0.10 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -34,9 +34,9 @@ The operation says what somebody wants, so it has the purpose:
 | `answer-question` | Conversations, questions, search, passages |
 | `learn` | What a person thinks of an answer (`giveFeedback`) |
 | `act-on-behalf` | What agents do: tasks of the personal assistant, requests to agents and their directory, referrals, unresolved actions |
-| `personal-memory` | What belongs to the person: delegations, budgets, memory, assistant, standing orders, inbox, activity |
+| `personal-memory` | What belongs to the person: messages, delegations, budgets, memory, assistant, standing orders, inbox, activity |
 | `audit` | Requests about the person's own data |
-| `operations` | Reports about agents and tools, incidents, obligations |
+| `operations` | Reports about agents, tools and components, incidents, obligations |
 | `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
 | `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 
@@ -175,7 +175,7 @@ K01 is one process with two listeners. What comes in at one never gets what the 
 |---|---|---|
 | Who comes | Components, with a certificate of the installation | Anybody |
 | What K01 shows them | Its certificate from K22 | A certificate for its host name, from an authority that browsers and the customer's IDM trust |
-| What is there | `requestAgent` and `getAgentRequest` for K06 | `k01.web.v1` with the application, `k01.api.v1`, `/mcp`, and the paths of K02 below |
+| What is there | `requestAgent` and `getAgentRequest` for K06, `k01.internal.v1` for K07 and K17 | `k01.web.v1` with the application, `k01.api.v1`, `/mcp`, and the paths of K02 below |
 | Who comes without a proof gets | `forbidden.edge` with an evidence entry, as from every component | `forbidden.signed_out`, without an entry: strangers must not be able to fill the evidence chain |
 
 **Encryption.** The outer door accepts TLS 1.3 with `X25519MLKEM768` and nothing else, not even for public data. The guideline (7.4) allows more, but every request here carries the cookie of a session or a token, and current browsers all have this key exchange.

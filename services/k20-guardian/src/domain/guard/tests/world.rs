@@ -17,7 +17,8 @@ use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
 use crate::domain::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, State, Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
+    Stop, Way,
 };
 use crate::domain::receipt::Receipts;
 use crate::domain::rest::{Asked, Onward};
@@ -26,7 +27,7 @@ use crate::domain::token::{Token, Tokens, Tool};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Plays K13, K14, K18, K19, the rulebook, the database and the tool.
+/// Plays K13, K14, K18, K19, the rulebook, the limits, the database and the tool.
 pub(super) struct World {
     sample: Sample,
     /// Signs the request in place of K19 and K11.
@@ -132,6 +133,18 @@ impl Prohibitions for World {
     }
 }
 
+impl Limits for World {
+    fn check<'a>(
+        &'a self,
+        _: &'a Call,
+        _: &'a Asked,
+        _: &'a Token,
+    ) -> Pending<'a, Result<(), Stop>> {
+        let checked = self.answers("unavailable.not_built");
+        Box::pin(ready(checked.map_err(Stop::from)))
+    }
+}
+
 impl Memory for World {
     fn use_once<'a>(&'a self, token: &'a Token) -> Pending<'a, Result<(), Stop>> {
         let used = self.answers("halted.memory").map_err(Stop::from);
@@ -233,6 +246,7 @@ pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
         keys: world.clone(),
         ledger: world.clone(),
         prohibitions: world.clone(),
+        limits: world.clone(),
         memory: world.clone(),
         way: world.clone(),
         evidence: world.clone(),

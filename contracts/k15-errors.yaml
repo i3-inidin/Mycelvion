@@ -2,8 +2,26 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k15.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
-  Observability has no errors of its own yet. Codes that every component has are in
-  error-reasons.yaml.
-errors: []
+  Errors of observability and quality (K15 LLD 4). Codes that every component has are in
+  error-reasons.yaml. A run that has failed names its reason with one of these codes, too.
+errors:
+  - code: conflict.running
+    status: 409
+    title: A run is taking place
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Quality runs take place one at a time, so that none of them slows down the answers of another.
+      Wait until the one that is running has ended; the list of runs shows it.
+    alert: none
+  - code: unavailable.interrupted
+    status: 503
+    title: The run was interrupted
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The unit ended or lost its database during the run. The run has no result and does not go on.
+      The next night brings a new one, or start it by hand.
+    alert: none

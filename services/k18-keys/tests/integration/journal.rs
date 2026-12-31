@@ -3,9 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use k18_keys::adapters::database::{Access, Database, Entries, Session};
+use k18_keys::adapters::database::Entries;
 use k18_keys::domain::Refusal;
 use k18_keys::domain::journal::{Chain, Journal, Outcome, Record, Written};
+use mycelvion_store::{Access, Session};
 use mycelvion_wire::{Hash, Id, Timestamp};
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::sleep;
@@ -59,8 +60,7 @@ fn record() -> Record {
 /// Prepares a database for journals.
 async fn prepared() -> (TestDatabase, Arc<Access>) {
     let database = TestDatabase::new().await;
-    let access = database.access(database.sign_in()).await;
-    Database::open(Arc::clone(&access)).await.unwrap();
+    let access = Arc::clone(database.tables().await.access());
     (database, access)
 }
 

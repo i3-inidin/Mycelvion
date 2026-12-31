@@ -84,6 +84,8 @@ type New struct {
 	// Version is one of the entry to begin with, together with its tests.
 	Version  string `json:"version"`
 	Template string `json:"template"`
+	// Names are those that the needs of the template have in K04.
+	Names map[string]string `json:"names"`
 }
 
 // Agent is what K04 has to know about a new agent before anything else (AgentNew in the contract).

@@ -13,7 +13,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder;
 use mycelvion_callctx::Pending;
-use mycelvion_identity::Acceptor;
+use mycelvion_identity::{Acceptor, Identity, Refusal};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
@@ -52,6 +52,34 @@ pub trait Host: Send + Sync {
     /// Waits until all work has ended, also that whose callers have left. No request comes after
     /// it.
     fn finish(&self) -> Pending<'_, ()>;
+
+    /// Reports whether there is something for callers without a certificate. It is asked anew for
+    /// every connection.
+    fn allows_anonymous(&self) -> bool {
+        false
+    }
+}
+
+/// How the connections of a listener are secured.
+pub struct Acceptors {
+    /// Refuses everybody who has no certificate.
+    strict: Acceptor,
+    /// Checks a certificate just as strictly, but needs none.
+    open: Acceptor,
+}
+
+impl Acceptors {
+    /// Returns those of the component with an identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Own`] when the TLS stack does not take the settings.
+    pub fn of(identity: &Identity) -> Result<Self, Refusal> {
+        Ok(Self {
+            strict: identity.acceptor(true)?,
+            open: identity.acceptor(false)?,
+        })
+    }
 }
 
 /// Some requests had not ended when the time for the end of the unit was up.
@@ -67,7 +95,7 @@ pub struct Unfinished;
 /// Returns [`Unfinished`] when the time at the end was not enough.
 pub async fn listen(
     listener: TcpListener,
-    acceptor: Acceptor,
+    acceptors: Acceptors,
     host: Arc<dyn Host>,
     stop: CancellationToken,
 ) -> Result<(), Unfinished> {
@@ -80,7 +108,7 @@ pub async fn listen(
         .timer(TokioTimer::new())
         .max_header_list_size(MAX_HEADERS);
     let door = Arc::new(Door {
-        acceptor,
+        acceptors,
         host,
         web,
         stop: stop.clone(),
@@ -123,7 +151,7 @@ pub async fn listen(
 
 /// What all connections of a listener share.
 struct Door {
-    acceptor: Acceptor,
+    acceptors: Acceptors,
     host: Arc<dyn Host>,
     web: Builder<TokioExecutor>,
     stop: CancellationToken,
@@ -133,7 +161,12 @@ impl Door {
     /// Secures a connection and serves it. If the unit ends first, the connection ends, too.
     async fn serve(&self, stream: TcpStream) {
         let peer = stream.peer_addr().map(|address| address.to_string());
-        let accepted = self.acceptor.accept(stream);
+        let acceptor = if self.host.allows_anonymous() {
+            &self.acceptors.open
+        } else {
+            &self.acceptors.strict
+        };
+        let accepted = acceptor.accept(stream);
         match self.stop.run_until_cancelled(accepted).await {
             Some(Ok((stream, name))) => {
                 let caller = name.map(|name| name.component().into());

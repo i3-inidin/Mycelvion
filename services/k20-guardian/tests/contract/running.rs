@@ -1,33 +1,31 @@
 //! The unit as it runs in an installation, with stand-ins for the components around it.
 
 use std::fs;
-use std::future::ready;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
 use http::{Request as Sent, StatusCode};
 use http_body_util::{BodyExt, Full};
-use k20_guardian::adapters::ledger;
 use k20_guardian::api::{self, proxy};
+use k20_guardian::domain::rulebook::PURPOSE;
 use mycelvion_callctx::Call;
-use mycelvion_contract::{Catalogue, Cause};
+use mycelvion_contract::Cause;
 use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_service::local_installation::{Installation, catalogue};
-use mycelvion_service::{
-    Answer, Client, Input, Outcome, Provided, Provider, Request, Server, Settings, run,
-};
+use mycelvion_service::local_installation::Installation;
+use mycelvion_service::{Client, Input, Provider, Settings, run};
 use mycelvion_store::local_database::LocalDatabase;
-use mycelvion_trust::local_kernel::{KeyService, LocalKernel, parts};
-use mycelvion_wire::{Id, Timestamp};
+use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
+use mycelvion_wire::Id;
 use serde_json::{Value, json};
 use tokio::join;
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+use super::neighbours::{Neighbour, prohibition};
 use super::target::{Proof, Target};
 
 /// The document of the test installation.
@@ -43,8 +41,10 @@ pub struct Around {
     pub kernel: LocalKernel,
     /// Plays K18, with keys for K19 and K11.
     pub keys: KeyService,
+    /// Plays K11 when it is asked for its rules.
+    pub rulebook: Neighbour,
     /// Plays K19.
-    pub ledger: Ledger,
+    pub ledger: Neighbour,
     /// Plays the tool.
     pub tool: Target,
     /// The database of the unit.
@@ -64,7 +64,8 @@ pub struct Unit {
 }
 
 impl Around {
-    /// Starts all of them. There are no halts, and K11 has consumed the token of the payment.
+    /// Starts all of them. There are no halts, K11 has consumed the token of the payment, and its
+    /// only prohibition is silent about it.
     pub async fn start() -> Self {
         let database = LocalDatabase::new("k20").await.unwrap();
         let kernel = LocalKernel::start_in(database.installation()).await;
@@ -73,12 +74,19 @@ impl Around {
         let classical = Some(Algorithm::Es256);
         keys.keys.renew("k19.action-token", None).unwrap();
         keys.keys.renew("k11.receipt", classical).unwrap();
-        let ledger = Ledger::start(&kernel.installation).await.unwrap();
+        let edwards = Some(Algorithm::EdDsa);
+        keys.keys.renew(PURPOSE, edwards).unwrap();
+        let silent = "deny if input.parameters.amount_cents > 1000000";
+        let silent = prohibition(&keys.keys, "baseline.silent", silent);
+        let rulebook = Neighbour::rulebook(&kernel.installation, json!([silent]));
+        let rulebook = rulebook.await.unwrap();
+        let ledger = Neighbour::ledger(&kernel.installation).await.unwrap();
         let tool = Target::start(Proof::default()).await;
         let configuration = document(&tool);
         Self {
             kernel,
             keys,
+            rulebook,
             ledger,
             tool,
             database,
@@ -100,6 +108,7 @@ impl Around {
             ("TOOL_LISTEN", &tool),
             ("HEALTH_LISTEN", "127.0.0.1:0"),
             ("CONFIGURATION_FILE", configuration),
+            ("K11_ADDRESS", &self.rulebook.address),
             ("K13_ADDRESS", self.kernel.chain.address()),
             ("K14_ADDRESS", self.kernel.halts.address()),
             ("K18_ADDRESS", self.keys.address()),
@@ -227,46 +236,5 @@ impl Sender {
             sleep(PAUSE).await;
         }
         panic!("no answer from {address}: {error}");
-    }
-}
-
-/// Plays K19: it says the same about every token.
-pub struct Ledger {
-    address: String,
-    kept: Arc<Kept>,
-}
-
-struct Kept {
-    catalogue: Arc<Catalogue>,
-    says: Mutex<Result<Value, &'static str>>,
-}
-
-impl Ledger {
-    async fn start(installation: &Installation) -> Result<Self, Cause> {
-        let kept = Arc::new(Kept {
-            catalogue: catalogue("k19")?,
-            says: Mutex::new(Ok(json!({"state": "consumed"}))),
-        });
-        let tell = |kept: Arc<Kept>, request: Request| ready(kept.tell(&request));
-        let provided = Provided::new(ledger::CONTRACT)?.handle("getTokenState", &kept, tell);
-        let server = Server::new(parts("k19", provided)?)?;
-        let address = installation.serve("k19", server).await?;
-        Ok(Self { address, kept })
-    }
-
-    /// Changes what it says: a state with its reason, or an error such as `halted.evidence`.
-    pub fn says(&self, state: Result<Value, &'static str>) {
-        *self.kept.says.lock().unwrap() = state;
-    }
-}
-
-impl Kept {
-    fn tell(&self, request: &Request) -> Outcome {
-        let says = self.says.lock().unwrap().clone();
-        let mut state = says.map_err(|reason| self.catalogue.problem(reason))?;
-        state["jti"] = json!(request.path("jti"));
-        state["epoch"] = json!(1);
-        state["expires"] = json!(Timestamp::now().after(Duration::from_mins(1)));
-        Ok(Answer::json(StatusCode::OK, &state))
     }
 }

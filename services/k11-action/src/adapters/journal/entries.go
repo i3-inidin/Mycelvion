@@ -23,6 +23,7 @@ const (
 	attemptEnded     = "t.step"
 	referralAnswered = "h.approval"
 	actionExecuted   = "h.execution"
+	ruleChanged      = "k11.rule-document"
 )
 
 // waiting is an entry in the outbox, with the run it belongs to.
@@ -35,6 +36,8 @@ type waiting struct {
 	Ends *attempt `json:"ends,omitzero"`
 	// Settles is the execution whose outcome the entry proves, if it proves one.
 	Settles wire.ID `json:"settles,omitzero"`
+	// Enacts is the version of a rule that the entry brings into force, if it does.
+	Enacts *edition `json:"enacts,omitzero"`
 	// Tells is an event that cites the entry, so it follows it.
 	Tells *telling `json:"tells,omitzero"`
 }
@@ -127,21 +130,24 @@ func (j *Journal) write(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	if err != nil {
 		return err
 	}
-	if entry.Ends != nil {
-		if err := j.to.Notes.End(ctx, tx, declaration.Attempt(*entry.Ends), written); err != nil {
-			return err
-		}
-	}
-	if entry.Settles != "" {
-		if err := j.to.Notes.Outcome(ctx, tx, entry.Settles, written); err != nil {
-			return err
-		}
-	}
-	if entry.Tells == nil {
-		return nil
+	if err := j.note(ctx, tx, entry, written); err != nil || entry.Tells == nil {
+		return err
 	}
 	entry.Tells.Data["evidence"] = written
 	return j.tell(ctx, tx, entry.Tells.Kind, entry.Tells.Data)
+}
+
+// note lets Notes keep an entry with what it proves.
+func (j *Journal) note(ctx context.Context, tx pgx.Tx, about waiting, written wire.EvidenceRef) error {
+	switch {
+	case about.Ends != nil:
+		return j.to.Notes.End(ctx, tx, declaration.Attempt(*about.Ends), written)
+	case about.Settles != "":
+		return j.to.Notes.Outcome(ctx, tx, about.Settles, written)
+	case about.Enacts != nil:
+		return j.to.Notes.Rule(ctx, tx, about.Enacts.Rule, about.Enacts.Version, written)
+	}
+	return nil
 }
 
 // within returns a context in which K11 calls others on its own account, in the run that a message belongs to.

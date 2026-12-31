@@ -78,6 +78,8 @@ type Records interface {
 // Book is the runs inside of one change.
 type Book interface {
 	drafts.Book
+	// FailedBefore returns how many runs of the same agent, definition and cases have failed, without those of authors.
+	FailedBefore(ctx context.Context, run Run) (int, error)
 	// AddRun adds a run with its tests. Another one of the same subject that has not ended is a refusal.
 	AddRun(ctx context.Context, run Run, tests []Test) error
 	// Run returns a run that nobody else can change before this change has ended, or nil.

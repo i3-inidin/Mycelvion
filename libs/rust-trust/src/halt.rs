@@ -102,8 +102,8 @@ impl Follower {
     ///
     /// Returns `halted.halt`, or `halted.halt_state` when there is no current state.
     pub fn check_use(&self, call: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
-        if let Some(reason) = self.outdated() {
-            return Err(self.catalogue.problem("halted.halt_state").because(reason));
+        if let Some(problem) = self.missing() {
+            return Err(problem);
         }
         let known = self.read();
         let halts = known.iter().flat_map(|known| &known.state.halts);
@@ -127,16 +127,19 @@ impl Follower {
         halts.filter_map(|halt| halt.target.clone()).collect()
     }
 
-    /// Tells why there is no current state, or nothing when there is one.
+    /// Returns the problem of a component without a current state, or nothing when there is one.
     #[must_use]
-    pub fn outdated(&self) -> Option<String> {
-        let known = self.read();
-        let Some(known) = known.as_ref() else {
-            return Some("no halt state from k14 yet".to_owned());
+    pub fn missing(&self) -> Option<Problem> {
+        let age = self.read().as_ref().map(|known| known.confirmed.elapsed());
+        let reason = match age {
+            Some(age) if age < MAX_AGE => return None,
+            Some(age) => {
+                let seconds = age.as_secs();
+                format!("no current halt state from k14 for {seconds} s")
+            }
+            None => "no halt state from k14 yet".to_owned(),
         };
-        let age = known.confirmed.elapsed();
-        let seconds = age.as_secs();
-        (age >= MAX_AGE).then(|| format!("no current halt state from k14 for {seconds} s"))
+        Some(self.calls.missing(reason))
     }
 
     /// Takes the events of a stream until it ends, and returns why it ended.

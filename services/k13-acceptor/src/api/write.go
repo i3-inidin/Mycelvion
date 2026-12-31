@@ -131,6 +131,9 @@ func (a *API) take(
 	caller, drafts := a.callerOf(call), make([]intake.Draft, len(submissions))
 	for index, submission := range submissions {
 		draft, err := a.rules.Check(caller, submission)
+		if submission.Type == chain.Beginning {
+			err = fmt.Errorf("%w: only the chain itself says how an epoch begins", intake.ErrDenied)
+		}
 		if err != nil {
 			return nil, explain(fmt.Errorf("entry %d of %d: %w", index+1, len(submissions), err))
 		}
@@ -150,10 +153,8 @@ func (a *API) take(
 // callerOf returns who is behind a call. Area, principal and actor come from the verified token and
 // from nowhere else.
 func (a *API) callerOf(call callctx.Call) intake.Caller {
-	source := identity.Name{Installation: a.own.Installation, Component: call.Caller}
-	caller := intake.Caller{
-		Workload: call.Caller, Source: source.String(), Purpose: call.Purpose, Run: call.Run,
-	}
+	name := identity.Name{Installation: a.own.Installation, Component: call.Caller}
+	caller := intake.Caller{Name: name, Purpose: call.Purpose, Run: call.Run}
 	if call.Token != nil {
 		caller.Signed, caller.Area = true, call.Token.Area
 		caller.Principal, caller.Actor = call.Token.Subject, call.Token.Acting()

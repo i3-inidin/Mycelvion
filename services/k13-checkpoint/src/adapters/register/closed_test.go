@@ -6,18 +6,23 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/checkpointtest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
+	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
 )
 
 func TestTheLastOneOfThoseThatAreLookedAt(t *testing.T) {
 	register, keys := open(t), checkpointtest.New(t, "1")
 	register.add(t, checkpoints.Tree{}, signed(t, keys, 1, 3), signed(t, keys, 1, 8), signed(t, keys, 1, 12),
 		signed(t, keys, 2, 1), signed(t, keys, 2, 5))
-	for _, size := range []uint64{3, 8} {
-		if _, err := register.Stamps().Add(t.Context(), over(1, size)); err != nil {
+	early, late := over(1, 3), over(1, 8)
+	early.Time = wire.At(noon)
+	for _, stamp := range []stamps.Stamp{early, late} {
+		if _, err := register.Stamps().Add(t.Context(), stamp); err != nil {
 			t.Fatal(err)
 		}
 	}
+	before := wire.At(late.Time.Add(-time.Millisecond))
 	for name, one := range map[string]struct {
 		of          checkpoints.Which
 		epoch, size uint64
@@ -27,6 +32,8 @@ func TestTheLastOneOfThoseThatAreLookedAt(t *testing.T) {
 		"an epoch, up to a size":    {checkpoints.Which{Epoch: 1, Within: 11}, 1, 8},
 		"up to a size":              {checkpoints.Which{Within: 4}, 2, 1},
 		"with a time stamp":         {checkpoints.Which{Stamped: true}, 1, 8},
+		"with one from that moment": {checkpoints.Which{Stamped: true, Until: late.Time}, 1, 8},
+		"with one from before":      {checkpoints.Which{Stamped: true, Until: before}, 1, 3},
 		"all together":              {checkpoints.Which{Epoch: 1, Within: 7, Stamped: true}, 1, 3},
 		"an epoch, but no stamp":    {checkpoints.Which{Epoch: 2, Stamped: true}, 0, 0},
 		"an epoch, but all greater": {checkpoints.Which{Epoch: 1, Within: 2}, 0, 0},
@@ -48,7 +55,7 @@ func crossing(t *testing.T, after checkpoints.Tree, restored uint64) checkpoints
 	keys := checkpointtest.New(t, "1")
 	left, first := signed(t, keys, 1, restored), signed(t, keys, 2, 1)
 	return checkpoints.Crossing{
-		Closed: checkpoints.Closed{Restored: left.Tree, Signed: 12},
+		Closed: checkpoints.Closed{Restored: left.Tree, Reached: 12},
 		After:  after, Checkpoints: []checkpoints.Signed{left, first},
 	}
 }

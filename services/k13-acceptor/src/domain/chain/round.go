@@ -42,6 +42,7 @@ func (c *Chain) round(ctx context.Context, submissions []*submission) error {
 	c.mu.Lock()
 	c.head = made.head
 	c.mu.Unlock()
+	c.hear(made.placed)
 	for index, waiting := range submissions {
 		waiting.result <- made.results[index]
 	}
@@ -86,7 +87,11 @@ func (c *Chain) plan(ctx context.Context, submissions []*submission) (*plan, err
 		maps.Copy(made.known, used)
 	}
 	for _, waiting := range submissions {
-		made.results = append(made.results, made.take(waiting))
+		answer := result{err: c.admits(waiting.drafts)}
+		if answer.err == nil {
+			answer = made.take(waiting)
+		}
+		made.results = append(made.results, answer)
 	}
 	return made, nil
 }

@@ -37,6 +37,8 @@ const (
 	unavailable = "temporarily_unavailable" // the failure that stands for a halt
 	// defaultScope has the form of every scope: what is allowed, and with what (K02 LLD 2.1).
 	defaultScope = "read:knowledge"
+	// signing is the purpose for which the real K02 has its key.
+	signing = "k02.access-token"
 )
 
 // Issuer issues access tokens.
@@ -50,6 +52,7 @@ type Issuer struct {
 	proofs    callctx.Proofs
 
 	mu      sync.Mutex
+	vault   *Vault
 	issued  []callctx.Token
 	revoked []revocation
 	failure string
@@ -104,6 +107,14 @@ func startIssuer(kernel *Kernel) *Issuer {
 // Verifier returns what a component needs to check tokens of this issuer.
 func (i *Issuer) Verifier(component string) *callctx.Verifier {
 	return &callctx.Verifier{Issuer: i.Address, Audience: component, Keys: i.keys, Cutoffs: i}
+}
+
+// trust lets the stand-ins also take the tokens of the real K02, when that is the unit under test: it
+// signs with its key in the vault and names the address of the stand-in as the issuer.
+func (i *Issuer) trust(vault *Vault) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.vault = vault
 }
 
 // Fail lets every request for a token fail with an error of OAuth such as invalid_grant, or with
@@ -277,9 +288,12 @@ func refuse(status int, reason string) *server.Answer {
 	return server.JSON(status, map[string]string{"error": reason})
 }
 
-// keys returns the verification keys.
+// keys returns the verification keys: the own one, and that of the K02 under test as soon as it has one.
 func (i *Issuer) keys(context.Context) (jose.KeySet, error) {
-	return jose.NewKeySet(i.signer.Public())
+	i.mu.Lock()
+	vault := i.vault
+	i.mu.Unlock()
+	return jose.NewKeySet(append(vault.public(signing), i.signer.Public())...)
 }
 
 // jwks publishes the verification keys.

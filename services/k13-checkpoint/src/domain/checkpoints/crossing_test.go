@@ -1,6 +1,7 @@
 package checkpoints_test
 
 import (
+	"encoding/json/v2"
 	"maps"
 	"testing"
 	"testing/synctest"
@@ -27,7 +28,7 @@ func (s *stage) restore(t *testing.T, left int, changes map[string]any) {
 		}
 		maps.Copy(said, changes)
 		s.past[last.Epoch] = back
-		s.begin(t, last.Epoch+1, map[string]any{"type": "system.restore", "fields": said})
+		s.begin(t, last.Epoch+1, map[string]any{"type": "system.restore", "time": wire.Now(), "fields": said})
 	})
 }
 
@@ -42,12 +43,14 @@ func (s *stage) begin(t *testing.T, epoch uint64, entry any) {
 	s.tree.AppendData(content)
 }
 
-// after runs a test with a signer that has signed trees of 8 and of 12 entries. The first one has a time stamp.
+// after runs a test with a signer that has signed trees of 8 and of 12 entries. The first one has had a time stamp
+// for two hours.
 func after(t *testing.T, of *stage, test func(t *testing.T, running *checkpoints.Signer)) {
 	t.Helper()
 	of.grow(8)
 	run(t, of, func(t *testing.T, running *checkpoints.Signer) {
-		of.set(func() { of.stamped = append(of.stamped, of.kept[0].Tree) })
+		of.set(func() { of.stamped[of.kept[0].Tree] = wire.Now() })
+		time.Sleep(2 * time.Hour)
 		of.grow(4)
 		time.Sleep(later)
 		of.expect(t, running, checkpoints.Ready, []uint64{8, 12}, of.created(8), of.created(12))
@@ -55,27 +58,32 @@ func after(t *testing.T, of *stage, test func(t *testing.T, running *checkpoints
 	})
 }
 
-// What came back gets a checkpoint of its own, unless it has one already.
+// What came back gets a checkpoint of its own, unless it has one. The acceptor can know of more than was signed.
 func TestANewEpochIsSignedAtOnce(t *testing.T) {
 	for name, one := range map[string]struct {
-		left   int
-		signed []uint64
+		left    int
+		reached uint64
+		isNew   bool
+		signed  []uint64
 	}{
-		"more came back than was signed": {10, []uint64{8, 10, 12, 1}},
-		"what was signed came back":      {8, []uint64{8, 12, 1}},
-		"nothing came back":              {0, []uint64{8, 12, 1}},
+		"more came back than one tree":        {10, 12, true, []uint64{8, 10, 12, 1}},
+		"a tree that was signed came back":    {8, 12, false, []uint64{8, 12, 1}},
+		"nothing came back":                   {0, 12, false, []uint64{8, 12, 1}},
+		"everything that was signed is there": {12, 15, false, []uint64{8, 12, 1}},
+		"more is there than was signed":       {13, 15, true, []uint64{8, 12, 13, 1}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			of := newStage(t)
 			after(t, of, func(t *testing.T, running *checkpoints.Signer) {
-				of.restore(t, one.left, nil)
+				of.restore(t, one.left, map[string]any{"lost_to": one.reached - 1})
 				time.Sleep(soon)
+				left := treeOf(1, of.past[1], of.past[1].Size())
 				events := []string{of.created(1)}
-				if one.left == 10 {
-					events = []string{of.createdIn(1, 10), of.created(1)}
+				if one.isNew {
+					events = []string{of.createdIn(1, left.Size), of.created(1)}
 				}
 				of.expect(t, running, checkpoints.Ready, one.signed, events...)
-				closed := checkpoints.Closed{Restored: treeOf(1, of.past[1], of.past[1].Size()), Signed: 12}
+				closed := checkpoints.Closed{Restored: left, Reached: one.reached}
 				if of.closed[1] != closed {
 					t.Errorf("the epoch has ended with %+v, expected %+v", of.closed[1], closed)
 				}
@@ -124,10 +132,51 @@ func TestAnEpochThatSaysSomethingElseIsNotSigned(t *testing.T) {
 	}
 }
 
+// The service for time stamps goes on while the acceptor begins an epoch. A time stamp that the acceptor cannot
+// have heard of may be missing in the first entry.
+func TestATimeStampThatComesMeanwhileNeedNotBeNamed(t *testing.T) {
+	for name, one := range map[string]struct {
+		before time.Duration
+		names  int
+		state  checkpoints.State
+	}{
+		"it came long before the entry":               {61 * time.Minute, 8, checkpoints.Halted},
+		"it came shortly before the entry":            {59 * time.Minute, 8, checkpoints.Ready},
+		"it came after the entry":                     {-time.Second, 8, checkpoints.Ready},
+		"it came shortly before, and it is named":     {time.Second, 12, checkpoints.Ready},
+		"it came shortly before, and an older one is": {time.Second, 7, checkpoints.Halted},
+	} {
+		t.Run(name, func(t *testing.T) {
+			of := newStage(t)
+			after(t, of, func(t *testing.T, running *checkpoints.Signer) {
+				of.set(func() { of.stamped[of.kept[1].Tree] = wire.At(time.Now().Add(-one.before)) })
+				root := hashOf(history("a", one.names).Hash())
+				of.restore(t, 10, map[string]any{
+					"last_witnessed_checkpoint": one.names, "last_witnessed_root": root,
+				})
+				time.Sleep(soon)
+				if state, _ := running.Report(); state != one.state {
+					t.Errorf("%s because of %v", state, running.Fault())
+				}
+			})
+		})
+	}
+}
+
 func TestWhatDoesNotBeginAnEpochIsNotSigned(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, of *stage){
 		"another entry": func(t *testing.T, of *stage) {
-			of.begin(t, 2, map[string]any{"type": "system.boot", "fields": map[string]any{"epoch": 2}})
+			of.begin(t, 2, map[string]any{
+				"type": "system.boot", "time": wire.Now(), "fields": map[string]any{"epoch": 2},
+			})
+		},
+		"an entry without a time": func(t *testing.T, of *stage) {
+			var entry map[string]any
+			if err := json.Unmarshal(of.first, &entry); err != nil {
+				t.Fatal(err)
+			}
+			delete(entry, "time")
+			of.begin(t, 2, entry)
 		},
 		"an entry that is not in the tree": func(_ *testing.T, of *stage) {
 			of.tree = history("b", 1)

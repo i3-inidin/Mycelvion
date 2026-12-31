@@ -3,13 +3,11 @@
 use mycelvion_callctx::Pending;
 use mycelvion_contract::Cause;
 use mycelvion_jose_pq::SignatureSet;
+use mycelvion_store::{Database, Fault, Parameter, Row, Type, answered};
 use mycelvion_wire::{EvidenceRef, Hash, Id, Timestamp};
 use time::OffsetDateTime;
-use tokio_postgres::Row;
-use tokio_postgres::types::Type;
 
 use super::destructions::to_json;
-use super::{Database, Parameter, answered, refusal};
 use crate::domain::Refusal;
 use crate::domain::journal::{Chain, Written};
 use crate::domain::sections::{Content, FULL, Section, Sections};
@@ -104,7 +102,7 @@ impl Sections for Database {
         id: &'a Id,
         signature: &'a SignatureSet,
     ) -> Pending<'a, Result<(), Refusal>> {
-        Box::pin(async move { self.change(SIGNED, id, to_json(signature)?).await })
+        Box::pin(async move { change(self, SIGNED, id, to_json(signature)?).await })
     }
 
     fn taken_over<'a>(
@@ -113,14 +111,14 @@ impl Sections for Database {
         evidence: &'a EvidenceRef,
     ) -> Pending<'a, Result<(), Refusal>> {
         let place = format!("{}@{}", evidence.sequence, evidence.hash.as_str());
-        Box::pin(self.change(TAKEN_OVER, id, place))
+        Box::pin(change(self, TAKEN_OVER, id, place))
     }
 
     fn oldest(&self) -> Pending<'_, Result<Option<Timestamp>, Refusal>> {
         Box::pin(async move {
             let session = self.session().await?;
             let found = answered(session.query_typed_one(OLDEST, &[])).await?;
-            let time: Option<OffsetDateTime> = found.try_get(0).map_err(refusal)?;
+            let time: Option<OffsetDateTime> = found.try_get(0).map_err(Fault::from)?;
             Ok(time.map(Timestamp::at))
         })
     }
@@ -129,22 +127,25 @@ impl Sections for Database {
         Box::pin(async move {
             let session = self.session().await?;
             let named: [Parameter<'_>; 1] = [(&before.time(), Type::TIMESTAMPTZ)];
-            answered(session.execute_typed(REMOVE, &named)).await
+            Ok(answered(session.execute_typed(REMOVE, &named)).await?)
         })
     }
 }
 
-impl Database {
-    /// Changes one value of a section.
-    async fn change(&self, statement: &str, id: &Id, value: String) -> Result<(), Refusal> {
-        let session = self.session().await?;
-        let named: [Parameter<'_>; 2] = [(&id.as_str(), Type::TEXT), (&value, Type::TEXT)];
-        let changed = answered(session.execute_typed(statement, &named)).await?;
-        if changed == 1 {
-            Ok(())
-        } else {
-            Err(Refusal::Defect(format!("there is no section {id}").into()))
-        }
+/// Changes one value of a section.
+async fn change(
+    database: &Database,
+    statement: &str,
+    id: &Id,
+    value: String,
+) -> Result<(), Refusal> {
+    let session = database.session().await?;
+    let named: [Parameter<'_>; 2] = [(&id.as_str(), Type::TEXT), (&value, Type::TEXT)];
+    let changed = answered(session.execute_typed(statement, &named)).await?;
+    if changed == 1 {
+        Ok(())
+    } else {
+        Err(Refusal::Defect(format!("there is no section {id}").into()))
     }
 }
 

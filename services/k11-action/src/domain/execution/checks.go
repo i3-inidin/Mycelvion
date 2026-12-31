@@ -155,7 +155,9 @@ func (j *job) isNotHalted(context.Context) error {
 }
 
 // isReachable asks the adapter, so that a tool that is down costs nobody a step.
-func (j *job) isReachable(ctx context.Context) error { return j.Adapters.Check(ctx, j.way) }
+func (j *job) isReachable(ctx context.Context) error {
+	return j.Adapters.Check(ctx, j.way, j.declared.Action)
+}
 
 // hasReceipt completes the execution. Its receipt is signed now: when K18 does not answer, the token is not
 // used up yet.

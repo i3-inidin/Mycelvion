@@ -12,6 +12,29 @@ $defs:
     description: One step of a task plan, form <plan id>/<step number>.
     type: string
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+  StepRefusal:
+    description: >
+      Data of the event <crossing>.step.refused (K02 LLD part 2, 4): somebody has shown the step token of an
+      agent a second time, or for something that its step does not name. A crossing does not tell it about a
+      token that K05 has derived (4.1), because the agent has never had that one.
+    type: object
+    required: [agent, step, reason, evidence]
+    properties:
+      agent:
+        description: The agent to whose step the token belongs, by its pseudonym
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }, { pattern: "^a-" }]
+      step: { $ref: "#/$defs/PlanStepRef" }
+      reason:
+        description: >
+          In the words of t.step. token_consumed: the token was used before. step_mismatch: the request is
+          not what the step names
+        type: string
+        enum: [token_consumed, step_mismatch]
+      run: { $ref: "common.yaml#/$defs/Id" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      evidence:
+        description: The entry t.step, or system.refused if the attempt goes on after the refusal
+        allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   Mandate:
     description: The reason to act now. Without a mandate no right can be obtained, even under a valid delegation.
     oneOf:

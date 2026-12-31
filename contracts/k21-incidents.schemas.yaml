@@ -173,9 +173,12 @@ $defs:
     type: object
     required: [subject_kind, subject, description]
     properties:
-      subject_kind: { type: string, enum: [agent, tool] }
+      subject_kind:
+        description: "component: a part of the platform itself, e.g. k22 when its key may be in wrong hands"
+        type: string
+        enum: [agent, tool, component]
       subject:
-        description: Pseudonym of the agent, or name of the tool
+        description: Pseudonym of the agent, name of the tool, or number of the component
         type: string
       run:
         description: Run in which the person saw it, e.g. that of the answer in front of them
@@ -185,6 +188,7 @@ $defs:
     oneOf:
       - properties: { subject_kind: { const: agent }, subject: { $ref: "#/$defs/Agent" } }
       - properties: { subject_kind: { const: tool }, subject: { $ref: "#/$defs/Name" } }
+      - properties: { subject_kind: { const: component }, subject: { pattern: "^k[0-9]{2}$" } }
   Rule:
     description: >
       A reaction that is fixed before something happens (K21 LLD 2): signals of a kind, the severity they
@@ -199,7 +203,11 @@ $defs:
         required: [kind]
         properties:
           kind: { $ref: "#/$defs/Kind" }
-          source: { $ref: "#/$defs/Source" }
+          source:
+            description: >
+              Goes without saying, because signals of a kind come from one component. A kind that several
+              components notice (step_refused) takes none: a rule counts their signals together.
+            allOf: [{ $ref: "#/$defs/Source" }]
           threshold:
             description: Number of signals about the same agent or tool from which the rule applies; default 1
             type: integer

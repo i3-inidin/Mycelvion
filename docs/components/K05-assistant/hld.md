@@ -35,7 +35,7 @@ K05 answers people's questions **only from approved evidence**. Every answer nam
 |---|---|---|
 | Provided | Conversations, questions (streaming), answers, feedback | `k05.assistant.v1` (OpenAPI) |
 | Provided | Conversations of a person who asked for access to their data, for K17 | `k05.assistant.v1` |
-| Provided | Events: answer delivered, abstained, feedback | `k05.events.v1` (AsyncAPI) |
+| Provided | Events: answer delivered, abstained, feedback, step token refused | `k05.events.v1` (AsyncAPI) |
 | Used | Retrieval, passages | `k09.retrieval.v1` |
 | Used | Generation | `k10.model.v1` |
 | Used | Deletions, to take out what rests on them (I-09) | `k09.retrieval.v1`, `k09.events.v1` |

@@ -111,9 +111,9 @@ func (s *Signer) place(ctx context.Context, published jose.KeySet, known Signed,
 			known.Epoch, err)
 	case known.Size <= closed.Restored.Size:
 		return s.compare(ctx, published, known, closed.Restored)
-	case known.Size > closed.Signed:
+	case known.Size > closed.Reached:
 		return fmt.Errorf("%w: a tree of epoch %d with %d entries was signed, and the evidence chain says that only "+
-			"those up to %d are lost", ErrContradiction, known.Epoch, known.Size, closed.Signed)
+			"those up to %d are lost", ErrContradiction, known.Epoch, known.Size, closed.Reached)
 	}
 	return nil
 }

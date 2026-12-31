@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.10.0"
+  version: "0.12.0"
   description: >
     Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
     translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K16, K17 and K21 with a token
@@ -341,6 +341,10 @@ paths:
     $ref: "k01-api.self-service.yaml#/me-delegations-reviews"
   /api/v1/me/budgets:
     $ref: "k01-api.self-service.yaml#/me-budgets"
+  /api/v1/me/messages:
+    $ref: "k01-api.self-service.yaml#/me-messages"
+  /api/v1/me/messages/seen:
+    $ref: "k01-api.self-service.yaml#/me-messages-seen"
   /api/v1/me/requests:
     $ref: "k01-api.self-service.yaml#/me-requests"
   "/api/v1/me/requests/{request}":

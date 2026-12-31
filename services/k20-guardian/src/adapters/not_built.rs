@@ -6,7 +6,7 @@ use std::sync::Arc;
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Catalogue;
 
-use crate::domain::ports::{Prohibitions, Stop};
+use crate::domain::ports::{Limits, Stop};
 use crate::domain::rest::Asked;
 use crate::domain::token::Token;
 
@@ -21,7 +21,7 @@ impl NotBuilt {
     }
 }
 
-impl Prohibitions for NotBuilt {
+impl Limits for NotBuilt {
     fn check<'a>(
         &'a self,
         _: &'a Call,
@@ -29,7 +29,7 @@ impl Prohibitions for NotBuilt {
         _: &'a Token,
     ) -> Pending<'a, Result<(), Stop>> {
         let problem = self.0.problem("unavailable.not_built");
-        let problem = problem.because("the prohibitions are not built yet");
+        let problem = problem.because("the limits are not built yet");
         Box::pin(async { Err(problem.into()) })
     }
 }

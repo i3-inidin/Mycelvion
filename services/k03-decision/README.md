@@ -10,7 +10,7 @@ It answers questions about one or many resources, also which models may get cont
 
 | Contract | Version | Role |
 |---|---|---|
-| `k03.decision.v1` | 0.16 | provided |
+| `k03.decision.v1` | 0.17 | provided |
 | `k03.events.v1` | 0.2 | published: steps of policy sets |
 | `k03.policy-schema.v1` | 0.19 | built in, with the policy sets of `contracts/k03-policies/` |
 | `k03.catalogues.v1` | 0.23 | built in |

@@ -39,5 +39,6 @@ func (s *Service) End(ctx context.Context, id wire.ID, how End) error {
 // Expire ends all sessions whose time is over. Nobody can use them any more, but they still need their end
 // in the evidence chain.
 func (s *Service) Expire(ctx context.Context) error {
+	s.tokens.tidy()
 	return s.store.Expire(ctx)
 }

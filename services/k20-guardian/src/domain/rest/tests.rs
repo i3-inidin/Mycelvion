@@ -1,7 +1,7 @@
 //! Requests to the tool of the test installation, and everything that could be read in two ways.
 
 use http::{HeaderName, HeaderValue, Method};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Asked, MAX_BODY};
 use crate::config::Document;
@@ -150,6 +150,24 @@ fn a_body_that_can_be_read_in_two_ways_is_blocked() {
     latin[PAYMENT.find("K-1001").unwrap()] = 0xe9;
     let blocked = payment().saying(latin).arrive().err();
     assert_eq!(blocked.as_deref(), Some("body"));
+}
+
+#[test]
+fn a_request_that_names_files_is_blocked() {
+    let mut document = Document::read(CONFIGURATION).unwrap();
+    let route = json!({"action": "mail.send", "method": "POST", "path": "/mails",
+        "target": "erp:company-01"});
+    document.rest.routes = vec![serde_json::from_value(route).unwrap()];
+    let translator = document.translator().unwrap();
+    let blocked = |mail: &Value| {
+        let sent = payment().to(Method::POST, "/mails");
+        let asked = translator.read(sent.saying(mail.to_string()).arrived());
+        asked.err().map(|block| block.check)
+    };
+    let mut mail = json!({"to": ["ada@example.org"], "subject": "Plan", "body": "Enclosed."});
+    assert_eq!(blocked(&mail), None);
+    mail["attachments"] = json!([{"name": "plan.pdf", "passage_or_object": "k09:object/1"}]);
+    assert_eq!(blocked(&mail), Some("attachments"));
 }
 
 #[test]

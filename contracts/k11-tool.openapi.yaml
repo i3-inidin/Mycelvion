@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
     The inner interface between the gateway of K11 and its adapters k11-adapter-<protocol>, the only
     units that reach tools and hold their credentials (K11 LLD 4.1). The gateway has decided
@@ -13,7 +13,8 @@ info:
     protocol, sends it once and says what it knows about the outcome. It keeps nothing, repeats
     nothing and never looks for another way. An error answer means that nothing of the action has left
     the adapter. As soon as the tool may have seen a part of it, the answer is 200 and names the
-    state. Errors: k11-errors.yaml.
+    state. The one exception is an error 500: the adapter has failed itself and does not know, so the
+    gateway takes it as unresolved, like an answer that was lost. Errors: k11-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -62,8 +63,9 @@ paths:
       operationId: checkTool
       summary: Ask whether a tool can be reached and takes the credential
       description: >
-        Ask whether a tool can be reached and takes the credential, without any effect there. The gateway
-        asks before it consumes a token, so that a tool that is down costs nobody a step (K11 LLD 6).
+        Ask whether a tool can be reached and takes the credential, without any effect there, and whether
+        the adapter can carry out this type of action. The gateway asks before it consumes a token, so
+        that a tool that is down costs nobody a step (K11 LLD 6).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -73,14 +75,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [connection]
+              required: [connection, action]
               additionalProperties: false
               properties:
                 connection: { $ref: "#/components/schemas/Connection" }
+                action: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
       responses:
         "204": { description: The tool answers and takes the credential }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotBuilt" }
         "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:

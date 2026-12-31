@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.10.0",
+ "version": "0.12.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -581,6 +581,89 @@
    }
   },
   {
+   "id": "myMessages",
+   "method": "GET",
+   "path": "/api/v1/me/messages",
+   "summary": "What the platform has to tell the person, the newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "language",
+     "in": "query",
+     "required": false,
+     "schema": "op.myMessages.parameter.language"
+    },
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.myMessages.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.myMessages.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myMessages.200"
+    },
+    "400": {
+     "application/problem+json": "op.myMessages.400"
+    },
+    "403": {
+     "application/problem+json": "op.myMessages.403"
+    },
+    "503": {
+     "application/problem+json": "op.myMessages.503"
+    }
+   }
+  },
+  {
+   "id": "seenMessages",
+   "method": "POST",
+   "path": "/api/v1/me/messages/seen",
+   "summary": "The person has seen some of their messages",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.seenMessages.request"
+    }
+   },
+   "responses": {
+    "204": {},
+    "400": {
+     "application/problem+json": "op.seenMessages.400"
+    },
+    "403": {
+     "application/problem+json": "op.seenMessages.403"
+    },
+    "503": {
+     "application/problem+json": "op.seenMessages.503"
+    }
+   }
+  },
+  {
    "id": "myPrivacyRequests",
    "method": "GET",
    "path": "/api/v1/me/requests",
@@ -1067,7 +1150,7 @@
    "id": "reportBehaviour",
    "method": "POST",
    "path": "/api/v1/reports",
-   "summary": "Report the behaviour of an agent or a tool",
+   "summary": "Report the behaviour of an agent, a tool or a component of the platform",
    "security": [
     [
      "csrf",
@@ -3374,6 +3457,207 @@
    "op.myBudgets.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "k01-api.MessageList": {
+    "type": "object",
+    "required": [
+     "messages",
+     "unseen"
+    ],
+    "properties": {
+     "messages": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k01-api.Message"
+      }
+     },
+     "unseen": {
+      "description": "How many the person has not seen yet, of all that belong to this area or to none",
+      "type": "integer",
+      "minimum": 0
+     },
+     "elsewhere": {
+      "description": "Other areas in which some wait that the person has not seen. They get them when they work there (I-15).\n",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "area",
+        "unseen"
+       ],
+       "properties": {
+        "area": {
+         "$ref": "#/$defs/common.Area"
+        },
+        "unseen": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     }
+    }
+   },
+   "k01-api.Message": {
+    "description": "Something that the person is told (K01 LLD 5.1). Only a message of a workflow brings its own words; the web application finds those for all others.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "time",
+     "seen"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k01-api.MessageKind"
+     },
+     "area": {
+      "description": "Where it belongs, and where the person can open what it is about; missing if it belongs to no area",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Area"
+       }
+      ]
+     },
+     "time": {
+      "description": "Since when it is there",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     },
+     "seen": {
+      "type": "boolean",
+      "description": "The person has said that they have seen it"
+     },
+     "workflow": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "message, task: the workflow that sends it"
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "message: plain text, like text"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "language": {
+      "type": "string",
+      "description": "message: of subject and text"
+     },
+     "link": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 500,
+      "description": "message: to be shown in full"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "task: what the person has to do"
+     },
+     "about": {
+      "description": "message, task: the task. incident: the incident. data_request: the request",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "outcome": {
+      "$ref": "#/$defs/k01-api.MessageOutcome"
+     }
+    }
+   },
+   "k01-api.MessageKind": {
+    "description": "message: a text that a workflow sends. task: a task of a workflow waits for the person. incident: something about an agent or a tool for which the person answers. data_request: a request about their own data has ended.\n",
+    "type": "string",
+    "enum": [
+     "message",
+     "task",
+     "incident",
+     "data_request"
+    ]
+   },
+   "k21-incidents.Severity": {
+    "type": "string",
+    "enum": [
+     "low",
+     "medium",
+     "high",
+     "critical"
+    ]
+   },
+   "k01-api.MessageOutcome": {
+    "description": "How a request about the own data has ended",
+    "type": "string",
+    "enum": [
+     "completed",
+     "rejected"
+    ]
+   },
+   "op.myMessages.200": {
+    "$ref": "#/$defs/k01-api.MessageList"
+   },
+   "op.myMessages.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMessages.parameter.language": {
+    "type": "string",
+    "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+   },
+   "op.myMessages.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.myMessages.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "op.seenMessages.request": {
+    "type": "object",
+    "required": [
+     "messages"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     }
+    }
+   },
+   "op.seenMessages.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.seenMessages.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "k17-privacy.RequestList": {
     "type": "object",
     "required": [
@@ -4259,14 +4543,16 @@
     ],
     "properties": {
      "subject_kind": {
+      "description": "component: a part of the platform itself, e.g. k22 when its key may be in wrong hands",
       "type": "string",
       "enum": [
        "agent",
-       "tool"
+       "tool",
+       "component"
       ]
      },
      "subject": {
-      "description": "Pseudonym of the agent, or name of the tool",
+      "description": "Pseudonym of the agent, name of the tool, or number of the component",
       "type": "string"
      },
      "run": {
@@ -4302,6 +4588,16 @@
        },
        "subject": {
         "$ref": "#/$defs/k21-incidents.Name"
+       }
+      }
+     },
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "component"
+       },
+       "subject": {
+        "pattern": "^k[0-9]{2}$"
        }
       }
      }
@@ -4448,15 +4744,6 @@
     "description": "What was noticed, in a word of K21 LLD 1, e.g. guardian_block. New kinds can come.",
     "type": "string",
     "pattern": "^[a-z][a-z_]{0,63}$"
-   },
-   "k21-incidents.Severity": {
-    "type": "string",
-    "enum": [
-     "low",
-     "medium",
-     "high",
-     "critical"
-    ]
    },
    "k21-incidents.Reference": {
     "description": "What it is about if it is neither an agent nor a tool, e.g. an execution or a connection",

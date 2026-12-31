@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/adapters/authority"
@@ -35,6 +36,9 @@ const (
 	// whole is how long all looks together may take.
 	whole = 5 * time.Minute
 )
+
+// purpose is the one that the check names in all its calls.
+const purpose = "system.component-state"
 
 // version is set when the image is built.
 var version = "development"
@@ -92,6 +96,10 @@ func check(ctx context.Context, settings config.Config) (readiness.Report, error
 	if err != nil {
 		return report, err
 	}
+	call := callctx.NewCall(purpose)
+	call.Run = report.Run
+	ctx, end := callctx.With(ctx, call)
+	defer end()
 	ctx, cancel := context.WithTimeout(ctx, whole)
 	defer cancel()
 	report.Items = readiness.Check(ctx, looks...)

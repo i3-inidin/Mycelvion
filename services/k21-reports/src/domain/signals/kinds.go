@@ -51,8 +51,9 @@ const (
 	ActionType Part = "action_type"
 )
 
-// origin says from which component the signals of a kind come and what they can name. The first part
-// that a signal names is the one it is about: it chooses the incident and who answers for it.
+// origin says from which component the signals of a kind come and what they can name. The source is empty
+// when several components notice the same. The first part that a signal names is the one it is about: it
+// chooses the incident and who answers for it.
 type origin struct {
 	source string
 	parts  []Part
@@ -71,7 +72,7 @@ var origins = map[Kind]origin{
 	GuardianBlock:            {"k20", []Part{Agent, ActionType}},
 	PlanFailed:               {"k02", []Part{Agent}},
 	PlanRefused:              {"k02", []Part{Agent}},
-	StepRefused:              {"k02", []Part{Agent}},
+	StepRefused:              {"", []Part{Agent}},
 	OrderEnded:               {"k02", []Part{Agent}},
 	ReviewMissed:             {"k02", []Part{Agent}},
 	AgentOrphaned:            {"k02", []Part{Agent}},
@@ -95,7 +96,7 @@ func (k Kind) Known() bool {
 	return known
 }
 
-// Source returns the component from which signals of a kind come.
+// Source returns the component from which signals of a kind come, or nothing if it can be one of several.
 func (k Kind) Source() string { return origins[k].source }
 
 // Names reports whether signals of a kind can name a part.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 )
@@ -22,13 +23,14 @@ func Migrations() (fs.FS, error) {
 	return fs.Sub(migrations, "migrations")
 }
 
-// Open connects the unit with its database and brings the schema to this version.
+// Open connects the unit with its database and brings the schema to this version. The requests of people
+// from K17 have tables of their own there.
 func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	steps, err := Migrations()
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
-	return store.Open(ctx, base, steps, "")
+	return store.Open(ctx, base, steps, "", privacy.Tables())
 }
 
 // hashed returns what the database knows of a value. The values are random and long, so nobody can find

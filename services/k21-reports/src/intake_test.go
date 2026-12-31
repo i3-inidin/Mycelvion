@@ -91,7 +91,8 @@ func everySignal() []finding {
 			"dimension": "tool", "subject": "crm", "metric": "calls", "z": 4.2, "window": "PT1H",
 		}, signals.Anomaly, rules.Medium},
 		{"k15", "k15.quality.regression", map[string]any{
-			"run": some, "metric": "rights", "before": 1, "after": 0.9, "rights_violation": true,
+			"run": some, "test_set": "handbook", "area": "sales", "metric": "rights_violations",
+			"before": 0, "after": 1, "rights_violation": true,
 		}, signals.RightsViolation, rules.Critical},
 	}
 }
@@ -154,6 +155,26 @@ func TestRepeatedSignalsRaiseTheSeverityAndTellPeopleAgain(t *testing.T) {
 	})
 	if watched := stage.rules()["guardian-block-revalidate"]; watched.State != rules.Shadow || watched.Matched != 1 {
 		t.Errorf("the rule that only watches %+v", watched)
+	}
+}
+
+// K02 and every crossing refuse step tokens. What an agent does with them is one matter, whoever noticed it.
+func TestRefusedStepTokensOfAnAgentAreOneIncident(t *testing.T) {
+	stage, traffic := startWithEvents(t)
+	refused := identity(signals.StepRefused, rules.Medium, map[string]any{"agent": agent})
+	traffic.tell(refused.from, refused.event, refused.data)
+	for _, crossing := range []string{"k09", "k11"} {
+		traffic.tell(crossing, crossing+".step.refused", map[string]any{
+			"agent": agent, "step": some + "/2", "reason": "step_mismatch", "evidence": proof,
+		})
+	}
+	want := []string{
+		"opened medium", "consequence medium notify requested", "escalated high",
+		"consequence high notify requested",
+	}
+	stage.wait("the escalation", func() bool { return len(stage.changes(signals.StepRefused)) == len(want) })
+	if found := stage.changes(signals.StepRefused); !slices.Equal(found, want) {
+		t.Errorf("proven %q", found)
 	}
 }
 

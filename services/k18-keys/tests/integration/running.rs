@@ -34,6 +34,18 @@ pub struct Running {
 impl Running {
     /// Waits until the health of the unit answers with a text.
     pub async fn shows(&self, wanted: &str) {
+        self.tells(wanted, |answer| answer.contains(wanted)).await;
+    }
+
+    /// Waits until the unit is ready and misses nothing.
+    pub async fn is_whole(&self) {
+        let is_ready = |answer: &str| answer.contains(r#""ready":true"#);
+        let is_whole = |answer: &str| is_ready(answer) && !answer.contains("notices");
+        self.tells("unit without a notice", is_whole).await;
+    }
+
+    /// Asks for the health of the unit until the answer is as it should be.
+    async fn tells(&self, wanted: &str, is_right: impl Fn(&str) -> bool) {
         let mut answer = String::new();
         for _ in 0..600 {
             if let Ok(mut stream) = TcpStream::connect(&self.health).await {
@@ -42,17 +54,12 @@ impl Running {
                 answer.clear();
                 stream.read_to_string(&mut answer).await.unwrap();
             }
-            if answer.contains(wanted) {
+            if is_right(&answer) {
                 return;
             }
             sleep(Duration::from_millis(50)).await;
         }
         panic!("no {wanted} in {answer}");
-    }
-
-    /// Waits until the unit is ready and misses nothing.
-    pub async fn is_whole(&self) {
-        self.shows(r#""ready":true}"#).await;
     }
 
     /// Returns a component that calls the unit.

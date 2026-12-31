@@ -11,12 +11,12 @@ use k18_keys::domain::Refusal;
 use k18_keys::domain::keys::Kind;
 use k18_keys::domain::store::KeyStore;
 use mycelvion_contract::with_causes;
+use mycelvion_service::local_container::{Container, Plan};
 use mycelvion_service::local_installation::{Installation, Script};
 use mycelvion_wire::{Id, KeyRef};
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
-use crate::container::{Container, Plan};
 use crate::postgres::TestDatabase;
 use crate::running::watch_with;
 use crate::stores::{destroys, file, signs, wraps};
@@ -77,6 +77,7 @@ impl Program {
             ],
             script: SCRIPT,
         });
+        let container = container.unwrap();
         let path = file();
         fs::write(&path, format!("{token}\n")).unwrap();
         let program = Self {

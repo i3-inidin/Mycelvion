@@ -27,6 +27,8 @@ What every component that keeps data of people does the same way towards K17 ([K
 5. Before it deletes data of a person at the end of retention: `privacy.NewHolds(workload, calls)` and `Holds.Keep`.
 6. A test that runs `privacytest.Check` against the unit.
 
+K01 also gives `Parts.Ended`: the library calls it for the end of every request of somebody, so that K01 can tell the person. No other component does.
+
 ### Duties
 
 A duty runs in one transaction with what the library notes about the request, so what it changes in the database happens exactly once. What it does elsewhere, such as an entry in the evidence chain, can happen again after a failure. It returns one of these answers:
@@ -48,9 +50,9 @@ A step has 25 seconds. An error leaves the request as it was; the same step come
 | Contract | Version | Role |
 |---|---|---|
 | `k17.privacy.v1` | 0.7 | `confirm` and `checkLegalHolds` called |
-| `k17.events.v1` | 0.3 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
-| `k17.holders.v1` | 0.3 | registry, part of the program |
-| `k15.telemetry.v1` | 0.16 | `data-requests.waiting`, `data-requests.confirmed` |
+| `k17.events.v1` | 0.4 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
+| `k17.holders.v1` | 0.4 | registry, part of the program |
+| `k15.telemetry.v1` | 0.17 | `data-requests.waiting`, `data-requests.confirmed` |
 
 ## Run locally
 
