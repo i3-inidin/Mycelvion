@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Held-back claims: what rests on something that K09 does not know, for example after a restore, stays stored but is not given out, and comes back when K09 knows it again. The answer and the health report say how much is held back; an access request gets all of it. Update K13, K09 and K01 before this unit (README, Operations).
 - Contradictions: an answer also says how many of the sources that contradict were removed or are held back.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.
+- The readiness report has the notice `lost questions` when questions whose instance has died cannot get their end.
 
 ### Fixed
 

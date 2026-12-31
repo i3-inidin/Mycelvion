@@ -89,7 +89,7 @@ func (s *Stand) composeFile() ([]byte, error) {
 	content := file{
 		Name:     "mycelvion",
 		Networks: map[string]network{platform: {Internal: true, IPAM: within(subnet)}},
-		Services: map[string]service{eventsName: s.events()},
+		Services: map[string]service{eventsName: s.events(), checker: s.readiness()},
 		Volumes:  map[string]struct{}{},
 	}
 	for _, unit := range s.installation.Units {
@@ -227,6 +227,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	if unit.Instances > 0 {
 		settings["INSTANCE"] = strconv.Itoa(index + 1)
 		settings["INSTANCES"] = strings.Join(unit.Places(), ":"+port+",") + ":" + port
+		settings["FORM"], settings["FORM_UNTIL"] = "first-start", s.formed
 	}
 	if unit.UsesEvents() {
 		settings["EVENTS_ADDRESS"] = eventsName + ":4222"

@@ -99,8 +99,9 @@ export class K01Sessions implements Sessions {
   }
 
   /** Returns the address at which a sign-in begins that ends at a page of this application. */
-  signInAddress(page: string): string {
-    return this.#client.address("signIn", { return_to: page });
+  signInAddress(page: string, connection: string | undefined): string {
+    const named = connection !== undefined && { connection };
+    return this.#client.address("signIn", { return_to: page, ...named });
   }
 
   /** Returns the header with which K01 knows that a request comes from this application. */
@@ -128,8 +129,9 @@ export class K01Sessions implements Sessions {
       this.#proof = sent.csrf;
       this.#proven = number;
     }
-    const { person, area, areas } = sent;
-    return { person, area, areas, end: endOf(sent, time) };
+    const { person, area, areas, connection } = sent;
+    const named = connection !== undefined && { connection };
+    return { person, area, areas, ...named, end: endOf(sent, time) };
   }
 }
 

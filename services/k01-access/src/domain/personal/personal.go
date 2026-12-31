@@ -27,6 +27,8 @@ type Record struct {
 	// Area is where the person works, or where the message belongs. Areas are all areas of a session.
 	Area  wire.Area   `json:"area,omitzero"`
 	Areas []wire.Area `json:"areas,omitempty"`
+	// Connection is the one to the IDM that the sign-in of a session named, if it named one.
+	Connection string `json:"connection,omitzero"`
 	// Used is when K01 asked K02 for the last token of a session, which is with the last request or up to a
 	// tenth of the time before that the session may rest. Until is when it or the message ends at the latest.
 	Used  wire.Timestamp `json:"used,omitzero"`

@@ -8,10 +8,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -31,10 +31,13 @@ type signInWay struct {
 // begin answers signIn. A browser that has several sign-ins under way, in several tabs, keeps one value
 // for all of them. A page of somebody else cannot begin one: it only gets the browser into the application.
 // From another site the browser does not show the session that it may have, so nobody would know what a new one
-// replaces.
+// replaces. The application learns over which connection the person is to sign in.
 func (w *signInWay) begin(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	next := cmp.Or(request.Query.Get("return_to"), "/")
+	next, connection := cmp.Or(request.Query.Get("return_to"), "/"), request.Query.Get("connection")
 	if fromElsewhere(request.Original.Header) {
+		if connection != "" {
+			next += "?" + url.Values{"connection": {connection}}.Encode()
+		}
 		return server.Empty(http.StatusSeeOther).WithHeader("Location", next), nil
 	}
 	browser := cookieOf(request.Original, signInCookie)
@@ -43,7 +46,7 @@ func (w *signInWay) begin(ctx context.Context, request *server.Request) (*server
 	}
 	address, err := w.service.Begin(ctx, signin.Wish{
 		Page:       next,
-		Connection: request.Query.Get("connection"),
+		Connection: connection,
 		Fresh:      request.Query.Get("fresh") == "true",
 	}, browser, cookieOf(request.Original, sessionCookie))
 	if err != nil {
@@ -59,7 +62,7 @@ func (w *signInWay) finish(ctx context.Context, request *server.Request) (*serve
 		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"), Error: query.Get("error"),
 	}, browser)
 	if err != nil {
-		return nil, unfinished(err, next.Run)
+		return nil, unfinished(err, next)
 	}
 	answer := onward(next.Address, browser)
 	if next.Session != "" {
@@ -103,8 +106,8 @@ func keeping(answer *server.Answer, cookie http.Cookie) *server.Answer {
 }
 
 // unfinished returns the problem of a sign-in that ends without a session, in the run of the sign-in: this
-// is the one under which K02 has its evidence entries.
-func unfinished(err error, run wire.ID) error {
+// is the one under which K02 has its evidence entries. The page for the person learns the connection.
+func unfinished(err error, next signin.Next) error {
 	switch {
 	case errors.Is(err, signin.ErrStale):
 		err = Catalogue.New("invalid.sign_in", problem.WithCause(err))
@@ -114,7 +117,10 @@ func unfinished(err error, run wire.ID) error {
 		err = Catalogue.New("unavailable.provider", problem.WithCause(err))
 	}
 	failure := *Catalogue.From(err)
-	failure.Run = run
+	failure.Run = next.Run
+	if next.Connection != "" {
+		problem.WithCause(&over{next.Connection, failure.Unwrap()})(&failure)
+	}
 	return &failure
 }
 

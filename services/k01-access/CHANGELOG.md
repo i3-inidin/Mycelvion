@@ -10,7 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The way of browsers and of the customer's IDM through the outer door to K02.
 - Answers for callers from outside that name neither a reason nor another component.
 - The begin of a sign-in over K02, and pages for people when it cannot begin.
-- A link on a page of somebody else begins no sign-in; it leads to the application.
+- A link on a page of somebody else begins no sign-in; it leads to the application, with the connection to the IDM that the link names.
+- A sign-in over a connection that does not exist says so, instead of asking people to try again (`invalid.connection`).
+- The session keeps the connection that its sign-in named, `getSession` says it, and K17 gets it with `exportRecords`. The link on the page of an error leads back over the same connection.
 - The end of a sign-in: a session with an entry in the evidence chain, and its cookie in the browser.
 - Requests over a session: who somebody is, in which area they work, for what purpose, and whether the request comes from the web application itself.
 - What the application may know about its session (`getSession`), and going on in another area (`chooseArea`), also from one that is halted.

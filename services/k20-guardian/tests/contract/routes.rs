@@ -27,6 +27,16 @@ async fn ask(sender: &Sender, method: &str, path: &str) -> Told {
     sender.send(request).await
 }
 
+/// Asks for the routes until there is another answer.
+async fn ask_until_refused(sender: &Sender) -> Told {
+    loop {
+        let told = ask(sender, "GET", "/").await;
+        if told.guardian != "routes" {
+            return told;
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_sender_learns_which_requests_the_guardian_takes() {
     let around = Around::start().await;
@@ -80,15 +90,8 @@ async fn a_halt_stops_the_answer() {
     let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.halts.set(&[(Scope::Tool, "erp-payments")]);
-        let halted = async {
-            loop {
-                let told = ask(&unit.sender, "GET", "/").await;
-                if told.guardian != "routes" {
-                    return told;
-                }
-            }
-        };
-        let told = timeout(Duration::from_secs(10), halted).await.unwrap();
+        let refused = ask_until_refused(&unit.sender);
+        let told = timeout(Duration::from_secs(10), refused).await.unwrap();
         let body = stopped(told, "k20.halted.halt");
         assert_eq!(body["routes"], Value::Null);
     });

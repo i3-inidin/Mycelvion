@@ -44,6 +44,9 @@ func TestEveryItemIsThereAlsoWithoutAFinding(t *testing.T) {
 		if len(item.Findings) == 0 {
 			t.Errorf("%s says nothing", item.ID)
 		}
+		if passed := item.Result() == Pass; passed != (item.ToDo == "") {
+			t.Errorf("%s with the result %s says to do %q", item.ID, item.Result(), item.ToDo)
+		}
 	}
 }
 

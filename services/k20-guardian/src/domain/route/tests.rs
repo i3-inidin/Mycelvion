@@ -146,10 +146,7 @@ fn a_description_that_contradicts_itself_is_refused() {
         ),
         (
             "same action and target",
-            json!([
-                route(leave, "/a", own),
-                route(leave, "/{$target}/b", none)
-            ]),
+            json!([route(leave, "/a", own), route(leave, "/{$target}/b", none)]),
         ),
     ];
     for (expected, described) in cases {
@@ -161,7 +158,8 @@ fn a_description_that_contradicts_itself_is_refused() {
 #[test]
 fn an_action_can_have_a_route_for_each_target() {
     let route = |path: &str, target: &str| {
-        json!({"action": "hr.leave-request", "method": "PUT", "path": path, "target": target})
+        let action = "hr.leave-request";
+        json!({"action": action, "method": "PUT", "path": path, "target": target})
     };
     let described = json!([
         route("/one", "hr:company-01"),
