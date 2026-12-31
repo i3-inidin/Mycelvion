@@ -157,7 +157,7 @@ func (s *stage) sameAsKept(id wire.ID, answer answers.Answer) {
 	want := map[string]any{
 		"answer_hash": string(wire.SHA256(text)), "outcome": "answered", "task": "answer", "question_class": "simple",
 		"claims": 1.0, "dropped_claims": 0.0, "status": "authoritative", "abstained": false,
-		"evidence": []any{answer.Claims[0].Citations[0].Evidence.Form()},
+		"evidence": []any{answer.Claims[0].Citations[0].Evidence.Form()}, "question": s.lastQuestion(),
 	}
 	if entry := s.fields("f.answer"); !reflect.DeepEqual(entry, want) {
 		s.t.Errorf("f.answer has %v, not %v", entry, want)

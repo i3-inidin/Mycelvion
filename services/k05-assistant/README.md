@@ -104,6 +104,7 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | Notice `deletions of K09` | Kept answers can still have claims that rest on something K09 has deleted: K09 does not say what it has deleted, or the change cannot be proven or stored | Look at the component in the notice; the unit goes on by itself where it has stopped |
 | Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
+| Log line `questions had no end, because their instance has died` | An instance of the unit has ended without its usual stop while it answered, e.g. for lack of memory. Nobody got these answers; the evidence chain now says so with `k05.internal.lost` | Look at why the instance has ended |
 
 ## Security notes
 

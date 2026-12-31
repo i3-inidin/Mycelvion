@@ -93,9 +93,9 @@ func (s *stage) Catalogue() (*catalogue.Catalogue, error) {
 	], "label_mapping": {"default_without_label": "confidential"}}`))
 }
 
-func (s *stage) Asked(ctx context.Context, asked asking.Asked) error {
+func (s *stage) Asked(ctx context.Context, asked asking.Asked) (wire.EvidenceRef, error) {
 	s.asked = append(s.asked, asked)
-	return s.at(ctx, "asked")
+	return wire.EvidenceRef{Sequence: 6}, s.at(ctx, "asked")
 }
 
 func (s *stage) Answered(ctx context.Context, result *asking.Result) (wire.EvidenceRef, error) {

@@ -58,7 +58,8 @@ func TestAQuestionIsProvenAndMeasured(t *testing.T) {
 		t.Errorf("the chain gets %+v for the question", stage.asked[0])
 	}
 	proven, reported := stage.ended()
-	if proven.Task != models.Answer || proven.QuestionClass != planning.Simple || proven.Class != "internal" ||
+	if proven.Asked.Sequence != 6 || proven.Task != models.Answer || proven.Class != "internal" ||
+		proven.QuestionClass != planning.Simple ||
 		!maps.Equal(proven.Dropped, map[checking.Drop]int{checking.Invented: 1}) {
 		t.Errorf("the chain gets %+v for the answer", proven)
 	}

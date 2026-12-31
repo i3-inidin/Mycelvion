@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.7 (questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -142,6 +142,8 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_quest
 ### 2.6 When an answer counts
 
 - `f.question` is written before anything else happens, `f.answer` before the answer leaves. A question that has the first entry always gets the second one, also when a part failed, a halt came, the caller left (`unavailable.deadline`) or the instance is told to stop; `reason` then names the error. The end has up to 10 s of its own for this, so it is also proven when the time of the answer is over.
+- An instance that dies cannot write the end. Therefore every instance looks into the evidence chain every 10 minutes for questions of K05 that are older than 10 minutes and have no end. It ends them in their own run, with the outcome `unavailable` and the reason `k05.internal.lost`. K05 writes this entry on its own account, so it names neither a person nor an area (K13 LLD, L13-5); the entry of the question has both. Nobody has got an answer to such a question, at most claims of a stream without its end.
+- `f.answer` names the entry of its question, and this name is also its key (K13 LLD 3.1). So a question has one end, whoever writes it: an instance that was only slow cannot give an answer any more.
 - In a stream claims go out before `f.answer`. They are verified and rest on passages that K09 has released with an entry each, but the answer is only what the event `done` holds, and `f.answer` is written before it (as in K10, I-03). After `error`, or without either event, the caller discards what it received.
 - The turn is stored before the answer leaves. An answer that could not be stored is not given, because it could neither be shown again nor rated. Abstentions and answers with `unavailable` are turns like all others; a question that ends with an error leaves none.
 - `answer_hash` covers the answer as the conversation keeps it (3.1), so it can be checked against an export.
@@ -293,6 +295,7 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | K18 unavailable | Halt: a conversation can be neither read nor continued |
 | Database unavailable | `k05.unavailable.provider`, before the question is recorded and costs anything. An answer that cannot be kept does not go out (2.6) |
 | Catalogues of K03 never received | Halt: the protection a text needs is not known |
+| An instance dies while it answers | The caller gets no answer. Within 20 minutes another instance, or the same one after its start, writes the end of the question (2.6), and the log says how many there were |
 | Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
 | K12 unavailable, not built, or slower than the evidence | The answer comes without preferences and says so (`memory: unavailable`) |
 | K12 does not store what is to be remembered, or does not say so in time | The answer comes all the same and says so (`remembered` with `full` or `failed`) |
@@ -346,6 +349,5 @@ What the code does differently from this document, or does not do yet:
 | Section | Deviation |
 |---|---|
 | 2.3 | There is no setting of an area for claims with partial support; they are always dropped (L05-1) |
-| 2.6 | An instance that dies while it answers leaves `f.question` without `f.answer`, and nobody writes the end later. An instance that is told to stop proves every end first |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |
 | 6, 8 | There is no test set, and the pilot targets are not measured. That needs the demo data set, a real model on the test stand and the quality runner of K15. The tests of K05 use models that say what the test wants, so they show the reactions of the program, not the quality of answers |
