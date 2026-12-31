@@ -23,7 +23,7 @@ const ALWAYS = {
   id: "019b7000-0000-7000-8000-000000000020",
   made_by_ai: true,
   question: "When does the contract end?",
-  evidence: { sequence: 42, hash: "f".repeat(64) },
+  evidence: { sequence: 42, hash: `sha256:${"f".repeat(64)}` },
 } as const;
 const SENT: Answer = {
   ...ALWAYS,

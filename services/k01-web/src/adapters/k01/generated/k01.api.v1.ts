@@ -1287,7 +1287,7 @@ export type Level = "organisation" | "team" | "user_customer" | "user_general";
 /**
  * The reason to act now. Without a mandate no right can be obtained, even under a valid delegation.
  */
-export interface Mandate {
+export type Mandate = {
   readonly kind: "user_request";
   /**
    * Run of the person's request, which is the run of this call; it comes with the person's token
@@ -1313,7 +1313,7 @@ export interface Mandate {
    * somebody on its user list
    */
   readonly person: K02IdentityPseudonym;
-}
+};
 
 /**
  * Something that the person is told (K01 LLD 5.1). Only a message of a workflow brings its own
