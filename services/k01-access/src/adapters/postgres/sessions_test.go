@@ -22,6 +22,8 @@ import (
 type ends struct {
 	known   map[wire.ID]session.End
 	failure error
+	// meanwhile happens before the end counts for others.
+	meanwhile func()
 }
 
 // Announce implements postgres.Announcer.
@@ -30,6 +32,9 @@ func (e *ends) Announce(_ context.Context, _ pgx.Tx, over *session.Session, how 
 		return errors.New("nobody knows to which run the end belongs")
 	}
 	e.known[over.ID] = how
+	if e.meanwhile != nil {
+		e.meanwhile()
+	}
 	return e.failure
 }
 

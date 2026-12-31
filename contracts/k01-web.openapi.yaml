@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.9.0"
+  version: "0.10.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -209,11 +209,23 @@ paths:
         nothing any more. K01 tells K02 as soon as it can. The person stays signed in at the IDM. A session
         whose time is over is gone after this as well, with k01.forbidden.signed_out as the answer, so that
         no request that is still under way lets it go on.
+      parameters:
+        - name: only_if_over
+          in: query
+          description: >
+            End the session only if its time is over. This is for a page that has found it over and wants to
+            be sure, while the person may just have gone on in another tab. K01 decides when it ends the
+            session, by the clock of its database. If the time is over, the answer is
+            k01.forbidden.signed_out and nothing brings the session back. If the session goes on, nothing
+            changes and the answer is k01.conflict.goes_on; there is no 204.
+          schema: { type: boolean, default: false }
       responses:
         "204":
           description: Signed out
+        "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/GoesOn" }
         "503": { $ref: "#/components/responses/Halted" }
   /web/v1/session/glance:
     get:
@@ -321,6 +333,16 @@ components:
       content:
         text/html:
           schema: { type: string }
+    Invalid:
+      description: The request does not match the contract
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    GoesOn:
+      description: The time of the session is not over, and nothing has changed (k01.conflict.goes_on)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     SignedOut:
       description: There is no session, or it has ended (k01.forbidden.signed_out)
       content:

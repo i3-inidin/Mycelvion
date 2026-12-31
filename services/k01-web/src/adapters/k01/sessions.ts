@@ -4,7 +4,8 @@
 import { Client, Contract, type Operation } from "@mycelvion/contract";
 
 import type { End, Glance, Session, Sessions } from "../../domain/access/access.ts";
-import { answered } from "./failures.ts";
+import { troubleIn } from "../../domain/trouble.ts";
+import { answered, keepsSession } from "./failures.ts";
 import contract from "./generated/k01.web.v1.json" with { type: "json" };
 import type { Operations, Session as Sent } from "./generated/k01.web.v1.ts";
 import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
@@ -67,6 +68,23 @@ export class K01Sessions implements Sessions {
   /** Ends the session. */
   async end(): Promise<void> {
     await answered(this.#client.call("signOut", {}));
+  }
+
+  /** Ends the session if its time is over. Returns whether there is none any more. */
+  async endIfOver(): Promise<boolean> {
+    try {
+      await answered(this.#client.call("signOut", { only_if_over: true }));
+      return true;
+    } catch (thrown) {
+      const trouble = troubleIn(thrown);
+      if (trouble.text === "sign_in") {
+        return true;
+      }
+      if (keepsSession(trouble)) {
+        return false;
+      }
+      throw trouble;
+    }
   }
 
   /** Keeps the proof as it is: an answer that still comes may be about another session. */

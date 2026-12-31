@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A connector learns which source is its own (`getOwnSource`) and which items K09 has of it (`listItems`); the answer to new rights names the version of the content.
 - The deletion of an item ends the statements that rest on it, each with a proof and an event.
 - Statements get into both indexes, by workers of their own, and leave them when they end.
+- The unit follows the changes of the models in K10 and of their admissions in K04. Items whose vectors were refused get their next turn with such a change and not a day later, and the measurement `work.refused` counts them.
 
 ### Fixed
 

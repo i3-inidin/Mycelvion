@@ -77,6 +77,60 @@ test("whoever cannot go to another area reads that they are still in the one bef
   await assertAccessible(page);
 });
 
+test("a person learns of another area also when the answer of K01 is lost", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  await page.getByLabel("Your question").fill(DRAFT);
+  k01.losing.add("chooseArea");
+  k01.failing.set("glanceAtSession", "unavailable.provider");
+  await page.getByRole("button", { name: "Change the area" }).click();
+  await page.getByRole("button", { name: "Go to latvia" }).click();
+  assert.match(await alert(page), /The platform does not answer/);
+  await page.getByText("whether you are in the area estonia or in latvia").waitFor();
+  assert.equal(await page.getByText("You are still in the area").count(), 0);
+  await assertAccessible(page);
+  k01.failing.clear();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.getByText("Area: latvia").waitFor();
+  assert.equal(await page.getByLabel("Your question").inputValue(), "");
+  assert.equal(await heading(page, CHOICE).count(), 0);
+});
+
+test("a question waits until it is known in which area it would end up", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  k01.failing.set("chooseArea", undefined);
+  k01.failing.set("glanceAtSession", "unavailable.provider");
+  await page.getByRole("button", { name: "Change the area" }).click();
+  await page.getByRole("button", { name: "Go to latvia" }).click();
+  await page.getByText("whether you are in the area estonia or in latvia").waitFor();
+  const field = page.getByLabel("Your question");
+  await field.fill(DRAFT);
+  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByText("Your question is not sent yet.").waitFor();
+  await assertAccessible(page);
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByText("You have stopped the question.").waitFor();
+  assert.equal(await field.inputValue(), DRAFT);
+  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByText("Your question is not sent yet.").waitFor();
+  assert.ok(!k01.called.includes("startConversation") && !k01.called.includes("ask"));
+  k01.failing.clear();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const asked = await k01.desk.next();
+  assert.equal(asked.question, DRAFT);
+  await page.getByText("Your question is on its way.").waitFor();
+});
+
+test("without an answer and without a change a person learns that they stay", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  k01.failing.set("chooseArea", undefined);
+  await page.getByLabel("Your question").fill(DRAFT);
+  await page.getByRole("button", { name: "Change the area" }).click();
+  await page.getByRole("button", { name: "Go to latvia" }).click();
+  await page.getByText("You are still in the area estonia, not in latvia.").waitFor();
+  assert.match(await alert(page), /The platform does not answer/);
+  assert.equal(await page.getByLabel("Your question").inputValue(), DRAFT);
+});
+
 test("a person who does not belong to the chosen area any more is signed out", async (t) => {
   const { k01, page } = await visitInTwo(t);
   await page.getByRole("button", { name: "Change the area" }).click();

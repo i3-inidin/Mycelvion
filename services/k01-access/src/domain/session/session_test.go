@@ -81,6 +81,14 @@ func (s *store) Close(_ context.Context, value string) error {
 	return nil
 }
 
+// CloseIfOver implements session.Store.
+func (s *store) CloseIfOver(ctx context.Context, value string) (bool, error) {
+	if found, _ := s.Find(ctx, value); found != nil {
+		return true, nil
+	}
+	return false, s.Close(ctx, value)
+}
+
 // Identity implements session.Store.
 func (s *store) Identity(context.Context, string) (string, error) {
 	s.mu.Lock()

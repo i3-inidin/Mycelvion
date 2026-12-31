@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -24,6 +25,9 @@ const (
 	employee      = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp42")
 	area          = wire.Area("sales")
 )
+
+// publisher is the unit on the event transport.
+var publisher = transport.Unit{Workload: "k09", Publishes: api.Events}
 
 func TestMain(m *testing.M) { os.Exit(knowledgetest.Main(m)) }
 
@@ -58,7 +62,7 @@ func prepare(t *testing.T, subjects ...string) *stage {
 		return asked.Subject == administrator && asked.Action == "knowledge.manage"
 	})
 	if len(subjects) > 0 {
-		made.events = knowledgetest.Listen(t, made.Installation, "k09", api.Events, subjects...)
+		made.events = knowledgetest.Listen(t, made.Installation, publisher, subjects...)
 		made.settings = made.events.Settings
 	}
 	maps.Copy(made.settings, storetest.Settings(t, made.Installation))

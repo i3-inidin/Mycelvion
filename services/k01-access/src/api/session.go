@@ -4,9 +4,11 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -113,9 +115,22 @@ func (w *sessionWay) foreign(ctx context.Context, request *server.Request, value
 	return denied
 }
 
-// leave answers signOut. The browser forgets the cookie, which opens nothing any more.
+// leave answers signOut. After it the browser forgets the cookie, which opens nothing any more.
 func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := w.sessions.SignOut(ctx, cookieOf(request.Original, sessionCookie)); err != nil {
+	// There are more ways to write a boolean that the check of the request lets through.
+	onlyIfOver, err := strconv.ParseBool(cmp.Or(request.Query.Get("only_if_over"), "false"))
+	if err != nil {
+		return nil, err
+	}
+	end := w.sessions.SignOut
+	if onlyIfOver {
+		end = w.sessions.SignOutIfOver
+	}
+	err = end(ctx, cookieOf(request.Original, sessionCookie))
+	if errors.Is(err, session.ErrGoesOn) {
+		return nil, Catalogue.New("conflict.goes_on", problem.WithCause(err))
+	}
+	if err != nil {
 		return nil, notOpen(err)
 	}
 	return keeping(server.Empty(http.StatusNoContent), opening("", -1)), nil

@@ -34,6 +34,7 @@ const TYPES: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".txt": "text/plain",
 };
+
 /** A K01 for one test. */
 export class K01 {
   /** Where the browser finds it. */
@@ -50,6 +51,8 @@ export class K01 {
   readonly letterbox = new Letterbox();
   /** Operations that fail, with the code of their error; without one there is no answer at all. */
   readonly failing = new Map<string, string | undefined>();
+  /** Operations whose answer gets lost after K01 has done what the person wanted. */
+  readonly losing = new Set<string>();
   /** The areas of the person. */
   areas = ["estonia"];
   /** The area in which they work. */
@@ -173,6 +176,10 @@ export class K01 {
         }
         ({ area: this.area } = body as { readonly area: string });
         this.#renew();
+        if (this.losing.has(id)) {
+          response.destroy();
+          return;
+        }
         say(response, this.#session());
         return;
       case "seenMessages":
@@ -233,6 +240,10 @@ export class K01 {
         say(response, this.letterbox.give(query));
         return;
       case "signOut":
+        if (query.get("only_if_over") === "true") {
+          refuse(response, "conflict.goes_on");
+          return;
+        }
         this.#isGone = true;
         response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
         response.writeHead(204).end();

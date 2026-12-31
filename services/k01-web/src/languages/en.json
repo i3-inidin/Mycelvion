@@ -15,6 +15,7 @@
       "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
       "go_to": "Go to {area}",
       "moving": "The platform is changing to the area {area}.",
+      "unknown": "It is not known yet whether you are in the area {area} or in {other}. The application is asking the platform.",
       "still_here": "You are still in the area {area}, not in {other}.",
       "paused": "If only the area {area} is paused, you can go on in another one."
     },
@@ -59,6 +60,7 @@
     "heading": "Ask the knowledge of your organisation",
     "introduction": "An AI answers from the sources that you may read, and names them. Where it finds nothing reliable, it says so.",
     "saying": {
+      "waiting": "Your question is not sent yet. It waits until the platform has said in which area you are.",
       "sent": "Your question is on its way.",
       "planning": "The assistant is working out what to look for.",
       "retrieval": "The assistant is searching the sources that you may read.",
