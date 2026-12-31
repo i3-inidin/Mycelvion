@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
@@ -90,9 +91,9 @@ func start(t *testing.T) *stage {
 		}
 		return false
 	})
-	made.directory, made.knowledge = startDirectory(t, made.Kernel), startKnowledge(t, made.Kernel)
-	made.notary, made.shelves = startNotary(t, made.Kernel), startShelves(t, made.Kernel)
-	made.models = startModels(t, made.Kernel)
+	made.directory, made.knowledge = startDirectory(t, made.Kernel), newKnowledge(t)
+	made.notary, made.models = startNotary(t, made.Kernel), startModels(t, made.Kernel)
+	made.shelves = startShelves(t, made.Kernel, map[string]server.Handlers{"k09": {"erase": made.knowledge.erase}})
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -103,9 +104,8 @@ func start(t *testing.T) *stage {
 	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
 		t.Fatal(err)
 	}
-	settings["FACTS_ADDRESS"], settings["K09_ADDRESS"] = made.directory.address, made.knowledge.address
+	settings["FACTS_ADDRESS"], settings["CONTACT"] = made.directory.address, contact
 	settings["K13_CHECKPOINT_ADDRESS"], settings["K10_ADDRESS"] = made.notary.address, made.models.address
-	settings["CONTACT"] = contact
 	for holder, address := range made.shelves.addresses {
 		if holder != "k02" { // The address of K02 is that of the trust kernel, which has no data of people.
 			settings[strings.ToUpper(holder)+"_ADDRESS"] = address

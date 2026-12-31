@@ -42,7 +42,7 @@ func (s *stage) answered(id wire.ID) {
 			s.t.Fatalf("%s hands over: %q", holder, code)
 		}
 	}
-	s.done(id, 1, "nothing_held", "k09", "k13")
+	s.done(id, 1, "nothing_held", "k13")
 	s.sign()
 }
 
@@ -57,7 +57,7 @@ func TestThePersonFetchesTheirData(t *testing.T) {
 		t.Errorf("the data can be fetched until %q", found.Until)
 	}
 	var asked, proven []string
-	for _, each := range []string{"k01", "k02", "k05", "k12", "k16", "k21"} {
+	for _, each := range []string{"k01", "k02", "k05", "k09", "k12", "k16", "k21"} {
 		first, code := s.hands(mia, made.ID, each, "")
 		if code != "" || first.Holder != each || first.Next != string(s.shelves.second) {
 			t.Fatalf("the first page of %s: %q, %+v", each, code, first)

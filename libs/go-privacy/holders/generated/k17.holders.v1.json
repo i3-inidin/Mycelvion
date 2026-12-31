@@ -49,9 +49,13 @@
    },
    {
     "component": "k09",
-    "holds": "Objects of sources that belong to the person, e.g. of their own mailbox",
-    "access": "List of these objects",
-    "erasure": "These objects are erased with everything derived from them; objects of others that mention the person are listed for the decision of the controller"
+    "holds": "Objects of sources that belong to the person, e.g. of their own mailbox, and statements that they have written, answer for or have reviewed",
+    "access": "List of these objects, and these statements with what the person has written",
+    "erasure": "The objects are erased with everything derived from them. The statements stay under a pseudonym that leads to nobody any more. K09 cannot look for the person in objects of others, because it knows no names; it says so every time, and the controller decides what else is erased",
+    "export": {
+     "contract": "k09.retrieval.v1",
+     "operation": "exportRecords"
+    }
    },
    {
     "component": "k12",

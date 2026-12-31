@@ -29,7 +29,7 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 | K02 | Directory entry, names, sessions, agents, delegations, standing orders, order key | Export of the person's directory entry, sessions, delegations, standing orders, agents | Names with their key, subject, groups and sessions deleted, standing orders ended; pseudonym kept as tombstone (K02 LLD 3.7). Ring `k02.order/<pseudonym>` (3.4) |
 | K01 | Sessions, messages to the person | Active sessions, and the messages that are still there (K01 LLD 5.2) | Sessions ended; pseudonym removed from the messages, so that only numbers stay |
 | K05 | Conversations | Export of conversations | Conversation keys destroyed |
-| K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
+| K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own); statements that they have written, answer for or have reviewed | List of their own items without the content, and these statements (K09 LLD 3.7) | Objects erased (K09 LLD 3.4), derivatives invalidated; other statements stay under the pseudonym |
 | K12 | Personal store, run records, feedback | Run records with the person's feedback. Of the personal store only the number of entries: nobody but the person can open them (I-13), and K01 shows them to the person | Personal store deleted; run records stay as numbers without person, run, agent and references. Ring `k12.user/<pseudonym>` (3.4) |
 | K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Index of the person removed. Rings `k13.person/<pseudonym>/<year>/<class>` (3.4) |
 | K16 | Usage records, reservations, counters | Own usage | Rows deleted at once; sums without a person stay |
@@ -236,6 +236,7 @@ Where the code knowingly differs from this design (guideline 4).
 
 | Design | Code | Why |
 |---|---|---|
+| 2, 3.3: K09 lists documents of others that mention the person | K09 does not look for them. It confirms every erasure as `partial` with a note that says so, and the data protection officer settles that part | K09 has only the pseudonym, and texts have names (K09 LLD 3.7, 12) |
 | 4.2, contract: the fact sheet as PDF | `format=pdf` answers `k17.unavailable.not_built`; markdown and JSON are there | Making a PDF needs a library that no ADR allows yet. K01 can print the sheet |
 | 4.1: people-related agents wait for the review role and a data protection impact assessment, and stand in the fact sheet | Not built. The sheet has no agents | The contracts have no place for the approval (L17-13), and the template of the assessment is a legal text that nobody has written yet |
 | 4.1: changes flagged `co_determination` notify the review role and can wait for its approval | Not built | L17-13 |
