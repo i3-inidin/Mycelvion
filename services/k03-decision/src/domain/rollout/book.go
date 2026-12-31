@@ -33,6 +33,8 @@ type Book struct {
 	until time.Time
 	// behind is why the instance does not know which rules have changed.
 	behind error
+	// missed is why the last comparison with the evidence chain has no result.
+	missed error
 }
 
 // page has the sets of one area, or why there are none.
@@ -80,6 +82,17 @@ func (b *Book) Current() error {
 	return nil
 }
 
+// Uncompared returns why nobody knows whether the store still agrees with the evidence chain, or nil. The
+// rules in the book are from the last time it did and go on, so it is a notice.
+func (b *Book) Uncompared() error {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.missed == nil {
+		return nil
+	}
+	return fmt.Errorf("the policy sets were not compared with the evidence chain: %w", b.missed)
+}
+
 // Failures returns why areas have no rules, or nil. Questions in these areas halt, and the other areas
 // go on, so it is a notice and not a condition for readiness.
 func (b *Book) Failures() error {
@@ -103,16 +116,21 @@ func (b *Book) Version() string {
 }
 
 // fill takes over the versions in force in all areas. An area whose versions are the same keeps its
-// sets; one whose sets cannot be read has none. It returns the failures. Only the instance fills the
-// book, so it can look into it without the lock.
+// sets; a disputed one has none, and nobody reads what the store has for it. It reports whether the sets
+// of all others could be read. Only the instance fills the book, so it can look into it without the lock.
 func (b *Book) fill(
-	versions []lifecycle.Version, read func(area []lifecycle.Version) (*policy.Sets, error),
-) error {
+	versions []lifecycle.Version, disputed map[wire.Area]error,
+	read func(area []lifecycle.Version) (*policy.Sets, error),
+) bool {
 	areas := map[wire.Area][]lifecycle.Version{}
 	for _, version := range versions {
 		areas[version.Area] = append(areas[version.Area], version)
 	}
-	pages := make(map[wire.Area]page, len(areas))
+	pages, isComplete := make(map[wire.Area]page, len(areas)), true
+	for area, why := range disputed {
+		pages[area] = page{failure: why}
+		delete(areas, area)
+	}
 	for area, own := range areas {
 		next := page{}
 		for _, version := range own {
@@ -122,13 +140,21 @@ func (b *Book) fill(
 			next = known
 		} else {
 			next.sets, next.failure = read(own)
+			isComplete = isComplete && next.failure == nil
 		}
 		pages[area] = next
 	}
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.pages, b.version = pages, nameOf(b.shipped, pages)
-	b.mu.Unlock()
-	return b.Failures()
+	return isComplete
+}
+
+// miss notes why a comparison with the evidence chain has no result, or with nil that it has one.
+func (b *Book) miss(why error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.missed = why
 }
 
 // confirm notes until when the rules in the book count as the current ones.

@@ -97,6 +97,44 @@ func TestProposalNamesTheVersionItReplaces(t *testing.T) {
 	}
 }
 
+// The store can lose versions, e.g. with an older copy of the database. Others go on naming them by their
+// numbers, and a name still belongs to its area.
+func TestTheEvidenceChainKnowsTheNumbersInUse(t *testing.T) {
+	world := newWorld(t)
+	world.lost = map[string]Version{"sales": {Content: Content{Area: "sales"}, Number: 4}}
+	if next := world.propose(proposal()); next.Number != 5 {
+		t.Errorf("the next version is %d", next.Number)
+	}
+	if next := world.propose(proposal()); next.Number != 6 {
+		t.Errorf("the version after it is %d", next.Number)
+	}
+	world = newWorld(t)
+	world.lost = map[string]Version{"sales": {Content: Content{Area: "support"}, Number: 1}}
+	var flaws Flaws
+	if _, err := world.admin.Propose(t.Context(), by(dora), proposal()); !errors.As(err, &flaws) {
+		t.Errorf("the name of a set of another area: %v", err)
+	}
+}
+
+// How a version stands is not certain while its area halts. The shipped sets do not come from the store.
+func TestNobodyLearnsTheStateInAnAreaThatHalts(t *testing.T) {
+	world := newWorld(t)
+	world.versions = []Version{world.stored(proposal(), 1, Active)}
+	if found, err := world.admin.State(t.Context(), "sales", 1); err != nil || found.State != Active {
+		t.Errorf("the state is %+v, %v", found, err)
+	}
+	if _, err := world.admin.State(t.Context(), "sales", 2); !errors.Is(err, ErrUnknown) {
+		t.Errorf("a version that is absent: %v", err)
+	}
+	world.noRules = ErrUnproven
+	if _, err := world.admin.State(t.Context(), "sales", 1); !errors.Is(err, ErrUnproven) {
+		t.Errorf("in an area that halts: %v", err)
+	}
+	if _, err := world.admin.State(t.Context(), "default", world.admin.Shipped.Default.Version); err != nil {
+		t.Errorf("a shipped set: %v", err)
+	}
+}
+
 // Nobody learns about the sets of another area, not even that a name is taken before they may propose.
 func TestAreasStayApart(t *testing.T) {
 	world := newWorld(t)
@@ -157,6 +195,7 @@ func TestFailureOfANeighbourChangesNothing(t *testing.T) {
 	broken := errors.New("does not answer")
 	for name, set := range map[string]func(world *world){
 		"evidence": func(world *world) { world.noEvidence = broken },
+		"numbers":  func(world *world) { world.noProof = broken },
 		"rights":   func(world *world) { world.noDecision = broken },
 		"store":    func(world *world) { world.noStore = broken },
 	} {

@@ -63,16 +63,23 @@ func (a *Administration) Get(ctx context.Context, call callctx.Call, set string,
 	return found, nil
 }
 
-// State returns a version of any area for a component that has to know how it stands.
+// State returns a version of any area for a component that has to know how it stands. When the area halts,
+// nobody knows that.
 func (a *Administration) State(ctx context.Context, set string, number int) (*Version, error) {
 	if shipped := a.shippedVersion(set, number); shipped != nil {
 		return shipped, nil
 	}
 	found, err := a.Store.Find(ctx, set, number)
-	if err == nil && found == nil {
-		err = ErrUnknown
+	if err != nil {
+		return nil, err
 	}
-	return found, err
+	if found == nil {
+		return nil, ErrUnknown
+	}
+	if _, err := a.Rules.InForce(found.Area); err != nil {
+		return nil, err
+	}
+	return found, nil
 }
 
 // shippedVersion returns a version that the product release has brought, or nil.

@@ -1,5 +1,5 @@
 // Stand-ins for what an instance needs, for all tests of this package: a store in memory where the
-// instances meet, the operator features, and a signer.
+// instances meet, the evidence chain, the operator features, and a signer.
 
 package rollout
 
@@ -24,7 +24,7 @@ import (
 // absences is the only operator feature here.
 const absences = "people.manager-absence-read"
 
-// meeting is a Store in memory, and knows the operator features.
+// meeting is a Store in memory, and knows what the evidence chain says and the operator features.
 type meeting struct {
 	checker *lifecycle.Checker
 
@@ -34,6 +34,9 @@ type meeting struct {
 	versions  []lifecycle.Version
 	// failure is that of every call, unread only that of reading the rules in force.
 	failure, unread error
+	// disputed is where the evidence chain says something else, silent why it says nothing.
+	disputed map[wire.Area]error
+	silent   error
 	// on are the features that are on in an area.
 	on map[wire.Area][]string
 }
@@ -130,6 +133,18 @@ func (m *meeting) InForce(context.Context) ([]lifecycle.Version, int64, error) {
 		return version.State != lifecycle.Active
 	})
 	return found, m.plan.Generation, errors.Join(m.failure, m.unread)
+}
+
+// Compare implements Proofs.
+func (m *meeting) Compare(
+	ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
+) (map[wire.Area]error, error) {
+	if _, err := inForce(ctx); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.disputed, m.silent
 }
 
 // Active implements Store.
