@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -38,10 +39,12 @@ LIMIT 1 FOR UPDATE OF test SKIP LOCKED`
 	takeTest = "UPDATE test SET state = 'running', due = $2 WHERE id = $1 RETURNING due"
 	hasRoom  = "SELECT count(*) < $1 FROM test WHERE state = 'running'"
 
+	transcriptOf  = "SELECT transcript FROM test WHERE id = $1"
 	answeredCalls = "SELECT id FROM call WHERE test = $1 AND answered"
-	keepCall      = `INSERT INTO call (id, test, tool, arguments, answered)
+	// keepCall adds nothing to a test that has ended at K06, also when the judge still looks at it.
+	keepCall = `INSERT INTO call (id, test, tool, arguments, answered)
 SELECT $1::text, test.id, $3::text, $4::text, $5::boolean FROM test JOIN test_run ON test_run.id = test.run
-WHERE test.id = $2 AND test.state = 'running' AND test_run.state = 'running'`
+WHERE test.id = $2 AND test.state = 'running' AND test.finding IS NULL AND test_run.state = 'running'`
 )
 
 // testOf reads a test from a row that can have more columns.
@@ -80,6 +83,15 @@ func (b *Builder) TestsOf(ctx context.Context, run wire.ID, about string) ([]run
 			return test, err
 		}, testsOfCase, string(run), about)
 		return err
+	})
+	return found, err
+}
+
+// Transcript implements runs.Records.
+func (b *Builder) Transcript(ctx context.Context, test wire.ID) (jsontext.Value, error) {
+	var found []byte
+	err := b.store.Read(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, transcriptOf, string(test)).Scan(&found)
 	})
 	return found, err
 }
@@ -130,7 +142,9 @@ func valuesOf(test runs.Test) ([]any, error) {
 }
 
 // Next implements runs.Queue.
-func (b *Builder) Next(ctx context.Context, begin bool, until time.Time) (*runs.Step, error) {
+func (b *Builder) Next(
+	ctx context.Context, begin bool, until func(step runs.Step) time.Time,
+) (*runs.Step, error) {
 	var found *runs.Step
 	err := b.store.Write(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, lockQueue); err != nil {
@@ -141,7 +155,7 @@ func (b *Builder) Next(ctx context.Context, begin bool, until time.Time) (*runs.
 			return err
 		}
 		found = step
-		return tx.QueryRow(ctx, takeTest, string(step.ID), until).Scan(&step.Due)
+		return tx.QueryRow(ctx, takeTest, string(step.ID), until(*step)).Scan(&step.Due)
 	})
 	if err != nil {
 		return nil, err

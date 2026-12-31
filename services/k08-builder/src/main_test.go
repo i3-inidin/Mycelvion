@@ -21,6 +21,7 @@ func TestContracts(t *testing.T) {
 			_, address := newDirectory(t, kernel)
 			return map[string]string{
 				"K04_ADDRESS": address, "K06_ADDRESS": standin.StartRuntime(t, kernel).Address,
+				"K10_ADDRESS": standin.StartJudge(t, kernel).Address,
 			}
 		},
 	})

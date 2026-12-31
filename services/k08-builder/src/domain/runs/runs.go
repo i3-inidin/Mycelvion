@@ -22,11 +22,23 @@ type Runs struct {
 	gate    *entries.Gate
 	records Records
 	runtime Runtime
+	// judges are the models that may judge, the preferred one first.
+	judges []string
 }
 
-// New returns the runs of an installation.
-func New(of *drafts.Drafts, gate *entries.Gate, records Records, runtime Runtime) *Runs {
-	return &Runs{drafts: of, gate: gate, records: records, runtime: runtime}
+// New returns the runs of an installation. The judges are the models that may judge, the preferred one first.
+func New(of *drafts.Drafts, gate *entries.Gate, records Records, runtime Runtime, judges []string) *Runs {
+	return &Runs{drafts: of, gate: gate, records: records, runtime: runtime, judges: judges}
+}
+
+// judgeOf returns the judge for an agent with these models, or nothing. No model judges what it may have written.
+func (r *Runs) judgeOf(models []string) string {
+	for _, judge := range r.judges {
+		if !slices.Contains(models, judge) {
+			return judge
+		}
+	}
+	return ""
 }
 
 // Wanted is what somebody wants to test (TestRunNew in the contract).
@@ -50,8 +62,8 @@ func (r *Runs) Start(
 	}
 	plan := Plan{
 		Manifest: ready.Manifest, Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
-		Only: wanted.Cases, Template: ready.Template, Shares: ready.Coverage.Shares,
-		Warnings: ready.Coverage.Warnings,
+		Only: wanted.Cases, Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
+		Shares: ready.Coverage.Shares, Warnings: ready.Coverage.Warnings,
 	}
 	for _, id := range wanted.Cases {
 		if plan.Shown(id) == nil {
@@ -144,6 +156,7 @@ type CaseDetail struct {
 	Case suites.Case `json:"case"`
 	// Result is empty as long as tests of the case run.
 	Result CaseResult   `json:"result,omitzero"`
+	Review *Decided     `json:"review,omitzero"`
 	Tests  []TestDetail `json:"tests"`
 }
 
@@ -173,13 +186,17 @@ func (r *Runs) Case(ctx context.Context, id wire.ID, about string) (CaseDetail, 
 	}
 	made := CaseDetail{Case: *tested, Tests: make([]TestDetail, len(tests))}
 	for index, test := range tests {
-		one := TestDetail{Number: test.Number, State: test.State, Transcript: test.Transcript}
-		if found := test.Finding; found != nil {
+		one := TestDetail{Number: test.Number, State: test.State}
+		if found := test.Finding; test.State == Ended {
 			one.Result, one.Reason, one.Checks = found.Result, found.Reason, found.Checks
+			one.Transcript = test.Transcript
 		}
 		made.Tests[index] = one
 	}
-	if !slices.ContainsFunc(tests, func(test Test) bool { return test.State != Ended }) {
+	if run.Report != nil {
+		reported := run.Report.about(about)
+		made.Result, made.Review = reported.Result, reported.Review
+	} else if !slices.ContainsFunc(tests, func(test Test) bool { return test.State != Ended }) {
 		made.Result = resultOf(*tested, tests)
 	}
 	return made, nil

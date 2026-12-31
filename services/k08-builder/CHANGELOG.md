@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Grading: what the transcript of a test shows about each check of its case.
 - Test runs: K06 runs every case several times, K08 answers the tools of the agent, grades the transcripts, proves the verdict and announces it.
 - A draft that begins with a tested version takes over the test set of that version.
+- A judge: a model that the agent itself does not use gives points for the rubrics of a case. The setting `MYCELVION_K08_JUDGES` names the models that may do that.
+- Reviews: a person decides a case about which the judge has no usable opinion, or opinions that lie apart.
 
 ### Changed
 

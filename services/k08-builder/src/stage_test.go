@@ -1,4 +1,4 @@
-// The stage of the tests: the running unit with a real database. K02, K03, K04, K06 and K13 are stand-ins; K03
+// The stage of the tests: the running unit with a real database. K02, K03, K04, K06, K10 and K13 are stand-ins; K03
 // decides by the rules that every installation starts with (contracts/k03-policies).
 
 package main
@@ -54,6 +54,7 @@ type stage struct {
 	unit      *trusttest.Unit
 	directory *directory
 	runtime   *standin.Runtime
+	judge     *standin.Judge
 	settings  map[string]string
 	clients   map[string]*client.Client
 }
@@ -64,14 +65,17 @@ func start(t *testing.T) *stage {
 	return begin(t, trusttest.New(t), map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"})
 }
 
-// begin runs the unit with these settings and lets every test of an agent run at once.
+// begin runs the unit with these settings and lets every test of an agent run at once. The first judge is the model
+// of the agents.
 func begin(t *testing.T, kernel *trusttest.Kernel, more map[string]string) *stage {
 	t.Helper()
 	made := &stage{Kernel: kernel, t: t, settings: storetest.Settings(t, kernel.Installation)}
 	made.Rules.Allow(decide)
+	made.settings["JUDGES"] = "large-3,judge-1"
 	maps.Copy(made.settings, more)
 	made.directory, made.settings["K04_ADDRESS"] = newDirectory(t, kernel)
-	made.runtime = standin.StartRuntime(t, kernel)
+	made.runtime, made.judge = standin.StartRuntime(t, kernel), standin.StartJudge(t, kernel)
+	made.settings["K10_ADDRESS"] = made.judge.Address
 	made.settings["K06_ADDRESS"], made.settings["TESTS_AT_ONCE"] = made.runtime.Address, "50"
 	made.run()
 	return made

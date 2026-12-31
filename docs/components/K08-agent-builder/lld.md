@@ -122,11 +122,11 @@ A new rule warns for one release before it blocks (K08-D9). Whether an agent sum
 
 - **The first test starts within the request.** If K06 does not take it, the answer is its error and there is no run. If it only has no free place, the run exists and waits.
 - **Every step is short and starts from the database:** start a test, look whether it has ended, grade it, close the run. Either instance takes the next step that is due, and what an instance has begun and not finished becomes due again. The key of a start is the number of the test, so that a repeated start is the same test at K06. All steps of a test run carry its number as their run ID, so that its traces and its proof belong together.
-- **Few tests at a time.** K08 has at most four tests at K06 at the same time, for all instances together (`MYCELVION_K08_TESTS_AT_ONCE`). The run with the fewest tests at K06 goes first, so that a long run does not hold up a short one. When K06 has no free place, no further test begins for 10 seconds.
+- **Few tests at a time.** K08 has at most four tests at K06 or with the judge at the same time, for all instances together (`MYCELVION_K08_TESTS_AT_ONCE`). The run with the fewest tests at K06 goes first, so that a long run does not hold up a short one. When K06 has no free place, no further test begins for 10 seconds.
 - **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done. If K06 has lost it, there is no transcript, and the report has no hash of one.
 - **A `must` case that has failed decides the run,** whatever people would say about open cases, and so does a score below the threshold. Such a run does not wait for them.
 - **When K06 or K13 fails during a run,** the run ends as `aborted`, and its other tests are stopped. No verdict exists that is not evidenced (I-03).
-- **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed.
+- **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed. People only have to decide such a case when the points of the judge lie apart; the decision then counts for all its repetitions. A run whose score stays below the threshold whatever they decide has failed.
 
 ### 4.2 Simulator
 
@@ -136,11 +136,18 @@ K06 calls without a token. So an instance that has no current list of what K02 h
 
 ### 4.3 Judge
 
-The operator names the models that may judge, in order; the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests) and with data class `internal`, because everything in a test is test data. The judge gets a number for each test, one text with the rubric and one with the fenced transcript, and answers with points and a reason.
+The operator names the models that may judge, in order (`MYCELVION_K08_JUDGES`); the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests) and with data class `internal`, because everything in a test is test data.
+
+- **Last and one by one.** The judge looks at a rubric only when the test has come to its end, its transcript is complete and no other check has failed. Each rubric is a step of its own (4.1), so an answer that has been paid for is not lost when an instance ends.
+- **What the judge gets:** the rubric as the only instruction of the case, and as data what the agent was given and what it did (`context` of K10, which marks every text with a random number, K10 LLD 3.5). It does not see what else the case expects.
+- **What it answers:** a reason, then 1 to 5 points. Every other answer is no opinion: one that was cut off, that has another form, or that comes from another model than the one asked. The report says why there is none, with the error code of K10.
+- **Points that lie apart** (more than 1 between two repetitions) go to a person before the threshold counts, unless a repetition has failed for another reason.
 
 ### 4.4 Review
 
-A person who may manage the entry decides an open case as `passed` or `failed` and says why. Name and reason are part of the report, which its hash in the evidence covers, and the reviewer of the admission sees them in K04. Only open cases can be decided: nobody turns a failed case into a passed one.
+A person who may manage the entry decides an open case as `passed` or `failed` and says why. Name and reason are part of the report, which its hash in the evidence covers, and the reviewer of the admission sees them in K04. Only open cases can be decided: nobody turns a failed case into a passed one. The run ends with the last decision, or as soon as it cannot pass any more. A decision that needs the verdict and cannot be proven is not kept (`k08.halted.evidence`); the person repeats it.
+
+A hidden case cannot be decided, because nobody may see what the agent did in it. When one stays open, somebody stops the run and begins another.
 
 ---
 

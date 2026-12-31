@@ -82,8 +82,10 @@ type Plan struct {
 	Suite suites.Suite  `json:"suite"`
 	Added []suites.Case `json:"added"`
 	// Only names the cases that are tested when somebody tries out some of them.
-	Only     []string      `json:"only,omitzero"`
-	Template string        `json:"template,omitzero"`
+	Only     []string `json:"only,omitzero"`
+	Template string   `json:"template,omitzero"`
+	// Judge is the model that grades the rubrics of all cases, or empty when there is none.
+	Judge    string        `json:"judge,omitzero"`
 	Shares   suites.Shares `json:"shares"`
 	Warnings []suites.Gap  `json:"warnings"`
 }
@@ -153,7 +155,7 @@ type Test struct {
 	Session wire.ID
 	// Due is when somebody has to look after the test again.
 	Due time.Time
-	// Finding is what the test has shown; there is one when it has ended.
+	// Finding is what the test has shown. It is final when the test has ended; before that it waits for the judge.
 	Finding *grading.Finding
 	// Transcript is what the agent did, if K06 has said it.
 	Transcript jsontext.Value
@@ -182,6 +184,16 @@ func (t Test) waits(pause time.Duration) Test {
 // runs returns the test as one that is at K06.
 func (t Test) runs(session wire.ID) Test {
 	t.State, t.Session, t.Due = Started, session, time.Now().Add(poll)
+	return t
+}
+
+// graded returns the test after K06 has ended it. As long as a rubric is left for the judge it goes on, with what
+// it has shown so far.
+func (t Test) graded(plan Plan, found grading.Finding, transcript jsontext.Value) Test {
+	if _, left := found.Rubric(plan.Case(t.Case).Expect); !left || plan.Judge == "" {
+		return t.ended(found, transcript)
+	}
+	t.State, t.Due, t.Finding, t.Transcript = Started, time.Now(), &found, transcript
 	return t
 }
 

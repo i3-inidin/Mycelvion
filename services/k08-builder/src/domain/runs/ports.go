@@ -22,6 +22,15 @@ var (
 	ErrLost = errors.New("k06 does not know the test")
 )
 
+// ErrNoOpinion says that the answer of a judge is none that somebody can use.
+var ErrNoOpinion = errors.New("the answer of the judge cannot be used")
+
+// Judges are the models that can judge, asked by K08 on its own account.
+type Judges interface {
+	// Judge asks a model about a rubric. An error means that there is no opinion; it can have costs even so.
+	Judge(ctx context.Context, model string, about grading.Question) (grading.Opinion, error)
+}
+
 // Runtime is K06, asked by K08 on its own account.
 type Runtime interface {
 	// Start begins a test and returns its number at K06. The same key is the same test.
@@ -51,6 +60,8 @@ type Records interface {
 	Runs(ctx context.Context, draft, before wire.ID, limit int) ([]Run, error)
 	// TestsOf returns the tests of a case with their transcripts.
 	TestsOf(ctx context.Context, run wire.ID, about string) ([]Test, error)
+	// Transcript returns that of a test that K06 has ended.
+	Transcript(ctx context.Context, test wire.ID) (jsontext.Value, error)
 	// Answered returns the numbers of the calls of a test that the simulator has answered.
 	Answered(ctx context.Context, test wire.ID) ([]wire.ID, error)
 }
@@ -91,9 +102,9 @@ type Step struct {
 
 // Queue has the tests after which somebody has to look.
 type Queue interface {
-	// Next returns the test that is due, or nil. Nobody else gets it before the given time. Tests that wait
-	// for their beginning are among them only when another one may begin.
-	Next(ctx context.Context, begin bool, until time.Time) (*Step, error)
+	// Next returns the test that is due, or nil. Nobody else gets it before the time that until returns. Tests
+	// that wait for their beginning are among them only when another one may begin.
+	Next(ctx context.Context, begin bool, until func(step Step) time.Time) (*Step, error)
 	// Settle saves what has become of the test. It does nothing if somebody else has the test now, because
 	// the time of the step was over.
 	Settle(ctx context.Context, step Step, test Test) error
