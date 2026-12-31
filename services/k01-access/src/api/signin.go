@@ -127,11 +127,13 @@ func keeping(answer *server.Answer, cookie http.Cookie) *server.Answer {
 func unfinished(err error, next signin.Next) error {
 	switch {
 	case errors.Is(err, signin.ErrStale):
-		err = Catalogue.New("invalid.sign_in", problem.WithCause(err))
+		err = because("invalid.sign_in", err)
 	case errors.Is(err, signin.ErrRefused):
-		err = Catalogue.New("forbidden.sign_in", problem.WithCause(err))
+		err = because("forbidden.sign_in", err)
 	case errors.Is(err, signin.ErrAway):
-		err = Catalogue.New("unavailable.provider", problem.WithCause(err))
+		err = because("unavailable.provider", err)
+	case errors.Is(err, signin.ErrUnusable):
+		err = because("unavailable.configuration", err)
 	}
 	failure := *Catalogue.From(err)
 	failure.Run = next.Run

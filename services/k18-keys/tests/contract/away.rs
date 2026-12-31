@@ -122,6 +122,10 @@ impl KeyTable for Away {
         no_database()
     }
 
+    fn has_begun<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        no_database()
+    }
+
     fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>> {
         no_database()
     }
@@ -266,6 +270,10 @@ impl KeyStore for Away {
     }
 
     fn check(&self) -> Pending<'_, Result<(), Refusal>> {
+        no_store()
+    }
+
+    fn has<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
         no_store()
     }
 

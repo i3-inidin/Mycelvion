@@ -128,6 +128,17 @@ impl Document {
         types.map(|(name, _)| name.as_str()).collect()
     }
 
+    /// Returns the parameters that name a place inside the target, each with its action type.
+    /// Nobody compares them with the target.
+    #[must_use]
+    pub fn places_inside(&self) -> Vec<String> {
+        let inside = self.rest.routes.iter().filter_map(|route| {
+            let place = route.place_inside.as_ref()?;
+            Some(format!("{place} of {}", route.action))
+        });
+        inside.collect()
+    }
+
     /// Returns the translator for the requests to the tool.
     ///
     /// # Errors

@@ -16,7 +16,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
@@ -56,11 +55,11 @@ func (p *Provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		"grant_type": {"authorization_code"}, "client_id": {self}, "redirect_uri": {p.address + back},
 		"code": {code}, "code_verifier": {proof.Verifier},
 	}, &given)
-	if tokens.Refusal(err) == "invalid_grant" {
-		return nil, fmt.Errorf("k02 does not take the code: %w", signin.ErrStale)
+	if isDenial(err) {
+		return nil, fmt.Errorf("k02 does not take the code: %w: %w", signin.ErrStale, p.denied(err))
 	}
 	if err != nil {
-		return nil, p.refused(err)
+		return nil, p.refused(ctx, asked, err)
 	}
 	arrival, err := p.receive(ctx, given.Identity, given.Access, proof.Nonce)
 	if errors.Is(err, callctx.ErrRevoked) {
