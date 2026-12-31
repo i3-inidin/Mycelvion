@@ -78,6 +78,26 @@ func TestTheSameQuestionGetsTheSameAnswer(t *testing.T) {
 	}
 }
 
+func TestAModelCanLearn(t *testing.T) {
+	provider := models.New("")
+	provider.Teach("taught", func(messages []string, schema map[string]any) (string, bool) {
+		return `{"n": ` + messages[0] + `}`, schema["title"] == "known"
+	})
+	const smallest = `{"n":3}`
+	for name, test := range map[string]struct{ model, title, expected string }{
+		"what it has learned":      {"taught", "known", `{"n": 7}`},
+		"what it has not learned":  {"taught", "other", smallest},
+		"what another model knows": {"any", "known", smallest},
+	} {
+		body := `{"model":"` + test.model + `","messages":[{"content":"7"}],"response_format":{"json_schema":` +
+			`{"schema":{"title":"` + test.title + `","type":"object","required":["n"],` +
+			`"properties":{"n":{"type":"integer","minimum":3}}}}}}`
+		if got := said(t, ask(provider, "/v1/chat/completions", "", body)); got != test.expected {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+}
+
 // Over the interface of Anthropic every block of an answer has a beginning and an end.
 func TestTheOtherInterface(t *testing.T) {
 	provider := models.New("first")
