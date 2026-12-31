@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.12.0"
+  version: "0.13.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -170,6 +170,13 @@ paths:
         - { name: iss, in: query, required: true, schema: { type: string, maxLength: 512 } }
         - { name: code, in: query, schema: { type: string, maxLength: 256 } }
         - { name: error, in: query, schema: { type: string, maxLength: 64 } }
+        - name: error_class
+          in: query
+          description: >
+            halted, with the error temporarily_unavailable, when a halt has stopped K02 (k02.identity.v1,
+            callback). Every other value counts as none. Anybody can write it into the address, so it only
+            chooses what the person reads
+          schema: { type: string, maxLength: 64 }
       responses:
         "303":
           description: >

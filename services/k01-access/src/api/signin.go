@@ -76,7 +76,8 @@ func fromHere(header http.Header) (bool, error) {
 func (w *signInWay) finish(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	query, browser := request.Query, cookieOf(request.Original, signInCookie)
 	next, err := w.service.Finish(ctx, signin.Return{
-		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"), Error: query.Get("error"),
+		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"),
+		Error: query.Get("error"), Class: query.Get("error_class"),
 	}, browser)
 	if err != nil {
 		return nil, unfinished(err, next)
@@ -132,6 +133,8 @@ func unfinished(err error, next signin.Next) error {
 		err = because("forbidden.sign_in", err)
 	case errors.Is(err, signin.ErrAway):
 		err = because("unavailable.provider", err)
+	case errors.Is(err, signin.ErrHalted):
+		err = because("halted.provider", err)
 	case errors.Is(err, signin.ErrUnusable):
 		err = because("unavailable.configuration", err)
 	}

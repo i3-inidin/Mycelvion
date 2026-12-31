@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py
-// The types of k01.web.v1, version 0.12.0.
+// The types of k01.web.v1, version 0.13.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -63,6 +63,7 @@ export interface Operations {
       readonly iss: string;
       readonly code?: string;
       readonly error?: string;
+      readonly error_class?: string;
     };
     readonly answers: {
       readonly 303: undefined;
