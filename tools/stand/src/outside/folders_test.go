@@ -64,7 +64,7 @@ func TestTheFolderRefusesWhatItCannotDo(t *testing.T) {
 	}{
 		{"wrong", "POST " + allFiles, note01, http.StatusUnauthorized},
 		{"right", "POST /api/v2/folders/company-01/files", note01, http.StatusNotFound},
-		{"right", "POST " + allFiles, `{"location": "other", "name": "a", "content": ""}`, http.StatusUnprocessableEntity},
+		{"right", "POST " + allFiles, `{"location": "b", "name": "a", "content": ""}`, http.StatusUnprocessableEntity},
 		{"right", "POST " + allFiles, `{"location": "team-notes", "name": "a"}`, http.StatusUnprocessableEntity},
 		{"right", "POST " + allFiles, `{"location": "team-notes", "name": "a/b", "content": ""}`,
 			http.StatusUnprocessableEntity},
