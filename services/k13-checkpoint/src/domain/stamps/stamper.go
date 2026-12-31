@@ -167,10 +167,11 @@ func (g Gap) entry() Entry { return Entry{"system.timestamp.gap", g} }
 // written down is one in which this unit did not run.
 func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
 	entries := []Entry{{"k13.timestamp", struct {
+		Epoch    uint64    `json:"epoch"`
 		Size     uint64    `json:"size"`
 		Provider string    `json:"provider"`
 		Token    wire.Hash `json:"token_hash"`
-	}{stamp.Size, stamp.Provider, wire.SHA256(stamp.Token)}}}
+	}{stamp.Epoch, stamp.Size, stamp.Provider, wire.SHA256(stamp.Token)}}}
 	gap := state.Gap
 	if gap == nil && s.late(state) {
 		gap = &Gap{From: state.Since, Reason: Offline}

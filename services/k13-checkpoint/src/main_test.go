@@ -29,7 +29,7 @@ func TestCheckpointsOutliveTheUnit(t *testing.T) {
 	unit.k13.grow(many)
 	unit.run()
 	second := unit.waitFor(3 + many)
-	proof, err := unit.k13.between(3, 3+many)
+	proof, err := unit.k13.between(1, 3, 3+many)
 	if err != nil {
 		t.Fatal(err)
 	}

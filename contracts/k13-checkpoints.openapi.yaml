@@ -5,12 +5,14 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.3.0
+  version: 0.4.0
   description: >
     The signed checkpoints of the evidence chain (K13 LLD 4.1). The unit k13-checkpoint answers. It
     signs the tree that k13-acceptor reports, after it has proved that the tree contains the one it
     signed before, and keeps every checkpoint in a store of its own. Checkpoints need no rights,
     because they contain only hashes; whoever relies on one checks both signatures of its note.
+    When a restore has lost entries, the next epoch begins with a tree of its own (K13 LLD 6.1). The
+    checkpoints of the epoch before stay here, also those about entries that are lost.
     Proofs about entries and between checkpoints are in k13.evidence.v1.
   license:
     name: AGPL-3.0-only
@@ -38,13 +40,25 @@ paths:
         The checkpoint that was signed last, with its time stamp if it has one. Not found as long as
         none was signed. Whoever keeps this answer outside of the installation can show after a restore
         whether entries are lost (known_checkpoints of k13.configuration.v1).
+        Each parameter leaves out some checkpoints, and the answer is the last one of the others.
+        With epoch and within one can go through all checkpoints of an epoch, from its end.
       security: []
       parameters:
         - name: stamped
           in: query
           required: false
-          description: With true the last checkpoint that has a time stamp of its own
+          description: With true only checkpoints that have a time stamp of their own
           schema: { type: boolean }
+        - name: epoch
+          in: query
+          required: false
+          description: Only checkpoints of this epoch
+          schema: { type: integer, minimum: 1 }
+        - name: within
+          in: query
+          required: false
+          description: Only checkpoints of trees with at most this number of entries
+          schema: { type: integer, minimum: 1 }
       responses:
         "200":
           description: The checkpoint
@@ -136,7 +150,8 @@ components:
           description: >
             Size of the next checkpoint with a time stamp, if this one has none. That time stamp
             counts for this one too: a consistency proof shows that its tree contains this one.
-            Absent as long as no later checkpoint of the epoch has one.
+            Absent as long as no later checkpoint of the epoch has one for which there is such a proof.
+            After a restore there is none across the entries that are lost.
           type: integer
           minimum: 1
     Health:

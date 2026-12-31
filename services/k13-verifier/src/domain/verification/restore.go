@@ -24,7 +24,6 @@ type Restore struct {
 	RestoredSize  uint64    `json:"restored_size"`
 	RestoredRoot  wire.Hash `json:"restored_root"`
 	Reason        string    `json:"reason"`
-	SecondPerson  bool      `json:"second_person"`
 }
 
 // begins checks that a restore stands where an epoch begins and nowhere else, and that it says about the
@@ -46,9 +45,6 @@ func (c *check) begins(at *epoch, place string, entry auditpackage.Entry) {
 	at.Restore = &said
 	if said.Epoch != at.Number {
 		c.report.Faults.add("%s: it says that it begins epoch %d", place, said.Epoch)
-	}
-	if !said.SecondPerson {
-		c.report.Faults.add("%s: no second person has confirmed the new epoch", place)
 	}
 	if c.before != nil {
 		c.compareRestore(place, said)

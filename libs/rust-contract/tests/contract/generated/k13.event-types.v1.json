@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.42.0",
+ "version": "0.48.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -645,7 +645,7 @@
   },
   {
    "type": "k13.timestamp",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k13"
    ],
@@ -865,7 +865,7 @@
   },
   {
    "type": "system.restore",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k13"
    ],
@@ -3566,6 +3566,9 @@
    "type.k13.timestamp": {
     "type": "object",
     "properties": {
+     "epoch": {
+      "type": "number"
+     },
      "size": {
       "type": "number"
      },
@@ -4275,9 +4278,6 @@
        "backup_restore",
        "storage_loss"
       ]
-     },
-     "second_person": {
-      "type": "boolean"
      }
     },
     "additionalProperties": false

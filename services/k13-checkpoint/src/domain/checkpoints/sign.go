@@ -37,6 +37,13 @@ func (s *Signer) sign(ctx context.Context) error {
 	if err := last.contradicts(tree); err != nil {
 		return err
 	}
+	isNew, err := s.isNew(ctx, last, tree)
+	if err != nil {
+		return err
+	}
+	if isNew {
+		return s.cross(ctx, last, tree)
+	}
 	if err := s.trace(ctx, tree); err != nil {
 		return err
 	}
@@ -60,19 +67,37 @@ func (s *Signer) follow(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
-	note, keys, err := checkpoint.Sign(ctx, s.ports.Keys, published, s.describe(tree))
+	signed, err := s.seal(ctx, published, tree)
 	if err != nil {
 		return err
 	}
-	return s.add(ctx, last.Tree, Signed{Tree: tree, Note: note, Created: wire.Now(), Keys: keys})
+	return s.add(ctx, last.Tree, signed)
+}
+
+// seal returns the checkpoint of a tree with both signatures.
+func (s *Signer) seal(ctx context.Context, published jose.KeySet, tree Tree) (Signed, error) {
+	note, keys, err := checkpoint.Sign(ctx, s.ports.Keys, published, s.describe(tree))
+	if err != nil {
+		return Signed{}, err
+	}
+	return Signed{Tree: tree, Note: note, Created: wire.Now(), Keys: keys}, nil
+}
+
+// find returns the last checkpoint of those that are looked at; its size is zero if there is none.
+func (s *Signer) find(ctx context.Context, of Which) (Signed, error) {
+	found, err := s.ports.Register.Last(ctx, of)
+	if errors.Is(err, ErrNotFound) {
+		return Signed{}, nil
+	}
+	return found, err
 }
 
 // latest returns the last checkpoint; its size is zero if there is none. A register that has lost it, e.g.
 // with a server that took over too early, gets it back: this process still has it, and the next tree must
 // not be compared with an older one.
 func (s *Signer) latest(ctx context.Context) (Signed, error) {
-	last, err := s.ports.Register.Latest(ctx)
-	if err != nil && !errors.Is(err, ErrNotFound) {
+	last, err := s.find(ctx, Which{})
+	if err != nil {
 		return Signed{}, err
 	}
 	if s.proven.after(last) {
@@ -114,10 +139,11 @@ func (s *Signer) canWait(last Signed) bool {
 	return state != Halted && age >= 0 && age < rest
 }
 
-// contradicts returns what can be said against a tree without a proof.
+// contradicts returns what can be said against a tree without a proof. What the next epoch says about the last
+// one is looked at when it begins (crossing.go).
 func (last Signed) contradicts(tree Tree) error {
 	switch {
-	case last.Size == 0:
+	case last.Size == 0 || tree.Epoch == last.Epoch+1:
 		return nil
 	case tree.Epoch != last.Epoch:
 		return fmt.Errorf("%w: it is that of epoch %d, not %d", ErrContradiction, tree.Epoch, last.Epoch)
@@ -129,33 +155,42 @@ func (last Signed) contradicts(tree Tree) error {
 	return nil
 }
 
-// compare proves that a tree contains one that was signed. Whoever can change the register could change what
-// is compared, so its note needs both signatures by keys that K18 publishes.
-func (s *Signer) compare(ctx context.Context, published jose.KeySet, last Signed, tree Tree) error {
-	keys := make([]jose.PublicKey, 0, len(last.Keys))
-	for _, key := range last.Keys {
+// check looks at the note of a checkpoint. Whoever can change the register could change what a tree is compared
+// with, so the note needs both signatures by keys that K18 publishes, and has to say what stands beside it.
+func (s *Signer) check(published jose.KeySet, signed Signed) error {
+	keys := make([]jose.PublicKey, 0, len(signed.Keys))
+	for _, key := range signed.Keys {
 		known, found := published.Find(key.KeyID)
 		if !found {
 			return fmt.Errorf("the key %.120q of a checkpoint is not published by K18", key.KeyID)
 		}
 		keys = append(keys, known)
 	}
-	next := s.describe(tree)
-	earlier, err := checkpoint.Open(last.Note, next.Origin, keys...)
+	expected := s.describe(signed.Tree)
+	said, err := checkpoint.Open(signed.Note, expected.Origin, keys...)
 	if err != nil {
 		return fmt.Errorf("%w: its note was changed: %w", ErrContradiction, err)
 	}
-	if earlier.Size != last.Size || earlier.Root != last.Root {
+	if said != expected {
 		return fmt.Errorf("%w: its note is about another tree", ErrContradiction)
 	}
-	s.trust(last)
+	s.trust(signed)
+	return nil
+}
+
+// compare proves that a tree contains an earlier one of its epoch that was signed.
+func (s *Signer) compare(ctx context.Context, published jose.KeySet, earlier Signed, tree Tree) error {
+	if err := s.check(published, earlier); err != nil {
+		return err
+	}
 	var proof []wire.Hash
-	if earlier.Size < next.Size {
-		if proof, err = s.ports.Log.Consistency(ctx, earlier.Size, next.Size); err != nil {
+	if earlier.Size < tree.Size {
+		var err error
+		if proof, err = s.ports.Log.Consistency(ctx, tree.Epoch, earlier.Size, tree.Size); err != nil {
 			return err
 		}
 	}
-	if err := next.Contains(earlier, proof); err != nil {
+	if err := s.describe(tree).Contains(s.describe(earlier.Tree), proof); err != nil {
 		return fmt.Errorf("%w: %w", ErrContradiction, err)
 	}
 	return nil
@@ -171,15 +206,22 @@ func (s *Signer) add(ctx context.Context, after Tree, signed Signed) error {
 	if err != nil {
 		return err
 	}
-	s.trust(signed)
-	s.keep(signed)
-	s.log.Info("checkpoint signed", "entries", signed.Size)
-	s.send(ctx, "k13.checkpoint.created", struct {
-		Epoch uint64    `json:"epoch"`
-		Size  uint64    `json:"size"`
-		Root  wire.Hash `json:"root"`
-	}(signed.Tree))
+	s.announce(ctx, signed)
 	return nil
+}
+
+// announce tells the others of new checkpoints that are in the register.
+func (s *Signer) announce(ctx context.Context, signed ...Signed) {
+	for _, each := range signed {
+		s.trust(each)
+		s.keep(s.proven)
+		s.log.Info("checkpoint signed", "entries", each.Size)
+		s.send(ctx, "k13.checkpoint.created", struct {
+			Epoch uint64    `json:"epoch"`
+			Size  uint64    `json:"size"`
+			Root  wire.Hash `json:"root"`
+		}(each.Tree))
+	}
 }
 
 // keep remembers the last checkpoint for those who ask how the signing goes.

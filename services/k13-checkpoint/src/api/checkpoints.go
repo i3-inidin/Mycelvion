@@ -39,23 +39,22 @@ func (a *API) Provided() server.Provided {
 	}}
 }
 
-// latestCheckpoint returns the checkpoint that was signed last, or the last one that has a time stamp.
+// latestCheckpoint returns the checkpoint that was signed last, of all or of those that the request asks about.
 func (a *API) latestCheckpoint(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	if err := a.complete(); err != nil {
 		return nil, err
 	}
-	if request.Query.Get("stamped") != "true" {
-		found, err := a.Checkpoints.Latest(ctx)
-		return a.shown(ctx, found, err)
-	}
-	state, err := a.Stamps.State(ctx)
+	epoch, err := asked(request, "epoch")
 	if err != nil {
 		return nil, err
 	}
-	if state.Stamp.Size == 0 {
-		return nil, Catalogue.New("invalid.not_found", problem.WithCause(stamps.ErrNotFound))
+	within, err := asked(request, "within")
+	if err != nil {
+		return nil, err
 	}
-	found, err := a.Checkpoints.Find(ctx, state.Stamp.Epoch, state.Stamp.Size)
+	found, err := a.Checkpoints.Last(ctx, checkpoints.Which{
+		Epoch: epoch, Within: within, Stamped: request.Query.Get("stamped") == "true",
+	})
 	return a.shown(ctx, found, err)
 }
 
@@ -77,14 +76,20 @@ func (a *API) getCheckpoint(ctx context.Context, request *server.Request) (*serv
 	if err != nil {
 		return nil, err
 	}
-	var epoch uint64
-	if text := request.Query.Get("epoch"); text != "" {
-		if epoch, err = number("epoch", text); err != nil {
-			return nil, err
-		}
+	epoch, err := asked(request, "epoch")
+	if err != nil {
+		return nil, err
 	}
 	found, err := a.Checkpoints.Find(ctx, epoch, size)
 	return a.shown(ctx, found, err)
+}
+
+// asked returns a number from the query, or zero if the request does not have it.
+func asked(request *server.Request, name string) (uint64, error) {
+	if text := request.Query.Get(name); text != "" {
+		return number(name, text)
+	}
+	return 0, nil
 }
 
 // number reads a whole number. It matches the contract; what cannot be read is beyond every range.
