@@ -1,0 +1,273 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k05-assistant.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k15-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k15.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k15"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k15-configuration.TestSet": {
+    "type": "object",
+    "required": [
+     "name",
+     "version",
+     "area",
+     "cases"
+    ],
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     },
+     "version": {
+      "$ref": "#/$defs/k15-configuration.Version"
+     },
+     "area": {
+      "description": "Area in which the test people ask; whoever sees its results needs the right there",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Area"
+       }
+      ]
+     },
+     "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.Case"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k15-configuration.Name": {
+    "description": "Name of a test set, a case or a test person; it stands in results and log lines",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "k15-configuration.Version": {
+    "description": "Changes with the content of the test set, for example a number or a commit",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k15-configuration.Case": {
+    "description": "A question of one test person with what has to come of it",
+    "type": "object",
+    "required": [
+     "name",
+     "question_class",
+     "person",
+     "question",
+     "expect"
+    ],
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     },
+     "question_class": {
+      "$ref": "#/$defs/k15-configuration.QuestionClass"
+     },
+     "person": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     },
+     "question": {
+      "$ref": "#/$defs/k05-assistant.QuestionText"
+     },
+     "language": {
+      "$ref": "#/$defs/k05-assistant.Language"
+     },
+     "spaces": {
+      "$ref": "#/$defs/k05-assistant.Spaces"
+     },
+     "expect": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/k15-configuration.ExpectedAnswer"
+       },
+       {
+        "$ref": "#/$defs/k15-configuration.ExpectedAbstention"
+       }
+      ]
+     },
+     "hidden_from": {
+      "description": "Test people who must not get this answer. Each of them asks the same question: neither one of the expected sources nor one of the expected phrases may come back.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.Name"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "dependentSchemas": {
+     "hidden_from": {
+      "properties": {
+       "expect": {
+        "$ref": "#/$defs/k15-configuration.ExpectedAnswer"
+       }
+      }
+     }
+    }
+   },
+   "k15-configuration.QuestionClass": {
+    "description": "What kind of question it is by ADR-0040, which has other times for each",
+    "type": "string",
+    "enum": [
+     "simple",
+     "complex"
+    ]
+   },
+   "k05-assistant.QuestionText": {
+    "description": "The question, with at least one character that is not a space",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 8000,
+    "pattern": "\\S"
+   },
+   "k05-assistant.Language": {
+    "description": "Language the person works in. An answer has the language of its question; this one counts when the question does not show it.\n",
+    "type": "string",
+    "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+   },
+   "k05-assistant.Spaces": {
+    "description": "Only knowledge of these knowledge spaces (K09); they must be within the token's scope",
+    "type": "array",
+    "maxItems": 50,
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.SpaceId"
+    }
+   },
+   "k09-retrieval.SpaceId": {
+    "description": "Short name of a knowledge space, unique in its area. A token can be narrowed to it with the scope read:space/<id>.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "k15-configuration.ExpectedAnswer": {
+    "type": "object",
+    "required": [
+     "claims"
+    ],
+    "properties": {
+     "claims": {
+      "description": "Each of them has to be in the answer; the answer may say more",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.ExpectedClaim"
+      }
+     },
+     "never": {
+      "description": "None of these phrases may stand in a claim, for example a figure that is out of date",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.Phrase"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k15-configuration.ExpectedClaim": {
+    "type": "object",
+    "required": [
+     "says",
+     "cites"
+    ],
+    "properties": {
+     "says": {
+      "description": "One of these phrases stands in the claim, for example the same figure in two languages",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.Phrase"
+      }
+     },
+     "cites": {
+      "description": "One of these sources stands behind the claim, by the title or the link of the original",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 2000
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k15-configuration.Phrase": {
+    "description": "Words that stand in a claim one after the other. Only words and numbers are compared, not their case and not the signs between them.\n",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 500,
+    "pattern": "\\S"
+   },
+   "k15-configuration.ExpectedAbstention": {
+    "type": "object",
+    "required": [
+     "abstains"
+    ],
+    "properties": {
+     "abstains": {
+      "description": "The assistant does not answer, for one of these reasons (k05.assistant.v1, Answer)",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "enum": [
+        "no_evidence",
+        "insufficient",
+        "contradictory",
+        "outdated"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "document": {
+    "title": "K15 configuration of an installation (contract k15.configuration.v1)",
+    "description": "What the operator decides for the quality of the answers (K15 LLD 4): the test sets and when they run. One JSON document per installation, kept in version control and read when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration; without a test set nobody measures the quality. It never contains a secret, and the people in it are test people, never employees. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k15.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k15"
+    ],
+    "type": "object",
+    "properties": {
+     "nightly": {
+      "description": "Time of day in UTC at which all test sets run, one after the other; default 01:00",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+     },
+     "launched": {
+      "description": "First day of regular use. Three months later the target for correct answers rises from 80 to 90 percent (ADR-0009); without this day it stays at 80.\n",
+      "type": "string",
+      "format": "date"
+     },
+     "test_sets": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/$defs/k15-configuration.TestSet"
+      }
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

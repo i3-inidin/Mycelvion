@@ -134,7 +134,7 @@ Only words and numbers are compared, not their case and not the signs between th
 
 ### 4.2 Runs
 
-- **When.** Every night, after the first start of a new version of the platform, and when somebody with the right `quality.manage` starts one by hand.
+- **When.** Every night, after the first start of a new version of the platform, and when somebody with the right `quality.manage` starts one by hand. During the first ten minutes after its start the unit begins nothing by itself, because the others start as well. A night that it missed is made up for.
 - **One at a time,** question after question, each in a conversation and a run (I-01) of its own. The conversation is deleted afterwards. The times are those of a platform that does its daily work, not of a load test.
 - **Test people** are people of the installation without an employee behind them. The runner asks with a token for the one whose question it is, so K03 and K09 decide about them as about everybody else, and what they find out about rights is real. How the runner gets these tokens is open (L15-5).
 - **A run that cannot ask** ends as `failed` with the error: there is a halt, K05 cannot be reached, a test person gets no token. It says nothing about the quality, and nobody tries again before the next night. A question that K05 takes and cannot answer is a result: it counts as `unanswered`. When K05 has too much to do to begin with a question, the runner asks once more after the time that K05 names, and this wait is part of the time until the answer.
