@@ -1,13 +1,15 @@
-//! Plays K18 as far as components check signatures: it publishes the keys of a test.
+//! Plays K18 as far as components check signatures and need data keys: it publishes the keys of a
+//! test, and wraps and opens data keys.
 
 use std::future::ready;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use http::StatusCode;
-use mycelvion_contract::{Catalogue, Cause};
+use mycelvion_contract::{Catalogue, Cause, Problem};
 use mycelvion_service::local_installation::{Installation, catalogue};
 use mycelvion_service::{Answer, Outcome, Provided, Request, Server};
 
+use super::wrapping::WrappingKeys;
 use super::{LocalKeys, parts};
 use crate::keys::CONTRACT;
 
@@ -21,6 +23,7 @@ pub struct KeyService {
 
 struct Kept {
     keys: Arc<LocalKeys>,
+    wrapping: WrappingKeys,
     catalogue: Arc<Catalogue>,
     failure: Mutex<Option<&'static str>>,
 }
@@ -35,11 +38,17 @@ impl KeyService {
         let keys = Arc::<LocalKeys>::default();
         let kept = Arc::new(Kept {
             keys: Arc::clone(&keys),
+            wrapping: WrappingKeys::default(),
             catalogue: catalogue("k18")?,
             failure: Mutex::default(),
         });
         let publish = |kept: Arc<Kept>, request: Request| ready(kept.publish(&request));
-        let provided = Provided::new(CONTRACT)?.handle("jwksForPurpose", &kept, publish);
+        let wrap = |kept: Arc<Kept>, request: Request| ready(kept.wrap(&request));
+        let unwrap = |kept: Arc<Kept>, request: Request| ready(kept.unwrap(&request));
+        let provided = Provided::new(CONTRACT)?
+            .handle("jwksForPurpose", &kept, publish)
+            .handle("wrap", &kept, wrap)
+            .handle("unwrap", &kept, unwrap);
         let server = Server::new(parts("k18", provided)?)?;
         let address = installation.serve("k18", server).await?;
         Ok(Self {
@@ -66,10 +75,24 @@ impl Kept {
         self.failure.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Refuses as long as the test wants it.
+    fn working(&self) -> Result<(), Problem> {
+        let failure = *self.failure();
+        failure.map_or(Ok(()), |reason| Err(self.catalogue.problem(reason)))
+    }
+
+    fn wrap(&self, request: &Request) -> Outcome {
+        self.working()?;
+        self.wrapping.wrap(&self.catalogue, request)
+    }
+
+    fn unwrap(&self, request: &Request) -> Outcome {
+        self.working()?;
+        self.wrapping.open(&self.catalogue, request)
+    }
+
     fn publish(&self, request: &Request) -> Outcome {
-        if let Some(reason) = *self.failure() {
-            return Err(self.catalogue.problem(reason));
-        }
+        self.working()?;
         let keys = self
             .keys
             .published(request.path("purpose").unwrap_or_default());

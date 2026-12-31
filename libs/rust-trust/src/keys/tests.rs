@@ -14,14 +14,14 @@ use crate::local_kernel::KeyService;
 const TOKENS: &str = "k19.action-token";
 
 /// What K20 knows of the keys, with the stand-in of K18 behind it.
-struct Setup {
+pub(super) struct Setup {
     /// Runs the stand-in as long as it is there.
     _installation: Installation,
-    service: KeyService,
-    keys: Keys,
+    pub(super) service: KeyService,
+    pub(super) keys: Keys,
 }
 
-async fn setup() -> Setup {
+pub(super) async fn setup() -> Setup {
     let installation = Installation::new().unwrap();
     let service = KeyService::start(&installation).await.unwrap();
     service.keys.renew(TOKENS, None).unwrap();
