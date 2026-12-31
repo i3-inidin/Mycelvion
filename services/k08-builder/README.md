@@ -10,7 +10,7 @@ An agent begins as a draft: empty, with a [template](src/domain/templates), or w
 
 | Contract | Version | Role |
 |---|---|---|
-| `k08.builder.v1` | 0.8 | provided: `listTemplates`, `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
+| `k08.builder.v1` | 0.9 | provided: `listTemplates`, `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
 | `k08.test-case.v1` | 0.2 | checked when a test set is saved |
 | `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published`, `k08.revalidation.passed`, `k08.revalidation.failed` |
 | `k06.runtime.v1` | 0.6 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |

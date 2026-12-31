@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- `k08.builder.v1` 0.9: the report on a test run says how many runs of the same definition and cases have failed before.
 - `k08.builder.v1` 0.8: a template says what it needs of the installation, and a new draft what the installation calls it.
 - The test set of an agent to which the rule of two can refuse nothing no longer lacks a case of that rule.
 - `k08.builder.v1` 0.7: a revalidation names the admission in K04, and it ends when K04 does not wait for the tests any more.

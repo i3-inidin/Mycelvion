@@ -3,6 +3,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -70,6 +71,28 @@ func TestATestedDraftBecomesAVersion(t *testing.T) {
 	if len(told) != 1 || about.Entry != want.Entry || about.Version != want.Version || about.Run != want.Run {
 		t.Errorf("events %+v, the first about %+v", told, about)
 	}
+}
+
+// TestAReportSaysHowOftenTheSameHasFailed is about an agent that does not pass every time. It can be published, but
+// whoever admits it sees that.
+func TestAReportSaysHowOftenTheSameHasFailed(t *testing.T) {
+	stage := start(t)
+	draft, first := stage.publishable()
+	guesses := standin.Script{Answer: "Order 17 is late."}
+	failed := stage.everyCase(draft, map[string]standin.Script{"searches": guesses})
+	var tried runs.Run
+	stage.must(tries(draft.ID, "searches"), &tried)
+	tried = stage.ends(tried.ID)
+	last := stage.everyCase(draft, map[string]standin.Script{"searches": lookup})
+	if failed.State != runs.Failed || tried.State != runs.Failed || last.State != runs.Passed {
+		t.Fatalf("runs %s, %s and %s", failed.State, tried.State, last.State)
+	}
+	if before := []int{
+		first.Report.FailedBefore, failed.Report.FailedBefore, last.Report.FailedBefore,
+	}; !slices.Equal(before, []int{0, 0, 1}) {
+		t.Errorf("failed before %v", before)
+	}
+	stage.must(publishes(draft.ID, last.ID, "1.0.0"), nil)
 }
 
 func TestAPublishedDraftStaysAsItIs(t *testing.T) {

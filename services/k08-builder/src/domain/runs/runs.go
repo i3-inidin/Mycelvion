@@ -116,6 +116,9 @@ func (r *Runs) begin(ctx context.Context, book Book, run Run) (Run, error) {
 	}
 	tests := run.tests()
 	run.SuiteHash, run.Progress.Of = hash, len(tests)
+	if run.Plan.FailedBefore, err = book.FailedBefore(ctx, run); err != nil {
+		return Run{}, err
+	}
 	if err := book.AddRun(ctx, run, tests); err != nil {
 		return Run{}, err
 	}
