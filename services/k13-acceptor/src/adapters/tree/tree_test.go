@@ -18,15 +18,32 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 )
 
-// open opens the log of a directory until the test ends.
-func open(t *testing.T, directory string) *tree.Tree {
+// mount takes a directory as the volume of the log until the test ends.
+func mount(t *testing.T, directory string) *tree.Volume {
 	t.Helper()
-	opened, err := tree.Open(directory, 1)
+	volume, err := tree.Mount(directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = opened.Close() })
+	t.Cleanup(func() { _ = volume.Close() })
+	return volume
+}
+
+// open opens the log of an epoch until the test ends.
+func open(t *testing.T, on *tree.Volume, epoch uint64) *tree.Tree {
+	t.Helper()
+	opened, err := on.Open(epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(opened.Close)
 	return opened
+}
+
+// first opens the log of the first epoch in a directory until the test ends.
+func first(t *testing.T, directory string) *tree.Tree {
+	t.Helper()
+	return open(t, mount(t, directory), 1)
 }
 
 // contents returns entries with different texts for places from first on.
@@ -66,8 +83,8 @@ func file(directory, name string) string {
 }
 
 func TestRoundsOfAnySizeKeepTheirOrder(t *testing.T) {
-	directory := treetest.Volume(t)
-	log := open(t, directory)
+	volume := mount(t, treetest.Volume(t))
+	log := open(t, volume, 1)
 	var expected uint64
 	for _, count := range []int{1, 254, 1, 1, 256, 999, 2} {
 		expected = fill(t, log, expected, count)
@@ -75,10 +92,8 @@ func TestRoundsOfAnySizeKeepTheirOrder(t *testing.T) {
 			t.Fatalf("%d entries, expected %d", found, expected)
 		}
 	}
-	if err := log.Close(); err != nil {
-		t.Fatal(err)
-	}
-	log = open(t, directory)
+	log.Close()
+	log = open(t, volume, 1)
 	if found := size(t, log); found != expected {
 		t.Fatalf("%d entries after opening again, expected %d", found, expected)
 	}
@@ -97,28 +112,16 @@ func TestRoundsOfAnySizeKeepTheirOrder(t *testing.T) {
 }
 
 func TestEntriesForAnotherPlaceAreNotWritten(t *testing.T) {
-	log := open(t, treetest.Volume(t))
+	log := first(t, treetest.Volume(t))
 	fill(t, log, 0, 3)
-	for _, first := range []uint64{2, 4} {
-		if err := log.Append(t.Context(), first, contents(first, 1)); !errors.Is(err, chain.ErrContradiction) {
-			t.Errorf("place %d: %v", first, err)
+	for _, place := range []uint64{2, 4} {
+		if err := log.Append(t.Context(), place, contents(place, 1)); !errors.Is(err, chain.ErrContradiction) {
+			t.Errorf("place %d: %v", place, err)
 		}
 	}
 	if found := size(t, log); found != 3 {
 		t.Errorf("%d entries", found)
 	}
-}
-
-func TestOneProcessWrites(t *testing.T) {
-	directory := treetest.Volume(t)
-	first := open(t, directory)
-	if _, err := tree.Open(directory, 1); !errors.Is(err, tree.ErrInUse) {
-		t.Fatalf("second opening: %v", err)
-	}
-	if err := first.Close(); err != nil {
-		t.Fatal(err)
-	}
-	open(t, directory)
 }
 
 // flip changes one bit in the middle of a file.
@@ -142,7 +145,7 @@ func TestChangesOnTheVolumeAreFound(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			directory := treetest.Volume(t)
-			log := open(t, directory)
+			log := first(t, directory)
 			fill(t, log, 0, 300)
 			change(t, directory, test.name, test.edit)
 			_, err := log.Read(t.Context(), chain.Section{First: 0, Count: 256})
@@ -159,7 +162,7 @@ func TestChangesOnTheVolumeAreFound(t *testing.T) {
 // Whoever changes an entry can change its leaf as well. Then it no longer fits the hashes above.
 func TestAnEntryChangedTogetherWithItsLeafIsFound(t *testing.T) {
 	directory := treetest.Volume(t)
-	log := open(t, directory)
+	log := first(t, directory)
 	fill(t, log, 0, 300)
 	change(t, directory, layout.EntriesPath(0, 0), func(content []byte) []byte {
 		return bytes.Replace(content, []byte(`{"entry":7}`), []byte(`{"entry":8}`), 1)
@@ -176,7 +179,7 @@ func TestAnEntryChangedTogetherWithItsLeafIsFound(t *testing.T) {
 
 func TestATreeThatWasChangedDoesNotGrow(t *testing.T) {
 	directory := treetest.Volume(t)
-	log := open(t, directory)
+	log := first(t, directory)
 	fill(t, log, 0, 600)
 	inner := layout.TilePath(1, 0, layout.PartialTileSize(1, 0, 600))
 	change(t, directory, inner, flip)
@@ -208,15 +211,14 @@ func change(t *testing.T, directory, name string, edit func([]byte) []byte) {
 
 func TestALogWithoutItsSizeIsNotTakenForANewOne(t *testing.T) {
 	directory := treetest.Volume(t)
-	log := open(t, directory)
+	volume := mount(t, directory)
+	log := open(t, volume, 1)
 	fill(t, log, 0, 3)
-	if err := log.Close(); err != nil {
-		t.Fatal(err)
-	}
+	log.Close()
 	if err := os.RemoveAll(file(directory, ".state")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tree.Open(directory, 1); !errors.Is(err, chain.ErrContradiction) {
+	if _, err := volume.Open(1); !errors.Is(err, chain.ErrContradiction) {
 		t.Errorf("error %v", err)
 	}
 }
@@ -227,7 +229,7 @@ func TestAFailureToWriteIsAnErrorAndPasses(t *testing.T) {
 	for name, path := range map[string]string{"entries": "tile", "lock": ".state/treeState.lock"} {
 		t.Run(name, func(t *testing.T) {
 			directory := treetest.Volume(t)
-			log := open(t, directory)
+			log := first(t, directory)
 			fill(t, log, 0, 2)
 			original, aside := file(directory, path), filepath.Join(directory, "aside")
 			if err := os.Rename(original, aside); err != nil {
@@ -268,7 +270,7 @@ func obstruct(t *testing.T, path, was string) {
 
 func TestTheProbeNoticesAVolumeThatTakesNothing(t *testing.T) {
 	directory := treetest.Volume(t)
-	log := open(t, directory)
+	log := first(t, directory)
 	if err := log.Probe(t.Context()); err != nil {
 		t.Fatal(err)
 	}

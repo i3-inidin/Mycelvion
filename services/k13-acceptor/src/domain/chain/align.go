@@ -19,12 +19,16 @@ const restoreSize = 1000
 // Nothing is written before it is clear that the log is the right one. A round goes to the index first.
 // So the index may be ahead of the log by the last round, and that round is finished with the content
 // the index still has. An index that is behind was restored or created anew, and gets the entries from
-// the log. Everything else is a contradiction: entries that were confirmed are missing, or were replaced.
+// the log, also those of the epochs that have ended. Everything else is a contradiction: entries that were
+// confirmed are missing, or were replaced.
 func (c *Chain) align(ctx context.Context) (Head, error) {
 	step, cancel := context.WithTimeout(ctx, stepLimit)
 	defer cancel()
 	size, err := c.tree.Size(step)
 	if err != nil {
+		return Head{}, err
+	}
+	if err := c.trace(step); err != nil {
 		return Head{}, err
 	}
 	if err := c.vet(step, size); err != nil {
@@ -41,7 +45,12 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 	if indexed > size {
 		head, err = c.finish(step, head, indexed)
 	} else {
-		head, err = c.catchUp(ctx, head, size)
+		head, err = c.catchUp(ctx, confirmed{c.epoch, size}, head)
+	}
+	for _, each := range c.past {
+		if err == nil {
+			err = c.reindex(ctx, each)
+		}
 	}
 	if err != nil {
 		return Head{}, err
@@ -70,21 +79,38 @@ func (c *Chain) identify(ctx context.Context, size uint64) error {
 		return nil
 	}
 	last, err := c.checkpoints.Latest(ctx)
-	switch {
-	case errors.Is(err, ErrUnsigned):
+	if errors.Is(err, ErrUnsigned) {
 		c.log.Info("there is no checkpoint to compare the log with", "entries", size)
 		c.identified = true
 		return nil
-	case err != nil:
-		return fmt.Errorf("the log cannot be compared with the last checkpoint: %w", err)
-	case last.Epoch != c.epoch:
-		return fmt.Errorf("the log is that of epoch %d, the last checkpoint is about epoch %d: %w",
-			c.epoch, last.Epoch, ErrContradiction)
-	case last.Size > size:
-		return fmt.Errorf("the log has %d entries, the last checkpoint is about %d: %w",
-			size, last.Size, ErrContradiction)
 	}
-	root, err := c.tree.Root(ctx, last.Size)
+	if err != nil {
+		return fmt.Errorf("the log cannot be compared with the last checkpoint: %w", err)
+	}
+	if err := c.follows(ctx, size, last); err != nil {
+		return err
+	}
+	c.identified = true
+	return nil
+}
+
+// follows returns nil when the log goes on from the tree that was signed last. That is a tree of the epoch
+// before as long as nobody has signed the change to this one. What is left has to contain it then, or it has
+// more entries and the beginning of this epoch says that they are lost.
+func (c *Chain) follows(ctx context.Context, size uint64, last Signed) error {
+	of := confirmed{c.epoch, size}
+	if len(c.past) > 0 && last.Epoch == c.past[0].number {
+		of = c.past[0]
+		if last.Size > of.size && last.Size <= c.began.LostTo+1 {
+			c.log.Info("the last checkpoint is about entries that are lost", "entries", last.Size)
+			return nil
+		}
+	}
+	if last.Epoch != of.number || last.Size > of.size {
+		return fmt.Errorf("the log has %d entries of epoch %d, the last checkpoint is about %d of epoch %d: %w",
+			of.size, of.number, last.Size, last.Epoch, ErrContradiction)
+	}
+	root, err := of.record.Root(ctx, last.Size)
 	if err != nil {
 		return err
 	}
@@ -93,34 +119,33 @@ func (c *Chain) identify(ctx context.Context, size uint64) error {
 			last.Size, ErrContradiction)
 	}
 	c.log.Info("the log contains the tree of the last checkpoint", "entries", last.Size)
-	c.identified = true
 	return nil
 }
 
 // read returns entries of the log.
-func (c *Chain) read(ctx context.Context, part Section) ([]Placed, error) {
-	contents, err := c.tree.Read(ctx, part)
+func (e epoch) read(ctx context.Context, part Section) ([]Placed, error) {
+	contents, err := e.record.Read(ctx, part)
 	var placed []Placed
 	if err == nil {
 		placed, err = parse(part.First, contents)
 	}
 	if err != nil {
-		return nil, doubted(err, Spot{ofEntries, part.First, part.Count})
+		return nil, doubted(err, Spot{e.number, ofEntries, part.First, part.Count})
 	}
 	return placed, nil
 }
 
 // common returns the head after the last entry that both stores have, and checks that it is the same
 // entry in both.
-func (c *Chain) common(ctx context.Context, count uint64) (Head, error) {
+func (e epoch) common(ctx context.Context, count uint64) (Head, error) {
 	if count == 0 {
 		return Head{0, entry.Empty}, nil
 	}
-	last, err := c.read(ctx, Section{count - 1, 1})
+	last, err := e.read(ctx, Section{count - 1, 1})
 	if err != nil {
 		return Head{}, err
 	}
-	return Head{count, last[0].Leaf}, c.agree(ctx, last)
+	return Head{count, last[0].Leaf}, e.agree(ctx, last)
 }
 
 // finish appends the last round to the log when it did not get there.
@@ -148,13 +173,13 @@ func (c *Chain) finish(ctx context.Context, head Head, indexed uint64) (Head, er
 	return next, nil
 }
 
-// catchUp records the entries that the index lacks.
-func (c *Chain) catchUp(ctx context.Context, head Head, size uint64) (Head, error) {
-	if head.Size < size {
-		c.log.Warn("index is rebuilt from the log", "indexed", head.Size, "entries", size)
+// catchUp records the entries behind a head, which the index of an epoch lacks.
+func (c *Chain) catchUp(ctx context.Context, of confirmed, head Head) (Head, error) {
+	if head.Size < of.size {
+		c.log.Warn("index is rebuilt from the log", "indexed", head.Size, "entries", of.size)
 	}
-	for head.Size < size {
-		next, err := c.restore(ctx, head, size)
+	for head.Size < of.size {
+		next, err := of.restore(ctx, head)
 		if err != nil {
 			return Head{}, err
 		}
@@ -164,10 +189,10 @@ func (c *Chain) catchUp(ctx context.Context, head Head, size uint64) (Head, erro
 }
 
 // restore records the next entries after a head.
-func (c *Chain) restore(ctx context.Context, head Head, size uint64) (Head, error) {
+func (e confirmed) restore(ctx context.Context, head Head) (Head, error) {
 	ctx, cancel := context.WithTimeout(ctx, stepLimit)
 	defer cancel()
-	placed, err := c.read(ctx, Section{head.Size, min(size-head.Size, restoreSize)})
+	placed, err := e.read(ctx, Section{head.Size, min(e.size-head.Size, restoreSize)})
 	if err != nil {
 		return Head{}, err
 	}
@@ -175,7 +200,7 @@ func (c *Chain) restore(ctx context.Context, head Head, size uint64) (Head, erro
 	if err != nil {
 		return Head{}, err
 	}
-	return next, c.index.Restore(ctx, placed)
+	return next, e.index.Restore(ctx, placed)
 }
 
 // parse reads the contents of entries that stand one after the other.

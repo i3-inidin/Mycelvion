@@ -69,15 +69,16 @@ func TestWhatWasFoundWrongIsRemembered(t *testing.T) {
 	if at, err := index.Remembered(t.Context()); at != nil || err != nil {
 		t.Errorf("%+v, %v although nothing was found", at, err)
 	}
-	for _, at := range []chain.Spot{{Kind: "entries", First: 256, Second: 256}, {Kind: "root", First: 7}} {
+	for _, at := range []chain.Spot{
+		{Epoch: 2, Kind: "entries", First: 256, Second: 256}, {Epoch: 1, Kind: "root", First: 7},
+	} {
 		if err := index.Remember(t.Context(), &at); err != nil {
 			t.Fatal(err)
 		}
-		if found, err := index.Remembered(t.Context()); err != nil || found == nil || *found != at {
-			t.Errorf("%+v, %v", found, err)
-		}
-		if found, err := next.Remembered(t.Context()); found != nil || err != nil {
-			t.Errorf("%+v, %v in another epoch", found, err)
+		for _, each := range []*Index{index, next} { // whichever takes entries after a restart
+			if found, err := each.Remembered(t.Context()); err != nil || found == nil || *found != at {
+				t.Errorf("%+v, %v", found, err)
+			}
 		}
 	}
 	if err := index.Remember(t.Context(), nil); err != nil {

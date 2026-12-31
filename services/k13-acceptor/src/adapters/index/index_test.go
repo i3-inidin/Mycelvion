@@ -20,13 +20,13 @@ const source = "spiffe://test/k05"
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // open returns the index of an epoch in an empty database.
-func open(t *testing.T, epoch int) *Index {
+func open(t *testing.T, epoch uint64) *Index {
 	t.Helper()
 	migrations, err := fs.Sub(files, "migrations")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Index{storetest.Open(t, servicetest.New(t), migrations), epoch}
+	return (&Database{storetest.Open(t, servicetest.New(t), migrations)}).Epoch(epoch)
 }
 
 // placed returns entries with keys for places from first on.
@@ -76,7 +76,7 @@ func TestARoundIsRecordedWithItsContent(t *testing.T) {
 	if err != nil || len(contents) != 2 || string(contents[0]) != "content of 3" {
 		t.Errorf("the content of the last round is %q, %v", contents, err)
 	}
-	found, err := index.Find(t.Context(), []chain.Key{{Source: source, Key: "b"}, {Source: source, Key: "e"},
+	found, err := index.Find(t.Context(), 5, []chain.Key{{Source: source, Key: "b"}, {Source: source, Key: "e"},
 		{Source: "spiffe://test/k09", Key: "a"}, {Source: source, Key: "unused"}})
 	if err != nil || len(found) != 2 || found[chain.Key{Source: source, Key: "e"}] != 4 {
 		t.Errorf("found %v, %v", found, err)
@@ -99,6 +99,38 @@ func TestARoundIsRecordedAsAWhole(t *testing.T) {
 	}
 	if contents, err := index.Contents(t.Context(), 0); err != nil || len(contents) != 1 {
 		t.Errorf("the content of the round before is gone: %q, %v", contents, err)
+	}
+}
+
+// A restore can lose the entry of a key. Its row stays, and the key gets an entry in the next epoch.
+func TestAKeyBelongsToTheEntriesOfAnEpoch(t *testing.T) {
+	index := open(t, 1)
+	next, key := &Index{index.store, 2}, chain.Key{Source: source, Key: "b"}
+	if err := index.Reserve(t.Context(), placed(0, "a", "b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := next.Reserve(t.Context(), placed(0, "c", "d", "b")); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		in       *Index
+		size     uint64
+		sequence uint64
+		found    bool
+	}{
+		"its first entry":        {index, 2, 1, true},
+		"when that is lost":      {index, 1, 0, false},
+		"in the next epoch":      {next, 3, 2, true},
+		"before it is confirmed": {next, 2, 0, false},
+	} {
+		found, err := test.in.Find(t.Context(), test.size, []chain.Key{key})
+		if sequence, isFound := found[key]; err != nil || isFound != test.found || sequence != test.sequence {
+			t.Errorf("%s: %v, %v", name, found, err)
+		}
+	}
+	// The content of the round that was lost is the only trace of it.
+	if contents, err := index.Contents(t.Context(), 0); err != nil || len(contents) != 2 {
+		t.Errorf("content %q, %v", contents, err)
 	}
 }
 

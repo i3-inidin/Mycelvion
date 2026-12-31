@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.8.0
+  version: 0.9.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Every call except those for proofs
     requires the mandatory context from the interface catalogue. Two units answer this contract (K13
@@ -79,7 +79,9 @@ paths:
         component does not know the runs whose effects it has lost, e.g. K09 its deletions. With a
         token K03 decides: a person with the right audit.read on an area finds the entries of that
         area, whoever wrote them. Entries of other areas and entries without an area are not in the
-        answer, and it does not mention them (K13 LLD 5.1).
+        answer, and it does not mention them (K13 LLD 5.1). An answer is about one epoch and names
+        it. Those who also need what was written before a restore ask for each epoch, from the
+        first one on (K13 LLD 6.1).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -118,8 +120,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [entries]
+                required: [epoch, entries]
                 properties:
+                  epoch:
+                    description: Epoch the answer is about; the epochs before it have the lower numbers
+                    type: integer
+                    minimum: 1
                   entries:
                     type: array
                     items: { $ref: "k13-evidence.schemas.yaml#/$defs/StoredEntry" }
