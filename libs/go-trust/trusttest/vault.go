@@ -57,6 +57,8 @@ type Vault struct {
 	late    bool
 	journal []string
 	failure string
+	// halted are the purposes whose wrapping key is halted.
+	halted []string
 }
 
 // signingKeys are the keys of one purpose. One of the classical keys is set for dual purposes.
