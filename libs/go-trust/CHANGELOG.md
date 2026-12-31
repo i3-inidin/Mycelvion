@@ -22,7 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
 - Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs; all classes by rank with their descriptions.
 - Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs.
-- `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
+- `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
 - `keys.Certificate` says when a ring is destroyed and when no backup has it any more, and has the certificate as K18 has sent it. In tests a legal hold can keep a ring, and the key store can be slow.

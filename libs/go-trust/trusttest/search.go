@@ -15,12 +15,18 @@ import (
 // searchPage is the number of entries in one answer. It is small, so that tests see several pages.
 const searchPage = 3
 
+// epoch is the only one of the stand-in.
+const epoch = 1
+
 // searchEntries finds entries of the calling component in a run, or those of one type since a time.
 func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*server.Answer, error) {
 	query := request.Query
 	isBounded := query.Get("run") != "" || query.Get("type") != "" && query.Get("from") != ""
 	if request.Call.Token != nil || !isBounded {
 		return nil, c.catalogue.New("forbidden.denied")
+	}
+	if asked := query.Get("epoch"); asked != "" && asked != strconv.Itoa(epoch) {
+		return nil, c.catalogue.New("invalid.not_found")
 	}
 	after := -1
 	if text := query.Get("after"); text != "" {
@@ -66,7 +72,7 @@ func (c *Chain) isWanted(place int, request *server.Request) bool {
 func (c *Chain) stored(place int) map[string]any {
 	entry := c.entries[place]
 	shown := map[string]any{
-		"sequence": place, "leaf": leaf(place), "previous": leaf(place - 1), "type": entry.Type,
+		"epoch": epoch, "sequence": place, "leaf": leaf(place), "previous": leaf(place - 1), "type": entry.Type,
 		"version": entry.Version, "time": c.times[place], "source": entry.Source, "run": entry.Run,
 		"purpose": entry.Purpose, "fields": entry.Fields,
 	}
