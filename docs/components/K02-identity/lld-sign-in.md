@@ -139,6 +139,7 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 
 - K02 takes an id_token only from the unit it is made out to, which the certificate proves. So every instance of this unit can go on with a session, and a stolen id_token is worth nothing.
 - An id_token is no access token: its type is `JWT`, and no component accepts it. K01 keeps it sealed in its own session store and never gives it to a browser.
+- **Its signature holds longer than the session.** The key is `k02.access-token`. After a planned rotation K18 lets the replaced version verify for two more days (`keep_days` in [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), K18 LLD 4.7), and a session lives 8 h at most, so no rotation ends one. After an emergency rotation, a halt of the key, the locked version verifies nothing any more: every session with an id_token by it ends, and people sign in again. That is intended. The new version signs at once, so an instance can meet a key that it has not read yet. It then asks K18 again before it refuses anybody, and if K18 does not answer, that is a halt and no end of the session. The same holds for the subject token of an exchange (part 1, 5.4).
 - K02 looks up the session, the state of the person, their areas and their cut-off every time. The new token has the time of the sign-in, so a cut-off (part 1, 6.4) ends it like every other one.
 - Somebody with several areas works in one of them at a time, and K01 names it. Without a name it is the first one in alphabetical order.
 
