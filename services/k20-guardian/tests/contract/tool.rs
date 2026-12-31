@@ -101,8 +101,8 @@ async fn the_tool_gets_what_was_checked_and_nothing_else() {
     let length = format!("content-length: {}", PAYMENT.len());
     let host = format!("host: {}", tool.address);
     let expected = [
-        "accept: application/json",
         "accept-encoding: identity",
+        "accept: application/json",
         "authorization: Bearer sample",
         "connection: close",
         &length,
