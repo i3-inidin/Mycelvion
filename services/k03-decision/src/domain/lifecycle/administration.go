@@ -57,57 +57,6 @@ type Administration struct {
 	Signer    Signer
 }
 
-// List returns the shipped sets and the versions of an area that the person may read, without their
-// content. Without an area it is that of the token.
-func (a *Administration) List(ctx context.Context, call callctx.Call, area wire.Area) ([]Version, error) {
-	if area == "" {
-		area = call.Token.Area
-	}
-	own, err := a.Store.InArea(ctx, area)
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	all := append(a.shipped(), own...)
-	for index, version := range all {
-		if index == 0 || version.Set != all[index-1].Set {
-			names = append(names, version.Set)
-		}
-	}
-	readable, err := a.mayDo(ctx, call, toRead, area, names...)
-	if err != nil {
-		return nil, err
-	}
-	var found []Version
-	for _, version := range all {
-		if readable[version.Set] {
-			found = append(found, version)
-		}
-	}
-	if len(found) == 0 {
-		return nil, ErrDenied
-	}
-	return found, nil
-}
-
-// Get returns a version with its content. Whether it exists is only said to somebody who may read it.
-func (a *Administration) Get(ctx context.Context, call callctx.Call, set string, number int) (*Version, error) {
-	area := call.Token.Area
-	if err := a.may(ctx, call, toRead, resource(set, area), nil); err != nil {
-		return nil, err
-	}
-	for _, shipped := range a.shipped() {
-		if shipped.Set == set && shipped.Number == number {
-			return &shipped, nil
-		}
-	}
-	found, err := a.Store.Find(ctx, set, number)
-	if err == nil && (found == nil || found.Area != area) {
-		err = ErrUnknown
-	}
-	return found, err
-}
-
 // Propose stores a new version of a policy set that passes its checks.
 func (a *Administration) Propose(ctx context.Context, call callctx.Call, content Content) (*Version, error) {
 	if err := a.may(ctx, call, toManage, resource(content.Set, content.Area), nil); err != nil {
@@ -282,19 +231,4 @@ func (a *Administration) mayDo(
 // resource describes a set to the rules.
 func resource(set string, area wire.Area) decision.Resource {
 	return decision.Resource{Type: "PolicySet", ID: set, Attributes: map[string]any{"area": string(area)}}
-}
-
-// shipped returns the sets of the product release as versions.
-func (a *Administration) shipped() []Version {
-	versions := make([]Version, 0, 2)
-	for _, set := range []*policy.Set{a.Shipped.Baseline, a.Shipped.Default} {
-		versions = append(versions, Version{
-			Content: Content{
-				Set: set.Name, Policies: set.Text, Disabled: []string{}, Tests: a.Shipped.Examples,
-				Entities: a.Shipped.Written,
-			},
-			Tier: set.Tier, Number: set.Version, State: Active, Hash: set.Hash,
-		})
-	}
-	return versions
 }
