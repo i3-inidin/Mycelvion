@@ -54,7 +54,7 @@ func (r *run) try(ctx context.Context, candidate routing.Candidate, attempt *hea
 			attempt.Answered()
 		}
 	}
-	used, err := r.task.work(bounded, candidate, heard)
+	used, err := r.ask(bounded, candidate, heard)
 	if err == nil {
 		// A complete answer can be empty, or come as a whole.
 		heard()
@@ -79,6 +79,14 @@ func (r *run) try(ctx context.Context, candidate routing.Candidate, attempt *hea
 	}
 	r.entries = append(r.entries, entry)
 	return again
+}
+
+// ask lets the model do the task, unless nobody waits for that any more.
+func (r *run) ask(ctx context.Context, candidate routing.Candidate, heard func()) (used, error) {
+	if err := ctx.Err(); err != nil {
+		return used{}, err
+	}
+	return r.task.work(ctx, candidate, heard)
 }
 
 // fail draws the consequences of an attempt without a complete answer. It reports whether another

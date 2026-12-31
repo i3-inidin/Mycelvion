@@ -3,6 +3,7 @@
 package calls
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"slices"
@@ -107,4 +108,40 @@ func TestTheTokenEndsBeforeTheCall(t *testing.T) {
 	}
 	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large",
 		"prove large:complete step:done", "prove alone large:complete step:failed")
+}
+
+// Somebody leaves while the chain writes that a provider gets their call. Nothing is sent, and the entry gets its
+// end all the same.
+func TestACallerLeavesBeforeTheProviderIsAsked(t *testing.T) {
+	w := newWorld(t)
+	ctx, leave := context.WithCancel(t.Context())
+	w.writing = leave
+	if _, code := w.embed(ctx, candidate("large", 5), candidate("small", 1)); code != "k10.internal.unexpected" {
+		t.Errorf("ends with %q", code)
+	}
+	w.expect("reserve 5 for large", "begin large", "release", "prove large:stopped")
+	if end := w.proven[0]; end.Reason != "cancelled" || end.RefersTo != placeOf(w.begun[0]).Form() || end.Cents != nil {
+		t.Errorf("the end %+v", end)
+	}
+}
+
+// The access of an agent can end after its step has begun and before a provider gets anything. The step has a
+// result then, too. For a person there is nothing to prove.
+func TestTheTokenEndsBeforeAnythingIsSent(t *testing.T) {
+	w := newWorld(t)
+	w.budget = 0
+	w.broken["prove"] = fmt.Errorf("%w: %w", ErrToken, w.Problems.New("forbidden.denied"))
+	call := callctx.NewCall("operations")
+	call.Token = &callctx.Token{ID: wire.NewID()}
+	ctx, end := callctx.With(t.Context(), call)
+	defer end()
+	if _, code := w.embed(ctx, candidate("large", 5)); code != "k10.forbidden.denied" {
+		t.Errorf("a person gets %q", code)
+	}
+	w.expect("reserve 5 for large", "prove :refused")
+	w.step = agentStep(t)
+	if _, code := w.embed(ctx, candidate("large", 5)); code != "k10.forbidden.denied" {
+		t.Errorf("an agent gets %q", code)
+	}
+	w.expect("reserve 5 for large", "prove :refused step:refused", "prove alone :refused step:refused")
 }

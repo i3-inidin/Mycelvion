@@ -98,14 +98,14 @@ func TestAPersonIsSuspendedDuringAStream(t *testing.T) {
 func TestTheChainFailsWhileAModelWorks(t *testing.T) {
 	stage := start(t)
 	stage.stock()
-	stage.outlet.meanwhile(func() { stage.Chain.Fail("halted.provider") })
+	stage.outlet.meanwhile(func() { stage.Chain.Fail("halted.log") })
 	failure := stage.as("k05", employee).refusal()
 	written := stage.Chain.Entries("f.model")
 	if len(written) != 1 {
 		t.Fatalf("entries %+v", written)
 	}
 	stage.unproven(failure, written[0])
-	if origin := failure.First().Code; origin != "k13.halted.provider" {
+	if origin := failure.First().Code; origin != "k13.halted.log" {
 		t.Errorf("the origin is %s", origin)
 	}
 }

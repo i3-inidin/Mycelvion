@@ -44,12 +44,13 @@ func (c Calls) End(
 	return proofs, err
 }
 
-// forToken reports whether a write has failed because of the token behind the call: K02 gives none for it
-// any more, or K13 does not take the one that K10 has.
+// forToken reports whether a write can have failed because of the token behind the call: K02 gives none for it
+// any more, or K13 does not take the one that K10 has, or K13 cannot check it. K13 says the last one with a
+// code that can also mean something else. Then a second attempt changes nothing, because it has the same key.
 func forToken(err error) bool {
 	if failure, known := problem.As(err); known && failure.Provider == "k02" {
 		return true
 	}
 	received, answered := client.Received(err)
-	return answered && received.Code == "k13.forbidden.identity"
+	return answered && (received.Code == "k13.forbidden.identity" || received.Code == "k13.halted.provider")
 }

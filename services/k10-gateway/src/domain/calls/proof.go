@@ -6,6 +6,7 @@ package calls
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -22,6 +23,8 @@ func (r *run) entry() Entry {
 
 // announce proves that a provider gets the call, before it gets anything. Without the confirmation nothing
 // leaves. From then on the provider may have the data, so the call gets an end as well, whatever happens.
+// Therefore somebody who leaves in the meantime does not end the writing: the entry could be there, and
+// nobody would know its place.
 func (r *run) announce(ctx context.Context, candidate routing.Candidate) error {
 	hash, err := r.task.sent(candidate)
 	if err != nil {
@@ -31,6 +34,8 @@ func (r *run) announce(ctx context.Context, candidate routing.Candidate) error {
 	entry.Model, entry.Provider, entry.Masked = candidate.Model.ID, candidate.Provider.ID, !candidate.Unmasked()
 	r.open = entry
 	entry.Result, entry.Sent = handedOver, hash
+	ctx, end := afterwards(ctx)
+	defer end()
 	place, err := r.Chain.Begin(ctx, entry)
 	if err != nil {
 		return err
@@ -81,21 +86,25 @@ func (r *run) finish(ctx context.Context) (*Done, error) {
 }
 
 // unproven returns the problem of a call whose end the chain has not confirmed; its caller gets no answer.
-// When a provider has the data, the problem says so and names the entry that proves it. If only the token
-// does not count any more, K10 writes the ends on its own account, so that they are not missing. They name
-// nobody; the entries that they end do.
+// When a provider may have the data, the problem says so and names the entry that proves it. If the token can
+// be the reason, K10 writes the ends and the result of a step on its own account, so that they are not missing.
+// They name nobody; the entries that they end do.
 func (r *run) unproven(ctx context.Context, err error) error {
-	if r.sent == nil {
-		return err
+	cause := r.Problems.From(err)
+	failure := *cause
+	if r.sent != nil {
+		failure = *r.Problems.New("halted.call_unproven", because(cause), problem.WithEvidence(*r.sent))
 	}
-	failure := r.Problems.New("halted.call_unproven", because(r.Problems.From(err)), problem.WithEvidence(*r.sent))
-	if !errors.Is(err, ErrToken) {
-		return failure
+	step := r.call.Step.End(&failure)
+	if !errors.Is(err, ErrToken) || r.sent == nil && step == nil {
+		return &failure
 	}
 	own, end := callctx.OnOwnAccount(ctx)
 	defer end()
-	if _, alone := r.Chain.End(own, r.entries, r.call.Step.End(failure)); alone != nil {
-		problem.WithCause(errors.Join(err, alone))(failure)
+	written := fmt.Errorf("K10 has written the end on its own account: %w", err)
+	if _, alone := r.Chain.End(own, r.entries, step); alone != nil {
+		written = errors.Join(err, alone)
 	}
-	return failure
+	problem.WithCause(written)(&failure)
+	return &failure
 }

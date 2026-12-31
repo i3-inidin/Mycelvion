@@ -72,8 +72,9 @@ func TestATokenThatDoesNotCountIsKnown(t *testing.T) {
 		{"K02 is away", func() { kernel.Issuer.Fail("temporarily_unavailable") }, true},
 		{"K13 is away", func() {
 			kernel.Issuer.Fail("")
-			kernel.Chain.Fail("halted.provider")
+			kernel.Chain.Fail("halted.log")
 		}, false},
+		{"K13 cannot check the token", func() { kernel.Chain.Fail("halted.provider") }, true},
 		{"K13 refuses the token", func() {
 			kernel.Chain.Fail("")
 			kernel.Issuer.Revoke("principal", person)

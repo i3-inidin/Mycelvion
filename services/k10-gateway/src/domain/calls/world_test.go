@@ -45,6 +45,8 @@ type world struct {
 	budget   float64
 	broken   map[string]error
 	protocol []string
+	// writing happens while the chain writes the entry before a call.
+	writing func()
 	// begun has the entries before the calls, and proven their ends.
 	begun, proven []Entry
 }
@@ -131,8 +133,12 @@ func (w *world) Release(ctx context.Context, _ wire.ID) {
 }
 
 // Begin implements Chain.
-func (w *world) Begin(_ context.Context, entry Entry) (wire.EvidenceRef, error) {
+func (w *world) Begin(ctx context.Context, entry Entry) (wire.EvidenceRef, error) {
 	w.note("begin %s", entry.Model)
+	if w.writing != nil {
+		w.writing()
+	}
+	w.lasts(ctx)
 	w.begun = append(w.begun, entry)
 	return placeOf(entry), w.broken["begin "+entry.Model]
 }
