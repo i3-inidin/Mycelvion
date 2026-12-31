@@ -1,5 +1,6 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.17.0 (approving referred actions
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.18.0 (space of a document,
+// an agent that acts need not say whether it is listed; approving referred actions
 // and administration of the rules of K11; data requests and legal holds; incidents; administration of
 // models, sources, knowledge spaces and costs; reading registry entries, the responsible person of an
 // entry; halt orders, reading policy sets, values that not every caller knows are optional).
@@ -45,7 +46,7 @@ namespace Mycelvion {
     autonomy_ceiling: String,   // assist, supervised, unattended
     risk_class: String,         // from the K04 registry
     person?: Person,            // the person a deployment acts for (agent directory, K04)
-    listed: Bool,               // listed in the agent directory (K04 LLD 4.1)
+    listed?: Bool,              // listed in the agent directory (K04 LLD 4.1); known of an agent that is asked, not of one that acts
   };
   entity ExternalAgent = {      // allow-listed agent outside the installation (K04, ADR-0027)
     area: Area,                 // area whose allow-list holds the entry
@@ -63,6 +64,7 @@ namespace Mycelvion {
     area: Area,
     data_class: String,
     source: String,
+    space?: String,             // knowledge space its source belongs to, if any (K09 LLD 2.3)
     readers: Set<Group>,        // indexed source rights (groups)
     reader_persons: Set<Person>,// indexed source rights (individual people)
     owner?: Person,

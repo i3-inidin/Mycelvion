@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.16.0
+version: 0.20.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -172,7 +172,8 @@ scope_patterns:
   - pattern: knowledge
     covers: { entity: [Document, KnowledgeSpace] }
   - pattern: space/<id>
-    covers: { entity: [KnowledgeSpace], id: "<id>" }
+    covers: { entity: [Document, KnowledgeSpace], id: "<id>" }
+    note: The space itself, and the documents whose source belongs to it
   - pattern: model
     covers: { entity: [Model] }
   - pattern: personal/self
