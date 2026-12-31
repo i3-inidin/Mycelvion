@@ -131,7 +131,7 @@ The declaration is stored and in K13 before the first question, and the decision
 | The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
 | Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
 | The attempt has ended already | `409 k11.conflict.step_used` | – |
-| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; purpose; data class; feature off | `deny` at `validation` | ends |
+| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
@@ -390,6 +390,8 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | Blocks of guardians (4) | K11 follows the events of K20 and keeps what proves a block. No execution uses it yet | It carries out no actions so far |
 | The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
+| Every ticket has the principal as its requester (2, K03 LLD 3.2) | Every `ticket.create` is denied with the reason `requester_unknown`, at the declaration and again before the execution | K11 knows people by pseudonym only and cannot tell a ticket system yet who the requester is. K03 lets everybody open a ticket only because it is in their own name, so K11 sends none without it |
+| A target `self` is the principal's own (2.5, K03 LLD 3.2) | K11 knows the tool and the kind of such a target, but not whose it is, and the call to an adapter (`k11.tool.v1`) has no field for the person | K03 allows these actions because owner and principal are the same person, so an adapter that guesses could write into somebody else's mailbox. Nothing is executed yet. Before the first adapter is connected, K11 denies them like a ticket, until the adapter learns the person |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |

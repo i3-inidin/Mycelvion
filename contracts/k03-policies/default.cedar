@@ -238,7 +238,7 @@ permit (principal is Mycelvion::Person, action in Mycelvion::Action::"delete", r
 when { resource has owner && resource.owner == principal };
 
 @id("default.org.ticket-self")
-@reason("organisation-wide: everyone may open a ticket in the area's ticket systems; K11 sets the requester to the principal")
+@reason("organisation-wide: everyone may open a ticket in the area's ticket systems; the requester is the principal, and K11 opens none until it can say so there")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"ticket.create", resource is Mycelvion::Target)
 when { resource.kind == "ticket" && principal.state == "active" };
 
