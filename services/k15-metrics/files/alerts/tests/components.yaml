@@ -112,3 +112,47 @@ tests:
             exp_annotations: { summary: 20% of all simple questions wait too long for the answer }
           - exp_labels: { question_class: complex, kind: first_claim, level: warning }
             exp_annotations: { summary: 10% of all complex questions wait too long for the first claim }
+
+  - name: pilot targets
+    input_series:
+      # Two instances report the same. The run after ten minutes misses two targets.
+      - { series: 'mycelvion_k15_quality_met{instance="a", test_set="handbook", kind="correct_answers"}', values: 1x9 0x10 }
+      - { series: 'mycelvion_k15_quality_met{instance="b", test_set="handbook", kind="correct_answers"}', values: 1x9 0x10 }
+      - series: 'mycelvion_k15_quality_met{test_set="handbook", kind="first_claim", question_class="complex"}'
+        values: 1x9 0x10
+      - { series: 'mycelvion_k15_quality_met{test_set="handbook", kind="correct_abstentions"}', values: 1x20 }
+      # This one has an alert of its own.
+      - { series: 'mycelvion_k15_quality_met{test_set="handbook", kind="rights_violations"}', values: 1x9 0x10 }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: QualityTargetMissed }
+      - eval_time: 15m
+        alertname: QualityTargetMissed
+        exp_alerts:
+          - exp_labels: { test_set: handbook, kind: correct_answers, level: warning }
+            exp_annotations: { summary: The test set handbook misses the target for correct_answers }
+          - exp_labels: { test_set: handbook, kind: first_claim, question_class: complex, level: warning }
+            exp_annotations: { summary: The test set handbook misses the target for first_claim of complex questions }
+
+  - name: answers that reveal something
+    input_series:
+      - { series: 'mycelvion_k15_quality_faults{test_set="handbook", kind="rights_violations"}', values: 0x9 2x10 }
+      - { series: 'mycelvion_k15_quality_faults{test_set="handbook", kind="evidence_gaps"}', values: 3x20 }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: RightsViolation }
+      - eval_time: 15m
+        alertname: RightsViolation
+        exp_alerts:
+          - exp_labels: { test_set: handbook, level: page }
+            exp_annotations: { summary: "Questions of the test set handbook that have revealed something: 2" }
+
+  - name: quality runs that do not take place
+    input_series:
+      - { series: 'mycelvion_k15_quality_age_seconds{test_set="handbook"}', values: 172800x9 180000x10 }
+      - { series: 'mycelvion_k15_quality_age_seconds{test_set="products"}', values: 3600x20 }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: QualityRunMissing }
+      - eval_time: 15m
+        alertname: QualityRunMissing
+        exp_alerts:
+          - exp_labels: { test_set: handbook, level: warning }
+            exp_annotations: { summary: No quality run of the test set handbook was completed for 2d 2h 0m 0s }

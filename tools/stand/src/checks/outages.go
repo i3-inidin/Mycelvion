@@ -105,6 +105,9 @@ var outages = []outage{
 	},
 }
 
+// errNotWhole says that an outage has left something behind. The next one could not show anything then.
+var errNotWhole = errors.New("afterwards not everything is back")
+
 // needed are the units without which a probe gets nothing sooner or later.
 var needed = []string{"k01", "k02", "k03", "k10", "k13", "k14", "k18", "k22"}
 
@@ -123,20 +126,35 @@ func strangers(units *installation.Installation) outage {
 // Outages takes one part of the platform after the other away while people and components go on with their
 // work. What needs the part has to stop in time and with a halt, and everything else has to go on. Nobody
 // may get anything without an entry in the evidence chain. When the part is back, everything has to work
-// again without help.
+// again without help: every container runs, and every unit is ready.
 func Outages(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	calls := callers{stand: stand, units: units, single: true}
 	table := &strings.Builder{}
 	table.WriteString("| Away | For | Probe | Calls that got something | Went on for | Back after | Longest wait | " +
 		"Why the others failed |\n|---|---|---|---|---|---|---|---|\n")
-	var faults []error
+	account := &restarts{}
+	counted, err := stand.Restarts(ctx)
+	account.begin(counted)
+	faults := []error{err}
 	for _, each := range append([]outage{strangers(units)}, outages...) {
-		if err := calls.outage(ctx, each, table); err != nil {
+		err := calls.outage(ctx, each, table)
+		if err != nil {
 			faults = append(faults, fmt.Errorf("without %s: %w", each.name, err))
 		}
+		if counted, lost := stand.Restarts(ctx); lost != nil {
+			faults = append(faults, lost)
+		} else {
+			account.after(each, counted)
+		}
+		if errors.Is(err, errNotWhole) {
+			faults = append(faults, fmt.Errorf("no outage was tried after %s", each.name))
+			break
+		}
 	}
-	fmt.Print(table)
-	return errors.Join(append(faults, summed("What happens while a part of the platform is away", table.String()))...)
+	fmt.Print(table, "\n", account.text())
+	return errors.Join(append(faults,
+		summed("What happens while a part of the platform is away", table.String()),
+		summed("Programs that ended by themselves and were started again", account.text()))...)
 }
 
 // outage lets one outage happen and checks what it does.
@@ -159,6 +177,9 @@ func (c callers) outage(ctx context.Context, each outage, table *strings.Builder
 		if err := c.proven(ctx, one); err != nil {
 			faults = append(faults, fmt.Errorf("%s: %w", one.name, err))
 		}
+	}
+	if err := c.stand.Whole(ctx); err != nil {
+		faults = append(faults, fmt.Errorf("%w: %w", errNotWhole, err))
 	}
 	return errors.Join(faults...)
 }

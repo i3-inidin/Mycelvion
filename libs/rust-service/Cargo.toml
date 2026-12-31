@@ -41,7 +41,7 @@ zeroize = "1.9.2"
 mycelvion-callctx = { path = "../rust-callctx", features = ["local-issuer"] }
 mycelvion-identity = { path = "../rust-identity", features = ["local-ca"] }
 mycelvion-jose-pq = { path = "../rust-jose-pq" }
-tokio = { version = "1.55.1", features = ["io-util"] }
+tokio = { version = "1.55.1", features = ["io-util", "test-util"] }
 
 [lints.rust]
 missing_docs = "deny"

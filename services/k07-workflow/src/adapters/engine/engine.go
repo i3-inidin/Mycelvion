@@ -6,11 +6,13 @@ package engine
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"log/slog"
 	"net"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.temporal.io/api/enums/v1"
@@ -45,6 +47,9 @@ type Engine struct {
 	client    client.Client
 	catalogue *problem.Catalogue
 	log       *slog.Logger
+	// refused is why the last connection was given up, if somebody else has answered. The client only says that
+	// it has none.
+	refused atomic.Pointer[error]
 	// working are the parts of the unit that need the connection until they have ended.
 	working sync.WaitGroup
 }
@@ -61,18 +66,18 @@ func Connect(ctx context.Context, base *unit.Base) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
+	made := &Engine{catalogue: base.Catalogue, log: base.Log}
 	options := client.Options{
 		HostPort: place, Namespace: namespace, Identity: base.Name.Component,
 		Logger: sdklog.NewStructuredLogger(base.Log),
 		ConnectionOptions: client.ConnectionOptions{
-			TLS: base.Identity.ClientTLS(workload),
+			TLS: made.watch(base.Identity.ClientTLS(workload)),
 			// Variables of the environment do not decide where a unit connects.
 			DialOptions: []grpc.DialOption{grpc.WithNoProxy()},
 		},
 		// The engine needs to know nothing about the machine of K07.
 		WorkerHeartbeatInterval: -1,
 	}
-	made := &Engine{catalogue: base.Catalogue, log: base.Log}
 	err = base.Await(ctx, workload, func(ctx context.Context) error { return made.connect(ctx, options) })
 	if err != nil {
 		return nil, err
@@ -100,10 +105,26 @@ func endpoint(address string) (string, error) {
 	return net.JoinHostPort(parsed.Hostname(), port), nil
 }
 
-// connect opens the connection and prepares the namespace.
+// watch remembers why a certificate was refused.
+func (e *Engine) watch(settings *tls.Config) *tls.Config {
+	check := settings.VerifyConnection
+	settings.VerifyConnection = func(state tls.ConnectionState) error {
+		err := check(state)
+		e.refused.Store(&err)
+		return err
+	}
+	return settings
+}
+
+// connect opens the connection and prepares the namespace. Whoever has another certificate than the engine is
+// no reason to wait, so the error says that.
 func (e *Engine) connect(ctx context.Context, options client.Options) error {
+	e.refused.Store(nil)
 	opened, err := client.DialContext(ctx, options)
 	if err != nil {
+		if refusal := e.refused.Load(); refusal != nil {
+			err = errors.Join(err, *refusal)
+		}
 		return e.fault(err)
 	}
 	if err := prepare(ctx, opened.WorkflowService()); err != nil {
