@@ -17,17 +17,19 @@ import (
 // comparing is the purpose of what K03 does here when nobody has asked for it.
 const comparing = "system.policy-sets"
 
-// Follower finds the entries of a type that follow another one; evidence.Reader does.
+// Follower finds the entries of a type that follow a mark, in all epochs; evidence.Reader does.
 type Follower interface {
-	After(ctx context.Context, kind string, last *evidence.Stored, take func(entry evidence.Stored) error) error
+	After(
+		ctx context.Context, kind string, mark evidence.Mark, take func(entry evidence.Stored) error,
+	) (evidence.Mark, error)
 }
 
 // Proofs implements provenance.Chain for one history, which does not call Next twice at the same time.
 type Proofs struct {
 	chain   Writer
 	entries Follower
-	// last is the last entry that was taken.
-	last *evidence.Stored
+	// mark is behind the last entry that was taken.
+	mark evidence.Mark
 }
 
 // NewProofs returns the proofs of all steps so far.
@@ -43,17 +45,22 @@ func (p *Proofs) Next(ctx context.Context, take func(proof provenance.Proof) err
 		ctx, cancel = callctx.With(ctx, callctx.NewCall(comparing))
 		defer cancel()
 	}
-	return p.entries.After(ctx, stepType, p.last, func(entry evidence.Stored) error {
+	var err error
+	p.mark, err = p.entries.After(ctx, stepType, p.mark, func(entry evidence.Stored) error {
 		step, err := stepOf(entry)
 		if err == nil {
 			err = take(step)
 		}
 		if err != nil {
-			return fmt.Errorf("entry %d in the evidence chain: %w", entry.Sequence, err)
+			return fmt.Errorf("entry %d of epoch %d in the evidence chain: %w", entry.Sequence, entry.Epoch, err)
 		}
-		p.last = &entry
 		return nil
 	})
+	if errors.Is(err, evidence.ErrEpoch) {
+		p.mark = evidence.Mark{}
+		return provenance.ErrLost
+	}
+	return err
 }
 
 // End implements provenance.Chain. The entry stands in the run of the switch, and its key is that of the

@@ -35,9 +35,14 @@ type Proof struct {
 	Switch wire.Hash
 }
 
+// ErrLost means that the evidence chain has lost entries, so nobody knows whether it still has those that were
+// taken before.
+var ErrLost = errors.New("the evidence chain has lost entries and begun a new epoch")
+
 // Chain has the entries about policy sets. An error is a halt.
 type Chain interface {
-	// Next gives take the entries that it has not taken yet, in their order: the first time all of them.
+	// Next gives take the entries that it has not taken yet, in their order: the first time all of them. After
+	// ErrLost it begins again with the first one that is left.
 	Next(ctx context.Context, take func(proof Proof) error) error
 	// End writes which version holds after a switch. However many instances write it, it is one entry.
 	End(ctx context.Context, begun Proof, version lifecycle.Version) error
@@ -53,7 +58,7 @@ type History struct {
 	sets map[string]*line
 	// signed has for every set the hash of the statement and the signature that were valid the last time.
 	signed map[string]wire.Hash
-	// moves counts the entries about the begin and the end of a switch in any set so far.
+	// moves counts the entries about the begin and the end of a switch in any set that were taken so far.
 	moves int
 }
 
@@ -164,20 +169,28 @@ func (h *History) moved(ctx context.Context) (int, error) {
 
 // read takes the entries that have been added. The caller has the lock.
 func (h *History) read(ctx context.Context) error {
-	return h.chain.Next(ctx, func(proof Proof) error {
-		known := h.sets[proof.Set]
-		if known == nil {
-			known = &line{versions: map[int]record{}}
-			h.sets[proof.Set] = known
-		}
-		if err := known.take(proof); err != nil {
-			return err
-		}
-		if proof.Change.Switches() || proof.Change == InForce {
-			h.moves++
-		}
-		return nil
-	})
+	err := h.chain.Next(ctx, h.take)
+	for errors.Is(err, ErrLost) {
+		clear(h.sets)
+		err = h.chain.Next(ctx, h.take)
+	}
+	return err
+}
+
+// take adds an entry to what the chain says about its set.
+func (h *History) take(proof Proof) error {
+	known := h.sets[proof.Set]
+	if known == nil {
+		known = &line{versions: map[int]record{}}
+		h.sets[proof.Set] = known
+	}
+	if err := known.take(proof); err != nil {
+		return err
+	}
+	if proof.Change.Switches() || proof.Change == InForce {
+		h.moves++
+	}
+	return nil
 }
 
 // of returns what the chain says about a set, also when that is nothing.

@@ -99,9 +99,9 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 type lone evidence.Stored
 
 func (s lone) After(
-	_ context.Context, _ string, _ *evidence.Stored, take func(entry evidence.Stored) error,
-) error {
-	return take(evidence.Stored(s))
+	_ context.Context, _ string, mark evidence.Mark, take func(entry evidence.Stored) error,
+) (evidence.Mark, error) {
+	return mark, take(evidence.Stored(s))
 }
 
 // Leaving out an entry could turn a version that nobody has approved into one in force.
