@@ -71,3 +71,25 @@ func TestNothingFoundForAccessIsNothingHeld(t *testing.T) {
 		t.Errorf("after the search: %+v, %v", last, err)
 	}
 }
+
+// A component that is asked again names the same proofs once more. They must not use up what a confirmation
+// can hold.
+func TestAProofThatIsNamedAgainCountsOnce(t *testing.T) {
+	first, second := proof(1), proof(2)
+	both := Proof{Evidence: slices.Concat(first.Evidence, second.Evidence)}
+	said, err := confirmation{}.with(Erasure, false, LeavesOpen("a part is open", first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said, err = said.with(Erasure, true, LeavesOpen("a part is open", both))
+	if err != nil || !slices.Equal(said.Evidence, both.Evidence) {
+		t.Errorf("confirmed are %+v, %v", said.Evidence, err)
+	}
+}
+
+func TestAnAnswerCanHaveANote(t *testing.T) {
+	said, err := confirmation{}.with(Access, false, NothingHeld().Noting("not looked for in letters"))
+	if err != nil || said.Result != resultNothingHeld || said.Note != "not looked for in letters" {
+		t.Errorf("confirmed is %+v, %v", said, err)
+	}
+}
