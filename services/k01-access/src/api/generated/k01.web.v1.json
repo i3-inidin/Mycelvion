@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "web application"
  ],
@@ -55,6 +55,27 @@
     },
     "503": {
      "text/html": "op.openConversation.503"
+    }
+   }
+  },
+  {
+   "id": "openMessages",
+   "method": "GET",
+   "path": "/messages",
+   "summary": "Open the web application with the messages of the person",
+   "security": [],
+   "public": true,
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/html": "op.openMessages.200"
+    },
+    "500": {
+     "text/html": "op.openMessages.500"
+    },
+    "503": {
+     "text/html": "op.openMessages.503"
     }
    }
   },
@@ -311,6 +332,15 @@
    },
    "op.openConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.openMessages.200": {
+    "type": "string"
+   },
+   "op.openMessages.500": {
+    "type": "string"
+   },
+   "op.openMessages.503": {
+    "type": "string"
    },
    "op.getAsset.200": {
     "type": "string"

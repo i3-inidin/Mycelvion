@@ -2,6 +2,7 @@
 
 import type { Access } from "../../domain/access/access.ts";
 import type { Trouble } from "../../domain/trouble.ts";
+import { AgainButton } from "../again-button.tsx";
 import { Headline } from "../headline.tsx";
 import { useTexts } from "../language.ts";
 import { TroubleNote } from "../trouble-note.tsx";
@@ -15,24 +16,16 @@ export interface FailedProps {
 /** Says what did not work, and lets the person try again. */
 export function Failed({ access, trouble }: FailedProps) {
   const texts = useTexts().trouble;
-  const isOutOfDate = trouble.text === "reload";
   return (
     <>
       <Headline>{texts.heading}</Headline>
       <TroubleNote trouble={trouble} />
-      <button
-        className="first"
-        type="button"
-        onClick={() => {
-          if (isOutOfDate) {
-            location.reload();
-          } else {
-            void access.enter();
-          }
+      <AgainButton
+        trouble={trouble}
+        onAgain={() => {
+          void access.enter();
         }}
-      >
-        {isOutOfDate ? texts.load_again : texts.again}
-      </button>
+      />
     </>
   );
 }

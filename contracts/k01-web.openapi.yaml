@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.4.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -63,6 +63,19 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Application" }
         "400": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /messages:
+    get:
+      tags: [Application]
+      operationId: openMessages
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with the messages of the person
+      description: >
+        The same page as at /. Only the application asks for the messages (myMessages of k01.api.v1).
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
         "500": { $ref: "#/components/responses/Page" }
         "503": { $ref: "#/components/responses/Page" }
   /assets/{file}:
