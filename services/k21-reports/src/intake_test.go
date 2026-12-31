@@ -54,7 +54,8 @@ func everySignal() []finding {
 			"guardian": "mail", "protocol": "smtp", "probe": "p1", "result": "passed", "action": "mail.send",
 		}, signals.ProbeFailed, rules.Critical},
 		{"k20", "k20.blocked", map[string]any{
-			"guardian": "mail", "protocol": "smtp", "reason": "no_token", "action": "mail.send", "agent": agent,
+			"guardian": "mail", "protocol": "smtp", "reason": "token_invalid", "action": "mail.send", "agent": agent,
+			"evidence": proof,
 		}, signals.GuardianBlock, rules.Medium},
 		{"k11", "k11.content.rejected", map[string]any{
 			"declaration": some, "agent": agent, "action": "mail.send", "rules": []string{"no-prices"},

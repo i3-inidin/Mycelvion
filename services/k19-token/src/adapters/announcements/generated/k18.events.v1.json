@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k18.events.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k13",
   "k14",
@@ -15,7 +15,8 @@
   "k06",
   "k09",
   "k10",
-  "k11"
+  "k11",
+  "k20"
  ],
  "events": [
   {
@@ -123,11 +124,6 @@
     "type": "string",
     "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
    },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
-   },
    "event.keys.created": {
     "allOf": [
      {
@@ -139,8 +135,7 @@
         "type": "object",
         "required": [
          "key",
-         "purpose",
-         "area"
+         "purpose"
         ],
         "properties": {
          "key": {
@@ -148,9 +143,6 @@
          },
          "purpose": {
           "type": "string"
-         },
-         "area": {
-          "$ref": "#/$defs/common.Area"
          },
          "ring": {
           "type": "string"
@@ -451,6 +443,11 @@
      }
     ]
    },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
    "event.operations.feature": {
     "allOf": [
      {
@@ -471,6 +468,7 @@
           "type": "string"
          },
          "areas": {
+          "description": "Areas with the new state; empty with added, which means every area",
           "type": "array",
           "items": {
            "$ref": "#/$defs/common.Area"
@@ -485,6 +483,7 @@
           ]
          },
          "state_version": {
+          "description": "State version of the installation after the change (k18.features.v1)",
           "type": "integer"
          },
          "catalogue_version": {

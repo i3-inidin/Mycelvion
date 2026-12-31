@@ -96,7 +96,7 @@ func TestAnIncidentLeadsToItsSignals(t *testing.T) {
 			t.Fatalf("incident %+v", found)
 		}
 		signal := found.Signals[0]
-		if signal.Run != some || !slices.Equal(signal.Codes, []string{"no_token", "content.unknown_recipient"}) ||
+		if signal.Run != some || !slices.Equal(signal.Codes, []string{"token_invalid", "content.unknown_recipient"}) ||
 			!slices.Equal(signal.Evidence, []wire.EvidenceRef{proof}) || signal.Area != "" {
 			t.Errorf("signal %+v", signal)
 		}

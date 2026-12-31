@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k16-budget.administration.yaml contracts/k16-budget.openapi.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k16.budget.v1",
- "version": "0.3.0",
+ "version": "0.3.2",
  "consumers": [
   "k01",
   "k06",
@@ -1792,7 +1792,7 @@
       "type": "string"
      },
      "merged": {
-      "description": "True for the one row that holds everything with fewer people than a row needs (K16 LLD 4)",
+      "description": "True for the one row that holds everything with fewer people than a row needs, and what has no key (K16 LLD 4)",
       "type": "boolean"
      },
      "cost_cents": {

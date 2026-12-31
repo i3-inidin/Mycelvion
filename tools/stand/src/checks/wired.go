@@ -47,7 +47,7 @@ func Wired(ctx context.Context, stand *containers.Stand, units *installation.Ins
 		return fmt.Errorf("the person behind the calls: %w", err)
 	}
 	from := &relays{callers: calls, who: who, made: map[string]*relay{}}
-	found := &answered{unbuilt: map[string]bool{}}
+	found := &answers{unbuilt: map[string]bool{}}
 	everyone := slices.DeleteFunc(slices.Clone(units.Units), func(unit installation.Unit) bool {
 		return unit.Workload == containers.Authority
 	})
@@ -57,14 +57,14 @@ func Wired(ctx context.Context, stand *containers.Stand, units *installation.Ins
 	return err
 }
 
-// answered is the judge of a running platform. It remembers the operations that are not built yet.
-type answered struct {
+// answers is the judge of a running platform. It remembers the operations that are not built yet.
+type answers struct {
 	mu      sync.Mutex
 	unbuilt map[string]bool
 }
 
 // judge accepts every answer that a unit gives for itself.
-func (a *answered) judge(operation *contract.Operation, allowed bool, refusal *problem.Problem) error {
+func (a *answers) judge(operation *contract.Operation, allowed bool, refusal *problem.Problem) error {
 	switch {
 	case !allowed && refusal == nil:
 		return errors.New("the unit does what a stranger wants")

@@ -13,14 +13,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
 )
 
-// slowSource hands over its first list only when the test allows it.
-type slowSource struct {
+// heldSource hands over its first list only when the test allows it.
+type heldSource struct {
 	*localca.Authority
 	used         atomic.Bool
 	signed, goOn chan struct{}
 }
 
-func (s *slowSource) RevocationList(ctx context.Context, authority string, partition int) ([]byte, error) {
+func (s *heldSource) RevocationList(ctx context.Context, authority string, partition int) ([]byte, error) {
 	der, err := s.Authority.RevocationList(ctx, authority, partition)
 	if s.used.CompareAndSwap(false, true) {
 		close(s.signed)
@@ -53,7 +53,7 @@ func trustInUse(t *testing.T, authority *localca.Authority) *identity.Trust {
 func TestAnOvertakenListIsNoError(t *testing.T) {
 	ctx, authority := context.Background(), newAuthority(t, "test")
 	trust := trustInUse(t, authority)
-	source := &slowSource{Authority: authority, signed: make(chan struct{}), goOn: make(chan struct{})}
+	source := &heldSource{Authority: authority, signed: make(chan struct{}), goOn: make(chan struct{})}
 	trust.SetSource(source)
 	slow := make(chan error, 1)
 	go func() { slow <- trust.RefreshLists(ctx) }()

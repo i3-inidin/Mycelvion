@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.openapi.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.openapi.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -1092,6 +1092,9 @@
     "$ref": "#/$defs/common.Id"
    },
    "k05-assistant.Conversation": {
+    "$ref": "#/$defs/k05-assistant.Conversation-2"
+   },
+   "k05-assistant.Conversation-2": {
     "type": "object",
     "required": [
      "id",
@@ -1102,10 +1105,11 @@
       "$ref": "#/$defs/common.Id"
      },
      "title": {
-      "type": "string"
+      "type": "string",
+      "description": "Beginning of the first question; missing until there is one"
      },
      "channel": {
-      "type": "string"
+      "$ref": "#/$defs/k05-assistant.Channel"
      },
      "created": {
       "$ref": "#/$defs/common.Timestamp"
@@ -1114,6 +1118,17 @@
       "$ref": "#/$defs/common.Timestamp"
      }
     }
+   },
+   "k05-assistant.Channel": {
+    "description": "Where the person writes",
+    "type": "string",
+    "enum": [
+     "web",
+     "teams",
+     "mcp",
+     "rest",
+     "slack"
+    ]
    },
    "op.startConversation.201": {
     "$ref": "#/$defs/k05-assistant.Conversation"
@@ -1134,21 +1149,34 @@
     }
    },
    "k05-assistant.Answer": {
+    "$ref": "#/$defs/k05-assistant.Answer-2"
+   },
+   "k05-assistant.Answer-2": {
     "type": "object",
     "required": [
      "id",
      "question",
      "outcome",
+     "made_by_ai",
      "evidence"
     ],
     "properties": {
      "id": {
       "$ref": "#/$defs/common.Id"
      },
+     "made_by_ai": {
+      "description": "Always there. Whoever shows the answer to a person says with it that an AI has made it (EU AI Act Art. 50(1); hard limit H-04 in k18-feature-catalogue.yaml).\n",
+      "type": "boolean",
+      "const": true
+     },
      "question": {
       "type": "string"
      },
+     "asked": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "outcome": {
+      "description": "answered: with claims; abstained: the assistant does not answer, for the reason in abstention; unavailable: it could not find out, because a part it needs did not work\n",
       "type": "string",
       "enum": [
        "answered",
@@ -1163,7 +1191,8 @@
       }
      },
      "status": {
-      "$ref": "#/$defs/k05-assistant.Status"
+      "$ref": "#/$defs/k05-assistant.Status",
+      "description": "Only with claims"
      },
      "abstention": {
       "type": "string",
@@ -1173,6 +1202,15 @@
        "contradictory",
        "outdated",
        "not_allowed_model"
+      ]
+     },
+     "unavailable": {
+      "description": "With the outcome unavailable, what was missing: the knowledge (K09), the models (K10), or room in a budget for them (K16). The exact error is in the evidence entry.\n",
+      "type": "string",
+      "enum": [
+       "knowledge",
+       "model",
+       "budget"
       ]
      },
      "conflicting": {
@@ -1190,6 +1228,7 @@
       }
      },
      "completeness": {
+      "description": "Whether every source that was asked has answered",
       "type": "string",
       "enum": [
        "complete",
@@ -1197,12 +1236,35 @@
        "unavailable"
       ]
      },
+     "missing_source_types": {
+      "description": "Only with partial; source standards that did not answer, without counts",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "memory": {
+      "description": "What the person's own memory (K12) did for the form of the answer: applied, none (it has no preference that fits), or unavailable (nobody knows, because it did not answer)\n",
+      "type": "string",
+      "enum": [
+       "applied",
+       "none",
+       "unavailable"
+      ]
+     },
+     "removed_claims": {
+      "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
+      "type": "integer",
+      "minimum": 1
+     },
      "evidence": {
-      "$ref": "#/$defs/common.EvidenceRef"
+      "$ref": "#/$defs/common.EvidenceRef",
+      "description": "Entry f.answer"
      }
     }
    },
    "k05-assistant.Claim": {
+    "description": "One verified sentence or paragraph of an answer",
     "type": "object",
     "required": [
      "text",
@@ -1211,7 +1273,8 @@
     ],
     "properties": {
      "text": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
      },
      "citations": {
       "type": "array",
@@ -1226,26 +1289,32 @@
     }
    },
    "k05-assistant.Citation": {
+    "description": "A passage K09 released for this answer",
     "type": "object",
     "required": [
      "passage",
-     "title",
      "status"
     ],
     "properties": {
      "passage": {
+      "description": "K09 gives out the passage again under this ID, after a new check of the person's rights",
+      "$ref": "#/$defs/common.Id"
+     },
+     "original": {
+      "description": "The object of K09 the passage is from; for a statement the statement itself",
       "$ref": "#/$defs/common.Id"
      },
      "title": {
-      "type": "string"
+      "type": "string",
+      "description": "Missing when the source gives none"
      },
      "link": {
       "type": "string",
       "format": "uri"
      },
      "quote": {
-      "type": "string",
-      "description": "The passage text or the relevant part of it"
+      "description": "The passage or its beginning. Only in the answer to the question itself; a conversation keeps no text of sources.\n",
+      "type": "string"
      },
      "status": {
       "$ref": "#/$defs/k05-assistant.Status"
@@ -1256,10 +1325,23 @@
        "index",
        "live"
       ]
+     },
+     "modified": {
+      "description": "When the original was last changed, or the statement was written",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "valid_until": {
+      "description": "End of the validity of a statement; it can be over",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "Entry with which K09 released the passage",
+      "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
    "k05-assistant.Status": {
+    "description": "The weakest status among the evidence behind it (K05 LLD 2.4)",
     "type": "string",
     "enum": [
      "authoritative",
@@ -1469,6 +1551,7 @@
          "odata",
          "rest",
          "mcp",
+         "files",
          "statement"
         ]
        },
@@ -2629,6 +2712,7 @@
     "maxLength": 128
    },
    "k11-action.Referral": {
+    "description": "A declaration that waits for a person. The person sees the normalised parameters, what the detectors found and which rule asks for the decision, in words.\n",
     "type": "object",
     "required": [
      "id",
@@ -2642,22 +2726,6 @@
      "declaration": {
       "$ref": "#/$defs/common.Id"
      },
-     "action": {
-      "type": "string"
-     },
-     "parameters": {
-      "type": "object"
-     },
-     "facts": {
-      "type": "object",
-      "description": "Detector facts shown to the approver"
-     },
-     "rules": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
      "state": {
       "type": "string",
       "enum": [
@@ -2667,12 +2735,11 @@
        "expired"
       ]
      },
-     "approver": {
+     "action": {
       "type": "string"
      },
-     "params_hash": {
-      "description": "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)",
-      "$ref": "#/$defs/common.Hash"
+     "tool": {
+      "type": "string"
      },
      "target": {
       "type": "string"
@@ -2680,9 +2747,212 @@
      "purpose": {
       "type": "string"
      },
-     "expires": {
-      "description": "End of the approval's validity for a new declaration (default 15 min, at most 24 h)",
+     "principal": {
+      "type": "string",
+      "description": "Pseudonym of the person the action is for"
+     },
+     "agent": {
+      "type": "string",
+      "description": "Pseudonym of the agent that declared it"
+     },
+     "parameters": {
+      "type": "object"
+     },
+     "params_hash": {
+      "description": "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "facts": {
+      "$ref": "#/$defs/k11-rulebook.Facts"
+     },
+     "rules": {
+      "description": "Rules that ask for the decision, as <id>@<version>",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "reasons": {
+      "description": "The same rules in words",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "created": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "approver": {
+      "type": "string",
+      "description": "Pseudonym of the person who decided"
+     },
+     "expires": {
+      "description": "While pending, the end of the time for the decision (24 h); after a confirmation, the end of its validity for a new declaration (default 15 min, at most 24 h)\n",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k11-rulebook.Facts": {
+    "description": "What the detectors found in the parameters and the content: numbers and codes, never a value they found, so facts can be hashed and shown. K11 and K20 have independent detectors; the corpus k11-detector-corpus.yaml says what both have to find (K20 LLD 3).\n",
+    "type": "object",
+    "required": [
+     "recipients",
+     "ibans",
+     "attachments",
+     "amounts",
+     "personal_data"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "recipients": {
+      "type": "object",
+      "required": [
+       "count",
+       "internal",
+       "external_domains"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different addresses"
+       },
+       "internal": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Those in a domain of the organisation"
+       },
+       "external_domains": {
+        "description": "Domains of the others in lower case and ASCII form, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 253
+        }
+       }
+      }
+     },
+     "ibans": {
+      "type": "object",
+      "required": [
+       "count",
+       "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different account numbers"
+       },
+       "forms": {
+        "description": "How they were written, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "base64",
+          "plain",
+          "separated",
+          "split",
+          "words"
+         ]
+        }
+       }
+      }
+     },
+     "attachments": {
+      "type": "object",
+      "required": [
+       "count",
+       "bytes",
+       "types",
+       "signs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "bytes": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "types": {
+        "description": "Media types by the content, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 128
+        }
+       },
+       "signs": {
+        "description": "archive, encrypted and executable by the content; sensitive_name by the name; mismatch when name and content do not fit together\n",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "archive",
+          "encrypted",
+          "executable",
+          "mismatch",
+          "sensitive_name"
+         ]
+        }
+       }
+      }
+     },
+     "amounts": {
+      "description": "Amounts of money in the text, a number next to the mark of a currency",
+      "type": "object",
+      "required": [
+       "count",
+       "largest_cents"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different amounts"
+       },
+       "largest_cents": {
+        "description": "Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything above. Where a number can be read in two ways, the larger one counts.\n",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "personal_data": {
+      "type": "object",
+      "required": [
+       "count",
+       "classes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different values"
+       },
+       "classes": {
+        "description": "Classes that were found, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "email",
+          "iban",
+          "national_id",
+          "phone"
+         ]
+        }
+       }
+      }
      }
     }
    },

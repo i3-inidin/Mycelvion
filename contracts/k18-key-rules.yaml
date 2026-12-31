@@ -174,11 +174,6 @@ rules:
     sign: [k17]
     rotation_days: 365
     max_per_second: 20
-  - purpose: k17.data
-    wrap: [k17]
-    unwrap: [k17]
-    rotation_days: 365
-    max_per_second: 100
   - purpose: k18.journal
     algorithms: [EdDSA, ML-DSA-65]
     rotation_days: 90

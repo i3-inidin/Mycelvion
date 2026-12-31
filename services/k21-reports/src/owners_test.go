@@ -14,7 +14,7 @@ import (
 // blocked is an action of the agent that a guardian has stopped.
 func blocked(action string) map[string]any {
 	return map[string]any{
-		"guardian": "mail", "protocol": "smtp", "reason": "no_token", "action": action, "agent": agent,
+		"guardian": "mail", "protocol": "smtp", "reason": "token_invalid", "action": action, "agent": agent,
 		"evidence": proof,
 	}
 }

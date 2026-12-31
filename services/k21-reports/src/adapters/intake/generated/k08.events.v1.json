@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k08-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k04-registry.schemas.yaml contracts/k08-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k08.events.v1",
- "version": "0.1.0",
+ "version": "0.3.0",
  "consumers": [
   "k04",
   "k15",
@@ -134,6 +134,25 @@
            "failed"
           ]
          },
+         "entry": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "should_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the tests of should cases that passed"
+         },
+         "cost_cents": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Of all model calls of the agent and the judge"
+         },
+         "median_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Median duration of a test"
+         },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
          }
@@ -142,6 +161,11 @@
       }
      }
     ]
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
    },
    "event.revalidations.passed": {
     "allOf": [
@@ -167,7 +191,7 @@
           "$ref": "#/$defs/common.Id"
          },
          "version": {
-          "type": "string"
+          "$ref": "#/$defs/k04-registry.SemVer"
          },
          "incident": {
           "$ref": "#/$defs/common.Id"
@@ -205,7 +229,7 @@
           "$ref": "#/$defs/common.Id"
          },
          "version": {
-          "type": "string"
+          "$ref": "#/$defs/k04-registry.SemVer"
          },
          "incident": {
           "$ref": "#/$defs/common.Id"
@@ -238,7 +262,7 @@
           "$ref": "#/$defs/common.Id"
          },
          "version": {
-          "type": "string"
+          "$ref": "#/$defs/k04-registry.SemVer"
          },
          "test_run": {
           "$ref": "#/$defs/common.Id"

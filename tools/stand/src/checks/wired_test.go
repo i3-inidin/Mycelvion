@@ -68,7 +68,7 @@ func TestOnlyAnAnswerOfTheUnitItselfCounts(t *testing.T) {
 		"a stranger without an entry":    {"forbidden.edge", false, nil, true},
 		"a stranger who gets a decision": {"forbidden.denied", false, entry, true},
 	} {
-		found := &answered{unbuilt: map[string]bool{}}
+		found := &answers{unbuilt: map[string]bool{}}
 		fault := found.judge(operation, test.allowed, answer(t, "k13", test.reason, test.evidence))
 		if (fault != nil) != test.fault {
 			t.Errorf("%s: %v", name, fault)
@@ -77,7 +77,7 @@ func TestOnlyAnAnswerOfTheUnitItselfCounts(t *testing.T) {
 			t.Errorf("%s: the operations %v are not built", name, found.unbuilt)
 		}
 	}
-	found := &answered{}
+	found := &answers{}
 	if fault := found.judge(operation, true, nil); fault != nil {
 		t.Errorf("a unit that does what was asked: %v", fault)
 	}
