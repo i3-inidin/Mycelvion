@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/ci"))
 
-from changed_units import changed_files, find_units, images  # noqa: E402
+from changed_units import changed_files, find_units, image_of, images  # noqa: E402
 
 TOOLS = ("tools/supply-chain/", ".github/workflows/supply-chain.yml")
 BASES = "tools/containers/"
@@ -50,19 +50,26 @@ def images_in(text: str) -> list[str]:
     return [image for image in images if not image.startswith("example.org/")]
 
 
-def programs_of(commit: str, *more: str) -> set[str]:
+def programs_of(commit: str, *, with_bases: bool = False) -> set[str]:
     """Return the programs that are not ours: images named with a digest by units, tests or the stand.
 
-    The bases of our own images, in tools/containers/, are part of those images.
+    The bases of our own images, in tools/containers/ and in the Dockerfile that a service has of its
+    own, are part of those images, or only build them.
     """
     found = set()
-    places = ("services", "libs", "tools/stand", *more)
+    places = ("services", "libs", "tools/stand", BASES if with_bases else ":(exclude)services/*/Dockerfile")
     for file in git("grep", "-lE", DIGEST, commit, "--", *places).splitlines():
         try:
             found.update(images_in(git("show", file)))
         except ValueError as error:
             raise SystemExit(f"{file}: {error}") from error
     return found
+
+
+def served_by(service: str) -> list[str]:
+    """Return the units whose files are in the image of a service, such as the web application of K01."""
+    units = [unit for unit in find_units() if unit.startswith("services/") and unit != service]
+    return sorted(unit for unit in units if image_of(unit) == service)
 
 
 def concerns_everything(changed: list[str]) -> bool:
@@ -87,7 +94,7 @@ def main() -> None:
     parser.add_argument("--pinned", action="store_true", help="print only the names of all pinned images")
     arguments = parser.parse_args()
     if arguments.pinned:
-        print("\n".join(sorted(programs_of("HEAD", BASES))))
+        print("\n".join(sorted(programs_of("HEAD", with_bases=True))))
         return
     # An all-zero base is what GitHub sends for the first push of a branch.
     base = arguments.base if arguments.base.strip("0") else ""

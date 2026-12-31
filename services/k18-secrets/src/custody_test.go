@@ -122,6 +122,24 @@ func TestADestructionAfterALossOfTheChainCounts(t *testing.T) {
 	}
 }
 
+// The chain has taken the entry, K18 has not stored the destruction, and then the chain has lost entries.
+func TestADestructionBeforeALossOfTheChainCounts(t *testing.T) {
+	stage := start(t)
+	stage.put(models, "first", nil)
+	if err := stage.unit.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	stage.unit = nil
+	stage.write(secrets.Entry{
+		Secret: models, Version: 1, Change: secrets.Destruction, ReasonHash: wire.SHA256([]byte(because)),
+	})
+	stage.Chain.Lose(len(stage.Chain.Entries("")))
+	stage.run()
+	if value, code := stage.read(holder, models, 0); code != unknown {
+		t.Errorf("the holder gets %+v, %s", value, code)
+	}
+}
+
 // The entry has the number of one that is stored already.
 func TestAfterALossOfTheChainANewValueCanBeStored(t *testing.T) {
 	stage := start(t)

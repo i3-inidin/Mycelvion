@@ -128,11 +128,11 @@ async fn a_prohibition_stops_a_request_before_the_tool_sees_a_connection() {
 }
 
 #[tokio::test]
-async fn a_limit_that_is_reached_blocks_and_leaves_the_token() {
+async fn a_limit_that_is_reached_blocks_before_anything_is_sent() {
     let world = World::new(|world| world.is_full = true);
     assert_eq!(stopped(&world).await, "k20.forbidden.limit");
     assert_eq!(world.records(), ["limit/external_domain of the token []"]);
-    assert_eq!(world.steps(), ["opened"], "nothing is sent or used up");
+    assert_eq!(world.steps(), ["opened"], "nothing is sent");
 }
 
 #[tokio::test]
@@ -146,6 +146,30 @@ async fn nobody_learns_the_id_of_a_token_that_k19_has_not_signed() {
     assert_eq!(token, None);
     let record = "token_invalid/signature of nobody knows []";
     assert_eq!(world.records(), [record]);
+}
+
+#[tokio::test]
+async fn others_learn_of_every_block_and_of_nothing_else() {
+    let world = World::new(|world| world.is_prohibited = true);
+    stopped(&world).await;
+    let told = "prohibited_content of a-01h2xcejqtf2nbrexx3vqjhp41 in 7";
+    assert_eq!(world.told(), [told]);
+
+    let world = World::new(|world| world.forger = Some(Sample::new()));
+    stopped(&world).await;
+    assert_eq!(world.told(), ["token_invalid of nobody knows in 7"]);
+
+    for code in ["halted.halt_state", "halted.rules", "unavailable.target"] {
+        let world = World::new(|world| world.missing = code);
+        stopped(&world).await;
+        assert_eq!(world.told(), NOTHING, "{code} is no block");
+    }
+    let world = World::new(|world| {
+        world.missing = "halted.evidence";
+        world.is_prohibited = true;
+    });
+    stopped(&world).await;
+    assert_eq!(world.told(), NOTHING, "nobody could cite the entry");
 }
 
 #[tokio::test]

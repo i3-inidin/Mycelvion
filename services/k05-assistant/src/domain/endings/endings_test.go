@@ -79,12 +79,20 @@ func (w *world) Destroy(_ context.Context, id wire.ID) (bool, error) {
 	return found, nil
 }
 
-func (w *world) Repeat(_ context.Context, ending endings.Ending) (bool, error) {
+func (w *world) Repeat(ctx context.Context, ending endings.Ending, destroyed bool) (bool, error) {
+	if destroyed {
+		return w.Destroy(ctx, ending.Conversation)
+	}
 	w.ended[ending.Conversation] = ending
 	return true, nil
 }
 
 func (w *world) Known(context.Context) (time.Time, error) { return w.known, nil }
+
+func (w *world) KnowUntil(_ context.Context, until time.Time) error {
+	w.known = until
+	return nil
+}
 
 func (w *world) Keep(_ context.Context, person wire.Pseudonym) (bool, error) {
 	w.asked++
@@ -211,13 +219,15 @@ func TestRetentionEndsWhatNobodyUses(t *testing.T) {
 
 func TestARestoredDatabaseLearnsWhatHasEnded(t *testing.T) {
 	world := newWorld(anna, ben)
-	world.known = time.Date(2026, 3, 2, 8, 0, 0, 0, time.UTC)
+	backup, start := time.Date(2026, 3, 2, 8, 0, 0, 0, time.UTC), time.Date(2026, 3, 9, 8, 0, 0, 0, time.UTC)
+	world.known = backup
 	world.written = []endings.Ending{
 		{Conversation: "1", Reason: endings.Person},
 		{Conversation: "9", Reason: endings.Retention},
 		{Conversation: "3", Reason: endings.Erasure, Recorded: true},
 	}
 	finisher := world.finisher()
+	finisher.Now = func() time.Time { return start }
 	if finisher.Repeated() == nil {
 		t.Error("the chain counts as read before it was")
 	}
@@ -228,12 +238,15 @@ func TestARestoredDatabaseLearnsWhatHasEnded(t *testing.T) {
 	if left := slices.Sorted(maps.Keys(world.ended)); !slices.Equal(left, []wire.ID{"2", "3"}) {
 		t.Errorf("left are %q", left)
 	}
-	if !world.since.Equal(world.known.AddDate(0, 0, -1)) {
-		t.Errorf("the chain was read since %s", world.since)
+	if !world.since.Equal(backup.AddDate(0, 0, -1)) || !world.known.Equal(start) {
+		t.Errorf("the chain was read since %s, and the store knows it until %s", world.since, world.known)
 	}
 	world.chain = errMissing
 	finisher = world.finisher()
 	if _, err := finisher.Repeat(t.Context()); !errors.Is(err, errMissing) || !errors.Is(finisher.Repeated(), err) {
 		t.Errorf("a chain that does not answer gives %v, %v", err, finisher.Repeated())
+	}
+	if !world.known.Equal(start) {
+		t.Errorf("without an answer the store knows everything until %s", world.known)
 	}
 }

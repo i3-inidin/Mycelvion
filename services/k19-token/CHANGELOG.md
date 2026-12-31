@@ -19,3 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - No operation answers before the ledger is compared with the evidence chain.
 - Tokens end when K02 announces the end of a delegation, a runtime, a plan or an identity, or K18 that of a key. After a restore that K18 announces, a new epoch begins.
 - Tokens are deleted a day after their end, revocations after an hour.
+
+### Fixed
+
+- The comparison with the evidence chain also finds tokens from before a loss there. The unit read only the epoch after the loss.

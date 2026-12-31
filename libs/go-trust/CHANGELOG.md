@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
+- `evidence.Reader.Since`: the entries of a type since a time, over all epochs of the evidence chain, for a component that repeats what its database has lost.
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
 - `keys.Certificate` says when a ring is destroyed and when no backup has it any more, and has the certificate as K18 has sent it. In tests a legal hold can keep a ring, and the key store can be slow.
 - The stand-in for K13 gives entries back with the leaf that their content has, and passes on the proofs that a test makes.
@@ -34,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
 - A component's own token for the area that a call names; before, it was always for the first one that K02 lists.
 - The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
+- The stand-in for K02 says in `session_idle` how long a session goes on without another token; `Issuer.Idle` changes it.
 - `tokens.Endpoint` and `tokens.Refusal`: requests to K02's token endpoint of every kind, for K01.
 - `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
 - `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.

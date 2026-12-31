@@ -102,7 +102,8 @@ func earlierRun(answer *Answer, failure *problem.Problem) wire.ID {
 }
 
 // prepare encodes the answer and checks it against the contract. A provider that breaks its own
-// contract is an error here, before any caller sees it.
+// contract is an error here, before any caller sees it. Without an operation there is nothing to check
+// against: nobody has declared what a request for something unknown gets.
 func (a *Answer) prepare(operation *contract.Operation) error {
 	a.operation = operation
 	if a.Stream != nil {
@@ -112,9 +113,12 @@ func (a *Answer) prepare(operation *contract.Operation) error {
 	if a.Body != nil {
 		encoded, err := json.Marshal(a.Body, json.Deterministic(true))
 		if err != nil {
-			return fmt.Errorf("encode answer of %s: %w", operation.ID, err)
+			return fmt.Errorf("encode the answer: %w", err)
 		}
 		a.encoded = encoded
+	}
+	if operation == nil {
+		return nil
 	}
 	if err := operation.CheckResponse(a.Status, a.MediaType, a.encoded); err != nil {
 		return fmt.Errorf("answer of %s: %w", operation.ID, err)

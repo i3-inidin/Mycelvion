@@ -95,8 +95,12 @@ func (c callers) holder(ctx context.Context, as string) (*holder, error) {
 // client.Tokens.
 type person struct {
 	*holder
+	// name is the one at the identity provider.
+	name    string
 	id      wire.Pseudonym
 	session string
+	// visit is the name of the session at K02.
+	visit wire.ID
 }
 
 // signIn takes somebody through the sign-in at the customer's identity provider. All of it belongs to the
@@ -130,8 +134,8 @@ func (c callers) signIn(ctx context.Context, name string) (*person, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := subjectOf(session)
-	return &person{at, id, session}, err
+	about, err := claimsOf(session)
+	return &person{at, name, about.Subject, session, about.Session}, err
 }
 
 // uncoded is what the browser brings back to K01 instead of a code.
@@ -150,7 +154,7 @@ func (c callers) visit(ctx context.Context, name, request, state string) (string
 		return "", err
 	}
 	defer way.CloseIdleConnections()
-	browser, err := outside.NewBrowser(way)
+	browser, err := outside.NewBrowser(way, outside.Home)
 	if err != nil {
 		return "", err
 	}
@@ -209,22 +213,25 @@ func (p *person) behind(ctx context.Context) (context.Context, context.CancelFun
 	return callctx.With(ctx, call)
 }
 
-// subjectOf returns whom an id_token is about. The stand believes it without a look at the signature,
-// because it comes straight from K02.
-func subjectOf(token string) (wire.Pseudonym, error) {
+// claims are what an id_token says: whom it is about, and which session it stands for.
+type claims struct {
+	Subject wire.Pseudonym `json:"sub"`
+	Session wire.ID        `json:"sid"`
+}
+
+// claimsOf reads an id_token. The stand believes it without a look at the signature, because it comes
+// straight from K02.
+func claimsOf(token string) (about claims, err error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return "", fmt.Errorf("K02 gives an id_token with %d parts", len(parts))
+		return claims{}, fmt.Errorf("K02 gives an id_token with %d parts", len(parts))
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return "", fmt.Errorf("read an id_token: %w", err)
+		return claims{}, fmt.Errorf("read an id_token: %w", err)
 	}
-	var claims struct {
-		Subject wire.Pseudonym `json:"sub"`
+	if err := json.Unmarshal(payload, &about); err != nil {
+		return claims{}, fmt.Errorf("read an id_token: %w", err)
 	}
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return "", fmt.Errorf("read an id_token: %w", err)
-	}
-	return claims.Subject, nil
+	return about, nil
 }

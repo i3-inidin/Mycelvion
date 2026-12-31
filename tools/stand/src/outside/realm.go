@@ -21,7 +21,17 @@ const (
 	// groupAttribute has the identifier of a group. Its value is the name here, so that the shipped rules
 	// of K03 find the groups they name.
 	groupAttribute = "group-id"
+	// management is the client of Keycloak that has the rights over a realm as its roles.
+	management = "realm-management"
+
+	issuer = "https://" + ProviderHost + "/realms/" + realmName
+	// listing is where the platform reads who is there (K02 LLD 6.3).
+	listing = issuer + "/scim/v2"
 )
+
+// further are the groups that have more than two people, because a check takes the platform away from some
+// of them.
+var further = map[string]int{"model-admins": 4}
 
 // person is somebody who works for the customer.
 type person struct {
@@ -30,12 +40,12 @@ type person struct {
 	Groups   []string `json:"groups"`
 }
 
-// peopleOf returns two people for each group, because some orders need a second person, and two who are
-// in no group but that of everybody.
+// peopleOf returns two people for each group, because some orders need a second person, more for one whose
+// people leave, and two who are in no group but that of everybody.
 func peopleOf(groups []string) []person {
 	var people []person
 	for _, group := range slices.Concat(groups, []string{everybody}) {
-		for number := range 2 {
+		for number := range 2 + further[group] {
 			people = append(people, person{
 				Name: fmt.Sprintf("%s-%d", group, number+1), Password: rand.Text(),
 				Groups: slices.Compact([]string{everybody, group}),
@@ -45,12 +55,22 @@ func peopleOf(groups []string) []person {
 	return people
 }
 
+// object is a part of the document.
+type object = map[string]any
+
 // realmOf returns the document that Keycloak reads at its first start.
 func realmOf(groups []string, people []person) ([]byte, error) {
-	type object = map[string]any
-	var known, accounts []object
+	var known []object
+	// The platform reads the directory by itself, under an account of its own.
+	accounts := []object{{
+		"username": "service-account-" + platformName, "enabled": true, "serviceAccountClientId": platformName,
+		"clientRoles": object{management: []string{"view-users"}},
+	}}
 	for _, group := range slices.Concat(groups, []string{everybody}) {
-		known = append(known, object{"name": group, "attributes": object{groupAttribute: []string{group}}})
+		// Keycloak's directory knows a group by its ID only, so that is the identifier as well.
+		known = append(known, object{
+			"id": group, "name": group, "attributes": object{groupAttribute: []string{group}},
+		})
 	}
 	for _, each := range people {
 		paths := make([]string, len(each.Groups))
@@ -63,6 +83,16 @@ func realmOf(groups []string, people []person) ([]byte, error) {
 			"credentials": []object{{"type": "password", "value": each.Password, "temporary": false}},
 		})
 	}
+	return json.Marshal(object{
+		"realm": realmName, "enabled": true, "sslRequired": "external", "registrationAllowed": false,
+		"scimApiEnabled": true, "groups": known, "users": accounts,
+		"clients":             []object{platform()},
+		"clientScopeMappings": object{management: []object{{"client": platformName, "roles": []string{"view-users"}}}},
+	}, json.Deterministic(true))
+}
+
+// platform returns the platform as a client. Its tokens for the directory allow nothing but to read it.
+func platform() object {
 	// Keycloak's own claim for groups has names, which can change. This one has the identifiers.
 	identifiers := object{
 		"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper",
@@ -71,18 +101,20 @@ func realmOf(groups []string, people []person) ([]byte, error) {
 			"claim.name": "groups", "jsonType.label": "String", "id.token.claim": "true",
 		},
 	}
-	platform := object{
+	reading := object{
+		"name": "directory", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+		"config": map[string]string{"included.custom.audience": listing, "access.token.claim": "true"},
+	}
+	return object{
 		"clientId": platformName, "enabled": true, "protocol": "openid-connect", "standardFlowEnabled": true,
 		"redirectUris":            []string{"https://" + PlatformHost + "/v1/callback/" + connection},
+		"serviceAccountsEnabled":  true,
+		"fullScopeAllowed":        false,
 		"clientAuthenticatorType": "client-jwt",
 		"attributes": map[string]string{
 			"use.jwks.url": "true", "jwks.url": "http://" + CustomerName + ":" + innerPort + keysPath,
 			"token.endpoint.auth.signing.alg": "ES256", "pkce.code.challenge.method": "S256",
 		},
-		"protocolMappers": []object{identifiers},
+		"protocolMappers": []object{identifiers, reading},
 	}
-	return json.Marshal(object{
-		"realm": realmName, "enabled": true, "sslRequired": "external", "registrationAllowed": false,
-		"groups": known, "users": accounts, "clients": []object{platform},
-	}, json.Deterministic(true))
 }

@@ -23,4 +23,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Notices from events: people learn of incidents about something for which they answer or, with the role `incident-admins`, of those of their area (K21), and how their requests about their own data have ended (K17).
 - Nothing waits any more for people who have left the organisation (K02).
 - After an erasure the words of a message go as soon as nobody is left for whom they are.
+- The web application: it is in the image, the program checks it at the start and gives it out. Somebody who opens an address where nothing is gets a page with the way back.
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

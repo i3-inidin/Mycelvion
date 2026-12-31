@@ -73,6 +73,8 @@ type Issued struct {
 	Text  string
 	Scope string
 	Life  time.Duration
+	// Idle is how long its session goes on without another token; zero when it belongs to none.
+	Idle time.Duration
 	// Identity is the id_token when a session has begun.
 	Identity string
 }

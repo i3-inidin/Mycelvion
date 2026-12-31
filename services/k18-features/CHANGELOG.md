@@ -13,4 +13,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
-- After the evidence chain has lost entries and begun a new epoch, features can be switched again. K18 took a new entry for one that it knew when both had the same number, so a feature stayed on. **No installation has run the versions before in a new epoch, so nothing is done about entries that they would have skipped there.** It would matter: the first comparison looks back an hour, and a skipped `activated` could take effect late, with the highest state version, and switch a feature on that was switched off since.
+- After the evidence chain has lost entries and begun a new epoch, features can be switched again. K18 took a new entry for one that it knew when both had the same number, so a feature stayed on. **No installation has run the versions before in a new epoch, so nothing is done about entries that they would have skipped there.**
+- A change that the evidence chain has kept takes effect also when the chain has lost other entries and begun a new epoch before the next comparison, and after a restore.
+- An activation that comes to light after the feature was switched off switches it on no more, also when the chain has lost the entry of the switch-off.

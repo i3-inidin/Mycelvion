@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.5 (K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -67,7 +67,7 @@ The administrator gives the operator the issuer, the name of the client and the 
 Keycloak has a SCIM service for the reconciler (checked with 26.8):
 
 - "SCIM API" is switched on in the settings of the realm. The address is `<issuer>/scim/v2`.
-- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else.
+- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else. The client does not get the scope `kc-admin-api`, which Keycloak has asked for since 26.8.2 at its interface for administrators: K02 does not use that interface.
 - The service knows a group only by the ID that Keycloak has given it. So the attribute behind the claim `groups` has this ID, also for a group from Active Directory or LDAP. Only the groups that K02's configuration names need the attribute.
 - It lists people from Active Directory and LDAP once Keycloak has imported them. For them `externalId` is mapped to the attribute with `objectGUID` or `entryUUID`, and the configuration says `"subject_attribute": "externalId"`.
 - It does not say about people with an administrative role in Keycloak whether they are active. K02 compares them with nothing and reports how many there are. Whoever administers Keycloak therefore does so with another account than the one they use Mycelvion with.
@@ -152,7 +152,11 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 | The person is suspended, has left, or was cut off | K01 gets no token any more; after a cut-off the person signs in again |
 | Its code comes a second time | Two have had the code, and nobody can tell who of them began the session (RFC 6749, 4.1.2) |
 
-The operator can choose less than 30 min and 8 h, never more (part 1, 7.3). An access token that K01 already has runs out within 5 min. It is bound to a key that only K01 has, and K01 drops it.
+The operator can choose less than 30 min and 8 h, never more (part 1, 7.3).
+
+**What K01 knows about the end.** Every answer with a token of a session says in `session_idle` how many seconds the session goes on without another token, from this request on. The latest end is `exp` in the id_token. So K01 can warn the person in time and take personal content off the screen when the session is over. `session_idle` is in the answer and not in the id_token, because the operator can change it while a session lives. The setting at the time of the next request counts, not the one that K01 heard before: after a restart of K02 with a shorter time, a session that has rested for longer is over at once.
+
+An access token that K01 already has runs out within 5 min. It is bound to a key that only K01 has, and K01 drops it.
 
 **What K02 does not limit.** Somebody can have several sessions at once, one per browser; each ends by itself. Refresh tokens do not exist, neither from the IDM nor from K02 (ADR-0020).
 

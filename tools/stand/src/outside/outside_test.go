@@ -12,9 +12,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp"
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // created returns the directory of a new outside world.
@@ -68,7 +70,8 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, each := range realm.Users {
+	// The first one is the account of the platform, which is nobody.
+	for _, each := range realm.Users[1:] {
 		expected := []string{"/staff"}
 		if strings.HasPrefix(each.Name, "auditors-") {
 			expected = append(expected, "/auditors")
@@ -77,14 +80,16 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 			t.Errorf("%s is in %q", each.Name, each.Groups)
 		}
 	}
-	if len(realm.Users) != 4 || len(passwords) != 4 || passwords["auditors-1"] == passwords["auditors-2"] {
+	if len(realm.Users) != 5 || len(passwords) != 4 || passwords["auditors-1"] == passwords["auditors-2"] {
 		t.Errorf("there are %d people with %d passwords", len(realm.Users), len(passwords))
 	}
 }
 
-func TestAConfigurationGetsTheAuthorityOfThisWorld(t *testing.T) {
+func TestAConfigurationGetsWhatThisWorldHas(t *testing.T) {
 	directory := created(t)
-	document, err := json.Marshal(map[string]string{"trust_anchor": unknown, "other": "stays"})
+	document, err := json.Marshal(map[string]string{
+		"trust_anchor": unknown, "hash": unknownToken, "valid_until": unknownDay, "other": "stays",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +104,90 @@ func TestAConfigurationGetsTheAuthorityOfThisWorld(t *testing.T) {
 	if found["trust_anchor"] != string(read(t, directory, anchorFile)) || found["other"] != "stays" {
 		t.Errorf("the unit reads %q", found)
 	}
+	own, err := secretsOf(directory)
+	if err != nil || len(own.Push) < 43 || found["hash"] != string(wire.SHA256([]byte(own.Push))) {
+		t.Errorf("the unit knows the token of %d characters by %q, %v", len(own.Push), found["hash"], err)
+	}
+	day, err := time.Parse(time.DateOnly, found["valid_until"])
+	if err != nil || time.Until(day) < 28*24*time.Hour {
+		t.Errorf("the token is good until %q, %v", found["valid_until"], err)
+	}
+}
+
+func TestSomeGroupsHaveMorePeople(t *testing.T) {
+	names := map[string]bool{}
+	for _, each := range peopleOf([]string{"auditors", "model-admins"}) {
+		names[each.Name] = true
+	}
+	if len(names) != 10 || !names["model-admins-6"] || names["auditors-3"] {
+		t.Errorf("the people are %v", names)
+	}
+}
+
+func TestKeycloakGetsItsAdministrator(t *testing.T) {
+	directory := created(t)
+	own, err := secretsOf(directory)
+	if err != nil || own.Password == "" ||
+		!strings.Contains(string(read(t, directory, AdministratorFile)), "ADMIN_PASSWORD="+own.Password+"\n") {
+		t.Errorf("Keycloak does not get the password of its administrator, %v", err)
+	}
+}
+
+func TestTheAdministratorChangesAccounts(t *testing.T) {
+	directory := created(t)
+	own, err := secretsOf(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	answers := map[string]string{
+		"POST /realms/master/protocol/openid-connect/token": `{"access_token":"of-the-administrator"}`,
+		"GET /admin/realms/customer/users":                  `[{"id":"7f1c","enabled":true,"kept":1}]`,
+		"PUT /admin/realms/customer/users/7f1c":             "",
+		"POST /scim/v2/Users":                               `{"id":"p-1"}`,
+		"PATCH /scim/v2/Users/p-1":                          "",
+	}
+	office, err := NewAdministrator(directory, way(func(r *http.Request) *http.Response {
+		content, _ := io.ReadAll(r.Body)
+		place := r.Method + " " + r.URL.Path
+		said = append(said, place+" "+r.Header.Get("Authorization")+" "+string(content))
+		answer, known := answers[place]
+		status := http.StatusOK
+		if !known {
+			status = http.StatusNotFound
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(answer)), Request: r}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := office.Disable(t.Context(), "ada"); err != nil {
+		t.Fatal(err)
+	}
+	var sent map[string]any
+	put, text, _ := strings.Cut(said[len(said)-1], " Bearer of-the-administrator ")
+	if err := json.Unmarshal([]byte(text), &sent); err != nil || put != "PUT /admin/realms/customer/users/7f1c" ||
+		sent["enabled"] != false || sent["kept"] != 1.0 {
+		t.Errorf("the administrator says %q, %v", said, err)
+	}
+	id, err := office.Enrol(t.Context(), "ada")
+	if err != nil || id != "p-1" || !strings.Contains(said[len(said)-1], "Bearer "+own.Push) {
+		t.Errorf("the platform knows %q, %v", id, err)
+	}
+	if err := office.Suspend(t.Context(), id); err != nil {
+		t.Error(err)
+	}
+	if err := office.Suspend(t.Context(), "p-2"); err == nil {
+		t.Error("a push that the platform does not take counts")
+	}
+}
+
+// way answers requests without a connection.
+type way func(*http.Request) *http.Response
+
+// RoundTrip implements http.RoundTripper.
+func (w way) RoundTrip(request *http.Request) (*http.Response, error) {
+	return w(request), nil
 }
 
 func TestTheTimeStampsOfTheSupplierCount(t *testing.T) {
@@ -158,7 +247,7 @@ func visitor(t *testing.T, directory string) *Browser {
 		t.Fatal(err)
 	}
 	t.Cleanup(way.CloseIdleConnections)
-	browser, err := NewBrowser(way)
+	browser, err := NewBrowser(way, Home)
 	if err != nil {
 		t.Fatal(err)
 	}

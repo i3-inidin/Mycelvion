@@ -51,9 +51,9 @@ func (j *Journal) Write(ctx context.Context, entry switches.Entry) (wire.Evidenc
 	return j.chain.Write(ctx, evidence.Entry{Type: kind, Fields: entry})
 }
 
-// Since implements switches.Chain.
+// Since implements switches.Chain. It reads all epochs of the chain.
 func (j *Journal) Since(ctx context.Context, since time.Time, take func(found switches.Change) error) error {
-	return j.written.Each(ctx, kind, since, func(stored evidence.Stored) error {
+	return j.written.Since(ctx, kind, since, func(stored evidence.Stored) error {
 		found := switches.Change{Evidence: stored.Reference(), Time: stored.Time}
 		if err := json.Unmarshal(stored.Fields, &found.Entry); err != nil {
 			return fmt.Errorf("entry %d of the evidence chain: %w", stored.Sequence, err)

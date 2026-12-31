@@ -118,6 +118,32 @@ func TestTheLogKnowsWhatIsMissing(t *testing.T) {
 	unbroken(start.Add(4*time.Hour), 0)
 }
 
+// A unit that has brought back some deletions and then broken off begins at the same place again.
+func TestAReplayKeepsItsStartUntilItEnds(t *testing.T) {
+	database, _ := known(t)
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	begins := func(expected time.Time) {
+		t.Helper()
+		if since, err := database.BeginReplay(t.Context()); err != nil || !since.Equal(expected) {
+			t.Errorf("the replay begins at %s instead of %s, %v", since, expected, err)
+		}
+	}
+	for number := range 3 {
+		err := database.Delete(t.Context(), knowledge.Deletion{
+			Sequence: int64(number) + 1, Object: wire.NewID(), Reason: knowledge.DeletedInSource,
+			Time: start.AddDate(0, 0, number), Evidence: proof(9),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		begins(start)
+	}
+	if err := database.EndReplay(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	begins(start.AddDate(0, 0, 2))
+}
+
 func TestReadersDoNotWaitForADeletion(t *testing.T) {
 	database, _ := known(t)
 	err := database.Write(t.Context(), func(ctx context.Context) error {

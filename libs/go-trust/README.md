@@ -57,9 +57,9 @@ Not a program.
 
 ## Epochs of the evidence chain
 
-After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6.1). `evidence.Reader` has two ways to read, and the wrong one does harm:
+After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6.1). `evidence.Reader` has two kinds of reading, and the wrong one does harm:
 
-- **`After` reads all epochs.** Take it when an entry holds by itself and you compare your own identifiers or the order of steps, such as K03 with policy sets. With `Each`, what was proven before the loss would count no more.
+- **`Since` and `After` read all epochs.** Take one of them when an entry holds by itself and you compare your own identifiers or the order of steps, such as K03 with policy sets. With `Each`, what was proven before the loss would count no more.
 - **`Each` and `OfRun` read only the current epoch.** Take them when you tell entries apart by their numbers, because two epochs have the same ones, or when you conclude something from an entry that is missing, because it can be lost. K05 would otherwise say that nobody got an answer to a question whose end was lost.
 
 The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 says for every component which one is right and why. A component that is new there gets a row.

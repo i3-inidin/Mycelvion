@@ -23,10 +23,12 @@ const usage = `stand [flags] edges          shows who calls and follows whom, fr
 stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] check path     checks the way of two people through the trust kernel
+stand [flags] check web      checks that somebody can use the web application
 stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] check keys     checks that every component can use its keys, and nobody else
 stand [flags] check outages  checks what happens while a part of the platform is away
 stand [flags] check halts    measures how long a halt takes to stop every unit
+stand [flags] check revocations  measures how long somebody goes on who has lost the platform
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -73,7 +75,7 @@ func run(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
 	}
-	stand := containers.New(units, place, *tag, checks.Names())
+	stand := containers.New(units, place, *tag, append(checks.Names(), checks.Former))
 	switch command := flags.Arg(0); command {
 	case "edges":
 		fmt.Print(units.Edges())
@@ -104,6 +106,8 @@ func check(
 		return checks.Closed(ctx, stand, units)
 	case "path":
 		return checks.Path(ctx, stand, units)
+	case "web":
+		return checks.Application(ctx, stand, units)
 	case "wiring":
 		return checks.Wired(ctx, stand, units)
 	case "keys":
@@ -112,6 +116,8 @@ func check(
 		return checks.Halts(ctx, stand, units)
 	case "outages":
 		return checks.Outages(ctx, stand, units)
+	case "revocations":
+		return checks.Revocations(ctx, stand, units)
 	default:
 		return fmt.Errorf("unknown check %q", name)
 	}

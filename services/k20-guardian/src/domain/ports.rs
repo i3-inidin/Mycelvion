@@ -15,7 +15,7 @@ use mycelvion_wire::{EvidenceRef, Id, Pseudonym};
 use super::block::Block;
 use super::limits::{Counts, Reached};
 use super::rest::{Asked, Onward};
-use super::token::Token;
+use super::token::{Claims, Token};
 
 /// Why a request goes no further.
 #[derive(Debug)]
@@ -98,7 +98,7 @@ pub trait Recipients: Send + Sync {
     ) -> Pending<'a, Result<Counts, Problem>>;
 }
 
-/// Remembers which tokens have reached the tool, and how often an agent has sent to whom.
+/// Remembers which tokens are used up, and how often an agent has sent to whom.
 pub trait Memory: Send + Sync {
     /// Marks a token as used and counts its request, both or nothing. It is blocked when somebody
     /// has used the token before or when one of the counts is at its limit, and halted when nobody
@@ -137,6 +137,19 @@ pub trait Evidence: Send + Sync {
         call: &'a Call,
         record: Record<'a>,
     ) -> Pending<'a, Result<EvidenceRef, Problem>>;
+}
+
+/// Tells the other components about blocks (`k20.blocked`).
+pub trait Blocks: Send + Sync {
+    /// Uses up the token of a request that was blocked and sees to it that others learn of the
+    /// block. The block holds whatever becomes of that, so nobody waits for more than one attempt,
+    /// and a failure is told to the administrators alone.
+    fn tell<'a>(
+        &'a self,
+        record: Record<'a>,
+        token: Option<&'a Claims>,
+        entry: &'a EvidenceRef,
+    ) -> Pending<'a, ()>;
 }
 
 /// What the evidence chain learns about a request that was stopped (K20 LLD 2.4).
