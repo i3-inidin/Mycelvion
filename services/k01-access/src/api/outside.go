@@ -50,7 +50,7 @@ type Services struct {
 // Outside returns the contracts of the outer door.
 func Outside(services Services) []server.Provided {
 	forms := door.Problems(Web)
-	forms["signIn"], forms["signedIn"] = notBegun, notEnded
+	forms["signedIn"] = notEnded
 	handlers, own := givenOut(services.Application)
 	maps.Copy(forms, own)
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits, halts: services.Halts}
@@ -62,7 +62,10 @@ func Outside(services Services) []server.Provided {
 		"chooseArea": sessions.choose, "signOut": sessions.leave,
 	})
 	return []server.Provided{
-		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers},
+		{
+			Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers,
+			FormFor: map[string]func(*http.Request) server.Form{"signIn": notBegun},
+		},
 		{Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": door.Problem,

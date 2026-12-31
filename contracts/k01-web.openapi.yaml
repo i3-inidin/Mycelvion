@@ -142,7 +142,7 @@ paths:
           in: query
           description: >
             The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3). It has no effect
-            in a link on a page of another site or host
+            in a link that is not on a page of K01
           schema: { type: boolean, default: false }
         - $ref: "#/components/parameters/Connection"
       responses:

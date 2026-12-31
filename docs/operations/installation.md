@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.4 (connections of the database server, R-03; results of the readiness check, event transport and R-16, section 3; operator feature switches: R-15, step 9) |
+| **Version** | 31 Dec 2026, draft 0.5 (TLS proxy in front of K01, R-04; connections of the database server, R-03; results of the readiness check, event transport and R-16, section 3; operator feature switches: R-15, step 9) |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld.md)) |
 
@@ -21,7 +21,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-01 | Kubernetes cluster (AKS at A, own cluster at B) or one to three VMs for k3s (profile `small`) | all | C (I at C) | K18 LLD 5.1, 5.4 |
 | R-02 | Key store: Azure Key Vault Managed HSM, PKCS#11 HSM, OpenBao (profile `small` only) or Sigillarch | all | S | K18 LLD 4.4 |
 | R-03 | S3-compatible object storage; storage classes for PostgreSQL (CloudNativePG), whose `max_connections` is at least the sum of `MYCELVION_<KNN>_DATABASE_CONNECTIONS` over all instances of all units with a database (10 for each instance and 50 for the engine of K07, if nothing else is set), and 10 more for administrators | all | C | K18 LLD 5.1, 6.2; [go-store](../../libs/go-store/README.md) |
-| R-04 | DNS names and a TLS certificate for the edge (`k01.edge-tls`, public or company CA) | all | C | K18 LLD 3 |
+| R-04 | DNS names and a TLS certificate for the edge (`k01.edge-tls`, public or company CA). As long as browsers do not accept a certificate with ML-DSA, a TLS proxy of the operator shows it, in front of K01. **The proxy must pass all headers `Sec-Fetch-*` on unchanged;** without them nobody can sign in (page `invalid.browser`) | all | C | K18 LLD 3; [K01 LLD part 4](../components/K01-access/lld-edge.md), 2 and 6 |
 | R-05 | Egress allow-list: IdP, model providers, sources, time-stamping service, package registry (not for the offline package) | all | C, S | K18 LLD 6.3 |
 | R-06 | Contract with a qualified time-stamping service on the EU Trusted List | all | C | K13 LLD, ADR-0006 |
 | R-07 | Model access: provider contracts with keys in the key store, or GPU nodes for local models | all | C | K10 LLD |
