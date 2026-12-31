@@ -57,6 +57,8 @@ async fn an_erased_ring_stays_erased() {
     // A ring that is about to end gets no successor.
     bench.facade.keep_house().await.unwrap();
     finish(&bench).await;
+    let refused = code(bench.open(&wrapped).await);
+    assert_eq!(refused.as_deref(), Some("forbidden.destroyed"));
     let again = last(&bench);
     assert_ne!(again.content.id, first.content.id);
     assert_eq!(again.content.subject, first.content.subject);

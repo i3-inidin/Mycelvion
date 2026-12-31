@@ -27,6 +27,8 @@ const BEGIN: &str = "WITH begun AS (
         AND locked_at IS NULL AND destroyed_at IS NULL";
 
 /// Notes the time beside the destruction and beside its versions at the same moment.
+/// Nothing else sets `destroyed_at`: owners give up their data when a key is destroyed, e.g. K12 a
+/// personal store.
 const EXECUTED: &str = "WITH done AS (
         UPDATE destructions SET executed = coalesce(executed, $2),
             backup_free_from = coalesce(backup_free_from, $3)

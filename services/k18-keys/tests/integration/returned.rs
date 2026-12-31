@@ -57,6 +57,8 @@ async fn a_key_that_opens_data_waits_for_a_person() {
     assert!(bench.facade.undecided().is_some());
 
     let again = destroy(&bench, compromised(FIRST)).await.unwrap();
+    let refused = code(bench.open(&wrapped).await);
+    assert_eq!(refused.as_deref(), Some("forbidden.destroyed"));
     check_proof(&bench, &again).await;
     bench.facade.compare().await.unwrap();
     assert_eq!(bench.facade.undecided(), None);
