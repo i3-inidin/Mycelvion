@@ -13,7 +13,9 @@ use crate::domain::lock_list::{Lock, LockList};
 
 const ADD: &str = "INSERT INTO lock_list (reference_hash) SELECT unnest($1) ON CONFLICT DO NOTHING";
 
-const RETURNED: &str = "SELECT key, version FROM keys JOIN lock_list USING (reference_hash)
+const RETURNED: &str = "SELECT key, version FROM keys JOIN (
+        SELECT reference_hash FROM lock_list UNION SELECT unnest($1)
+    ) AS known (reference_hash) USING (reference_hash)
     WHERE locked_at IS NULL AND destroyed_at IS NULL ORDER BY key, version";
 
 const UNPROVEN: &str = "SELECT key, version, locked_at FROM keys
@@ -33,18 +35,18 @@ impl LockList for Database {
             if locked.is_empty() {
                 return Ok(());
             }
-            let hashes: Vec<&str> = locked.iter().map(Hash::as_str).collect();
             let session = self.session().await?;
-            let named: [Parameter<'_>; 1] = [(&hashes, Type::TEXT_ARRAY)];
+            let named: [Parameter<'_>; 1] = [(&texts(locked), Type::TEXT_ARRAY)];
             answered(session.execute_typed(ADD, &named)).await?;
             Ok(())
         })
     }
 
-    fn returned(&self) -> Pending<'_, Result<Vec<KeyRef>, Refusal>> {
+    fn returned<'a>(&'a self, also: &'a [Hash]) -> Pending<'a, Result<Vec<KeyRef>, Refusal>> {
         Box::pin(async move {
             let session = self.session().await?;
-            let found = answered(session.query_typed(RETURNED, &[])).await?;
+            let named: [Parameter<'_>; 1] = [(&texts(also), Type::TEXT_ARRAY)];
+            let found = answered(session.query_typed(RETURNED, &named)).await?;
             let found: Result<Vec<_>, _> = found.iter().map(version).collect();
             found.map_err(Refusal::Defect)
         })
@@ -67,6 +69,10 @@ impl LockList for Database {
             Ok(answer.try_get(0).map_err(Fault::from)?)
         })
     }
+}
+
+fn texts(hashes: &[Hash]) -> Vec<&str> {
+    hashes.iter().map(Hash::as_str).collect()
 }
 
 fn version(row: &Row) -> Result<KeyRef, Cause> {

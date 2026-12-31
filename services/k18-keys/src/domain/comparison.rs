@@ -37,6 +37,9 @@ pub struct Look {
     pub now: Timestamp,
     /// The mark, or nothing when the database was never compared.
     pub mark: Option<Mark>,
+    /// Up to when the locks of the chain were read, or nothing when all of them are to be read. A
+    /// program that did not know them has left this time where it was.
+    pub locks: Option<Timestamp>,
     /// Whether the time of the comparison has come. One that has not was written while the clock
     /// was wrong.
     pub is_past: bool,
@@ -45,12 +48,19 @@ pub struct Look {
 }
 
 impl Look {
-    /// Returns the time from which the database can lack something, or nothing when it can lack
-    /// everything.
+    /// Returns the time from which the database can lack destructions, or nothing when it can lack
+    /// all of them.
     #[must_use]
     pub fn since(&self) -> Option<Timestamp> {
         let mark = self.mark.filter(|_| self.is_past);
         mark.map(|mark| mark.until.before(OVERLAP))
+    }
+
+    /// Returns the time from which the database can lack locks, or nothing when it can lack all of
+    /// them.
+    #[must_use]
+    pub fn since_locks(&self) -> Option<Timestamp> {
+        self.locks.map(|time| time.before(OVERLAP))
     }
 }
 

@@ -21,8 +21,9 @@ pub trait LockList: Send + Sync {
     /// Keeps the hashes of versions that the chain calls locked.
     fn add<'a>(&'a self, locked: &'a [Hash]) -> Pending<'a, Result<(), Refusal>>;
 
-    /// Lists the versions that the chain calls locked and that work here.
-    fn returned(&self) -> Pending<'_, Result<Vec<KeyRef>, Refusal>>;
+    /// Lists the versions that work here although the list has them, or these hashes, which it does
+    /// not keep.
+    fn returned<'a>(&'a self, also: &'a [Hash]) -> Pending<'a, Result<Vec<KeyRef>, Refusal>>;
 
     /// Lists the first signing keys that are locked here and of which the chain does not know.
     /// Those that are being destroyed are not there, because the chain gets to know that.

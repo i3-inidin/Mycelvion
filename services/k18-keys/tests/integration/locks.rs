@@ -1,6 +1,10 @@
 //! A signing key that was halted once never signs again, also with an older database (K18 LLD 4.7
 //! and 6.2).
 
+use std::sync::Arc;
+use std::time::Duration;
+
+use k18_keys::adapters::database::STEPS;
 use k18_keys::adapters::evidence::EvidenceChain;
 use k18_keys::domain::destruction_list::hash;
 use k18_keys::domain::evidence::Evidence;
@@ -8,11 +12,13 @@ use k18_keys::domain::facade::{CreateOrder, SignOrder};
 use k18_keys::domain::lock_list::Lock;
 use k18_keys::domain::store::Input;
 use mycelvion_jose_pq::Algorithm;
+use mycelvion_store::Database;
 use mycelvion_trust::local_kernel::LocalKernel;
 use mycelvion_wire::{Hash, KeyRef, Timestamp};
 
 use crate::bench::{Bench, call, code};
 use crate::chain::writer;
+use crate::postgres::TestDatabase;
 
 const TOKENS: &str = "k19.action-token";
 const FIRST: &str = "k19.action-token/post-quantum@1";
@@ -135,6 +141,30 @@ async fn the_chain_cannot_lock_a_key_that_opens_data() {
     let refused = code(bench.facade.compare().await);
     assert_eq!(refused.as_deref(), Some("halted.evidence"));
     bench.open(&wrapped).await.unwrap();
+
+    // Nothing of it stays here when a new version of the program knows the entry.
+    bench.evidence.locked.lock().unwrap().clear();
+    bench.facade.compare().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_program_that_knows_no_locks_leaves_them_to_the_next_one() {
+    let database = TestDatabase::new().await;
+    let access = database.access(database.sign_in()).await;
+    Database::open(access, &STEPS[..5]).await.unwrap();
+    let compared = "INSERT INTO comparison (until, running) VALUES (now(), now())";
+    let session = database.open().await;
+    session.batch_execute(compared).await.unwrap();
+    let evidence = Bench::new(None).await.evidence;
+    *evidence.locked.lock().unwrap() = vec![Lock {
+        version: KeyRef::parse(FIRST).unwrap(),
+        at: Timestamp::now().before(Duration::from_hours(2)),
+    }];
+    let keys = database.keys();
+    let bench = Bench::start(Arc::new(database), evidence, None, keys).await;
+    let unknown = code(bench.sign("k19", FIRST).await);
+    assert_eq!(unknown.as_deref(), Some("invalid.not_found"));
+    bench.sign("k19", SECOND).await.unwrap();
 }
 
 #[tokio::test]

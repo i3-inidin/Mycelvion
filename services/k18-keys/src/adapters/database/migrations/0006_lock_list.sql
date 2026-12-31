@@ -7,3 +7,7 @@ CREATE TABLE lock_list (
 -- Finds the locks that the chain does not have yet.
 CREATE INDEX keys_locked ON keys (locked_at)
     WHERE locked_at IS NOT NULL AND destroyed_at IS NULL;
+
+-- Up to when the locks of the chain were read; empty when nobody has read them. They have a time of
+-- their own, because a program from before this step moves only the other one.
+ALTER TABLE comparison ADD COLUMN locks timestamptz;

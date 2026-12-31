@@ -20,6 +20,7 @@ fn look(mark: Mark, is_fresh: bool) -> Look {
     Look {
         now: Timestamp::now(),
         mark: Some(mark),
+        locks: None,
         is_past: true,
         is_fresh,
     }

@@ -161,7 +161,7 @@ pub struct Taken {
     pub destroyed: Mutex<Vec<Destruction>>,
     /// The locks that it has.
     pub locked: Mutex<Vec<Lock>>,
-    /// Since when it was asked for them the last time.
+    /// Since when it was asked for destructions the last time.
     pub since: Mutex<Option<Timestamp>>,
     /// The certificates of which it does not know what was destroyed.
     pub nameless: Mutex<Vec<Id>>,
@@ -219,14 +219,15 @@ impl Evidence for Taken {
         Box::pin(ready(self.add(&self.locked, lock, hash(&lock.version))))
     }
 
-    fn locks(&self, _: Option<Timestamp>) -> Pending<'_, Result<Vec<Hash>, Refusal>> {
+    fn locks(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Hash>, Refusal>> {
         if *self.is_away.lock().unwrap() {
             let away = Refusal::Problem(problem("halted.provider"));
             return Box::pin(ready(Err(away)));
         }
         let locked = self.locked.lock().unwrap();
-        let hashes = locked.iter().map(|lock| hash(&lock.version)).collect();
-        Box::pin(ready(Ok(hashes)))
+        let asked = |lock: &&Lock| since.is_none_or(|since| lock.at >= since);
+        let hashes = locked.iter().filter(asked).map(|lock| hash(&lock.version));
+        Box::pin(ready(Ok(hashes.collect())))
     }
 }
 

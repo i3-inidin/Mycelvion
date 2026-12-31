@@ -63,11 +63,10 @@ impl Facade {
     async fn is_something_left(&self) -> Result<bool, Refusal> {
         let returned = self.returned().await?;
         let is_there = returned.iter().any(|(what, repeat)| is_left(what, repeat));
-        Ok(is_there || !self.locks.returned().await?.is_empty())
+        Ok(is_there || !self.locks.returned(&[]).await?.is_empty())
     }
 
-    /// Lists what is there again and what K18 does with each. Something that it does not destroy by
-    /// its rules has no place in the chain, so nothing at all is done then.
+    /// Lists what is there again and what K18 does with each.
     pub(super) async fn returned(&self) -> Result<Vec<(Returned, Repeat)>, Refusal> {
         let mut listed = Vec::new();
         for returned in self.list.returned().await? {
@@ -75,17 +74,23 @@ impl Facade {
         }
         let mut found = Vec::new();
         for returned in joined(listed) {
-            let purpose = returned.versions.first().map(KeyRef::purpose);
-            let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
-            let Some(repeat) = rule.and_then(|rule| returned.repeat(rule)) else {
-                let certificate = &returned.listed.certificate;
-                let what = "has destroyed what k18 never does";
-                let reason = format!("k13 says that {certificate} {what}");
-                return Err(Refusal::Evidence(reason));
-            };
+            let repeat = self.repeat(&returned)?;
             found.push((returned, repeat));
         }
         Ok(found)
+    }
+
+    /// Returns what K18 does with something that is there again. What it does not destroy by its
+    /// rules has no place in the chain, so nothing at all is done then.
+    fn repeat(&self, returned: &Returned) -> Result<Repeat, Refusal> {
+        let purpose = returned.versions.first().map(KeyRef::purpose);
+        let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
+        let repeat = rule.and_then(|rule| returned.repeat(rule));
+        repeat.ok_or_else(|| {
+            let certificate = &returned.listed.certificate;
+            let what = "has destroyed what k18 never does";
+            Refusal::Evidence(format!("k13 says that {certificate} {what}"))
+        })
     }
 
     /// Looks for a later destruction that was to end the data of the whole ring. It then holds for
@@ -126,15 +131,19 @@ impl Facade {
 
     /// Takes up what the chain knows and the database does not, and returns the new mark.
     async fn take_up(&self, look: &Look) -> Result<Mark, Refusal> {
-        let since = look.since();
-        self.lock_again(since).await?;
-        let found = self.evidence.destructions(since).await?;
+        self.lock_again(look.since_locks()).await?;
+        let found = self.evidence.destructions(look.since()).await?;
         for certificate in &found.nameless {
             let is_here = self.destructions.find(certificate).await?.is_some();
             if !is_here && !self.list.knows(certificate).await? {
                 let reason = format!("k13 does not say what {certificate} has destroyed");
                 return Err(Refusal::Evidence(reason));
             }
+        }
+        // The list keeps nothing that cannot be used, so a new version of the program that knows
+        // the entry goes on without it.
+        for named in self.list.found(&found.proven).await? {
+            self.repeat(&named)?;
         }
         let mark = self.list.keep(look, &found.proven).await?;
         let mark = mark.ok_or_else(|| {
@@ -162,10 +171,10 @@ impl Facade {
 
     /// Locks what the chain calls locked and what works here. A halt locks only keys that sign, so
     /// the chain can say it about no others. The data of a wrapping key would not open any more.
+    /// The list keeps nothing that cannot be used.
     async fn lock_again(&self, since: Option<Timestamp>) -> Result<(), Refusal> {
         let locked = self.evidence.locks(since).await?;
-        self.locks.add(&locked).await?;
-        let returned = self.locks.returned().await?;
+        let returned = self.locks.returned(&locked).await?;
         let signs = |version: &KeyRef| {
             let rule = self.admission.rules().of(version.purpose());
             rule.is_some_and(Rule::signs)
@@ -175,6 +184,7 @@ impl Facade {
             let reason = format!("k13 says that a key of {purpose} is locked, which does not sign");
             return Err(Refusal::Evidence(reason));
         }
+        self.locks.add(&locked).await?;
         for version in returned {
             let reason = "it was locked before the database was put back";
             self.lock(&version, reason).await?;
