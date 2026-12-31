@@ -64,7 +64,7 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
             'data_subject_erasure');
     ```
 
-  - `has written entry … which is not its own` or `has destroyed what k18 never does`: somebody has used a certificate of K18 to write about keys. Nothing was destroyed because of it. Halt the unit with that certificate, find out who it was, and do not make the entry fit: entries stay for good, so K18 needs a new version of the program that knows this one entry.
+  - `this unit may not write the type` or `has destroyed what k18 never does`: somebody has used a certificate of K18 to write about keys. The first one K13 should have refused; the [README of `k13-acceptor`](../k13-acceptor/README.md#operations) says what to do there. Nothing was destroyed because of it. Halt the unit with that certificate, find out who it was, and do not make the entry fit: entries stay for good, so K18 needs a new version of the program that knows this one entry.
 - **Update from a version before the destruction list:** first K13, then K18. K13 refuses the entry of a new version of a type that it does not know; the destruction then waits and is repeated.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
 - **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.

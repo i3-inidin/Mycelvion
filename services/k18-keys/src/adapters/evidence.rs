@@ -1,7 +1,7 @@
 //! The evidence chain of K13 for the domain.
 
 use mycelvion_callctx::{Call, Pending};
-use mycelvion_trust::evidence::{Entry, Reader, Stored, Writer};
+use mycelvion_trust::evidence::{Entry, Foreign, Reader, Stored, Writer};
 use mycelvion_wire::{EvidenceRef, Timestamp};
 use serde::Serialize;
 use serde_json::{from_value, to_value};
@@ -18,9 +18,6 @@ const DESTROYED: &str = "k18.key.destroyed";
 
 /// The purpose of the calls about destroyed keys.
 const PURPOSE: &str = "system.key-catalogue";
-
-/// The name of this unit in its certificate.
-const UNIT: &str = "k18";
 
 /// The entry about destroyed keys.
 #[derive(Serialize)]
@@ -62,9 +59,9 @@ impl EvidenceChain {
 }
 
 impl EvidenceChain {
-    /// Finds the entries of a type since a time or, without one, all of them. K13 lets every unit
-    /// of K18 write this type, but only this one knows what it has done with a key. An entry of
-    /// another unit is an error and never an order, so nothing at all is used then.
+    /// Finds the entries of a type since a time or, without one, all of them. Only this unit knows
+    /// what it has done with a key, so the type is exact: an entry of another one is an error and
+    /// never an order, and nothing at all is used then.
     async fn find(
         &self,
         kind: &'static str,
@@ -72,13 +69,12 @@ impl EvidenceChain {
     ) -> Result<Vec<Stored>, Refusal> {
         let start = Timestamp::at(OffsetDateTime::UNIX_EPOCH);
         let since = since.unwrap_or(start);
-        let found = self.reader.since(&Call::start(PURPOSE), kind, since).await?;
-        if let Some(entry) = found.iter().find(|entry| entry.unit() != UNIT) {
-            let (place, source) = (entry.sequence, &entry.source);
-            let reason = format!("{source} has written entry {place} of k13, which is not its own");
-            return Err(Refusal::Evidence(reason));
-        }
-        Ok(found)
+        let found = self.reader.since(&Call::start(PURPOSE), kind, since).await;
+        found.map_err(|problem| match Foreign::behind(&problem) {
+            // K13 has answered, so this must not count as its silence.
+            Some(foreign) => Refusal::Evidence(foreign.to_string()),
+            None => problem.into(),
+        })
     }
 }
 

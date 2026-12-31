@@ -7,9 +7,9 @@ use mycelvion_callctx::Call;
 use mycelvion_contract::Problem;
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_service::{Input, Parts, Provided, Server};
-use mycelvion_trust::evidence::{self, Entry, Stored, Writer};
+use mycelvion_trust::evidence::{self, Entry, Foreign, Stored, Writer};
 use mycelvion_trust::halt;
-use mycelvion_trust::local_kernel::{LocalKernel, parts};
+use mycelvion_trust::local_kernel::{LocalKernel, Written, parts};
 use mycelvion_wire::Timestamp;
 use serde_json::{Value, json};
 
@@ -141,8 +141,38 @@ async fn an_entry_says_which_unit_has_written_it() {
     let start = Timestamp::now().before(Duration::from_hours(1));
     let found = own.reader().since(&call, "system.refused", start).await;
     let found = found.unwrap();
-    let units: Vec<_> = found.iter().map(Stored::unit).collect();
+    let units: Vec<_> = found.iter().filter_map(Stored::unit).collect();
     assert_eq!(units, ["k18-installer"]);
+}
+
+#[tokio::test]
+async fn an_entry_of_somebody_else_ends_the_reading() {
+    const KIND: &str = "k18.key.destroyed";
+    // The last part of the second one is the name of the right unit.
+    for unit in ["k18-installer", "k18-installer/k18"] {
+        let kernel = LocalKernel::start().await.unwrap();
+        let (writer, call) = (writer(&kernel, "k18").await, Call::start("operations"));
+        let own = Entry::new(KIND, json!({"grade": "N2"}));
+        writer.write(&call, own).await.unwrap();
+        let start = Timestamp::now().before(Duration::from_hours(1));
+        let reader = writer.reader();
+        assert_eq!(reader.since(&call, KIND, start).await.unwrap().len(), 1);
+        let own = kernel.chain.entries(KIND).remove(0);
+        kernel.chain.forge(Written {
+            source: unit.to_owned(),
+            ..own
+        });
+        let ended = reader.since(&call, KIND, start).await.unwrap_err();
+        assert_eq!(ended.code(), "k18.halted.evidence");
+        let reason = Foreign::behind(&ended).unwrap().to_string();
+        let place = "entry 1 of epoch 1, type k18.key.destroyed";
+        let expected = format!("{place}, by \"spiffe://test/{unit}\": ");
+        assert_eq!(reason, expected + "this unit may not write the type");
+        kernel.chain.fail(Some("halted.provider"));
+        let silent = reader.since(&call, KIND, start).await.unwrap_err();
+        assert_eq!(silent.code(), ended.code());
+        assert!(Foreign::behind(&silent).is_none());
+    }
 }
 
 #[tokio::test]

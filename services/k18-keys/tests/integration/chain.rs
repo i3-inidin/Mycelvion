@@ -5,7 +5,7 @@ use k18_keys::domain::destruction_list::{Extent, Proven};
 use mycelvion_callctx::Call;
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_trust::evidence::{self, Entry, Writer};
-use mycelvion_trust::local_kernel::LocalKernel;
+use mycelvion_trust::local_kernel::{LocalKernel, Written};
 use mycelvion_wire::{Hash, Id};
 use serde_json::{Value, json};
 
@@ -22,11 +22,23 @@ pub async fn writer(kernel: &LocalKernel, unit: &str) -> Writer {
     Writer::new(unit, calls.unwrap(), catalogue("k18").unwrap()).unwrap()
 }
 
-/// Lets a unit of K18 have written an entry before this start.
-async fn write(kernel: &LocalKernel, unit: &str, fields: Value) {
+/// Lets K18 have written an entry before this start.
+async fn write(kernel: &LocalKernel, fields: Value) {
     let entry = Entry::new(DESTROYED, fields);
-    let (writer, call) = (writer(kernel, unit).await, Call::start("operations"));
+    let (writer, call) = (writer(kernel, "k18").await, Call::start("operations"));
     writer.write(&call, entry).await.unwrap();
+}
+
+/// Lets a unit have written an entry before this start, also one that K13 would refuse.
+fn forge(kernel: &LocalKernel, unit: &str, fields: Value) {
+    kernel.chain.forge(Written {
+        source: unit.to_owned(),
+        purpose: "operations".to_owned(),
+        run: Id::generate().to_string(),
+        kind: DESTROYED.to_owned(),
+        version: 2,
+        fields,
+    });
 }
 
 /// Returns the fields of an entry about a version.
@@ -60,7 +72,7 @@ async fn the_unit_reads_every_epoch_of_the_chain() {
     create_with(&database).await;
     let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
     let erased = fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
-    write(&kernel, "k18", erased).await;
+    write(&kernel, erased).await;
     kernel.chain.begin_epoch();
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
         unit.is_whole().await;
@@ -79,7 +91,7 @@ async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
     let certificate = Id::generate();
     // The contract lets fields be missing, and this one says nothing about the keys.
     let hidden = json!({"certificate": certificate, "grade": "N2"});
-    write(&kernel, "k18", hidden).await;
+    write(&kernel, hidden).await;
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
         unit.shows("of k13 cannot be read").await;
         unit.shows(r#""ready":true"#).await;
@@ -96,13 +108,14 @@ async fn nobody_has_a_key_destroyed_through_the_chain() {
     let erasure = || fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
     let data = || fields("k09.data/main@1", Extent::Key, Reason::Compromise);
     for (unit, entry, reason) in [
-        ("k18-installer", erasure(), "which is not its own"),
+        ("k18-installer", erasure(), "may not write the type"),
         ("k18", data(), "has destroyed what k18 never does"),
     ] {
         let database = TestDatabase::new().await;
+        // It was just in use, which is enough only while K13 says nothing. This is an answer.
         create_with(&database).await;
         let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
-        write(&kernel, unit, entry).await;
+        forge(&kernel, unit, entry);
         let test = watch_in(kernel, &database, Vec::new(), async |unit| {
             unit.shows(reason).await;
             let k13 = unit.caller("k13").await;

@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - Evidence is written to K13 and counts only when K13 has confirmed it.
-- `evidence::Reader` finds the entries of a type that a component has written itself, over all epochs of the chain, and says which unit has written each. The stand-in of K13 answers it and can begin a new epoch.
+- `evidence::Reader` finds the entries of a type that a component has written itself, over all epochs of the chain, and says which unit has written each. It ends at an entry of an exact type that somebody else has written (`evidence::Foreign`). The stand-in of K13 answers it, can begin a new epoch and keeps forged entries (`Chain::forge`).
 - Follower of K14's halt state, which decides from memory whether a call may start, and which lists what is halted in a scope.
 - Follower of K02's list of revocations.
 - Verification keys of K18, read again after one minute and used for at most five.
