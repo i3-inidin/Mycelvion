@@ -23,12 +23,14 @@ type Combination struct {
 
 	schema *Schema
 	rules  cedar.PolicyMap
+	// shipped are those that alone decide about the fixed actions.
+	shipped cedar.PolicyMap
 }
 
 // combine puts the rules of all sets together. A rule of the default tier that a set of the area disables
 // is left out, and so is every rule whose feature is not on.
 func (s *Sets) combine(on []string) (*Combination, error) {
-	combined := &Combination{schema: s.shipped.Schema, rules: cedar.PolicyMap{}}
+	combined := &Combination{schema: s.shipped.Schema, rules: cedar.PolicyMap{}, shipped: s.shipped.plain()}
 	var disabled []string
 	for _, set := range s.own {
 		disabled = append(disabled, set.Disabled...)
@@ -89,11 +91,15 @@ type Result struct {
 	Missing []string
 }
 
-// Evaluate asks the rules. A rule that cannot be evaluated could be one that forbids, so the result
-// is never an allow then; Cedar itself would skip the rule.
+// Evaluate asks the rules, about a fixed action only the shipped ones. A rule that cannot be evaluated could
+// be one that forbids, so the result is never an allow then; Cedar itself would skip the rule.
 func (c *Combination) Evaluate(request cedar.Request, entities cedar.EntityGetter) Result {
+	rules := c.rules
+	if IsFixed(string(request.Action.ID)) {
+		rules = c.shipped
+	}
 	seen := &view{schema: c.schema, entities: entities}
-	decision, diagnostic := cedar.Authorize(c.rules, seen, request)
+	decision, diagnostic := cedar.Authorize(rules, seen, request)
 	result := Result{
 		Allowed: decision == cedar.Allow && len(diagnostic.Errors) == 0, Rules: []string{}, Missing: seen.missing,
 	}

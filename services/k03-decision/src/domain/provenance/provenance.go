@@ -50,8 +50,8 @@ type History struct {
 
 	mu   sync.Mutex
 	sets map[string]*line
-	// switches counts those that have begun in any set so far.
-	switches int
+	// moves counts the entries about the begin and the end of a switch in any set so far.
+	moves int
 }
 
 // New returns a history that reads the chain when somebody asks.
@@ -59,31 +59,69 @@ func New(chain Chain) *History {
 	return &History{chain: chain, sets: map[string]*line{}}
 }
 
-// Compare returns for every area that contradicts the chain what is wrong there. It asks for the versions
-// in force between two looks at the chain. A switch locks the store before it writes its entry, and
-// whoever asks for the versions waits for it. So when both looks find the same switches, the versions show
-// how every one of them has ended, whatever the clocks say. Otherwise it asks again; each time that takes
-// another switch, so this comes to an end.
+// Compare returns for every area that contradicts the chain what is wrong there. Whoever asks for the versions
+// in force waits for a running switch, which locks the store before it writes its entry. So the versions show
+// how every switch in the chain has ended, and Compare says so there.
 func (h *History) Compare(
 	ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
 ) (map[wire.Area]error, error) {
-	switches, err := h.begun(ctx)
+	found, err := h.examine(ctx, inForce)
 	if err != nil {
 		return nil, err
+	}
+	areas := map[wire.Area]error{}
+	for _, each := range found.disputes {
+		areas[each.area] = errors.Join(areas[each.area], each.Why)
+	}
+	return areas, h.end(ctx, found.ended)
+}
+
+// Proven implements lifecycle.Proofs and rollout.Proofs.
+func (h *History) Proven(
+	ctx context.Context, area wire.Area, stored lifecycle.Stored,
+) ([]lifecycle.Version, map[string]lifecycle.Dispute, error) {
+	var versions []lifecycle.Version
+	found, err := h.examine(ctx, func(ctx context.Context) ([]lifecycle.Version, error) {
+		var err error
+		versions, err = stored(ctx, area)
+		return versions, err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	disputed := map[string]lifecycle.Dispute{}
+	for _, each := range found.disputes {
+		if each.area == area {
+			disputed[each.set] = each.Dispute
+		}
+	}
+	proven := slices.DeleteFunc(slices.Clone(versions), func(version lifecycle.Version) bool {
+		_, is := disputed[version.Set]
+		return is
+	})
+	return proven, disputed, nil
+}
+
+// examine compares versions in force with the chain. It asks for them between two looks at the chain: when both
+// find the same begins and ends of switches, nothing has changed in between, whatever the clocks say. Otherwise
+// it asks again; each time that takes another entry, so this comes to an end.
+func (h *History) examine(
+	ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
+) (comparison, error) {
+	moves, err := h.moved(ctx)
+	if err != nil {
+		return comparison{}, err
 	}
 	for {
 		versions, err := inForce(ctx)
 		if err != nil {
-			return nil, err
+			return comparison{}, err
 		}
 		found, err := h.compare(ctx, versions)
-		if err != nil {
-			return nil, err
+		if err != nil || found.moves == moves {
+			return found, err
 		}
-		if found.switches == switches {
-			return found.disputed, h.end(ctx, found.ended)
-		}
-		switches = found.switches
+		moves = found.moves
 	}
 }
 
@@ -108,12 +146,12 @@ func (h *History) Last(ctx context.Context, set string) (wire.Area, int, error) 
 	return known.area, known.last, nil
 }
 
-// begun returns how many switches there are in the chain.
-func (h *History) begun(ctx context.Context) (int, error) {
+// moved returns how many begins and ends of switches there are in the chain.
+func (h *History) moved(ctx context.Context) (int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	err := h.read(ctx)
-	return h.switches, err
+	return h.moves, err
 }
 
 // read takes the entries that have been added. The caller has the lock.
@@ -127,8 +165,8 @@ func (h *History) read(ctx context.Context) error {
 		if err := known.take(proof); err != nil {
 			return err
 		}
-		if proof.Change.Switches() {
-			h.switches++
+		if proof.Change.Switches() || proof.Change == InForce {
+			h.moves++
 		}
 		return nil
 	})
@@ -144,10 +182,17 @@ func (h *History) of(set string) *line {
 
 // comparison is what the chain says about the versions in force.
 type comparison struct {
-	// switches is how many the chain had by then.
-	switches int
-	disputed map[wire.Area]error
+	// moves is how many the chain had by then.
+	moves    int
+	disputes []dispute
 	ended    []ended
+}
+
+// dispute is about a set of an area.
+type dispute struct {
+	set  string
+	area wire.Area
+	lifecycle.Dispute
 }
 
 // ended says which version holds after a switch.
@@ -163,14 +208,13 @@ func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (co
 	if err := h.read(ctx); err != nil {
 		return comparison{}, err
 	}
-	found := comparison{switches: h.switches, disputed: map[wire.Area]error{}}
-	note := func(area wire.Area, why error) { found.disputed[area] = errors.Join(found.disputed[area], why) }
-	areas := map[string]wire.Area{}
+	found, areas := comparison{moves: h.moves}, map[string]wire.Area{}
 	for _, version := range versions {
 		areas[version.Set] = version.Area
 		known := h.of(version.Set)
 		if why := known.holds(version); why != nil {
-			note(version.Area, why)
+			found.disputes = append(found.disputes,
+				dispute{version.Set, version.Area, known.dispute(version.Area, version.Number, why)})
 		} else if switches := len(known.begun); switches > 0 {
 			found.ended = append(found.ended, ended{known.begun[switches-1], version})
 		}
@@ -178,8 +222,8 @@ func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (co
 	for _, set := range slices.Sorted(maps.Keys(h.sets)) {
 		known := h.sets[set]
 		if area, stored := areas[set]; known.inForce != 0 && (!stored || area != known.area) {
-			note(known.area, contradiction("version %d of %s is in force, but the area does not have it",
-				known.inForce, set))
+			why := contradiction("version %d of %s is in force, but the area does not have it", known.inForce, set)
+			found.disputes = append(found.disputes, dispute{set, known.area, known.dispute(known.area, 0, why)})
 		}
 	}
 	return found, nil

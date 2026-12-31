@@ -49,6 +49,14 @@ func (p *parts) SaveStatements(_ context.Context, statements ...knowledge.Statem
 	return p.note("records", fmt.Sprintf("effect by %d to %d", first, last))
 }
 
+func (p *parts) Order(_ context.Context, work knowledge.Work, _ wire.ID, revision int) error {
+	return p.note("work", fmt.Sprintf("%s %d", work, revision))
+}
+
+func (p *parts) Withdraw(_ context.Context, statements []wire.ID) error {
+	return p.note("removal", fmt.Sprintf("withdraw %d", len(statements)))
+}
+
 func (p *parts) Announce(_ context.Context, event string, data map[string]any) error {
 	p.events = append(p.events, data)
 	return p.note("journal", event)
@@ -66,8 +74,10 @@ func TestTheProofOfAChangeComesFirst(t *testing.T) {
 	old := step(statement.Replaced, knowledge.Invalid)
 	made := step(statement.Created, knowledge.Proposal)
 	made.Replaces = old.Statement.ID
-	all := []string{"proof of 2", "effect by 1 to 2", "k09.statement.changed", "k09.statement.changed"}
-	for missing, done := range map[string]int{"": 4, "chain": 0, "records": 1, "journal": 2} {
+	all := []string{
+		"proof of 2", "effect by 1 to 2", "publish 1", "withdraw 1", "k09.statement.changed", "k09.statement.changed",
+	}
+	for missing, done := range map[string]int{"": 6, "chain": 0, "records": 1, "work": 2, "removal": 3, "journal": 4} {
 		given := &parts{missing: missing}
 		service := statement.Service{Records: given, Chain: given, Journal: given}
 		changed, err := service.Carry(t.Context(), made, old)
@@ -97,9 +107,19 @@ func TestTheChainGetsNoMoreThanItTakes(t *testing.T) {
 	if err != nil || len(changed) != len(steps) || changed[500].Evidence.Sequence != 501 {
 		t.Fatalf("%d statements, %v", len(changed), err)
 	}
-	expected := []string{"proof of 500", "effect by 1 to 500", "proof of 1", "effect by 501 to 501"}
-	if !slices.Equal(given.notes[:4], expected) || len(given.events) != len(steps) {
-		t.Errorf("%v and %d events", given.notes[:4], len(given.events))
+	expected := []string{
+		"proof of 500", "effect by 1 to 500", "withdraw 500", "proof of 1", "effect by 501 to 501", "withdraw 1",
+	}
+	if !slices.Equal(given.notes[:6], expected) || len(given.events) != len(steps) {
+		t.Errorf("%v and %d events", given.notes[:6], len(given.events))
+	}
+	reviewed := &parts{}
+	service = statement.Service{Records: reviewed, Chain: reviewed, Journal: reviewed}
+	if _, err := service.Carry(t.Context(), step(statement.Reviewed, knowledge.Reviewed)); err != nil {
+		t.Fatal(err)
+	}
+	if len(reviewed.notes) != 3 {
+		t.Errorf("a review changes something in the indexes: %v", reviewed.notes)
 	}
 	if none, err := service.Carry(t.Context()); err != nil || none != nil {
 		t.Errorf("no change at all: %v, %v", none, err)

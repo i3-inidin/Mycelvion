@@ -8,7 +8,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// Work is something that has to be done for an object after a change.
+// Work is something that has to be done for an object or a statement after a change.
 type Work string
 
 // The kinds of work.
@@ -17,18 +17,21 @@ const (
 	Derive Work = "derive"
 	// Embed gives the passages of a revision their vectors.
 	Embed Work = "embed"
-	// Remove takes a deleted object out of every store.
+	// Publish puts a statement into both indexes.
+	Publish Work = "publish"
+	// Remove takes a deleted object out of every store, and a statement that has ended out of the indexes.
 	Remove Work = "remove"
 )
 
 // Works are all kinds of work. Each has workers of its own, so that what one of them waits for does not hold
 // up the others.
-var Works = []Work{Derive, Embed, Remove}
+var Works = []Work{Derive, Embed, Publish, Remove}
 
 // Job is work that a worker has taken on. Its ticket is only good until the work is given to somebody
 // else or is no longer needed.
 type Job struct {
-	Work     Work
+	Work Work
+	// Object is the object or the statement.
 	Object   wire.ID
 	Revision int
 	// Attempt is the number of the attempts, this one included.

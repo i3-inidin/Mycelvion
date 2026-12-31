@@ -50,6 +50,38 @@ func TestWhichStatementIsWorthMore(t *testing.T) {
 	}
 }
 
+func TestAStatementIsAPassageOfItsOwn(t *testing.T) {
+	statement := knowledge.Statement{ID: wire.NewID(), Space: "handbook", Language: "de"}
+	expected := knowledge.Entry{Space: "handbook", Passage: knowledge.Passage{
+		ID: statement.ID, Object: statement.ID, Revision: 1, End: 5, Text: "Züge.", Language: "de",
+	}}
+	if entry := statement.Entry("Züge."); entry != expected {
+		t.Errorf("the entry is %+v", entry)
+	}
+}
+
+func TestAStatementHasTheHighestClassOfItsSources(t *testing.T) {
+	low, high := takenOver(), takenOver()
+	low.ID, low.DataClassDefault, high.ID, high.DataClassDefault = "low", "public", "high", "confidential"
+	sources := map[wire.ID]knowledge.Source{low.ID: low, high.ID: high}
+	marks := map[wire.ID]knowledge.Mark{
+		"a": {Source: "low"}, "b": {Source: "high"}, "d": {Source: "gone"},
+		"c": {Source: "low", Label: "Nobody knows it"},
+	}
+	for objects, expected := range map[string]string{
+		"a": "public", "ab": "confidential", "ba": "confidential", "ac": "", "da": "", "e": "", "": "",
+	} {
+		statement := knowledge.Statement{}
+		for _, object := range objects {
+			statement.Sources = append(statement.Sources, knowledge.Support{Object: wire.ID(object)})
+		}
+		class, known := statement.ClassOf(classes(t), marks, sources)
+		if known != (expected != "") || known && class.ID != expected {
+			t.Errorf("on %q: %s, %v", objects, class.ID, known)
+		}
+	}
+}
+
 func TestWhatAStatementSaysAboutItself(t *testing.T) {
 	old := wire.NewID()
 	statement := knowledge.Statement{ID: wire.NewID(), Relations: []knowledge.Relation{

@@ -67,6 +67,11 @@ type Proofs interface {
 	Compare(
 		ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
 	) (disputed map[wire.Area]error, err error)
+	// Proven returns the versions in force in an area about which store and chain agree, and the sets about
+	// which they do not.
+	Proven(
+		ctx context.Context, area wire.Area, stored lifecycle.Stored,
+	) ([]lifecycle.Version, map[string]lifecycle.Dispute, error)
 }
 
 // Store is where the instances meet. Calls of several instances about the plan come one after the

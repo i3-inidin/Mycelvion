@@ -134,6 +134,17 @@ func TestWorkThatTakesTooLongIsGivenToOthers(t *testing.T) {
 	finish(other, 0)
 }
 
+func TestWhatTheDatabaseHasLostIsRemovedAsWell(t *testing.T) {
+	database, _ := known(t)
+	lost := wire.NewID()
+	if err := remove(t.Context(), database, lost, knowledge.Erasure); err != nil {
+		t.Fatal(err)
+	}
+	if job := take(t, database, knowledge.Remove, true); job.Object != lost {
+		t.Errorf("the work is %+v", job)
+	}
+}
+
 func TestARemovalWaitsForWorkOnTheObject(t *testing.T) {
 	database, wiki := known(t)
 	busy := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID

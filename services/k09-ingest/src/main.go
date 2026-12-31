@@ -51,7 +51,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	directory, chain := kernel.Client(tokens.Provider(base.Settings.Address("K02_ADDRESS"))), kernel.Evidence()
-	keeper := originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue)
+	own := kernel.Keys(false)
+	keeper := originals.NewKeeper(own, originals.Open(base), api.Catalogue)
 	service := &ingest.Service{
 		Originals: keeper, Chain: chain, Classes: kernel.Catalogues(), People: people.New(directory, api.Catalogue),
 		Problems: api.Catalogue, Log: base.Log, Backlog: chosen.Backlog,
@@ -69,9 +70,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if chosen.Workers > 0 {
 		gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
 		work(base, chosen.Workers, &derivation.Service{
-			Records: database, Originals: keeper, Texts: extraction.Open(base), Index: fulltext.Open(base),
-			Vectors: vectors.Open(base), Models: embedding.New(gateway, api.Catalogue), Classes: kernel.Catalogues(),
-			Chain: chain, Gate: halts, Problems: api.Catalogue, Log: base.Log,
+			Records: database, Originals: keeper, Sealed: own.Box(knowledge.Sealing), Texts: extraction.Open(base),
+			Index: fulltext.Open(base), Vectors: vectors.Open(base), Models: embedding.New(gateway, api.Catalogue),
+			Classes: kernel.Catalogues(), Chain: chain, Gate: halts, Problems: api.Catalogue, Log: base.Log,
 		})
 	}
 	settings.BodyLimit, settings.InFlight = chosen.BodyLimit, chosen.InFlight

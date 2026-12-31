@@ -147,6 +147,23 @@ func (m *meeting) Compare(
 	return m.disputed, m.silent
 }
 
+// Proven implements Proofs. In an area with a contradiction it is about every set.
+func (m *meeting) Proven(
+	ctx context.Context, area wire.Area, stored lifecycle.Stored,
+) ([]lifecycle.Version, map[string]lifecycle.Dispute, error) {
+	versions, err := stored(ctx, area)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err = errors.Join(err, m.silent); err != nil || m.disputed[area] == nil {
+		return versions, nil, err
+	}
+	disputes := map[string]lifecycle.Dispute{}
+	for _, version := range versions {
+		disputes[version.Set] = lifecycle.Dispute{Why: m.disputed[area], Stored: version.Number}
+	}
+	return nil, disputes, nil
+}
+
 // Active implements Store.
 func (m *meeting) Active(ctx context.Context, area wire.Area) ([]lifecycle.Version, error) {
 	all, _, err := m.InForce(ctx)
@@ -228,6 +245,12 @@ func approved(t *testing.T, area wire.Area, number int) lifecycle.Version {
 		Policies: fmt.Sprintf(`@id("%s.read") @reason("version %d")
 permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::Document);`, area, number),
 	}}
+	return sealed(t, made)
+}
+
+// sealed returns a version with the hash of its content and its signature.
+func sealed(t *testing.T, made lifecycle.Version) lifecycle.Version {
+	t.Helper()
 	hash, err := made.Digest()
 	if err != nil {
 		t.Fatal(err)

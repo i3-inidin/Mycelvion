@@ -54,8 +54,11 @@ func (i *Index) Search(
 // nobody may learn it.
 func request(wanted knowledge.Question) map[string]any {
 	filter := []any{map[string]any{"term": map[string]any{"current": true}}}
-	if wanted.Sources != nil {
-		filter = append(filter, map[string]any{"terms": map[string]any{"source": wanted.Sources}})
+	if wanted.Sources != nil || wanted.Spaces != nil {
+		filter = append(filter, map[string]any{"bool": map[string]any{"minimum_should_match": 1, "should": []any{
+			map[string]any{"terms": map[string]any{"source": wanted.Sources}},
+			map[string]any{"terms": map[string]any{"space": wanted.Spaces}},
+		}}})
 	}
 	if wanted.Languages != nil {
 		filter = append(filter, map[string]any{"terms": map[string]any{"language": wanted.Languages}})
