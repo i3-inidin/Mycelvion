@@ -432,6 +432,9 @@
    "path": "/v1/jwks/{purpose}",
    "summary": "Verification keys of a purpose (contract k18.verification-keys.v1)",
    "security": [],
+   "consumers": [
+    "all"
+   ],
    "parameters": [
     {
      "name": "purpose",

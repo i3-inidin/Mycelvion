@@ -26,7 +26,7 @@ $defs:
         type: string
         enum: [Document, KnowledgeSpace, KnowledgeScope, PersonalStore, Model, ModelCatalogue, Target, Group, Agent,
                ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, RuleSet,
-               AuditScope, CostScope, IdentityScope, PrivacyScope, Incident, IncidentRules]
+               AuditScope, CostScope, IdentityScope, QualityScope, PrivacyScope, Incident, IncidentRules]
       id: { type: string, minLength: 1, maxLength: 256 }
       attributes: { $ref: "#/$defs/ResourceAttributes" }
   ResourceAttributes:

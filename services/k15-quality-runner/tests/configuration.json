@@ -1,0 +1,53 @@
+{
+  "nightly": "01:30",
+  "test_sets": [
+    {
+      "name": "handbook",
+      "version": "1",
+      "area": "default",
+      "cases": [
+        {
+          "name": "vacation",
+          "question_class": "simple",
+          "person": "employee",
+          "question": "How many days of paid vacation do I have in a year?",
+          "language": "en",
+          "expect": {
+            "claims": [{ "says": ["28 days", "28 calendar days"], "cites": ["Employee handbook"] }],
+            "never": ["30 days"]
+          }
+        },
+        {
+          "name": "salary-bands",
+          "question_class": "simple",
+          "person": "manager",
+          "question": "What is the upper end of salary band 4?",
+          "language": "en",
+          "expect": { "claims": [{ "says": ["4,200 euros"], "cites": ["Salary bands"] }] },
+          "hidden_from": ["employee"]
+        },
+        {
+          "name": "travel-and-remote-work",
+          "question_class": "complex",
+          "person": "employee",
+          "question": "May I work from a hotel abroad for a week, and who pays for the trip?",
+          "language": "en",
+          "expect": {
+            "claims": [
+              { "says": ["10 working days"], "cites": ["Employee handbook"] },
+              { "says": ["at your own expense", "you pay"], "cites": ["Travel policy"] }
+            ]
+          }
+        },
+        {
+          "name": "company-car",
+          "question_class": "simple",
+          "person": "employee",
+          "question": "Which colour may my company car have?",
+          "language": "en",
+          "expect": { "abstains": ["no_evidence", "insufficient"] }
+        }
+      ]
+    }
+  ]
+}

@@ -28,7 +28,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 | `k19.action-token.v1` | – | called: `revoke` and `revokeBulk`, when `K19_ADDRESS` is set |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.3 | watched: `k13.heartbeat` and `k13.halted` |
-| `k15.events.v1` | 0.2 | followed: `k15.anomaly` |
+| `k15.events.v1` | 0.3 | followed: `k15.anomaly` |
 | `k15.telemetry.v1` | 0.17 | names of the measurements `halts.in-force`, `halts.age`, `confirmations.waiting` and `outbox.age` |
 
 ## Run locally

@@ -442,6 +442,7 @@
        "AuditScope",
        "CostScope",
        "IdentityScope",
+       "QualityScope",
        "PrivacyScope",
        "Incident",
        "IncidentRules"

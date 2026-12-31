@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k15-quality.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k15-configuration.schema.yaml contracts/k15-quality.openapi.yaml by tools/contracts/generate.py",
  "contract": "k15.quality.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k17",
@@ -12,12 +12,16 @@
    "id": "listQualityRuns",
    "method": "GET",
    "path": "/v1/runs",
-   "summary": "",
+   "summary": "Quality runs, the newest first",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k21"
    ],
    "parameters": [
     {
@@ -33,16 +37,37 @@
      "schema": "op.listQualityRuns.parameter.Mycelvion-Run"
     },
     {
-     "name": "from",
+     "name": "test_set",
      "in": "query",
      "required": false,
-     "schema": "op.listQualityRuns.parameter.from"
+     "schema": "op.listQualityRuns.parameter.test_set"
+    },
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listQualityRuns.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listQualityRuns.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listQualityRuns.200"
+    },
+    "400": {
+     "application/problem+json": "op.listQualityRuns.400"
+    },
+    "403": {
+     "application/problem+json": "op.listQualityRuns.403"
+    },
+    "503": {
+     "application/problem+json": "op.listQualityRuns.503"
     }
    }
   },
@@ -50,12 +75,15 @@
    "id": "startQualityRun",
    "method": "POST",
    "path": "/v1/runs",
-   "summary": "",
+   "summary": "Start a run by hand",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -72,7 +100,7 @@
     }
    ],
    "request": {
-    "required": false,
+    "required": true,
     "content": {
      "application/json": "op.startQualityRun.request"
     }
@@ -81,8 +109,74 @@
     "202": {
      "application/json": "op.startQualityRun.202"
     },
+    "400": {
+     "application/problem+json": "op.startQualityRun.400"
+    },
     "403": {
      "application/problem+json": "op.startQualityRun.403"
+    },
+    "404": {
+     "application/problem+json": "op.startQualityRun.404"
+    },
+    "409": {
+     "application/problem+json": "op.startQualityRun.409"
+    },
+    "503": {
+     "application/problem+json": "op.startQualityRun.503"
+    }
+   }
+  },
+  {
+   "id": "getQualityRun",
+   "method": "GET",
+   "path": "/v1/runs/{quality_run}",
+   "summary": "One run with what went wrong in it",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k21"
+   ],
+   "parameters": [
+    {
+     "name": "quality_run",
+     "in": "path",
+     "required": true,
+     "schema": "op.getQualityRun.parameter.quality_run"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getQualityRun.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getQualityRun.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getQualityRun.200"
+    },
+    "400": {
+     "application/problem+json": "op.getQualityRun.400"
+    },
+    "403": {
+     "application/problem+json": "op.getQualityRun.403"
+    },
+    "404": {
+     "application/problem+json": "op.getQualityRun.404"
+    },
+    "503": {
+     "application/problem+json": "op.getQualityRun.503"
     }
    }
   },
@@ -90,12 +184,16 @@
    "id": "getTargets",
    "method": "GET",
    "path": "/v1/targets",
-   "summary": "Current status of the pilot targets (ADR-0009)",
+   "summary": "Current status of the pilot targets (ADR-0009, ADR-0040)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k17"
    ],
    "parameters": [
     {
@@ -115,6 +213,15 @@
    "responses": {
     "200": {
      "application/json": "op.getTargets.200"
+    },
+    "400": {
+     "application/problem+json": "op.getTargets.400"
+    },
+    "403": {
+     "application/problem+json": "op.getTargets.403"
+    },
+    "503": {
+     "application/problem+json": "op.getTargets.503"
     }
    }
   }
@@ -127,19 +234,38 @@
     "required": [
      "id",
      "test_set",
-     "state"
+     "test_set_version",
+     "platform_version",
+     "reason",
+     "state",
+     "started",
+     "questions"
     ],
     "properties": {
      "id": {
       "$ref": "#/$defs/common.Id"
      },
      "test_set": {
-      "type": "string"
+      "$ref": "#/$defs/k15-configuration.Name"
      },
      "test_set_version": {
-      "type": "string"
+      "$ref": "#/$defs/k15-configuration.Version"
+     },
+     "platform_version": {
+      "type": "string",
+      "description": "Version of the platform that answered"
+     },
+     "reason": {
+      "description": "nightly and update: the runner started it; manual: a person did",
+      "type": "string",
+      "enum": [
+       "nightly",
+       "update",
+       "manual"
+      ]
      },
      "state": {
+      "description": "completed: every question was asked and every answer judged. failed: the run ended before that, for the reason in error, and says nothing about the quality\n",
       "type": "string",
       "enum": [
        "running",
@@ -150,10 +276,34 @@
      "started": {
       "$ref": "#/$defs/common.Timestamp"
      },
+     "ended": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "questions": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of questions the run asks"
+     },
+     "error": {
+      "description": "Only with failed",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.ProblemCode"
+       }
+      ]
+     },
      "results": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "number"
+      "description": "Only with completed; a metric for which the test set has no case is missing",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k15-quality.Result"
+      }
+     },
+     "faults": {
+      "description": "Only in the answer about one run; what went wrong, in the order of the test set",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k15-quality.Fault"
       }
      }
     }
@@ -163,44 +313,130 @@
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
    },
+   "k15-configuration.Name": {
+    "description": "Name of a test set, a case or a test person; it stands in results and log lines",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "k15-configuration.Version": {
+    "description": "Changes with the content of the test set, for example a number or a commit",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+   },
    "common.Timestamp": {
     "description": "RFC 3339 in UTC with milliseconds.",
     "type": "string",
     "format": "date-time"
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "k15-quality.Result": {
+    "type": "object",
+    "required": [
+     "metric",
+     "value",
+     "cases",
+     "target",
+     "met"
+    ],
+    "properties": {
+     "metric": {
+      "$ref": "#/$defs/k15-quality.Metric"
+     },
+     "question_class": {
+      "$ref": "#/$defs/k15-configuration.QuestionClass"
+     },
+     "value": {
+      "type": "number"
+     },
+     "cases": {
+      "description": "How many questions the value rests on; for evidence_gaps how many entries, and for rights_violations only questions that prove something\n",
+      "type": "integer",
+      "minimum": 1
+     },
+     "target": {
+      "type": "number",
+      "description": "The value has to reach it in percent and must not exceed it otherwise"
+     },
+     "met": {
+      "type": "boolean"
+     }
+    }
+   },
+   "k15-quality.Metric": {
+    "description": "answers_with_evidence, correct_abstentions and correct_answers in percent; rights_violations as a number of questions; evidence_gaps as a number of entries that cannot be proven; first_claim_p95_ms and complete_p95_ms in milliseconds, one value for each class of questions (K15 LLD 4.3)\n",
+    "type": "string",
+    "enum": [
+     "answers_with_evidence",
+     "correct_abstentions",
+     "correct_answers",
+     "rights_violations",
+     "evidence_gaps",
+     "first_claim_p95_ms",
+     "complete_p95_ms"
+    ]
+   },
+   "k15-configuration.QuestionClass": {
+    "description": "What kind of question it is by ADR-0040, which has other times for each",
+    "type": "string",
+    "enum": [
+     "simple",
+     "complex"
+    ]
+   },
+   "k15-quality.Fault": {
+    "type": "object",
+    "required": [
+     "case",
+     "person",
+     "reason",
+     "run"
+    ],
+    "properties": {
+     "case": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     },
+     "person": {
+      "description": "Test person who asked",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k15-configuration.Name"
+       }
+      ]
+     },
+     "reason": {
+      "description": "claim_missing: an expected claim is not there, or none of its sources stands behind it. wrong_claim: the answer says what it must not say. abstained: no answer, although there is one. not_abstained: an answer, although there is none. wrong_reason: an abstention for another reason. without_evidence: a claim without a status or without a passage that K09 has released. revealed: the person got what is hidden from them. unanswered: a part the assistant needs did not work. evidence_gap: an entry about the answer cannot be proven.\n",
+      "type": "string",
+      "enum": [
+       "claim_missing",
+       "wrong_claim",
+       "abstained",
+       "not_abstained",
+       "wrong_reason",
+       "without_evidence",
+       "revealed",
+       "unanswered",
+       "evidence_gap"
+      ]
+     },
+     "run": {
+      "description": "Run in which the question was asked, by which K13 and the traces know it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     }
+    }
    },
    "op.listQualityRuns.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k15-quality.QualityRun"
     }
-   },
-   "op.listQualityRuns.parameter.Mycelvion-Purpose": {
-    "type": "string"
-   },
-   "op.listQualityRuns.parameter.Mycelvion-Run": {
-    "$ref": "#/$defs/common.Id"
-   },
-   "op.listQualityRuns.parameter.from": {
-    "$ref": "#/$defs/common.Timestamp"
-   },
-   "op.startQualityRun.request": {
-    "type": "object",
-    "properties": {
-     "test_set": {
-      "type": "string"
-     },
-     "reason": {
-      "type": "string",
-      "enum": [
-       "nightly",
-       "update",
-       "manual"
-      ]
-     }
-    }
-   },
-   "op.startQualityRun.202": {
-    "$ref": "#/$defs/k15-quality.QualityRun"
    },
    "common.Problem": {
     "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
@@ -259,11 +495,6 @@
       }
      }
     }
-   },
-   "common.ProblemCode": {
-    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
-    "type": "string",
-    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
    },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
@@ -327,7 +558,60 @@
      }
     }
    },
+   "op.listQualityRuns.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listQualityRuns.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listQualityRuns.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listQualityRuns.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listQualityRuns.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listQualityRuns.parameter.test_set": {
+    "$ref": "#/$defs/k15-configuration.Name"
+   },
+   "op.listQualityRuns.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listQualityRuns.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "op.startQualityRun.request": {
+    "type": "object",
+    "required": [
+     "test_set"
+    ],
+    "properties": {
+     "test_set": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     }
+    }
+   },
+   "op.startQualityRun.202": {
+    "$ref": "#/$defs/k15-quality.QualityRun"
+   },
+   "op.startQualityRun.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startQualityRun.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startQualityRun.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startQualityRun.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startQualityRun.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.startQualityRun.parameter.Mycelvion-Purpose": {
@@ -336,42 +620,90 @@
    "op.startQualityRun.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.getQualityRun.200": {
+    "$ref": "#/$defs/k15-quality.QualityRun"
+   },
+   "op.getQualityRun.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getQualityRun.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getQualityRun.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getQualityRun.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getQualityRun.parameter.quality_run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getQualityRun.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getQualityRun.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k15-quality.Target": {
+    "type": "object",
+    "required": [
+     "test_set",
+     "metric",
+     "target"
+    ],
+    "properties": {
+     "test_set": {
+      "$ref": "#/$defs/k15-configuration.Name"
+     },
+     "metric": {
+      "$ref": "#/$defs/k15-quality.Metric"
+     },
+     "question_class": {
+      "$ref": "#/$defs/k15-configuration.QuestionClass"
+     },
+     "target": {
+      "type": "number"
+     },
+     "value": {
+      "type": "number",
+      "description": "Missing as long as nothing was measured"
+     },
+     "met": {
+      "type": "boolean",
+      "description": "Only with a value"
+     },
+     "quality_run": {
+      "description": "Run the value is from",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "measured": {
+      "description": "End of that run",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     }
+    }
+   },
    "op.getTargets.200": {
     "type": "array",
     "items": {
-     "type": "object",
-     "required": [
-      "metric",
-      "target",
-      "value",
-      "met"
-     ],
-     "properties": {
-      "metric": {
-       "type": "string",
-       "enum": [
-        "answers_with_evidence",
-        "correct_abstentions",
-        "correct_answers",
-        "rights_violations",
-        "evidence_gaps",
-        "latency_p95_ms"
-       ]
-      },
-      "target": {
-       "type": "number"
-      },
-      "value": {
-       "type": "number"
-      },
-      "met": {
-       "type": "boolean"
-      },
-      "measured": {
-       "$ref": "#/$defs/common.Timestamp"
-      }
-     }
+     "$ref": "#/$defs/k15-quality.Target"
     }
+   },
+   "op.getTargets.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTargets.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTargets.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.getTargets.parameter.Mycelvion-Purpose": {
     "type": "string"
