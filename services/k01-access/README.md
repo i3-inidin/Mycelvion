@@ -25,9 +25,9 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.12 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
-| `k01.internal.v1` | 0.1 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.8 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
+| `k01.api.v1` | 0.14 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
+| `k01.internal.v1` | 0.2 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
+| `k01.web.v1` | 0.11 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
 | `k02.identity.v1` | 0.26 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
@@ -35,7 +35,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 | `k04.registry.v1` | 0.10 | called: `listDirectory` |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
-| `k11.action.v1` | 0.10 | called: approvals and executions |
+| `k11.action.v1` | 0.11 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
 | `k17.privacy.v1` | 0.8 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
@@ -122,7 +122,7 @@ Somebody who reports an error has a reference, which is the run. It is on the pa
 - What people are told is in the database sealed with a key of K18. Its sender learns for how many people a message is where, and never for whom.
 - The words of a message go with the last of its people who is erased, in the same transaction.
 - People find the messages of the area in which they work. Of their other areas they learn only how many wait there.
-- K17 gets when, where and until when somebody is signed in, and what they were told, but nothing that could open their session. It is the only one that gets it, and only for a request that it has sent itself.
+- K17 gets when, where, over which connection and until when somebody is signed in, and what they were told, but nothing that could open their session. It is the only one that gets it, and only for a request that it has sent itself.
 - The addresses of people's devices are neither in the log nor in the telemetry.
 - The program knows the digest of the web application, and does not start with another one. The files are read once, at the start.
 - Every answer forbids other pages to show it, to read it, or to run scripts in it.

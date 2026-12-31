@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,6 +61,29 @@ func (v *Vault) ofPerson(request *server.Request, purpose, holder string) error 
 	return nil
 }
 
+// keyOf returns the newest key of a ring: k13.person/p-…/2026/standard has k13.person/p-…-2026-standard@1,
+// and the next version after its destruction. The caller holds the lock.
+func (v *Vault) keyOf(ring string) string {
+	purpose, rest, _ := strings.Cut(ring, "/")
+	name := purpose + "/" + strings.ReplaceAll(rest, "/", "-") + "@"
+	version := 1
+	for v.ended[name+strconv.Itoa(version)] != nil {
+		version++
+	}
+	return name + strconv.Itoa(version)
+}
+
+// gone refuses a key that is destroyed, or locked because it soon will be. The caller holds the lock.
+func (v *Vault) gone(key string) error {
+	switch made := v.ended[key]; {
+	case made == nil:
+		return nil
+	case made["state"] == keys.Requested:
+		return v.catalogue.New("forbidden.state")
+	}
+	return v.catalogue.New("forbidden.destroyed")
+}
+
 // destroy forgets the key of a ring. A repeat for the same process gets the same certificate as it is by
 // then.
 func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Answer, error) {
@@ -84,7 +108,7 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 	process := destruction{order.Ring, order.Request}
 	made, repeated := v.destroyed[process]
 	if !repeated {
-		name := keyOf(order.Ring)
+		name := v.keyOf(order.Ring)
 		if _, known := v.wrapping[name]; !known {
 			return nil, v.catalogue.New("invalid.not_found")
 		}
@@ -95,7 +119,7 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 		made = map[string]any{
 			"id": wire.NewID(), "ring": order.Ring, "state": keys.Requested, "requested": wire.Now(), "grade": "N2",
 		}
-		v.destroyed[process] = made
+		v.destroyed[process], v.ended[name] = made, made
 	}
 	if made["state"] == keys.Requested && !v.late {
 		now := wire.Now()

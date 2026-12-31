@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.7 (a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -100,7 +100,7 @@ sequenceDiagram
   B->>K01: code, state, iss
 ```
 
-**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts.
+**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts. A name that the configuration does not have is usually a wrong link of a person, so its refusal has a code of its own (`k02.invalid.connection`).
 
 **Values in the browser.** Three values pass through it: the `request_uri` (good for 60 s), the `state` for the IDM (10 min) and the code (60 s). Each is random and good once. K02's database has only their hashes, and what belongs to a value goes with its first use. So neither a second click nor a copied address continues a sign-in.
 
@@ -139,6 +139,7 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 
 - K02 takes an id_token only from the unit it is made out to, which the certificate proves. So every instance of this unit can go on with a session, and a stolen id_token is worth nothing.
 - An id_token is no access token: its type is `JWT`, and no component accepts it. K01 keeps it sealed in its own session store and never gives it to a browser.
+- **Its signature holds longer than the session.** The key is `k02.access-token`. After a planned rotation K18 lets the replaced version verify for two more days (`keep_days` in [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), K18 LLD 4.7), and a session lives 8 h at most, so no rotation ends one. After an emergency rotation, a halt of the key, K18 no longer publishes the locked version. An instance of K02 forgets it with its next look at the keys, within a minute, or within five while K18 does not answer. From then on the version verifies nothing: every session with an id_token by it ends, and people sign in again. That is intended. The new version signs at once, so an instance can meet a key that it has not read yet. It then asks K18 again before it refuses anybody, and if K18 does not answer, that is a halt and no end of the session. The same holds for the subject token of an exchange (part 1, 5.4).
 - K02 looks up the session, the state of the person, their areas and their cut-off every time. The new token has the time of the sign-in, so a cut-off (part 1, 6.4) ends it like every other one.
 - Somebody with several areas works in one of them at a time, and K01 names it. Without a name it is the first one in alphabetical order.
 

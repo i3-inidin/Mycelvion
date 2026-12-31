@@ -9,6 +9,8 @@ import { canBeOpened } from "../src/domain/address.ts";
 import { sourcesOf } from "../src/domain/conversation/answer.ts";
 import { Trouble } from "../src/domain/trouble.ts";
 
+/** The host of the application. */
+const HOST = "mycelvion.example";
 const FULL: Citation = {
   passage: "019b7000-0000-7000-8000-000000000010",
   status: "reviewed",
@@ -130,9 +132,27 @@ test("a source has one number, however often an answer names it", () => {
 });
 
 test("only addresses of the web become links", () => {
-  assert.ok(canBeOpened("https://files.example/contract"));
-  assert.ok(canBeOpened("HTTP://files.example"));
+  assert.ok(canBeOpened("https://files.example/contract", HOST));
+  assert.ok(canBeOpened("HTTP://files.example", HOST));
   for (const address of ["javascript:alert(1)", " https://a", "file:///etc", "data:text/html,x"]) {
-    assert.equal(canBeOpened(address), false, address);
+    assert.equal(canBeOpened(address, HOST), false, address);
   }
+});
+
+test("an address of others never becomes a link to the sign-in of this application", () => {
+  for (const path of [
+    "/sign-in",
+    "/sign-in?connection=partners",
+    "/sign-in/",
+    "//sign-in",
+    "/%73ign-in",
+    "/messages/../sign-in",
+    "\\sign-in",
+  ]) {
+    assert.equal(canBeOpened(`https://${HOST}${path}`, HOST), false, path);
+  }
+  assert.equal(canBeOpened(`https://somebody@${HOST.toUpperCase()}:443/sign-in`, HOST), false);
+  assert.ok(canBeOpened(`https://${HOST}/messages`, HOST));
+  assert.ok(canBeOpened(`https://${HOST}/sign-in-help`, HOST));
+  assert.ok(canBeOpened("https://files.example/sign-in", HOST));
 });

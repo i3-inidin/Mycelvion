@@ -117,7 +117,7 @@ A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`,
 | `target/<kind>` | every target of that kind in the area, also other people's |
 | `mailbox/self`, `calendar/self`, `files/self` | the principal's own mailbox, calendar or files (`Target` of that kind with `owner` = principal) |
 | `calendar/free-busy`, `directory`, `places` | the organisation-wide reads of free/busy times, the address book and rooms (`Target` kinds `calendar.free-busy`, `directory`, `places`) |
-| `ticket/self` | ticket systems of the area (`Target` kind `ticket`); K11 always sets the principal as requester |
+| `ticket/self` | ticket systems of the area (`Target` kind `ticket`); the requester is always the principal. K11 opens no ticket until it can tell the ticket system who that is (K11 LLD 10) |
 | `<kind>/self`, `<kind>/team`, `<kind>/requester` | registered by an admitted action type package for its own kinds (ADR-0023): own records; the records of the people whose manager is the principal according to K02 (ADR-0026); `disclose` only about the requester. K03 does not know whom an answer is about: K01 withholds what is about others (K02 LLD part 2, 4.2) |
 
 `agent.request` goes with every scope of the mode `disclose`. The scopes say what the request may tell the other agent, and K01 compares them with its content.

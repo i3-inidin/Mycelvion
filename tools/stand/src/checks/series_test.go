@@ -126,6 +126,11 @@ func TestTheReasonNamesWhereAFaultBegan(t *testing.T) {
 			"k03.halted.provider because of k13.halted.keys", true,
 		},
 		{k01.New("unavailable.provider", problem.WithCause(token)), "temporarily_unavailable", true},
+		{
+			k01.New("unavailable.provider", problem.WithCause(&client.Declared{
+				Status: http.StatusServiceUnavailable, Body: body, Problem: origin,
+			})), "k03.halted.provider because of k13.halted.keys", true,
+		},
 		{fmt.Errorf("the sign-in: %w", uncoded("temporarily_unavailable")), "temporarily_unavailable", true},
 		{fmt.Errorf("the sign-in: %w", uncoded("server_error")), "server_error", false},
 		{&outside.Fault{Status: http.StatusServiceUnavailable}, "a page with status 503", true},

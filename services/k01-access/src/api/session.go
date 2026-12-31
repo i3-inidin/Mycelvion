@@ -4,9 +4,11 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -18,9 +20,11 @@ import (
 
 // sessionView is what the application may know about a session.
 type sessionView struct {
-	Person      wire.Pseudonym `json:"person"`
-	Area        wire.Area      `json:"area"`
-	Areas       []wire.Area    `json:"areas"`
+	Person wire.Pseudonym `json:"person"`
+	Area   wire.Area      `json:"area"`
+	Areas  []wire.Area    `json:"areas"`
+	// Connection is what the next sign-in of the person names, if this one named any.
+	Connection  string         `json:"connection,omitzero"`
 	SignedIn    wire.Timestamp `json:"signed_in"`
 	UnusedUntil wire.Timestamp `json:"unused_until"`
 	Ends        wire.Timestamp `json:"ends"`
@@ -113,9 +117,22 @@ func (w *sessionWay) foreign(ctx context.Context, request *server.Request, value
 	return denied
 }
 
-// leave answers signOut. The browser forgets the cookie, which opens nothing any more.
+// leave answers signOut. After it the browser forgets the cookie, which opens nothing any more.
 func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := w.sessions.SignOut(ctx, cookieOf(request.Original, sessionCookie)); err != nil {
+	// There are more ways to write a boolean that the check of the request lets through.
+	onlyIfOver, err := strconv.ParseBool(cmp.Or(request.Query.Get("only_if_over"), "false"))
+	if err != nil {
+		return nil, err
+	}
+	end := w.sessions.SignOut
+	if onlyIfOver {
+		end = w.sessions.SignOutIfOver
+	}
+	err = end(ctx, cookieOf(request.Original, sessionCookie))
+	if errors.Is(err, session.ErrGoesOn) {
+		return nil, Catalogue.New("conflict.goes_on", problem.WithCause(err))
+	}
+	if err != nil {
 		return nil, notOpen(err)
 	}
 	return keeping(server.Empty(http.StatusNoContent), opening("", -1)), nil
@@ -131,7 +148,8 @@ func viewed(value string, found *session.Session, err error) (*server.Answer, er
 
 func viewOf(value string, found *session.Session) sessionView {
 	return sessionView{
-		Person: found.Person, Area: found.Area, Areas: found.Areas, SignedIn: wire.At(found.SignedIn),
+		Person: found.Person, Area: found.Area, Areas: found.Areas,
+		Connection: found.Connection, SignedIn: wire.At(found.SignedIn),
 		UnusedUntil: wire.At(found.UnusedUntil()), Ends: wire.At(found.Ends), Now: wire.At(found.Now),
 		Proof: session.Proof(value),
 	}

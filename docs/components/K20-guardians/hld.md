@@ -33,6 +33,7 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 | Provided | Proxy endpoints per protocol (Microsoft Graph, SMTP, REST), Envoy `ext_authz` service | `k20.guardian.v1` (OpenAPI for the check API; protocols as their standards) |
 | Provided | Detection profile, probe results | same contract |
 | Provided | Answer to the sender when nothing was forwarded, or no answer came back | `k20.stop.v1` (JSON Schema) |
+| Provided | Which requests the guardian takes for its tool | `k20.routes.v1` (JSON Schema) |
 | Provided | Events: blocked, probe failed | `k20.events.v1` (AsyncAPI) |
 | Read | Tool, targets, routes and limits of one guardian | `k20.configuration.v1` (JSON Schema) |
 | Used | Verification keys | `k18.verification-keys.v1` (K19, K11 keys) |

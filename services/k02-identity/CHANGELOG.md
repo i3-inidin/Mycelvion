@@ -27,6 +27,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The answer with a token of a session says in `session_idle` how long the session goes on without another one, so that K01 can warn the person in time.
 - `listGroupMembers`: K07 and K01 learn who belongs to a group or has a role in an area, so that a message can go to everybody.
 - Requests of people over K17: `exportPerson` hands over what K02 has about somebody, and an erasure leaves only the pseudonym. Setting `K17_ADDRESS` of the unit `token`.
+- Errors in the form of OAuth have the problem as a further field, so that components see where a halt began.
+- A sign-in over a connection that does not exist has a code of its own, `k02.invalid.connection`, so that K01 tells a wrong link from a fault of the installation.
 
 ### Changed
 
@@ -34,4 +36,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- After an emergency rotation of the key for tokens, an instance of K02 refused what another one had just signed with the new key, and K01 ended the session. It asks K18 again now before it refuses anybody.
 - K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.

@@ -48,7 +48,8 @@ const (
 	TargetError = "target_error"
 	// Timeout means that the action was sent and no answer came that says what became of it.
 	Timeout = "timeout"
-	// Internal means that K11 has stopped on the way, and that the action may have been sent.
+	// Internal means that the action may have been sent, and that K11 cannot say more: it has stopped on the
+	// way, or tool and guardian contradict each other.
 	Internal = "internal"
 )
 

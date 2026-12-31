@@ -1,13 +1,14 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k04-events.asyncapi.yaml contracts/k04-registry.schemas.yaml by tools/contracts/generate.py",
  "contract": "k04.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k02",
   "k03",
   "k06",
   "k07",
   "k08",
+  "k09",
   "k10",
   "k11",
   "k12",

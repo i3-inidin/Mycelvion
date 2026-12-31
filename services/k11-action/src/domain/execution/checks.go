@@ -171,7 +171,7 @@ func (j *job) hasReceipt(ctx context.Context) error {
 	begun.ID, begun.Declared, begun.State = wire.NewID(), j.declared, Sending
 	begun.Caller, begun.Key, begun.Content = declaration.Requester(j.order.Call), j.order.Key, j.order.Content
 	begun.Started, begun.Until = now, now.Add(lasting)
-	begun.Guarantee, begun.Sent = j.manifest.Outcome.Guarantee, sent
+	begun.Guarantee, begun.Sent, begun.Guardian = j.manifest.Outcome.Guarantee, sent, j.way.Guardian
 	if begun.Guarantee == installation.Unverifiable {
 		begun.Parameters = j.parameters.JSON()
 	}

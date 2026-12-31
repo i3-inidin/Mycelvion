@@ -40,6 +40,7 @@ func (s *Stand) directories() []string {
 	needed := []string{
 		"authority", "enrolment", "acting", "data/" + databaseName, "data/" + eventsName,
 		"programs/" + databaseName, "programs/" + eventsName, "programs/" + administrator,
+		readinessFiles,
 	}
 	for _, unit := range s.installation.Units {
 		for _, place := range unit.Places() {

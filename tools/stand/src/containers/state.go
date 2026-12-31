@@ -5,11 +5,9 @@ package containers
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -78,12 +76,8 @@ func readStates(lines string) ([]state, error) {
 // which that is not true.
 func (s *Stand) Whole(ctx context.Context) error {
 	ready := s.Ready(ctx)
-	text, err := os.ReadFile(s.path("compose.json"))
+	content, err := s.written()
 	if err != nil {
-		return errors.Join(ready, err)
-	}
-	var content file
-	if err := json.Unmarshal(text, &content); err != nil {
 		return errors.Join(ready, err)
 	}
 	states, err := s.states(ctx)

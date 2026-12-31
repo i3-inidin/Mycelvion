@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
@@ -23,6 +24,7 @@ const usage = `stand [flags] edges          shows who calls and follows whom, fr
 stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] check path     checks the way of two people through the trust kernel
+stand [flags] check readiness  checks that the readiness check finds every unit ready
 stand [flags] check web      checks that somebody can use the web application
 stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] check keys     checks that every component can use its keys, and nobody else
@@ -36,7 +38,7 @@ stand [flags] stop           ends all units and deletes what they stored
 Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
-stand [flags] supplier       answers as the time-stamping authority of the operator
+stand [flags] supplier       answers as the time-stamping authority and the ERP system of the operator
 `
 
 func main() {
@@ -98,8 +100,20 @@ func run(ctx context.Context, arguments []string) error {
 	}
 }
 
-// check runs one check.
+// check runs one check. If it fails, it also shows what the containers say about that.
 func check(
+	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
+) error {
+	began := time.Now()
+	err := checked(ctx, name, stand, units)
+	if err == nil {
+		return nil
+	}
+	return errors.Join(err, stand.Explain(ctx, began, checks.Failed(err)))
+}
+
+// checked runs the check of a name.
+func checked(
 	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
 ) error {
 	switch name {
@@ -107,6 +121,8 @@ func check(
 		return checks.Closed(ctx, stand, units)
 	case "path":
 		return checks.Path(ctx, stand, units)
+	case "readiness":
+		return checks.Readiness(ctx, stand)
 	case "web":
 		return checks.Application(ctx, stand, units)
 	case "wiring":

@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -171,11 +170,7 @@ func (s *stage) call(ctx context.Context, component, operation string, input cli
 	_, err := s.Client(component, tokens.Provider(s.unit.Address()), nil).Call(ctx, operation, input, answer)
 	var declared *client.Declared
 	if errors.As(err, &declared) {
-		var said map[string]string
-		if err := json.Unmarshal(declared.Body, &said); err != nil {
-			s.t.Fatal(err)
-		}
-		return said["error"]
+		return tokens.Refusal(err)
 	}
 	if received, answered := client.Received(err); answered {
 		return received.Code

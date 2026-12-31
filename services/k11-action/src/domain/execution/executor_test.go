@@ -176,6 +176,30 @@ func TestARequestThatIsNotForThisDeclarationIsRefused(t *testing.T) {
 	}
 }
 
+// K03 lets everybody open a ticket in their own name only. Even one that was allowed is not sent without it.
+func TestATicketWhoseRequesterTheToolDoesNotLearnIsNotSent(t *testing.T) {
+	const action = "ticket.create"
+	w := newWorld(t)
+	kind, _ := w.executor.Types.Type(action)
+	ticket, err := kind.Normalise(
+		[]byte(`{"system": "helpdesk", "title": "VPN", "description": "It does not connect."}`), mailbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.declared.Action, w.declared.Params = action, ticket.Hash()
+	w.pass.Action, w.pass.Params = action, ticket.Hash()
+	w.admission.ActionTypes, w.admission.Manifest.ActionTypes = []string{action}, []string{action}
+	order := w.order()
+	order.Parameters = ticket.JSON()
+	_, err = w.execute(order)
+	if !errors.Is(err, declaration.ErrDenied) || !strings.HasSuffix(err.Error(), "requester_unknown") {
+		t.Errorf("the answer is %v", err)
+	}
+	if !slices.Equal(w.asked, before[:4]) {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
 func TestAnotherActionTokenIsRefused(t *testing.T) {
 	for what, change := range map[string]func(*execution.Pass){
 		"ID":          func(p *execution.Pass) { p.ID = wire.NewID() },

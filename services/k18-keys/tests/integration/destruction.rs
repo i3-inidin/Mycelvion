@@ -99,7 +99,7 @@ async fn an_erased_ring_opens_nothing_and_can_be_created_again() {
         check_proof(&bench, &erased).await;
         for wrapped in &lost {
             let gone = code(bench.open(wrapped).await);
-            assert_eq!(gone.as_deref(), Some("forbidden.state"));
+            assert_eq!(gone.as_deref(), Some("forbidden.destroyed"));
         }
         let missing = code(wrap(&bench).await);
         assert_eq!(missing.as_deref(), Some("invalid.not_found"));
@@ -242,7 +242,7 @@ async fn one_version_goes_after_a_compromise() {
     bench.halts.set(&[]);
     bench.open(&new).await.unwrap();
     let opened = code(bench.open(&old).await);
-    assert_eq!(opened.as_deref(), Some("forbidden.state"));
+    assert_eq!(opened.as_deref(), Some("forbidden.destroyed"));
 }
 
 #[tokio::test]

@@ -10,6 +10,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 )
 
+// opensTicket is the action type that everybody may use, because the ticket is opened in their own name (K03
+// LLD 3.2). K11 cannot tell a tool yet who that is. Without the name it would be an action that K03 has not
+// allowed, so there is no ticket until the tool learns it.
+const opensTicket = "ticket.create"
+
 // Unusable returns why a tool cannot be used for an action by whoever acts with a token, or an empty text.
 func Unusable(
 	admission installation.Admission, tool installation.Tool, action string, token *callctx.Token,
@@ -23,6 +28,8 @@ func Unusable(
 		return AutonomyTooHigh
 	case manifest.Guarded != (tool.Guardian != nil):
 		return GuardianUnknown
+	case action == opensTicket:
+		return RequesterUnknown
 	}
 	return ""
 }

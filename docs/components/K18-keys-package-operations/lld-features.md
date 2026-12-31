@@ -89,7 +89,7 @@ A request without the reason, the jurisdictions or the statement of responsibili
 
 ### 4.3a After installation
 
-A new installation starts with every switchable feature off. The installation guide (step 9) and the readiness item R-15 make the operator map the IDM group for `feature-admins` and review the feature list per area once; the check passes when the review is recorded, whether features stay off or not. **Which agents are people-related:** an agent is `people_related` when it computes or shows information about people other than the requester (availability, absences, planning). An agent that only answers a person about that person's own records (e.g. an HR desk disclosing remaining leave to the requester, ADR-0023) is not.
+A new installation starts with every switchable feature off. The installation guide (step 11) and the readiness item R-15 make the operator map the IDM group for `feature-admins` and review the feature list per area once; the check passes when the review is recorded, whether features stay off or not. **Which agents are people-related:** an agent is `people_related` when it computes or shows information about people other than the requester (availability, absences, planning). An agent that only answers a person about that person's own records (e.g. an HR desk disclosing remaining leave to the requester, ADR-0023) is not.
 
 ### 4.4 Reading
 

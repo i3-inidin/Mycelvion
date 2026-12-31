@@ -177,9 +177,10 @@ func (p *parts) endConversations(base *unit.Base, gate server.Gate, pause time.D
 
 // endLostQuestions starts the search for questions whose instance has died.
 func (p *parts) endLostQuestions(base *unit.Base, gate server.Gate) {
+	const name = "lost questions"
 	finder := lost.New(p.kept, p.journal)
 	schedule.New(base, gate).Repeat(schedule.Work{
-		Name: "lost questions", Purpose: "operations", Do: func(ctx context.Context) error {
+		Name: name, Purpose: "operations", Do: func(ctx context.Context) error {
 			ended, err := finder.Round(ctx)
 			if ended > 0 {
 				base.Log.Warn("questions had no end, because their instance has died", "count", ended)
@@ -187,6 +188,7 @@ func (p *parts) endLostQuestions(base *unit.Base, gate server.Gate) {
 			return err
 		},
 	}, lost.Patience)
+	base.Health.AddNotice(name, finder.Fault)
 }
 
 // followDeletions starts the work on what nobody can cite any more: no kept answer may rest on it.

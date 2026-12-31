@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.26.1
+  version: 0.27.1
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -142,7 +142,9 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
         "400":
-          description: OAuth error (RFC 6749, 5.2)
+          description: >
+            OAuth error (RFC 6749, 5.2). Its problem has the code k02.invalid.connection when idp_hint names
+            no connection; anything else is a fault of the client
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
@@ -412,13 +414,14 @@ paths:
       operationId: getFacts
       summary: Facts about a principal for K03 decisions (state, groups, roles, areas, delegation, step)
       description: >
-        Only for K03, K10 (rules for groups), K16 and K17 (K22 certificate). Contains pseudonyms
+        Only for K03, K10 (rules for groups), K12 (whether somebody is still gone, before it destroys
+        their personal store; purpose system.deletions), K16 and K17 (K22 certificate). Contains pseudonyms
         only. The services K02 knows are the components that the configuration lists. The parameters
         are for K03 alone. They name what the token of the question names, and add it to the facts of
         the principal (delegation with its step, requester) or of the agent (runtime).
       security:
         - mtls: []
-      x-mycelvion-consumers: [k03, k10, k16, k17]
+      x-mycelvion-consumers: [k03, k10, k12, k16, k17]
       parameters:
         - { name: principal, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
         - { name: delegation, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }

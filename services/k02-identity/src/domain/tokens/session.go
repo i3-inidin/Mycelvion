@@ -131,13 +131,21 @@ func (i *Issuer) resume(ctx context.Context, request Request) (callctx.Token, of
 // readIdentity returns the claims of the id_token in a request. It must be made out to the holder,
 // whose certificate says who it is; so nobody can use an id_token they have found.
 func (i *Issuer) readIdentity(ctx context.Context, request Request) (identity, error) {
-	keys, err := i.settings.Keys(ctx)
-	if err != nil {
-		return identity{}, err
-	}
-	message, err := jose.VerifyCompact(request.Subject, jose.Expectation{
-		Type: identityType, Algorithms: []jose.Algorithm{jose.MLDSA65}, Key: jose.KeysOf(keys, ""),
+	var message jose.Message
+	var unread error
+	err := i.withKeys(func(read readKeys) (err error) {
+		var keys jose.KeySet
+		if keys, unread = read(ctx); unread != nil {
+			return unread
+		}
+		message, err = jose.VerifyCompact(request.Subject, jose.Expectation{
+			Type: identityType, Algorithms: []jose.Algorithm{jose.MLDSA65}, Key: jose.KeysOf(keys, ""),
+		})
+		return err
 	})
+	if unread != nil {
+		return identity{}, unread
+	}
 	if err == nil {
 		err = identityContract.CheckDocument(message.Payload)
 	}

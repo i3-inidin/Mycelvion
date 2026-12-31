@@ -78,6 +78,13 @@ func TestOnlyAnAnswerOfTheUnitItselfCounts(t *testing.T) {
 		}
 	}
 	found := &answers{}
+	push := operationOf(t, "libs/go-trust/tokens/generated/k02.identity.v1.json", "pushAuthorization")
+	if fault := found.judge(push, true, answer(t, "k02", "forbidden.identity", entry)); fault != nil {
+		t.Errorf("a request that names another client: %v", fault)
+	}
+	if fault := found.judge(push, true, answer(t, "k02", "forbidden.edge", entry)); fault == nil {
+		t.Error("K02 may refuse K01 at the beginning of a sign-in")
+	}
 	if fault := found.judge(operation, true, nil); fault != nil {
 		t.Errorf("a unit that does what was asked: %v", fault)
 	}

@@ -80,10 +80,22 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 	_, err = p.endpoint.Calls.Call(ctx, "pushAuthorization",
 		client.Input{Raw: []byte(form.Encode()), MediaType: formType}, &pushed)
 	if err != nil {
-		return "", signin.Proof{}, p.refused(err)
+		return "", signin.Proof{}, p.notBegun(err, wish.Connection)
 	}
 	query := url.Values{"client_id": {self}, "request_uri": {pushed.Request}}
 	return p.address + "/v1/authorize?" + query.Encode(), proof, nil
+}
+
+// notBegun returns the problem of a sign-in that K02 does not begin. If the address names a connection that
+// K02 does not have, trying again does not help the person, but another link does. K02 calls such a request
+// invalid and says no more. It does the same for a redirect address that it does not know; then every other
+// sign-in fails as well, and the log of K02 has the reason.
+func (p *Provider) notBegun(err error, connection string) error {
+	if connection == "" || tokens.Refusal(err) != "invalid_request" {
+		return p.refused(err)
+	}
+	return p.catalogue.New("invalid.connection",
+		problem.WithCause(fmt.Errorf("k02 refuses a sign-in of %s over the connection %q", self, connection)))
 }
 
 // refused returns the problem of a request that K02 does not carry out. If K02 refuses it, the two

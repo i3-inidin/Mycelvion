@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -48,7 +49,7 @@ func connect(
 ) *openid.Provider {
 	t.Helper()
 	made, err := openid.New(
-		tokens.Endpoint{Calls: calls, Address: address}, verifier, servicetest.Catalogue(t, "k01"))
+		tokens.Endpoint{Calls: calls, Address: address}, verifier, api.Catalogue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,5 +101,18 @@ func TestWhatK02HasAgainstUsIsInTheLog(t *testing.T) {
 	failure, isProblem := problem.As(err)
 	if !isProblem || failure.Code != "k01.unavailable.provider" || !strings.Contains(err.Error(), "invalid_client") {
 		t.Errorf("the error is %v", err)
+	}
+}
+
+func TestOnlyANamedConnectionCanBeWrong(t *testing.T) {
+	for connection, expected := range map[string]string{
+		"partners": "k01.invalid.connection", "": "k01.unavailable.provider",
+	} {
+		k02, _ := provider(t, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		_, _, err := k02.Begin(servicetest.Run(t), signin.Wish{Connection: connection}, "state")
+		if failure, isProblem := problem.As(err); !isProblem || failure.Code != expected ||
+			!strings.Contains(err.Error(), connection) {
+			t.Errorf("connection %q: the error is %v", connection, err)
+		}
 	}
 }

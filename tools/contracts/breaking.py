@@ -124,6 +124,8 @@ def evidence_types(before: dict, after: dict) -> list[str]:
             continue
         lost = lost_consumers(old["writers"], new["writers"])
         result += [f"{name} may no longer write {old['type']}" for name in lost]
+        if new["exact"] and not old["exact"]:
+            result.append(f"{old['type']}: only {', '.join(new['writers'])} may write it, and no other unit")
         for part in ("fields", "persons"):
             schema = [named(each[part]) if each[part] else False for each in (old, new)]
             if schema != [False, False]:
