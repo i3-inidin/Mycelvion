@@ -231,6 +231,10 @@ impl DestructionList for Away {
         no_database()
     }
 
+    fn found<'a>(&'a self, _: &'a [Proven]) -> Pending<'a, Result<Vec<Returned>, Refusal>> {
+        no_database()
+    }
+
     fn returned(&self) -> Pending<'_, Result<Vec<Returned>, Refusal>> {
         no_database()
     }
@@ -249,7 +253,7 @@ impl LockList for Away {
         no_database()
     }
 
-    fn returned(&self) -> Pending<'_, Result<Vec<KeyRef>, Refusal>> {
+    fn returned<'a>(&'a self, _: &'a [Hash]) -> Pending<'a, Result<Vec<KeyRef>, Refusal>> {
         no_database()
     }
 
