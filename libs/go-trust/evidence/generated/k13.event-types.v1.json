@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.49.0",
+ "version": "0.51.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -1025,8 +1025,12 @@
        "shadow",
        "active",
        "rollback",
+       "in_force",
        "rejected"
       ]
+     },
+     "switch_ref": {
+      "$ref": "#/$defs/common.Hash"
      },
      "policy_hash": {
       "$ref": "#/$defs/common.Hash"

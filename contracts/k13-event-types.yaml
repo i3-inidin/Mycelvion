@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.49.0
+version: 0.51.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -62,9 +62,13 @@ types:
       set: { type: short_text }
       tier: { type: code, values: [baseline, default, area] }
       version: { type: number }
-      change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
+      change:
+        type: code
+        values: [proposed, approved, shadow, active, rollback, in_force, rejected]
+        note: "active and rollback are written before the rules change, in_force afterwards with what holds"
+      switch_ref: { type: hash, note: "with in_force: leaf of the entry active or rollback that it follows" }
       policy_hash: { type: hash }
-      policy_version: { type: short_text }
+      policy_version: { type: short_text, note: "absent with in_force" }
   k03.catalogue:
     version: 1
     writers: [k03]

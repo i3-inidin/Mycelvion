@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.21.0",
+ "version": "0.23.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.21.0",
+  "version": "0.23.0",
   "data_classes": [
    {
     "id": "public",
@@ -224,6 +224,10 @@
    {
     "id": "system.catalogues",
     "description": "Read these catalogues from K03"
+   },
+   {
+    "id": "system.policy-sets",
+    "description": "Compare the policy sets of K03 with the evidence chain, and write there which version is in force (K03 LLD 5.4)\n"
    },
    {
     "id": "system.model-call",
