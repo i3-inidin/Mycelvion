@@ -184,9 +184,10 @@ func TestK02SaysWhoseStoreEnds(t *testing.T) {
 		o.directory.know(person, "deprovisioned", first)
 	}
 	o.wait("two stores stay", func() bool { return o.count("personal.store") == "2" })
-	o.wait("the notices stay", func() bool { return !o.noticed("retention") && !o.noticed("unknown people") })
+	o.wait("the notice stays", func() bool { return !o.noticed("retention") })
 	o.passes(0, 31)
 	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "1" })
+	o.wait("the notice of strangers stays", func() bool { return !o.noticed("unknown people") })
 	if got := o.texts(o.client("k01", anna)); !strings.Contains(got, words) {
 		t.Errorf("who is there has %s", got)
 	}

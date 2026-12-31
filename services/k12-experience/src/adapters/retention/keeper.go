@@ -87,7 +87,8 @@ type Keeper struct {
 
 	mu   sync.Mutex
 	last time.Time
-	// complete is when the last comparison with K02 was, and strangers how many people K02 did not know.
+	// complete is when the last comparison with K02 was, and strangers about how many people K02 knew nothing
+	// clear.
 	complete  time.Time
 	strangers int
 }
@@ -226,6 +227,7 @@ func (k *Keeper) leaver(ctx context.Context, noted postgres.Leaver, now time.Tim
 	switch {
 	case errors.Is(err, identity.ErrUnknown):
 		k.Log.Warn("a personal store stays, because K02 does not know its person")
+		k.met()
 		return nil
 	case err != nil:
 		return err

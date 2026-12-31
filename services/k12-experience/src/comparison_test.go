@@ -56,3 +56,39 @@ func TestSomebodyWhomK02DoesNotKnowIsReported(t *testing.T) {
 	o.passes(0, 1)
 	o.wait("the notice stays", func() bool { return !o.noticed("unknown people") })
 }
+
+// Anna is not known, and the answer about Ben is not clear. So the night is tried again and again, but nobody
+// asks about everybody each time.
+func TestANightThatIsTriedAgainComparesOnce(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.give(t, ben)
+	o.directory.know(ben, "deprovisioned", time.Time{})
+	o.hears(t, ben, o.now())
+	o.noted("1")
+	o.passes(0, 31)
+	o.wait("the night is not tried again", func() bool { return o.Asked(ben) >= 3 })
+	tried, asked := o.Asked(ben), o.directory.questions()
+	o.wait("the night is given up", func() bool { return o.Asked(ben) >= tried+5 })
+	more := o.directory.questions() - asked
+	if tries := o.Asked(ben) - tried; more > tries+1 {
+		t.Errorf("K02 is asked %d times in %d attempts", more, tries)
+	}
+}
+
+// K02 forgets Anna between two weekly comparisons. K12 meets that when the store should end.
+func TestAStrangerBetweenTwoComparisonsIsReportedAtOnce(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.leaves(t, anna)
+	o.noted("1")
+	before := o.directory.questions()
+	o.passes(0, 29)
+	o.wait("nobody is compared", func() bool { return o.directory.questions() > before })
+	o.directory.forget(anna)
+	o.passes(0, 2)
+	o.wait("nobody hears of the stranger", func() bool { return o.noticed("unknown people") })
+	if o.count("personal.store") != "1" {
+		t.Error("the store of a stranger is gone")
+	}
+}

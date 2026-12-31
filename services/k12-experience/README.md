@@ -48,7 +48,7 @@ Health as in every unit. One log line per request, without content. Notices in t
 | `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
 | `data requests` | A request of a person could not be carried out or confirmed. It waits and is tried again |
 | `retention` | For two days the unit could not delete what it may not keep any longer, normally every night at 2:00 UTC. The log says why |
-| `unknown people` | K02 does not know the number of people named there, although they have a personal store. See below |
+| `unknown people` | K02 does not know that many people who have a personal store, or does not say clearly whether they have left. See below |
 | `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
 What the callers get when something is missing:
@@ -65,7 +65,7 @@ What the callers get when something is missing:
 
 After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
 
-**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. Usually K02 has an older database than this unit, because only one of them was put back from a backup.
+**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. If K02 knows them but its answer is not clear, look at the state of these people in K02. Otherwise usually K02 has an older database than this unit, because only one of them was put back from a backup.
 
 1. Find out whether that is so, and put K02 back to a state that is at least as new as that of this unit (K18 LLD 6.2). A new import from the IDM does not help: whoever K02 does not know gets a new pseudonym, and their old store stays closed for everybody.
 2. If the people are gone for good, their stores stay. Nobody can open them, but they are still personal data. No operation ends them yet (LLD 7, L12-7): tell the data protection officer.

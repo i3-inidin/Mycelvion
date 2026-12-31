@@ -170,7 +170,7 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 | `deprovisioned` or `erased`, and `revoked_before` is more than 30 days ago | Ends the store |
 | The same, but `revoked_before` is later: they came back and have left again | Nothing; it asks again the next night |
 | `active` or `suspended` | Keeps the store and forgets that they had left, unless K02 has reported it anew meanwhile |
-| It does not know the person | Destroys nothing and goes on. The health of the unit says how many people that are, until K02 knows them or their stores are gone |
+| It does not know the person | Destroys nothing and goes on. In the same night K12 compares everybody (below), and the health of the unit says how many people that are |
 | Anything else that is not clear: another state, or not since when | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
 | An error, a refusal or no answer | Destroys nothing and asks again every ten minutes |
 
@@ -178,9 +178,9 @@ Somebody can come back between the answer of K02 and the end of their store. The
 
 The 30 days count from the later of two times: when K12 has last heard that the person left, and `revoked_before`. Only when both are long enough ago does the store end, so a K02 that knows only of an earlier time after a restore shortens nothing.
 
-In the last two cases the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
+In the last two cases of the table the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
 
-- **Once a week K12 looks for whoever it has missed.** The event can be missing after a restore of K12, after an outage that is longer than the seven days for which the transport keeps events, or because the store was first written just after its person had left. With the first night after a start, and then every seven days, K12 therefore asks K02 about everybody with a personal store, and notes whoever K02 calls `deprovisioned` or `erased`. Nothing is destroyed for that alone. The 30 days begin with this note and not with `revoked_before`: after a restore K02 can be wrong about somebody who is there, and it has that time to know better. So such a store can stay longer than 30 days, but never for good. As long as K02 does not know somebody, the comparison takes place every night.
+- **Once a week K12 looks for whoever it has missed.** The event can be missing after a restore of K12, after an outage that is longer than the seven days for which the transport keeps events, or because the store was first written just after its person had left. With the first night after a start, and then every seven days, K12 therefore asks K02 about everybody with a personal store, and notes whoever K02 calls `deprovisioned` or `erased`. Nothing is destroyed for that alone. The 30 days begin with this note and not with `revoked_before`: after a restore K02 can be wrong about somebody who is there, and it has that time to know better. So such a store can stay longer than 30 days, but never for good. People of whom K02 knows nothing, or nothing clear, are counted. The health of the unit has the number, and as long as there are any, the comparison takes place every night. A night that is tried again because of something else does not ask about everybody once more.
 
 ---
 
