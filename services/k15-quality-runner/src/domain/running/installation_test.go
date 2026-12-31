@@ -40,6 +40,8 @@ type installation struct {
 	worse    []judging.Regression
 	calls    []callctx.Call
 	alive    int
+	// silent says that the runs count as interrupted.
+	silent bool
 
 	// ask replaces the answer to a question if it returns one or an error.
 	ask func(question testsets.Question) (*judging.Answer, error)
@@ -118,6 +120,9 @@ func (i *installation) Begin(_ context.Context, run running.Run) error {
 func (i *installation) Alive(context.Context, wire.ID) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if i.silent {
+		return running.ErrEnded
+	}
 	i.alive++
 	return nil
 }

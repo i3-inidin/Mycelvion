@@ -188,6 +188,15 @@ func TestAPersonStartsARunWhenNoneTakesPlace(t *testing.T) {
 	}, handbook)
 }
 
+func TestARunThatCountsAsInterruptedIsLeftAlone(t *testing.T) {
+	around := &installation{silent: true}
+	during(t, around, wait(20*time.Minute), handbook)
+	if runs := around.ended(); len(runs) != 1 || runs[0].Error != "" || around.verdicts != nil ||
+		len(around.calls) != 1 {
+		t.Errorf("the runs are %+v after %d questions", runs, len(around.calls))
+	}
+}
+
 func TestARunThatTheUnitCutsOffIsNotJudged(t *testing.T) {
 	around := &installation{}
 	during(t, around, wait(10*time.Minute+time.Second), handbook)
