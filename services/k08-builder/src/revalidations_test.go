@@ -112,9 +112,13 @@ func TestTheSignalsOfAnIncidentBecomeProposals(t *testing.T) {
 	if code := stage.do(hidden, nil); code != "invalid.not_found" {
 		t.Errorf("for an outsider: %q", code)
 	}
-	stage.reports.Fail("halted.provider")
-	if code := stage.do(asks, nil); code != "unavailable.provider" {
-		t.Errorf("without K21: %q", code)
+	for answer, want := range map[string]string{
+		"unavailable.provider": "unavailable.provider", "halted.provider": "halted.provider",
+	} {
+		stage.reports.Fail(answer)
+		if code := stage.do(asks, nil); code != want {
+			t.Errorf("K21 answers %s: %q", answer, code)
+		}
 	}
 	announce(admission(made.Admission, agent, "revoked", nil))
 	stage.wait("the end, after which nobody asks K21", func() bool { return stage.do(asks, &found) == "" })
