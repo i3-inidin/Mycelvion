@@ -47,6 +47,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 
 ### Changed
 
@@ -68,6 +69,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A component finds its own entries also during the call of a person.
 - Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.
 - The stand-ins for K13 and K18 say whether they work, for components that watch them.
+
+### Fixed
+
+- The stand-in for K13 fails with the codes of K13, such as `halted.log`, and not only with those that every component has.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - The stand-in for K18 has a key that exists only on request not before its component has asked for it.
 - When the stand-in for K02 halts, it answers no question about people either.

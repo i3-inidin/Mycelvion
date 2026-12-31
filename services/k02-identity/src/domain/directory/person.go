@@ -40,6 +40,9 @@ var (
 	ErrNoArea = errors.New("the person belongs to no area")
 	// ErrMeanwhile says that somebody else changed the same person at the same time.
 	ErrMeanwhile = errors.New("the person was changed meanwhile")
+	// ErrNamesHalted says that names can be neither sealed nor opened, because somebody has halted their key
+	// in K14. What takes the platform from a person does not wait for the end of that (K02 LLD 8).
+	ErrNamesHalted = errors.New("the key of the names is halted")
 )
 
 // State says whether a person may use the platform.

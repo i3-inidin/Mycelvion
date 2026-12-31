@@ -13,12 +13,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A purpose whose only key was locked at the start, for example after a restore, was refused for up to 30 seconds more although it had a new key. The instance that creates the key now lets it work within seconds.
 - A key store that is not the one of the database, for example a new one, or one whose storage is not put back yet, says of every key that there is none. Destructions counted as executed then, although the keys could come back. A ring that was created there was gone again with that store. Now the keys of the journal have to work right before anything is destroyed or created.
 - At the first start the keys of the journal come first, because they show which key store it is. An empty database beside a key store that has keys of another one took them over as new, also those that were locked for good. Now nothing is created then.
 
 ### Added
 
 - After a restore of the database, destroyed keys stay destroyed: every instance compares the table of keys with the evidence chain, at its start and every minute. Before the first comparison, keys that can end do not work, unless K13 does not answer and the database was in use within the last five minutes. The number of a destroyed version is never used again. A destruction that the backup had only begun is done again and proven with a second entry. Only entries of this unit count, and only about keys that K18 destroys by its rules. A wrapping key that was destroyed for `compromise` is only locked, and the notice `decision` asks a person. Update K13 first.
+- A signing key that was locked because of a halt stays locked after a restore: the lock is an entry in the evidence chain. All purposes that sign, except `k01.edge-tls`, `k13.checkpoint` and `k18.journal`, now wait for the first comparison, too. The entrance `k01.edge-tls` works before it, because the key store shows its algorithms with any key that exists.
 - Every unit of the platform may read verification keys, as the interface catalogue says.
 - The key `k18.secret` for the unit that keeps the credentials of components. K18 creates it itself, and it stops during a halt.
 - OpenBao as key store, with the setting `STORE`. With it the unit starts in every profile.

@@ -88,20 +88,21 @@ impl Bench {
     pub async fn start(
         database: Arc<TestDatabase>,
         evidence: Arc<Taken>,
-        lacks: Option<Kind>,
+        without: Option<Kind>,
         keys: PathBuf,
     ) -> Self {
         let table = Arc::new(database.tables().await);
         let (entries, writer) = Entries::new(Arc::clone(table.access()));
         tokio::spawn(async { drop(writer.await) });
         let store = TestStore::open(keys).unwrap();
-        let store = Arc::new(Counted::new(store, lacks));
+        let store = Arc::new(Counted::new(store, without));
         let journal = Arc::new(Limited::new(entries));
         let (halts, holds): (Arc<Halted>, Arc<Held>) = (Arc::default(), Arc::default());
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
         let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
         let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
-        let (used_holds, list) = (Arc::clone(&holds), Arc::clone(&table));
+        let (list, locks) = (Arc::clone(&table), Arc::clone(&table));
+        let used_holds = Arc::clone(&holds);
         let ports = Ports {
             table,
             store: used_store,
@@ -109,6 +110,7 @@ impl Bench {
             sections,
             destructions,
             list,
+            locks,
             evidence: used_evidence,
             halts: used_halts,
             holds: used_holds,

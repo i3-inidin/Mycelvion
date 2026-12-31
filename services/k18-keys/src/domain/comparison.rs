@@ -1,5 +1,6 @@
 //! What an instance knows about its database (K18 LLD 6.2). One that was put back lacks what the
-//! evidence chain knows, so nothing that can end is used before the two were compared.
+//! evidence chain knows, so no key that it can call destroyed or locked is used before the two were
+//! compared.
 
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
@@ -36,6 +37,9 @@ pub struct Look {
     pub now: Timestamp,
     /// The mark, or nothing when the database was never compared.
     pub mark: Option<Mark>,
+    /// Up to when the locks of the chain were read, or nothing when all of them are to be read. A
+    /// program that did not know them has left this time where it was.
+    pub locks: Option<Timestamp>,
     /// Whether the time of the comparison has come. One that has not was written while the clock
     /// was wrong.
     pub is_past: bool,
@@ -44,12 +48,19 @@ pub struct Look {
 }
 
 impl Look {
-    /// Returns the time from which the database can lack something, or nothing when it can lack
-    /// everything.
+    /// Returns the time from which the database can lack destructions, or nothing when it can lack
+    /// all of them.
     #[must_use]
     pub fn since(&self) -> Option<Timestamp> {
         let mark = self.mark.filter(|_| self.is_past);
         mark.map(|mark| mark.until.before(OVERLAP))
+    }
+
+    /// Returns the time from which the database can lack locks, or nothing when it can lack all of
+    /// them.
+    #[must_use]
+    pub fn since_locks(&self) -> Option<Timestamp> {
+        self.locks.map(|time| time.before(OVERLAP))
     }
 }
 
@@ -130,18 +141,18 @@ impl Comparison {
         matches!(self.state(), State::Assumed(_) | State::Done(_))
     }
 
-    /// Lets the keys of a purpose pass that nobody can have destroyed, and all of them once nothing
-    /// can be missing.
+    /// Lets the keys of a purpose pass that nobody can have destroyed or locked, and all of them
+    /// once nothing can be missing.
     ///
     /// # Errors
     ///
     /// Returns [`Refusal::Evidence`] for the others.
     pub fn check(&self, rule: &Rule) -> Result<(), Refusal> {
-        if !rule.ends() || self.is_open() {
+        if !rule.waits_for_chain() || self.is_open() {
             return Ok(());
         }
         let purpose = &rule.purpose;
-        let reason = format!("nobody knows yet which keys of {purpose} are destroyed");
+        let reason = format!("nobody knows yet which keys of {purpose} are destroyed or locked");
         Err(Refusal::Evidence(reason))
     }
 }
