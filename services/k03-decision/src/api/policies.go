@@ -73,7 +73,6 @@ var refusals = map[error]string{
 	lifecycle.ErrInstances:    "halted.policy_version",
 	lifecycle.ErrDenied:       "forbidden.denied",
 	lifecycle.ErrUnknown:      "invalid.not_found",
-	lifecycle.ErrVersion:      "conflict.version",
 	lifecycle.ErrState:        "conflict.state",
 	lifecycle.ErrSecondPerson: "conflict.second_person",
 	review.ErrDenied:          "forbidden.denied",
@@ -91,7 +90,7 @@ func describe(version lifecycle.Version) policySet {
 }
 
 // refuse turns what the domain refuses into a problem of the catalogue. The proposer learns everything
-// that is wrong with a set.
+// that is wrong with a set, and on which version it has to be based.
 func refuse(err error) error {
 	if errors.Is(err, lifecycle.ErrUnproven) {
 		// Rules are also outdated then, but this says why and whom it concerns.
@@ -100,6 +99,10 @@ func refuse(err error) error {
 	var flaws lifecycle.Flaws
 	if errors.As(err, &flaws) {
 		return Catalogue.New("invalid.policy_set", problem.WithDetail(flaws.Error()), problem.WithCause(err))
+	}
+	var base lifecycle.WrongBase
+	if errors.As(err, &base) {
+		return Catalogue.New("conflict.version", problem.WithDetail(base.Error()), problem.WithCause(err))
 	}
 	for reason, code := range refusals {
 		if errors.Is(err, reason) {

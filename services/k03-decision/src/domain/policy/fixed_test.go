@@ -12,7 +12,7 @@ func TestTheFixedActionsNeedNoFeature(t *testing.T) {
 	product := shipped(t)
 	var about []string
 	for _, rule := range product.Default.Rules {
-		actions, _ := rule.Fixed()
+		actions := rule.Fixed()
 		if len(actions) > 0 && rule.Feature != "" {
 			t.Errorf("%s depends on %s", rule.ID, rule.Feature)
 		}
@@ -60,22 +60,20 @@ func TestNoAreaChangesWhoAdministersAndWhoStops(t *testing.T) {
 
 func TestARuleNamesActionsInItsScope(t *testing.T) {
 	product := shipped(t)
-	for scope, expected := range map[string]struct {
-		actions []string
-		isAll   bool
+	for _, test := range []struct {
+		scope    string
+		expected []string
 	}{
-		`action == Mycelvion::Action::"halt.order", resource)`: {[]string{"halt.order"}, true},
-		`action in Mycelvion::Action::"halt.order", resource)`: {[]string{"halt.order"}, true},
-		`action in [Mycelvion::Action::"read", Mycelvion::Action::"policy.read"], resource)`: {
-			[]string{"policy.read"}, false,
-		},
-		`action == Mycelvion::Action::"read", resource)`: {nil, false},
-		`action, resource)`: {nil, false},
-		`action, resource) when { action == Mycelvion::Action::"halt.order" }`: {nil, false},
+		{`action == Mycelvion::Action::"halt.order", resource)`, []string{"halt.order"}},
+		{`action in Mycelvion::Action::"halt.order", resource)`, []string{"halt.order"}},
+		{`action in [Mycelvion::Action::"read", Mycelvion::Action::"policy.read"], resource)`, []string{"policy.read"}},
+		{`action == Mycelvion::Action::"read", resource)`, nil},
+		{`action, resource)`, nil},
+		{`action, resource) when { action == Mycelvion::Action::"halt.order" }`, nil},
 	} {
-		rule := areaSet(t, product, "sales", `permit (principal, `+scope+`;`).Rules[0]
-		if actions, isAll := rule.Fixed(); !slices.Equal(actions, expected.actions) || isAll != expected.isAll {
-			t.Errorf("%s: %q, %t", scope, actions, isAll)
+		rule := areaSet(t, product, "sales", `permit (principal, `+test.scope+`;`).Rules[0]
+		if actions := rule.Fixed(); !slices.Equal(actions, test.expected) {
+			t.Errorf("%s: %q", test.scope, actions)
 		}
 	}
 }

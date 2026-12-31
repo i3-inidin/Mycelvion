@@ -146,7 +146,7 @@
           ]
          },
          "policy_version": {
-          "description": "Combined policy version now in effect in the area of the set. Absent while the area halts, because its sets are not those of the evidence chain.\n",
+          "description": "Combined policy version now in effect in the area of the set. Absent when the instance that did the step is not certain of it: while the area halts, or while the instance is behind the others (K03 LLD 5.3, 5.4).\n",
           "type": "string"
          },
          "evidence": {

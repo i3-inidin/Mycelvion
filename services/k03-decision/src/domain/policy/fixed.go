@@ -19,16 +19,10 @@ func IsFixed(action string) bool {
 	return slices.Contains(fixed, action)
 }
 
-// Fixed returns the actions in the scope of a rule about which only the shipped rules decide, and whether it names
-// no others. What the conditions of a rule mean nobody can say in general, so they do not count.
-func (r Rule) Fixed() (actions []string, isAll bool) {
-	named := r.names()
-	for _, action := range named {
-		if IsFixed(action) {
-			actions = append(actions, action)
-		}
-	}
-	return actions, len(named) > 0 && len(actions) == len(named)
+// Fixed returns the actions in the scope of a rule about which only the shipped rules decide. What the conditions
+// of a rule mean nobody can say in general, so they do not count.
+func (r Rule) Fixed() []string {
+	return slices.DeleteFunc(r.names(), func(action string) bool { return !IsFixed(action) })
 }
 
 // names returns the actions in the scope of a rule, or nothing when it is about all of them.

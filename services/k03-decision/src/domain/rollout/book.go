@@ -43,6 +43,8 @@ type page struct {
 	made    string
 	sets    *policy.Sets
 	failure error
+	// overruled is what the versions say without any effect.
+	overruled error
 }
 
 // NewBook returns a book without any rules: InForce halts until an instance has filled it. Areas
@@ -73,7 +75,8 @@ func (b *Book) Shipped() (*policy.Combination, error) {
 	return b.shipped.Apply(nil)
 }
 
-// Current returns why the instance must not decide anything, or nil. It is a condition for readiness.
+// Current returns why the instance must not decide by the rules of areas, or nil. What only the shipped rules
+// decide it still does. It is a condition for readiness, because that is nearly nothing.
 func (b *Book) Current() error {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -112,6 +115,20 @@ func (b *Book) Failures() error {
 	return errors.Join(failures...)
 }
 
+// Overruled returns what the sets of areas say without any effect, because only the shipped rules decide about it,
+// or nil. The other rules of these sets go on, so it is a notice.
+func (b *Book) Overruled() error {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	var idle []error
+	for _, area := range slices.Sorted(maps.Keys(b.pages)) {
+		if overruled := b.pages[area].overruled; overruled != nil {
+			idle = append(idle, fmt.Errorf("area %s: %w", area, overruled))
+		}
+	}
+	return errors.Join(idle...)
+}
+
 // Version names the sets of all areas. It is equal on all instances that have the same ones, whatever
 // they know about features.
 func (b *Book) Version() string {
@@ -125,7 +142,7 @@ func (b *Book) Version() string {
 // of all others could be read. Only the instance fills the book, so it can look into it without the lock.
 func (b *Book) fill(
 	versions []lifecycle.Version, disputed map[wire.Area]error,
-	read func(area []lifecycle.Version) (*policy.Sets, error),
+	read func(area []lifecycle.Version) page,
 ) bool {
 	areas := map[wire.Area][]lifecycle.Version{}
 	for _, version := range versions {
@@ -137,14 +154,14 @@ func (b *Book) fill(
 		delete(areas, area)
 	}
 	for area, own := range areas {
-		next := page{}
+		made := ""
 		for _, version := range own {
-			next.made += fmt.Sprintf("%s %d %s\n", version.Set, version.Number, version.Hash)
+			made += fmt.Sprintf("%s %d %s\n", version.Set, version.Number, version.Hash)
 		}
-		if known := b.pages[area]; known.sets != nil && known.made == next.made {
-			next = known
-		} else {
-			next.sets, next.failure = read(own)
+		next := b.pages[area]
+		if next.sets == nil || next.made != made {
+			next = read(own)
+			next.made = made
 			isComplete = isComplete && next.failure == nil
 		}
 		pages[area] = next

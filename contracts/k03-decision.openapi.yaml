@@ -181,8 +181,9 @@ paths:
         The sets of the area of the token, or of the given area, newest version first, together with
         the shipped sets baseline and default, which apply everywhere. When the database of K03
         contradicts the evidence chain, the area halts (k03.halted.consistency), and the member
-        disputed says which sets are wrong and what the chain has instead. A version in force that the
-        database has lost is in the list, too; only its content is gone.
+        disputed says which sets are wrong and what the chain has instead. When the database has lost
+        the version that the chain has in force, the list has it nevertheless: active, with its hash
+        and without the people behind it. Its content is gone, and the next version is based on it.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

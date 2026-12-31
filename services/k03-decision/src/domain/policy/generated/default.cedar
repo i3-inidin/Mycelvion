@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. Only the shipped rules decide
-// about policy sets and halts, so rules about nothing else than these hold in every area.
+// about policy sets and halts, so a rule that names one of these actions cannot be disabled.
 // K03 LLD, section 5.1.
 // Version: 12. Licence: AGPL-3.0-only
 

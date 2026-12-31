@@ -51,21 +51,23 @@ func (a *Administration) List(ctx context.Context, call callctx.Call, area wire.
 	return found, nil
 }
 
-// mark notes on the versions of an area what the evidence chain says instead. A version in force of which only
-// the chain knows is added, so nobody overlooks that the store has lost it.
+// mark notes on the versions of an area what the evidence chain says instead: on the one in force in the store
+// and on the one in force in the chain. When the store has lost that one, it is added, so nobody overlooks it.
 func mark(versions []Version, area wire.Area, disputed map[string]Dispute) []Version {
 	for set, dispute := range disputed {
-		index := slices.IndexFunc(versions, func(version Version) bool {
-			return version.Set == set && version.Number == dispute.about()
-		})
-		if index < 0 {
-			index = len(versions)
+		why, isLost := dispute.Why.Error(), dispute.Proven != 0
+		for index, version := range versions {
+			if version.Set == set && dispute.concerns(version.Number) {
+				versions[index].Disputed = why
+				isLost = isLost && version.Number != dispute.Proven
+			}
+		}
+		if isLost {
 			versions = append(versions, Version{
-				Content: Content{Set: set, Area: area}, Tier: policy.Area, Number: dispute.about(), State: Active,
-				Hash: dispute.Hash,
+				Content: Content{Set: set, Area: area}, Tier: policy.Area, Number: dispute.Proven, State: Active,
+				Hash: dispute.Hash, Disputed: why,
 			})
 		}
-		versions[index].Disputed = dispute.Why.Error()
 	}
 	slices.SortFunc(versions, func(a, b Version) int {
 		return cmp.Or(strings.Compare(a.Set, b.Set), b.Number-a.Number)
@@ -94,7 +96,7 @@ func (a *Administration) Get(ctx context.Context, call callctx.Call, set string,
 	if err != nil {
 		return nil, err
 	}
-	if dispute, is := disputed[set]; is && dispute.about() == number {
+	if dispute, is := disputed[set]; is && dispute.concerns(number) {
 		found.Disputed = dispute.Why.Error()
 	}
 	return found, nil

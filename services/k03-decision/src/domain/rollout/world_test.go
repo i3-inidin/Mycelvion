@@ -245,6 +245,12 @@ func approved(t *testing.T, area wire.Area, number int) lifecycle.Version {
 		Policies: fmt.Sprintf(`@id("%s.read") @reason("version %d")
 permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::Document);`, area, number),
 	}}
+	return sealed(t, made)
+}
+
+// sealed returns a version with the hash of its content and its signature.
+func sealed(t *testing.T, made lifecycle.Version) lifecycle.Version {
+	t.Helper()
 	hash, err := made.Digest()
 	if err != nil {
 		t.Fatal(err)

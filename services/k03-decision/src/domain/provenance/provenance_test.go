@@ -133,8 +133,11 @@ func TestAnAreaLearnsWhichOfItsSetsAreWrong(t *testing.T) {
 	for _, version := range []lifecycle.Version{first, good, lost, second, world.approved("desk", "support", 1)} {
 		world.enforce(version, lifecycle.ToActivate)
 	}
+	world.enforce(world.approved("moved", "support", 1), lifecycle.ToActivate)
 	world.agrees("before the change")
-	world.stored = []lifecycle.Version{good, first, rules(t, "extra", "sales", 7)}
+	world.stored = []lifecycle.Version{
+		good, first, rules(t, "extra", "sales", 7), rules(t, "moved", "sales", 1),
+	}
 	versions, disputed, err := world.history.Proven(t.Context(), "sales", world.inArea)
 	if err != nil || len(versions) != 1 || versions[0].Set != "good" {
 		t.Errorf("proven are %+v, %v", versions, err)
@@ -143,6 +146,8 @@ func TestAnAreaLearnsWhichOfItsSetsAreWrong(t *testing.T) {
 		"sales": {Stored: 1, Proven: 2, Hash: second.Hash},
 		"lost":  {Proven: 1, Hash: lost.Hash},
 		"extra": {Stored: 7},
+		// The version that the other area has is not said here.
+		"moved": {Stored: 1},
 	} {
 		found := disputed[set]
 		if !errors.Is(found.Why, lifecycle.ErrUnproven) {
@@ -153,7 +158,7 @@ func TestAnAreaLearnsWhichOfItsSetsAreWrong(t *testing.T) {
 			t.Errorf("%s: %+v", set, found)
 		}
 	}
-	if len(disputed) != 3 {
+	if len(disputed) != 4 {
 		t.Errorf("disputed are %v", disputed)
 	}
 }

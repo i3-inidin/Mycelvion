@@ -116,13 +116,7 @@ func (a *Administration) consider(
 	if err != nil {
 		return nil, "", err
 	}
-	replaced := disputed[set].Stored
-	for _, other := range others {
-		if other.Set == set {
-			replaced = other.Number
-		}
-	}
-	if err := version.canCome(change, replaced); err != nil {
+	if err := version.canCome(change, inForce(set, others, disputed)); err != nil {
 		return nil, "", err
 	}
 	if err := a.Proofs.Approved(ctx, *version); err != nil {
@@ -147,7 +141,7 @@ func (v Version) canCome(change Change, replaced int) error {
 		return ErrState
 	}
 	if change != ToRollBack && v.BasedOn != replaced {
-		return ErrVersion
+		return WrongBase{replaced}
 	}
 	return nil
 }

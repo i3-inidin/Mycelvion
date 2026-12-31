@@ -171,8 +171,9 @@ $defs:
   PolicyVersion:
     description: >
       Version of the combined policies of the area, <baseline>.<default>.<hash over the rules in
-      force there>. It changes only when the rules of this area change. Callers compare it and do not
-      read it.
+      force there>. It changes only when the rules of this area change. A decision about policy.read,
+      policy.manage, policy.approve, halt.order or halt.release has that of the shipped rules, because
+      the sets of areas do not count there (K03 LLD 5.1). Callers compare it and do not read it.
     type: string
     pattern: "^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$"
   Decision:
@@ -397,7 +398,10 @@ $defs:
         description: The only area in which the rules of the set apply
         $ref: "common.yaml#/$defs/Area"
       based_on:
-        description: Version this proposal replaces; required as soon as the set has an active one
+        description: >
+          Version this proposal replaces; required as soon as the set has one in force. When the
+          database of K03 contradicts the evidence chain about the set (PolicySet.disputed), it is the
+          one that the chain has in force. The detail of conflict.version names the right one.
         type: integer
         minimum: 1
       policies:
@@ -413,7 +417,7 @@ $defs:
       disabled_defaults:
         description: >
           Rules of the default tier that do not apply in this area while the set is active. Those that
-          are only about policy sets or halts cannot be left out.
+          name one of the five actions about policy sets and halts (policies) cannot be left out.
         type: array
         maxItems: 100
         uniqueItems: true
@@ -507,9 +511,10 @@ $defs:
         $ref: "common.yaml#/$defs/EvidenceRef"
       disputed:
         description: >
-          What the evidence chain has instead, when the database of K03 contradicts it about the
-          version of this set that is in force. The area halts until its policy administrators have
-          put the right version or a new one into force (K03 LLD 5.4). Only in answers to people.
+          What is wrong, when the database of K03 contradicts the evidence chain about the version of
+          this set that is in force. Both versions concerned have it: the one in force in the database
+          and the one in force in the chain. The area halts until its policy administrators have put
+          the right version or a new one into force (K03 LLD 5.4). Only in answers to people.
         type: string
   PolicySetContent:
     description: A version with everything a second person needs to decide about it

@@ -215,7 +215,17 @@ func (i *Instance) load(ctx context.Context) error {
 		return err
 	}
 	i.generation = none
-	read := func(area []lifecycle.Version) (*policy.Sets, error) { return i.read(ctx, area) }
+	read := func(area []lifecycle.Version) page {
+		sets, err := i.read(ctx, area)
+		if err != nil {
+			return page{failure: err}
+		}
+		var overruled []error
+		for _, version := range area {
+			overruled = append(overruled, i.Checker.Overruled(version))
+		}
+		return page{sets: sets, overruled: errors.Join(overruled...)}
+	}
 	if i.Book.fill(versions, disputed, read) {
 		i.generation = generation
 	}

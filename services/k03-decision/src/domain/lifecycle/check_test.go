@@ -35,7 +35,10 @@ func TestSetThatFailsItsChecksIsNotStored(t *testing.T) {
 		}, []string{"default.read.everything is no rule"}},
 		"disables who administers": {func(content *Content) {
 			content.Disabled = []string{"default.review.reviewers-read", "default.halt.operators"}
-		}, []string{"default.halt.operators holds in every area"}},
+		}, []string{
+			"default.review.reviewers-read cannot be disabled, because it is about policy.read",
+			"default.halt.operators cannot be disabled, because it is about halt.order, halt.release",
+		}},
 		"rule that never counts": {func(content *Content) {
 			content.Policies += "\n" + `@id("sales.stop") @reason("test")
 permit (principal, action in [Mycelvion::Action::"read", Mycelvion::Action::"halt.order"], resource);`

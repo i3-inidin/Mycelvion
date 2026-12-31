@@ -214,7 +214,7 @@ func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (co
 		known := h.of(version.Set)
 		if why := known.holds(version); why != nil {
 			found.disputes = append(found.disputes,
-				dispute{version.Set, version.Area, known.dispute(version.Number, why)})
+				dispute{version.Set, version.Area, known.dispute(version.Area, version.Number, why)})
 		} else if switches := len(known.begun); switches > 0 {
 			found.ended = append(found.ended, ended{known.begun[switches-1], version})
 		}
@@ -223,7 +223,7 @@ func (h *History) compare(ctx context.Context, versions []lifecycle.Version) (co
 		known := h.sets[set]
 		if area, stored := areas[set]; known.inForce != 0 && (!stored || area != known.area) {
 			why := contradiction("version %d of %s is in force, but the area does not have it", known.inForce, set)
-			found.disputes = append(found.disputes, dispute{set, known.area, known.dispute(0, why)})
+			found.disputes = append(found.disputes, dispute{set, known.area, known.dispute(known.area, 0, why)})
 		}
 	}
 	return found, nil

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"fmt"
 	"strings"
 	"testing"
@@ -136,7 +137,8 @@ func TestPeoplePutTheirAreaRight(t *testing.T) {
 		"UPDATE policy_version SET state = 'active' WHERE number = 1")
 	stage.hears(contradiction)
 	stage.releases()
-	if found := stage.wrong(); !strings.HasPrefix(found, "version 1 of sales is active: ") ||
+	if found := stage.wrong(); !strings.HasPrefix(found, "version 2 of sales is superseded: ") ||
+		!strings.Contains(found, "\nversion 1 of sales is active: ") ||
 		!strings.HasSuffix(found, "version 2 of sales is in force, not version 1") {
 		t.Errorf("wrong is %s", found)
 	}
@@ -152,16 +154,66 @@ func TestPeoplePutTheirAreaRight(t *testing.T) {
 		!strings.HasSuffix(found, "but the area does not have it") {
 		t.Errorf("wrong is %s", found)
 	}
-	if steps := stage.approve(proposal()); steps[0].Version != 3 {
-		t.Errorf("the new version is %d", steps[0].Version)
-	}
-	if _, refused := stage.activate(3, "active"); refused.Code != "" {
-		t.Fatal(refused.Code)
-	}
+	stage.replaces(2)
 	stage.hears("allow")
 	if found := stage.wrong(); found != "" {
 		t.Errorf("wrong are still %s", found)
 	}
+}
+
+// replaces lets people put the version after the last one into force, which is based on that. Nobody can base it
+// on none, but whoever tries learns the right one.
+func (s *stage) replaces(last int) {
+	s.t.Helper()
+	next := proposal()
+	if _, refused := s.propose(rand.Text(), next); refused.Code != "k03.conflict.version" ||
+		!strings.Contains(refused.Detail, fmt.Sprintf("based_on must be %d", last)) {
+		s.t.Errorf("a version based on none: %q, %q", refused.Code, refused.Detail)
+	}
+	next["based_on"] = last
+	if steps := s.approve(next); steps[0].Version != last+1 {
+		s.t.Errorf("the new version is %d", steps[0].Version)
+	}
+	if _, refused := s.activate(last+1, "active"); refused.Code != "" {
+		s.t.Fatal(refused.Code)
+	}
+}
+
+// After a restore the database can have an older version in force and not know the one after it.
+func TestPeopleReplaceAVersionThatTheDatabaseHasLost(t *testing.T) {
+	stage := salespeople(t, trusttest.New(t), nil)
+	for index, content := range []map[string]any{proposal(), closed()} {
+		stage.approve(content)
+		if _, refused := stage.activate(index+1, "active"); refused.Code != "" {
+			t.Fatal(refused.Code)
+		}
+	}
+	stage.sql("DELETE FROM policy_version WHERE number = 2", "UPDATE policy_version SET state = 'active'")
+	stage.hears(contradiction)
+	if found := stage.wrong(); !strings.HasPrefix(found, "version 2 of sales is active: ") ||
+		!strings.Contains(found, "\nversion 1 of sales is active: ") {
+		t.Errorf("wrong is %s", found)
+	}
+	stage.replaces(2)
+	stage.hears("allow")
+	if found := stage.wrong(); found != "" {
+		t.Errorf("wrong are still %s", found)
+	}
+}
+
+// An instance that knows that the rules have changed, but not how, is not ready. Whoever asks it nevertheless
+// whether somebody may end a halt gets an answer. After 4.5 minutes without the database it is the same.
+func TestAHaltEndsWhileTheUnitDoesNotKnowTheRules(t *testing.T) {
+	stage := salespeople(t, trusttest.New(t), nil)
+	stage.directory.change(bob, "groups", []string{"halt-operators"})
+	stage.sql("ALTER TABLE policy_version RENAME TO unreadable")
+	stage.hears("k03.halted.policy_version")
+	if report := stage.unit.Report(); report.Ready || !strings.Contains(fmt.Sprint(report.Reasons), "rules in force") {
+		t.Errorf("the health report has %+v", report)
+	}
+	stage.releases()
+	stage.sql("ALTER TABLE unreadable RENAME TO policy_version")
+	stage.hears("deny")
 }
 
 // That two people stand behind a version says the evidence chain. It also knows the numbers of versions that

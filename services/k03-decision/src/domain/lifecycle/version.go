@@ -4,7 +4,6 @@
 package lifecycle
 
 import (
-	"cmp"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -33,8 +32,8 @@ var (
 	ErrDenied = errors.New("the rules in force deny this")
 	// ErrUnknown means that the area of the person has no such version.
 	ErrUnknown = errors.New("there is no such version")
-	// ErrVersion means that the version is not based on the active one.
-	ErrVersion = errors.New("another version is active")
+	// ErrVersion means that the version is not based on the one in force. WrongBase says which one that is.
+	ErrVersion = errors.New("another version is in force")
 	// ErrState means that the state of the version does not allow the step.
 	ErrState = errors.New("the state of the version does not allow this")
 	// ErrSecondPerson means that the proposer tried to approve.
@@ -44,6 +43,24 @@ var (
 	// ErrUnproven means that somebody has changed the store, or that it is an older copy.
 	ErrUnproven = errors.New("the store contradicts the evidence chain")
 )
+
+// WrongBase is ErrVersion with the version on which the next one has to be based; zero means none.
+type WrongBase struct {
+	InForce int
+}
+
+// Error implements error.
+func (w WrongBase) Error() string {
+	if w.InForce == 0 {
+		return "no version is in force, so based_on must be absent"
+	}
+	return fmt.Sprintf("based_on must be %d, the version in force", w.InForce)
+}
+
+// Unwrap returns ErrVersion.
+func (w WrongBase) Unwrap() error {
+	return ErrVersion
+}
 
 // Content is what somebody proposes; it never changes afterwards. The names of the members are those
 // of PolicySetProposal in k03.decision.v1.
@@ -103,9 +120,9 @@ type Dispute struct {
 	Hash   wire.Hash
 }
 
-// about returns the number of the version to look at: the one in force in the store, if there is any.
-func (d Dispute) about() int {
-	return cmp.Or(d.Stored, d.Proven)
+// concerns reports whether a version is the one in force in the store or in the chain.
+func (d Dispute) concerns(number int) bool {
+	return number == d.Stored || number == d.Proven
 }
 
 // Statement is what K03 signs when a version comes into force (PolicySet.signature of the contract).
@@ -159,10 +176,14 @@ type Verdict struct {
 	Justification string
 }
 
-// active returns the number of the active version, or zero.
-func active(known []Version) int {
-	for _, version := range known {
-		if version.State == Active {
+// inForce returns the number of the version of a set that the next one replaces, or zero. Proven and disputed are
+// what Proofs says about the area: when the store contradicts the evidence chain, the version of the chain counts.
+func inForce(set string, proven []Version, disputed map[string]Dispute) int {
+	if dispute, is := disputed[set]; is {
+		return dispute.Proven
+	}
+	for _, version := range proven {
+		if version.Set == set {
 			return version.Number
 		}
 	}

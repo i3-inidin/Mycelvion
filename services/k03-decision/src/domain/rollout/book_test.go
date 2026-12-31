@@ -1,8 +1,9 @@
-// Tests of the rules in force while the operator switches features on and off.
+// Tests of the rules in force: while the operator switches features on and off, and what has no effect in them.
 
 package rollout
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -35,6 +36,43 @@ func TestAFeatureChangesTheRulesOfItsArea(t *testing.T) {
 		member.has("works", works)
 		if member.Book.Version() != name {
 			t.Errorf("the sets have the names %s and %s", name, member.Book.Version())
+		}
+	})
+}
+
+// A version from before the release that decides about halts alone stays in force, but somebody has to learn that
+// a part of it does not count any more.
+func TestTheBookNamesRulesWithoutEffect(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		old := approved(t, "sales", 1)
+		old.Disabled = []string{"default.halt.operators"}
+		old.Policies += "\n" + `@id("sales.stop") @reason("test")
+forbid (principal, action == Mycelvion::Action::"halt.release", resource);`
+		store.enforce(sealed(t, old))
+		store.enforce(approved(t, "works", 1))
+		member := store.join(t)
+		if _, err := member.Book.InForce("sales"); err != nil {
+			t.Errorf("the other rules of the set do not count: %v", err)
+		}
+		idle := member.Book.Overruled()
+		if idle == nil {
+			t.Fatal("nobody learns of it")
+		}
+		for _, part := range []string{
+			"area sales: version 1 of sales: ", "default.halt.operators cannot be disabled",
+			"sales.stop is about halt.release",
+		} {
+			if !strings.Contains(idle.Error(), part) {
+				t.Errorf("%q does not say %q", idle, part)
+			}
+		}
+		if strings.Contains(idle.Error(), "works") {
+			t.Errorf("%q names a set without such rules", idle)
+		}
+		store.enforce(approved(t, "sales", 2))
+		pass(beat)
+		if idle := member.Book.Overruled(); idle != nil {
+			t.Errorf("after the next version: %v", idle)
 		}
 	})
 }

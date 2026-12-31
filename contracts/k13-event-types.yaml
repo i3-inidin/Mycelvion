@@ -68,7 +68,7 @@ types:
         note: "active and rollback are written before the rules change, in_force afterwards with what holds"
       switch_ref: { type: hash, note: "with in_force: leaf of the entry active or rollback that it follows" }
       policy_hash: { type: hash }
-      policy_version: { type: short_text, note: "absent with in_force, and while the area halts" }
+      policy_version: { type: short_text, note: "absent with in_force, and when the instance is not certain of it" }
   k03.catalogue:
     version: 1
     writers: [k03]

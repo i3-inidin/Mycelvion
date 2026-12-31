@@ -4,9 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** who administers policy sets, and who stops and releases, is decided by the shipped rules alone, in every area. What a policy set of an area says about `policy.read`, `policy.manage`, `policy.approve`, `halt.order` and `halt.release` does not count any more, also in versions that are already in force: neither a rule for or against somebody, nor a shipped rule that the set disables. A proposal, an activation or a rollback with that is refused. Before the upgrade:
+  1. Give everybody who administers policy sets or stops in an area the role for it in the configuration of K02: `policy-admins`, `halt-operators`, or `halt-installation` for the whole installation. Rights that came from a rule of the area end with the upgrade, and bans of the area as well.
+  2. Look for policy sets that name one of these actions, or that disable `default.policy.admins-manage`, `default.halt.operators`, `default.halt.installation` or `default.review.reviewers-read`, and put a version without that into force. Whatever is left is in the health report after the upgrade (`rules without effect`). A rule about all actions is not named there; it no longer counts for these five.
+- `based_on` of a proposal names the version that the evidence chain has in force, also when the database has another one or none. Whoever names another one learns the right one.
+
 ### Added
 
-- Who administers policy sets, and who stops and releases, is decided by the shipped rules alone, in every area and also while the area halts. A proposal with rules about these actions is refused. So the administrators of an area whose policy sets are not those of the evidence chain put it right themselves; the list of policy sets tells them what is wrong.
+- The administrators of an area whose policy sets are not those of the evidence chain put it right themselves; the list of policy sets tells them what is wrong, also about a version that the database has lost.
 - The unit compares its policy sets with the evidence chain: at the start, with every change of the rules, and once a minute. An area whose sets in the database are not those that two people have put into force halts (`k03.halted.consistency`); the others go on. After every switch the chain says which version is in force. A version that nobody has approved there cannot be activated, and its number is never given again.
 - K02 can ask whether a version of a policy set is in force, and in which area, before it lets a service account act by its rules.
 - Rights of the review role: the group `reviewers` reads policy sets, rule documents, registry entries and how data is processed, and nothing about people. The group `feature-admins` can switch the pilot mode.
