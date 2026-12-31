@@ -6,18 +6,23 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join } from "node:path";
+import { text } from "node:stream/consumers";
 
 import { Contract, type Operation } from "@mycelvion/contract";
 import { Catalogue } from "@mycelvion/problem";
 
+import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
 import errors from "../../src/adapters/k01/generated/k01.errors.v1.json" with { type: "json" };
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
+import { Desk } from "./desk.ts";
 
 /** The reference of everything that this K01 answers. */
 export const RUN = "019b7000-0000-7000-8000-000000000001";
 
 const CATALOGUE = Catalogue.load("k01", errors);
-const OPERATIONS = Contract.load("k01.web.v1", web).operations;
+const API = Contract.load("k01.api.v1", api);
+const OPERATIONS = [...Contract.load("k01.web.v1", web).operations, ...API.operations];
+const CONVERSATION = "019b7000-0000-7000-8000-000000000002";
 const COOKIE = "session=open";
 const PROOF = "proof-".padEnd(43, "x");
 const TYPES: Readonly<Record<string, string>> = {
@@ -50,6 +55,8 @@ export class K01 {
   readonly called: string[] = [];
   /** Requests that K01 would not get from its application. */
   readonly faults: string[] = [];
+  /** The questions that people have asked, for a test to answer them. */
+  readonly desk = new Desk();
   /** Operations that fail, with the code of their error; without one there is no answer at all. */
   readonly failing = new Map<string, string | undefined>();
   /** The areas of the person. */
@@ -108,8 +115,43 @@ export class K01 {
       refuse(response, "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
-      await this.#serve(operation, response, pathname, searchParams);
+      if (operation.request === null) {
+        await this.#serve(operation, response, pathname, searchParams);
+      } else {
+        this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
+      }
     }
+  }
+
+  /** Takes what a person has written. */
+  #take({ id }: Operation, response: ServerResponse, path: string, body: unknown): void {
+    switch (id) {
+      case "startConversation": {
+        const conversation = { id: CONVERSATION, created: new Date().toISOString() };
+        response.writeHead(201, { "Content-Type": "application/json" });
+        response.end(JSON.stringify(conversation));
+        return;
+      }
+      case "ask":
+        if (!path.includes(`/${CONVERSATION}/`)) {
+          this.faults.push(`nobody has begun the conversation of ${path}`);
+        }
+        this.desk.take(body as { readonly question: string }, response);
+        return;
+      default:
+        refuse(response, "unavailable.not_built");
+    }
+  }
+
+  /** Returns what a request holds. What the contract does not allow is a fault. */
+  async #bodyOf({ id, request }: Operation, message: IncomingMessage): Promise<unknown> {
+    const body: unknown = JSON.parse(await text(message));
+    try {
+      API.check(request?.content["application/json"] ?? "", body, id);
+    } catch (error) {
+      this.faults.push(String(error));
+    }
+    return body;
   }
 
   async #serve(
@@ -186,13 +228,18 @@ function lead(response: ServerResponse, address: string): void {
   response.writeHead(303, { Location: address }).end();
 }
 
+/** Returns an error of the catalogue. */
+export function problem(code: string): { readonly status: number } {
+  return CATALOGUE.create(code).body;
+}
+
 /** Answers with an error of the catalogue, or ends the connection. */
 function refuse(response: ServerResponse, code: string | undefined): void {
   if (code === undefined) {
     response.destroy();
     return;
   }
-  const { body } = CATALOGUE.create(code);
+  const body = problem(code);
   response.setHeader("Content-Type", "application/problem+json");
   response.writeHead(body.status).end(JSON.stringify(body));
 }

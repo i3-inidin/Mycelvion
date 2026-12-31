@@ -1,4 +1,5 @@
 {
+  "code": "de",
   "application": {
     "name": "Mycelvion",
     "version": "Version {version}",
@@ -19,6 +20,102 @@
       "heading": "Sie sind nicht angemeldet",
       "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
     }
+  },
+  "conversation": {
+    "heading": "Fragen Sie das Wissen Ihrer Organisation",
+    "introduction": "Eine KI antwortet aus den Quellen, die Sie lesen dürfen, und nennt sie. Wo sie nichts Verlässliches findet, sagt sie das.",
+    "saying": {
+      "sent": "Ihre Frage ist unterwegs.",
+      "planning": "Der Assistent überlegt, wonach er suchen muss.",
+      "retrieval": "Der Assistent durchsucht die Quellen, die Sie lesen dürfen.",
+      "composition": "Der Assistent schreibt und prüft jeden Satz. Nur die vollständige Antwort zählt.",
+      "answered": "Die Antwort ist vollständig.",
+      "not_answered": "Auf diese Frage gibt es keine Antwort. Der Grund steht darunter.",
+      "stopped": "Sie haben die Frage abgebrochen."
+    }
+  },
+  "question": {
+    "label": "Ihre Frage",
+    "hint": "Die Eingabetaste sendet die Frage, mit der Umschalttaste beginnt sie eine neue Zeile.",
+    "send": "Fragen",
+    "stop": "Abbrechen",
+    "empty": "Bitte schreiben Sie zuerst eine Frage.",
+    "too_long": "Diese Frage ist zu lang: Sie hat {length} Zeichen, und {longest} sind möglich."
+  },
+  "answer": {
+    "whole_question": "Die ganze Frage",
+    "made_by_ai": "Diese Antwort hat eine KI erstellt. Bitte prüfen Sie in den Quellen, was für Sie wichtig ist.",
+    "conflicting": "Quellen, die sich widersprechen",
+    "differing": "Quellen, die etwas anderes sagen",
+    "proof": "Nachweis: Eintrag {entry} in der Nachweiskette"
+  },
+  "source": {
+    "heading": "Quellen",
+    "number": "Quelle {number}",
+    "new_tab": "Links öffnen sich in einem neuen Tab.",
+    "untitled": "Quelle ohne Titel",
+    "modified": "zuletzt geändert am {date}",
+    "valid_until": "gültig bis {date}",
+    "quote": "Was darin steht"
+  },
+  "status": {
+    "authoritative": {
+      "name": "Maßgeblich",
+      "meaning": "Die Antwort beruht auf Originalen Ihrer Organisation oder auf Aussagen, die sie für maßgeblich erklärt hat."
+    },
+    "reviewed": {
+      "name": "Geprüft",
+      "meaning": "Die Antwort beruht auch auf Aussagen, die Menschen geprüft haben."
+    },
+    "proven": {
+      "name": "Bewährt",
+      "meaning": "Die Antwort beruht auch auf Aussagen, die sich in der Praxis bewährt haben, die aber niemand geprüft hat."
+    },
+    "proposal": {
+      "name": "Vorschlag",
+      "meaning": "Die Antwort beruht auch auf Aussagen, die noch niemand geprüft hat."
+    }
+  },
+  "abstained": {
+    "no_question": "In dem, was Sie geschrieben haben, steht keine Frage. Deshalb gibt es nichts zu beantworten.",
+    "no_evidence": "In den Quellen, die Sie lesen dürfen, wurde dazu nichts gefunden.",
+    "insufficient": "Was gefunden wurde, reicht für eine verlässliche Antwort nicht aus.",
+    "contradictory": "Die Quellen widersprechen sich, und keine von ihnen zählt mehr als die anderen.",
+    "outdated": "Was dazu gefunden wurde, gilt nicht mehr.",
+    "not_allowed_model": "Was dazu gefunden wurde, darf keine KI bekommen, die hier verfügbar ist."
+  },
+  "unavailable": {
+    "knowledge": "Das Wissen Ihrer Organisation ist im Moment nicht erreichbar. Bitte fragen Sie in einigen Minuten noch einmal.",
+    "model": "Die KI ist im Moment nicht erreichbar. Bitte fragen Sie in einigen Minuten noch einmal.",
+    "budget": "Für diese Frage ist im Moment kein Budget mehr da. Ihre Administration kann sagen, ab wann es wieder eines gibt."
+  },
+  "hint": {
+    "partial": "Nicht alle Quellen haben geantwortet. Es kann also etwas fehlen.",
+    "partial_named": "Einige Quellen haben nicht geantwortet. Es kann also etwas fehlen: {kinds}.",
+    "removed": "Teile dieser Antwort, die später entfernt wurden, weil ihre Quelle gelöscht wurde: {number}.",
+    "memory": {
+      "applied": "Die Form der Antwort richtet sich nach dem, was sich der Assistent über Sie merken soll.",
+      "unavailable": "Was sich der Assistent über Sie merken soll, war nicht zu lesen. Die Form der Antwort kann deshalb anders sein, als Sie es möchten."
+    }
+  },
+  "remembered": {
+    "stored": "Der Assistent merkt sich ab jetzt: „{text}“",
+    "full": "Der Assistent kann sich das nicht merken, weil sein Gedächtnis zu Ihnen voll ist: „{text}“",
+    "failed": "Der Assistent konnte das nicht speichern. Bitte schreiben Sie es später noch einmal: „{text}“",
+    "not_here": "Das wurde nicht gespeichert, weil es nicht aus dieser Anwendung kam: „{text}“",
+    "unclear": "Der Assistent soll sich etwas merken, kann aber nicht erkennen, was genau. Es wurde nichts gespeichert."
+  },
+  "kind": {
+    "graph": "Microsoft 365",
+    "webdav": "Dateiablagen (WebDAV)",
+    "imap": "E-Mail",
+    "git": "Git",
+    "s3": "Objektspeicher (S3)",
+    "odata": "OData",
+    "rest": "Anwendungen (REST)",
+    "mcp": "Anwendungen (MCP)",
+    "files": "Dateien",
+    "statement": "Aussagen"
   },
   "trouble": {
     "heading": "Das hat nicht geklappt",
