@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Detectors of its own for account numbers, recipients, amounts of money and personal data in the content of a request.
 - What the detectors search in a request, as its action type describes it. A request that names files is blocked, because nobody can look into them yet.
 - Prohibitions in Rego can be read and asked, with another evaluator than that of K11. A rule that fails or takes too long has no answer, which is not the same as silence.
+- What an agent wanted and did not get counts in `refusals`, with tool and type of the action (`k15.telemetry.v1`).
 - The prohibitions in force come from K11 when the unit starts and every minute after that. One that speaks blocks a request; without current ones, or when one has no answer, the request is halted.
 - Rule documents of K11 are taken over only as a whole: every hash and both signatures of every document have to fit, and a prohibition of the product has to be among them.
 - The connection to the tool: TLS 1.3 to a server with a certificate from the configured trust anchor, one request on each connection, and never a second attempt.

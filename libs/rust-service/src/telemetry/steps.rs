@@ -61,18 +61,21 @@ impl Telemetry {
         let alert = step.problem.map_or(Alert::None, Problem::alert).text();
         let values = [step.operation, step.peer, step.code(), alert];
         timer.record(step.duration, &values);
-        self.refused(step);
+        let token = step.call.and_then(|call| call.token.as_deref());
+        if let (Some(agent), Some(problem)) = (token.and_then(Token::agent), step.problem) {
+            self.refused(agent.as_str(), "", "", problem.code());
+        }
         self.keep(step, SERVED, Name::Caller);
     }
 
-    /// Counts what an agent wanted and did not get. Tool and type of the action are not known here.
-    fn refused(&self, step: &Step<'_>) {
+    /// Counts what an agent wanted and did not get. A request with the token of an agent that ends
+    /// with an error is counted without the unit. A unit calls this for a refusal inside an answer,
+    /// or for an agent that it knows from somewhere else, with the tool and the type of the action
+    /// as far as it knows them.
+    pub fn refused(&self, agent: &str, tool: &str, action_type: &str, code: &str) {
         const ATTRIBUTES: &[Name] = &[Name::Agent, Name::Tool, Name::ActionType, Name::Code];
-        let token = step.call.and_then(|call| call.token.as_deref());
-        if let (Some(agent), Some(problem)) = (token.and_then(Token::agent), step.problem) {
-            let refusals = self.counter("refusals", "{refusal}", ATTRIBUTES);
-            refusals.add(1, &[agent.as_str(), "", "", problem.code()]);
-        }
+        let refusals = self.counter("refusals", "{refusal}", ATTRIBUTES);
+        refusals.add(1, &[agent, tool, action_type, code]);
     }
 
     /// Reports a request that the unit sent to another component. What K15 does with an error of

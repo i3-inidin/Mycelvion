@@ -8,11 +8,9 @@ What is built:
 
 - **Runs:** every night, and after the first start of a new version of the platform, the unit asks the questions of each test set, judges the answers by rules and looks for their entries in the evidence chain. It keeps the results with what was wrong.
 - **Regressions:** when an answer reveals something, or a share falls by more than three points, the unit raises `k15.quality.regression` for K14 and K21.
+- **Operations:** people see the runs of their area, what went wrong in one of them, and how the pilot targets stand after the last completed run. They start a run by hand.
 
-What is missing:
-
-- **Every run in an installation fails** with `k15.unavailable.not_built`: K02 has no tokens for test people yet (LLD, L15-5).
-- The operations of `k15.quality.v1` answer `k15.unavailable.not_built`, so nobody sees results or starts a run by hand.
+What is missing: **every run in an installation fails** with `k15.unavailable.not_built`, because K02 has no tokens for test people yet (LLD, L15-5).
 
 | Package | What it does |
 |---|---|
@@ -20,6 +18,7 @@ What is missing:
 | `src/domain/judging` | The rules by which an answer is judged, the results of a run, targets and regressions |
 | `src/domain/running` | When a run is due, and how it goes: question after question, then the evidence chain, then the results |
 | `src/config` | The configuration of the installation: test sets, the time of the night, the day of the launch |
+| `src/api` | The operations of `k15.quality.v1` and the rights they need |
 | `src/adapters/assistant` | Questions to K05, the way K01 asks them for a person |
 | `src/adapters/proofs` | Which entries of the evidence chain cannot be proven with a signed checkpoint |
 | `src/adapters/postgres` | The runs and their verdicts in the database; only one run takes place at a time |
@@ -36,11 +35,11 @@ What is missing:
 | `k05.assistant.v1` | 0.8 | called: a conversation, a question and its answer, the deletion of the conversation |
 | `k13.checkpoints.v1` | 0.4 | called: the last checkpoint |
 | `k13.evidence.v1` | 0.9 | called: inclusion proofs |
-| `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K13, K14, K18, a PostgreSQL database of its own and the event transport, and K05 for its runs.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K13, K14, K18, a PostgreSQL database of its own and the event transport, and K05 for its runs.
 
 ## Test
 
@@ -106,6 +105,7 @@ Health as in every unit. One log line per request, without content. Each run has
 | What does not answer | What the unit does |
 |---|---|
 | K02, K05, K13 | The run that takes place fails |
+| K02, K03, K13 | Nobody sees or starts a run: requests are refused |
 | Database | No run begins, the one that takes place fails, and the unit is not ready |
 | Event transport | Runs go on; their events wait in the database |
 
@@ -114,6 +114,7 @@ When the unit ends during a run, the run ends as `failed` with `k15.unavailable.
 ## Security notes
 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
+- K03 decides who sees the runs of an area (`quality.read`) and who starts one (`quality.manage`). Somebody from another area gets the same answer as for a run or a test set that does not exist.
 - The unit keeps no text of a question or an answer: only the names of cases and test people, what was wrong, times, and the runs under which K13 and the traces know the questions. It deletes them after 13 months.
 - Test people are people of the installation without an employee behind them. The unit asks as nobody else, and K03 and K09 decide about them as about everybody.
 - The configuration has the expected answers, so whoever may read it can read what is hidden from others. Take facts for test sets that are good for nothing else.

@@ -7,13 +7,14 @@ use bytes::Bytes;
 use http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use http_body_util::{BodyExt, Full};
 use mycelvion_contract::{Catalogue, Contract};
-use mycelvion_wire::Id;
 use serde_json::Value;
 
 use super::{HEADER, Told, collect, forwarded, told};
 use crate::api::ERRORS;
 use crate::domain::block::Block;
 use crate::domain::rest::MAX_BODY;
+use crate::domain::sample::{Sample, TOKEN};
+use crate::domain::token::Claims;
 
 /// The generated contract of the answers.
 const STOP: &[u8] = include_bytes!("../generated/k20.stop.v1.json");
@@ -53,12 +54,12 @@ async fn a_tool_cannot_speak_in_the_name_of_the_guardian() {
 async fn a_failure_has_the_form_of_its_contract() {
     let catalogue = Catalogue::load("k20", ERRORS).unwrap();
     let contract = Contract::load(STOP).unwrap();
-    let token = Id::generate();
+    let claims: Claims = serde_json::from_value(Sample::new().claims).unwrap();
     for (code, token, status, reason) in [
         ("forbidden.token_invalid", None, 403, "token_invalid"),
-        ("halted.halt_state", Some(&token), 503, "halt_state"),
-        ("unavailable.not_built", Some(&token), 501, "not_built"),
-        ("unavailable.no_answer", Some(&token), 502, "no_answer"),
+        ("halted.halt_state", Some(&claims), 503, "halt_state"),
+        ("unavailable.not_built", Some(&claims), 501, "not_built"),
+        ("unavailable.no_answer", Some(&claims), 502, "no_answer"),
     ] {
         let answer = told(&catalogue.problem(code), token, "stopped");
         assert_eq!(answer.headers()[HEADER], "stopped", "{code}");
@@ -69,7 +70,7 @@ async fn a_failure_has_the_form_of_its_contract() {
         assert_eq!(body["reason"], reason);
         assert_eq!(body["code"], format!("k20.{code}"));
         let named = body.get("token").and_then(Value::as_str);
-        assert_eq!(named, token.map(Id::as_str));
+        assert_eq!(named, token.map(|_| TOKEN));
     }
 }
 

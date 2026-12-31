@@ -7,7 +7,7 @@ use http::{HeaderMap, HeaderName};
 use mycelvion_callctx::Actor;
 use mycelvion_contract::{Contract, Unusable};
 use mycelvion_jose_pq::{Algorithm, KeySet, Refusal, verify};
-use mycelvion_wire::{Area, Hash, Id, Timestamp, read};
+use mycelvion_wire::{Area, Hash, Id, Pseudonym, Timestamp, read};
 use serde::Deserialize;
 
 use super::block::{Block, Reason};
@@ -198,10 +198,19 @@ impl Token {
         }
         Ok(())
     }
+}
 
+impl Claims {
     /// Returns everybody who acts for the person, the last one first.
     pub fn actors(&self) -> impl Iterator<Item = &Actor> {
-        successors(self.claims.actor.as_ref(), |actor| actor.actor.as_deref())
+        successors(self.actor.as_ref(), |actor| actor.actor.as_deref())
+    }
+
+    /// Returns the agent that acts, if there is one.
+    #[must_use]
+    pub fn agent(&self) -> Option<&Pseudonym> {
+        let mut subjects = self.actors().map(|actor| &actor.subject);
+        subjects.find(|subject| subject.is_agent())
     }
 }
 
