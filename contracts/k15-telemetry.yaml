@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.17.0
+version: 0.18.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -46,6 +46,7 @@ names:
   - { name: task_type, place: all, holds: Task type of K05 }
   - { name: question_class, place: all, holds: "Class of a question for the latency targets of K05 (ADR-0040)" }
   - { name: data_class, place: all, holds: "Data class, from the catalogue of K03" }
+  - { name: test_set, place: all, holds: "Test set of the quality runner, by its name in the configuration of K15" }
   # Names for log lines only: what helps an administrator to find a fault.
   - { name: component, place: logs, holds: Workload that writes the line }
   - { name: version, place: logs, holds: "Version of a unit, a contract, a catalogue or a state" }
@@ -226,6 +227,33 @@ own:
     holds: >-
       Findings of k15-anomaly, by their dimension (agent, tool, action_type, component) and by what there
       was too much of (refused, failed)
+  # How the last completed run of a test set went (k15.quality.v1). The kinds are the metrics of that
+  # contract, the times without _p95_ms. All instances report the same.
+  - name: k15.quality.share
+    form: level
+    unit: "1"
+    attributes: [test_set, kind]
+    holds: "Share of questions: answers_with_evidence, correct_abstentions or correct_answers"
+  - name: k15.quality.faults
+    form: level
+    unit: "{fault}"
+    attributes: [test_set, kind]
+    holds: "What must not happen at all: rights_violations or evidence_gaps"
+  - name: k15.quality.latency
+    form: level
+    unit: "s"
+    attributes: [test_set, kind, question_class]
+    holds: "95th percentile of the times until the first_claim or until the complete answer"
+  - name: k15.quality.met
+    form: level
+    unit: "{target}"
+    attributes: [test_set, kind, question_class]
+    holds: 1 when the value meets the pilot target of today and 0 when it does not. Only times have a class
+  - name: k15.quality.age
+    form: level
+    unit: "s"
+    attributes: [test_set]
+    holds: Time since that run ended, or without one since the first run of the test set began
   - name: k14.confirmations.waiting
     form: level
     unit: "{confirmation}"
