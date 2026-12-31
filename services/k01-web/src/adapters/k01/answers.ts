@@ -22,6 +22,8 @@ export function answerOf(sent: Sent): Answer {
     id,
     question,
     outcome: outcomeOf(sent),
+    removedContradictions: sent.removed_contradictions ?? 0,
+    withheldContradictions: sent.withheld_contradictions ?? 0,
     silent: completeness === "partial" ? missing_source_types : undefined,
     memory,
     remembered: remembered.map(rememberedOf),

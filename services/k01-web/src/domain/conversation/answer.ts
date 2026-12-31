@@ -75,6 +75,10 @@ export interface Answer {
   readonly id: string;
   readonly question: string;
   readonly outcome: Outcome;
+  /** How many contradicting sources were taken out later, because they are gone or not valid. */
+  readonly removedContradictions: number;
+  /** How many contradicting sources are held back, because nobody can check them at the moment. */
+  readonly withheldContradictions: number;
   /** Kinds of sources that did not respond: undefined if all did, empty if nobody says which. */
   readonly silent: readonly string[] | undefined;
   /** What the person's own memory did for the form of the answer; undefined if it had no part. */

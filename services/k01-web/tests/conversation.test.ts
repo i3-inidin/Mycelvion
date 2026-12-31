@@ -157,6 +157,8 @@ function answerTo(question: string, outcome: Outcome): Answer {
     id: `answer to ${question}`,
     question,
     outcome,
+    removedContradictions: 0,
+    withheldContradictions: 0,
     silent: undefined,
     memory: undefined,
     remembered: [],
