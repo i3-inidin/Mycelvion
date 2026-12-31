@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.19 (what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 31 Dec 2026, draft 0.20 (what is tested about the 5 ms of a check, and what is not measured, 7, 9; what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -28,7 +28,7 @@ flowchart LR
 | Block | Task |
 |---|---|
 | Registry API | Entries, versions, reviews, admissions; every write checked by K03 and evidenced |
-| Admission check | Index of active admissions per (subject, version, area), rebuilt from events; p99 ≤ 5 ms |
+| Admission check | Index of active admissions per (subject, version, area), rebuilt from events; p99 ≤ 5 ms (7) |
 | Skill intake | Receives `skill.publish` from K11 (class A: verifies the action token itself with the K20 library guardian), validates the skill, stores it as a new version in state `proposed` or, if the scope is `personal`, `admitted` |
 | Event consumer | K12 `entry.withdrawn` → withdraw skills; K21 consequence `revalidate` → state `revalidation`; K08 `revalidation.passed` → await confirmation |
 
@@ -199,7 +199,14 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 
 ## 7. Operations and tests
 
-Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose last day is over; one of them ends each admission. Tests: admission check latency, cache invalidation in K03 ≤ 10 s, four-eyes (K03 test cases), version rules, revalidation end to end with K21 and K08, skill withdrawal, stage 1 kind restriction.
+Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose last day is over; one of them ends each admission. Tests: work of an admission check, cache invalidation in K03 ≤ 10 s, four-eyes (K03 test cases), version rules, revalidation end to end with K21 and K08, skill withdrawal, stage 1 kind restriction.
+
+**The 5 ms of a check (1).** The tests of the unit do not measure the time, they count the work. A machine that is busy with something else changes the time, but not the work:
+
+- In a registry with 20,000 admitted models, PostgreSQL itself counts what 100 checks do. They read no table from its beginning and use no other tables than those of entries, versions and admissions. On average a check may use an index five times and read five rows in each of the three, and look at 30 pages of the database in all, while each table has 20,000 rows on hundreds of pages. It needs one row of each; the rest is room for what PostgreSQL looks up when it makes a plan.
+- A check asks the database one question and no other component.
+
+So a check does not become slower because the registry grows. Whether it keeps the 5 ms on a given machine is a question for a measurement of the whole platform, without the race detector of the tests. There is none for K04 yet (9).
 
 ---
 
@@ -218,7 +225,8 @@ Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose la
 | Design | Code | Reason |
 |---|---|---|
 | A change is effective and evidenced (3, step 4) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a change that did not take place; the caller got an error | K13 learns who decided only from the forwarded token, which K04 does not keep. The other order would let a change take effect without its proof (I-03) |
-| The check reads an index in memory that is rebuilt from events (1) | It reads the database, with an index for the question | An index in memory follows a change by the way of its event, so a revoked admission would count a little longer in one instance than in the other. The database answers within the target of the design, which a test measures with 20,000 admissions |
+| The check reads an index in memory that is rebuilt from events (1) | It reads the database, with an index for the question | An index in memory follows a change by the way of its event, so a revoked admission would count a little longer in one instance than in the other. A check reads a few rows, also with 20,000 admissions (7) |
+| 99 of 100 checks have their answer within 5 ms (1) | The time is not measured, the work is (7) | A unit test measured it and failed when its runner was busy. On a CI runner such a number says as much about the runner as about K04; the reference hardware is not chosen (ADR-0032, E0-9) |
 | Owner and responsible person are people (2) | K04 checks the form of the pseudonym, not whether the person is still active | K02 has no operation that tells K04 |
 | Directory of agents (3.3) | Not built: `listDirectory` answers `k04.unavailable.not_built` | K02 has no agents and deployments yet. Nothing in its contract tells K04 which deployments there are, for whom, under which handle, and which of them are listed |
 | Allow-list of external agents (3.3) | Not built: `listExternalAgents` and `addExternalAgent` answer the same | Outward-facing agents come in stage 3 |
