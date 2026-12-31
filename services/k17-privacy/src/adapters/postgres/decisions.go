@@ -31,8 +31,8 @@ type Eraser interface {
 
 // Decide carries out a decision about a request of an area. A repeated call gets the request as it stands
 // now. The decision is proven before anything is erased, and the erasure is the last step before the
-// decision is kept. If that fails, the entry stands without effect; whoever repeats the decision gets
-// another entry, and K09 answers for what it has erased already.
+// decision is kept. If that fails, whoever repeats the decision gets another entry, and K09 answers for what it
+// has erased already. What K09 has only proven until then it still erases at its next start (K17 LLD 3.3, L17-16).
 func (r *Requests) Decide(
 	ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
 ) (requests.Request, error) {
