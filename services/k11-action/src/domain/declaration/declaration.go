@@ -78,6 +78,7 @@ const (
 	ActionNotAdmitted Reason = "action_not_admitted"
 	AutonomyTooHigh   Reason = "autonomy_too_high"
 	GuardianUnknown   Reason = "guardian_unknown"
+	RequesterUnknown  Reason = "requester_unknown"
 )
 
 // Wish is what somebody declares.

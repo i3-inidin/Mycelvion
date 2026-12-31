@@ -28,6 +28,7 @@ const (
 	mailbox                 = "smtp:mailbox/self"
 	invoices                = "smtp:mailbox/invoices"
 	toBen                   = `{"to": ["ben@example.org"], "subject": "Lunch", "body": "At noon?"}`
+	ticket                  = `{"system": "helpdesk", "title": "VPN", "description": "It does not connect."}`
 )
 
 // catalogues are those of K03 in these tests.
