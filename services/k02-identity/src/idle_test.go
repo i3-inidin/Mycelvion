@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
 func TestK01LearnsHowLongASessionRests(t *testing.T) {
@@ -39,8 +41,8 @@ func TestTheOperatorShortensSessionsThatLive(t *testing.T) {
 		_, err := signin.NewSessions(nil, postgres.NewSessions(database), limits).Use(ctx, id)
 		return err
 	}
-	if err := after(5 * time.Minute); err == nil {
-		t.Error("a session goes on that has rested for longer than the new setting allows")
+	if err := after(5 * time.Minute); !errors.Is(err, tokens.ErrNoSession) {
+		t.Errorf("a session has rested for longer than the new setting allows: %v", err)
 	}
 	if err := after(15 * time.Minute); err != nil {
 		t.Errorf("a session ends that has rested for less: %v", err)
