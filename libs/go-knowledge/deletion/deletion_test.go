@@ -57,6 +57,12 @@ func (p *parts) SaveStatements(_ context.Context, statements ...knowledge.Statem
 	return p.note("ended", fmt.Sprintf("%d %s", len(statements), statements[0].Status))
 }
 
+func (p *parts) Order(context.Context, knowledge.Work, wire.ID, int) error { return p.note("work", "order") }
+
+func (p *parts) Withdraw(_ context.Context, statements []wire.ID) error {
+	return p.note("work", fmt.Sprintf("withdraw %d", len(statements)))
+}
+
 func (p *parts) WriteAll(_ context.Context, entries []evidence.Entry) ([]wire.EvidenceRef, error) {
 	places, next := make([]wire.EvidenceRef, len(entries)), uint64(40)
 	for index := range places {
@@ -75,10 +81,11 @@ func TestTheProofComesBeforeTheEffect(t *testing.T) {
 		"number", "derivatives", "derivatives", "proof of 2 w.deletion", "statements on 2", "effect 8 by 40 9 by 41",
 		"event k09.original.deleted", "event k09.derivative.invalidated",
 		"event k09.original.deleted", "event k09.derivative.invalidated",
-		"proof of 1 k09.statement", "1 invalid", "event k09.statement.changed",
+		"proof of 1 k09.statement", "1 invalid", "withdraw 1", "event k09.statement.changed",
 	}
 	for missing, done := range map[string]int{
-		"": 13, "number": 0, "derivatives": 1, "chain": 3, "statements": 4, "records": 5, "journal": 6, "ended": 11,
+		"": 14, "number": 0, "derivatives": 1, "chain": 3, "statements": 4, "records": 5, "journal": 6, "ended": 11,
+		"work": 12,
 	} {
 		given := &parts{missing: missing}
 		service := deletion.Service{Records: given, Chain: given, Journal: given}

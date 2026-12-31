@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` returns the deletions after a number and those of given objects, with the statements that became invalid, and the number of the last one without waiting for a change.
 - Statements with their sources, relations and reviews, their table in `records`, and package `statement`, which changes them with proof and event.
 - `records.HoldItems` makes a change the only one of several items.
+- Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
 
 ### Changed
 
@@ -33,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A deletion names the derivatives that are invalid with it, in its proof and with an event for each. The statements among them end with a proof and an event of their own.
 - `deletion` deletes several objects at once, all or none.
 - `deletion.Attach` closes a unit at its start until the database has every deletion that the evidence chain knows.
+- A deletion of an object that a restored database does not know orders its removal from all indexes.
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 

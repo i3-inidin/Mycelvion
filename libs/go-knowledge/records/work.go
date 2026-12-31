@@ -20,11 +20,12 @@ ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, due = now(), ti
 	// Whoever works on the object at the moment can still write to an index until its time is over, so the
 	// removal waits for that.
 	orderRemoval = `INSERT INTO job (kind, object, revision, due)
-SELECT 'remove', id, 0, greatest(now(), (SELECT max(due) FROM job WHERE job.object = object.id AND ticket IS NOT NULL))
-FROM object WHERE id = ANY($1::uuid[])`
+SELECT 'remove', id, 0, greatest(now(), (SELECT max(due) FROM job WHERE job.object = given.id AND ticket IS NOT NULL))
+FROM unnest($1::uuid[]) AS given (id)`
 	forgetWork = "DELETE FROM job WHERE object = ANY($1::uuid[]) AND kind <> 'remove'"
 
-	backlog = "SELECT count(*) FROM (SELECT FROM job WHERE NOT given_up AND kind <> 'embed' LIMIT $1) AS waiting"
+	backlog = `SELECT count(*) FROM (
+  SELECT FROM job WHERE NOT given_up AND kind NOT IN ('embed', 'publish') LIMIT $1) AS waiting`
 	pending = `SELECT kind, count(*) FILTER (WHERE NOT given_up), count(*) FILTER (WHERE given_up) FROM job
 GROUP BY kind`
 
@@ -39,7 +40,7 @@ RETURNING kind, object, revision, attempts, ticket`
 WHERE kind = $1 AND object = $2 AND revision = $3 AND ticket = $4`
 )
 
-// Order adds work for a revision of an object; 0 stands for the whole object.
+// Order adds work for a revision of an object, or for a statement; 0 stands for the whole object.
 func (d *Database) Order(ctx context.Context, work knowledge.Work, object wire.ID, revision int) error {
 	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, order, string(work), string(object), revision)
@@ -47,8 +48,21 @@ func (d *Database) Order(ctx context.Context, work knowledge.Work, object wire.I
 	})
 }
 
+// Withdraw orders that statements which have ended leave the indexes. No other work on them is left.
+func (d *Database) Withdraw(ctx context.Context, statements []wire.ID) error {
+	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		for _, step := range []string{orderRemoval, forgetWork} {
+			if _, err := tx.Exec(ctx, step, convert[string](statements)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Backlog returns how much work waits, but counts no further than the bound. Vectors do not count: an item
-// is found without them, and a model gateway that is away must not stop the intake.
+// is found without them, and a model gateway that is away must not stop the intake. Statements do not come
+// from the intake.
 func (d *Database) Backlog(ctx context.Context, bound int) (waiting int, err error) {
 	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, backlog, bound).Scan(&waiting)

@@ -73,31 +73,19 @@ func (s *Service) statements(ctx context.Context, from *stock, ids []wire.ID) (m
 func (s *stock) placed(
 	statement knowledge.Statement, spaces []knowledge.Space, marks map[wire.ID]knowledge.Mark,
 ) *said {
-	made := &said{Statement: statement}
-	for index, each := range statement.Sources {
-		mark := marks[each.Object]
-		from, there := s.all[mark.Source]
-		if !there {
-			return nil
-		}
-		class, named := from.ClassOf(mark.Label, s.classes)
-		if !named || class.LiveCheck == catalogue.LiveOnly {
-			return nil
-		}
-		if index == 0 || class.Rank > made.class.Rank {
-			made.class = class
-		}
+	class, known := statement.ClassOf(s.classes, marks, s.all)
+	if !known {
+		return nil
 	}
 	at := slices.IndexFunc(spaces, func(space knowledge.Space) bool { return space.ID == statement.Space })
 	if at < 0 {
 		return nil
 	}
-	made.space = spaces[at]
-	limit, named := s.classes.Class(made.space.DataClass)
-	if !named || made.class.Rank > limit.Rank {
+	limit, named := s.classes.Class(spaces[at].DataClass)
+	if !named || class.Rank > limit.Rank {
 		return nil
 	}
-	return made
+	return &said{Statement: statement, space: spaces[at], class: class}
 }
 
 // id returns the statement.
