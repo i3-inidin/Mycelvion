@@ -19,7 +19,8 @@ type Chain struct{ entries *evidence.Reader }
 // New returns the chain. The reader is the one for the entries of K19.
 func New(entries *evidence.Reader) *Chain { return &Chain{entries} }
 
-// Proven implements epochs.Chain.
+// Proven implements epochs.Chain. It reads all epochs of the evidence chain: a token that was issued before a loss
+// is still in the hands of somebody.
 func (c *Chain) Proven(ctx context.Context, since time.Time) (epochs.Proven, error) {
 	var found epochs.Proven
 	err := each(ctx, c.entries, "h.token.issued", since, func(issued epochs.Issued) {
@@ -58,11 +59,11 @@ type end struct {
 	Revision int64 `json:"revision"`
 }
 
-// each gives take the fields of every entry of a type.
+// each gives take the fields of every entry of a type since a time.
 func each[T any](
 	ctx context.Context, entries *evidence.Reader, kind string, since time.Time, take func(fields T),
 ) error {
-	return entries.Each(ctx, kind, since, func(entry evidence.Stored) error {
+	return entries.Since(ctx, kind, since, func(entry evidence.Stored) error {
 		var fields T
 		if err := json.Unmarshal(entry.Fields, &fields); err != nil {
 			return fmt.Errorf("entry %d of the type %s: %w", entry.Sequence, kind, err)

@@ -18,3 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Requests about personal data: K17 gets all conversations of a person for an access request, and an erasure deletes them with an entry in the evidence chain. Legal holds and halts keep them until they end.
 - Deleted originals: kept answers lose the claims that rest on an original that K09 has deleted, or on a statement that became invalid with it, and say how many there were. A lost event of K09 changes nothing about that.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.
+
+### Fixed
+
+- After a restore, conversations that had ended before a loss in the evidence chain end again. The unit read only the epoch after the loss.

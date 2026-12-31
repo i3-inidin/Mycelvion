@@ -152,9 +152,9 @@ func (r *replay) compare(ctx context.Context) error {
 	return r.each(ctx, proven, r.deleteAnew)
 }
 
-// proven returns the deletions that the evidence chain knows since a time, in their order.
+// proven returns the deletions that the evidence chain knows since a time, in their order and over all epochs.
 func (r *replay) proven(ctx context.Context, since time.Time) (found []knowledge.Deletion, err error) {
-	err = r.written.Each(ctx, kind, since, func(stored evidence.Stored) error {
+	err = r.written.Since(ctx, kind, since, func(stored evidence.Stored) error {
 		var fields entry
 		if err := json.Unmarshal(stored.Fields, &fields); err != nil {
 			return fmt.Errorf("entry %d about a deletion: %w", stored.Sequence, err)

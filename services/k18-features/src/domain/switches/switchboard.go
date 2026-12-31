@@ -40,7 +40,8 @@ type Book interface {
 	// Has reports whether the change is stored whose entry in the evidence chain has a hash. The number of an
 	// entry says nothing here, because numbers begin again in a new epoch of the chain.
 	Has(ctx context.Context, entry wire.Hash) (bool, error)
-	// Keep stores a change and announces it to the other components.
+	// Keep stores a change and announces it to the other components. An activation without an area changes
+	// nothing, so nobody has to hear of it.
 	Keep(ctx context.Context, change Change) error
 	// AreasWith returns the areas in which a feature is on.
 	AreasWith(ctx context.Context, feature string) ([]wire.Area, error)
@@ -58,7 +59,7 @@ type Books interface {
 type Chain interface {
 	// Write returns when the chain has confirmed the entry.
 	Write(ctx context.Context, entry Entry) (wire.EvidenceRef, error)
-	// Since gives take every entry since a time, in the order of the chain.
+	// Since gives take every entry since a time, in the order of the chain and over all of its epochs.
 	Since(ctx context.Context, since time.Time, take func(found Change) error) error
 }
 
@@ -117,21 +118,56 @@ type session struct {
 // call that wrote it.
 func (n *session) compare(ctx context.Context) error {
 	newest := n.position.Compared
-	err := n.chain.Since(ctx, newest.Add(-overlap), func(found Change) error {
-		if found.Time.After(newest) {
-			newest = found.Time.Time
+	var found []Change
+	err := n.chain.Since(ctx, newest.Add(-overlap), func(each Change) error {
+		if each.Time.After(newest) {
+			newest = each.Time.Time
 		}
-		if !found.Kind.changes() {
-			return nil
+		if each.Kind.changes() {
+			found = append(found, each)
 		}
-		known, err := n.book.Has(ctx, found.Evidence.Hash)
-		if err != nil || known {
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	missing, err := n.missing(ctx, found)
+	if err != nil {
+		return err
+	}
+	for _, each := range missing {
+		if err := n.take(ctx, each); err != nil {
 			return err
 		}
-		return n.take(ctx, found)
-	})
+	}
 	n.position.Compared = newest
-	return err
+	return nil
+}
+
+// missing returns those changes that are not stored, in their order. An activation has only the areas in which
+// nothing stored has come after it: its number will be the highest, so it would switch the feature on again. It
+// is stored without any area as well, so that no later comparison looks at it again.
+func (n *session) missing(ctx context.Context, found []Change) ([]Change, error) {
+	var missing []Change
+	after := changed{}
+	for _, each := range slices.Backward(found) {
+		stored, err := n.book.Has(ctx, each.Evidence.Hash)
+		if err != nil {
+			return nil, err
+		}
+		if stored {
+			after.add(each)
+			continue
+		}
+		if each.Kind == Activated {
+			each.Areas = slices.DeleteFunc(slices.Clone(each.Areas), func(area wire.Area) bool {
+				return after.has(each.Feature, area)
+			})
+		}
+		missing = append(missing, each)
+	}
+	slices.Reverse(missing)
+	return missing, nil
 }
 
 // take stores a change that is in the evidence chain. Its number is higher than all before it: other

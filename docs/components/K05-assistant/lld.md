@@ -180,7 +180,7 @@ A conversation ends when the person deletes it, or 30 days after the last questi
 
 The person learns the truth: 204 when step 4 is done, 202 while step 2 keeps the content.
 
-After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day, and closes or deletes what they name. Until that is done it is not ready, and every call gets `k05.halted.evidence`.
+After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day and over all epochs of the chain (K13 LLD 5.1), and closes or deletes what they name. Until that is done it is not ready, and every call gets `k05.halted.evidence`.
 
 ### 3.3 Requests about personal data
 

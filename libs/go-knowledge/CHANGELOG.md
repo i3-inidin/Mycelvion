@@ -44,3 +44,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A mail counts as external also when its media type has parameters.
+- After a restore, deletions from before a loss in the evidence chain are carried out again. The units read only the epoch after the loss, and logged that no deletion is missing.

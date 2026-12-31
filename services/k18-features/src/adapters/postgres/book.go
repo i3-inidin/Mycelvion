@@ -132,7 +132,7 @@ func (b *book) Keep(ctx context.Context, change switches.Change) error {
 	}
 	_, err = b.tx.Exec(ctx, insertStates,
 		change.StateVersion, change.Feature, string(change.Kind.State()), texts(change.Areas))
-	if err != nil {
+	if err != nil || change.Kind == switches.Activated && len(change.Areas) == 0 {
 		return err
 	}
 	return b.announcer.Announce(ctx, b.tx, change)
