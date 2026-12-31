@@ -29,7 +29,7 @@ func bothWays(t *testing.T, rule directory.Rule) (open, halted *directory.Direct
 // saying returns a push that says only whether somebody may use the platform.
 func saying(active bool) func(directory.Profile) (directory.Profile, error) {
 	return func(before directory.Profile) (directory.Profile, error) {
-		before.Active = active
+		before.Active = &active
 		return before, nil
 	}
 }
@@ -37,7 +37,7 @@ func saying(active bool) func(directory.Profile) (directory.Profile, error) {
 func TestASuspensionDoesNotWaitForTheNames(t *testing.T) {
 	subject := ada("", true).Subject
 	pushed := profile("ada")
-	pushed.Active = false
+	pushed.Active = new(false)
 	push := map[string]func(own *directory.Directory) error{
 		"a change": func(own *directory.Directory) error {
 			_, err := own.Revise(t.Context(), subject, saying(false))

@@ -14,13 +14,15 @@ type Page struct{ Skip, Limit int }
 
 // Profile is what an IDM pushes about a person. Their groups are pushed on their own.
 type Profile struct {
-	Active  bool
+	// Active is nil when the push does not say whether the person may use the platform.
+	Active  *bool
 	Names   Names
 	Manager wire.Pseudonym
 }
 
 // Enrol brings in somebody whom an IDM has created. Somebody whom a sign-in or a listing has
-// brought is taken over, and somebody who had left comes back, each under the same pseudonym. Whom
+// brought is taken over, and somebody who had left comes back, each under the same pseudonym. The profile
+// always says whether they are active. Whom
 // SCIM has brought already is ErrKnown: two people with the same subject must never become one. While the key
 // of the names is halted, only a suspension has its effect at once. The person is not taken over then, because
 // the IDM sends the same again and must not get ErrKnown.
@@ -36,7 +38,7 @@ func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile)
 			return nil, ErrKnown
 		}
 		after, err := d.describe(ctx, before, profile)
-		if errors.Is(err, ErrNamesHalted) && before.State == Active && !profile.Active {
+		if errors.Is(err, ErrNamesHalted) && before.State == Active && profile.suspends() {
 			suspended := *before
 			suspended.State = Suspended
 			return &suspended, err
@@ -48,7 +50,8 @@ func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile)
 // Revise lets an IDM change one of its people. The function gets what the directory knows and returns
 // what holds from now on. It is asked again when somebody else changed the person meanwhile. While the key of
 // the names is halted it gets no names, and only a suspension has its effect at once. SCIM keeps the person from
-// then on, so that no listing takes the suspension back.
+// then on, so that no listing takes the suspension back. A push that does not say whether the person is active
+// leaves a suspension with whoever has made it.
 func (d *Directory) Revise(
 	ctx context.Context, subject Subject, revise func(Profile) (Profile, error),
 ) (*Person, error) {
@@ -60,7 +63,7 @@ func (d *Directory) Revise(
 		if err != nil && !errors.Is(err, ErrNamesHalted) {
 			return nil, err
 		}
-		profile, refused := revise(Profile{Active: before.State == Active, Names: names, Manager: before.Manager})
+		profile, refused := revise(Profile{Names: names, Manager: before.Manager})
 		if refused != nil {
 			return nil, refused
 		}
@@ -68,13 +71,18 @@ func (d *Directory) Revise(
 		if err == nil {
 			after, err = d.describe(ctx, before, profile)
 		}
-		if errors.Is(err, ErrNamesHalted) && !profile.Active {
+		if errors.Is(err, ErrNamesHalted) && profile.suspends() {
 			after = d.taken(before)
 			after.State = Suspended
 			return after.or(before), err
 		}
 		return after, err
 	})
+}
+
+// suspends reports whether a push takes the platform from the person.
+func (p Profile) suspends() bool {
+	return p.Active != nil && !*p.Active
 }
 
 // taken returns a person whom SCIM keeps current from now on. If only the IDM tells the groups from now on,
@@ -90,13 +98,19 @@ func (d *Directory) taken(before *Person) *Person {
 	return &after
 }
 
-// describe returns a person after a push.
+// describe returns a person after a push. If the push does not say whether they are active, SCIM does not take
+// over somebody whom a listing has suspended: from then on the listing could not end the suspension any more.
 func (d *Directory) describe(ctx context.Context, before *Person, profile Profile) (*Person, error) {
 	if err := profile.Names.check(); err != nil {
 		return nil, err
 	}
 	after := d.taken(before)
-	after.setActive(profile.Active)
+	switch {
+	case profile.Active != nil:
+		after.setActive(*profile.Active)
+	case before.State == Suspended && before.Source != SCIM:
+		after = new(*before)
+	}
 	var err error
 	if after.Manager, err = d.managerOf(ctx, before, profile.Manager); err != nil {
 		return nil, err
