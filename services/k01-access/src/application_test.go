@@ -74,6 +74,13 @@ func TestTheApplicationOpensForEverybodyAlsoDuringAHalt(t *testing.T) {
 			t.Errorf("%s has the policy %q", path, policy)
 		}
 	}
+	if after := len(entrance.kernel.Chain.Entries("")); after != before {
+		t.Errorf("strangers have filled the evidence chain with %d entries", after-before)
+	}
+}
+
+func TestABrowserCanKeepTheFilesOfThePage(t *testing.T) {
+	entrance := enter(t, nil)
 	response, text := entrance.open(http.MethodGet, "/assets/app-A1.js")
 	header := response.Header
 	if response.StatusCode != http.StatusOK || text != script ||
@@ -81,9 +88,6 @@ func TestTheApplicationOpensForEverybodyAlsoDuringAHalt(t *testing.T) {
 		header.Get("Cache-Control") != "public, max-age=31536000, immutable" ||
 		header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("the script: status %d, %q, %v", response.StatusCode, text, header)
-	}
-	if after := len(entrance.kernel.Chain.Entries("")); after != before {
-		t.Errorf("strangers have filled the evidence chain with %d entries", after-before)
 	}
 }
 
