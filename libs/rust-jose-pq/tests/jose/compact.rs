@@ -81,17 +81,13 @@ fn a_verifier_refuses_what_it_did_not_expect() {
                 r#"{"alg":"ML-DSA-65","typ":"at+jwt","kid":"a/b@1","crit":["exp"]}"#,
             ),
         ),
-        (
-            "unknown key",
-            with_header(
-                &token,
-                r#"{"alg":"ML-DSA-65","typ":"at+jwt","kid":"a/c@1"}"#,
-            ),
-        ),
     ] {
         let error = check(&bad, &signer).unwrap_err();
         assert!(matches!(error, Refusal::Unexpected(_)), "{name}: {error}");
     }
+    let another = r#"{"alg":"ML-DSA-65","typ":"at+jwt","kid":"a/c@1"}"#;
+    let error = check(&with_header(&token, another), &signer).unwrap_err();
+    assert_eq!(error, Refusal::UnknownKey("a/c@1".to_owned()));
     for (name, bad) in [
         (
             "member twice",

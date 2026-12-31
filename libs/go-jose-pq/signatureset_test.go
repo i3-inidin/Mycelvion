@@ -105,11 +105,27 @@ func TestSignatureSetNeedsBothHalves(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, err, attempt.want)
 		}
 	}
-	if _, err := set.Verify(nil, KeysOf(signer.keys(t), "k14.release")); !errors.Is(err, ErrRefused) {
-		t.Error("keys of another purpose are accepted")
-	}
 	if _, err := set.Verify([]byte("other tree"), lookup); !errors.Is(err, ErrRefused) {
 		t.Error("an attached payload that is not the expected one is accepted")
+	}
+}
+
+// A key of another purpose is no reason to look for newer keys, not even for a verifier that has none. The answer
+// is the same in rust-jose-pq (a_set_by_a_key_of_another_purpose_is_refused).
+func TestASetByAKeyOfAnotherPurposeIsRefused(t *testing.T) {
+	signer := newDualSigner(t, "k13.checkpoint")
+	set, err := SignSet(t.Context(), signer, []byte("tree"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, keys := range map[string]KeySet{"its key": signer.keys(t), "no key": {}} {
+		_, err := set.Verify(nil, KeysOf(keys, "k14.release"))
+		if !errors.Is(err, ErrRefused) || !errors.Is(err, ErrKey) || errors.Is(err, ErrUnknownKey) {
+			t.Errorf("a verifier for another purpose with %s: %v", name, err)
+		}
+	}
+	if _, err := set.Verify(nil, KeysOf(KeySet{}, "k13.checkpoint")); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("a verifier for this purpose without keys: %v", err)
 	}
 }
 

@@ -10,3 +10,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Dual signature sets, attached, detached and in header form.
 - Public keys as JWK with thumbprints, key sets that can be read, listed and published, and the external μ of FIPS 204.
 - Public keys as JWK with thumbprints, key sets that can be read, published and listed, and the external μ of FIPS 204.
+- `ErrUnknownKey`: the key of a signature can be newer than the key set. The type `Keys` runs a check with the keys and once more with newer ones, and `Keys.VerifyCompact` does so for a token; `ErrNoKeys` says that there are none, which is a halt.
+- `ErrKeyReplaced`: a signer says that another key signs now, and `SignCompact` and `SignSet` sign once more with that one.
