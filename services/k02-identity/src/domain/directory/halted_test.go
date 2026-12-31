@@ -26,16 +26,21 @@ func bothWays(t *testing.T, rule directory.Rule) (open, halted *directory.Direct
 		directory.New(people, directorytest.Vault{Failure: directory.ErrNamesHalted}, areas, rules), people
 }
 
+// saying returns a push that says only whether somebody may use the platform.
+func saying(active bool) func(directory.Profile) (directory.Profile, error) {
+	return func(before directory.Profile) (directory.Profile, error) {
+		before.Active = active
+		return before, nil
+	}
+}
+
 func TestASuspensionDoesNotWaitForTheNames(t *testing.T) {
 	subject := ada("", true).Subject
 	pushed := profile("ada")
 	pushed.Active = false
 	push := map[string]func(own *directory.Directory) error{
 		"a change": func(own *directory.Directory) error {
-			_, err := own.Revise(t.Context(), subject, func(before directory.Profile) (directory.Profile, error) {
-				before.Active = false
-				return before, nil
-			})
+			_, err := own.Revise(t.Context(), subject, saying(false))
 			return err
 		},
 		"a new account": func(own *directory.Directory) error {
@@ -64,6 +69,9 @@ func TestASuspensionDoesNotWaitForTheNames(t *testing.T) {
 		if err := push[name](open); err != nil || people.All[subject].Source != directory.SCIM {
 			t.Errorf("%s, after the halt: %+v, %v", name, people.All[subject], err)
 		}
+		if back, err := open.Revise(t.Context(), subject, saying(true)); err != nil || back.State != directory.Active {
+			t.Errorf("%s, pushed back: %+v, %v", name, back, err)
+		}
 	}
 }
 
@@ -71,11 +79,7 @@ func TestAListingDoesNotTakeBackAPushedSuspension(t *testing.T) {
 	for _, brought := range []directory.Source{directory.SignIn, directory.Reconcile} {
 		open, halted, people := bothWays(t, directory.Rule{Pushed: true, Listed: true})
 		subject := observe(t, open, ada(brought, true, "g-staff")).Subject
-		suspend := func(before directory.Profile) (directory.Profile, error) {
-			before.Active = false
-			return before, nil
-		}
-		if _, err := halted.Revise(t.Context(), subject, suspend); !errors.Is(err, directory.ErrNamesHalted) {
+		if _, err := halted.Revise(t.Context(), subject, saying(false)); !errors.Is(err, directory.ErrNamesHalted) {
 			t.Errorf("%s: %v", brought, err)
 		}
 		// The IDM still lists the person as active, during the halt and after it.
@@ -96,13 +100,9 @@ func TestWhatGivesWaitsForTheNames(t *testing.T) {
 	subject := observe(t, open, ada(directory.SCIM, false)).Subject
 	enrol(t, open, grace, profile("grace"))
 	version := people.All[grace].Version
-	active := func(before directory.Profile) (directory.Profile, error) {
-		before.Active = true
-		return before, nil
-	}
 	for name, push := range map[string]func() error{
-		"back again":   func() error { _, err := halted.Revise(t.Context(), subject, active); return err },
-		"still active": func() error { _, err := halted.Revise(t.Context(), grace, active); return err },
+		"back again":   func() error { _, err := halted.Revise(t.Context(), subject, saying(true)); return err },
+		"still active": func() error { _, err := halted.Revise(t.Context(), grace, saying(true)); return err },
 		"new": func() error {
 			_, err := halted.Enrol(t.Context(), directory.Subject{Issuer: issuer, ID: "0c33"}, profile("new"))
 			return err
