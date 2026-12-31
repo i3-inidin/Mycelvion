@@ -330,7 +330,15 @@ As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and th
 | `blocked` | A guardian has stopped it | `blocked` with the event that proves it (above), else `unresolved` |
 | `unresolved`, an error 500, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
 
-**Before the token is used** the gateway asks the adapter with `checkTool` whether it could send exactly this action now. The adapter gets the type, the target, the parameters and the declared version of the tool, but neither token nor receipt. So an action is refused while its step is still open if the adapter has no way for its type and target, if a parameter cannot be written into the request (`k11.invalid.parameters`), if the guardian is configured for another version of the tool, or if tool, guardian or credential is not there. `performAction` checks the same again, because something can change in between.
+**Before the token is used** the gateway asks the adapter with `checkTool` whether it could send exactly this action now. The adapter gets the type, the target, the parameters and the declared version of the tool, but neither token nor receipt. So an action is refused before a token is used up if
+
+- the adapter has no way for its type and target, or the guardian is configured for another version of the tool (`501 k11.unavailable.not_built`);
+- a parameter cannot be written into the request (`422 k11.invalid.parameters`);
+- tool, guardian or credential is not there (`503`).
+
+The same action can then be executed later, as long as its action token lasts. Other parameters cannot be declared in this attempt, because it has its action token already (`409 k11.conflict.step_used`, 3.1), and withdrawing the declaration does not change that. The attempt ends with its step token as `failed` (3.5), and the second one, the last of the step, can declare something else.
+
+`performAction` checks the same again, because something can change in between. By then the token is used up: the same error makes the execution `failed`, and it stands only in the log.
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
 
@@ -413,6 +421,7 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
 | L11-4 | A target reports success and its guardian that it has sent nothing (4). Only the log says so when the outcome was stored before. When the event came first, the log can miss it, if the instance stops right after it has stored the outcome; the execution then still waits for somebody as `unresolved` | An incident at K21 of its own type; the one for a target action after a block (5) comes from the observer only |
 | L11-5 | The proof of a block comes after the second attempt of an `idempotent` tool has begun (4) | The first execution stays `unresolved`, and nothing is sent again because of it. K11 keeps the statement; `getExecution` has to show it to the person who resolves the execution, once that operation is built |
+| L11-6 | That no request to the tool can hold a parameter shows only at the execution and costs the agent one of its two attempts (4.1) | Ask the adapter with `checkTool` at the declaration and in the dry run too, before K19 gives the token: then the attempt stays open for other parameters |
 
 ---
 

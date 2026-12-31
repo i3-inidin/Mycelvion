@@ -12,7 +12,7 @@
    "title": "The parameters do not fit the action",
    "reaction": "abort",
    "person_message": "check_input",
-   "admin_message": "The declared parameters do not match the schema of the action type (k11-action-types.yaml); the detail names the member, never its value. Or they match, but the adapter cannot write one of them into a request to this tool, e.g. an invoice number with a slash that belongs into a path. In both cases nothing was used up and the step is still open. A repeated case points to an agent that uses the tool wrongly.",
+   "admin_message": "From a declaration or a dry run: the parameters do not match the schema of the action type (k11-action-types.yaml). Nothing was decided, and other parameters can be declared in the same attempt. From an execution also: they match, but the adapter cannot write one of them into a request to this tool, e.g. an invoice number with a slash that belongs into a path. Nothing was sent and no token used up, but the attempt has its action token already and takes no other declaration (conflict.step_used). It ends with its step token, and other parameters need the second attempt, the last one of the step. If the adapter says so only when it is to send the action, the token is used up: the execution is failed, and this error stands in the log. The detail names the member, never its value. A repeated case points to an agent that uses the tool wrongly.",
    "alert": "none"
   },
   {
