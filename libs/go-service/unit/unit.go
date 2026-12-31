@@ -29,6 +29,8 @@ import (
 const (
 	// awaitPause is the time between two attempts while a unit waits for another one at its start.
 	awaitPause = time.Second
+	// awaitReport is how often a unit that waits for the same reason all the time says so in its log.
+	awaitReport = time.Minute
 	// authority gives the unit its certificate and says which ones are revoked.
 	authority = "k22"
 )
@@ -79,10 +81,9 @@ type Base struct {
 	// and calls are measured without it.
 	Telemetry *telemetry.Reporter
 
-	ctx       context.Context
-	stop      context.CancelCauseFunc
-	tasks     sync.WaitGroup
-	startEnds time.Time
+	ctx   context.Context
+	stop  context.CancelCauseFunc
+	tasks sync.WaitGroup
 	// lastReport sends what the unit still has to tell when everything else of it has ended.
 	lastReport func()
 }
@@ -139,7 +140,6 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 	address := b.Settings.Optional("LISTEN", ":8443")
 	health := b.Settings.Optional("HEALTH_LISTEN", healthAddress)
 	collector := b.collector()
-	b.startEnds = time.Now().Add(b.Settings.Duration("START_WAIT", 2*time.Minute, 0, time.Hour))
 	if err := b.Settings.Err(); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
@@ -250,21 +250,27 @@ func (b *Base) Go(name string, part func(ctx context.Context) error) {
 	})
 }
 
-// Await waits at the start until another component can be reached. Only a missing connection or a
-// provider that says it is not available yet is waited for; a refusal ends the start at once. The
-// health check shows what the unit is waiting for.
+// Await waits at the start until another component can be reached, however long that takes: nobody has to
+// start a unit again because something else came later. Only a missing connection or a provider that says
+// it is not available yet is waited for; a refusal ends the start at once. The health check shows what the
+// unit is waiting for.
 func (b *Base) Await(ctx context.Context, name string, attempt func(ctx context.Context) error) error {
+	var said string
+	var last time.Time
 	for {
 		err := attempt(ctx)
 		if err == nil {
 			b.Health.waitsFor("", nil)
 			return nil
 		}
-		if !canPass(err) || !time.Now().Before(b.startEnds) {
+		if !canPass(err) {
 			return fmt.Errorf("%s is needed to start: %w", name, err)
 		}
 		b.Health.waitsFor(name, err)
-		b.Log.Info("waiting for another component", "waits_for", name, "error", err)
+		if reason := err.Error(); reason != said || time.Since(last) >= awaitReport {
+			said, last = reason, time.Now()
+			b.Log.Info("waiting for another component", "waits_for", name, "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return context.Cause(ctx)

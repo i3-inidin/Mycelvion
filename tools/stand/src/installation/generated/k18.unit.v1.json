@@ -171,6 +171,12 @@
        }
       }
      },
+     "start_again": {
+      "description": "Why the program ends by itself although nothing in it is broken, e.g. because it does not wait for its database. Whoever runs the program starts it again whenever it ends, and reports every such start. Without it the end of a program is a fault. A unit of ours waits for what is missing.\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
      "memory": {
       "description": "Megabytes of memory the program needs",
       "type": "integer",
@@ -201,7 +207,7 @@
     "x-mycelvion-consumers": [
      "k18"
     ],
-    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.12.0.\n",
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.13.0.\n",
     "type": "object",
     "required": [
      "unit",

@@ -60,7 +60,6 @@ func Run(
 func reader(component string, settings map[string]string) *config.Reader {
 	all := map[string]string{
 		"INSTALLATION": "test", "PROFILE": "development", "LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
-		"START_WAIT": "5s",
 	}
 	for name, value := range settings {
 		all[name] = value

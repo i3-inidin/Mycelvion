@@ -118,7 +118,6 @@ where
     let mut values = vec![
         ("INSTALLATION", "test"),
         ("PROFILE", "development"),
-        ("START_WAIT", "20s"),
         ("LISTEN", "127.0.0.1:0"),
         ("HEALTH_LISTEN", "127.0.0.1:0"),
     ];
