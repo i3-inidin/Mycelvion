@@ -13,4 +13,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The order of all checks: halts first and last, one use right before the tool, and an entry in the evidence chain for everything that is stopped.
 - The listener for the requests to the tool, connected with K13, K14, K18 and K19. Every request ends where the first missing part would come.
 - The memory of used tokens in a database of its own: a token reaches the tool at most once, also with several instances and after a restart.
+- Detectors of its own for account numbers, recipients, amounts of money and personal data in the content of a request.
 - The connection to the tool: TLS 1.3 to a server with a certificate from the configured trust anchor, one request on each connection, and never a second attempt.

@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
+The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, and `detect` finds in the content what the prohibitions will ask about. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
 
 ## Contracts
 
@@ -16,6 +16,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
+| `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.1 | what a sender gets in place of the answer of the tool |
