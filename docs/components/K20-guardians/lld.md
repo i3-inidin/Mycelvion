@@ -123,10 +123,11 @@ K19 makes sure that K11 consumes a token once. The guardian makes sure that a co
 
 ### 2.6 Prohibitions
 
-- **Rules.** The guardian evaluates the active rule documents of the type `prohibition` ([K11 LLD](../K11-action-gateway/lld.md) 3.2): the shipped ones and those of the area of the token, as far as their `action_types` name the action. Before it uses a document it compares the hash with the content and verifies both signatures.
+- **Rules.** The guardian evaluates the active rule documents of the type `prohibition` ([K11 LLD](../K11-action-gateway/lld.md) 3.2): the shipped ones and those of the area of the token, as far as their `action_types` name the action.
+- **Trust.** Before it takes over a list it compares the hash of every document with the content and verifies both signatures, also for the other types, because the type is a part of what is signed. One document that does not fit, that is not active or that is there twice makes the whole list doubtful, and so does a list without a shipped prohibition. The guardian then goes on with the list it has until that is too old (2, step 5). It cannot see that K11 has left out something else.
 - **Evaluator.** It is another one than that of K11 (`regorus` instead of OPA), so a mistake in one of them does not let something pass in both. The cases in [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml) say what a rule means; both have to pass them.
 - **Question.** A rule sees the request alone: action, mode, target, parameters and what the detectors of the guardian have found (3).
-- **Answer.** A rule that speaks blocks the request. A rule that has no answer, because it fails or takes longer than 250 ms, could have spoken, so the request is halted (`k20.halted.rules`). The log names the rule and the line, never a value of the request.
+- **Answer.** A rule that speaks blocks the request. A rule that has no answer, because it cannot be read, fails or takes longer than 250 ms, could have spoken, so the request is halted (`k20.halted.rules`) if no other rule speaks. Requests that this rule is not about go on. The log names the rule and the line, never a value of the request.
 
 ---
 
@@ -228,6 +229,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | Somebody goes around K11 and sends to the guardian | Senders by certificate; a token of K19 that K11 has consumed; a receipt with two signatures of K11 | Foreign sender, forged token, token that is still open, receipt with one signature |
 | K11 is faulty or taken over and sends something else than was decided | Hashes over what really arrives, compared with the token of K19 and with the receipt | Every parameter changed, added and left out |
 | A valid request is sent twice | One use (2.5) | At the same time to several instances, and after a restart |
+| Somebody changes the prohibitions on their way from K11 | Hash and both signatures of every document, and no list without a shipped prohibition (2.6) | Every signed member changed, foreign and missing signature, empty list |
 | A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
 | A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event | Target that sends the header itself |
 | Somebody blocks the execution of another by its ID | The `jti` counts only with a valid signature (2.4) | Forged token with the ID of another |
@@ -240,7 +242,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). Rules can be evaluated (2.6), but nothing fetches and checks them yet. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). Rule documents can be checked and evaluated (2.6), but nothing fetches them yet. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 | Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
 | The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |

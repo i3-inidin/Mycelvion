@@ -1,3 +1,5 @@
+//! What rules answer: the cases of the corpus, and everything that is no answer.
+
 use std::thread;
 use std::time::{Duration, Instant};
 
