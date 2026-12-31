@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k02-errors.yaml by tools/contracts/generate.py",
  "contract": "k02.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -41,6 +41,15 @@
    "reaction": "abort",
    "person_message": "check_input",
    "admin_message": "Somebody named in it is not active in the area, a scope follows no pattern of K03, or a value is beyond what the area or the admission of K04 allows (K02 LLD part 5, 4). The detail names the rule.",
+   "alert": "none"
+  },
+  {
+   "code": "invalid.connection",
+   "status": 400,
+   "title": "No such way to sign in",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "A request for a sign-in names a connection to an IDM that the configuration does not have (k02.configuration.v1). Usually the link that the person has followed is wrong or older than a change of the configuration. If many people are concerned, look for the page or the message with this link.",
    "alert": "none"
   },
   {

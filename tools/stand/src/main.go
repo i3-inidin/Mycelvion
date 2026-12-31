@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
@@ -97,8 +98,20 @@ func run(ctx context.Context, arguments []string) error {
 	}
 }
 
-// check runs one check.
+// check runs one check. If it fails, it also shows what the containers say about that.
 func check(
+	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
+) error {
+	began := time.Now()
+	err := checked(ctx, name, stand, units)
+	if err == nil {
+		return nil
+	}
+	return errors.Join(err, stand.Explain(ctx, began, checks.Failed(err)))
+}
+
+// checked runs the check of a name.
+func checked(
 	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
 ) error {
 	switch name {

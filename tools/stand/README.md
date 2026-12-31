@@ -21,6 +21,8 @@ The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json`
 | `stand report` | Shows the state, the memory and the last messages of all containers, and which of them were started again |
 | `stand stop` | Ends everything and deletes what was stored |
 
+When a check fails, the stand shows what the containers say about it: for the first ten calls that went wrong every message with their run or their trace, and what any container calls an error at that time. A check that names no call shows the last errors since it began. The faults themselves follow at the end.
+
 The images come from `tools/containers/build.sh`. The stand keeps its files, including the keys of the test installation, in the directory of the flag `-directory`; `stop` deletes it.
 
 ## The outside world

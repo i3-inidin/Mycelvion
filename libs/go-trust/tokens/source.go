@@ -103,13 +103,17 @@ func (s *Source) Token(ctx context.Context, call callctx.Call, audience string) 
 	return answer.Token, s.key, nil
 }
 
-// request asks the token endpoint for a token that is bound to the source's key.
+// request asks the token endpoint for a token that is bound to the source's key. When K02 refuses, it does
+// not say why; its problem names the entry in the evidence chain that does.
 func (s *Source) request(ctx context.Context, form url.Values, answer any) error {
 	err := s.endpoint.Ask(ctx, s.key, form, answer)
 	var refused *client.Declared
 	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-		// K02 does not say why; its reason is in the evidence chain.
-		return s.catalogue.New("forbidden.denied", problem.WithCause(err))
+		denied := []problem.Option{problem.WithCause(err)}
+		if refused.Problem != nil {
+			denied = []problem.Option{problem.Via("k02", "token", refused.Problem), problem.WithCause(err)}
+		}
+		return s.catalogue.New("forbidden.denied", denied...)
 	}
 	return err
 }
