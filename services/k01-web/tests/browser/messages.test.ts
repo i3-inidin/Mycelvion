@@ -68,6 +68,15 @@ test("a person reads what every kind of message says", async (t) => {
   await assertAccessible(page);
 });
 
+test("the address of a message never leads to the sign-in of the application itself", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.letterbox.messages = [{ ...RULES, link: `${k01.address}/sign-in?connection=partners` }];
+  });
+  const address = `${k01.address}/sign-in?connection=partners`;
+  await entry(page, "New travel rules").getByText(address).waitFor();
+  assert.equal(await page.getByRole("link", { name: address }).count(), 0);
+});
+
 test("a message is seen when the person says so and K01 has noted it", async (t) => {
   const { k01, page } = await open(t, (k01) => {
     k01.letterbox.messages = [RULES, TASK];

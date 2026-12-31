@@ -39,15 +39,16 @@ const (
 // secrets are what somebody at the customer proves themselves with. They are new in every run.
 type secrets struct {
 	// Password is that of the administrator at the identity provider, Push the token of the identity
-	// provider at the platform.
+	// provider at the platform, and Models what the platform shows the provider of models.
 	Password string `json:"password"`
 	Push     string `json:"push"`
+	Models   string `json:"models"`
 }
 
 // newSecrets returns secrets that nobody knew before. K02 takes no token to push with that has less than
 // 256 bits.
 func newSecrets() secrets {
-	return secrets{Password: rand.Text(), Push: rand.Text() + rand.Text()}
+	return secrets{Password: rand.Text(), Push: rand.Text() + rand.Text(), Models: rand.Text()}
 }
 
 // environment returns the settings with which Keycloak makes its administrator.
@@ -65,6 +66,12 @@ func secretsOf(directory string) (own secrets, err error) {
 	}
 	err = json.Unmarshal(text, &own)
 	return own, err
+}
+
+// ModelsCredential returns what the operator got from the provider of models of an outside world.
+func ModelsCredential(directory string) (string, error) {
+	own, err := secretsOf(directory)
+	return own.Models, err
 }
 
 // Administrator changes the accounts of people.

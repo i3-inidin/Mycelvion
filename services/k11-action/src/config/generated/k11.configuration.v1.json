@@ -41,7 +41,7 @@
     "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
    },
    "k11-configuration.Guardian": {
-    "description": "The guardian in front of the tool (K20). It has to be here exactly when the manifest of the tool says that there is one; otherwise K11 denies every declaration for the tool.\n",
+    "description": "The guardian in front of the tool (K20). It has to be here exactly when the manifest of the tool says that there is one; otherwise K11 denies every declaration for the tool. For now only one tool of an installation can have a guardian, and K11 does not start with a second one: a guardian stands before one tool, and K11 cannot tell yet which of two guardians has reported a block (K20 LLD 5.1).\n",
     "type": "object",
     "required": [
      "name",
@@ -50,9 +50,8 @@
     "additionalProperties": false,
     "properties": {
      "name": {
-      "type": "string",
-      "pattern": "^k20(-[a-z0-9]+)*$",
-      "description": "Name in its certificate"
+      "description": "Name in its certificate, which its events have too. As long as there is only one guardian, that is k20. With another name K11 would never find the events of the guardian\n",
+      "const": "k20"
      },
      "endpoint": {
       "type": "string",
@@ -116,7 +115,7 @@
    },
    "document": {
     "title": "K11 configuration of an installation (contract k11.configuration.v1)",
-    "description": "What the operator decides for K11 (K11 LLD 2.5): the tools it reaches and over which adapter, what their targets are, and which domains belong to the organisation. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K11 (K11 LLD 2.5): the tools it reaches and over which adapter, what their targets are, and which domains belong to the organisation. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k11.configuration.v1",
     "x-mycelvion-consumers": [
      "k11"

@@ -22,6 +22,8 @@ What `models` answers depends on the name of the model:
 | `breaks-off` | Loses the connection after its first word |
 | `status-<number>` | Refuses with this status and repeats the question in its message, as real providers do |
 
+With `Teach` a program gives a model a skill: it writes documents from the messages of a call. What the model has not learned gets the smallest document. The [stand](../../tools/stand/README.md) has such a model, which answers from passages.
+
 The path of a call decides about the interface. Over `/messages` a model thinks before it answers and does not show what; over `/converse-stream` it shows it. Its tokens are words. A vector has three numbers: the bytes of the text, its words, and 0.5. A score is the share of the words of the query that the document has. `Questions` returns every call as it came in, so that a test can look for what must not leave the installation. `Frame` makes a single frame of AWS Bedrock, for tests of what a provider can do wrong.
 
 ## Contracts

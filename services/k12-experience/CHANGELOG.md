@@ -30,3 +30,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   later. K02 is asked now right before a store is destroyed. Setting `FACTS_ADDRESS`.
 - Whoever had kept something between the erasure of their store and the destruction of their ring could never use a
   personal store again. A store whose ring is destroyed goes now, and the next entry begins a new one.
+- Whoever had left without K12 having heard of it, e.g. because of a restore, kept their personal store for ever. Once
+  a week K02 is asked about everybody with a store. The new notice `unknown people` says how many people K02 does not know.
+- A note that somebody will have left only in the future, because the clock of K02 was ahead, hid them from the weekly
+  comparison, and their store stayed. The comparison sets such a note to now. When K02 itself names a time that has
+  not come yet, nothing is destroyed, and `unknown people` counts the person.
