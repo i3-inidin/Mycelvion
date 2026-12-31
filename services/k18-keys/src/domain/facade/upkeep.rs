@@ -152,6 +152,11 @@ impl Facade {
         let mut record = Record::of(&own_call(), Operation::Rotate.name());
         let done = self.succeed(newest, active_from, &mut record).await;
         self.noted(record, done).await?;
+        let rule = self.admission.rules().of(newest.reference.purpose());
+        if rule.is_some_and(|rule| self.proofs.check(rule).is_err()) {
+            // It can be the key that its purpose waits for.
+            self.proofs.hurry();
+        }
         Ok(())
     }
 }

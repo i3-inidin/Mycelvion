@@ -66,6 +66,8 @@ async fn a_halted_key_stays_locked_after_a_restore() {
     let refused = code(bench.sign("k19", FIRST).await);
     assert_eq!(refused.as_deref(), Some("forbidden.state"));
     bench.facade.keep_house().await.unwrap();
+    // The new key works as soon as the unit looks at the store the next time.
+    bench.facade.look_after_store().await;
     only(&bench, THIRD, &[FIRST]).await;
     let unknown = code(bench.sign("k19", SECOND).await);
     assert_eq!(unknown.as_deref(), Some("invalid.not_found"));
