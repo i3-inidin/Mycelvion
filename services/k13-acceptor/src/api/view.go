@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
@@ -24,8 +25,8 @@ type Decisions interface {
 	Require(ctx context.Context, question decision.Question) error
 }
 
-// view is what a caller sees: a component what its units have written, a person the entries of one area.
-// An empty view shows nothing.
+// view is what a caller sees: a component what its units have written and how an epoch began, a person the
+// entries of one area. An empty view shows nothing.
 type view struct {
 	// component is the source of the unit whose name is the number of the component.
 	component string
@@ -58,7 +59,7 @@ func (a *API) viewOf(ctx context.Context, call callctx.Call, asked wire.Area) (v
 func (v view) shows(stored entry.Entry) bool {
 	if v.component != "" {
 		unit, ofComponent := strings.CutPrefix(stored.Source, v.component)
-		return ofComponent && (unit == "" || unit[0] == '-')
+		return ofComponent && (unit == "" || unit[0] == '-') || stored.Type == chain.Beginning
 	}
 	return v.area != "" && stored.Area == v.area
 }

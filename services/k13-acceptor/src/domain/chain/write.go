@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
@@ -21,8 +22,9 @@ type submission struct {
 	drafts []intake.Draft
 	// parts holds the personal parts of each draft.
 	parts []personal.Parts
-	// same names the entries of which the caller knows that they say the same about people as its draft.
-	same   map[uint64]bool
+	// same has the leaves of the entries of which the caller knows that they say the same about people as its
+	// draft.
+	same   map[wire.Hash]bool
 	result chan result
 }
 
@@ -46,7 +48,7 @@ type repeat struct {
 // After a halt or the end of the context an entry may have got its place nevertheless; the caller finds
 // out by writing it again with the same key.
 func (c *Chain) Write(ctx context.Context, drafts []intake.Draft) ([]Place, error) {
-	waiting := &submission{ctx: ctx, drafts: drafts, same: map[uint64]bool{}, result: make(chan result, 1)}
+	waiting := &submission{ctx: ctx, drafts: drafts, same: map[wire.Hash]bool{}, result: make(chan result, 1)}
 	err, renewed := c.prepare(waiting), false
 	for err == nil {
 		answer := c.submit(waiting)
@@ -111,7 +113,7 @@ func (c *Chain) compare(waiting *submission, unsure []repeat) error {
 		if !same {
 			return ErrConflict
 		}
-		waiting.same[each.stored.Sequence] = true
+		waiting.same[each.stored.Leaf] = true
 	}
 	return nil
 }

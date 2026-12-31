@@ -1,111 +1,50 @@
-// Package tree keeps the log of an epoch as files on a volume: the entries, the Merkle tree over them
-// and the size of both (K13 LLD 1 and 6). Tessera writes the files in the layout of C2SP tlog-tiles.
+// Package tree keeps the log of the evidence chain as files on a volume: the entries, the Merkle trees over
+// them and their sizes (K13 LLD 1, 6 and 6.1). Tessera writes the files in the layout of C2SP tlog-tiles.
 package tree
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
-	"sync"
-	"syscall"
 	"time"
 
 	"github.com/transparency-dev/tessera"
-	"github.com/transparency-dev/tessera/client"
 	"github.com/transparency-dev/tessera/storage/posix"
-
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 )
 
-const (
-	// lockName and probeName are files beside the epochs.
-	lockName  = "lock"
-	probeName = "probe"
-	// never is an interval that no process sees the end of.
-	never = 365 * 24 * time.Hour
-)
+// never is an interval that no process sees the end of.
+const never = 365 * 24 * time.Hour
 
-// ErrInUse is returned when another process writes the log.
-var ErrInUse = errors.New("another process writes the log")
-
-// Tree is the log of one epoch.
+// Tree is the log of the epoch that takes entries.
 type Tree struct {
-	volume *os.Root
-	lock   *os.File
-	// path is the directory of the epoch.
-	path  string
-	files client.FileFetcher
-	size  func(ctx context.Context) (uint64, error)
+	Log
+	epoch  uint64
+	volume *Volume
+	size   func(ctx context.Context) (uint64, error)
 
 	// ctx ends the work of Tessera in the background.
 	ctx  context.Context
 	stop context.CancelFunc
 	// turn is taken by work on the log until it has really ended.
 	turn chan struct{}
-
-	mu sync.RWMutex
-	// known is the tree as it was last seen; its root is nil before the first time.
-	known state
 }
 
-// Open opens the log of an epoch below a directory and creates it when there is none. The directory
-// belongs to one process at a time; Close gives it back.
-func Open(directory string, epoch int) (*Tree, error) {
-	volume, err := os.OpenRoot(directory)
-	if err != nil {
-		return nil, fmt.Errorf("open the volume of the log: %w", err)
-	}
-	ctx, stop := context.WithCancel(context.Background())
-	opened := &Tree{volume: volume, ctx: ctx, stop: stop, turn: make(chan struct{}, 1)}
-	if err := opened.open(directory, fmt.Sprintf("epoch-%d", epoch)); err != nil {
-		return nil, errors.Join(err, opened.Close())
-	}
-	return opened, nil
+// Epoch returns the number of the epoch.
+func (t *Tree) Epoch() uint64 {
+	return t.epoch
 }
 
-// open locks the volume and prepares the directory of the epoch.
-func (t *Tree) open(directory, epoch string) error {
-	lock, err := t.volume.OpenFile(lockName, os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return fmt.Errorf("lock the log: %w", err)
-	}
-	t.lock = lock
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return fmt.Errorf("%w: %w", ErrInUse, err)
-	}
-	if err := t.volume.Mkdir(epoch, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-		return fmt.Errorf("create the log: %w", err)
-	}
-	if err := t.sync("."); err != nil {
-		return err
-	}
-	if err := t.complete(epoch); err != nil {
-		return err
-	}
-	t.path = filepath.Join(directory, epoch)
-	t.files = client.FileFetcher{Root: t.path}
-	// This appender never gets an entry. It removes files that a grown tree no longer needs, and for
-	// that notes the size in a file called checkpoint, which is no checkpoint of K13 (unsigned).
+// start starts the work of Tessera in the background. Its appender never gets an entry. It removes files that a
+// grown tree no longer needs, and for that notes the size in a file called checkpoint, which is no checkpoint
+// of K13 (unsigned).
+func (t *Tree) start() error {
 	_, reader, err := t.appender(t.ctx, tessera.NewAppendOptions().
 		WithCheckpointSigner(unsigned{}).WithCheckpointRepublishInterval(0))
 	if err != nil {
 		return err
 	}
 	t.size = reader.IntegratedSize
-	return nil
-}
-
-// complete refuses a log that has entries but not their number. Tessera would take it for a new one
-// and overwrite the entries.
-func (t *Tree) complete(epoch string) error {
-	_, entries := t.volume.Stat(epoch + "/tile")
-	_, size := t.volume.Stat(epoch + "/.state/treeState")
-	if entries == nil && errors.Is(size, fs.ErrNotExist) {
-		return fmt.Errorf("the log has entries, but not their number: %w", chain.ErrContradiction)
-	}
 	return nil
 }
 
@@ -120,7 +59,7 @@ func (t *Tree) appender(ctx context.Context, options *tessera.AppendOptions) (
 			err = fmt.Errorf("the log cannot be locked: %v", cause)
 		}
 	}()
-	driver, err := posix.New(ctx, posix.Config{Path: t.path})
+	driver, err := posix.New(ctx, posix.Config{Path: t.files.Root})
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the log: %w", err)
 	}
@@ -170,17 +109,10 @@ func (t *Tree) count() (uint64, error) {
 	return size, nil
 }
 
-// seen returns the tree as it was last seen.
-func (t *Tree) seen() state {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-	return t.known
-}
-
 // Probe returns an error when nothing can be written to the volume.
 func (t *Tree) Probe(ctx context.Context) error {
 	return t.alone(ctx, func() error {
-		file, err := t.volume.OpenFile(probeName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		file, err := t.volume.root.OpenFile(probeName, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 		if err != nil {
 			return fmt.Errorf("write to the volume of the log: %w", err)
 		}
@@ -192,27 +124,10 @@ func (t *Tree) Probe(ctx context.Context) error {
 	})
 }
 
-// Close ends the work in the background and gives the volume back. Tessera does not say when its work
-// has ended; what it still does then keeps the log as it is.
-func (t *Tree) Close() error {
+// Close ends the work in the background. Tessera does not say when its work has ended; what it still does
+// then keeps the log as it is.
+func (t *Tree) Close() {
 	t.stop()
-	var unlocked error
-	if t.lock != nil {
-		unlocked = t.lock.Close()
-	}
-	return errors.Join(unlocked, t.volume.Close())
-}
-
-// sync makes a change to a directory durable.
-func (t *Tree) sync(name string) error {
-	directory, err := t.volume.Open(name)
-	if err != nil {
-		return fmt.Errorf("open %s: %w", name, err)
-	}
-	if err := errors.Join(directory.Sync(), directory.Close()); err != nil {
-		return fmt.Errorf("write %s: %w", name, err)
-	}
-	return nil
 }
 
 // alone runs work on the log, one after the other, and waits for it as long as the context lasts.

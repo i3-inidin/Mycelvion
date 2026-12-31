@@ -45,7 +45,7 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 		}
 		found = append(found, c.stored(place))
 	}
-	answer["entries"] = found
+	answer["entries"], answer["epoch"] = found, 1
 	return server.JSON(http.StatusOK, answer), nil
 }
 

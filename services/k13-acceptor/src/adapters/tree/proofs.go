@@ -1,5 +1,5 @@
-// Roots and proofs, made from the tiles (RFC 9162, 2.1). Everything is compared with the root of the
-// tree as it was last seen, so what was changed on the volume since then is found when it is needed.
+// Reading a log: roots and proofs, made from the tiles (RFC 9162, 2.1). Everything is compared with the root of
+// the tree as it was last seen, so what was changed on the volume since then is found when it is needed.
 
 package tree
 
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"sync"
 
 	"github.com/transparency-dev/merkle/compact"
 	"github.com/transparency-dev/merkle/proof"
@@ -20,10 +21,27 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
+// Log is the log of an epoch for reading.
+type Log struct {
+	files client.FileFetcher
+
+	mu sync.RWMutex
+	// known is the tree as it was last seen; its root is nil before the first time. In an epoch that has ended
+	// it is the tree that is left.
+	known state
+}
+
+// seen returns the tree as it was last seen.
+func (l *Log) seen() state {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.known
+}
+
 // Root returns the root the tree had when it was as large as given.
-func (t *Tree) Root(ctx context.Context, of uint64) (wire.Hash, error) {
+func (l *Log) Root(ctx context.Context, of uint64) (wire.Hash, error) {
 	var root []byte
-	err := t.look(ctx, func(ctx context.Context, all *view) error {
+	err := l.look(ctx, func(ctx context.Context, all *view) error {
 		past, err := all.past(ctx, of)
 		root = past.root
 		return err
@@ -35,9 +53,9 @@ func (t *Tree) Root(ctx context.Context, of uint64) (wire.Hash, error) {
 }
 
 // Inclusion returns the proof that an entry is in the tree of a size it had.
-func (t *Tree) Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash, error) {
+func (l *Log) Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash, error) {
 	var found [][]byte
-	err := t.look(ctx, func(ctx context.Context, all *view) error {
+	err := l.look(ctx, func(ctx context.Context, all *view) error {
 		past, err := all.past(ctx, of)
 		if err != nil {
 			return err
@@ -52,9 +70,9 @@ func (t *Tree) Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash,
 }
 
 // Consistency returns the proof that the tree of one size it had contains that of a smaller one.
-func (t *Tree) Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error) {
+func (l *Log) Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error) {
 	var found [][]byte
-	err := t.look(ctx, func(ctx context.Context, all *view) error {
+	err := l.look(ctx, func(ctx context.Context, all *view) error {
 		before, err := all.past(ctx, from)
 		if err != nil {
 			return err
@@ -82,13 +100,13 @@ func hashes(raw [][]byte) []wire.Hash {
 }
 
 // look answers a question about the tree as it was last seen.
-func (t *Tree) look(ctx context.Context, question func(ctx context.Context, all *view) error) error {
-	return await(ctx, func() error { return t.ask(ctx, t.seen(), question) })
+func (l *Log) look(ctx context.Context, question func(ctx context.Context, all *view) error) error {
+	return await(ctx, func() error { return l.ask(ctx, l.seen(), question) })
 }
 
 // ask answers a question about a state of the tree.
-func (t *Tree) ask(ctx context.Context, now state, question func(ctx context.Context, all *view) error) error {
-	all := &view{files: t.files, now: now, tiles: map[[2]uint64][]byte{}}
+func (l *Log) ask(ctx context.Context, now state, question func(ctx context.Context, all *view) error) error {
+	all := &view{files: l.files, now: now, tiles: map[[2]uint64][]byte{}}
 	err := question(ctx, all)
 	if all.fault != nil {
 		return all.fault
