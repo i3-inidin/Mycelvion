@@ -12,7 +12,7 @@ Built so far: run records of the components, the feedback of a person about the 
 |---|---|---|
 | `k12.experience.v1` | 0.6 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport`, `exportRuns` |
 | `k12.events.v1` | 0.2 | published |
-| `k02.identity.v1` | 0.27 | called: `getFacts`, before the personal store of somebody who has left is destroyed; tokens through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1` | 0.27 | called: `getFacts`, once a week for everybody with a personal store, and before the store of somebody who has left is destroyed; tokens through [go-trust](../../libs/go-trust/README.md) |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k09.retrieval.v1` | 0.14 | called: `listDeletions` |
 | `k02.events.v1` | 0.3 | followed: people who have left, and who is back |
@@ -48,6 +48,7 @@ Health as in every unit. One log line per request, without content. Notices in t
 | `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
 | `data requests` | A request of a person could not be carried out or confirmed. It waits and is tried again |
 | `retention` | For two days the unit could not delete what it may not keep any longer, normally every night at 2:00 UTC. The log says why |
+| `unknown people` | K02 does not know the number of people named there, although they have a personal store. See below |
 | `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
 What the callers get when something is missing:
@@ -63,6 +64,11 @@ What the callers get when something is missing:
 | Database | Every operation answers `k12.unavailable.provider` |
 
 After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
+
+**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. Usually K02 has an older database than this unit, because only one of them was put back from a backup.
+
+1. Find out whether that is so, and put K02 back to a state that is at least as new as that of this unit (K18 LLD 6.2). A new import from the IDM does not help: whoever K02 does not know gets a new pseudonym, and their old store stays closed for everybody.
+2. If the people are gone for good, their stores stay. Nobody can open them, but they are still personal data. No operation ends them yet (LLD 7, L12-7): tell the data protection officer.
 
 ## Security notes
 

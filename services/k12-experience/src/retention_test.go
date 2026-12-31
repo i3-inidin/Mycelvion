@@ -176,6 +176,7 @@ func TestK02SaysWhoseStoreEnds(t *testing.T) {
 	o.wait("the store of who is gone stays", func() bool { return o.count("personal.store") == "4" })
 	o.noted("3")
 	o.wait("nobody hears that stores stay", func() bool { return o.noticed("retention") })
+	o.wait("nobody hears of the stranger", func() bool { return o.noticed("unknown people") })
 	if destroyed := o.Vault.Used("destroy k12.user"); destroyed != 1 || o.count("personal.store") != "4" {
 		t.Errorf("%d rings are destroyed, and %s stores are left", destroyed, o.count("personal.store"))
 	}
@@ -183,7 +184,7 @@ func TestK02SaysWhoseStoreEnds(t *testing.T) {
 		o.directory.know(person, "deprovisioned", first)
 	}
 	o.wait("two stores stay", func() bool { return o.count("personal.store") == "2" })
-	o.wait("the notice stays", func() bool { return !o.noticed("retention") })
+	o.wait("the notices stay", func() bool { return !o.noticed("retention") && !o.noticed("unknown people") })
 	o.passes(0, 31)
 	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "1" })
 	if got := o.texts(o.client("k01", anna)); !strings.Contains(got, words) {
@@ -208,8 +209,8 @@ func TestTheLaterOfTwoTimesCounts(t *testing.T) {
 	// Anna comes before Ben in the same night, so their turn is over when the store of Ben is gone.
 	o.passes(0, 11)
 	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "1" })
-	if o.text("SELECT person FROM personal.store") != string(anna) || o.directory.questions() != 1 {
-		t.Errorf("a store ends too early, or K02 was asked %d times", o.directory.questions())
+	if o.text("SELECT person FROM personal.store") != string(anna) {
+		t.Error("the store of anna ends too early")
 	}
 	o.passes(0, 20)
 	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "0" })
