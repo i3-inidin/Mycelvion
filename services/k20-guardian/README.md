@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, `detect` finds in the content what the prohibitions ask about, and `rulebook` checks the rule documents of K11 and asks the prohibitions in them. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
+The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, `detect` finds in the content what the prohibitions ask about, and `rulebook` checks the rule documents of K11 and asks the prohibitions in them, which `src/adapters/rulebook.rs` keeps up to date. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
 
 ## Contracts
 
@@ -18,7 +18,8 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
 | `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k11.rule-corpus.v1` | 0.1 | tests: a rule means what it means in K11 |
-| `k11.rulebook.v1` | 0.2 | tests: the functions that a rule can call |
+| `k11.rulebook.v1` | 0.3 | tests: the functions that a rule can call |
+| `k11.action.v1` | 0.10 | asked for the rule documents in force, every minute |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.1 | what a sender gets in place of the answer of the tool |
@@ -26,11 +27,11 @@ The unit has two listeners: one for its contract, and one for the requests to th
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K13, K14, K18, K19 and a PostgreSQL database of its own. `tools/containers/build.sh services/k20-guardian` builds the image.
+The unit runs in a container with the other units of an installation; it needs K22, K11, K13, K14, K18, K19 and a PostgreSQL database of its own. `tools/containers/build.sh services/k20-guardian` builds the image.
 
 ## Test
 
-`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens. Both need a PostgreSQL, which they start with Docker.
+`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K11, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens. Both need a PostgreSQL, which they start with Docker.
 
 ## Configuration
 
@@ -39,6 +40,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets and routes ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
+| `MYCELVION_K20_K11_ADDRESS` | – | Where K11 is |
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
 | `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
 
@@ -46,7 +48,9 @@ The unit reads the document once, when it starts. A document that does not match
 
 ## Operations
 
-Health as in every unit; without a current halt state or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+
+The unit reads the rule documents of K11 when it starts and every minute after that, and uses the last ones for five minutes at the most. `prohibitions` is a notice when they are not renewed, and when a rule cannot be read; every request that such a rule is about ends with `k20.halted.rules`. The log names the prohibitions in force whenever they have changed, and for each rule without an answer the rule, the line and the reason.
 
 The database holds the IDs of used tokens until an hour after their end; while they are not forgotten, `used tokens` is a notice. All instances of a guardian share it. It must not lose what it has confirmed, so `synchronous_commit` stays on and a standby is synchronous. It needs no backup: after a loss the unit starts with an empty one. In the first half minute of a new database every request ends with `k20.halted.memory`, because nobody can say whether its token was used before.
 

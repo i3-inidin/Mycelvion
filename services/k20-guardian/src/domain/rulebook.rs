@@ -7,14 +7,16 @@ mod module;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use mycelvion_jose_pq::KeySet;
 use mycelvion_wire::Area;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::action_type::Access;
-use super::detect::Facts;
+use super::action_type::{Access, ActionType};
+use super::detect::{Detector, Facts};
+use super::parameters::Parameters;
 use document::{Kind, Rule, Tier};
 
 pub use document::{Document, PURPOSE, Unfit};
@@ -39,8 +41,22 @@ pub struct Question<'a> {
     pub facts: &'a Facts,
 }
 
+/// An action that the prohibitions are asked about. It has copies of its own, because the rules are
+/// asked on another thread.
+pub struct Subject {
+    /// The type of the action.
+    pub action: Arc<ActionType>,
+    /// The target as the task plan names it.
+    pub target: String,
+    /// The parameters as they were in the request.
+    pub parameters: Parameters,
+    /// Where the action takes place.
+    pub area: Area,
+}
+
 /// The prohibitions in force, those of the product and those of every area.
 pub struct Book {
+    /// Sorted by their names.
     prohibitions: Vec<Prohibition>,
 }
 
@@ -90,23 +106,50 @@ impl Book {
                 });
             }
         }
-        if has_baseline {
-            Ok(Self { prohibitions })
-        } else {
-            Err(Unfit::NoBaseline)
+        if !has_baseline {
+            return Err(Unfit::NoBaseline);
         }
+        prohibitions.sort_by(|one, other| one.name.cmp(&other.name));
+        Ok(Self { prohibitions })
     }
 
-    /// Asks every prohibition that applies to an action in an area.
+    /// Returns the names of all prohibitions.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.prohibitions.iter().map(|rule| rule.name.as_str())
+    }
+
+    /// Returns the prohibitions that can never answer, and why.
+    pub fn unreadable(&self) -> impl Iterator<Item = (&str, &NoAnswer)> {
+        let all = self.prohibitions.iter();
+        all.filter_map(|rule| Some((rule.name.as_str(), rule.module.as_ref().err()?)))
+    }
+
+    /// Asks every prohibition that applies to an action, with the facts that the detectors find in
+    /// it.
     ///
     /// # Errors
     ///
-    /// Returns [`NoAnswer`] when no rule can be asked about the request.
-    pub fn ask(&self, area: &Area, question: &Question<'_>) -> Result<Verdict, NoAnswer> {
-        let input = Input::new(question)?;
+    /// Returns [`NoAnswer`] when no rule can be asked about the action.
+    pub fn ask(&self, subject: &Subject, detector: &Detector) -> Result<Verdict, NoAnswer> {
+        let Subject {
+            action,
+            target,
+            parameters,
+            area,
+        } = subject;
+        let content = action.content(parameters);
+        let content = content.map_err(|_| NoAnswer::NoQuestion)?;
+        let facts = detector.facts(&content);
+        let input = Input::new(&Question {
+            action: &action.name,
+            mode: action.mode,
+            target,
+            parameters: parameters.values(),
+            facts: &facts,
+        })?;
         let mut verdict = Verdict::default();
         for rule in &self.prohibitions {
-            if !rule.applies(area, question.action) {
+            if !rule.applies(area, &action.name) {
                 continue;
             }
             match rule.speaks(&input) {

@@ -63,6 +63,7 @@ async fn nothing_goes_on_when_somebody_is_missing() {
         ("halted.keys", "halted/keys of nobody knows []", 0),
         ("halted.provider", "halted/provider of the token []", 0),
         ("halted.rules", "halted/rules of the token []", 0),
+        ("unavailable.not_built", "", 0),
         ("unavailable.target", "", 0),
         ("halted.memory", "halted/memory of the token []", 1),
     ] {

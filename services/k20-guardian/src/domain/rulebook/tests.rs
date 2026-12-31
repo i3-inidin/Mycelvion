@@ -1,71 +1,20 @@
 //! Which rule documents the guardian believes, and which prohibitions it asks about a request.
 
-use mycelvion_jose_pq::{Algorithm, Refusal};
-use mycelvion_trust::local_kernel::LocalKeys;
-use mycelvion_wire::{Area, Hash, canonical};
+use std::sync::Arc;
+
+use mycelvion_jose_pq::Refusal;
+use mycelvion_wire::{Area, Hash};
 use serde_json::{Value, json};
 
-use super::{Book, NoAnswer, PURPOSE, Question, Unfit, Verdict};
+use super::{Book, NoAnswer, Subject, Unfit, Verdict};
 use crate::domain::action_type::ActionTypes;
 use crate::domain::detect::Detector;
 use crate::domain::parameters::Parameters;
+use crate::domain::sample::{RuleSigner, prohibition};
 
-/// Version 1 of the prohibition that K11 ships, without its tests.
-const SHIPPED: &str = include_str!("../../../tests/shipped-prohibition.json");
-/// The hash of this version in K11.
+/// The hash that version 1 of the shipped prohibition has in K11.
 const HASH: &str = "sha256:2f0b39082e6555d390b403415b8ca3119041f69a6d94f23cc4596b70b1df092d";
 const NUMBER: &str = "DE89 3704 0044 0532 0130 00";
-
-/// Signs rule documents like K11.
-struct Signer(LocalKeys);
-
-impl Signer {
-    fn new() -> Self {
-        let keys = LocalKeys::default();
-        keys.renew(PURPOSE, Some(Algorithm::EdDsa)).unwrap();
-        Self(keys)
-    }
-
-    /// Returns the first version of a rule document that is in force.
-    fn document(&self, content: &Value) -> Value {
-        let hash = Hash::sha256(&canonical(content).unwrap());
-        let area = content["area"].as_str().unwrap_or_default();
-        let signed = json!({"area": area, "hash": hash, "id": content["id"], "version": 1});
-        let signature = self.0.sign(PURPOSE, &canonical(&signed).unwrap());
-        json!({
-            "content": content, "version": 1, "state": "active", "hash": hash,
-            "signature": signature.unwrap().detach(),
-        })
-    }
-
-    /// Returns the shipped prohibition as K11 gives it out.
-    fn shipped(&self) -> Value {
-        self.document(&serde_json::from_str(SHIPPED).unwrap())
-    }
-
-    /// Puts prohibitions in force, the shipped one first.
-    fn in_force(&self, contents: &[Value]) -> Book {
-        let mut documents = vec![self.shipped()];
-        documents.extend(contents.iter().map(|content| self.document(content)));
-        self.book(documents).unwrap()
-    }
-
-    /// Takes over a list of documents.
-    fn book(&self, documents: Vec<Value>) -> Result<Book, Unfit> {
-        let keys = self.0.published(PURPOSE).unwrap().unwrap();
-        let documents = serde_json::from_value(Value::Array(documents));
-        Book::new(documents.unwrap(), &keys)
-    }
-}
-
-/// Returns the content of a prohibition for every action.
-fn prohibition(id: &str, rule: &str) -> Value {
-    json!({
-        "id": id, "tier": "default", "type": "prohibition", "title": "A rule of a test",
-        "reason_code": "test", "owner": "test", "action_types": ["*"],
-        "rego": format!("package rule\n{rule}\n"),
-    })
-}
 
 /// Returns the parameters for the start of a workflow.
 fn start() -> Value {
@@ -75,18 +24,15 @@ fn start() -> Value {
 /// Asks about an action, with what the detectors find in its parameters.
 fn ask(book: &Book, area: &str, action: &str, parameters: Value) -> Verdict {
     let types = ActionTypes::new([].into()).unwrap();
-    let action = types.find(action).unwrap();
-    let parameters = Parameters::new(serde_json::from_value(parameters).unwrap()).unwrap();
-    let detector = Detector::new(["example.org".to_owned()]);
-    let facts = detector.facts(&action.content(&parameters).unwrap());
-    let question = Question {
-        action: &action.name,
-        mode: action.mode,
-        target: "graph:mailbox/self",
-        parameters: parameters.values(),
-        facts: &facts,
+    let parameters = Parameters::new(serde_json::from_value(parameters).unwrap());
+    let subject = Subject {
+        action: Arc::clone(types.find(action).unwrap()),
+        target: "graph:mailbox/self".to_owned(),
+        parameters: parameters.unwrap(),
+        area: Area::parse(area).unwrap(),
     };
-    book.ask(&Area::parse(area).unwrap(), &question).unwrap()
+    let detector = Detector::new(["example.org".to_owned()]);
+    book.ask(&subject, &detector).unwrap()
 }
 
 /// Returns the verdict that only these rules speak.
@@ -99,7 +45,7 @@ fn spoken(names: &[&str]) -> Verdict {
 
 #[test]
 fn no_account_number_leaves_in_a_text() {
-    let signer = Signer::new();
+    let signer = RuleSigner::new();
     let shipped = signer.shipped();
     assert_eq!(shipped["hash"], HASH);
     let book = signer.book(vec![shipped]).unwrap();
@@ -122,26 +68,28 @@ fn no_account_number_leaves_in_a_text() {
 
 #[test]
 fn a_prohibition_of_an_area_applies_only_there() {
-    let signer = Signer::new();
+    let signer = RuleSigner::new();
     let mut legal = prohibition("legal.no-start", "deny := true");
     legal["area"] = json!("legal");
     let everywhere = prohibition("default.no-start", "deny := true");
     let book = signer.in_force(&[legal, everywhere]);
     let start = |area| ask(&book, area, "workflow.start", start());
     assert_eq!(start("default"), spoken(&["default.no-start@1"]));
-    let both = spoken(&["legal.no-start@1", "default.no-start@1"]);
+    let both = spoken(&["default.no-start@1", "legal.no-start@1"]);
     assert_eq!(start("legal"), both);
 }
 
 #[test]
 fn a_rule_without_an_answer_silences_no_other() {
-    let signer = Signer::new();
+    let signer = RuleSigner::new();
     let rules = [
         ("a.unreadable", "allow := true"),
         ("b.failing", "deny if to_number(input.target) > 1"),
         ("c.speaking", "deny if input.mode == \"write\""),
     ];
     let book = signer.in_force(&rules.map(|(id, rule)| prohibition(id, rule)));
+    let unreadable: Vec<_> = book.unreadable().map(|(name, _)| name).collect();
+    assert_eq!(unreadable, ["a.unreadable@1"]);
     let verdict = ask(&book, "default", "workflow.start", start());
     assert_eq!(verdict.spoken, ["c.speaking@1"]);
     let [(first, unreadable), (second, failed)] = &verdict.unanswered[..] else {
@@ -154,7 +102,7 @@ fn a_rule_without_an_answer_silences_no_other() {
 
 #[test]
 fn what_k11_has_not_signed_is_not_believed() {
-    let signer = Signer::new();
+    let signer = RuleSigner::new();
     let name = "baseline.text.account-number@1".to_owned();
     let shipped = signer.shipped();
     let refused = |member: &str, value: Value| {
@@ -169,7 +117,7 @@ fn what_k11_has_not_signed_is_not_believed() {
     let signature = |refusal| Some(Unfit::Signature(name.clone(), refusal));
     let none = signature(Refusal::Unexpected("no signature"));
     assert_eq!(refused("/signature", Value::Null), none);
-    let foreign = Signer::new().shipped()["signature"].clone();
+    let foreign = RuleSigner::new().shipped()["signature"].clone();
     let foreign = refused("/signature", foreign);
     assert_eq!(foreign, signature(Refusal::Signature));
     let second = Unfit::Signature(name.replace("@1", "@2"), Refusal::Signature);
@@ -180,7 +128,7 @@ fn what_k11_has_not_signed_is_not_believed() {
 
 #[test]
 fn a_list_that_cannot_be_complete_is_not_believed() {
-    let signer = Signer::new();
+    let signer = RuleSigner::new();
     let refused = |documents| signer.book(documents).err();
     assert_eq!(refused(vec![]), Some(Unfit::NoBaseline));
     let own = signer.document(&prohibition("default.own", "deny := false"));
