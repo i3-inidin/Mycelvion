@@ -22,21 +22,35 @@ same_compiler() {
 same_compiler go.Dockerfile "golang:$(cat .go-version)"
 same_compiler rust.Dockerfile "rust:$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
 
-# A service with a Dockerfile of its own (guideline 1.2) has the same bases as all the others of its
-# language, and builds the files of a web application with the tools of the checks.
+# A service with a Dockerfile of its own (guideline 1.2) has the bases of all others of its language, and
+# builds the files of a web application with the tools of the checks. It takes nothing from any other image.
 same_tools() {
-  local file="$1" shared="$2" image
+  local file="$1" shared="$2" node bases stages image stage manager
+  node="node:$(cat .nvmrc)-"
+  bases=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$shared")
   while read -r image; do
     if ! grep -qF "FROM $image" "$file"; then
       echo "::error::$file does not use $image, as $shared does"
       exit 1
     fi
-  done < <(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$shared")
-  if grep -q '^FROM node:' "$file" && ! grep -q "^FROM node:$(cat .nvmrc)-" "$file"; then
-    echo "::error::$file does not use the Node.js of .nvmrc"
-    exit 1
-  fi
-  local manager
+  done <<<"$bases"
+  while read -r _ image _; do
+    if ! [[ "$image" =~ ^[^@]+@sha256:[0-9a-f]{64}$ ]]; then
+      echo "::error::$file names $image without a digest"
+      exit 1
+    fi
+    if [[ "$image" != "$node"* ]] && ! grep -qxF "$image" <<<"$bases"; then
+      echo "::error::$file uses $image, which is neither in $shared nor the Node.js of .nvmrc"
+      exit 1
+    fi
+  done < <(grep -iE '^[[:space:]]*FROM[[:space:]]' "$file")
+  stages=$(sed -nE 's/^[[:space:]]*FROM[[:space:]].*[[:space:]]AS[[:space:]]+([^[:space:]]+).*/\1/Ip' "$file")
+  while read -r stage; do
+    if ! grep -qxF "$stage" <<<"$stages"; then
+      echo "::error::$file takes files from $stage, which is none of its stages"
+      exit 1
+    fi
+  done < <(grep -v '^[[:space:]]*#' "$file" | grep -oE '\bfrom=[^ ,]+' | cut -d = -f 2)
   manager=$(sed -n 's/^  PNPM_VERSION: //p' .github/workflows/units.yml)
   if grep -q '/pnpm/releases/' "$file" && ! grep -qF "/pnpm/releases/download/v$manager/" "$file"; then
     echo "::error::$file does not use pnpm $manager, as units.yml does"

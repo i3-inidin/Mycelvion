@@ -27,7 +27,8 @@ export async function licencesOf(unit: string, files: readonly string[]): Promis
 }
 
 /**
- * Writes name, version and licence of these packages into a directory, each as its package.json.
+ * Writes name, version and licence of these packages into a directory, each as its package.json in
+ * <name>/<version>, because the script can have two versions of one package.
  * The script itself does not say what it is made of, so a scan of the image looks here (guideline
  * 6.4).
  */
@@ -38,7 +39,7 @@ export async function describePackages(
 ): Promise<void> {
   for (const source of packagesOf(unit, files)) {
     const { name, version, license } = await manifestOf(source);
-    const place = join(directory, name);
+    const place = join(directory, name, version);
     await mkdir(place, { recursive: true });
     await writeFile(join(place, "package.json"), JSON.stringify({ name, version, license }));
   }

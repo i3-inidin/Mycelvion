@@ -19,7 +19,7 @@ RUN for each in libs/ts-problem libs/ts-contract services/k01-web; do \
       /pnpm/pnpm --dir "$each" install --frozen-lockfile || exit 1; \
     done
 ARG VERSION
-RUN node services/k01-web/build/build.ts /application "${VERSION}" /packages
+RUN --network=none node services/k01-web/build/build.ts /application "${VERSION}" /packages
 
 FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 ARG UNIT
@@ -49,6 +49,8 @@ COPY --from=application /application /application
 # What the script of the application is made of, for whoever looks at the image.
 COPY --from=application /packages /packages
 USER 65532:65532
+# The program refuses files that it would not start with, so no such image is ever made.
+RUN --network=none ["/unit", "-check-application"]
 EXPOSE 8443
 HEALTHCHECK --interval=5s --timeout=4s --start-period=2m CMD ["/unit", "-health"]
 ENTRYPOINT ["/unit"]

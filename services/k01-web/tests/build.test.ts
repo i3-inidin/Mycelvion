@@ -50,10 +50,14 @@ test("a scan of the image finds the packages that are in the script", async () =
   const found = (await readdir(join(directory, "packages"))).sort();
   assert.deepEqual(found, ["react", "react-dom", "scheduler"]);
   for (const name of found) {
-    const text = await readFile(join(directory, "packages", name, "package.json"), "utf8");
+    const versions = await readdir(join(directory, "packages", name));
+    assert.equal(versions.length, 1);
+    const place = join(directory, "packages", name, versions[0] ?? "", "package.json");
+    const text = await readFile(place, "utf8");
     const manifest = JSON.parse(text) as Readonly<Record<string, string>>;
     assert.equal(manifest["name"], name);
     assert.match(manifest["version"] ?? "", /^\d+\.\d+\.\d+$/);
+    assert.equal(manifest["version"], versions[0]);
     assert.equal(manifest["license"], "MIT");
   }
 });
