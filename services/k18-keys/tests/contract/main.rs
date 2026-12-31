@@ -23,7 +23,7 @@ const NO_JOURNAL: &str = "k18.halted.journal";
 const NOT_COMPARED: &str = "k18.halted.evidence";
 
 /// One request for every operation of the contract, and what it is answered with.
-const REQUESTS: [(&str, &str, &str, &str); 11] = [
+const REQUESTS: [(&str, &str, &str, &str); 13] = [
     (
         "POST",
         "/v1/sign",
@@ -66,6 +66,17 @@ const REQUESTS: [(&str, &str, &str, &str); 11] = [
     ("GET", "/v1/health", "", "halted"),
     ("GET", "/v1/jwks/k19.action-token", "", NOT_COMPARED),
     ("GET", "/.well-known/jwks.json", "", NOT_COMPARED),
+    ("GET", "/v1/jwks/k13.checkpoint/locked", "", NO_JOURNAL),
+    (
+        "POST",
+        "/v1/signatures/confirm",
+        r#"{"purpose": "k13.checkpoint", "signatures": [{"key": "k13.checkpoint/classical@1",
+            "input":
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "signature":
+                "sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}"#,
+        NO_JOURNAL,
+    ),
 ];
 
 /// Returns the server of the unit without anything around it.

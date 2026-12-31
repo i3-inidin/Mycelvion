@@ -3,6 +3,7 @@
 
 mod attest;
 mod compare;
+mod confirm;
 mod create;
 mod describe;
 mod destroy;
@@ -32,10 +33,12 @@ use super::keys::{KeyTable, KeyVersion, State};
 use super::lock_list::LockList;
 use super::rules::{Rule, Rules};
 use super::sections::Sections;
+use super::signatures::Signatures;
 use super::store::KeyStore;
 
 use proofs::Proofs;
 
+pub use confirm::LockedKey;
 pub use create::CreateOrder;
 pub use describe::Description;
 pub use destroy::DestroyOrder;
@@ -53,6 +56,8 @@ pub struct Ports {
     pub journal: Arc<dyn Journal>,
     /// The sections of all journals.
     pub sections: Arc<dyn Sections>,
+    /// The signatures in all journals.
+    pub signatures: Arc<dyn Signatures>,
     /// The destructions of keys.
     pub destructions: Arc<dyn Destructions>,
     /// The destructions that only the evidence chain knows.
@@ -74,6 +79,7 @@ pub struct Facade {
     store: Arc<dyn KeyStore>,
     journal: Arc<dyn Journal>,
     sections: Arc<dyn Sections>,
+    signatures: Arc<dyn Signatures>,
     destructions: Arc<dyn Destructions>,
     list: Arc<dyn DestructionList>,
     locks: Arc<dyn LockList>,
@@ -101,6 +107,7 @@ impl Facade {
             store: ports.store,
             journal: ports.journal,
             sections: ports.sections,
+            signatures: ports.signatures,
             destructions: ports.destructions,
             list: ports.list,
             locks: ports.locks,

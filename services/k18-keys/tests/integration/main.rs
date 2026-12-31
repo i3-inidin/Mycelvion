@@ -4,6 +4,7 @@
 mod bench;
 mod caller;
 mod chain;
+mod confirm;
 mod destruction;
 mod facade;
 mod journal;

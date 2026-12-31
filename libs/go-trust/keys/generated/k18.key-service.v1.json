@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.6.5",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k02",
@@ -462,6 +462,103 @@
     },
     "503": {
      "application/problem+json": "op.jwksForPurpose.503"
+    }
+   }
+  },
+  {
+   "id": "getLockedKeys",
+   "method": "GET",
+   "path": "/v1/jwks/{purpose}/locked",
+   "summary": "Versions of a purpose that nobody may trust any more",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "purpose",
+     "in": "path",
+     "required": true,
+     "schema": "op.getLockedKeys.parameter.purpose"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getLockedKeys.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getLockedKeys.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getLockedKeys.200"
+    },
+    "403": {
+     "application/problem+json": "op.getLockedKeys.403"
+    },
+    "404": {
+     "application/problem+json": "op.getLockedKeys.404"
+    },
+    "503": {
+     "application/problem+json": "op.getLockedKeys.503"
+    }
+   }
+  },
+  {
+   "id": "confirmSignatures",
+   "method": "POST",
+   "path": "/v1/signatures/confirm",
+   "summary": "Whether K18 has made signatures",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmSignatures.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmSignatures.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmSignatures.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.confirmSignatures.200"
+    },
+    "400": {
+     "application/problem+json": "op.confirmSignatures.400"
+    },
+    "403": {
+     "application/problem+json": "op.confirmSignatures.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirmSignatures.404"
+    },
+    "429": {
+     "application/problem+json": "op.confirmSignatures.429"
+    },
+    "503": {
+     "application/problem+json": "op.confirmSignatures.503"
     }
    }
   },
@@ -1351,50 +1448,53 @@
      "keys": {
       "type": "array",
       "items": {
-       "type": "object",
-       "required": [
-        "kty",
-        "kid",
-        "alg",
-        "use"
-       ],
-       "properties": {
-        "kty": {
-         "type": "string"
-        },
-        "kid": {
-         "description": "Key reference with version",
-         "type": "string"
-        },
-        "alg": {
-         "type": "string"
-        },
-        "use": {
-         "type": "string",
-         "const": "sig"
-        },
-        "crv": {
-         "type": "string"
-        },
-        "x": {
-         "type": "string"
-        },
-        "y": {
-         "type": "string"
-        },
-        "pub": {
-         "description": "Public key for ML-DSA (kty AKP, RFC 9964)",
-         "type": "string"
-        },
-        "x-mycelvion-state": {
-         "type": "string",
-         "enum": [
-          "active",
-          "verify_only"
-         ]
-        }
-       }
+       "$ref": "#/$defs/k18-key-service.Jwk"
       }
+     }
+    }
+   },
+   "k18-key-service.Jwk": {
+    "type": "object",
+    "required": [
+     "kty",
+     "kid",
+     "alg",
+     "use"
+    ],
+    "properties": {
+     "kty": {
+      "type": "string"
+     },
+     "kid": {
+      "description": "Key reference with version",
+      "type": "string"
+     },
+     "alg": {
+      "type": "string"
+     },
+     "use": {
+      "type": "string",
+      "const": "sig"
+     },
+     "crv": {
+      "type": "string"
+     },
+     "x": {
+      "type": "string"
+     },
+     "y": {
+      "type": "string"
+     },
+     "pub": {
+      "description": "Public key for ML-DSA (kty AKP, RFC 9964)",
+      "type": "string"
+     },
+     "x-mycelvion-state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "verify_only"
+      ]
      }
     }
    },
@@ -1415,6 +1515,147 @@
    },
    "op.jwksForPurpose.parameter.ring": {
     "$ref": "#/$defs/k18-key-service.RingId"
+   },
+   "k18-key-service.LockedKeys": {
+    "type": "object",
+    "required": [
+     "locked"
+    ],
+    "properties": {
+     "locked": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "key"
+       ],
+       "properties": {
+        "key": {
+         "description": "The public key as it was in the key set, without x-mycelvion-state",
+         "$ref": "#/$defs/k18-key-service.Jwk"
+        },
+        "locked_at": {
+         "description": "When K18 has locked it, or locked it again after a restore. Missing for a few seconds, while a halt names the version and the lock is not written yet; ask again then. It says nothing about signatures: a leak can be older than the lock.\n",
+         "$ref": "#/$defs/common.Timestamp"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.getLockedKeys.200": {
+    "$ref": "#/$defs/k18-key-service.LockedKeys"
+   },
+   "op.getLockedKeys.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLockedKeys.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLockedKeys.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLockedKeys.parameter.purpose": {
+    "$ref": "#/$defs/k18-key-service.PurposeName"
+   },
+   "op.getLockedKeys.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getLockedKeys.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k18-key-service.ConfirmRequest": {
+    "type": "object",
+    "required": [
+     "purpose",
+     "signatures"
+    ],
+    "properties": {
+     "purpose": {
+      "$ref": "#/$defs/k18-key-service.PurposeName"
+     },
+     "signatures": {
+      "description": "All signatures of one call, one for each algorithm of the purpose, in any order",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "key",
+        "input",
+        "signature"
+       ],
+       "properties": {
+        "key": {
+         "description": "The version that is said to have signed",
+         "$ref": "#/$defs/common.KeyRef"
+        },
+        "input": {
+         "description": "What the journal keeps of the input: SHA-256 of `message` or of the 64 bytes of `mu`; for ES256 and ES384 the `hash` itself\n",
+         "$ref": "#/$defs/common.Hash"
+        },
+        "signature": {
+         "description": "SHA-256 of the signature, of its bytes and not of their base64url form",
+         "$ref": "#/$defs/common.Hash"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.confirmSignatures.request": {
+    "$ref": "#/$defs/k18-key-service.ConfirmRequest"
+   },
+   "k18-key-service.ConfirmResult": {
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "properties": {
+     "result": {
+      "description": "`made` only if one entry of the journal has all of them",
+      "type": "string",
+      "enum": [
+       "made",
+       "not_found"
+      ]
+     },
+     "time": {
+      "description": "With `made`, the time of the entry",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "journal": {
+      "description": "With `made`, the place of the entry",
+      "$ref": "#/$defs/k18-key-service.JournalRef"
+     }
+    }
+   },
+   "op.confirmSignatures.200": {
+    "$ref": "#/$defs/k18-key-service.ConfirmResult"
+   },
+   "op.confirmSignatures.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmSignatures.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmSignatures.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmSignatures.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmSignatures.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirmSignatures.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.confirmSignatures.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    },
    "op.jwksAll.200": {
     "$ref": "#/$defs/k18-key-service.JwkSet"

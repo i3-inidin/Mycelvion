@@ -92,11 +92,13 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let key_store = config.store.workload();
     let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let (list, locks) = (Arc::clone(&table), Arc::clone(&table));
+    let signatures = Arc::clone(&table);
     let ports = Ports {
         table,
         store: store(base, config.store)?,
         journal: Arc::clone(&journal),
         sections,
+        signatures,
         destructions,
         list,
         locks,
