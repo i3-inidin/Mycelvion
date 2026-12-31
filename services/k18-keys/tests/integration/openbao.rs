@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use http::Response;
 use k18_keys::adapters::openbao::{OpenBao, Place, WORKLOAD};
-use k18_keys::domain::Refusal;
+use k18_keys::adapters::test_store::TestStore;
 use k18_keys::domain::keys::Kind;
 use k18_keys::domain::store::KeyStore;
 use mycelvion_contract::with_causes;
@@ -19,7 +19,7 @@ use tokio::time::sleep;
 
 use crate::postgres::TestDatabase;
 use crate::running::watch_with;
-use crate::stores::{destroys, file, signs, wraps};
+use crate::stores::{created, destroys, file, signs, wraps};
 
 /// The version that the installation uses.
 const IMAGE: &str = "openbao/openbao:2.7.4@\
@@ -157,8 +157,8 @@ async fn the_unit_works_with_openbao() {
     test.await;
 }
 
-/// Asks for a sign of life of somebody who answers everything alike.
-async fn check(status: u16, answer: &Value) -> Result<(), Refusal> {
+/// Returns a key store that answers everything alike, as long as its installation is there.
+async fn played(status: u16, answer: &Value) -> (Installation, OpenBao) {
     let installation = Installation::new().unwrap();
     let text = answer.to_string();
     let played = installation.play(WORKLOAD, move |_| {
@@ -168,7 +168,21 @@ async fn check(status: u16, answer: &Value) -> Result<(), Refusal> {
     let address = played.await.unwrap();
     let token = file();
     fs::write(&token, "not a token").unwrap();
-    store(&installation, address, token).await.check().await
+    let store = store(&installation, address, token).await;
+    (installation, store)
+}
+
+#[tokio::test]
+async fn a_missing_engine_is_no_destroyed_key() {
+    let elsewhere = TestStore::open(file()).unwrap();
+    let key = created(&elsewhere, "k12.user/one", Kind::Wrapping).await;
+    let (_there, missing) = played(404, &json!({"errors": []})).await;
+    missing.destroy(&key).await.unwrap();
+    let reason = "no handler for route \"transit/keys/one\". route entry not found.";
+    let (_there, other) = played(404, &json!({"errors": [reason]})).await;
+    let refused = other.destroy(&key).await.unwrap_err();
+    assert_eq!(refused.code(), "halted.store");
+    assert!(with_causes(&refused).contains("no handler"));
 }
 
 #[tokio::test]
@@ -185,7 +199,8 @@ async fn whatever_else_openbao_says_is_a_failure() {
         (200, json!({"data": {"ttl": "soon"}}), "no answer"),
         (200, json!("x".repeat(70_000)), "no answer"),
     ] {
-        let refused = check(status, &answer).await.unwrap_err();
+        let (_there, store) = played(status, &answer).await;
+        let refused = store.check().await.unwrap_err();
         assert_eq!(refused.code(), "halted.store");
         let reason = with_causes(&refused);
         assert!(reason.contains(expected), "{reason}");

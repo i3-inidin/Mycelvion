@@ -169,14 +169,20 @@ impl Facade {
         Ok(known)
     }
 
-    /// Lets the key store destroy the versions that it still has.
+    /// Lets the key store destroy the versions that it still has. One that it does not have counts
+    /// as destroyed, so it has to show first that it is the store of these keys.
     async fn remove(&self, content: &Content) -> Result<(), Refusal> {
+        let mut left = Vec::new();
         for reference in content.keys().map_err(defect)? {
             let found = self.table.version(&reference).await?;
-            if let Some(version) = found.filter(|version| version.destroyed_at.is_none()) {
-                self.check_store(&version)?;
-                self.store.destroy(&version).await?;
-            }
+            left.extend(found.filter(|version| version.destroyed_at.is_none()));
+        }
+        if !left.is_empty() {
+            self.recognise_store().await?;
+        }
+        for version in &left {
+            self.check_store(version)?;
+            self.store.destroy(version).await?;
         }
         Ok(())
     }

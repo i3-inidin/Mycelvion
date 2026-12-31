@@ -117,7 +117,7 @@ impl OpenBao {
         let path = self.path("keys", id);
         match self.connection.send(Method::GET, &path, None).await {
             Ok(_) => Ok(true),
-            Err(fault) if fault.is(StatusCode::NOT_FOUND) => Ok(false),
+            Err(fault) if fault.is_missing() => Ok(false),
             Err(fault) => Err(fault),
         }
     }

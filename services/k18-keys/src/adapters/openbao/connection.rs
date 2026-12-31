@@ -48,6 +48,13 @@ impl Fault {
     pub fn is(&self, expected: StatusCode) -> bool {
         matches!(self, Self::Refused { status, .. } if *status == expected)
     }
+
+    /// Reports whether only the thing that was asked for is missing. When the engine is missing,
+    /// `OpenBao` answers with the same status, but it says so.
+    pub fn is_missing(&self) -> bool {
+        self.is(StatusCode::NOT_FOUND)
+            && matches!(self, Self::Refused { reason, .. } if reason.is_empty())
+    }
 }
 
 /// The part of an answer that differs.

@@ -8,16 +8,22 @@ use super::{Facade, stopped};
 use crate::domain::Refusal;
 use crate::domain::admission::Target;
 use crate::domain::keys::{KeyVersion, Kind, State};
+use crate::domain::rules::Rule;
 use crate::domain::store::Input;
 
 /// The purpose of the keys with which K18 signs what it states itself.
 const PURPOSE: &str = "k18.journal";
 
 impl Facade {
+    /// Returns the rule of these keys.
+    pub(super) fn journal_rule(&self) -> Result<&Rule, Refusal> {
+        let rule = self.admission.rules().of(PURPOSE);
+        rule.ok_or_else(|| Refusal::Defect(format!("no rule for {PURPOSE}").into()))
+    }
+
     /// Signs a statement with both keys of the journal.
     pub(super) async fn attest(&self, statement: &[u8]) -> Result<SignatureSet, Refusal> {
-        let rule = self.admission.rules().of(PURPOSE);
-        let rule = rule.ok_or_else(|| Refusal::Defect(format!("no rule for {PURPOSE}").into()))?;
+        let rule = self.journal_rule()?;
         let target = Target::new(rule, None)?;
         let now = Timestamp::now();
         let mut keys = Vec::new();
