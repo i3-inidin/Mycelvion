@@ -52,6 +52,18 @@ func TestOldKeysOpenOldNotes(t *testing.T) {
 	}
 }
 
+// Whoever gets a note without knowing the installation needs the keys that have signed it, and no others.
+func TestWhoHasSignedANote(t *testing.T) {
+	old, current := checkpointtest.New(t, "1"), checkpointtest.New(t, "2")
+	by, err := checkpoint.Signers(old.Note(t, tree), origin, slices.Concat(current.Keys, old.Keys)...)
+	if err != nil || len(by) != 2 || by[0].KeyID != old.Keys[0].KeyID || by[1].KeyID != old.Keys[1].KeyID {
+		t.Errorf("signed by %+v, %v", by, err)
+	}
+	if by, err := checkpoint.Signers(old.Note(t, tree), origin, current.Keys...); err == nil {
+		t.Errorf("without the old keys: %+v", by)
+	}
+}
+
 // material returns a public key as its standard writes it.
 func material(t *testing.T, key jose.PublicKey) []byte {
 	t.Helper()

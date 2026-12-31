@@ -77,31 +77,45 @@ func Sign(
 // Open checks the note of a tree and returns what it says. The keys are those the reader trusts, of all
 // versions; signatures by others, such as a witness, neither help nor harm.
 func Open(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, error) {
-	known, algorithms := make([]note.Verifier, 0, len(keys)), map[uint32]jose.Algorithm{}
+	said, _, err := read(signed, origin, keys)
+	return said, err
+}
+
+// Signers checks the note of a tree like Open and returns those of the keys that have signed it. They go
+// with the note to somebody who does not have the keys of the installation.
+func Signers(signed []byte, origin string, keys ...jose.PublicKey) ([]jose.PublicKey, error) {
+	_, by, err := read(signed, origin, keys)
+	return by, err
+}
+
+// read checks a note and returns what it says and who has signed it.
+func read(signed []byte, origin string, keys []jose.PublicKey) (Checkpoint, []jose.PublicKey, error) {
+	known, owners := make([]note.Verifier, 0, len(keys)), map[uint32]jose.PublicKey{}
 	for _, key := range keys {
 		trusted, err := signatoryFor(origin, key)
 		if err != nil {
-			return Checkpoint{}, err
+			return Checkpoint{}, nil, err
 		}
-		known, algorithms[trusted.id] = append(known, trusted), key.Algorithm
+		known, owners[trusted.id] = append(known, trusted), key
 	}
 	opened, err := note.Open(signed, note.VerifierList(known...))
 	if err != nil {
-		return Checkpoint{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return Checkpoint{}, nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	valid := map[jose.Algorithm]bool{}
+	by, valid := []jose.PublicKey{}, map[jose.Algorithm]bool{}
 	for _, each := range opened.Sigs {
-		valid[algorithms[each.Hash]] = true
+		key := owners[each.Hash]
+		by, valid[key.Algorithm] = append(by, key), true
 	}
 	if !valid[jose.EdDSA] || !valid[jose.MLDSA65] {
-		return Checkpoint{}, fmt.Errorf("%w: it needs a signature with %s and one with %s", ErrInvalid,
+		return Checkpoint{}, nil, fmt.Errorf("%w: it needs a signature with %s and one with %s", ErrInvalid,
 			jose.EdDSA, jose.MLDSA65)
 	}
 	said, err := parse(opened.Text)
 	if err == nil && said.Origin != origin {
 		err = fmt.Errorf("%w: it is about the tree %.200q", ErrInvalid, said.Origin)
 	}
-	return said, err
+	return said, by, err
 }
 
 // text returns the text of the note: three lines and no extension.

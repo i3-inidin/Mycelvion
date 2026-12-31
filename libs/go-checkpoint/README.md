@@ -2,12 +2,12 @@
 
 ## Purpose
 
-The checkpoints of the evidence chain: signed notes in the form of C2SP [`tlog-checkpoint`](https://c2sp.org/tlog-checkpoint) that say which root the tree has at a size, and what they prove about entries and about each other; and the time stamps by which an authority outside of the installation says when a checkpoint existed ([K13 LLD 4](../../docs/components/K13-evidence-chain/lld.md)). Owner: K13. Consumers: `k13-checkpoint`, which signs checkpoints and gets time stamps, and `k13-verifier`, which checks both outside of an installation.
+The checkpoints of the evidence chain: signed notes in the form of C2SP [`tlog-checkpoint`](https://c2sp.org/tlog-checkpoint) that say which root the tree has at a size, and what they prove about entries and about each other; and the time stamps by which an authority outside of the installation says when a checkpoint existed ([K13 LLD 4](../../docs/components/K13-evidence-chain/lld.md)). Owner: K13. Consumers: `k13-checkpoint`, which signs checkpoints and gets time stamps, `k13-verifier`, which checks both outside of an installation, and `k17-privacy`, which checks the proofs that go into its proof packages.
 
 | Package | What it does |
 |---|---|
 | `checkpoint` | Signs notes, opens them, and checks proofs against them |
-| `checkpointtest` | Signs notes in tests with keys that exist only there |
+| `checkpointtest` | Signs notes in tests with keys that exist only there, and grows a tree that gives proofs |
 | `timestamp` | Asks for time stamps (RFC 3161) and checks them against the authorities the reader trusts |
 | `timestamptest` | Plays an authority in tests, with a certificate that exists only there: `New` for a test, `Template` and `With` for a program that plays the world around an installation and has an authority for certificates of its own |
 
