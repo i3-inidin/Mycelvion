@@ -17,6 +17,8 @@ import (
 const (
 	// release is the type of the entry about a halt that ends.
 	release = "k14.release"
+	// releaser is the name in the certificate of the only unit that writes it.
+	releaser = "k14"
 	// observation is the change with which K14 has let a halt go.
 	observation = "observation"
 	// releases is how many entries of this type are looked at together.
@@ -79,7 +81,15 @@ func (c *Chain) confirms(placed Placed) bool {
 		Second bool `json:"second_person"`
 	}
 	err := json.Unmarshal(placed.Entry.Fields, &said)
-	return err == nil && said.Change == observation && said.Second && said.At.After(c.began.at.Time)
+	if err != nil || said.Change != observation || !said.Second || !said.At.After(c.began.at.Time) {
+		return false
+	}
+	if writer := c.nameOf(releaser); placed.Entry.Source != writer {
+		c.log.Error("a release by somebody else than K14 does not confirm the epoch", "error",
+			fmt.Errorf("entry %d is by %q, and only %q may write it", placed.Sequence, placed.Entry.Source, writer))
+		return false
+	}
+	return true
 }
 
 // seek opens the gate after a start when the epoch has the entry that confirms it.

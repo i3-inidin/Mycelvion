@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
@@ -82,6 +83,9 @@ type Place struct {
 type Chain struct {
 	// active is the epoch that takes entries. Only the writer changes it, and holds mu for that.
 	active
+	// installation is part of the name of every writer.
+	installation string
+
 	archive     Archive
 	keys        personal.Keys
 	checkpoints Checkpoints
@@ -125,10 +129,16 @@ type Chain struct {
 func New(number uint64, with Ports, may Permission, log *slog.Logger) *Chain {
 	return &Chain{
 		active: active{epoch{number, with.Index, with.Tree}, with.Tree}, waits: number > first, may: may,
-		archive: with.Archive, keys: with.Keys, checkpoints: with.Checkpoints, draft: with.Draft, log: log,
+		installation: with.Installation, archive: with.Archive, keys: with.Keys, checkpoints: with.Checkpoints,
+		draft: with.Draft, log: log,
 		queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
+}
+
+// nameOf returns the whole name of a unit of this installation, as entries have it as their source.
+func (c *Chain) nameOf(workload string) string {
+	return identity.Name{Installation: c.installation, Component: workload}.String()
 }
 
 // Head returns the state of the tree after the last confirmed entry.

@@ -137,6 +137,32 @@ func TestOnlyTheTypeOfK14ConfirmsAnEpoch(t *testing.T) {
 	})
 }
 
+// Neither can another unit of K14, or the K14 of another installation, although the entry is of that type. A start
+// that reads the entry in the log sees that, too.
+func TestNobodyElseConfirmsAnEpochForK14(t *testing.T) {
+	for _, source := range []string{"spiffe://test/k14-console", "spiffe://other/k14"} {
+		t.Run(source, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				over, _ := three(t)
+				next := over.restored(t, 2, truth)
+				running, stop := start(t, next)
+				time.Sleep(time.Second)
+				foreign := released(t, "a", nil)
+				foreign.Entry.Source = source
+				write(t, running, foreign)
+				waits(t, running, "a", true)
+				stop()
+				running, stop = start(t, next)
+				defer stop()
+				waits(t, running, "b", true)
+				time.Sleep(time.Second)
+				write(t, running, released(t, "b", nil))
+				waits(t, running, "c", false)
+			})
+		})
+	}
+}
+
 // The confirmation of one epoch says nothing about the next one.
 func TestEveryEpochIsConfirmedAnew(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

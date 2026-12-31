@@ -109,6 +109,22 @@ func TestOnlyOldQuestionsWithoutAnEndAreLost(t *testing.T) {
 	}
 }
 
+// The unit says why questions stay without their end, until a round has gone through.
+func TestAFaultStandsUntilARoundHasSucceeded(t *testing.T) {
+	made := asked()
+	finder := lost.New(made, made)
+	finder.Now = func() time.Time { return begin.Add(time.Hour) }
+	for _, fault := range []string{"", "ends", "a", ""} {
+		made.fault = fault
+		_, err := finder.Round(t.Context())
+		if said := finder.Fault(); (fault != "") != errors.Is(said, errFault) || !errors.Is(err, said) {
+			t.Errorf("with a fault in %q the round ends with %v, and the notice is %v", fault, err, said)
+		}
+		made.settled = begin
+		made.ends = made.ends[:1]
+	}
+}
+
 // What a round has not done, the next one does, and nothing twice.
 func TestARoundThatFailsIsRepeated(t *testing.T) {
 	for _, fault := range []string{"settled", "questions", "ends", "a", "c", "settle"} {

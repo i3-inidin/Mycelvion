@@ -96,7 +96,8 @@ func open(
 	provider := signed.Provider(settings.CheckpointAddress)
 	calls := client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
 	evidence := chain.New(log.Epoch(), chain.Ports{
-		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(service),
+		Installation: base.Name.Installation, Index: entries.Epoch(log.Epoch()), Tree: log,
+		Archive: archive{entries, volume}, Keys: vault.New(service),
 		Checkpoints: signed.New(base.Name.Installation, calls, service),
 		Draft: func(kind string, fields any) (intake.Draft, error) {
 			return rules.Own(base.Name, kind, fields)
