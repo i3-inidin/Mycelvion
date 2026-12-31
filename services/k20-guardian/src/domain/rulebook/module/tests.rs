@@ -124,7 +124,10 @@ fn what_is_no_prohibition_is_not_read() {
         "package rule\n\ndeny if unknown > 1",
     ] {
         let read = Module::read(text).err();
-        assert!(matches!(read, Some(NoAnswer::Unreadable(_))), "{text:?}: {read:?}");
+        assert!(
+            matches!(read, Some(NoAnswer::Unreadable(_))),
+            "{text:?}: {read:?}"
+        );
     }
 }
 
@@ -134,11 +137,18 @@ fn no_answer_is_not_silence() {
     for (rule, expected) in [
         ("deny := \"no\"", NoAnswer::NoDecision),
         ("deny := input.parameters", NoAnswer::NoDecision),
-        ("deny if to_number(input.action) > 1", NoAnswer::Failed(Some(3))),
+        (
+            "deny if to_number(input.action) > 1",
+            NoAnswer::Failed(Some(3)),
+        ),
         // The evaluator has no function that reaches the network.
         ("deny if http.send({})", NoAnswer::Failed(Some(3))),
     ] {
-        assert_eq!(ask(&read(rule).unwrap(), &json!({})), Err(expected), "{rule}");
+        assert_eq!(
+            ask(&read(rule).unwrap(), &json!({})),
+            Err(expected),
+            "{rule}"
+        );
     }
 }
 

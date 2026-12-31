@@ -36,7 +36,7 @@ pub enum NoAnswer {
     TooLong,
     /// A function fails, or the rule has two answers at once. The line is missing where the
     /// evaluator does not name one.
-    #[error("the module fails{}", .0.map(|line| format!(" in line {line}")).unwrap_or_default())]
+    #[error("the module fails{}", .0.map_or_default(|line| format!(" in line {line}")))]
     Failed(Option<u32>),
     /// The rule says something that is neither true nor false.
     #[error("the answer of the module is neither true nor false")]
