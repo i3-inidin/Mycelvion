@@ -25,14 +25,13 @@ const (
 // meanwhile, everything begins again with newer ones, once. It is not enough to sign again: after an emergency
 // rotation the last checkpoint may not count any more, and the new key must not confirm what follows from it.
 func (s *Signer) sign(ctx context.Context) error {
-	begun := time.Now()
 	s.since = time.Time{}
 	err := s.attempt(ctx)
 	isOld := errors.Is(err, jose.ErrKeyReplaced) || errors.Is(err, jose.ErrUnknownKey)
 	if !isOld || errors.Is(err, ErrContradiction) {
 		return err
 	}
-	s.since = begun
+	s.since = time.Now() // keys that were read during the failed attempt can be the same old ones
 	return s.attempt(ctx)
 }
 

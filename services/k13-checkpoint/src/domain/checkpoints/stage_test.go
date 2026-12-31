@@ -56,6 +56,8 @@ type stage struct {
 	published []jose.PublicKey
 	// remembered is what the unit still takes for the keys that sign and count, or nil if it knows those of K18.
 	remembered *checkpointtest.Signer
+	// read is when the unit read the remembered keys, a moment after its look has begun.
+	read time.Time
 	// down is the name of the operation that fails.
 	down  string
 	heard []string
@@ -188,7 +190,11 @@ func (s *stage) Published(_ context.Context, since time.Time) (jose.KeySet, erro
 	if err := s.use("published"); err != nil {
 		return jose.KeySet{}, err
 	}
-	if !since.IsZero() {
+	if s.remembered != nil && s.read.IsZero() {
+		time.Sleep(time.Millisecond)
+		s.read = time.Now()
+	}
+	if !since.Before(s.read) {
 		s.remembered = nil
 	}
 	if s.remembered != nil {
