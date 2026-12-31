@@ -190,7 +190,7 @@ func TestAWrongSignatureHaltsOnlyItsArea(t *testing.T) {
 		t.Fatal(refused.Code)
 	}
 	elsewhere := decision.Question{Action: "read", Resource: document("doc-1", "g-team")}
-	for number, signature := range []string{"", `{"signatures":[]}`} {
+	for number, signature := range []string{"", `{"signatures":[]}`, "changed"} {
 		last.sql("UPDATE policy_version SET signature = '" + signature + "' WHERE state = 'active'")
 		last.hears(contradiction)
 		if err := last.unit.Stop(); err != nil {
