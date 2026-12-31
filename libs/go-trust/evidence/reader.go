@@ -28,6 +28,7 @@ func NewReader(calls *client.Client) *Reader {
 // Stored is an entry in the chain.
 type Stored struct {
 	Sequence uint64         `json:"sequence"`
+	Run      wire.ID        `json:"run"`
 	Leaf     wire.Hash      `json:"leaf"`
 	Time     wire.Timestamp `json:"time"`
 	// Fields has the fields of the type as a JSON object.
