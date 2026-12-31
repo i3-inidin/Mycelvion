@@ -140,7 +140,7 @@ types:
       request: { type: id, note: "with erasure: the request of K17" }
       original: { type: id, note: "with claims_removed: the object or statement of K09" }
       originals: { type: ref_list, note: "with claims_withheld and claims_given_back: the objects and statements of K09 in one answer" }
-      claims: { type: number, note: "with claims_removed, claims_withheld and claims_given_back: how many" }
+      claims: { type: number, note: "with claims_removed, claims_withheld and claims_given_back: how many claims are missing, or are there again, because of this entry. 0: the answer names the source only among those that contradict or are outranked, or its claims are missing for another reason too" }
   w.ingest:
     version: 1
     writers: [k09]
