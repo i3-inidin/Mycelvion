@@ -1,12 +1,12 @@
 // @generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py
-// The types of k01.web.v1, version 0.6.0.
+// The types of k01.web.v1, version 0.9.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
   /** Open the web application */
   readonly openApplication: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;
@@ -17,6 +17,7 @@ export interface Operations {
   readonly openConversation: {
     readonly input: {
       readonly conversation: Id;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;
@@ -26,7 +27,7 @@ export interface Operations {
   /** Open the web application with the messages of the person */
   readonly openMessages: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly connection?: string;
     };
     readonly answers: {
       readonly 200: string;

@@ -69,6 +69,39 @@ func TestAPersonSignsIn(t *testing.T) {
 	}
 }
 
+// Such a link would end the session or leave it open beside a new one, in another area.
+func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	before, entries := entrance.cookie(sessionCookie), len(entrance.kernel.Chain.Entries("k01.session"))
+	for _, site := range []string{"cross-site", "same-site"} {
+		for path, expected := range map[string]string{
+			"/sign-in": "/",
+			"/sign-in?fresh=true&return_to=/messages":                     "/messages",
+			"/sign-in?connection=partners":                                "/?connection=partners",
+			"/sign-in?connection=partners&fresh=true&return_to=/messages": "/messages?connection=partners",
+			"/sign-in?connection=partners&return_to=/sign-in":             "/?connection=partners",
+		} {
+			response, text := entrance.send(http.MethodGet, path, "", "Sec-Fetch-Site", site)
+			if response.Request.URL.RequestURI() != expected || text != applicationPage {
+				t.Errorf("%s from %s leads to %s: %s", path, site, response.Request.URL, text)
+			}
+		}
+	}
+	after := len(entrance.kernel.Chain.Entries("k01.session"))
+	if entrance.cookie(sessionCookie) != before || after != entries {
+		t.Errorf("the browser has another session, or there are %d entries more", after-entries)
+	}
+	// The application itself, and a person who opens the address, for example with a bookmark.
+	for _, site := range []string{"same-origin", "none"} {
+		earlier := entrance.cookie(sessionCookie)
+		response, _ := entrance.send(http.MethodGet, "/sign-in?return_to=/messages", "", "Sec-Fetch-Site", site)
+		if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == earlier {
+			t.Errorf("%s begins no sign-in: status %d", site, response.StatusCode)
+		}
+	}
+}
+
 func TestABrowserIsTheSameInAllItsSignIns(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.kernel.Issuer.Visit(trusttest.Visitor{Person: person})
@@ -118,6 +151,29 @@ func TestNobodySignsInWithoutK02(t *testing.T) {
 	for _, expected := range []string{"einigen Minuten", "in a few minutes", `href="/sign-in"`} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("the page does not have %q:\n%s", expected, text)
+		}
+	}
+	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {
+		t.Errorf("a stranger has caused %d evidence entries", len(written))
+	}
+}
+
+// Trying again does not help: only another link does.
+func TestAWrongConnectionIsAWrongAddress(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.kernel.Issuer.Fail("invalid_request")
+	for path, status := range map[string]int{
+		"/sign-in?connection=partners": http.StatusBadRequest, // K02 does not have it
+		"/sign-in?connection=Partners": http.StatusBadRequest, // no connection is called like this
+		"/?connection=//example.com":   http.StatusBadRequest,
+		"/sign-in":                     http.StatusServiceUnavailable,
+	} {
+		response, text := entrance.open(http.MethodGet, path)
+		if response.StatusCode != status {
+			t.Errorf("%s: status %d", path, response.StatusCode)
+		}
+		if strings.Contains(text, "check the link") != (status == http.StatusBadRequest) {
+			t.Errorf("%s: the page says:\n%s", path, text)
 		}
 	}
 	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {
