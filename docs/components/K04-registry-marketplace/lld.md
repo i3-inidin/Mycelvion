@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.19 (what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 31 Dec 2026, draft 0.20 (form of the ID of a tool 2.3; what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -81,11 +81,13 @@ Others ask about an entry by the name under which they use it, its **subject**:
 |---|---|
 | `agent` | ID of the entry; K02 keeps it as `admission_ref` of the agent definition |
 | `model` | ID in the model catalogue of K10 |
-| `tool` | ID of the tool in K11 |
+| `tool` | ID of the tool in K11, without a version |
 | `knowledge_space` | ID of the space in K09 |
 | `app` | Name of the system |
 | `workflow` | Name of the K07 definition |
 | `skill` | Name of the skill |
+
+A tool has an ID of the form that K11 and K20 use: 2 to 63 small letters, digits and hyphens, beginning with a letter or a digit. Under another one it could be admitted, but K11 could not call it. The ID must also not have the form of a UUID (`k04.invalid.request`). A halt names a tool by this ID (K14 LLD 2), and somebody in a hurry could take the ID of the entry for it, which would stop nothing. When no tool looks like that, such a halt can be refused as a mistake. The rule holds for what is registered from now on. An entry that is there keeps its subject and its admissions, and K04 does not report it: whoever has such a tool retires the entry and registers the tool under another ID.
 
 A subject never changes, and there is one active entry per kind, area and subject. An entry belongs to an area and can be admitted only there. Only models can belong to `installation`, a reserved name that no area has; every area may ask for the admission of such an entry, and each admission holds for one area.
 

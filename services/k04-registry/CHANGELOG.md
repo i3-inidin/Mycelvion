@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
 - Entries: people register, change, retire and read them as far as K03 allows; components read them on their own account. Every change is proven, then announced.
 - Setting `MYCELVION_K04_KINDS` for the kinds that can be registered.
+- The subject of a tool has the form that K11 uses and never that of an ID, so that a halt can name it.
 - Versions with their manifests, which are checked for their kind, their entry and the catalogues of K03. A version never changes.
 - Admissions: somebody asks for one, a second person admits or rejects it, and both can only make the limits narrower and the time shorter. One admission of an entry is in force in an area. Retiring an entry revokes its admissions.
 - Applications: only one that is in force has the namespace of a package of action types.

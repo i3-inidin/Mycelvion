@@ -34,7 +34,7 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.events.v1` | 0.4 | published |
 | `k02.scim.v1` | 0.2 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.9 | read at the start |
-| `k04.registry.v1` | 0.10 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
+| `k04.registry.v1` | 0.11 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | – | requests of people, by the unit `token` through [go-privacy](../../libs/go-privacy/README.md) |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
