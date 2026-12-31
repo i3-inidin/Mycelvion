@@ -4,7 +4,7 @@
 
 Runs admitted workflows with their steps, tasks for people and hooks. Design: [HLD](../../docs/components/K07-workflows-apps/hld.md), [LLD](../../docs/components/K07-workflows-apps/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k07.unavailable.not_built` until it is built. The connection with the engine is there, but no run uses it yet.
+The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k07.unavailable.not_built` until it is built. The connection with the engine and the reader of definitions are there, but no operation uses them yet.
 
 ## Contracts
 
@@ -12,6 +12,7 @@ The unit is a hull: identity, contracts, halts, evidence and events are real, an
 |---|---|---|
 | `k07.workflow.v1` | 0.4 | provided |
 | `k07.events.v1` | 0.2 | published |
+| `k07.definition.v1` | 0.2 | read: what a definition may say |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally

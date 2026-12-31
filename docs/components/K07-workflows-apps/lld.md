@@ -107,16 +107,16 @@ Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `act
 |---|---|
 | Text | One YAML document with nothing but maps, lists, texts, numbers and booleans: no anchors, tags or names that occur twice. K04 keeps it as canonical JSON (RFC 8785); its hash is that of the manifest |
 | Schema | `k07.definition.v1`; a member that it does not know is refused |
-| Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached |
-| Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same |
+| Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached. A task with `else` has a `timeout` |
+| Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same. An object requires only members that it has |
 | Expressions | They compile, give what the step needs (a truth value, a text, a map) and read only what is declared. What a run may have gone past is read only by an expression that asks `has(…)` first |
 | Texts | Those that agents or people have written appear in no condition, no filter and no message (4) |
 | Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created |
-| Time | No duration is longer than 90 days |
+| Time | Every duration is between a second and 90 days |
 | Purpose | K03 knows it in the installation, and it is for actions (path H) |
 | Trigger | A definition for hand-overs has no inputs of its own and only waits and tasks for groups (3.2) |
 
-A definition that fails is refused with all places that are wrong (`k07.invalid.definition`).
+A definition that fails is refused with the places that are wrong (`k07.invalid.definition`): first those that JSON does not have, then the first ones that the schema refuses, then all others.
 
 ---
 

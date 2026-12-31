@@ -1,0 +1,47 @@
+# The example of K07 LLD 2.
+name: invoice-intake
+version: 1.2.0
+purpose: act-on-behalf
+inputs:
+  invoice: { type: string, pattern: "^INV-[0-9]+$", title: Invoice }
+schemas:
+  invoice:
+    type: object
+    required: [creditor, amount_cents, currency]
+    properties:
+      creditor: { type: string, pattern: "^CR-[0-9]{6}$" }
+      amount_cents: { type: integer, minimum: 1 }
+      currency: { type: string, enum: [EUR, USD] }
+steps:
+  - id: extract
+    kind: agent
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["read:knowledge"]
+    input: "'Read the invoice ' + inputs.invoice"
+    extraction_schema: { $ref: "#/schemas/invoice" }   # structured extraction (K06 LLD 4.1)
+  - id: small
+    kind: condition
+    when: "steps.extract.output.amount_cents <= 500000"
+    then: create
+    else: check
+  - id: check
+    kind: task
+    title: Approve an invoice of more than 5,000
+    assignee: { group: accounts-payable }
+    preview: create
+    outcomes: [approve, reject]
+    timeout: P2D
+    decision: { binds_to: [preview], four_eyes: true, reason_required: true }
+  - id: approved
+    kind: condition
+    when: "steps.check.outcome == 'approve'"
+    then: create
+    else: end
+  - id: create
+    kind: action
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["write:target/payment"]
+    action_type: payment.create
+    tool: erp-gateway
+    target: erp:company-01
+    params: "{'invoice': inputs.invoice, 'creditor': steps.extract.output.creditor, 'amount_cents': steps.extract.output.amount_cents, 'currency': steps.extract.output.currency}"
