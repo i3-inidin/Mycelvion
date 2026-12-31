@@ -46,7 +46,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `k09.events.v1` | 0.3 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.5 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.7 | called: preferences, what is to be remembered, records of runs, feedback |
-| `k15.telemetry.v1` | 0.17 | reported: the measurements `answers.duration`, `answers.first_claim` and `answers.late`, for which K15 has an alert and a dashboard, besides what every unit reports |
+| `k15.telemetry.v1` | 0.18 | reported: the measurements `answers.duration`, `answers.first_claim` and `answers.late`, for which K15 has an alert and a dashboard, besides what every unit reports |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.5, 0.2, 0.2 | legal holds and requests of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

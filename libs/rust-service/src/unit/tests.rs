@@ -4,6 +4,7 @@ mod entrances;
 mod reception;
 #[cfg(feature = "local-installation")]
 mod reports;
+mod waiting;
 mod watched;
 
 use std::cell::Cell;

@@ -59,7 +59,7 @@ func Start(t *testing.T, installation *servicetest.Installation) *Engine {
 	started := &Engine{Container: container}
 	started.Wait(t)
 	started.Settings = map[string]string{
-		"K07_TEMPORAL_ADDRESS": installation.Program(workload, container.Address, "k07"), "START_WAIT": "1m",
+		"K07_TEMPORAL_ADDRESS": installation.Program(workload, container.Address, "k07"),
 	}
 	return started
 }

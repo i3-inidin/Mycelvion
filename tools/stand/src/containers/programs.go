@@ -35,7 +35,10 @@ func (s *Stand) addProgram(content *file, unit installation.Unit) {
 		content.Volumes[unit.Workload] = struct{}{}
 		owner := unit.Workload + "-owner"
 		content.Services[owner] = s.owner(unit)
-		program.After = map[string]condition{owner: {"service_completed_successfully"}}
+		program.After = map[string]condition{owner: {ended}}
+	}
+	if unit.Program.StartAgain != "" {
+		program.Restart = again
 	}
 	content.Services[unit.Workload+"-program"] = program
 	if unit.Program.Prepares != nil {

@@ -2713,7 +2713,7 @@
       "default": false
      },
      "min_status": {
-      "description": "Statements only from this status on: proposal, proven, reviewed, authoritative",
+      "description": "Statements only from this status on: proposal, proven, reviewed, authoritative. Passages of sources have no status and are found all the same. No question finds a statement that is not in force, so invalid and rejected are refused as invalid.request.\n",
       "$ref": "#/$defs/k09-retrieval.StatementStatus"
      },
      "languages": {
@@ -2933,6 +2933,22 @@
        },
        "relations": {
         "$ref": "#/$defs/k09-retrieval.Relations"
+       },
+       "second_review": {
+        "description": "Who as the second person decided about it last, and when; missing when nobody has",
+        "type": "object",
+        "required": [
+         "by",
+         "at"
+        ],
+        "properties": {
+         "by": {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         },
+         "at": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
        }
       }
      },
@@ -3024,6 +3040,14 @@
       }
      }
     }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "op.search.200": {
     "$ref": "#/$defs/k09-retrieval.RetrievalResult"
@@ -3209,14 +3233,6 @@
       "$ref": "#/$defs/common.Timestamp"
      }
     }
-   },
-   "k02-identity.Pseudonym": {
-    "$ref": "#/$defs/k02-access-token.Pseudonym"
-   },
-   "k02-access-token.Pseudonym": {
-    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
-    "type": "string",
-    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "k02-identity.Scopes": {
     "description": "The resource of every scope follows a pattern of k03.catalogues.v1",

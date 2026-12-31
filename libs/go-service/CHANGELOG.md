@@ -42,6 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- A unit waits at its start for as long as another component is missing. It ended after two minutes before, and stayed away when nobody started it again. The setting `START_WAIT` is gone. While the reason stays the same, the log has it once a minute.
 - A unit lets other components in as soon as it has its certificate, no longer after its whole start. Until its component is there, it answers with `unavailable.starting`.
 - A unit without an error catalogue of its own has the reasons of every component.
 - The errors of `client` name the component that has failed (`Problem.Provider`).

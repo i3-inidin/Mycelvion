@@ -4,6 +4,7 @@ package retrieval_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"testing"
@@ -225,29 +226,19 @@ func (s *standIns) Search(
 	if named == nil {
 		named = s.papers
 	}
-	return entriesOf(named, wanted.Sources), s.step(ctx, "search")
+	return entriesOf(named, wanted), s.step(ctx, "search")
 }
 
 func (m meaning) Search(
 	ctx context.Context, _ knowledge.Partition, wanted knowledge.Question,
 ) (found []knowledge.Entry, err error) {
 	m.compared = &wanted
-	return entriesOf(m.byMeaning, wanted.Sources), m.step(ctx, "compare")
+	return entriesOf(m.byMeaning, wanted), m.step(ctx, "compare")
 }
 
 func (s *standIns) Embed(ctx context.Context, model, class string, texts []string) (*knowledge.Vectors, error) {
 	s.embedded = append(s.embedded, append([]string{model, class}, texts...)...)
 	return &knowledge.Vectors{Model: model, Each: [][]float32{{1, 2}}}, s.step(ctx, "embed")
-}
-
-// entriesOf returns what an index has of papers from some sources.
-func entriesOf(papers []*paper, sources []wire.ID) (found []knowledge.Entry) {
-	for _, each := range papers {
-		if each.entry != nil && slices.Contains(sources, each.entry.Source) {
-			found = append(found, *each.entry)
-		}
-	}
-	return found
 }
 
 func (s *standIns) Get(ctx context.Context, _ knowledge.Partition, passage wire.ID) (*knowledge.Entry, error) {
@@ -271,6 +262,9 @@ func (s *standIns) Description(ctx context.Context, _ *knowledge.Revision) (know
 func (s *standIns) DecideAll(
 	ctx context.Context, action string, resources []decision.Resource,
 ) (decision.Batch, error) {
+	if len(resources) > 1000 {
+		return decision.Batch{}, errors.New("too many at once")
+	}
 	batch := decision.Batch{ID: wire.NewID(), PolicyVersion: "policy-3"}
 	s.asked = append(s.asked, resources...)
 	for _, resource := range resources {

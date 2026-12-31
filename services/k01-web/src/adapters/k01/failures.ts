@@ -17,8 +17,13 @@ export async function answered<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (thrown) {
-    throw thrown instanceof Failure ? troubleOf(thrown) : thrown;
+    throw explained(thrown);
   }
+}
+
+/** Returns what a person learns if a call has failed. Every other error stays what it is. */
+export function explained(thrown: unknown): unknown {
+  return thrown instanceof Failure ? troubleOf(thrown) : thrown;
 }
 
 /** Returns what a person learns about a failed call. */

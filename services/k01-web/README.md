@@ -4,7 +4,7 @@
 
 The web application of K01: people work with the knowledge of their organisation in a browser. This unit is no program that runs in an installation, but a set of files; [`k01-access`](../k01-access/README.md) has them in its image and gives them out (`served_by` in `unit.json`). Design: [LLD](../../docs/components/K01-access/lld.md) 2.1, sign-in and session in its [part 4](../../docs/components/K01-access/lld-edge.md).
 
-Built so far: the way to the sign-in and back, signing out, and what people read when something does not work. Whoever is signed in sees that the rest is not there yet.
+Built so far: the way to the sign-in and back, signing out, questions with their answers, and what people read when something does not work. A conversation is there until the person leaves the page; opening an earlier one is not built yet, and its address says so.
 
 | Directory | What is in it |
 |---|---|
@@ -19,6 +19,7 @@ Built so far: the way to the sign-in and back, signing out, and what people read
 | Contract | Version | Role |
 |---|---|---|
 | `k01.web.v1` | 0.3 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
+| `k01.api.v1` | 0.12 | called: `startConversation`, `ask` (always as a stream) |
 | `k01.errors.v1` | 0.4 | which text a person reads for which error |
 
 ## Run locally
@@ -45,4 +46,6 @@ None of its own. The page says which version it is. A person who asks for help h
 - No script can read the cookie of the session. The application never has a token.
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
 - An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself.
+- Questions, answers and sources are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source could name anything there.
+- Questions and answers are only in the memory of the page. They are gone when the person signs out or closes it.
 - After a fault of its own the application stops and says so.

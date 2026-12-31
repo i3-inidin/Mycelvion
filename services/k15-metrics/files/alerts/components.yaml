@@ -61,3 +61,28 @@ groups:
           summary: >-
             {{ $value | humanizePercentage }} of all {{ $labels.question_class }} questions wait too long for the
             {{ if eq $labels.kind "complete" }}answer{{ else }}first claim{{ end }}
+
+      # A pilot target that the last completed quality run of a test set has missed (K15 LLD 4.3).
+      - alert: QualityTargetMissed
+        expr: >
+          min by (test_set, kind, question_class)
+            (mycelvion_k15_quality_met{kind!="rights_violations"}) == 0
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            The test set {{ $labels.test_set }} misses the target for {{ $labels.kind }}
+            {{- with $labels.question_class }} of {{ . }} questions{{ end }}
+
+      # Somebody got an answer that is hidden from them.
+      - alert: RightsViolation
+        expr: max by (test_set) (mycelvion_k15_quality_faults{kind="rights_violations"}) > 0
+        labels: { level: page }
+        annotations:
+          summary: "Questions of the test set {{ $labels.test_set }} that have revealed something: {{ $value }}"
+
+      # There is a run every night. After two days without a result nobody knows how good the answers are.
+      - alert: QualityRunMissing
+        expr: min by (test_set) (mycelvion_k15_quality_age_seconds) > 172800
+        labels: { level: warning }
+        annotations:
+          summary: "No quality run of the test set {{ $labels.test_set }} was completed for {{ $value | humanizeDuration }}"

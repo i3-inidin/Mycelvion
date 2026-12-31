@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.17 (who sees and starts quality runs, 4.4; what the quality runner keeps, 4.2; an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 31 Dec 2026, draft 0.18 (how the pilot targets stand as measurements, alerts and a dashboard, 1.2, 2.1, 3 and 4.4; who sees and starts quality runs, 4.4; what the quality runner keeps, 4.2; an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-configuration.schema.yaml`](../../../contracts/k15-configuration.schema.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -40,7 +40,7 @@ The collector brings every report to its store and keeps nothing itself. It has 
 
 ### 1.2 Dashboards
 
-A dashboard is a file of `k15-dashboards`, and the program changes and keeps nothing. Each answers one question: does the platform work (`overview`), how is one unit (`unit`), what has a run caused in all components (`run`), and how long does the platform take compared with the targets of the designs (`times`).
+A dashboard is a file of `k15-dashboards`, and the program changes and keeps nothing. Each answers one question: does the platform work (`overview`), how is one unit (`unit`), what has a run caused in all components (`run`), how long does the platform take compared with the targets of the designs (`times`), and how good are the answers compared with the pilot targets (`quality`).
 
 - **People.** A panel can use only what the contract `k15.telemetry.v1` says is measured, and there is no person in it; CI checks it. A count of people comes from its component, for at least five of them (K15-D4), and gets its dashboard with the measurement.
 - **Access.** Whoever gets to the program is a viewer without a name and sees all of it. K01 decides who gets there. The review role of K17 sees only counts of at least five people, and a run is the doing of one, so this role must not get to `run` and to questions of its own.
@@ -87,6 +87,9 @@ The contract also lists the measurements that all units have, and those of singl
 | `events.delay` | subject | Time from an event until the unit has handled it |
 | `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
 | `confirmations.waiting` | kind | Only K14: halts and releases of the installation that wait for a second person |
+| `quality.share`, `quality.faults`, `quality.latency` | test_set, kind, for times also question_class | Only the quality runner: the results of the last completed run of a test set (4.3). The kind is the metric |
+| `quality.met` | test_set, kind, question_class | Only the quality runner: 1 if this result meets the pilot target of today, otherwise 0 |
+| `quality.age` | test_set | Only the quality runner: seconds since that run ended, or without one since the first run of the test set began |
 | `budgets.used` | area, kind | Only K16: share of a budget of an area that is used in the running period; kind is e.g. `hard-month` |
 
 ---
@@ -112,6 +115,7 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 | Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline: five in an hour and three times the usual | `StepTokensRefused` |
 | Telemetry drops | Allow-list drops or `telemetry.lost` rising | `TelemetryDropped`, `TelemetryLost` |
 | Budget | Area budget at 90 %: `mycelvion.k16.budgets.used` ≥ 0.9 | `AreaBudgetNearlyUsed` |
+| Quality | The last completed run of a test set misses a pilot target, or has a rights violation; no run was completed for two days | `QualityTargetMissed`, `RightsViolation`, `QualityRunMissing` |
 | State of a unit | It is silent or not ready, needs an administrator, runs out of database connections, or cannot get rid of messages or handle events | `UnitSilent`, `UnitNotReady`, `InstanceNotReady`, `UnitNeedsAdministrator`, `DatabaseConnectionsShort`, `MessagesWait`, `EventsNotHandled` |
 
 ---
@@ -158,7 +162,7 @@ The question class is that of the case: what the author of the test set expects 
 ### 4.4 Results
 
 - **Who sees them:** people with the right `quality.read` in the area of the test set. By default these are the groups `quality-admins` and `auditors` ([K03 LLD](../K03-access-decision/lld.md) 5.1). They see which cases went wrong and why, and the run under which K13 and the traces know the question. In the answers to people of another area, there is no such run.
-- **Pilot targets:** each one with its value in the last completed run of the test set, and without a value before the first one. The target of today counts, also for a value from before it rose.
+- **Pilot targets:** each one with its value in the last completed run of the test set, and without a value before the first one. The target of today counts, also for a value from before it rose. The same values are measurements (2.1), so an alert (3) and the dashboard `quality` show them without anybody asking. These have the name of the test set and numbers, and whoever may open the dashboards sees those of all areas.
 - **By hand:** a run that somebody starts goes on after the answer. While another run takes place, K15 answers `k15.conflict.running`. K03 records who was allowed to start one.
 - **Regression:** when a share falls by more than three points against the last completed run of the same test set, K15 raises `k15.quality.regression`. Only cases that are the same in both runs count, so a new version of a test set is no regression.
 - **A rights violation** raises the event after every run that finds one. K21 makes a critical incident of it. The event names the area that was asked, so a rule can halt the area at K14.
@@ -204,7 +208,7 @@ What the code does differently from the sections above, and what it does not do 
 
 | Section | Deviation |
 |---|---|
-| 1 | No dashboard for the pilot targets and for the costs yet: nobody measures them. Nobody can open the dashboards, because K01 has no way to them (L15-4) |
+| 1 | No dashboard for the costs yet: K16 measures only the budgets of areas. Nobody can open the dashboards, because K01 has no way to them (L15-4) |
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: keys and external certificates that end |
