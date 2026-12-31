@@ -47,11 +47,12 @@ func written(text string) secrets.Text {
 	return secrets.Text{Hash: wire.SHA256([]byte(text)), Sealed: []byte(`{"sealed": "` + text + `"}`)}
 }
 
-// version returns a version that has a value. Its number is also its place in the evidence chain.
+// version returns a version that has a value. The hash of its entry in the evidence chain follows from its
+// number. The place is the same for all, as it can be in different epochs of the chain.
 func version(number uint8, until time.Time) secrets.Version {
 	made := secrets.Version{
 		Number: int(number), Created: wire.Now(), CreatedBy: "p-01h2xcejqtf2nbrexx3vqjhp41", State: secrets.Current,
-		Evidence: wire.EvidenceRef{Sequence: uint64(number), Hash: wire.SHA256([]byte("an entry"))},
+		Evidence: wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256([]byte{number})},
 		Kind:     "token", Sealed: []byte(`{"sealed": "a value"}`), Why: written("a reason"),
 	}
 	if !until.IsZero() {

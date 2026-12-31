@@ -104,6 +104,24 @@ func TestAnEntryThatArrivesLateGetsAHigherNumber(t *testing.T) {
 	}
 }
 
+// The entry has the number of one that is stored already, but it is another entry.
+func TestAChangeInANewEpochTakesEffect(t *testing.T) {
+	proven, stored := &chain{}, &store{}
+	board := switches.New(release("0.4.0", voice), stored, proven)
+	run(t, board.Adopt(t.Context()), nil)
+	proven.add(on(voice, 2, "works"), time.Now())
+	run(t, board.Compare(t.Context()), nil)
+	proven.lose()
+	proven.add(off(voice, 3, "works"), time.Now())
+	for range 2 {
+		run(t, board.Compare(t.Context()), nil)
+	}
+	got, states := stored.numbers(), stored.states()
+	if !slices.Equal(got, []int64{1, 2, 3}) || states[voice+"@works"] != switches.Off {
+		t.Errorf("changes %v, states %v", got, states)
+	}
+}
+
 func TestWhatAReleaseNoLongerHasIsSwitchedOff(t *testing.T) {
 	proven, stored := &chain{}, &store{}
 	run(t, switches.New(release("0.10.0", voice, agents), stored, proven).Adopt(t.Context()), nil)
