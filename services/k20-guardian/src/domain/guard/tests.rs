@@ -63,7 +63,11 @@ async fn nothing_goes_on_when_somebody_is_missing() {
         ("halted.keys", "halted/keys of nobody knows []", 0),
         ("halted.provider", "halted/provider of the token []", 0),
         ("halted.rules", "halted/rules of the token []", 0),
-        ("unavailable.not_built", "", 0),
+        (
+            "internal.unexpected",
+            "internal/unexpected of the token []",
+            0,
+        ),
         ("unavailable.target", "", 0),
         ("halted.memory", "halted/memory of the token []", 1),
     ] {
@@ -121,6 +125,17 @@ async fn a_prohibition_stops_a_request_before_the_tool_sees_a_connection() {
     let record = r#"prohibited_content/rules of the token ["no-iban@2"]"#;
     assert_eq!(world.records(), [record]);
     assert_eq!(world.steps(), NOTHING);
+}
+
+#[tokio::test]
+async fn a_limit_that_is_reached_blocks_and_leaves_the_token() {
+    let world = World::new(|world| world.is_full = true);
+    assert_eq!(stopped(&world).await, "k20.forbidden.limit");
+    assert_eq!(
+        world.records(),
+        ["limit/external_domain of the token []"]
+    );
+    assert_eq!(world.steps(), ["opened"], "nothing is sent or used up");
 }
 
 #[tokio::test]

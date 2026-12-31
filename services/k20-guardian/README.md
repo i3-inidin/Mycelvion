@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, `detect` finds in the content what the prohibitions ask about, and `rulebook` checks the rule documents of K11 and asks the prohibitions in them, which `src/adapters/rulebook.rs` keeps up to date. Every request ends with `k20.unavailable.not_built` where the first missing part would come (`src/adapters/not_built.rs`), so nothing is forwarded to the tool, although the memory of used tokens (`src/adapters/memory.rs`) and the connection to the tool (`src/adapters/tool.rs`) are there. The operations of the contract are not built either.
+The unit has two listeners: one for its contract, and one for the requests to the tool. `src/api/proxy.rs` takes the latter from the senders that the document names. `src/domain` reads them, rebuilds them, and checks them against halts, action token and receipt; `guard.rs` has the order of all checks, `detect` finds in the content what the prohibitions ask about, and `rulebook` checks the rule documents of K11 and asks the prohibitions in them, which `src/adapters/rulebook.rs` keeps up to date. `limits` says for whom a request counts, `src/adapters/recipients.rs` hides them, and `src/adapters/memory.rs` counts them in the statement that uses up the token. Only then `src/adapters/tool.rs` sends the request to the tool. The operations of the contract are not built yet, and neither are the event `k20.blocked`, the probes and the translators for Graph, SMTP and Envoy.
 
 ## Contracts
 
@@ -12,7 +12,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 |---|---|---|
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.1 | the errors of the unit |
-| `k20.configuration.v1` | 0.2 | the document of the operator |
+| `k20.configuration.v1` | 0.3 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
@@ -31,7 +31,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K11, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens. Both need a PostgreSQL, which they start with Docker.
+`cargo test` in this directory. `tests/contract` runs the unit against stand-ins of the trust kernel, K11, K19 and the tool and sends it signed requests; `tests/integration` checks the memory of used tokens and limits, and the key that hides recipients. Both need a PostgreSQL, which they start with Docker.
 
 ## Configuration
 
@@ -39,7 +39,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets and routes ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
+| `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets, routes and limits ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
 | `MYCELVION_K20_K11_ADDRESS` | – | Where K11 is |
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
 | `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
@@ -52,7 +52,9 @@ Health as in every unit; without a current halt state, prohibitions that count, 
 
 The unit reads the rule documents of K11 when it starts and every minute after that, and uses the last ones for five minutes at the most. `prohibitions` is a notice when they are not renewed, and when a rule cannot be read; every request that such a rule is about ends with `k20.halted.rules`. The log names the prohibitions in force whenever they have changed, and for each rule without an answer the rule, the line and the reason.
 
-The database holds the IDs of used tokens until an hour after their end; while they are not forgotten, `used tokens` is a notice. All instances of a guardian share it. It must not lose what it has confirmed, so `synchronous_commit` stays on and a standby is synchronous. It needs no backup: after a loss the unit starts with an empty one. In the first half minute of a new database every request ends with `k20.halted.memory`, because nobody can say whether its token was used before.
+The database holds the IDs of used tokens until an hour after their end, and what counts for the limits as long as it counts; while they are not forgotten, `used tokens` is a notice. All instances of a guardian share it. It must not lose what it has confirmed, so `synchronous_commit` stays on and a standby is synchronous. It needs no backup: after a loss the unit starts with an empty one. In the first half minute of a new database every request ends with `k20.halted.memory`, because nobody can say whether its token was used before.
+
+A request that reaches somebody by address needs the key in the table `index_key`, which only K18 can open (purpose `k20.data`). The unit makes it with the first such request, opens it again every minute, and uses the open one for five minutes at the most. `recipients` is a notice when that has failed the last time; without the key these requests end with `k20.halted.keys`, and the others go on. If K18 will never open it again, for example because the key was halted for good, give the unit a new database; the limits begin at zero then.
 
 `mycelvion.k20.tls.classical_handshakes` counts the connections to the tool that are not post-quantum throughout, by their part: `certificate`, or `key-exchange` where the document allows it. Both are registered exceptions ([LLD](../../docs/components/K20-guardians/lld.md) 9).
 
@@ -60,4 +62,5 @@ The database holds the IDs of used tokens until an hour after their end; while t
 
 - The unit holds no credential of the tool: K11 sends it with each request (ADR-0033). The document that configures it never contains one.
 - The tool is known by its certificate, which has to come from the trust anchor of the document. The authorities of the operating system count for nothing.
+- The database shows neither agents nor recipients: the tables have indexes made with a key that only K18 can open. How often the same index comes can still be seen.
 - What a guardian detects can be read without a certificate, so that nobody expects more of it than it does.

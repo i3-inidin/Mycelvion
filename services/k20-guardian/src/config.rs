@@ -10,6 +10,7 @@ use mycelvion_store::SignIn;
 use serde::Deserialize;
 
 use crate::domain::action_type::{self, ActionTypes};
+use crate::domain::limits::Limits;
 use crate::domain::rest::{Passing, Translator};
 use crate::domain::route::{self, Routes, Target};
 use crate::domain::token::Tool;
@@ -65,6 +66,9 @@ pub struct Document {
     /// Action types from the packages of the installation.
     #[serde(default)]
     pub types: BTreeMap<String, action_type::Description>,
+    /// How often an agent may send to the same recipient.
+    #[serde(default)]
+    pub limits: Limits,
     /// The way to a tool with a REST interface.
     pub rest: Rest,
 }
@@ -149,7 +153,7 @@ impl Document {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::Document;
+    use super::{Document, Limits};
 
     /// The document of the test installation.
     const DOCUMENT: &str = include_str!("../tests/configuration.json");
@@ -168,6 +172,34 @@ mod tests {
         assert_eq!(document.rest.credential_header, "Authorization");
         assert_eq!(document.rest.answer_seconds, 30);
         assert!(!document.rest.classical_tls);
+        assert_eq!(document.limits, Limits::default());
+    }
+
+    #[test]
+    fn a_limit_has_a_number_that_somebody_has_chosen() {
+        let read = |limits: Value| {
+            let mut document: Value = serde_json::from_str(DOCUMENT).unwrap();
+            document["limits"] = limits;
+            let document = Document::read(document.to_string().as_bytes());
+            document.map(|document| document.limits)
+        };
+        let changed = read(json!({"external_domain": 5, "hours": 48})).unwrap();
+        let expected = Limits {
+            hours: 48,
+            external_domain: 5,
+            internal_address: 2,
+        };
+        assert_eq!(changed, expected);
+        for wrong in [
+            json!({"external_domain": 0}),
+            json!({"internal_address": 1001}),
+            json!({"hours": 0}),
+            json!({"hours": 169}),
+            json!({"external_domains": 5}),
+            json!(null),
+        ] {
+            assert!(read(wrong.clone()).is_err(), "{wrong}");
+        }
     }
 
     #[test]

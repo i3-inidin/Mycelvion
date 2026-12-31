@@ -199,7 +199,7 @@
    },
    "document": {
     "title": "K20 configuration of a guardian (contract k20.configuration.v1)",
-    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.3.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k20.configuration.v1",
     "x-mycelvion-consumers": [
      "k20"
@@ -278,6 +278,34 @@
       },
       "additionalProperties": {
        "$ref": "#/$defs/k20-configuration.PackageType"
+      }
+     },
+     "limits": {
+      "description": "How often one agent may send to the same recipient (K20 LLD 2, step 6). A request counts once for every external mail domain and once for every internal address it reaches. One that goes beyond a limit is blocked as a whole and counts for nobody.\n",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "hours": {
+        "description": "For how long a request counts",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 168,
+        "default": 24
+       },
+       "external_domain": {
+        "description": "Requests of one agent to the same external domain in this time",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 2
+       },
+       "internal_address": {
+        "description": "Requests of one agent to the same internal address in this time",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 2
+       }
       }
      },
      "rest": {

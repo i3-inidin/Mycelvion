@@ -11,15 +11,16 @@ use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::{Scope, Use};
-use mycelvion_wire::{EvidenceRef, Hash, Id};
+use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym};
 
 use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
 use crate::domain::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
-    Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients, Record,
+    State, Stop, Way,
 };
+use crate::domain::limits::{Allowance, Count, Domains, Kind, Limits, Reached};
 use crate::domain::receipt::Receipts;
 use crate::domain::rest::{Asked, Onward};
 use crate::domain::sample::{Sample, TOKEN, translator};
@@ -27,7 +28,14 @@ use crate::domain::token::{Token, Tokens, Tool};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Plays K13, K14, K18, K19, the rulebook, the limits, the database and the tool.
+/// Something that is counted.
+const COUNT: Count = Count {
+    kind: Kind::ExternalDomain,
+    index: [7; 32],
+    most: 2,
+};
+
+/// Plays K13, K14, K18, K19, the rulebook, the database and the tool.
 pub(super) struct World {
     sample: Sample,
     /// Signs the request in place of K19 and K11.
@@ -37,6 +45,8 @@ pub(super) struct World {
     pub(super) halted: Option<(Scope, &'static str)>,
     pub(super) state: State,
     pub(super) is_prohibited: bool,
+    /// Whether the agent has sent too much already.
+    pub(super) is_full: bool,
     used: Mutex<HashSet<String>>,
     /// What has happened beyond the checks, in this order.
     steps: Arc<Mutex<Vec<String>>>,
@@ -57,6 +67,7 @@ impl World {
             halted: None,
             state: State::Consumed { epoch: 1 },
             is_prohibited: false,
+            is_full: false,
             used: Mutex::default(),
             steps: Arc::default(),
             records: Mutex::default(),
@@ -133,20 +144,30 @@ impl Prohibitions for World {
     }
 }
 
-impl Limits for World {
-    fn check<'a>(
+impl Recipients for World {
+    fn hide<'a>(
         &'a self,
-        _: &'a Call,
-        _: &'a Asked,
-        _: &'a Token,
-    ) -> Pending<'a, Result<(), Stop>> {
-        let checked = self.answers("unavailable.not_built");
-        Box::pin(ready(checked.map_err(Stop::from)))
+        sender: &'a Pseudonym,
+        reached: &'a [Reached],
+    ) -> Pending<'a, Result<Vec<Count>, Problem>> {
+        assert_eq!(sender.as_str(), "a-01h2xcejqtf2nbrexx3vqjhp41");
+        assert_eq!(reached, [], "a payment reaches nobody");
+        let hidden = self.answers("internal.unexpected");
+        Box::pin(ready(hidden.map(|()| vec![COUNT])))
     }
 }
 
 impl Memory for World {
-    fn use_once<'a>(&'a self, token: &'a Token) -> Pending<'a, Result<(), Stop>> {
+    fn use_once<'a>(
+        &'a self,
+        token: &'a Token,
+        counts: &'a [Count],
+    ) -> Pending<'a, Result<(), Stop>> {
+        assert_eq!(counts, [COUNT]);
+        if self.is_full {
+            let block = Block::new(Reason::Limit, COUNT.kind.word());
+            return Box::pin(ready(Err(block.into())));
+        }
         let used = self.answers("halted.memory").map_err(Stop::from);
         let used = used.and_then(|()| {
             self.step("used");
@@ -238,6 +259,7 @@ pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
         translator: translator(),
         tokens: Tokens::new().unwrap(),
         receipts: Receipts::new().unwrap(),
+        allowance: Allowance::new(Limits::default(), Domains::default()),
         catalogue: catalogue(),
         patience: PATIENCE,
     };
@@ -246,7 +268,7 @@ pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
         keys: world.clone(),
         ledger: world.clone(),
         prohibitions: world.clone(),
-        limits: world.clone(),
+        recipients: world.clone(),
         memory: world.clone(),
         way: world.clone(),
         evidence: world.clone(),

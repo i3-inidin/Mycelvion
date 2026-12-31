@@ -13,9 +13,10 @@ use mycelvion_wire::{Id, Timestamp};
 use tracing::error;
 
 use super::block::{Block, Reason};
+use super::limits::Allowance;
 use super::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
-    Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients, Record,
+    State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
@@ -34,8 +35,8 @@ pub struct Ports {
     pub ledger: Arc<dyn Ledger>,
     /// The rulebook of K11.
     pub prohibitions: Arc<dyn Prohibitions>,
-    /// What an agent may send in a day.
-    pub limits: Arc<dyn Limits>,
+    /// What hides recipients from the database.
+    pub recipients: Arc<dyn Recipients>,
     /// The database of the guardian.
     pub memory: Arc<dyn Memory>,
     /// The way to the tool.
@@ -54,6 +55,8 @@ pub struct Knowledge {
     pub tokens: Tokens,
     /// Reads receipts.
     pub receipts: Receipts,
+    /// How often an agent may send to whom.
+    pub allowance: Allowance,
     /// The errors of the component.
     pub catalogue: Arc<Catalogue>,
     /// How long the tool may take for its answer.
@@ -147,9 +150,12 @@ impl Guard {
         receipt.check(&asked, token)?;
         receipt.check_contents(&asked, token)?;
         ports.prohibitions.check(call, &asked, token).await?;
-        ports.limits.check(call, &asked, token).await?;
+        let sender = token.claims.sender();
+        let reached = own.allowance.reached(&asked.action, &asked.parameters);
+        let counts = ports.recipients.hide(sender, &reached).await?;
 
-        // Everything that can still fail comes before the token is used up here.
+        // Everything else that can fail comes before the last step, which uses the token up and
+        // counts the request, or stops it when a limit is reached.
         let connection = ports.way.open().await?;
         let mut uses = uses(token);
         uses.push(tool);
@@ -157,7 +163,7 @@ impl Guard {
         if self.time_for_tool(call) < LEAST {
             return Err(own.catalogue.problem("unavailable.deadline").into());
         }
-        ports.memory.use_once(token).await?;
+        ports.memory.use_once(token, &counts).await?;
         Ok(Passed {
             connection,
             onward: asked.onward,

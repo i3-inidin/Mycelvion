@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_service::{Base, Component, Name, Parts, Server};
-use mycelvion_store::{Database, SignIn};
+use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
 use mycelvion_trust::keys::Keys;
@@ -20,13 +20,14 @@ use tracing::info;
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
 use crate::adapters::memory::{AWAY, STEPS, UsedTokens};
-use crate::adapters::not_built::NotBuilt;
+use crate::adapters::recipients::HiddenRecipients;
 use crate::adapters::rulebook::{self, Rulebook};
 use crate::adapters::tool::{Connector, Destination};
 use crate::api::proxy::Proxy;
 use crate::config::{Config, Document, Rest};
 use crate::domain::detect::Detector;
 use crate::domain::guard::{Guard, Knowledge, Ports};
+use crate::domain::limits::{Allowance, Domains};
 use crate::domain::receipt::Receipts;
 use crate::domain::token::Tokens;
 
@@ -54,13 +55,14 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     info!(tool, routes, "the guardian knows its tool");
 
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
+    let database = Database::start(base, config.database, &STEPS, AWAY).await?;
     let ports = Ports {
         halts: halts.clone(),
         keys: keys.clone(),
         ledger: Arc::new(TokenStates::new(tokens)),
-        prohibitions: prohibitions(base, &config.rulebook, keys, &document).await?,
-        limits: Arc::new(NotBuilt::new(Arc::clone(&base.catalogue))),
-        memory: memory(base, config.database).await?,
+        prohibitions: prohibitions(base, &config.rulebook, keys.clone(), &document).await?,
+        recipients: recipients(base, Arc::clone(&database), keys),
+        memory: memory(base, database, document.limits.hours),
         way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
     };
@@ -97,15 +99,25 @@ async fn prohibitions(
     Ok(rulebook)
 }
 
-/// Opens the memory of used tokens as soon as its database answers.
-async fn memory(base: &Base, sign_in: SignIn) -> Result<Arc<UsedTokens>, Cause> {
-    let database = Database::start(base, sign_in, &STEPS, AWAY).await?;
-    let memory = Arc::new(UsedTokens::new(database, Arc::clone(&base.catalogue)));
+/// Prepares the key with which recipients are hidden. The first request that needs it opens it.
+fn recipients(base: &Base, database: Arc<Database>, keys: Arc<Keys>) -> Arc<HiddenRecipients> {
+    let catalogue = Arc::clone(&base.catalogue);
+    let recipients = Arc::new(HiddenRecipients::new(database, keys, catalogue));
+    let watched = Arc::clone(&recipients);
+    base.health
+        .add_notice("recipients", move || watched.failure());
+    recipients
+}
+
+/// Opens the memory of used tokens and of what counts for the limits.
+fn memory(base: &Base, database: Arc<Database>, hours: i32) -> Arc<UsedTokens> {
+    let catalogue = Arc::clone(&base.catalogue);
+    let memory = Arc::new(UsedTokens::new(database, catalogue, hours));
     base.run("used tokens", Arc::clone(&memory).forget());
     let watched = Arc::clone(&memory);
     base.health
         .add_notice("used tokens", move || watched.failure());
-    Ok(memory)
+    memory
 }
 
 /// Prepares the way to the tool. Every connection that is not post-quantum throughout is counted
@@ -134,6 +146,7 @@ fn proxy(
         translator: document.translator()?,
         tokens: Tokens::new()?,
         receipts: Receipts::new()?,
+        allowance: Allowance::new(document.limits, Domains::new(document.domains)),
         catalogue: Arc::clone(&base.catalogue),
         patience: Duration::from_secs(document.rest.answer_seconds),
         tool: document.tool,

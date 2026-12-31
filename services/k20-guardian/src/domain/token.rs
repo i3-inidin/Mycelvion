@@ -70,7 +70,10 @@ pub struct Claims {
     /// The ID of the token.
     #[serde(rename = "jti")]
     pub id: Id,
-    /// Who acts for the person.
+    /// For whom it was issued: a person or a service account.
+    #[serde(rename = "sub")]
+    pub subject: Pseudonym,
+    /// Who acts for them.
     #[serde(rename = "act")]
     pub actor: Option<Actor>,
     /// The area in which the action takes place.
@@ -211,6 +214,13 @@ impl Claims {
     pub fn agent(&self) -> Option<&Pseudonym> {
         let mut subjects = self.actors().map(|actor| &actor.subject);
         subjects.find(|subject| subject.is_agent())
+    }
+
+    /// Returns whose sends are counted together (K20 LLD 2, step 6): those of the agent, or of whom
+    /// the token was issued for when no agent is involved.
+    #[must_use]
+    pub fn sender(&self) -> &Pseudonym {
+        self.agent().unwrap_or(&self.subject)
     }
 }
 
