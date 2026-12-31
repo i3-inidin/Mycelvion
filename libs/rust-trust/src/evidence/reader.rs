@@ -48,13 +48,14 @@ impl Stored {
 /// reading ends there every time until people have looked at it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}: \
+    "entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}, hash {leaf}: \
     this unit may not write the type"
 )]
 pub struct Foreign {
     writer: String,
     sequence: u64,
     epoch: u64,
+    leaf: Hash,
     kind: &'static str,
 }
 
@@ -180,6 +181,7 @@ impl Reader {
             writer: entry.source.clone(),
             sequence: entry.sequence,
             epoch: page.epoch,
+            leaf: entry.leaf.clone(),
             kind,
         };
         let problem = self.catalogue.problem("halted.evidence");

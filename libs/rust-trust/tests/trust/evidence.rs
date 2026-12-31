@@ -10,7 +10,7 @@ use mycelvion_service::{Input, Parts, Provided, Server};
 use mycelvion_trust::evidence::{self, Entry, Foreign, Stored, Writer};
 use mycelvion_trust::halt;
 use mycelvion_trust::local_kernel::{LocalKernel, Written, parts};
-use mycelvion_wire::Timestamp;
+use mycelvion_wire::{Hash, Timestamp};
 use serde_json::{Value, json};
 
 use crate::HALTS;
@@ -166,7 +166,9 @@ async fn an_entry_of_somebody_else_ends_the_reading() {
         assert_eq!(ended.code(), "k18.halted.evidence");
         let reason = Foreign::behind(&ended).unwrap().to_string();
         let place = "entry 1 of epoch 1, type k18.key.destroyed";
-        let expected = format!("{place}, by \"spiffe://test/{unit}\": ");
+        // The stand-in makes the hash of an entry from its epoch and its place.
+        let leaf = Hash::sha256(b"1/1");
+        let expected = format!("{place}, by \"spiffe://test/{unit}\", hash {leaf}: ");
         assert_eq!(reason, expected + "this unit may not write the type");
         kernel.chain.fail(Some("halted.provider"));
         let silent = reader.since(&call, KIND, start).await.unwrap_err();

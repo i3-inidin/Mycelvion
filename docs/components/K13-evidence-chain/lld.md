@@ -346,7 +346,7 @@ The codes and the reaction to each are in [`k13-errors.yaml`](../../../contracts
 |---|---|
 | Unknown type or field | `k13.invalid.field` (400); the component counts as faulty, report to K15 |
 | Component that may not write the type, or that names a principal it has no token of | `k13.forbidden.denied` (403), with `system.refused` |
-| A component finds an entry of an exact type that somebody else has written (5.1) | It acts upon nothing, stays closed or keeps its last state, and says so with number, epoch and source of the entry. Waiting does not end that; people have to look at it ([README of the acceptor](../../../services/k13-acceptor/README.md#operations)) |
+| A component finds an entry of an exact type that somebody else has written (5.1) | It acts upon nothing, stays closed or keeps its last state, and says so with number, epoch, source and hash of the entry. Waiting does not end that; people have to look at it ([README of the acceptor](../../../services/k13-acceptor/README.md#operations)) |
 | Mandatory context missing | `k13.invalid.context` (400) |
 | Log not writable | `k13.halted.log` (503); heartbeat to K14 reports `halted` |
 | `k13-checkpoint` unreachable | Keep accepting entries. After a start of the acceptor: nothing is taken until log and last checkpoint have been compared, `k13.halted.log` (503); heartbeat to K14 reports `halted` |
