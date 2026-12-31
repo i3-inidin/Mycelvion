@@ -218,7 +218,7 @@ fn a_mail_leaves_only_from_the_mailbox_that_is_the_target() {
 #[test]
 fn a_place_inside_the_target_goes_on() {
     let mut document = Document::read(CONFIGURATION).unwrap();
-    assert!(document.places_inside().is_empty());
+    assert_eq!(document.places_inside(), [""; 0]);
     let route = json!({"action": "file.write", "method": "POST", "path": "/folders/{$target}/files",
         "place_inside": "location"});
     document.rest.routes = vec![serde_json::from_value(route).unwrap()];

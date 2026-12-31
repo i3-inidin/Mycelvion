@@ -119,7 +119,9 @@ async fn a_sender_learns_which_parameter_names_the_target() {
         });
         ended.await.unwrap();
     }
-    let ended = around.watch(&forgotten, async |_: Unit| pending().await).await;
+    let ended = around
+        .watch(&forgotten, async |_: Unit| pending().await)
+        .await;
     let fault = with_causes(ended.unwrap_err().as_ref());
     assert!(fault.contains("location names a place"), "{fault}");
 }
