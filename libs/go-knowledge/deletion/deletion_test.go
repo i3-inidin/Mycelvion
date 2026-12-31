@@ -57,7 +57,9 @@ func (p *parts) SaveStatements(_ context.Context, statements ...knowledge.Statem
 	return p.note("ended", fmt.Sprintf("%d %s", len(statements), statements[0].Status))
 }
 
-func (p *parts) Order(context.Context, knowledge.Work, wire.ID, int) error { return p.note("work", "order") }
+func (p *parts) Order(context.Context, knowledge.Work, wire.ID, int) error {
+	return p.note("work", "order")
+}
 
 func (p *parts) Withdraw(_ context.Context, statements []wire.ID) error {
 	return p.note("work", fmt.Sprintf("withdraw %d", len(statements)))
