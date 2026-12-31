@@ -16,9 +16,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/statement"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/vectors"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/adapters/requests"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/erasure"
@@ -61,7 +63,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	halts := kernel.Halts(false)
 	settings := kernel.Guarded(halts)
-	database, err := records.Open(ctx, base)
+	database, err := records.Open(ctx, base, privacy.Tables())
 	if err != nil {
 		return nil, err
 	}
@@ -74,10 +76,21 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Changes: &statement.Service{Records: database, Chain: chain, Journal: told}, Problems: api.Catalogue,
 	}
 	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
+	desk := &requests.Desk{
+		Records: database, Deletions: deletions, Originals: questions.Originals, Texts: texts, Gate: settings.Gate,
+	}
+	err = desk.Open(base, privacy.Parts{
+		Calls:    kernel.Client(privacy.Provider(base.Settings.Address("K17_ADDRESS"))),
+		Database: database.Store, Bus: bus, Own: api.Retrieval,
+	})
+	if err != nil {
+		return nil, err
+	}
 	handlers := api.Administration(database, decisions, changes)
 	maps.Copy(handlers, api.Questions(questions))
 	maps.Copy(handlers, api.Deletions(database, erasures))
 	maps.Copy(handlers, api.Statements(database, authors))
+	maps.Copy(handlers, api.Exports(desk))
 	settings.Provided = []server.Provided{
 		{Contract: api.Retrieval, Handlers: handlers}, {Contract: api.Availability},
 	}

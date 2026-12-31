@@ -35,13 +35,14 @@ func Migrations() (fs.FS, error) {
 	return fs.Sub(migrations, "migrations")
 }
 
-// Open connects a unit of K09 with the database and brings the schema to this version.
-func Open(ctx context.Context, base *unit.Base) (*Database, error) {
+// Open connects a unit of K09 with the database and brings the schema to this version. A library that has
+// tables of its own beside it gives them as an option.
+func Open(ctx context.Context, base *unit.Base, options ...store.Option) (*Database, error) {
 	steps, err := Migrations()
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
-	opened, err := store.Open(ctx, base, steps, "")
+	opened, err := store.Open(ctx, base, steps, "", options...)
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +56,12 @@ func New(opened *store.Store, catalogue *problem.Catalogue) *Database {
 
 // transaction is the place of the current transaction in a context.
 type transaction struct{}
+
+// Within returns the context of a transaction that somebody else has begun in this database. Whatever is
+// done with it belongs to that transaction.
+func (d *Database) Within(ctx context.Context, tx pgx.Tx) context.Context {
+	return context.WithValue(ctx, transaction{}, tx)
+}
 
 // Write runs work as one change: everything it writes is there afterwards, or nothing when it returns an
 // error. Inside of another Write it belongs to that one.
@@ -107,7 +114,7 @@ func (d *Database) within(
 	if current, inside := ctx.Value(transaction{}).(pgx.Tx); inside {
 		return work(ctx, current)
 	}
-	return begin(ctx, func(tx pgx.Tx) error { return work(context.WithValue(ctx, transaction{}, tx), tx) })
+	return begin(ctx, func(tx pgx.Tx) error { return work(d.Within(ctx, tx), tx) })
 }
 
 // lock holds a name for this change; another change that needs the same name waits until this one has
