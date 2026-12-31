@@ -34,7 +34,7 @@ What is missing: **every run in an installation fails** with `k15.unavailable.no
 | `k15.configuration.v1` | 0.1 | read when the unit starts |
 | `k05.assistant.v1` | 0.8 | called: a conversation, a question and its answer, the deletion of the conversation |
 | `k13.checkpoints.v1` | 0.4 | called: the last checkpoint |
-| `k13.evidence.v1` | 0.9 | called: inclusion proofs |
+| `k13.evidence.v1` | 0.10 | called: inclusion proofs |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally

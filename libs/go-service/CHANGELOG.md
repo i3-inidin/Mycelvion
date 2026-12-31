@@ -38,6 +38,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
 - A part of a unit can wait until the unit is ready for the first time.
 - Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
+- `door.Problem` and `door.Problems`: the form of errors for callers from outside, without their origin, for every unit with an outer door.
 
 ### Changed
 

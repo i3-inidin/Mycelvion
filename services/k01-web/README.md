@@ -19,7 +19,7 @@ Built so far: the way to the sign-in and back, signing out, and what people read
 | Contract | Version | Role |
 |---|---|---|
 | `k01.web.v1` | 0.3 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
-| `k01.errors.v1` | 0.3 | which text a person reads for which error |
+| `k01.errors.v1` | 0.4 | which text a person reads for which error |
 
 ## Run locally
 

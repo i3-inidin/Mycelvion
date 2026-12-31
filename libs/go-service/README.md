@@ -13,7 +13,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
-| `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, and a log without the addresses of their devices |
+| `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, a log without the addresses of their devices, and errors without their origin |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `servicetest` | An installation inside a test process, with real certificates and connections, and the browsers outside of it |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.9.0
+  version: 0.10.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Every call except those for proofs
     requires the mandatory context from the interface catalogue. Two units answer this contract (K13
@@ -18,7 +18,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k13.evidence.v1
-  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11, k12, k13, k14, k15, k16, k17, k18, k19, k20, k21, k22]
+  x-mycelvion-consumers: [k01, k01-front, k01-voice, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11, k12, k13, k14, k15, k16, k17, k18, k19, k20, k21, k22]
 servers:
   - url: https://k13-evidence.{namespace}.svc
     variables:

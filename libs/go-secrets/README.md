@@ -35,8 +35,8 @@ credentials.Refused("secret/k10-adapter/main") // the system outside did not tak
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.secrets.v1` | 0.3 | called: `readSecretValue` with the purpose `system.secret-read`, in the run of the call that needs the credential |
-| `k18.events.v1` | 0.5 | watched: `k18.secret.changed` on `mycelvion.k18.secrets` |
+| `k18.secrets.v1` | 0.4 | called: `readSecretValue` with the purpose `system.secret-read`, in the run of the call that needs the credential |
+| `k18.events.v1` | 0.6 | watched: `k18.secret.changed` on `mycelvion.k18.secrets` |
 
 A unit that connects has `k18.secrets.v1` under `calls` and the subject under `watches` in its `unit.json`. The error catalogue of its component needs `unavailable.credential`; without it the start ends.
 

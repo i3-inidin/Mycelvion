@@ -52,10 +52,21 @@ impl Callers {
     }
 }
 
+/// Reports whether people and systems outside the organisation reach a workload: `k01-front`,
+/// `k01-voice` and the adapters `k01-voice-<family>`.
+fn is_outward(workload: &str) -> bool {
+    matches!(workload, "k01-front" | "k01-voice") || workload.starts_with("k01-voice-")
+}
+
 /// Reports whether a list of components names a workload. One such as `k09-connector-graph` is
-/// named by itself, by its component and by its group `k09-connectors`.
+/// named by itself, by its component and by its group `k09-connectors`. The name of a component never
+/// means its outward units, which a list has to name themselves (interface catalogue 6).
 pub(crate) fn includes(components: &[String], workload: &str) -> bool {
-    let component = workload.split('-').next().unwrap_or(workload);
+    let component = if is_outward(workload) {
+        workload
+    } else {
+        workload.split('-').next().unwrap_or(workload)
+    };
     components.iter().any(|named| {
         let member = named
             .strip_suffix('s')

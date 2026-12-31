@@ -5,11 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
     \ and the agent endpoint for external agents. No customer accounts and no login: every\
     \ conversation carries an identity level E0 to E2 set by K01. Everything that comes in is\
-    \ untrusted input. Requests are answered by a front agent under its service account.\n"
+    \ untrusted input. Requests are answered by a front agent under its service account.\
+    \ While the operator has the feature front.agents off, every operation answers k01.unavailable.not_offered.\
+    \ An access token of an employee is no proof here and is refused.\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -48,6 +50,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentCard"
+        "503":
+          $ref: "#/components/responses/NotOffered"
   "/ext/v1/{front}/conversations":
     post:
       tags:
@@ -91,6 +95,8 @@ paths:
                 $ref: "#/components/schemas/Conversation"
         "429":
           $ref: "#/components/responses/Limited"
+        "503":
+          $ref: "#/components/responses/NotOffered"
   "/ext/v1/conversations/{conversation}/messages":
     post:
       tags:
@@ -122,6 +128,8 @@ paths:
                 $ref: "#/components/schemas/Answer"
         "429":
           $ref: "#/components/responses/Limited"
+        "503":
+          $ref: "#/components/responses/NotOffered"
   "/ext/v1/conversations/{conversation}/verification":
     post:
       tags:
@@ -154,6 +162,8 @@ paths:
           description: "If the reference has a contact on file, a code was sent"
         "429":
           $ref: "#/components/responses/Limited"
+        "503":
+          $ref: "#/components/responses/NotOffered"
   "/ext/v1/conversations/{conversation}/verification/confirm":
     post:
       tags:
@@ -183,6 +193,8 @@ paths:
                 $ref: "#/components/schemas/Conversation"
         "403":
           description: Wrong or expired code; after 5 failures the reference path is locked for 1 hour
+        "503":
+          $ref: "#/components/responses/NotOffered"
 components:
   securitySchemes:
     partnerMtls:
@@ -217,6 +229,12 @@ components:
   responses:
     Limited:
       description: Rate or cost limit per channel, domain, partner or reference reached
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    NotOffered:
+      description: Outward-facing agents are switched off (front.agents), or their state is unknown
       content:
         application/problem+json:
           schema:

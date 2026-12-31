@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (`k01-front` holds the code message credential, ADR-0033; run 07 gaps G-49 to G-52; verification methods 3.1, deviations 9, ADR-0031; code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Version** | 31 Dec 2026, draft 0.9 (the unit `k01-front` and whom it calls, 2.1; `k01-front` holds the code message credential, ADR-0033; run 07 gaps G-49 to G-52; verification methods 3.1, deviations 9, ADR-0031; code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
 | **Part 1, part 3** | [lld.md](lld.md), [lld-voice.md](lld-voice.md) (phone agent) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml), [`k01-verification.openapi.yaml`](../../../contracts/k01-verification.openapi.yaml), [`k01-app-confirm.openapi.yaml`](../../../contracts/k01-app-confirm.openapi.yaml) (implemented by the operator); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
@@ -29,6 +29,29 @@
 | Voice | 4 | A connected telephony provider forwards calls through a voice adapter (`k01.voice.v1`); speech goes through K10; `channel: voice`; Mycelvion does not run telephony ([part 3](lld-voice.md), ADR-0029) |
 
 The external entry runs as its own deployment (`k01-front`) on its own host name, separate from the employee entry; it never accepts employee tokens.
+
+### 2.1 The unit
+
+- **Doors.** The outer door (`customers` in its `unit.json`) has the contracts `k01.external.v1` and `k01.verification.v1`. At the inner door there is only the health of the unit: no component calls it.
+- **Nothing offered.** While `front.agents` is off in the area of the front agents, or its state is unknown, every call gets `k01.unavailable.not_offered` (503). Nobody gets a run then, so strangers cannot fill the evidence chain.
+- **No token of an employee.** A call with an access token or a DPoP proof is refused (`k01.forbidden.identity`), whoever it belongs to. The token is not read and gets into no log. The only `Authorization` that the unit will ever take is the signed proof of a registered partner (3, E2); as long as nothing checks that, it is refused as well.
+- **Own rights.** No list that names `k01` means this unit. A contract that it may use names `k01-front` (interface catalogue, 6), so an operation for the organisation's people cannot be reached from here even if the unit is taken over.
+- **Errors** leave in the form of part 4, 4: class, code and what the caller can do, never the origin.
+
+Whom it calls, always with its own certificate and, for everything somebody outside asks for, with the purpose `customer-service`:
+
+| Component | Operation | What for |
+|---|---|---|
+| K06 | `startSession`, `sendMessage`, `getSession`, `streamSteps`, `stopSession` | The conversation with the front agent (4) |
+| K07 | `receiveHook` | Hand-over to a person (4, step 6) |
+| K09 | `lookupContact`, `redeemContact`, `lookupCredentials` | Verification (3) |
+| K02 | none in the contract yet | The external party of a conversation (3) |
+| K16 | none in the contract yet | Cost caps of a conversation and a day (6) |
+| K18 | `getFeatureState`; `readSecretValue`; keys of `k01.data` | What the operator offers; credential for sending the code; bindings |
+| K13, K14 | as every unit | Evidence, halts |
+| Operator's app, K20 | `k01.app-confirm.v1`; translators for mail and SMS | Verification (3.1), code message (3) |
+
+The unit is built as a hull (ADR-0043): what it offers answers `k01.unavailable.not_built`, with an entry in the evidence chain.
 
 ## 3. Identity levels
 
@@ -92,3 +115,13 @@ E0 sees no order; E1 sees only the bound reference; the code never appears in th
 |---|---|---|---|
 | `k01.passkey`: passkeys use classical signatures (ES256, EdDSA) | WebAuthn in browsers offers no post-quantum algorithm yet (guideline 7, ADR-0031) | `mycelvion.k01.passkey.assertions` by algorithm | When a major browser supports ML-DSA in WebAuthn; at the latest 15 Dec 2027 |
 | Agent keys may be Ed25519 or P-256 | External parties without ML-DSA (ADR-0018: preferred externally, classical fallback) | `mycelvion.k01.agent_key.proofs` by algorithm | Yearly |
+
+## 10. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L01-E1 | `k02.identity.v1` has `ExternalParty`, but no operation that creates one or raises its level | An operation of K02 for `k01-front` alone, with its certificate |
+| L01-E2 | `lookupContact`, `redeemContact` and `lookupCredentials` ask for an access token; a caller from outside has none, and the unit has none of a person | Decide with K09: the certificate of `k01-front`, or the token of the front agent's service account |
+| L01-E3 | `k16.budget.v1` has no operation for the caps of a conversation | With the limits (6) |
+| L01-E4 | The key purpose `k01.data` is that of the unit for the organisation's people as well | A key purpose of its own before the unit keeps its first binding |
+| L01-E5 | Which websites may contain the widget (CORS) | A setting per front agent, with the web chat |

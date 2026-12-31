@@ -49,11 +49,13 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 | Used | Access and erasure requests | `k17.privacy.v1`, `k17.events.v1` |
 | Used | Incidents of which people have to know | `k21.report.v1` |
 | Used | Evidence for sign-in sessions, front conversations and calls | `k13.evidence.v1` |
-| Provided | External front API (stage 3) | `k01.external.v1` |
+| Provided | External front API and its verification methods (stage 3) | `k01.external.v1`, `k01.verification.v1` |
 | Provided | Voice adapter protocol (stage 4) | `k01.voice.v1` (AsyncAPI, WebSocket) |
 | Provided | Voice line administration (stage 4) | `k01.voice-lines.v1` |
 | Used | Speech to text and text to speech (stage 4) | `k10.model.v1` |
-| Used | Hand-over hooks to the front agent's hand-over workflow | K07 hook intake |
+| Used | Hand-over hooks to the front agent's hand-over workflow | `k07.workflow.v1`, `receiveHook` |
+| Used | Sessions of front agents (stage 3) | `k06.runtime.v1` |
+| Used | Which outward features the operator has switched on | `k18.features.v1`, `k18.events.v1` |
 
 ## 5. Key design decisions
 

@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -92,6 +93,37 @@ func TestWordsGoWithTheLastOfTheirPeople(t *testing.T) {
 	_, err := q.Send(q.ctx, &server.Request{}, both, func(message.State) *server.Answer { return nil })
 	if !errors.Is(err, message.ErrOther) {
 		t.Errorf("the message comes again: %v", err)
+	}
+}
+
+// Neither of two people who go at the same moment may leave the words to the other one.
+func TestWordsGoWithTwoPeopleAtTheSameMoment(t *testing.T) {
+	people, q, begun := newPeople(t, &ends{})
+	var gone []wire.ID
+	for range 10 {
+		both := text(begun.Person, ben)
+		q.sends(both)
+		var arrived, done sync.WaitGroup
+		arrived.Add(2)
+		for _, person := range []wire.Pseudonym{begun.Person, ben} {
+			done.Go(func() {
+				arrive := sync.OnceFunc(arrived.Done)
+				defer arrive()
+				err := q.database.Write(q.ctx, func(tx pgx.Tx) error {
+					arrive()
+					arrived.Wait()
+					_, err := people.Erase(q.ctx, tx, person)
+					return err
+				})
+				if err != nil {
+					t.Errorf("%s: %v", person, err)
+				}
+			})
+		}
+		done.Wait()
+		gone = append(gone, both.ID)
+		q.wordless(gone...)
+		q.is(both, 0, 0, 2, 0, 0)
 	}
 }
 
