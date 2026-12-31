@@ -37,9 +37,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.
 - A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
 - A part of a unit can wait until the unit is ready for the first time.
+- Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
 
 ### Changed
 
+- A unit lets other components in as soon as it has its certificate, no longer after its whole start. Until its component is there, it answers with `unavailable.starting`.
+- A unit without an error catalogue of its own has the reasons of every component.
+- The errors of `client` name the component that has failed (`Problem.Provider`).
 - The longest time between two reports to K15 is one minute, no longer five: its alerts look at the last minutes.
 - `telemetry` sends a message again only after the answers for which the protocol says so. Any other error means that a store of K15 has refused it: the message is lost and counted.
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.

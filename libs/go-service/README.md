@@ -6,7 +6,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 
 | Package | What it does |
 |---|---|
-| `unit` | Start, settings, enrolment, health, orderly end |
+| `unit` | Start, settings, enrolment, the entrance for other components, health, orderly end |
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
@@ -24,6 +24,7 @@ A request passes these checks in this order; the first that fails gives the code
 
 | Check | Code |
 |---|---|
+| The component of the unit has started | `unavailable.starting` |
 | The operation is in the contract | `invalid.not_found` |
 | The caller has a certificate of the installation, or the proof of a caller from outside that the unit checks (`Provided.Outside`) | `forbidden.identity` |
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
@@ -40,11 +41,14 @@ The caller learns only the class and a reference. Codes with `evidence: true` in
 
 A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A handler that does something it cannot undo before its stream begins calls `Request.TakeStream` first; otherwise it could find at its end that the unit has no place for another stream. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. If the operation reduces problems for its callers (`Forms`), the event is reduced in the same way. For the client it is an error of the provider, as if the call had been refused.
 
+Every unit has one operation more than its component: `getUnitHealth` says whether the unit is ready, since when, and for which components it waits ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.6). The unit answers it as soon as it has its certificate, also while its component starts, during a halt and without the trust kernel. A condition of readiness (`Health.Add`) names a missing component through its error: a problem with a provider in it, as `client`, `go-store` and `go-trust` return them (`problem.WithProvider`).
+
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `errors.reasons.v1` | 0.4 | the codes above |
+| `errors.reasons.v1` | 0.5 | the codes above |
+| `k18.unit-health.v1` | 0.1 | provided for every unit (`unit.HealthContract`); no `unit.json` names it |
 | `k15.telemetry.v1` | 0.16 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
@@ -90,7 +94,9 @@ A unit with an outer door (package `door`) reads these as well.
 - A request of an agent that ends with an error counts as a refusal by itself. A unit that refuses inside an answer, such as K11 a declared action, says so with `Base.Telemetry.Refused`, with the tool and the type of the action.
 - `clock.error` is the largest error that the clock of the machine can have, as the kernel says. It stays small as long as something sets the clock by a time server, and grows by a second in 33 minutes when nobody does.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
-- During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
+- `/readyz` says since when the unit is ready or not, all reasons why it is not, and which components it waits for. Other components learn the same over `k18.unit-health.v1`, but not the reasons. The unit looks at its conditions every ten seconds and whenever somebody asks.
+- The unit does not count the requests that it refuses because it is still starting (`unavailable.starting`). The callers count them; otherwise every new start would look like a fault of the unit.
+- When a part of the unit ends, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work, e.g. a missing connection to the event transport.
 
 ## Security notes

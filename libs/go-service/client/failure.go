@@ -39,14 +39,17 @@ func (c *Client) unreachable(ctx context.Context, err error) error {
 	if call, inRun := callctx.From(ctx); inRun && !call.Deadline.IsZero() && !time.Now().Before(call.Deadline) {
 		return c.catalogue.New("unavailable.deadline", problem.WithCause(err))
 	}
-	return c.catalogue.New(c.provider.Failure,
-		problem.WithCause(fmt.Errorf("%s did not answer: %w", c.provider.Workload, err)))
+	return c.failed(c.provider.Failure, fmt.Errorf("%s did not answer: %w", c.provider.Workload, err))
 }
 
 // badResponse reports an answer that does not match the contract; it is not used.
 func (c *Client) badResponse(operation *contract.Operation, err error) error {
-	return c.catalogue.New("internal.bad_response",
-		problem.WithCause(fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, err)))
+	return c.failed("internal.bad_response", fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, err))
+}
+
+// failed returns a problem that names the provider as the component that has failed.
+func (c *Client) failed(reason string, err error) error {
+	return c.catalogue.New(reason, problem.WithProvider(c.provider.Workload), problem.WithCause(err))
 }
 
 // passOn reports the error answer of the provider.
@@ -91,8 +94,8 @@ func (c *Client) declared(ctx context.Context, operation *contract.Operation, re
 		// As with problems: what a refusal of the caller's own request means, its code decides.
 		reason = "internal.unexpected"
 	}
-	return c.catalogue.New(reason, problem.WithCause(
-		fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, &Declared{response.StatusCode, body})))
+	return c.failed(reason,
+		fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, &Declared{response.StatusCode, body}))
 }
 
 // Received returns the provider's own answer inside an error of Call, for callers that handle a

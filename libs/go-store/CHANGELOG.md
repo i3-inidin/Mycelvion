@@ -19,6 +19,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Lend`: the database of a program that is not ours, which gets neither the certificate nor the password.
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.
 
+### Changed
+
+- The error of a database that does not answer names its server, so that the health of the unit says for whom it waits.
+
 ### Fixed
 
 - `storetest.Outage` lets the server go on also when the function ends the test, so that the tests after it do not fail for that reason.

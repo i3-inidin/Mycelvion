@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
@@ -88,7 +89,13 @@ func Lend(base *unit.Base, listener net.Listener) error {
 	delete(settings.ConnConfig.RuntimeParams, "statement_timeout")
 	settings.ConnConfig.RuntimeParams["client_connection_check_interval"] = awayCheck
 	made := &lender{settings: settings.ConnConfig, places: make(chan struct{}, settings.MaxConns), log: base.Log}
-	base.Health.Add("database", made.works)
+	server := serverOf(base)
+	base.Health.Add("database", func() error {
+		if err := made.works(); err != nil {
+			return base.Catalogue.New("unavailable.provider", problem.WithProvider(server), problem.WithCause(err))
+		}
+		return nil
+	})
 	connections := base.Telemetry.Gauge("database.connections", "{connection}", telemetry.Kind)
 	base.Telemetry.Before(func() {
 		connections.Set(float64(len(made.places)), "in_use")
@@ -230,7 +237,7 @@ func enter(ctx context.Context, connection *pgconn.PgConn, name string) error {
 	return errors.Join(fmt.Errorf("open the schema %s: %w", name, err), connection.Close(ctx))
 }
 
-// works is the condition for the health of the unit: the program got its last connection.
+// works returns why the program did not get its last connection, nil when it did.
 func (l *lender) works() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

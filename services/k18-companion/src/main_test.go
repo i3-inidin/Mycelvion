@@ -13,11 +13,13 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
@@ -81,16 +83,26 @@ func TestAProgramHasAPlaceInTheInstallation(t *testing.T) {
 func TestACompanionIsReadyAsLongAsItsProgramWorks(t *testing.T) {
 	kernel, running := trusttest.New(t), program(t)
 	started := kernel.Start(component("k09-search"), settingsOf(running))
-	started.Address()
+	calls := kernel.Client("k18-installer", client.Provider{
+		Workload: "k09-search", Address: started.Address(), Contract: unit.HealthContract,
+	}, nil)
+	says := func() (said unit.State) {
+		t.Helper()
+		if _, err := calls.Call(servicetest.Run(t), "getUnitHealth", client.Input{}, &said); err != nil {
+			t.Fatal(err)
+		}
+		return said
+	}
+	if state := says(); !state.Ready {
+		t.Errorf("with its program the companion says %+v", state)
+	}
 	running.Close()
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		report := started.Report()
-		if !report.Ready && strings.HasPrefix(report.Reasons[0], "program: ") {
-			return
-		}
-		if time.Now().After(end) {
-			t.Fatalf("without its program the companion says %+v", report)
-		}
+	// The program is no component of the installation, so the companion names nobody it waits for.
+	if state := says(); state.Ready || state.WaitsFor != nil {
+		t.Errorf("without its program the companion says %+v", state)
+	}
+	if report := started.Report(); report.Ready || !strings.HasPrefix(report.Reasons[0], "program: ") {
+		t.Errorf("without its program the health report has the reasons %v", report.Reasons)
 	}
 }
 

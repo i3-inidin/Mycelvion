@@ -45,7 +45,8 @@ type Store struct {
 	pool      *pgxpool.Pool
 	catalogue *problem.Catalogue
 	telemetry *telemetry.Reporter
-	failure   string
+	// failure is the reason callers get when the server fails, whose certificate has the name server.
+	failure, server string
 	// report tells the health of the unit whether the database answers.
 	report func(health *unit.Health, name string, answers func() error)
 	// parts are the libraries with tables in this database.
@@ -88,12 +89,13 @@ func Open(
 	}
 	opened := &Store{
 		pool: pool, catalogue: base.Catalogue, telemetry: base.Telemetry, failure: failure,
-		report: (*unit.Health).Add,
+		server: serverOf(base), report: (*unit.Health).Add,
 	}
 	for _, option := range options {
 		option.set(opened)
 	}
-	err = base.Await(ctx, "database", func(ctx context.Context) error { return opened.explain(opened.ping(ctx)) })
+	answers := func(ctx context.Context) error { return opened.explain(opened.ping(ctx)) }
+	err = base.Await(ctx, "database", answers)
 	if err != nil {
 		pool.Close()
 		return nil, err
@@ -102,7 +104,7 @@ func Open(
 		pool.Close()
 		return nil, err
 	}
-	opened.report(base.Health, "database", func() error { return opened.ping(ctx) })
+	opened.report(base.Health, "database", func() error { return answers(ctx) })
 	opened.measure()
 	base.Go("database", func(ctx context.Context) error {
 		<-ctx.Done()
@@ -149,13 +151,16 @@ func (s *Store) end(ctx context.Context, log *slog.Logger) {
 	}
 }
 
+// serverOf returns the name in the certificate of the database server.
+func serverOf(base *unit.Base) string { return base.Settings.Optional("DATABASE_SERVER", "k18-database") }
+
 // configure reads the settings of the connection; standard is the number of connections without a setting.
 // Nothing comes from the variables that PostgreSQL clients read by themselves.
 func configure(base *unit.Base, standard int) (*pgxpool.Config, error) {
 	address := base.Settings.Endpoint("DATABASE_ADDRESS")
 	name, user := base.Settings.Text("DATABASE_NAME"), base.Settings.Text("DATABASE_USER")
 	password := strings.TrimSpace(string(base.Settings.File("DATABASE_PASSWORD_FILE")))
-	server := base.Settings.Optional("DATABASE_SERVER", "k18-database")
+	server := serverOf(base)
 	connections := base.Settings.Number("DATABASE_CONNECTIONS", standard, 1, 200)
 	if err := base.Settings.Err(); err != nil {
 		return nil, err
@@ -227,14 +232,19 @@ func (s *Store) explain(err error) error {
 	case errors.As(err, &refused):
 		for _, class := range passing {
 			if strings.HasPrefix(refused.Code, class) {
-				return s.catalogue.New(s.failure, problem.WithCause(err))
+				return s.unavailable(err)
 			}
 		}
 		return s.catalogue.New("internal.unexpected", problem.WithCause(err))
 	case isTransport(err):
-		return s.catalogue.New(s.failure, problem.WithCause(err))
+		return s.unavailable(err)
 	}
 	return err
+}
+
+// unavailable returns the problem of a server that cannot answer at the moment.
+func (s *Store) unavailable(err error) error {
+	return s.catalogue.New(s.failure, problem.WithProvider(s.server), problem.WithCause(err))
 }
 
 // isTransport reports whether the database could not be reached or did not answer in time.
