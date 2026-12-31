@@ -270,11 +270,11 @@ As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and th
 
 | Answer | Meaning | Execution |
 |---|---|---|
-| An error (problem) | Nothing was sent | `failed` |
+| An error (problem), or no connection to the adapter | Nothing was sent | `failed` |
 | `done` | The tool has confirmed the action | `done` |
 | `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
 | `blocked` | A guardian has stopped it | `blocked`, under the condition above |
-| `unresolved`, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
+| `unresolved`, an error 500, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
 
