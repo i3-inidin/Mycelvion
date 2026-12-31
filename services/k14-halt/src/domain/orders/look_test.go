@@ -42,7 +42,7 @@ func (f *fixture) sees(what string, person wire.Pseudonym, want ...string) {
 // anything with halts.
 func TestWhoSeesWhat(t *testing.T) {
 	f := newFixture(t)
-	tool := f.halted(cleo, halts.Tool, "mail/send")
+	tool := f.halted(cleo, halts.Tool, "mail-gateway")
 	installation := f.halted(cleo, halts.Installation, "")
 	f.ledger.apply(halts.Command{Signal: &halts.Signal{
 		ID: wire.NewID(), Reason: halts.KeysUnavailable, Effect: halts.ReadOnly, Missing: true,
@@ -51,7 +51,7 @@ func TestWhoSeesWhat(t *testing.T) {
 		return (person == anna && question.Action == ToOrder && question.Subject.Scope == halts.Tool) ||
 			(person == bert && question == Question{ToRelease, Subject{halts.Installation, ""}, false})
 	})
-	f.sees("whoever may halt tools", anna, "tool/mail/send", "system/")
+	f.sees("whoever may halt tools", anna, "tool/mail-gateway", "system/")
 	f.sees("whoever may release the installation", bert, "installation/", "system/")
 	_, err := f.list(cleo, Page{Limit: 10})
 	f.refused("whoever may do nothing", err, true)
@@ -66,7 +66,7 @@ func TestWhoSeesWhat(t *testing.T) {
 	f.fails("a halt that does not exist", err, halts.Unknown)
 
 	f.rules.fault = errAway
-	f.sees("whoever may halt tools, without K03", anna, "tool/mail/send", "system/")
+	f.sees("whoever may halt tools, without K03", anna, "tool/mail-gateway", "system/")
 	_, err = f.Get(ctx, call, installation.ID)
 	f.fails("a halt that no role covers", err, errAway)
 	_, err = f.list(bert, Page{Limit: 10})
@@ -104,7 +104,7 @@ func TestList(t *testing.T) {
 	f := newFixture(t)
 	old := f.halted(cleo, halts.Agent, string(agent))
 	for number := range portion + 10 {
-		f.halted(cleo, halts.Tool, fmt.Sprintf("tool/%d", number))
+		f.halted(cleo, halts.Tool, fmt.Sprintf("tool-%d", number))
 	}
 	newest := fmt.Sprintf("tool/tool/%d", portion+9)
 	if found, err := f.list(anna, Page{Limit: 3}); err != nil || len(found) != 3 || !found[newest] {
@@ -121,7 +121,7 @@ func TestList(t *testing.T) {
 func TestPages(t *testing.T) {
 	f := newFixture(t)
 	for number := range 5 {
-		f.halted(cleo, halts.Tool, fmt.Sprintf("tool/%d", number))
+		f.halted(cleo, halts.Tool, fmt.Sprintf("tool-%d", number))
 	}
 	ctx, call := f.call(anna)
 	page := Page{Phase: halts.Active, Limit: 2}
@@ -155,7 +155,7 @@ func TestPages(t *testing.T) {
 func TestPageOfAnother(t *testing.T) {
 	f := newFixture(t)
 	agents := f.halted(cleo, halts.Agent, string(agent))
-	tool := f.halted(cleo, halts.Tool, "mail/send")
+	tool := f.halted(cleo, halts.Tool, "mail-gateway")
 	f.allow(func(_ wire.Pseudonym, question Question) bool {
 		return question == Question{ToRelease, Subject{halts.Tool, tool.Target}, false}
 	})

@@ -116,7 +116,8 @@ paths:
         90 days. Halts of scope system are for everybody who may order or release anything; whoever may
         do neither gets a refusal instead of an empty list. K14 also asks K03 what the person may halt,
         so that they can still do it while K03 is away (K14 LLD 3.2). With "before" the list goes on after
-        a page; a page with fewer halts than the limit is the last one.
+        a page; a page with fewer halts than the limit is the last one. A halt before the page that changes
+        into the state asked for meanwhile is on no later page; whoever needs it reads the first page again.
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"

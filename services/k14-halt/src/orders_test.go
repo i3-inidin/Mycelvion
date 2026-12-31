@@ -200,18 +200,18 @@ func TestTwoPeople(t *testing.T) {
 // Halting works while K03 and K18 are away; a release waits for both.
 func TestWithoutTheOthers(t *testing.T) {
 	i := newInstallation(t, nil)
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
 	i.kernel.Rules.Fail("halted.provider")
-	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active").ID
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active").ID
 	i.expect(anna, "releaseHalt", first, consent, "k14.halted.provider")
-	i.expect(bert, "orderHalt", "", wish(halts.Tool, "files/delete"), "k14.halted.provider")
+	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "k14.halted.provider")
 	i.kernel.Rules.Fail("")
 	i.expect(bert, "releaseHalt", first, consent, "observation")
 	i.expect(bert, "releaseHalt", first, consent, "k14.conflict.halt_state")
 	i.expect(bert, "getHalt", wire.NewID(), nil, "k14.invalid.not_found")
 
 	i.kernel.Vault.Fail("halted.provider")
-	i.expect(bert, "orderHalt", "", wish(halts.Tool, "files/delete"), "active")
+	i.expect(bert, "orderHalt", "", wish(halts.Tool, "file-gateway"), "active")
 	i.expect(bert, "releaseHalt", second, consent, "k14.halted.keys")
 	i.kernel.Vault.Fail("")
 	i.expect(bert, "releaseHalt", second, consent, "observation")
@@ -229,8 +229,8 @@ func TestLooking(t *testing.T) {
 		t.Errorf("the scopes for whoever may do nothing: %q", code)
 	}
 
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
-	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active").ID
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active").ID
 	page := func(before wire.ID) (found []halts.Halt) {
 		t.Helper()
 		query := url.Values{"before": {string(before)}, "state": {"active"}, "limit": {"1"}}

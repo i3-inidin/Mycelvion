@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k11-action.schemas.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.halt.v1",
  "version": "0.7.0",
  "consumers": [
@@ -1065,7 +1065,7 @@
     "default": 100
    },
    "k14-halt.HaltOrder": {
-    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.\n",
+    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type. A target whose form cannot be one of its scope is refused, because its halt would stop nothing. For a task it is the run, not the ID of the task or the session, which has the same form.\n",
     "type": "object",
     "required": [
      "scope",
@@ -1151,10 +1151,24 @@
      {
       "properties": {
        "scope": {
-        "enum": [
-         "tool",
-         "action_type"
-        ]
+        "const": "tool"
+       },
+       "target": {
+        "$ref": "#/$defs/k14-halt.Tool"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "action_type"
+       },
+       "target": {
+        "$ref": "#/$defs/k11-action.ActionType"
        },
        "review_ref": false
       },
@@ -1213,6 +1227,19 @@
     "description": "ID of an area within the installation (I-15).",
     "type": "string",
     "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k14-halt.Tool": {
+    "description": "ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g. erp-payments. A halt names a tool without its version and covers all of them. The ID of the entry is refused: a halt with it in place of the ID of the tool would stop nothing.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+    "not": {
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
    },
    "common.KeyRef": {
     "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",

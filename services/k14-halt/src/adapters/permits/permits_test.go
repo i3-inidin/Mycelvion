@@ -94,7 +94,8 @@ func TestQuestions(t *testing.T) {
 func TestNoDecision(t *testing.T) {
 	kernel := trusttest.New(t)
 	asker, ctx := authority(t, kernel)
-	question := orders.Question{Action: orders.ToOrder, Subject: orders.Subject{Scope: halts.Tool, Target: "mail/send"}}
+	subject := orders.Subject{Scope: halts.Tool, Target: "mail-gateway"}
+	question := orders.Question{Action: orders.ToOrder, Subject: subject}
 	for reason, refusal := range map[string]bool{
 		"halted.provider": false, "internal.unexpected": false, "forbidden.identity": true,
 	} {

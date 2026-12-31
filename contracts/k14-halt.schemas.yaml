@@ -61,6 +61,14 @@ $defs:
     type: string
     maxLength: 240
     pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+  Tool:
+    description: >
+      ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g.
+      erp-payments. A halt names a tool without its version and covers all of them. The ID of the entry is
+      refused: a halt with it in place of the ID of the tool would stop nothing.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+    not: { pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" }
   Effect:
     description: >
       stop: every call the halt covers. read_only: actions and the components that take part in them;
@@ -81,6 +89,8 @@ $defs:
   HaltOrder:
     description: >
       Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.
+      A target whose form cannot be one of its scope is refused, because its halt would stop nothing. For
+      a task it is the run, not the ID of the task or the session, which has the same form.
     type: object
     required: [scope, effect, reason]
     properties:
@@ -105,7 +115,12 @@ $defs:
         required: [target]
       - properties: { scope: { const: agent }, target: { pattern: "^a-[0-9a-z]{26}$" }, review_ref: false }
         required: [target]
-      - properties: { scope: { enum: [tool, action_type] }, review_ref: false }
+      - properties: { scope: { const: tool }, target: { $ref: "#/$defs/Tool" }, review_ref: false }
+        required: [target]
+      - properties:
+          scope: { const: action_type }
+          target: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+          review_ref: false
         required: [target]
       - properties: { scope: { enum: [task, token] }, target: { $ref: "common.yaml#/$defs/Id" }, review_ref: false }
         required: [target]
