@@ -13,8 +13,7 @@ use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use hyper::body::Incoming;
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Cause, Problem, with_causes};
-use mycelvion_service::{Accounts, Host, Visit};
-use mycelvion_wire::Id;
+use mycelvion_service::{Accounts, Host, Telemetry, Visit};
 use serde_json::{Map, Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
@@ -24,6 +23,7 @@ use tracing::error;
 use crate::domain::block::Block;
 use crate::domain::guard::{Failure, Guard, Outcome, last_part};
 use crate::domain::rest::{Arrived, MAX_BODY};
+use crate::domain::token::Claims;
 
 /// Says what became of a request. Only the guardian sets it.
 pub const HEADER: HeaderName = HeaderName::from_static("mycelvion-guardian");
@@ -63,6 +63,7 @@ pub struct Proxy {
     senders: Vec<String>,
     catalogue: Arc<Catalogue>,
     accounts: Accounts,
+    telemetry: Telemetry,
     places: Arc<Semaphore>,
     work: TaskTracker,
 }
@@ -75,12 +76,14 @@ impl Proxy {
         senders: Vec<String>,
         catalogue: Arc<Catalogue>,
         accounts: Accounts,
+        telemetry: Telemetry,
     ) -> Self {
         Self {
             guard,
             senders,
             catalogue,
             accounts,
+            telemetry,
             places: Arc::new(Semaphore::new(PLACES)),
             work: TaskTracker::new(),
         }
@@ -128,7 +131,19 @@ impl Proxy {
             }
         };
         self.accounts.failed(&visit, &problem);
+        if let Some(claims) = &token {
+            self.count(claims, &problem);
+        }
         told(&problem, token.as_ref(), what)
+    }
+
+    /// Counts for K15 what an agent wanted and did not get. The accounts cannot know the agent, as
+    /// only the action token names it.
+    fn count(&self, claims: &Claims, problem: &Problem) {
+        let Some(agent) = claims.agent() else { return };
+        let tool = claims.tool.split('@').next().unwrap_or_default();
+        self.telemetry
+            .refused(agent.as_str(), tool, &claims.action, problem.code());
     }
 
     /// Writes down that nobody knows what the tool has done. The sender learns this also when the
@@ -252,12 +267,12 @@ fn forwarded(answer: Response<Bytes>) -> Told {
 }
 
 /// Returns a problem in place of the answer of the tool.
-fn told(problem: &Problem, token: Option<&Id>, what: &'static str) -> Told {
+fn told(problem: &Problem, token: Option<&Claims>, what: &'static str) -> Told {
     let mut answer = problem.answer();
     if let Ok(mut body) = serde_json::from_slice::<Map<String, Value>>(answer.body()) {
         body.insert("reason".to_owned(), json!(last_part(problem.code())));
         if let Some(token) = token {
-            body.insert("token".to_owned(), json!(token));
+            body.insert("token".to_owned(), json!(token.id));
         }
         *answer.body_mut() = Value::Object(body).to_string().into();
     }

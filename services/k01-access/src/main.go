@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -62,7 +63,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	inside := kernel.Guarded(kernel.Halts(false), api.Inside(requests)...)
+	inside := kernel.Guarded(kernel.Halts(false), api.Inside(requests, made.messages)...)
 	services, err := made.services(inside.Verifier)
 	if err != nil {
 		return nil, err
@@ -87,8 +88,9 @@ type parts struct {
 	box     *keys.Box
 	calls   *client.Client
 	entries *journal.Sessions
-	// signedIn has the sessions of everybody.
+	// signedIn has the sessions of everybody, messages is what people are to be told.
 	signedIn *postgres.Sessions
+	messages *postgres.Messages
 }
 
 // connect prepares them. The others hear of the end of a session as long as the unit runs.
@@ -105,19 +107,28 @@ func connect(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts
 	ends := announce.NewEnds(database, made.entries, made.calls, base.Log)
 	ends.Attach(base)
 	made.signedIn = postgres.NewSessions(database, made.box, ends)
+	made.messages = postgres.NewMessages(database, made.box, api.Catalogue)
 	return made, nil
 }
 
-// requests lets the unit carry out the requests of people about their own data.
+// requests lets the unit carry out the requests of people about their own data, and forget messages that
+// nobody needs any more. K17 knows what has to stay.
 func (p *parts) requests() (*datarequests.Requests, error) {
+	calls := p.kernel.Client(privacy.Provider(p.base.Settings.Address("K17_ADDRESS")))
 	bus, err := events.Connect(p.base, nil)
 	if err != nil {
 		return nil, err
 	}
+	holds, err := privacy.NewHolds(p.base.Name.Component, calls)
+	if err != nil {
+		return nil, err
+	}
+	retention := postgres.NewRetention(p.database, holds)
+	p.base.Health.AddNotice("end of retention", retention.Overdue)
+	sweeps(p.base, "end of retention", time.Hour, retention.Forget)
 	return datarequests.Follow(p.base, privacy.Parts{
-		Calls:    p.kernel.Client(privacy.Provider(p.base.Settings.Address("K17_ADDRESS"))),
-		Database: p.database, Bus: bus, Own: api.Internal,
-	}, postgres.NewPeople(p.signedIn))
+		Calls: calls, Database: p.database, Bus: bus, Own: api.Internal,
+	}, postgres.NewPeople(p.signedIn, p.messages))
 }
 
 // services returns what the outer door works with.
@@ -132,16 +143,13 @@ func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
 		return api.Services{}, err
 	}
 	sessions := session.New(p.signedIn, provider, p.entries)
-	p.base.Go("sweep", func(ctx context.Context) error {
-		report := func(err error) { p.base.Log.Warn("what is over is still there", "error", err) }
-		return sweep(ctx, report, sessions.Expire, limits.Forget)
-	})
+	sweeps(p.base, "sweep", time.Minute, sessions.Expire, limits.Forget)
 	return api.Services{
 		Identity:   p.kernel.Client(api.IdentityProvider(k02)),
 		Directory:  p.kernel.Client(api.DirectoryProvider(settings.Address("K02_DIRECTORY_ADDRESS"))),
 		Components: components(p.base, p.kernel),
 		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(p.database, p.box), sessions),
-		Sessions:   sessions, Limits: limits,
+		Sessions:   sessions, Limits: limits, Messages: p.messages,
 	}, nil
 }
 

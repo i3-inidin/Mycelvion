@@ -89,3 +89,19 @@ async fn what_an_agent_does_not_get_is_counted() {
         &[refusals, &named, r#""asInt":"1""#],
     );
 }
+
+#[tokio::test]
+async fn a_unit_counts_what_only_it_knows() {
+    let telemetry = assistant();
+    for _ in 0..2 {
+        telemetry.refused(AGENT, "erp", "payment.create", "k05.forbidden.denied");
+    }
+    let messages = send(&telemetry, TAKES).await;
+    let expected = [
+        r#""mycelvion.k05.refusals""#,
+        r#"{"key":"tool","value":{"stringValue":"erp"}}"#,
+        r#"{"key":"action_type","value":{"stringValue":"payment.create"}}"#,
+        r#""asInt":"2""#,
+    ];
+    contains(&messages["/v1/metrics"], &expected);
+}

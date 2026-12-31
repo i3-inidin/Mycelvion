@@ -1,11 +1,12 @@
 package postgres_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/personal"
@@ -19,20 +20,23 @@ SELECT convert_to('value ' || number, 'UTF8'), '00000000-0000-7000-8000-' || lpa
   person, areas, area, signed_in, identity_key, identity_wrapped, identity, run, ends
 FROM session, generate_series(1, $1) AS number`
 
-func TestAnExportHasAllSessionsOfAPerson(t *testing.T) {
-	sessions, database, begun := begin(t, &ends{})
-	ctx, people := servicetest.Run(t), postgres.NewPeople(sessions)
-	err := database.Write(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, many, 200)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	export := func(after wire.ID) (page personal.Page) {
-		err := database.Read(ctx, func(tx pgx.Tx) (err error) {
-			page, err = people.Export(ctx, tx, begun.Person, after)
-			return err
+// newPeople returns what the unit keeps about people: anna is signed in, and the queue is empty.
+func newPeople(t *testing.T, heard *ends) (*postgres.People, *queue, *session.Session) {
+	t.Helper()
+	q := newQueue(t)
+	sessions, begun := beginIn(t, heard, q.database, q.box)
+	return postgres.NewPeople(sessions, q.Messages), q, begun
+}
+
+func TestAnExportHasAllThatThereIsAboutAPerson(t *testing.T) {
+	people, q, begun := newPeople(t, &ends{})
+	given := text(ben, begun.Person)
+	q.sends(given, text(ben))
+	q.finds(begun.Person, "works")
+	q.change(many, 199)
+	export := func(after wire.ID) personal.Page {
+		page, err := people.Export(q.ctx, after, func(context.Context, pgx.Tx) (wire.Pseudonym, error) {
+			return begun.Person, nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -40,36 +44,58 @@ func TestAnExportHasAllSessionsOfAPerson(t *testing.T) {
 		return page
 	}
 	first := export("")
-	if len(first.Records) != 200 || first.Next != first.Records[199].ID || first.Records[0].ID > first.Next {
+	if len(first.Records) != 200 || first.Next != begun.ID || first.Records[199].What != personal.Session {
 		t.Fatalf("the first page has %d records and leads to %q", len(first.Records), first.Next)
 	}
 	last := export(first.Next)
-	if len(last.Records) != 1 || last.Records[0].ID != begun.ID || last.Next != "" {
-		t.Errorf("the last page is %+v", last)
+	if len(last.Records) != 1 || last.Next != "" {
+		t.Fatalf("the last page is %+v", last)
+	}
+	told := last.Records[0]
+	if told.ID != given.ID || told.What != personal.Message || len(told.Texts) != 2 || told.Delivered.IsZero() ||
+		!told.Seen.IsZero() || !told.Until.Equal(given.Until.Time) {
+		t.Errorf("the message is %+v", told)
+	}
+	refused := errors.New("no request")
+	_, err := people.Export(q.ctx, "", func(context.Context, pgx.Tx) (wire.Pseudonym, error) { return "", refused })
+	if !errors.Is(err, refused) {
+		t.Errorf("without a request: %v", err)
 	}
 }
 
-func TestAnErasureTakesEverySession(t *testing.T) {
+// The sender keeps its numbers, and somebody else their messages.
+func TestAnErasureTakesEverythingThatNamesAPerson(t *testing.T) {
 	heard := &ends{}
-	sessions, database, begun := begin(t, heard)
-	ctx, people := servicetest.Run(t), postgres.NewPeople(sessions)
-	for name, each := range map[wire.Pseudonym]bool{"p-01h2xcejqtf2nbrexx3vqjhp42": false, begun.Person: true} {
+	people, q, begun := newPeople(t, heard)
+	got, missed := text(begun.Person, ben), text(begun.Person, ben)
+	q.sends(got)
+	q.finds(begun.Person, "works")
+	q.sends(missed)
+	for _, each := range []struct {
+		person wire.Pseudonym
+		known  bool
+	}{{"p-01h2xcejqtf2nbrexx3vqjhp43", false}, {begun.Person, true}} {
 		var named, erased, left bool
-		err := database.Write(ctx, func(tx pgx.Tx) (err error) {
-			if named, err = people.Named(ctx, tx, name); err != nil {
+		err := q.database.Write(q.ctx, func(tx pgx.Tx) (err error) {
+			if named, err = people.Named(q.ctx, tx, each.person); err != nil {
 				return err
 			}
-			if erased, err = people.Erase(ctx, tx, name); err != nil {
+			if erased, err = people.Erase(q.ctx, tx, each.person); err != nil {
 				return err
 			}
-			left, err = people.Named(ctx, tx, name)
+			left, err = people.Named(q.ctx, tx, each.person)
 			return err
 		})
-		if named != each || erased != each || left || err != nil {
-			t.Errorf("%s: known %t, erased %t, left %t, %v", name, named, erased, left, err)
+		if named != each.known || erased != each.known || left || err != nil {
+			t.Errorf("%s: known %t, erased %t, left %t, %v", each.person, named, erased, left, err)
 		}
 	}
 	if len(heard.known) != 1 || heard.known[begun.ID] != session.Ended {
 		t.Errorf("the ends are %v", heard.known)
+	}
+	q.is(got, 1, 1, 0, 0, 0)
+	q.is(missed, 1, 0, 1, 0, 0)
+	if found := q.finds(ben, "works"); len(found.Messages) != 2 {
+		t.Errorf("ben finds %+v", found)
 	}
 }

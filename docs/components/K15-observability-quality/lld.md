@@ -215,5 +215,5 @@ What the code does differently from the sections above, and what it does not do 
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
 | 4 | Runs take place, but every one in an installation fails with `k15.unavailable.not_built`: nobody has tokens for test people (L15-5) |
 | 4 | The runner asks K05 alone. Nothing measures K09 by itself (HLD 2), for example whether a search finds the right passages; an answer without them lacks its claims |
-| 5 | Tools and types of actions have no numbers yet: the crossings that know them (K11, K20) do not count their refusals (2.1) |
+| 5 | Tools and types of actions have numbers only from the guardians (K20): K11, which knows them too, does not count its refusals yet (2.1) |
 | 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |

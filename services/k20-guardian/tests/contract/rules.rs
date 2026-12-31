@@ -38,6 +38,14 @@ async fn a_payment_that_a_prohibition_speaks_about_is_blocked() {
             "rules": ["baseline.large@1", "baseline.outside@1"],
         });
         assert_eq!(entry(&around), expected);
+        let counted = [
+            r#""mycelvion.k20.refusals""#,
+            r#"{"key":"agent","value":{"stringValue":"a-01h2xcejqtf2nbrexx3vqjhp41"}}"#,
+            r#"{"key":"tool","value":{"stringValue":"erp-payments"}}"#,
+            r#"{"key":"action_type","value":{"stringValue":"payment.create"}}"#,
+        ];
+        let missing = around.collector.missing("k20", &counted).await;
+        assert_eq!(missing, [""; 0]);
     });
     ended.await.unwrap();
 }

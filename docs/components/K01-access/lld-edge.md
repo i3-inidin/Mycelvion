@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 |
+| **Version** | 31 Dec 2026, draft 0.11 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -58,6 +58,8 @@ K01 keeps neither conversations nor knowledge, nor what the platform knows about
 | `myBudgets` | K16, in `listBudgets` |
 | `myPrivacyRequests`, `privacyRequest`, `getPrivacyRequest`, `getPrivacyExport`, `getPrivacyProof` | K17, in `listRequests`, `openRequest`, `getRequest`, `getExport`, `getProofPackage` |
 | `reportBehaviour`, `listIncidents`, `getIncident`, `updateIncident`, `revalidateIncident`, `listObligations` | K21, in the operations of the same names |
+
+K01 itself answers `myMessages` and `seenMessages`, from its queue (part 1, 5.1).
 
 - **Only what the contract of K01 knows goes on:** the path, the parameters it names, and the body. No other parameter, no other header and no cookie. The channel of a new conversation comes from K01, whatever the request says about it.
 - **The component decides who may see and do what.** K01 only narrows what is a person's own matter: `myBudgets` asks for the budgets of the person, also when they may see all of the area, and `privacyRequest` has no place for the name of somebody else. The same people do that in the views for their role (part 1, 3).
@@ -216,3 +218,4 @@ What the design foresees and K01 cannot do yet:
 |---|---|---|
 | The outer door shows only a certificate that is signed with ML-DSA. Browsers do not accept one yet; whether an IDM that pushes its people does has to be asked before it is connected | Go 1.27 decides for a whole process whether classical signatures are allowed. PostgreSQL accepts the connection of a process only when they are not, and K01 keeps its sessions there. Whatever shows them an ES256 certificate must therefore be **another process, one without a database**: today a TLS proxy of the operator in front of the outer door. It has the certificate for the host name and reaches the door with TLS 1.3 and X25519MLKEM768; the certificate of the door is then from an authority of the operator, which the proxy trusts. The proxy sees cookies and tokens, so it needs the same protection as K01. It adds no address of a device, neither in a header nor in a log that leaves it | Go 1.28. Then K01 shows an ES256 certificate itself, as a registered exception for this one listener (guideline 7.6) |
 | The key of this certificate is in a file and not in K18 (`k01.edge-tls`) | K18 signs with this key, but nothing obtains a certificate for it yet | K01 signs its handshakes with K18 |
+| Messages reach people only in the web application. A message for Teams or mail is refused with `unavailable.not_built`, and K01 chooses no other channel for it (part 1, 5.1) | The unit `k01-teams` is not there yet, and K11 has no connector that sends mail | Each of them is there |
