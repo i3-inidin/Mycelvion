@@ -106,7 +106,8 @@ func TestWhereNothingIsSomebodyFindsTheWayBack(t *testing.T) {
 			t.Errorf("%s: status %d, %v", path, response.StatusCode, header)
 		}
 		run := header.Get(callctx.HeaderRun)
-		for _, expected := range []string{"This address is incomplete or wrong.", `<a href="/">`, "<code>" + run + "</code>"} {
+		reference := "<code>" + run + "</code>"
+		for _, expected := range []string{"This address is incomplete or wrong.", `<a href="/">`, reference} {
 			if run == "" || !strings.Contains(text, expected) {
 				t.Errorf("%s in the run %q does not say %s:\n%s", path, run, expected, text)
 			}
