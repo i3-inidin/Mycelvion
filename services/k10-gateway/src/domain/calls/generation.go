@@ -80,7 +80,9 @@ func (g *generation) to(candidate routing.Candidate) Question {
 }
 
 // sent implements task.
-func (g *generation) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(g.to(candidate)) }
+func (g *generation) sent(candidate routing.Candidate) (wire.Hash, error) {
+	return hashOf(g.to(candidate))
+}
 
 // work implements task.
 func (g *generation) work(ctx context.Context, candidate routing.Candidate, heard func()) (used, error) {

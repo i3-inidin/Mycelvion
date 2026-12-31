@@ -50,7 +50,9 @@ func (e *embedding) to(candidate routing.Candidate) []string {
 }
 
 // sent implements task.
-func (e *embedding) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(e.to(candidate)) }
+func (e *embedding) sent(candidate routing.Candidate) (wire.Hash, error) {
+	return hashOf(e.to(candidate))
+}
 
 // work implements task.
 func (e *embedding) work(ctx context.Context, candidate routing.Candidate, _ func()) (used, error) {

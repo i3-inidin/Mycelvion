@@ -51,7 +51,9 @@ func (r *reranking) to(candidate routing.Candidate) Reranking {
 }
 
 // sent implements task.
-func (r *reranking) sent(candidate routing.Candidate) (wire.Hash, error) { return hashOf(r.to(candidate)) }
+func (r *reranking) sent(candidate routing.Candidate) (wire.Hash, error) {
+	return hashOf(r.to(candidate))
+}
 
 // work implements task.
 func (r *reranking) work(ctx context.Context, candidate routing.Candidate, _ func()) (used, error) {
