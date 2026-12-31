@@ -78,7 +78,7 @@
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
      },
      "place_inside": {
-      "description": "In place of place: the operator says that this parameter names a place inside the target, e.g. a folder of a drive that is the target. Then nobody compares it with the target, neither the guardian nor K11, and what an agent may reach is the whole target. Only for an action type with a place in k11.action-types.v1, and it is that parameter. The unit logs it when it starts.\n",
+      "description": "In place of place: the operator says that this parameter names a place inside the target, e.g. a folder of a drive that is the target. Then nobody compares it with the target, neither the guardian nor K11, and what an agent may reach is the whole target. Only for an action type that has place_can_be_inside in k11.action-types.v1, and it is the parameter in its place: file.write has it, ticket.create not, because its system is always the target itself. The guardian does not start with it for another type, and logs it when it starts.\n",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
      }

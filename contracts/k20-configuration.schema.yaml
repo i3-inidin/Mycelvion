@@ -1,5 +1,5 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k20.configuration:0.5"
+$id: "urn:mycelvion:contracts:k20.configuration:0.6"
 title: "K20 configuration of a guardian (contract k20.configuration.v1)"
 description: >
   What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to
@@ -7,7 +7,7 @@ description: >
   guardian, kept in version control with approvers of its own and read when the unit starts. The
   guardian does not start with a document that contradicts itself. It never contains a secret: the
   credential of the tool comes with each request (ADR-0033).
-  Version 0.5.0. Licence AGPL-3.0-only.
+  Version 0.6.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.configuration.v1
 x-mycelvion-consumers: [k20]
 type: object
@@ -241,7 +241,9 @@ $defs:
         description: >
           In place of place: the operator says that this parameter names a place inside the target, e.g.
           a folder of a drive that is the target. Then nobody compares it with the target, neither the
-          guardian nor K11, and what an agent may reach is the whole target. Only for an action type with
-          a place in k11.action-types.v1, and it is that parameter. The unit logs it when it starts.
+          guardian nor K11, and what an agent may reach is the whole target. Only for an action type that
+          has place_can_be_inside in k11.action-types.v1, and it is the parameter in its place: file.write
+          has it, ticket.create not, because its system is always the target itself. The guardian does not
+          start with it for another type, and logs it when it starts.
         type: string
         pattern: "^[a-z][a-z0-9_]{0,63}$"

@@ -22,6 +22,9 @@ pub(super) fn compared<'a>(
         (Some(known), Some(said), None) | (Some(known), None, Some(said)) if said != known => {
             Err(format!("{known} names the place, and not {said}"))
         }
+        (Some(known), None, Some(_)) if !action.place_can_be_inside => {
+            Err(format!("{known} is always the target, not inside it"))
+        }
         (None, None, Some(_)) => Err("nothing in its action type names a place".to_owned()),
         (_, same, _) => Ok(same.as_deref()),
     }

@@ -255,6 +255,12 @@ fn a_route_says_whether_its_place_is_the_target_or_inside_it() {
         };
         assert!(fits, "{place} and {inside}: {reason:?}");
     }
+    // The system of a ticket is the target itself, so nobody can say that it is inside it.
+    let system = json!("system");
+    let ticket = |place, inside| refused("ticket.create", place, inside);
+    assert_eq!(ticket(system.clone(), none.clone()), None);
+    let reason = ticket(none.clone(), system).unwrap();
+    assert!(reason.contains("system is always the target"), "{reason}");
     // A place in the calendar is where people meet, not where the entry is.
     assert_eq!(refused("calendar.write", none.clone(), none.clone()), None);
     // A package does not say whether a parameter names a place.

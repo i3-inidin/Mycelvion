@@ -32,6 +32,9 @@ pub struct Description {
     pub recipients: Vec<String>,
     /// The parameter that names a place at the tool. Only types of the product say so.
     pub place: Option<String>,
+    /// Whether this place can also be something inside the target.
+    #[serde(default)]
+    pub place_can_be_inside: bool,
     /// The parameters that K11 takes from something else. Only types of the product have them.
     #[serde(default)]
     pub derived: BTreeMap<String, String>,
@@ -66,6 +69,8 @@ pub struct ActionType {
     pub mode: Access,
     /// The parameter that names a place at the tool, which could be another one than the target.
     pub place: Option<String>,
+    /// Whether this place can also be something inside the target.
+    pub place_can_be_inside: bool,
     /// The parameters that have the name of the target.
     pub named_like_target: Vec<String>,
     content: Vec<String>,
@@ -112,6 +117,7 @@ impl ActionType {
             name: name.to_owned(),
             mode: description.mode,
             place,
+            place_can_be_inside: description.place_can_be_inside,
             named_like_target: description.derived.into_keys().collect(),
             content: description.content,
             recipients: description.recipients,
