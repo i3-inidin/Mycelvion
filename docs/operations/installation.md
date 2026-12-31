@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (TLS proxy in front of K01, R-04; one order from the empty installation to the first decision, with who does what and how they see that it has worked, section 2; what is still open, 2.3; connections of the database server, R-03; roles, R-09; package and machines, R-17, R-18; results of the readiness check, event transport and R-16, section 3) |
+| **Version** | 31 Dec 2026, draft 0.7 (TLS proxy in front of K01, R-04; draft 0.6: what a halt of the key of the checkpoints does, section 4; draft 0.5: one order from the empty installation to the first decision, with who does what and how they see that it has worked, section 2; what is still open, 2.3; connections of the database server, R-03; roles, R-09; package and machines, R-17, R-18; results of the readiness check, event transport and R-16, section 3) |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld-operations.md)) |
 
@@ -129,3 +129,4 @@ A unit that stood still for more than 24 hours, or whose certificate was revoked
 - Switchable features (people-related agents, manager absence view, outward-facing agents and their parts) are off until a member of `feature-admins` activates them per area (ADR-0028). A new area starts with all of them off.
 - Updates follow K18 LLD 6.1; backups K18 LLD 6.2.
 - Re-run the readiness check after every IdP or Microsoft 365 change.
+- **A halt of the key `k13.checkpoint` cannot be made good in this release** (K13 LLD 10, L13-8). K18 locks the key for good (K18 LLD 4.7), and from then on K13 signs no more checkpoints. The platform goes on working until `k13-acceptor` starts the next time. Then K13 takes no entries, and the whole installation halts. So after such a halt do not start `k13-acceptor` again, neither by hand nor with an update, and tell INIDIN OÜ at once ([README of k13-checkpoint](../../services/k13-checkpoint/README.md#operations)). Lock a key that has leaked all the same: whoever has it can sign checkpoints that look genuine.
