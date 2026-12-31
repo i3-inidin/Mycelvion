@@ -27,8 +27,9 @@ const (
 
 	// innerPort is where the customer's program answers inside the customer's network.
 	innerPort = "8080"
-	// keysPath is where the outer edge of K01 shows the keys of K02.
-	keysPath = "GET /v1/client-keys"
+	// keysPath is where the outer edge of K01 shows the keys of K02, and keysRequest how one asks for them.
+	keysPath    = "/v1/client-keys"
+	keysRequest = "GET " + keysPath
 	// headerWait bounds how long a request may take to begin.
 	headerWait = 5 * time.Second
 )
@@ -63,7 +64,7 @@ func Customer(ctx context.Context, directory string) error {
 		return err
 	}
 	inner := http.NewServeMux()
-	inner.Handle(keysPath, keys)
+	inner.Handle(keysRequest, keys)
 	plain := &http.Server{
 		Addr: ":" + innerPort, Handler: inner, ReadHeaderTimeout: headerWait, ErrorLog: server.ConnectionLog(log),
 	}
@@ -91,7 +92,7 @@ type Door struct {
 // What the outer edge lets through: people who sign in, and the identity provider that needs the keys of
 // K02 for that; and the identity provider that brings its people.
 var (
-	SigningIn = []string{"GET /v1/authorize", "GET /v1/callback/", keysPath}
+	SigningIn = []string{"GET /v1/authorize", "GET /v1/callback/", keysRequest}
 	Bringing  = []string{"/scim/v2/"}
 )
 

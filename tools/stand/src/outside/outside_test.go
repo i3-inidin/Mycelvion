@@ -46,7 +46,8 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 			Groups []string `json:"groups"`
 		} `json:"users"`
 		Clients []struct {
-			Redirects []string `json:"redirectUris"`
+			Redirects  []string          `json:"redirectUris"`
+			Attributes map[string]string `json:"attributes"`
 		} `json:"clients"`
 	}
 	if err := json.Unmarshal(read(t, directory, "realm/customer-realm.json"), &realm); err != nil {
@@ -57,6 +58,9 @@ func TestTheIdentityProviderKnowsPeopleAndPlatform(t *testing.T) {
 	}
 	if len(realm.Clients) != 1 || realm.Clients[0].Redirects[0] != "https://mycelvion.example.org/v1/callback/staff" {
 		t.Errorf("clients %+v", realm.Clients)
+	}
+	if keys := realm.Clients[0].Attributes["jwks.url"]; keys != "http://customer:8080/v1/client-keys" {
+		t.Errorf("the keys of the platform are at %q", keys)
 	}
 	passwords, err := People(directory)
 	if err != nil {
