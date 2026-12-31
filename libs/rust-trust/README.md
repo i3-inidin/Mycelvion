@@ -19,8 +19,8 @@ Not here, because no Rust component needs it: decisions of K03, signatures and d
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.6 | called |
-| `k13.event-types.v1` | 0.47 | entries are checked with it before they are sent |
+| `k13.evidence.v1` | 0.7 | called |
+| `k13.event-types.v1` | 0.48 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.5 | called |
 | `k02.identity.v1` | 0.23 | called |
 | `k18.key-service.v1` | 0.6 | called |

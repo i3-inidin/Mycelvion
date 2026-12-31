@@ -23,10 +23,10 @@ Built so far: writing entries, also about people, reading them as the component 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.6 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.47 | decides which entries are taken |
+| `k13.evidence.v1` | 0.7 | provided, except for audit packages (`k13-package`) |
+| `k13.event-types.v1` | 0.48 | decides which entries are taken |
 | `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
-| `k13.checkpoints.v1` | 0.3 | called once after every start: the last checkpoint |
+| `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
 | `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) and the public keys of checkpoints |
