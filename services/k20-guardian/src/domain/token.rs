@@ -165,7 +165,8 @@ impl Tokens {
 }
 
 impl Token {
-    /// Returns everything the token names that a halt can cover. The run comes with the call.
+    /// Returns what the token names and a halt can cover. The run comes with the call, and the tool
+    /// from [`Tool::in_halts`], because a halt names it without its version.
     #[must_use]
     pub fn in_halts(&self) -> Vec<Use<'_>> {
         let Self { claims, key } = self;
@@ -174,7 +175,6 @@ impl Token {
             .map(|actor| (Scope::Agent, actor.subject.as_str()));
         let others = [
             (Scope::Area, claims.area.as_str()),
-            (Scope::Tool, claims.tool.as_str()),
             (Scope::ActionType, claims.action.as_str()),
             (Scope::Token, claims.id.as_str()),
             (Scope::Key, key.as_str()),

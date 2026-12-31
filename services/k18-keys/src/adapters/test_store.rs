@@ -227,6 +227,10 @@ impl KeyStore for TestStore {
         Box::pin(async { Ok(()) })
     }
 
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        Box::pin(async move { Ok(self.keys().contains_key(version.as_str())) })
+    }
+
     fn create<'a>(
         &'a self,
         version: &'a KeyRef,

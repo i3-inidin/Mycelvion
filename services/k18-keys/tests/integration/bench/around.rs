@@ -20,6 +20,8 @@ use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
 
+use crate::stores::file;
+
 /// The journal of the database, as long as it takes entries.
 pub struct Limited {
     entries: Entries,
@@ -49,6 +51,10 @@ impl Journal for Limited {
 /// A key store that may lack an algorithm and counts how often a key is used.
 pub struct Counted {
     store: TestStore,
+    /// Another one, which has no keys at first.
+    other: TestStore,
+    /// Set while the other one answers in its place.
+    pub is_other: Mutex<bool>,
     lacks: Option<Kind>,
     /// How often a key was used.
     pub uses: Mutex<u32>,
@@ -61,9 +67,20 @@ impl Counted {
     pub fn new(store: TestStore, lacks: Option<Kind>) -> Self {
         Self {
             store,
+            other: TestStore::open(file()).unwrap(),
+            is_other: Mutex::default(),
             lacks,
             uses: Mutex::default(),
             is_stuck: Mutex::default(),
+        }
+    }
+
+    /// Returns the store that answers now.
+    fn reached(&self) -> &TestStore {
+        if *self.is_other.lock().unwrap() {
+            &self.other
+        } else {
+            &self.store
         }
     }
 
@@ -74,11 +91,15 @@ impl Counted {
 
 impl KeyStore for Counted {
     fn name(&self) -> &'static str {
-        self.store.name()
+        self.reached().name()
     }
 
     fn check(&self) -> Pending<'_, Result<(), Refusal>> {
-        self.store.check()
+        self.reached().check()
+    }
+
+    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        self.reached().has(version)
     }
 
     fn create<'a>(
@@ -89,7 +110,7 @@ impl KeyStore for Counted {
         if self.lacks == Some(kind) {
             return Box::pin(ready(Err(Refusal::Store("it has no such keys".into()))));
         }
-        self.store.create(version, kind)
+        self.reached().create(version, kind)
     }
 
     fn sign<'a>(
@@ -98,7 +119,7 @@ impl KeyStore for Counted {
         input: &'a Input,
     ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
         self.count();
-        self.store.sign(key, input)
+        self.reached().sign(key, input)
     }
 
     fn wrap<'a>(
@@ -108,7 +129,7 @@ impl KeyStore for Counted {
         context: &'a [u8],
     ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
         self.count();
-        self.store.wrap(key, data_key, context)
+        self.reached().wrap(key, data_key, context)
     }
 
     fn open<'a>(
@@ -117,14 +138,14 @@ impl KeyStore for Counted {
         wrapped: &'a [u8],
         context: &'a [u8],
     ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>> {
-        self.store.open(key, wrapped, context)
+        self.reached().open(key, wrapped, context)
     }
 
     fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>> {
         if *self.is_stuck.lock().unwrap() {
             return Box::pin(ready(Err(Refusal::Store("it does not answer".into()))));
         }
-        self.store.destroy(key)
+        self.reached().destroy(key)
     }
 }
 

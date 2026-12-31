@@ -29,6 +29,8 @@ const (
 	identityType  = "JWT"
 	requestPrefix = "urn:ietf:params:oauth:request_uri:"
 	browserCookie = "__Host-k02-sign-in"
+	connection    = "staff"    // the IDM that signs everybody in
+	another       = "partners" // a further one, which does the same
 	sessionLife   = 8 * time.Hour
 	sessionIdle   = 30 * time.Minute
 )
@@ -121,6 +123,9 @@ func (i *Issuer) pushAuthorization(_ context.Context, request *server.Request) (
 	if err != nil || form.Get("client_id") != "s-"+request.Call.Caller {
 		return refuse(http.StatusUnauthorized, "invalid_client"), nil
 	}
+	if hint := form.Get("idp_hint"); hint != "" && hint != connection && hint != another {
+		return OAuth(WrongConnection()), nil
+	}
 	return server.JSON(http.StatusCreated, map[string]any{
 		"request_uri": requestPrefix + i.next(&signIn{request: form}), "expires_in": 60,
 	}), nil
@@ -138,7 +143,8 @@ func (i *Issuer) authorize(_ context.Context, request *server.Request) (*server.
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	}
 	back := url.Values{"state": {i.next(begun)}, "code": {"of the IDM"}}
-	return redirect(i.Address+"/v1/callback/staff?"+back.Encode()).WithHeader("Set-Cookie", cookie.String()), nil
+	next := i.Address + "/v1/callback/" + connection + "?" + back.Encode()
+	return redirect(next).WithHeader("Set-Cookie", cookie.String()), nil
 }
 
 // callback sends the browser back to K01. It must bring the cookie of K02 and no other one.
