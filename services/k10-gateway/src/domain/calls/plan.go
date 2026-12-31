@@ -18,7 +18,7 @@ type Call struct {
 	Prompt wire.Hash
 	// Step is the step of an agent that the call carries out; that of a person has none.
 	Step *steps.Step
-	// Until is when the token behind the call expires. Nothing can be proven after it.
+	// Until is when the token behind the call expires. Nothing can be proven for its person after it.
 	Until time.Time
 }
 

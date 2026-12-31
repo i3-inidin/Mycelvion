@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.21 |
+| **Version** | 31 Dec 2026, draft 0.22 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -129,6 +129,7 @@ sequenceDiagram
 | `access_denied` | Page `forbidden.sign_in`. The reason is in K02's evidence entry, and K01 adds none: anybody can open `/signed-in` with this error |
 | `login_required` | K01 begins again with a fresh sign-in (`prompt=login`). If K02 says the same after that, the page `forbidden.sign_in` |
 | `temporarily_unavailable` | Page `unavailable.provider` |
+| `temporarily_unavailable` with `error_class=halted`: a halt has stopped K02 | Page `halted.provider`. Anybody can write this value into the address, so it only chooses between these two pages, and only for an attempt of this browser |
 | `server_error`: K02 cannot use the answer of the IDM | Page `unavailable.configuration`. The person reads that their administrator can see the error, because trying again does not help |
 | A connection that K02 does not have (`k02.invalid.connection`, before the sign-in begins) | Page `invalid.connection` |
 | A halt behind K02, or no answer in time, when K01 asks K02 itself | Page `halted.provider` |

@@ -1,10 +1,11 @@
 // Package calls carries out the calls to models (K10 LLD 3.3 to 3.6). It tries the candidates in their
-// order within the budget, ends what takes too long, and proves what every provider has got. It asks
+// order within the budget, ends what takes too long, and proves what every provider gets. It asks
 // other components through ports and does no I/O itself.
 package calls
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -77,10 +78,17 @@ type Budgets interface {
 	Release(ctx context.Context, id wire.ID)
 }
 
-// Chain writes what became of a call into the evidence chain: all entries or none. The entry about the
-// step of an agent, if there is one, comes last.
+// ErrToken is in the error of a Chain that takes nothing more for the token behind a call, for example
+// because the access of the person has ended meanwhile.
+var ErrToken = errors.New("the token behind the call does not count any more")
+
+// Chain is the evidence chain.
 type Chain interface {
-	Prove(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error)
+	// Begin writes that a provider gets a call.
+	Begin(ctx context.Context, entry Entry) (wire.EvidenceRef, error)
+	// End writes what became of the call at each provider: all entries or none. The entry about the step of
+	// an agent, if there is one, comes last.
+	End(ctx context.Context, ends []Entry, step *steps.Entry) ([]wire.EvidenceRef, error)
 }
 
 // Catalogue has the providers and models of the installation, with the rules of an area.

@@ -165,7 +165,10 @@ func Page(failure *problem.Problem) *server.Answer {
 	case problem.Invalid, problem.Forbidden:
 		status, text = http.StatusBadRequest,
 			"This sign-in has expired, or it was begun in another browser. Please go back and start again."
-	case problem.Halted, problem.Unavailable:
+	case problem.Halted:
+		status, text = http.StatusServiceUnavailable,
+			"The platform is paused. Nobody can sign in until it goes on."
+	case problem.Unavailable:
 		status, text = http.StatusServiceUnavailable,
 			"Nobody can sign in at the moment. Please try again later."
 	}

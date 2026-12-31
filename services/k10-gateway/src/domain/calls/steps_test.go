@@ -19,29 +19,33 @@ type anyToken struct{}
 
 func (anyToken) Use(context.Context, wire.ID, time.Time) (bool, error) { return true, nil }
 
+// agentStep returns a step of an agent whose token is used.
+func agentStep(t *testing.T) *steps.Step {
+	t.Helper()
+	step := steps.Of(callctx.Call{Caller: "k06-proxy", Token: &callctx.Token{
+		Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Step: &callctx.Step{Target: "k10:some"},
+	}}, "k10:some")
+	if goesOn, err := step.Begin(t.Context(), anyToken{}); !goesOn || err != nil {
+		t.Fatal(goesOn, err)
+	}
+	return step
+}
+
 // The step of an agent is proven together with its call, and the caller gets the entry about the model.
 func TestAStepEndsWithItsCall(t *testing.T) {
 	w := newWorld(t)
-	begin := func() {
-		w.step = steps.Of(callctx.Call{Caller: "k06-proxy", Token: &callctx.Token{
-			Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Step: &callctx.Step{Target: "k10:some"},
-		}}, "k10:some")
-		if goesOn, err := w.step.Begin(t.Context(), anyToken{}); !goesOn || err != nil {
-			t.Fatal(goesOn, err)
-		}
-	}
-	begin()
+	w.step = agentStep(t)
 	done, code := w.embed(t.Context(), candidate("large", 5))
 	if code != "" || done.Evidence.Sequence != 1 {
 		t.Errorf("ends with %q, %+v", code, done)
 	}
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "prove large:complete step:done")
-	begin()
+	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large", "prove large:complete step:done")
+	w.step = agentStep(t)
 	w.answers["large"] = w.fails("unavailable.provider_failed")
 	if _, code := w.embed(t.Context(), candidate("large", 5)); code != "k10.unavailable.providers" {
 		t.Errorf("ends with %q", code)
 	}
-	w.expect("reserve 5 for large", "call large", "release", "prove large:failed step:failed")
+	w.expect("reserve 5 for large", "begin large", "call large", "release", "prove large:failed step:failed")
 }
 
 // Nothing can be proven for a caller whose token has expired. So a call ends before that, and does not

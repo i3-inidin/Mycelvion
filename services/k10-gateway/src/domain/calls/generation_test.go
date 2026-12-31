@@ -26,7 +26,7 @@ type outcome struct {
 // ask lets the candidates answer a question; the parts go to the audience, which may be nil.
 func (w *world) ask(ctx context.Context, audience func(Part) error, candidates ...routing.Candidate) outcome {
 	w.t.Helper()
-	w.protocol, w.proven = nil, nil
+	w.protocol, w.begun, w.proven = nil, nil, nil
 	answer, done, err := w.Engine.Generate(ctx, &Plan{
 		call:  Call{Call: routing.Call{Task: "answer", DataClass: "internal", Input: 1_000}, Until: w.until},
 		route: routing.Route{Candidates: candidates, Rules: "works@3"},
@@ -97,8 +97,8 @@ func TestAnAnswerThatBreaksOff(t *testing.T) {
 	if got.failure != nil || got.Model != "small" || got.Fallbacks != 1 || got.Message.Content != "" {
 		t.Errorf("answer %+v, %v", got.Answer, got.failure)
 	}
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "reserve 1 for small", "call small",
-		"commit 1 for small", "prove large:broken small:complete")
+	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large", "reserve 1 for small",
+		"begin small", "call small", "commit 1 for small", "prove large:broken small:complete")
 	if entry := w.proven[0]; !entry.Estimated || entry.TokensIn != 1_000 || entry.TokensOut != 3 || entry.Output == "" {
 		t.Errorf("entry %+v", entry)
 	}
@@ -107,7 +107,7 @@ func TestAnAnswerThatBreaksOff(t *testing.T) {
 		got.failure.First().Code != "k10.unavailable.provider_failed" {
 		t.Errorf("ends with %+v", got.failure)
 	}
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "prove large:broken")
+	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large", "prove large:broken")
 }
 
 func TestAModelMayNotPause(t *testing.T) {
@@ -161,7 +161,7 @@ func TestTheCallerCanLeaveInTheMiddle(t *testing.T) {
 	if !errors.Is(got.failure, context.Canceled) || !slices.Equal(w.ends(), []string{"stopped cancelled"}) {
 		t.Errorf("ends with %v, evidence %v", got.failure, w.ends())
 	}
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "prove large:stopped")
+	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large", "prove large:stopped")
 }
 
 func TestAnAnswerHasAnEnd(t *testing.T) {

@@ -115,7 +115,8 @@ func TestABrowserIsToldWhatToDo(t *testing.T) {
 		t.Errorf("recorded %v", found)
 	}
 	door.Vault.Fail("halted.provider")
-	if answer := door.signIn(second, nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(second, nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
 		t.Errorf("without K18 K01 reads %v", answer)
 	}
 }
@@ -123,7 +124,8 @@ func TestABrowserIsToldWhatToDo(t *testing.T) {
 func TestNoCodeLeavesWithoutItsEntry(t *testing.T) {
 	door := openDoor(t)
 	door.Chain.Fail("halted.provider")
-	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
 		t.Errorf("without K13 K01 reads %v", answer)
 	}
 	door.Chain.Fail("")
@@ -139,7 +141,8 @@ func TestK01LearnsThatTheIDMIsGone(t *testing.T) {
 	there := idmtest.New(t)
 	there.Stop()
 	door := newDoor(t, there, nil)
-	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" {
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Has("error_class") {
 		t.Errorf("K01 reads %v", answer)
 	}
 	if found := door.signIns(); len(found) != 0 {

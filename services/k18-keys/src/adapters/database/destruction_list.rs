@@ -3,7 +3,7 @@
 use mycelvion_callctx::Pending;
 use mycelvion_contract::Cause;
 use mycelvion_store::{Database, Fault, Parameter, Row, Type, answered};
-use mycelvion_wire::{Hash, Id, KeyRef, Timestamp};
+use mycelvion_wire::{Id, KeyRef, Timestamp};
 use time::OffsetDateTime;
 
 use super::destructions::text;
@@ -14,6 +14,7 @@ use crate::domain::destruction_list::{DestructionList, Extent, Listed, Proven, R
 use crate::domain::keys::reference;
 
 const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
+        CASE WHEN locks <= clock_timestamp() + interval '1 minute' THEN locks END AS locks,
         coalesce(until <= clock_timestamp() + interval '1 minute', false) AS is_past,
         coalesce(until <= clock_timestamp() + interval '1 minute' AND running
             BETWEEN clock_timestamp() - interval '5 minutes'
@@ -22,14 +23,18 @@ const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
 
 /// Moves the mark from where it was read, and adds what has no certificate here; the table of keys
 /// knows about the others. When the mark is before that place, the database was put back meanwhile,
-/// and nothing is written. A comparison that has not come yet may go back.
+/// and nothing is written. A comparison that has not come yet may go back. The locks were read just
+/// before, so their time moves as well.
 const KEEP: &str = "WITH moved AS (
-        INSERT INTO comparison AS known (until, running)
-        SELECT $2, $2 WHERE $1 IS NULL OR EXISTS (SELECT FROM comparison)
+        INSERT INTO comparison AS known (until, running, locks)
+        SELECT $2, $2, $2 WHERE $1 IS NULL OR EXISTS (SELECT FROM comparison)
         ON CONFLICT (one) DO UPDATE SET until = CASE
                 WHEN known.until <= clock_timestamp() + interval '1 minute'
                 THEN greatest(known.until, excluded.until)
                 ELSE excluded.until END,
+            locks = CASE WHEN known.locks > clock_timestamp() + interval '1 minute'
+                THEN excluded.locks
+                ELSE greatest(known.locks, excluded.locks) END,
             running = least(greatest(known.running, clock_timestamp()),
                 clock_timestamp() + interval '1 minute')
         WHERE $1 IS NULL OR known.until >= $1
@@ -47,6 +52,19 @@ const WORK_ON: &str = "UPDATE comparison
     SET running = least(greatest(running, clock_timestamp()),
         clock_timestamp() + interval '1 minute')
     WHERE until >= $1 AND running >= $2 RETURNING until, running";
+
+/// What is there of these destructions. The table of keys knows about those that have a certificate
+/// here.
+const FOUND: &str = "SELECT certificate, subject, reason, key,
+        array_agg(version ORDER BY version) AS versions,
+        bool_and(locked_at IS NOT NULL) AS is_locked
+    FROM unnest($1, $2, $3, $4) AS said (reference_hash, certificate, subject, reason)
+        JOIN keys USING (reference_hash)
+    WHERE destroyed_at IS NULL AND NOT EXISTS (
+        SELECT FROM destructions
+        WHERE destructions.id = said.certificate
+            OR (destructions.key = keys.key AND keys.version = ANY(destructions.versions)))
+    GROUP BY certificate, subject, reason, key ORDER BY certificate, key";
 
 /// Every version counts once, with what the list says first about it. The names of certificates are
 /// in the order of their time.
@@ -84,19 +102,15 @@ impl DestructionList for Database {
         proven: &'a [Proven],
     ) -> Pending<'a, Result<Option<Mark>, Refusal>> {
         Box::pin(async move {
-            let keys = proven.iter().flat_map(|one| one.keys.iter());
-            let keys: Vec<&str> = keys.map(Hash::as_str).collect();
+            let [keys, certificates, subjects, reasons] = columns(proven);
             let known = look.mark.map(|mark| mark.until.time());
             let values: [Parameter<'_>; 6] = [
                 (&known, Type::TIMESTAMPTZ),
                 (&look.now.time(), Type::TIMESTAMPTZ),
                 (&keys, Type::TEXT_ARRAY),
-                (
-                    &column(proven, |one| one.certificate.as_str()),
-                    Type::TEXT_ARRAY,
-                ),
-                (&column(proven, |one| one.subject.name()), Type::TEXT_ARRAY),
-                (&column(proven, |one| one.reason.name()), Type::TEXT_ARRAY),
+                (&certificates, Type::TEXT_ARRAY),
+                (&subjects, Type::TEXT_ARRAY),
+                (&reasons, Type::TEXT_ARRAY),
             ];
             let session = self.session().await?;
             let moved = answered(session.query_typed_opt(KEEP, &values)).await?;
@@ -113,6 +127,22 @@ impl DestructionList for Database {
             let session = self.session().await?;
             let moved = answered(session.query_typed_opt(WORK_ON, &values)).await?;
             Ok(moved.as_ref().map(mark).transpose()?)
+        })
+    }
+
+    fn found<'a>(&'a self, proven: &'a [Proven]) -> Pending<'a, Result<Vec<Returned>, Refusal>> {
+        Box::pin(async move {
+            let [keys, certificates, subjects, reasons] = columns(proven);
+            let values: [Parameter<'_>; 4] = [
+                (&keys, Type::TEXT_ARRAY),
+                (&certificates, Type::TEXT_ARRAY),
+                (&subjects, Type::TEXT_ARRAY),
+                (&reasons, Type::TEXT_ARRAY),
+            ];
+            let session = self.session().await?;
+            let found = answered(session.query_typed(FOUND, &values)).await?;
+            let found: Result<Vec<_>, _> = found.iter().map(parse).collect();
+            found.map_err(Refusal::Defect)
         })
     }
 
@@ -146,13 +176,23 @@ impl DestructionList for Database {
     }
 }
 
-/// Returns a value of every destruction, once for each of its versions.
-fn column(proven: &[Proven], value: fn(&Proven) -> &str) -> Vec<&str> {
-    let values = proven.iter().flat_map(|one| {
-        let keys = one.keys.iter();
-        keys.map(move |_| value(one))
-    });
-    values.collect()
+/// Returns the columns of the list for some destructions, with a row for each of their versions.
+fn columns(proven: &[Proven]) -> [Vec<&str>; 4] {
+    let mut columns = <[Vec<&str>; 4]>::default();
+    for one in proven {
+        for key in &one.keys {
+            let row = [
+                key.as_str(),
+                one.certificate.as_str(),
+                one.subject.name(),
+                one.reason.name(),
+            ];
+            for (column, value) in columns.iter_mut().zip(row) {
+                column.push(value);
+            }
+        }
+    }
+    columns
 }
 
 fn mark(row: &Row) -> Result<Mark, Fault> {
@@ -164,9 +204,11 @@ fn mark(row: &Row) -> Result<Mark, Fault> {
 
 fn look(row: &Row) -> Result<Look, Fault> {
     let until: Option<OffsetDateTime> = row.try_get("until")?;
+    let locks: Option<OffsetDateTime> = row.try_get("locks")?;
     Ok(Look {
         now: Timestamp::at(row.try_get("now")?),
         mark: until.map(|_| mark(row)).transpose()?,
+        locks: locks.map(Timestamp::at),
         is_past: row.try_get("is_past")?,
         is_fresh: row.try_get("is_fresh")?,
     })

@@ -55,6 +55,9 @@ const (
 	serverError   = "server_error"
 )
 
+// errorClass is the parameter that says together with unavailable that a halt was the reason.
+const errorClass = "error_class"
+
 // Refusal says that nobody was signed in, and why.
 type Refusal struct {
 	Reason Reason
@@ -110,4 +113,10 @@ func passes(err error) bool {
 	}
 	failure, known := problem.As(err)
 	return known && (failure.Class == problem.Halted || failure.Class == problem.Unavailable)
+}
+
+// isHalt reports whether nothing could be decided or proven because of a halt.
+func isHalt(err error) bool {
+	failure, known := problem.As(err)
+	return known && failure.Class == problem.Halted
 }
