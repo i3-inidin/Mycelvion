@@ -33,9 +33,11 @@ type holding struct {
 	token *callctx.Token
 	// asked is when K01 asked for the token.
 	asked time.Time
-	// failure is why the last question brought no token, or nil, and failed is when it ended.
+	// failure is why the last question brought no token, or nil. failed is when it ended, and about for which area
+	// it was.
 	failure error
 	failed  time.Time
+	about   wire.Area
 	// open is the question that K02 has not answered yet, and answered how many it has.
 	open     *question
 	answered int
@@ -139,6 +141,9 @@ func (s *Service) token(ctx context.Context, value string, opened *Session) (*ca
 	place := s.tokens.of(opened.ID)
 	for {
 		held := place.now()
+		if held.about != opened.Area {
+			held.failure = nil // It says nothing about this area.
+		}
 		works, err := s.works(ctx, held.token, opened.Area)
 		if err != nil {
 			return nil, err

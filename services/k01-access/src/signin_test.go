@@ -69,6 +69,37 @@ func TestAPersonSignsIn(t *testing.T) {
 	}
 }
 
+// Such a link would end the session or leave it open beside a new one, in another area.
+func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	before, entries := entrance.cookie(sessionCookie), len(entrance.kernel.Chain.Entries("k01.session"))
+	for _, site := range []string{"cross-site", "same-site"} {
+		for path, expected := range map[string]string{
+			"/sign-in": "/",
+			"/sign-in?fresh=true&return_to=/messages": "/messages",
+			"/sign-in?return_to=/sign-in":             "/",
+		} {
+			response, text := entrance.send(http.MethodGet, path, "", "Sec-Fetch-Site", site)
+			if response.Request.URL.Path != expected || text != applicationPage {
+				t.Errorf("%s from %s leads to %s: %s", path, site, response.Request.URL, text)
+			}
+		}
+	}
+	after := len(entrance.kernel.Chain.Entries("k01.session"))
+	if entrance.cookie(sessionCookie) != before || after != entries {
+		t.Errorf("the browser has another session, or there are %d entries more", after-entries)
+	}
+	// The application itself, and a person who opens the address, for example with a bookmark.
+	for _, site := range []string{"same-origin", "none"} {
+		earlier := entrance.cookie(sessionCookie)
+		response, _ := entrance.send(http.MethodGet, "/sign-in?return_to=/messages", "", "Sec-Fetch-Site", site)
+		if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == earlier {
+			t.Errorf("%s begins no sign-in: status %d", site, response.StatusCode)
+		}
+	}
+}
+
 func TestABrowserIsTheSameInAllItsSignIns(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.kernel.Issuer.Visit(trusttest.Visitor{Person: person})

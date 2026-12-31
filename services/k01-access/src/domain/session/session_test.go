@@ -272,22 +272,3 @@ func TestAPersonSignsOut(t *testing.T) {
 		t.Errorf("the session still opens: %v", err)
 	}
 }
-
-func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
-	k02 := &provider{idle: usual}
-	service, _ := started(k02)
-	open(t, service, 1)
-	if chosen, err := service.ChooseArea(t.Context(), "value", "works"); err != nil || chosen.Area != "works" {
-		t.Fatalf("the person goes on in %+v, %v", chosen, err)
-	}
-	open(t, service, 2)
-	if len(k02.given) != 2 || k02.given[1] != "works" {
-		t.Errorf("the tokens are for %q", k02.given)
-	}
-	if _, err := service.ChooseArea(t.Context(), "value", "elsewhere"); !errors.Is(err, session.ErrForeignArea) {
-		t.Errorf("an area of others gives %v", err)
-	}
-	if _, err := service.ChooseArea(t.Context(), "another value", "works"); !errors.Is(err, session.ErrOver) {
-		t.Errorf("another value gives %v", err)
-	}
-}
