@@ -36,7 +36,7 @@ type Records interface {
 
 	Spaces(ctx context.Context, area wire.Area) ([]knowledge.Space, error)
 	Statements(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Statement, error)
-	// Marks returns what decides the data class of these objects, also of deleted ones.
+	// Marks returns what decides the data class of these objects and the trust in them, also of deleted ones.
 	Marks(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Mark, error)
 }
 
@@ -126,6 +126,8 @@ type Question struct {
 	Spaces         []string `json:"spaces"`
 	Languages      []string `json:"languages"`
 	OnlyStatements bool     `json:"statements_only"`
+	// MinStatus leaves out statements that are worth less; empty means that all in force count.
+	MinStatus knowledge.Status `json:"min_status"`
 	// Deadline is how many milliseconds indexes and sources have for their answers.
 	Deadline int `json:"deadline_ms"`
 }
@@ -166,7 +168,8 @@ type Snapshot struct {
 	Policy string `json:"policy_version,omitzero"`
 }
 
-// Evidence is a passage that the person may read, with everything that leads back to it.
+// Evidence is a passage that the person may read, with everything that leads back to it. A statement is a
+// passage of its own.
 type Evidence struct {
 	Passage       wire.ID          `json:"passage"`
 	Text          string           `json:"text"`
@@ -177,8 +180,9 @@ type Evidence struct {
 	Language      string           `json:"language,omitzero"`
 	Route         string           `json:"route"`
 	DataClass     string           `json:"data_class"`
-	RightsVersion int              `json:"rights_version"`
+	RightsVersion int              `json:"rights_version,omitzero"`
 	RightsCheck   string           `json:"rights_check"`
+	Statement     *Worth           `json:"statement,omitzero"`
 	Score         float64          `json:"score,omitzero"`
 	Evidence      wire.EvidenceRef `json:"evidence"`
 }
@@ -193,9 +197,27 @@ type Anchor struct {
 	Path     string  `json:"path,omitzero"`
 }
 
-// Origin is where a passage comes from.
+// Worth is what a reader needs to weigh a statement against other evidence.
+type Worth struct {
+	ID         wire.ID              `json:"id"`
+	Status     knowledge.Status     `json:"status"`
+	Origin     string               `json:"origin"`
+	Created    wire.Timestamp       `json:"created"`
+	ValidFrom  wire.Timestamp       `json:"valid_from,omitzero"`
+	ValidUntil wire.Timestamp       `json:"valid_until,omitzero"`
+	Relations  []knowledge.Relation `json:"relations"`
+	Review     *Reviewer            `json:"second_review,omitzero"`
+}
+
+// Reviewer is the second person who has decided about a statement last.
+type Reviewer struct {
+	By wire.Pseudonym `json:"by"`
+	At wire.Timestamp `json:"at"`
+}
+
+// Origin is where a passage comes from. A statement has no source.
 type Origin struct {
-	ID       wire.ID         `json:"id"`
+	ID       wire.ID         `json:"id,omitzero"`
 	Standard string          `json:"standard"`
 	Link     string          `json:"link,omitzero"`
 	Trust    knowledge.Trust `json:"trust"`

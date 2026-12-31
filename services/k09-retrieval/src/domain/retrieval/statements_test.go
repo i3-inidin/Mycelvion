@@ -57,13 +57,17 @@ func (s *standIns) Marks(_ context.Context, objects []wire.ID) (map[wire.ID]know
 	found := map[wire.ID]knowledge.Mark{}
 	for _, each := range s.papers {
 		if each.object != nil && slices.Contains(objects, each.object.ID) {
-			found[each.object.ID] = knowledge.Mark{Source: each.object.Source, Label: each.object.Label}
+			found[each.object.ID] = knowledge.Mark{
+				Source: each.object.Source, Label: each.object.Label, Origin: knowledge.Origin{
+					Container: each.object.Container, ExternalAuthor: each.object.ExternalAuthor,
+				},
+			}
 		}
 	}
 	return found, nil
 }
 
-// say adds a statement of the clerk to the space handbook. It rests on the given papers.
+// say adds a statement of the clerk to the space handbook, and to the index. It rests on the given papers.
 func (s *standIns) say(text string, on ...*paper) knowledge.Statement {
 	if s.statements == nil {
 		s.statements = map[wire.ID]knowledge.Statement{}
@@ -83,6 +87,8 @@ func (s *standIns) say(text string, on ...*paper) knowledge.Statement {
 	}
 	made.Text = seal(text, made.TextPlace())
 	s.statements[made.ID] = made
+	entry := made.Entry(text)
+	s.papers = append(s.papers, &paper{revision: &knowledge.Revision{Object: made.ID}, entry: &entry})
 	return made
 }
 
