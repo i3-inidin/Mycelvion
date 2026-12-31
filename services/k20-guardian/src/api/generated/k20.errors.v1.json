@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k20-errors.yaml by tools/contracts/generate.py",
  "contract": "k20.errors.v1",
- "version": "0.1.0",
+ "version": "0.1.1",
  "consumers": [
   "all"
  ],
@@ -103,7 +103,7 @@
    "retryable": true,
    "reaction": "halt",
    "person_message": "paused",
-   "admin_message": "The database of the guardian does not answer, so it cannot tell whether a token was used before or a limit is reached. Nothing passes until it does. Check the database, then the way to it.",
+   "admin_message": "The guardian cannot tell whether a token was used before or a limit is reached: its database does not answer, or it began only after the token was issued. Nothing passes until it can tell. Check the database, then the way to it. With a new database, requests pass again after half a minute.",
    "alert": "page"
   },
   {

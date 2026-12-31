@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.1.1
 description: >
   Errors of the guardians (K20 LLD 2.3 and 7). Every code of the class forbidden is a block: nothing
   was forwarded, and the entry h.guardian names the exact check. A halt is no block. Codes that every
@@ -112,8 +112,9 @@ errors:
     reaction: halt
     person_message: paused
     admin_message: >
-      The database of the guardian does not answer, so it cannot tell whether a token was used before or
-      a limit is reached. Nothing passes until it does. Check the database, then the way to it.
+      The guardian cannot tell whether a token was used before or a limit is reached: its database does
+      not answer, or it began only after the token was issued. Nothing passes until it can tell. Check
+      the database, then the way to it. With a new database, requests pass again after half a minute.
     alert: page
   - code: unavailable.target
     status: 503
