@@ -73,7 +73,7 @@
    "retryable": true,
    "reaction": "halt",
    "person_message": "paused",
-   "admin_message": "Data may have gone to a provider, but K13 has not confirmed with the token of the person or agent how the call ended, so the caller got no answer (I-03). The entry named in this error says who asked, which model and provider the call was for, and the data class. A refused identity as the origin means that the access of the person or agent ended during the call. If the token can be the reason, K10 writes the end on its own account; whether it could is in its log. With any other origin check K13.",
+   "admin_message": "Data may have gone to a provider, but K13 did not confirm the end of the call, so the caller got no answer (I-03). The entry named here says who asked, and which model, provider and data class it was. The origin says why: with a refused identity the access of the person or agent ended during the call; with any other origin check K13. The log of K10 says whether it wrote the end itself.",
    "alert": "warning"
   },
   {
