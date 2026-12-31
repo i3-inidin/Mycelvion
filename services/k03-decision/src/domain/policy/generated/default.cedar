@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 8. Licence: AGPL-3.0-only
+// Version: 9. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -88,8 +88,21 @@ when { principal in Mycelvion::Group::"cost-admins" };
 // the second person of a legal hold.
 @id("default.privacy.officers-manage")
 @reason("K17 LLD 3.3: data protection officers open, see and decide the data requests of their area")
-permit (principal is Mycelvion::Person, action == Mycelvion::Action::"privacy.manage", resource is Mycelvion::PrivacyScope)
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"privacy.read", Mycelvion::Action::"privacy.manage"], resource is Mycelvion::PrivacyScope)
 when { principal in Mycelvion::Group::"privacy-officers" };
+
+// A works council or another body that represents employees sees how the area is set up, and never what
+// somebody does with it: entries of the evidence chain, costs and requests of people need other rights.
+// The operator names the members in its IDM; the group starts empty.
+@id("default.review.reviewers-read")
+@reason("K17 LLD 4: the review role sees the configuration of its area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"privacy.read", Mycelvion::Action::"policy.read", Mycelvion::Action::"rule.read", Mycelvion::Action::"registry.read"], resource)
+when { principal in Mycelvion::Group::"reviewers" };
+
+@id("default.pilot.admins-manage")
+@reason("K17 LLD 5: operator feature administrators switch the pilot mode")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"pilot.manage", resource is Mycelvion::PrivacyScope)
+when { principal in Mycelvion::Group::"feature-admins" };
 
 @id("default.legal-hold.officers-manage")
 @reason("K17 LLD 3.1: legal hold officers propose, confirm and release the holds of their area")
