@@ -54,14 +54,16 @@ func TestAPassageComesWithEverythingThatLeadsBackToIt(t *testing.T) {
 		if len(result.Evidence) != 1 {
 			t.Fatalf("found %v", texts(result))
 		}
-		passage := found.entry.Passage
+		passage, origin := found.entry.Passage, retrieval.Origin{
+			ID: source.ID, Standard: "graph", Link: found.entry.Described.Link, Trust: "internal",
+		}
 		expected := &retrieval.Result{
 			Snapshot:     retrieval.Snapshot{Generation: 1, Watermark: 7, Policy: "policy-3"},
 			Completeness: retrieval.Complete, Searched: "fulltext",
 			Evidence: []retrieval.Evidence{{
 				Passage: passage.ID, Text: "Trips are free.", Title: "About Trips are free.", Language: "en",
 				Anchor:   retrieval.Anchor{Object: passage.Object, Revision: 1, End: 15, Page: 2, Path: "Rules"},
-				Source:   retrieval.Origin{Standard: "graph", Link: found.entry.Described.Link, Trust: "internal"},
+				Source:   origin,
 				Modified: wire.At(found.known.Modified), Route: "index", DataClass: "internal", RightsVersion: 1,
 				RightsCheck: "index", Score: 1.0 / 61, Evidence: result.Evidence[0].Evidence,
 			}},

@@ -45,6 +45,8 @@ type paper struct {
 
 // standIns are the knowledge of an area and everybody who looks after it.
 type standIns struct {
+	library
+
 	sources    []*knowledge.Source
 	syncs      map[wire.ID]knowledge.Sync
 	papers     []*paper
@@ -88,8 +90,8 @@ func newArea() *standIns {
 // service returns the service with the stand-ins around it.
 func (s *standIns) service() *retrieval.Service {
 	return &retrieval.Service{
-		Records: s, Index: s, Vectors: meaning{s}, Models: s, Originals: s, Rights: s, Chain: s, Classes: s,
-		Problems: problems, Log: slog.New(slog.DiscardHandler),
+		Records: s, Index: s, Vectors: meaning{s}, Models: s, Originals: s, Texts: s, Rights: s, Chain: s,
+		Classes: s, Problems: problems, Log: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -214,8 +216,6 @@ func (s *standIns) Revision(_ context.Context, object wire.ID, number int) (*kno
 	}
 	return nil, nil
 }
-
-func (s *standIns) Watermark(context.Context) (int64, error) { return s.deletions, nil }
 
 func (s *standIns) Search(
 	ctx context.Context, _ knowledge.Partition, wanted knowledge.Question,

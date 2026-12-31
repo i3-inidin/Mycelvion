@@ -4,18 +4,18 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), and the deletion log with the erasures that K17 decides about (LLD 3.4). Not built yet: statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), and statements that people write and review (LLD 2.2). Not built yet: finding statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.15 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
+| `k09.retrieval.v1` | 0.15 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
 | `k09.availability.v1` | 0.2 | provided |
-| `k09.events.v1` | 0.3 | published: `k09.source.state`; for erased objects `k09.original.deleted`, `k09.derivative.invalidated` and `k09.statement.changed` |
-| `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
+| `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
+| `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
-| `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions |
+| `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions, and to seal and open the texts of statements |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -41,6 +41,7 @@ Health as in every unit. One log line per request, without content. The unit is 
 - Health notice `k09-vectors`: the index of the vectors does not answer. Questions are then answered by words only (`mode: fulltext`), and the answer is complete.
 - Log line `full-text index does not answer` or `nothing is looked for by its meaning`: a part of a search is missing; `code` names the reason. With `forbidden.denied` or `forbidden.no_model` no model may be used for questions: look at the rules of K10 for the area.
 - Health notice `k09-originals`: the store does not answer. Originals are refused as `k09.unavailable.provider`; questions go on.
+- Log line `statement rests on more than its space may have`: a source of the statement with this `id` has got a higher data class than the space takes, or a label that nobody can translate. Nobody gets the statement until an administrator raises the class of the space or somebody writes a new one.
 - Log line `the index has another text than the metadata` (error): the passage with this `id` is not given out. Either the index was changed by somebody else, or K09 has a defect.
 - An answer without evidence takes until the next full half second. That is intended (see below) and no sign of load.
 
@@ -49,7 +50,9 @@ Health as in every unit. One log line per request, without content. The unit is 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - K03 decides about every item at the moment of the question, with the readers that the metadata have, and nothing is given out without its entry in the evidence chain (I-03, I-04). What the index returns is only a hint.
 - An answer never tells that something was left out: no counts, no policy version without evidence, and the same time for nothing found and nothing allowed.
-- The token limits a person as well: its scope names all knowledge of the area or single knowledge spaces.
+- The token limits a person as well: its scope names all knowledge of the area or single knowledge spaces, for reading and for writing on their own.
+- Nobody can write a statement about something they may not read, and no answer tells why something counts as not found. Whoever may write in a space needs the right to read a statement all the same.
+- Statements and the justifications of their reviews are sealed under `k09.data`. An erasure of one of their sources takes them away, also from the answers that are kept for repeated requests, which never have the text.
 - Originals are given out only under the purposes `answer-question`, `act-on-behalf` and `audit`.
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
 - K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
