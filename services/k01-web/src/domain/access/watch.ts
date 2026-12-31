@@ -12,7 +12,10 @@ const LOOK_EVERY = 60_000;
 /** Milliseconds before the end at which the person learns of it. */
 const WARNING = 120_000;
 
-/** Milliseconds between two looks after that. Another tab can have gone on with the session. */
+/**
+ * Milliseconds between two looks after that, because another tab can have gone on with the session,
+ * and as long as nobody knows what K01 has done.
+ */
 const LOOK_OFTEN = 10_000;
 
 /** Milliseconds for which K01 can still say after the end that the session goes on. */
@@ -85,6 +88,8 @@ export class Watch {
   readonly state = new Changing<WatchState>({ kind: "quiet" });
   /** What the last look has found out about the messages. */
   readonly glimpse = new Changing<Glimpse | undefined>(undefined);
+  /** Whether K01 may have changed the session without anybody here knowing. The next look tells. */
+  readonly unsure = new Changing(false);
   readonly #sessions: Sessions;
   readonly #guard: Guard;
   /** Undefined if there is nothing to watch over. */
@@ -100,6 +105,7 @@ export class Watch {
     this.stop();
     const round = { session, isLooking: false, hasNews: false, open: 0, othersUntil: 0 };
     this.#round = round;
+    this.unsure.set(false);
     this.#show(round);
     this.#wait(round);
   }
@@ -124,6 +130,17 @@ export class Watch {
     } else {
       this.#act(round);
     }
+  }
+
+  /**
+   * Looks at once because something that changes the session did not work. If nobody knows what K01
+   * has done, the watch is unsure and looks often until K01 has said how it stands.
+   */
+  lookAfter(trouble: Trouble): void {
+    if (trouble.leavesOpen) {
+      this.unsure.set(true);
+    }
+    this.wake();
   }
 
   /** Goes by what another tab has told. While it goes on with the session, nothing ends it here. */
@@ -238,6 +255,7 @@ export class Watch {
       round.trouble = undefined;
     }
     round.session = session;
+    this.unsure.set(false);
     this.#show(round);
     this.#wait(round);
     return true;
@@ -288,7 +306,8 @@ export class Watch {
     const others = round.othersUntil - Date.now();
     let wait = others > 0 ? Math.min(GRACE, others) : GRACE;
     if (left > WARNING) {
-      wait = Math.min(LOOK_EVERY, left - WARNING + MARGIN);
+      const often = this.unsure.now() ? LOOK_OFTEN : LOOK_EVERY;
+      wait = Math.min(often, left - WARNING + MARGIN);
     } else if (left > 0) {
       wait = Math.min(LOOK_OFTEN, left);
     }

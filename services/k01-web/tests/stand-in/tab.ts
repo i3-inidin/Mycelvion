@@ -22,6 +22,8 @@ export interface Refusals {
   glance?: TroubleText;
   end?: TroubleText;
   choose?: TroubleText;
+  /** Whether the session goes on for K01, so that a page that takes it for over ends nothing. */
+  goesOn?: boolean;
 }
 
 /** A tab that only keeps what the application does with it. */
@@ -75,6 +77,7 @@ export function open(t: TestContext, refusals: Refusals): Opened {
     goOn: () => outcome(undefined, SESSION),
     choose: (area) => outcome(refusals.choose, { ...SESSION, area }),
     end: () => outcome(refusals.end, undefined),
+    endIfOver: () => outcome(refusals.end, refusals.goesOn !== true),
     hold: () => undefined,
     forget: () => undefined,
     signInAddress: (page: string) => `/sign-in?return_to=${page}`,
