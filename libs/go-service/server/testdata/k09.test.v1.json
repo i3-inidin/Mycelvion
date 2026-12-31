@@ -4,7 +4,7 @@
  "consumers": ["k05"],
  "operations": [
   {"id": "readOpen", "method": "GET", "path": "/v1/open", "security": [], "parameters": [], "request": null,
-   "responses": {"200": {"application/json": "note"}}},
+   "responses": {"200": {"application/json": "note"}, "503": {"application/json": "note"}}},
   {"id": "writeNote", "method": "POST", "path": "/v1/notes", "security": [["mtls"]],
    "parameters": [{"name": "Idempotency-Key", "in": "header", "required": false, "schema": "text"}],
    "request": {"required": true, "content": {"application/json": "note"}},
