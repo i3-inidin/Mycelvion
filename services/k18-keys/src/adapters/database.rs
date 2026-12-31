@@ -100,6 +100,12 @@ impl Access {
         }
     }
 
+    /// Returns the name in the certificate of the server.
+    #[must_use]
+    pub fn server(&self) -> &str {
+        &self.server
+    }
+
     /// Opens a connection.
     ///
     /// # Errors

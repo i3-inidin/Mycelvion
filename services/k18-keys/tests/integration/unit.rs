@@ -31,12 +31,14 @@ async fn the_unit_starts_from_its_settings() {
 async fn the_unit_waits_for_its_database_and_is_not_ready_without_it() {
     let database = TestDatabase::new().await;
     database.lock_out().await;
+    let missing = r#""waits_for":[{"component":"k18-database","code":"k18.halted.journal"}]"#;
     let test = watch(&database, async |unit| {
         unit.shows("starting database").await;
+        unit.shows(missing).await;
         database.let_in().await;
         unit.shows(r#""ready":true"#).await;
         database.lock_out().await;
-        unit.shows(r#""ready":false"#).await;
+        unit.shows(missing).await;
         database.let_in().await;
         unit.shows(r#""ready":true"#).await;
     });
