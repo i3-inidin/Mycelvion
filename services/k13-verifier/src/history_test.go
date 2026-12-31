@@ -111,6 +111,14 @@ func TestWhatK13ShouldNotHaveWrittenIsFound(t *testing.T) {
 		"a type that is newer than this program": {func(h *history) {
 			h.add("k05.new", "k05", object{})
 		}, incomplete, "1 entries have only the fields they may have. This program does not know their types"},
+		"a restore in a newer version": {func(h *history) {
+			h.change("system.restore", "k13", object{"epoch": "one"}, object{"version": 99})
+		}, incomplete, "epoch 1, entry 20: what this system.restore says, and whether it may stand there. " +
+			"This program does not know version 99 of it"},
+		"a gap in a newer version": {func(h *history) {
+			h.change("system.timestamp.gap", "k13-checkpoint", object{"from": 1}, object{"version": 99})
+		}, incomplete, "epoch 1, entry 20: when there were no time stamps. " +
+			"This program does not know version 99 of system.timestamp.gap"},
 		"a restore in the middle": {func(h *history) {
 			h.add("system.restore", "k13", object{"epoch": 1})
 		}, notValid, "epoch 1, entry 20: an epoch after the first one begins with a system.restore"},

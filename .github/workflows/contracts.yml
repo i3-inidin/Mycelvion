@@ -75,9 +75,14 @@ jobs:
         run: |
           base="$(tools/ci/base.sh "$EVENT" "$BEFORE")"
           tools/contracts/check-compatibility.sh "$base"
-      - name: Compare the versions of evidence types with those of the last release
+      - name: Compare the versions of evidence types with those of the base and of the last release
         if: ${{ !cancelled() }}
-        run: python3 tools/contracts/released.py --check
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="$(tools/ci/base.sh "$EVENT" "$BEFORE")"
+          python3 tools/contracts/released.py --check "$base"
       - name: Lint OpenAPI and AsyncAPI with the repository ruleset
         if: ${{ !cancelled() }}
         run: tools/lint-contracts.sh

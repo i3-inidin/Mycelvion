@@ -139,6 +139,12 @@ func (c *Contracts) CheckLine(text []byte) error {
 	return check(c.line, text)
 }
 
+// Knows reports whether the catalogue has the type of an entry in the version that the entry names. Of another
+// version nobody can say what its fields mean.
+func (c *Contracts) Knows(entry auditpackage.Entry) bool {
+	return c.types[typeVersion{entry.Type, entry.Version}] != nil
+}
+
 // CheckEntry checks that the writer of an entry may write its type, and that it says only what the type
 // allows (K13 LLD 5.3, 7).
 func (c *Contracts) CheckEntry(entry auditpackage.Entry, installation string) error {
