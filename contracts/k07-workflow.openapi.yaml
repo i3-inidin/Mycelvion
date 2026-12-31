@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.2"
+  version: "0.6.0"
   description: >
     Workflow definitions, runs, tasks for people and the hooks of apps (K07 LLD). A run belongs to one
     person. What somebody decides in a task is their own decision in their own session and never that of
@@ -150,8 +150,12 @@ paths:
       tags: [Runs]
       operationId: getRun
       x-mycelvion-consumers: [k01]
-      summary: One run of the caller with its steps
-      description: One run of the caller with every step of its definition and, if it stands still, the reason.
+      summary: One run with its steps, for its person and, if it has failed, for whoever administers the workflow
+      description: >
+        One run of the caller with every step of its definition and, if it stands still, the reason. A run
+        that has failed or stands still is also there for a person whom K03 allows registry.manage on the
+        entry of the workflow. They see which component has not allowed what, and neither whom the run
+        belongs to nor what somebody has decided in it (K07 LLD 6.1). Any other run is not found.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

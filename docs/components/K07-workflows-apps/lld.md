@@ -155,7 +155,7 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
 
 - **Binding:** when the task is created, K07 computes a hash over the parts named in `binds_to`. `outputs` covers the outputs of earlier steps that the task shows. `preview` covers the action of a later step as K11 has answered about it. The hash is stored with the task and given out only together with the content (`getTask`), so nobody decides without having it in front of them; completion is refused with `k07.conflict.binding_changed` if the hash no longer matches. A step after the task uses the bound values, never values evaluated again later.
 - **What the hash is over** (proposed, L07-4): SHA-256 over the canonical JSON (RFC 8785), as K02 does it for a task plan and K11 for parameters, of one object (`Bound` in [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml)). It has the name of its form, the run, the step and exactly the parts that `binds_to` names: the hash of the manifest, the inputs, the outputs, and of the preview the action type, the tool, the target and the `params_hash` that K11 gives. A part that is named and not there is an error, never left out.
-- **The preview comes from K11** (K11 LLD 3.6). A definition names a tool without a version, so K07 first asks K04 which one is admitted in the area (`checkAdmission`). Then it asks K11 for a dry run (`evaluateDeclaration`), on its own account (purpose `system.action-check`), in the run, and with the run's person, area and purpose and the agent of the later step in `on_behalf`. The task shows the tool with its version and the `parameters` of the answer, not those that K07 has worked out. The later step declares exactly these. If that version is not admitted any more, K11 denies the action; K07 never takes another one. An error or an answer without a hash is no preview, and without it there is no decision. A preview is no permission: K11 decides when the action is declared, and can then ask a person again.
+- **The preview comes from K11** (K11 LLD 3.6). A definition names a tool without a version, so K07 first asks K04 which one is admitted in the area (`checkAdmission`). Then it asks K11 for a dry run (`evaluateDeclaration`), on its own account (purpose `system.action-check`), in the run, and with the run's person, area and purpose and the agent of the later step in `on_behalf`. The task shows the tool with its version and the `parameters` of the answer, not those that K07 has worked out. The later step declares exactly these. If that version is not admitted any more, K11 denies the action; K07 never takes another one. An error or an answer without a hash is no preview, and without it there is no decision. After `deny` there is nothing to decide about: nobody gets the task, and the run fails (`k07.forbidden.action_denied`). Who learns what K11 has answered is in 6.1. After `refer` the task shows that K11 will ask a person as well; what K11 would decide is no part of the binding. A preview is no permission: K11 decides when the action is declared, and can then ask a person again.
 - **Whole:** what is bound is what `getTask` gives, unshortened. Where a page shows less, it says so and leads to the rest. A step that the task shows and that the run has gone past is named as absent, also in the hash.
 - **Frozen selection:** if the next action works on a set of objects (e.g. a query), the set is resolved into ids before the task is created and is part of the preview. Objects that appear later are not covered.
 - **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
@@ -220,6 +220,7 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 | `k07.forbidden.not_admitted` | Definition version not admitted |
 | `k07.forbidden.delegation` | No standing delegation for a trigger-started run |
 | `k07.invalid.hook_signature` | Inbound hook not verified |
+| `k07.forbidden.action_denied` | K11 does not allow an action of the run, already in the preview or when it is declared; the run has ended |
 | `k07.conflict.task_done` | Task already completed |
 | `k07.conflict.task_ended` | The time of the task is over, or its run has ended |
 | `k07.conflict.run_ended` | The run has ended already |
@@ -227,6 +228,21 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 | `k07.conflict.registered` | K04 does not take this version of a definition |
 | `k07.conflict.binding_changed` | Bound content changed since the task was created |
 | `k07.forbidden.four_eyes` | The caller may not decide this task (run's person or earlier decider) |
+
+### 6.1 When K11 does not allow an action (proposed, L07-7)
+
+A denial is an answer of K11 and no error, so the error of the run cannot name it as its origin (ADR-0042). K07 keeps it with the run as `refusal` ([`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml)): the component, the step that ended its decision, the reason of this step and the rules that had a say.
+
+| Who | What they see | Why |
+|---|---|---|
+| The person of the run | The state, the step, and a sentence: this workflow has ended because it wanted to do something that is not allowed; it has not been done. With it comes the run as the reference for whoever administers the workflow | They have to know what has become of their run, and whom to ask. Why it was denied can say how a check is got round |
+| Whoever administers the workflow: a person whom K03 allows `registry.manage` on its entry (its owner, its responsible person and the registry administrators of the area, K04 LLD 3) | The same run, opened by its reference, with `refusal`; only a run that has failed or stands still. Not whom it belongs to, not what somebody has decided in it, no inputs and no outputs | They can correct the definition, the admission or the rule. They have no need to know who has done what (K17) |
+| Somebody who is both, as an owner who starts their own workflow | Both together | |
+| An agent | Nothing of it, also not in a session of one of them | It must not learn who would deny its action (K11 LLD 3.1) |
+
+- **Rules by their names only.** What a rule says, somebody reads at K11 with `rule.read`.
+- **Evidence:** `k07.run` has the component, the step and the reason (`refused_by`, `refused_step`, `refused_reason`), because K11 writes nothing about a dry run (K11 LLD 3.6) and K07 keeps a run only for 30 days.
+- **When the action is declared,** K11 decides once more. For the same picture K11 has to give K07 the step, the reason and the rules there too; its contract says only `deny`.
 
 ---
 
@@ -248,7 +264,17 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 | L07-2 | BPMN import | Not planned; templates cover the pilot cases |
 | L07-3 | Whose hand-overs a definition gets (3.2). The event names only the handle of the front agent, and a definition names the front it is for. Nothing yet says that both belong together, or that a front has only one definition; so one that is admitted in another area could get the conversations of its customers | To be confirmed: K07 lets a definition name a front only when K04 says that the agent belongs to the same area and its owner has agreed. `receiveHook` stays not built until this is settled |
 | L07-4 | The form of the binding (3.1). K02 and K11 give the method; that several parts become one object is new | To be confirmed: the form `k07.binding/1` |
-| L07-5 | What a task needs around the preview (3.1). K11 wants to know how far the agent goes alone, and K07 cannot find that out before the step has its task grant: `getDelegation` needs an ID and does not know the agent's ceiling. And nothing says what becomes of a run when K11 already denies the action, or that the person learns it when K11 will ask somebody else as well (`refer`) | To be confirmed: K02 tells K07 the autonomy that a grant would have. After `deny` nobody gets a task, and the run fails with the answer of K11 as its cause. The task shows a `refer` |
+| L07-5 | What a task needs around the preview (3.1). (a) What becomes of a run when K11 denies the action already in the preview, or would ask somebody else as well. (b) K11 wants to know how far the agent goes alone, and K07 cannot find that out before the step has its task grant: `getDelegation` needs an ID and does not know the agent's ceiling | To be confirmed: (a) as 3.1 says it; the rule for it exists. (b) K02 tells K07 the autonomy that a grant would have |
+| L07-6 | Which data class a step has. Every step of a task plan names one (K02 LLD part 2, 4), and K11 decides with it, but a definition names none | To be confirmed, see 8.1 |
+| L07-7 | Who sees why an action was denied. The answer of K11 has it, and the error of a run has no place for it | To be confirmed, see 6.1. K11 has to say the same about a declaration as in a dry run |
+
+### 8.1 Data class of a step (proposed, L07-6)
+
+- **The author declares it.** Every `agent` and `action` step, and `record_to` of a campaign, has a member `data_class`: the highest class of what goes into the step, and for an agent also of what it may read. Nothing is assumed: a step without it makes the definition invalid.
+- **Checked when the definition is registered:** the catalogue of K03 has the class, the purpose of the definition allows it, and no step reads the output of a step with a higher class. The author answers for inputs and forms, because nobody has given what a person writes there a class.
+- **Checked again when a run starts,** against the catalogue as it is then. If a class is gone or the purpose does not allow it any more, nothing starts. Whether K03 allows a step, it says with its plan and when it runs, as always.
+- **The same everywhere.** K07 names this class in the plan step, in the dry run and in the declaration. K11 takes the class of the target when that is higher (K11 LLD 3.1). On the way nobody raises or lowers it: what is above the class of an agent step does not get into its session.
+- **What it needs:** the member in `k07.definition.v1`, and an upper limit of the class when K07 starts a session of K06, whose contract has none. K06 already leaves out passages above the class of a plan step (K06 LLD part 2). Definitions that are admitted already have no class; their authors register a new version.
 
 ---
 

@@ -21,7 +21,7 @@ func sight() task.Content {
 			{From: "ask", Value: jsontext.Value(`{"price_cents": 500}`)},
 		},
 		Preview: &task.Preview{
-			ActionType: "order.create", Tool: "shop-gateway@2.1.0", Target: "shop:orders",
+			Result: task.Allow, ActionType: "order.create", Tool: "shop-gateway@2.1.0", Target: "shop:orders",
 			Parameters: jsontext.Value(`{"count":3}`), Hash: normalised,
 		},
 	}

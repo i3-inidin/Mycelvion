@@ -5,9 +5,7 @@ package task
 import (
 	"encoding/json/jsontext"
 	"fmt"
-	"strings"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/definition"
 )
 
@@ -41,28 +39,6 @@ type Content struct {
 	Absent []string `json:"absent,omitzero"`
 	// Preview is the action that comes later, if the task shows one.
 	Preview *Preview `json:"preview,omitzero"`
-}
-
-// Preview is the action that a later step declares (ActionPreview in the contract), as K11 has answered about it
-// in a dry run (K11 LLD 3.6). The later step declares exactly this.
-type Preview struct {
-	ActionType string `json:"action_type"`
-	// Tool is the name with the version that K04 had admitted when K11 was asked.
-	Tool   string `json:"tool"`
-	Target string `json:"target"`
-	// Parameters are in the normal form that K11 has returned, not as K07 has worked them out.
-	Parameters jsontext.Value `json:"parameters"`
-	// Hash is that of the parameters, from the same answer. K07 never works it out itself.
-	Hash wire.Hash `json:"params_hash"`
-}
-
-// isWhole reports whether everything is there that K11 has to say, for one version of the tool.
-func (p *Preview) isWhole() bool {
-	if p == nil {
-		return false
-	}
-	_, version, _ := strings.Cut(p.Tool, "@")
-	return version != "" && len(p.Parameters) > 0 && p.Hash != ""
 }
 
 // Shows returns what the person sees, without the preview. When something is missing that every run has, that
