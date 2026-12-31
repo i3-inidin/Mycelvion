@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.6.0"
+  version: "0.7.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -122,6 +122,9 @@ paths:
       description: >
         K01 keeps what belongs to this attempt for ten minutes and sets a cookie by which it recognises
         the browser when it comes back. A session that the browser has already stays as it is until then.
+        When the browser says that a page of another site or host has sent it (Sec-Fetch-Site), no sign-in
+        begins: it goes to the page of the application (return_to), which asks for the session itself. The
+        other parameters are lost then.
       parameters:
         - name: return_to
           in: query
@@ -129,15 +132,19 @@ paths:
           schema: { type: string, maxLength: 512, pattern: "^/([A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*/?)?$", default: / }
         - name: fresh
           in: query
-          description: The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3)
+          description: >
+            The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3). It has no effect
+            in a link on a page of another site or host
           schema: { type: boolean, default: false }
         - name: connection
           in: query
-          description: Connection to the IDM, if there are several; without it, the first one
+          description: >
+            Connection to the IDM, if there are several; without it, the first one. It has no effect in a link
+            on a page of another site or host, such as an intranet or a portal of the IDM
           schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,30}$" }
       responses:
         "303":
-          description: Redirect to K02
+          description: Redirect to K02, or to the page of the application when no sign-in begins
           headers:
             Location: { schema: { type: string } }
         "400": { $ref: "#/components/responses/Page" }
