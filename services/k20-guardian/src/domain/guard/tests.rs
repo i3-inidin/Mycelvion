@@ -47,7 +47,7 @@ async fn what_is_in_order_reaches_the_tool_once() {
     };
     assert_eq!(problem.code(), "k20.forbidden.token_invalid");
     assert_eq!(problem.evidence().unwrap().sequence, 7);
-    assert_eq!(token.unwrap().as_str(), TOKEN);
+    assert_eq!(token.unwrap().id.as_str(), TOKEN);
     assert_eq!(world.records(), ["token_invalid/used of the token []"]);
     assert_eq!(world.steps()[3..], ["opened", "used"]);
 }
@@ -173,6 +173,6 @@ async fn nobody_knows_what_a_tool_without_an_answer_has_done() {
         panic!("{outcome:?}")
     };
     assert_eq!(problem.code(), "k20.unavailable.no_answer");
-    assert_eq!(token.unwrap().as_str(), TOKEN);
+    assert_eq!(token.unwrap().id.as_str(), TOKEN);
     assert_eq!(world.steps().len(), 3, "sent once");
 }

@@ -19,7 +19,7 @@ use super::ports::{
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
-use super::token::{self, Token, Tokens, Tool};
+use super::token::{self, Claims, Token, Tokens, Tool};
 
 /// The time that has to be left for the tool.
 const LEAST: Duration = Duration::from_secs(1);
@@ -82,9 +82,9 @@ pub enum Outcome {
 pub struct Failure {
     /// The error.
     pub problem: Problem,
-    /// The ID of the action token, only when its signature is valid: everybody can write an ID into
-    /// a token that nobody has signed.
-    pub token: Option<Id>,
+    /// What the action token says, only when its signature is valid: everybody can write anything
+    /// into a token that nobody has signed.
+    pub token: Option<Claims>,
 }
 
 /// A request that has passed every check, and the open connection for it.
@@ -105,7 +105,7 @@ impl Guard {
     pub async fn pass(&self, call: &Call, arrived: Arrived<'_>) -> Outcome {
         let mut token = None;
         let passed = self.check(call, arrived, &mut token).await;
-        let token = token.map(|token| token.claims.id);
+        let token = token.map(|token| token.claims);
         let Passed { connection, onward } = match passed {
             Ok(passed) => passed,
             Err(stop) => return self.stop(call, stop, token).await,
@@ -172,15 +172,16 @@ impl Guard {
     }
 
     /// Stops a request. The answer goes out only when the evidence chain knows why.
-    async fn stop(&self, call: &Call, stop: Stop, token: Option<Id>) -> Outcome {
+    async fn stop(&self, call: &Call, stop: Stop, token: Option<Claims>) -> Outcome {
         // The entry is needed even when the sender has no time left; writing has its own limit.
         let call = Call {
             deadline: None,
             ..call.clone()
         };
+        let id = token.as_ref().map(|claims| &claims.id);
         let problem = match stop {
-            Stop::Blocked(block) => self.blocked(&call, block, token.as_ref()).await,
-            Stop::Missing(problem) => self.missing(&call, problem, token.as_ref()).await,
+            Stop::Blocked(block) => self.blocked(&call, block, id).await,
+            Stop::Missing(problem) => self.missing(&call, problem, id).await,
         };
         Outcome::Stopped(Failure { problem, token })
     }
@@ -255,7 +256,7 @@ fn check_state(token: &Token, state: State) -> Result<(), Block> {
 /// Returns everything the token names that a halt can cover. The run comes with the call.
 fn uses(token: &Token) -> Vec<Use<'_>> {
     let Token { claims, key } = token;
-    let agents = token
+    let agents = claims
         .actors()
         .map(|actor| (Scope::Agent, actor.subject.as_str()));
     let others = [

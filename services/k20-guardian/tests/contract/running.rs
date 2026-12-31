@@ -14,7 +14,7 @@ use mycelvion_callctx::Call;
 use mycelvion_contract::Cause;
 use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_service::local_installation::Installation;
+use mycelvion_service::local_installation::{Collector, Installation};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
@@ -41,6 +41,8 @@ pub struct Around {
     pub kernel: LocalKernel,
     /// Plays K18, with keys for K19 and K11.
     pub keys: KeyService,
+    /// Plays K15.
+    pub collector: Collector,
     /// Plays K11 when it is asked for its rules.
     pub rulebook: Neighbour,
     /// Plays K19.
@@ -81,11 +83,13 @@ impl Around {
         let rulebook = Neighbour::rulebook(&kernel.installation, json!([silent]));
         let rulebook = rulebook.await.unwrap();
         let ledger = Neighbour::ledger(&kernel.installation).await.unwrap();
+        let collector = kernel.installation.collect().await.unwrap();
         let tool = Target::start(Proof::default()).await;
         let configuration = document(&tool);
         Self {
             kernel,
             keys,
+            collector,
             rulebook,
             ledger,
             tool,
@@ -111,6 +115,7 @@ impl Around {
             ("K11_ADDRESS", &self.rulebook.address),
             ("K13_ADDRESS", self.kernel.chain.address()),
             ("K14_ADDRESS", self.kernel.halts.address()),
+            ("K15_COLLECTOR_ADDRESS", self.collector.address()),
             ("K18_ADDRESS", self.keys.address()),
             ("K19_ADDRESS", &self.ledger.address),
         ];

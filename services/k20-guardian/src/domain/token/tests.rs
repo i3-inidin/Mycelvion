@@ -34,7 +34,7 @@ fn a_token_of_k19_for_the_request_is_accepted() {
     let sample = Sample::new();
     let token = read(&sample, &sample.headers()).unwrap();
     assert_eq!(token.key, "k19.action-token/post-quantum@1");
-    let actors: Vec<_> = token.actors().map(|actor| actor.subject.as_str()).collect();
+    let actors: Vec<_> = token.claims.actors().map(|actor| actor.subject.as_str()).collect();
     assert_eq!(actors, ["a-01h2xcejqtf2nbrexx3vqjhp41"]);
 }
 
