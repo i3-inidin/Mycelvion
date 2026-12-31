@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k09-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k09.events.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k05",
   "k12",
@@ -62,7 +62,8 @@
       "$ref": "#/$defs/common.Id"
      },
      "source": {
-      "type": "string"
+      "type": "string",
+      "description": "The unit that sends it: spiffe://<installation>/<workload>"
      },
      "type": {
       "type": "string",
@@ -277,7 +278,8 @@
           ]
          },
          "replaces": {
-          "$ref": "#/$defs/common.Id"
+          "$ref": "#/$defs/common.Id",
+          "description": "The statement whose place it has taken"
          },
          "owners": {
           "description": "People to be told, by their pseudonym",

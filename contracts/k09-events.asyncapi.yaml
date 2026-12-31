@@ -8,7 +8,7 @@ info:
   tags:
   - name: k09
     description: "K09 Knowledge layer"
-  version: 0.3.0
+  version: 0.4.0
   description: >
     K09 events (K09 LLD, sections 2.2, 3.4 and 5), as CloudEvents 1.0. Deletion events are
     how deletions reach K12 and every other holder of derived data (I-09). Events carry
