@@ -77,6 +77,13 @@ export class Client<Operations extends Shapes<Operations>> {
     this.#options = options;
   }
 
+  /** Returns the address of an operation that a browser opens by itself, such as a page. */
+  address<Id extends keyof Operations & string>(id: Id, input: Operations[Id]["input"]): string {
+    const given = new Map<string, unknown>(Object.entries(input));
+    const target = this.#target(this.#contract.operation(id), given, new Headers());
+    return `${this.#options.base}${target}`;
+  }
+
   /** Calls an operation and returns its answer. */
   async call<Id extends keyof Operations & string>(
     id: Id,
