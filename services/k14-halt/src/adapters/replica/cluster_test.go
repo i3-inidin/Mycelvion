@@ -55,6 +55,13 @@ func (o *output) Write(line []byte) (int, error) {
 	return o.text.Write(line)
 }
 
+// String returns everything until now. Some connections of raft end, and log it, only after their node.
+func (o *output) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.text.String()
+}
+
 // newCluster returns a cluster in which no node runs yet.
 func newCluster(t *testing.T, names ...string) *cluster {
 	t.Helper()
@@ -68,7 +75,7 @@ func newCluster(t *testing.T, names ...string) *cluster {
 			c.stop(name)
 		}
 		if t.Failed() {
-			t.Log(c.log.text.String())
+			t.Log(c.log)
 		}
 	})
 	return c
