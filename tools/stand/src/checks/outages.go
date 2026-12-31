@@ -29,6 +29,10 @@ const (
 	// (K14 LLD 3).
 	majority = 3 * time.Second
 
+	// arrivals is how long something is away that people need to sign in: long enough for one of them to give
+	// up, who waits 10 s at each of several steps.
+	arrivals = 45 * time.Second
+
 	// before is how long the probes run until something happens.
 	before = 3 * time.Second
 	// patience bounds how long it may take until everything works again without help. When everything was
@@ -53,7 +57,7 @@ type outage struct {
 var outages = []outage{
 	{name: "K22", away: []string{"k22"}, lasts: 20 * time.Second},
 	{
-		name: "K01", away: []string{"k01"}, lasts: 10 * time.Second,
+		name: "K01", away: []string{"k01"}, lasts: arrivals,
 		stops: map[string]time.Duration{signing: 0},
 	},
 	{name: "the event transport", away: []string{containers.Events}, lasts: 20 * time.Second},
@@ -64,7 +68,7 @@ var outages = []outage{
 		stops: map[string]time.Duration{asking: haltState + majority, wrapping: haltState + majority},
 	},
 	{
-		name: "the identity provider", away: []string{containers.Provider}, lasts: 10 * time.Second,
+		name: "the identity provider", away: []string{containers.Provider}, lasts: arrivals,
 		stops: map[string]time.Duration{signing: 0},
 	},
 	{

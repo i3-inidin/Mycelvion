@@ -38,6 +38,8 @@ var relayed = []string{"k01", "k21"}
 type gate struct {
 	edge
 	calls *client.Client
+	// ask makes the call when a sample would be refused for another reason first.
+	ask func(ctx context.Context) error
 }
 
 // stopped asks a unit once. It reports whether it refuses because of a halt.
@@ -48,8 +50,15 @@ func (g gate) stopped(ctx context.Context) (bool, error) {
 	}
 	ctx, end := callctx.With(ctx, call)
 	defer end()
-	refusal, err := trial.Call(ctx, g.calls, g.operation)
-	return refusal != nil && refusal.HasReason("halted.halt"), err
+	if g.ask == nil {
+		refusal, err := trial.Call(ctx, g.calls, g.operation)
+		return refusal != nil && refusal.HasReason("halted.halt"), err
+	}
+	err := g.ask(ctx)
+	if refusal, refused := client.Received(err); refused {
+		return refusal.HasReason("halted.halt"), nil
+	}
+	return false, err
 }
 
 // Halts lets two people halt the whole installation, looks at which call every unit shows it, and measures
@@ -141,6 +150,9 @@ func (o *officers) gates(ctx context.Context) ([]gate, error) {
 // gate returns the first call that a unit refuses because of the halt in force, or nil. Every unit says how
 // it is during a halt, too.
 func (o *officers) gate(ctx context.Context, unit installation.Unit, from *relays) *gate {
+	if unit.Workload == o.units.Provider(keyContract) {
+		return o.keys(ctx, unit)
+	}
 	edges := (&round{stand: o.stand, units: o.units, person: from.who.id}).edges(unit)
 	slices.SortStableFunc(edges, func(a, b edge) int { return cmp.Compare(weight(a), weight(b)) })
 	for _, each := range edges {
@@ -151,12 +163,27 @@ func (o *officers) gate(ctx context.Context, unit installation.Unit, from *relay
 		if err != nil {
 			continue
 		}
-		one := gate{each, calls}
+		one := gate{edge: each, calls: calls}
 		if halted, _ := one.stopped(ctx); halted {
 			return &one
 		}
 	}
 	return nil
+}
+
+// keys returns the question for a data key if K18 refuses it because of the halt in force, or nil. K18 looks
+// first whether a purpose is one of the caller, so it never gets to the halt with a sample.
+func (o *officers) keys(ctx context.Context, unit installation.Unit) *gate {
+	vault, err := o.client(ctx, "k17", keyContract, nil)
+	if err != nil {
+		return nil
+	}
+	operation, _ := o.units.Contract(keyContract).Operation("wrap")
+	one := gate{edge{unit, operation, "k17", ""}, vault, wrap(vault).ask}
+	if halted, _ := one.stopped(ctx); !halted {
+		return nil
+	}
+	return &one
 }
 
 // weight sorts calls: those that only read first.
