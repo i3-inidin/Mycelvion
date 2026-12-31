@@ -78,6 +78,8 @@ type Request struct {
 	Erased wire.EvidenceRef
 	// Decisions are those of the controller, in their order.
 	Decisions []Decision
+	// Entries are all entries of K17 about the request, in their order. Its proof package proves them.
+	Entries []wire.EvidenceRef
 }
 
 // Holder is a component that a new request asks.
@@ -144,6 +146,7 @@ const (
 	WasDelayed   Change = "delayed"
 	WasSettled   Change = "settled"
 	WasRejected  Change = "rejected"
+	WasCompleted Change = "completed"
 )
 
 // Step is a change of a request with what belongs to it.
@@ -156,6 +159,8 @@ type Step struct {
 	Reason string
 	// Missing are those that a delayed request waits for.
 	Missing []string
+	// Proof is the hash of the manifest in the proof package of a complete request.
+	Proof wire.Hash
 }
 
 // month returns the same day of the next month, or its last day if it has no such day.
