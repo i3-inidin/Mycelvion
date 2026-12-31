@@ -171,7 +171,7 @@ func (s *Stand) writeFiles() error {
 	return nil
 }
 
-// checkFiles lets every program say whether it understands its files. Nothing starts before all do.
+// checkFiles lets every program say whether it understands its files. No unit starts before all do.
 func (s *Stand) checkFiles(ctx context.Context) error {
 	var faults []error
 	for _, unit := range s.installation.Units {
