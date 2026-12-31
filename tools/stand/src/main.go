@@ -35,7 +35,7 @@ stand [flags] stop           ends all units and deletes what they stored
 Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
-stand [flags] supplier       answers as the time-stamping authority of the operator
+stand [flags] supplier       answers as the time-stamping authority and the ERP system of the operator
 `
 
 func main() {

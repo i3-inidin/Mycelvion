@@ -82,11 +82,12 @@ func Customer(ctx context.Context, directory string) error {
 }
 
 // Supplier answers until the context ends as those from whom the operator buys services: the
-// time-stamping authority for the checkpoints of K13.
+// time-stamping authority for the checkpoints of K13, and the ERP system behind the guardian K20.
 func Supplier(ctx context.Context, directory string) error {
 	own, ownErr := shown(directory)
 	signer, signerErr := issued(directory, stampsFile)
-	if err := errors.Join(ownErr, signerErr); err != nil {
+	access, accessErr := Access(directory)
+	if err := errors.Join(ownErr, signerErr, accessErr); err != nil {
 		return err
 	}
 	stamps, err := timestamptest.With(signer)
@@ -99,5 +100,6 @@ func Supplier(ctx context.Context, directory string) error {
 	}
 	hosts := http.NewServeMux()
 	hosts.Handle(StampHost+"/", stamps)
+	hosts.Handle(ToolHost+"/", newERP(access))
 	return server.Listen(ctx, listener, own, hosts, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 }
