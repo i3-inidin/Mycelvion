@@ -86,6 +86,8 @@ type Program struct {
 	Temporary   []string          `json:"temporary"`
 	Writable    string            `json:"writable"`
 	Memory      int               `json:"memory"`
+	// StartAgain is why the program ends although nothing in it is broken. Without it the end is a fault.
+	StartAgain string `json:"start_again"`
 	// Everyone says that every unit uses the program, Consumers which units of other components may.
 	Everyone  bool     `json:"everyone"`
 	Consumers []string `json:"consumers"`

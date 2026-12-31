@@ -59,6 +59,7 @@ type service struct {
 	NetworkMode string                `json:"network_mode,omitzero"`
 	After       map[string]condition  `json:"depends_on,omitzero"`
 	Profiles    []string              `json:"profiles,omitzero"`
+	Restart     string                `json:"restart,omitzero"`
 	Temporary   []string              `json:"tmpfs,omitzero"`
 	ReadOnly    bool                  `json:"read_only"`
 	Dropped     []string              `json:"cap_drop"`

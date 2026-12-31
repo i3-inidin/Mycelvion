@@ -183,7 +183,6 @@ func TestOnlyTheEngineIsAsked(t *testing.T) {
 	installation := servicetest.New(t)
 	server := enginetest.Start(t, installation)
 	server.Settings["K07_TEMPORAL_ADDRESS"] = installation.Program("k07-other", server.Address, "k07")
-	server.Settings["START_WAIT"] = "2s"
 	if _, err := start(t, installation, server); err == nil ||
 		!strings.Contains(err.Error(), identity.ErrWrongPeer.Error()) {
 		t.Errorf("the unit starts with another program: %v", err)

@@ -70,7 +70,6 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_PROFILE` | – | Profile of the installation, e.g. `development`, `small`, `standard` |
 | `MYCELVION_<KNN>_LISTEN` | `:8443` | Address of the contract listener |
 | `MYCELVION_<KNN>_HEALTH_LISTEN` | `127.0.0.1:8081` | Address of the health listener; loopback only |
-| `MYCELVION_<KNN>_START_WAIT` | `2m` | How long the start waits for components that come first |
 | `MYCELVION_<KNN>_K22_ADDRESS` | – | https address of K22 |
 | `MYCELVION_<KNN>_K22_CREDENTIAL_FILE` | – | File with the single-use enrolment credential |
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
@@ -94,6 +93,7 @@ A unit with an outer door (package `door`) reads these as well.
 - A request of an agent that ends with an error counts as a refusal by itself. A unit that refuses inside an answer, such as K11 a declared action, says so with `Base.Telemetry.Refused`, with the tool and the type of the action.
 - `clock.error` is the largest error that the clock of the machine can have, as the kernel says. It stays small as long as something sets the clock by a time server, and grows by a second in 33 minutes when nobody does.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
+- A unit that lacks another component at its start waits for it, however long that takes, and says so in its health report and once a minute in its log. Only a refusal ends the start, such as a wrong certificate or a setting that is missing.
 - `/readyz` says since when the unit is ready or not, all reasons why it is not, and which components it waits for. Other components learn the same over `k18.unit-health.v1`, but not the reasons. The unit looks at its conditions every ten seconds and whenever somebody asks.
 - The unit does not count the requests that it refuses because it is still starting (`unavailable.starting`). The callers count them; otherwise every new start would look like a fault of the unit.
 - When a part of the unit ends, the unit ends and names the part.

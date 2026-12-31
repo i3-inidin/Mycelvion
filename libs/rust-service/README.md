@@ -65,7 +65,6 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 | `MYCELVION_<KNN>_PROFILE` | – | Profile of the installation, e.g. `development`, `small`, `standard` |
 | `MYCELVION_<KNN>_LISTEN` | `:8443` | Address of the contract listener |
 | `MYCELVION_<KNN>_HEALTH_LISTEN` | `127.0.0.1:8081` | Address of the health listener; loopback only |
-| `MYCELVION_<KNN>_START_WAIT` | `2m` | How long the start waits for components that come first |
 | `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector. Without it nobody observes the unit, and its health report says so |
 | `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Time between two reports to the collector, 1 second to 5 minutes |
 | `MYCELVION_<KNN>_K22_ADDRESS` | – | https address of K22 |
@@ -81,6 +80,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 - Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code; `calls.duration` by operation, provider and code; `refusals`, what an agent wanted and did not get (a unit counts one that only it knows with `Telemetry::refused`); `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base::telemetry`. One that the contract names must be as the contract says; otherwise it does not leave the unit and counts in `telemetry.lost`.
 - `clock.error` is missing: the system tells it only through a call that needs `unsafe` code, which this library does not contain.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
+- A unit that lacks another component at its start waits for it, however long that takes, and says so in its health report and once a minute in its log. Only a refusal ends the start, such as a wrong certificate or a setting that is missing.
 - `/readyz` says since when the unit is ready or not, all reasons why it is not, and which components it waits for. Other components learn the same over `k18.unit-health.v1`, but not the reasons. The unit looks at its conditions every ten seconds and whenever somebody asks.
 - Two lines of the log say how far a start is: `answering other components`, when the unit has its certificate, and `ready`, when its component is there. A second listener takes requests only from then on. Until then everybody needs a certificate, also for operations that ask for none.
 - The unit does not count the requests that it refuses because it is still starting (`unavailable.starting`). The callers count them; otherwise every new start would look like a fault of the unit.

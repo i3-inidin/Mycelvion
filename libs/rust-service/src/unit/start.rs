@@ -2,7 +2,6 @@
 //! its reception, and then its component.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use mycelvion_contract::{Catalogue, Cause, with_causes};
 use mycelvion_identity::{Identity, Name, Refusal};
@@ -19,10 +18,6 @@ use crate::{Host, Server, Settings};
 /// Where a unit listens when nothing else is set: on every address of the machine.
 const LISTEN: &str = ":8443";
 
-/// How long the start waits for other components.
-const WAIT: Duration = Duration::from_mins(2);
-const LONGEST_WAIT: Duration = Duration::from_hours(1);
-
 /// Gives every unit its certificate and says which ones are revoked.
 const AUTHORITY: &str = "k22";
 
@@ -33,7 +28,6 @@ struct Common {
     address: Option<String>,
     health_address: Option<String>,
     reporting: Reporting,
-    wait: Duration,
 }
 
 impl Common {
@@ -44,7 +38,6 @@ impl Common {
         let address = settings.optional("LISTEN");
         let health_address = settings.optional("HEALTH_LISTEN");
         let reporting = Reporting::read(settings);
-        let wait = settings.duration("START_WAIT", WAIT, Duration::ZERO, LONGEST_WAIT);
         let checked = settings.check();
         checked.map_err(|faults| Failed::new("settings", faults))?;
         Ok(Self {
@@ -53,7 +46,6 @@ impl Common {
             address,
             health_address,
             reporting,
-            wait,
         })
     }
 }
@@ -78,7 +70,7 @@ where
     health.add_notice("telemetry", move || watched.failure());
     answer_health_checks(common.health_address.as_deref(), &health, &running.parts).await?;
 
-    let patience = Patience::new(Arc::clone(&health), common.wait);
+    let patience = Patience::new(Arc::clone(&health));
     let enrolled = patience.wait_for(AUTHORITY, async || match &component.enrol {
         Some(enrol) => Ok(enrol(common.name.clone()).await?),
         None => enrol::at_authority(common.name.clone(), &mut settings).await,
