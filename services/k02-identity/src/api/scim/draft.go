@@ -39,7 +39,7 @@ type draft struct {
 
 // whole reads a complete resource. A person without active is active.
 func (d *draft) whole(body jsontext.Value) error {
-	d.Profile = directory.Profile{Active: true}
+	d.Profile = directory.Profile{Active: new(true)}
 	if err := d.members(add, body); err != nil {
 		return err
 	}
@@ -161,11 +161,12 @@ func (d *draft) setDisplay(value jsontext.Value) (err error) {
 }
 
 // setActive takes whether the person may use the platform. Without a value nobody could say.
-func (d *draft) setActive(value jsontext.Value) (err error) {
+func (d *draft) setActive(value jsontext.Value) error {
 	if unassigned(value) {
 		return &Fault{mutability, "active cannot be removed"}
 	}
-	d.Active, err = truth("active", value)
+	active, err := truth("active", value)
+	d.Active = &active
 	return err
 }
 

@@ -58,10 +58,13 @@ func New(calls map[string]*client.Client, catalogue *problem.Catalogue, log *slo
 }
 
 // Check implements execution.Adapters.
-func (a *Adapters) Check(ctx context.Context, way execution.Way, action string) error {
+func (a *Adapters) Check(ctx context.Context, planned execution.Shipment) error {
 	ctx, cancel := context.WithTimeout(ctx, asking)
 	defer cancel()
-	return a.call(ctx, way.Adapter, "checkTool", question{Connection: to(way), Action: action}, nil)
+	return a.call(ctx, planned.Way.Adapter, "checkTool", question{
+		Connection: to(planned.Way), Action: planned.Action, Target: planned.Target, Resource: planned.Resource,
+		Parameters: planned.Parameters,
+	}, nil)
 }
 
 // Perform implements execution.Adapters. As long as there is no connection to the adapter, nothing has left K11.
@@ -112,7 +115,7 @@ func (a *Adapters) call(ctx context.Context, adapter, operation string, body, an
 }
 
 // failure returns why a call failed in the words of the adapter, which has the same codes as K11. A refusal that
-// is not about the tool is a defect between the two units, and none of the caller.
+// is neither about the tool nor about the parameters is a defect between the two units, and none of the caller.
 func (a *Adapters) failure(adapter, operation string, err error) error {
 	received, answered := client.Received(err)
 	if !answered {
@@ -120,7 +123,7 @@ func (a *Adapters) failure(adapter, operation string, err error) error {
 	}
 	reason := strings.TrimPrefix(received.Code, a.catalogue.Component()+".")
 	ours := received.Class == problem.Invalid || received.Class == problem.Forbidden
-	if ours && reason != "forbidden.tool_host" {
+	if ours && reason != "forbidden.tool_host" && reason != "invalid.parameters" {
 		reason = "internal.unexpected"
 	}
 	return a.catalogue.New(reason, problem.Via(adapter, operation, received),

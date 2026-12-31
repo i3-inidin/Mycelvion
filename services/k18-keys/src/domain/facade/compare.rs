@@ -1,25 +1,26 @@
-//! What was destroyed stays destroyed, also when the database was put back (K18 LLD 6.2). Every
-//! instance compares it with the evidence chain, at its start and as long as it runs.
+//! What was destroyed or locked for good stays so, also when the database was put back (K18 LLD
+//! 6.2). Every instance compares it with the evidence chain, at its start and as long as it runs.
 
 use std::sync::PoisonError;
 
-use mycelvion_wire::{Id, KeyRef};
+use mycelvion_wire::{Id, KeyRef, Timestamp};
 
 use super::proofs::own_call;
 use super::{DestroyOrder, Facade};
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
 use crate::domain::destruction::Subject;
-use crate::domain::destruction_list::{Extent, Repeat, Returned, joined};
+use crate::domain::destruction_list::{Extent, Repeat, Returned, hash, joined};
 use crate::domain::journal::Record;
 use crate::domain::keys::reference;
-use crate::domain::rules::Operation;
+use crate::domain::rules::{Operation, Rule};
 
 impl Facade {
-    /// Compares the table of keys with the destructions in the evidence chain. What is there again
-    /// is locked at once, also during a halt, and then destroyed like everything else. Only after
-    /// the first time does this instance use keys that can end. When K13 does not answer, it is
-    /// enough that the database was just in use: the unit was only started again.
+    /// Compares the table of keys with the locks and the destructions in the evidence chain. What
+    /// works again is locked at once, also during a halt. What was destroyed is then destroyed like
+    /// everything else. Only after the first time does this instance use the keys that the chain
+    /// can know something about. When K13 does not answer, it is enough that the database was just
+    /// in use: the unit was only started again.
     ///
     /// # Errors
     ///
@@ -61,11 +62,11 @@ impl Facade {
     /// Reports whether something works here that the last comparisons have found in the chain.
     async fn is_something_left(&self) -> Result<bool, Refusal> {
         let returned = self.returned().await?;
-        Ok(returned.iter().any(|(what, repeat)| is_left(what, repeat)))
+        let is_there = returned.iter().any(|(what, repeat)| is_left(what, repeat));
+        Ok(is_there || !self.locks.returned(&[]).await?.is_empty())
     }
 
-    /// Lists what is there again and what K18 does with each. Something that it does not destroy by
-    /// its rules has no place in the chain, so nothing at all is done then.
+    /// Lists what is there again and what K18 does with each.
     pub(super) async fn returned(&self) -> Result<Vec<(Returned, Repeat)>, Refusal> {
         let mut listed = Vec::new();
         for returned in self.list.returned().await? {
@@ -73,17 +74,23 @@ impl Facade {
         }
         let mut found = Vec::new();
         for returned in joined(listed) {
-            let purpose = returned.versions.first().map(KeyRef::purpose);
-            let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
-            let Some(repeat) = rule.and_then(|rule| returned.repeat(rule)) else {
-                let certificate = &returned.listed.certificate;
-                let what = "has destroyed what k18 never does";
-                let reason = format!("k13 says that {certificate} {what}");
-                return Err(Refusal::Evidence(reason));
-            };
+            let repeat = self.repeat(&returned)?;
             found.push((returned, repeat));
         }
         Ok(found)
+    }
+
+    /// Returns what K18 does with something that is there again. What it does not destroy by its
+    /// rules has no place in the chain, so nothing at all is done then.
+    fn repeat(&self, returned: &Returned) -> Result<Repeat, Refusal> {
+        let purpose = returned.versions.first().map(KeyRef::purpose);
+        let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
+        let repeat = rule.and_then(|rule| returned.repeat(rule));
+        repeat.ok_or_else(|| {
+            let certificate = &returned.listed.certificate;
+            let what = "has destroyed what k18 never does";
+            Refusal::Evidence(format!("k13 says that {certificate} {what}"))
+        })
     }
 
     /// Looks for a later destruction that was to end the data of the whole ring. It then holds for
@@ -124,6 +131,7 @@ impl Facade {
 
     /// Takes up what the chain knows and the database does not, and returns the new mark.
     async fn take_up(&self, look: &Look) -> Result<Mark, Refusal> {
+        self.lock_again(look.since_locks()).await?;
         let found = self.evidence.destructions(look.since()).await?;
         for certificate in &found.nameless {
             let is_here = self.destructions.find(certificate).await?.is_some();
@@ -131,6 +139,11 @@ impl Facade {
                 let reason = format!("k13 does not say what {certificate} has destroyed");
                 return Err(Refusal::Evidence(reason));
             }
+        }
+        // The list keeps nothing that cannot be used, so a new version of the program that knows
+        // the entry goes on without it.
+        for named in self.list.found(&found.proven).await? {
+            self.repeat(&named)?;
         }
         let mark = self.list.keep(look, &found.proven).await?;
         let mark = mark.ok_or_else(|| {
@@ -154,6 +167,39 @@ impl Facade {
         let undecided = still.into_iter().map(|(what, _)| what.listed.certificate);
         self.note_undecided(undecided.collect());
         Ok(mark)
+    }
+
+    /// Locks what the chain calls locked and what works here. A halt locks only keys that sign, so
+    /// the chain can say it about no others. The data of a wrapping key would not open any more.
+    /// The list keeps nothing that cannot be used.
+    async fn lock_again(&self, since: Option<Timestamp>) -> Result<(), Refusal> {
+        let locked = self.evidence.locks(since).await?;
+        let returned = self.locks.returned(&locked).await?;
+        let signs = |version: &KeyRef| {
+            let rule = self.admission.rules().of(version.purpose());
+            rule.is_some_and(Rule::signs)
+        };
+        if let Some(other) = returned.iter().find(|version| !signs(version)) {
+            let purpose = other.purpose();
+            let reason = format!("k13 says that a key of {purpose} is locked, which does not sign");
+            return Err(Refusal::Evidence(reason));
+        }
+        self.locks.add(&locked).await?;
+        for version in returned {
+            let reason = "it was locked before the database was put back";
+            self.lock(&version, reason).await?;
+        }
+        Ok(())
+    }
+
+    /// Lets the evidence chain know every lock that it does not have yet. A lock does not wait for
+    /// that, because a key that somebody else may know must stop at once.
+    pub(super) async fn prove_locks(&self) -> Result<(), Refusal> {
+        for lock in self.locks.unproven().await? {
+            self.evidence.locked(&lock).await?;
+            self.locks.add(&[hash(&lock.version)]).await?;
+        }
+        Ok(())
     }
 
     /// Begins another destruction of what a restore has brought back. Nobody asks for legal holds:
@@ -197,14 +243,15 @@ impl Facade {
         Ok(())
     }
 
-    /// Returns the first version from a number on that was never destroyed. A database that was put
-    /// back has forgotten the later ones, and a reference must not mean two keys.
+    /// Returns the first version from a number on that was never destroyed or locked. A database
+    /// that was put back has forgotten the later ones, and a reference must not mean two keys.
     pub(super) async fn unused(&self, key: &str, from: u32) -> Result<KeyRef, Refusal> {
         let mut number = from;
         loop {
             let version = reference(key, number);
             let version = version.map_err(|error| Refusal::Defect(error.into()))?;
-            if self.list.find(&version).await?.is_none() {
+            let is_known = self.list.find(&version).await?.is_some();
+            if !is_known && !self.locks.has(&version).await? {
                 return Ok(version);
             }
             number += 1;

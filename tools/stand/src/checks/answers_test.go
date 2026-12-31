@@ -7,6 +7,30 @@ import (
 	"testing"
 )
 
+func TestEveryCallToAModelHasAnEnd(t *testing.T) {
+	before := func(sequence int64) entry {
+		return entry{Sequence: sequence, Type: "f.model", Fields: map[string]any{"result": "sent"}}
+	}
+	end := func(sequence int64, call string) entry {
+		fields := map[string]any{"result": "complete", "refers_to": call}
+		return entry{Sequence: sequence, Type: "f.model", Fields: fields}
+	}
+	for name, test := range map[string]struct {
+		entries []entry
+		fault   bool
+	}{
+		"two calls at the same time": {[]entry{before(1), before(2), end(3, "2@a"), end(4, "1@b")}, false},
+		"no call":                    {[]entry{{Type: "f.question"}}, false},
+		"a call without an end":      {[]entry{before(1), before(2), end(3, "2@a")}, true},
+		"a call with two ends":       {[]entry{before(1), end(2, "1@a"), end(3, "1@a")}, true},
+		"an end without a call":      {[]entry{end(2, "1@a")}, true},
+	} {
+		if err := ended(test.entries); (err != nil) != test.fault {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestOnlyTheRightAnswerCounts(t *testing.T) {
 	const (
 		cited     = `"citations":[{"passage":"0190a000-0000-7000-8000-00000000000`

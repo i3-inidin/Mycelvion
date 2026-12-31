@@ -136,6 +136,39 @@ func TestNobodyLosesThePlatformWithoutAClearAnswer(t *testing.T) {
 	})
 }
 
+func TestAListingGoesOnWithoutTheKeyOfTheNames(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bench := newBench(t, directory.Rule{})
+		bench.signIn("ada", "gone", "disabled")
+		disabled := account("disabled", "g-staff")
+		disabled.Active = new(false)
+		bench.accounts = []reconcile.Entry{account("ada", "g-staff"), disabled, account("new", "g-staff")}
+		time.Sleep(time.Second)
+		bench.vault.Failure = directory.ErrNamesHalted
+		results := bench.compare(interval - time.Minute)
+		if len(results) != 1 || results[0].Outcome != reconcile.Partial || results[0].Failed ||
+			results[0].Corrections != 3 || !strings.Contains(results[0].Notice, "the key k02.data is halted: 3") {
+			t.Fatalf("results %+v", results)
+		}
+		for subject, expected := range map[string]directory.State{
+			"ada": directory.Active, "disabled": directory.Suspended, "gone": directory.Deprovisioned, "new": "",
+		} {
+			if found := bench.state(subject); found != expected {
+				t.Errorf("%s is %q", subject, found)
+			}
+		}
+		if err := bench.runs.State(); err == nil || !strings.Contains(err.Error(), "k02.data") {
+			t.Errorf("an administrator reads %v", err)
+		}
+		bench.vault.Failure = nil
+		results = bench.compare(interval)
+		last := results[len(results)-1]
+		if last.Outcome != reconcile.Complete || bench.state("new") != directory.Active {
+			t.Errorf("after the halt %+v, the new one is %q", last, bench.state("new"))
+		}
+	})
+}
+
 func TestTheMembersOfAMissingGroupKeepItForADay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		bench := newBench(t, directory.Rule{})

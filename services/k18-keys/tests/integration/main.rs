@@ -8,6 +8,7 @@ mod destruction;
 mod facade;
 mod journal;
 mod keys;
+mod locks;
 mod openbao;
 mod operations;
 mod other_store;

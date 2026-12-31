@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k11-errors.yaml by tools/contracts/generate.py",
  "contract": "k11.errors.v1",
- "version": "0.4.0",
+ "version": "0.4.1",
  "consumers": [
   "all"
  ],
@@ -12,7 +12,7 @@
    "title": "The parameters do not fit the action",
    "reaction": "abort",
    "person_message": "check_input",
-   "admin_message": "The declared parameters do not match the schema of the action type (k11-action-types.yaml); the detail names the member, never its value. Nothing was decided and the step is still open. A repeated case points to an agent that uses the tool wrongly.",
+   "admin_message": "The action type does not allow a parameter, or, from execute, no request to this tool can hold it, e.g. one with a slash. The detail names it. After a declaration the attempt stays open. After execute no token is used up, but other parameters need the second attempt. If only the log of a failed execution has it, the token is used up (K11 LLD 4.1). If it repeats, an agent uses the tool wrongly.",
    "alert": "none"
   },
   {

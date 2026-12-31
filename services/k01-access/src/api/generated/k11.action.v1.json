@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.12.0",
+ "version": "0.12.1",
  "consumers": [
   "k01",
   "k02",
@@ -401,6 +401,12 @@
     },
     "409": {
      "application/problem+json": "op.execute.409"
+    },
+    "422": {
+     "application/problem+json": "op.execute.422"
+    },
+    "501": {
+     "application/problem+json": "op.execute.501"
     },
     "503": {
      "application/problem+json": "op.execute.503"
@@ -1669,6 +1675,12 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.execute.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.execute.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.execute.501": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.execute.503": {

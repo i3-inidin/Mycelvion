@@ -190,6 +190,9 @@ pub trait DestructionList: Send + Sync {
     /// nothing when the database was put back since the mark was read.
     fn work_on<'a>(&'a self, mark: &'a Mark) -> Pending<'a, Result<Option<Mark>, Refusal>>;
 
+    /// Lists what is there of these destructions and has no other certificate. Nothing is kept.
+    fn found<'a>(&'a self, proven: &'a [Proven]) -> Pending<'a, Result<Vec<Returned>, Refusal>>;
+
     /// Lists the versions that have to be destroyed again.
     fn returned(&self) -> Pending<'_, Result<Vec<Returned>, Refusal>>;
 
