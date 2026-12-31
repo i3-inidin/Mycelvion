@@ -146,7 +146,7 @@ A role that the configuration gives comes from nowhere else: a group that is onl
 
 ### 3.5 Facts for decisions
 
-A token says who asks and what they name. `getFacts` says whether all of it still holds, so that K03 decides from facts and not from claims (K03 LLD 3.1). The answer has pseudonyms, groups and states, but no names, no reasons in words and no proof of a sign-in. K10, K12, K16 and K17 ask about people; what is about agents is for K03 alone. K12 asks with the purpose `system.deletions`, right before it destroys the personal store of somebody who has left (K12 LLD 3.6): `state` says whether they are still gone, and `revoked_before` since when.
+A token says who asks and what they name. `getFacts` says whether all of it still holds, so that K03 decides from facts and not from claims (K03 LLD 3.1). The answer has pseudonyms, groups and states, but no names, no reasons in words and no proof of a sign-in. K10, K12, K16 and K17 ask about people; what is about agents is for K03 alone. K12 asks with the purpose `system.deletions`, once a week about everybody with a personal store, and right before it destroys the store of somebody who has left (K12 LLD 3.6): `state` says whether they are still gone, and `revoked_before` since when.
 
 | K03 asks about | Naming | Gets besides state, areas and groups |
 |---|---|---|

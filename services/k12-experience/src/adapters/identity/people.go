@@ -15,8 +15,12 @@ import (
 // timeout bounds one question to K02.
 const timeout = 2 * time.Second
 
-// ErrUnclear is wrapped when K02 has answered, but does not say whether the person is there or has left.
-var ErrUnclear = errors.New("K02 does not say whether the person has left")
+var (
+	// ErrUnclear is wrapped when K02 has answered, but does not say whether the person is there or has left.
+	ErrUnclear = errors.New("K02 does not say whether the person has left")
+	// ErrUnknown is returned when K02 does not know the person.
+	ErrUnknown = errors.New("K02 does not know the person")
+)
 
 // Standing is how it stands with a person at K02.
 type Standing string
@@ -59,7 +63,7 @@ func (p *People) Standing(ctx context.Context, person wire.Pseudonym, before tim
 	path := map[string]string{"principal": string(person)}
 	_, err := p.Calls.Call(ctx, "getFacts", client.Input{Path: path}, &found)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
-		return "", fmt.Errorf("%w: it does not know them", ErrUnclear)
+		return "", ErrUnknown
 	}
 	if err != nil {
 		return "", err
