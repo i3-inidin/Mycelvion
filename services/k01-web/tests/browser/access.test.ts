@@ -73,6 +73,8 @@ test("a wrong link is forgotten as soon as somebody signs in", async (t) => {
 
 test("whoever does not belong to the IDM of a link signs in another way", async (t) => {
   const { k01, page } = await visit(t);
+  // Until it is there, the application is still on its way and would lead away from the portal.
+  await page.getByText("IDM: the first one").waitFor();
   await page.goto(`${k01.elsewhere}/portal?connection=partners`);
   await page.getByRole("link", { name: "Mycelvion" }).click();
   await page.getByText("A link has chosen over which organisation you sign in.").waitFor();
