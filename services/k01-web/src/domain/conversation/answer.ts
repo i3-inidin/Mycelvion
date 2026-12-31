@@ -47,7 +47,7 @@ export type Outcome =
       readonly status: Status | undefined;
       /** Sources that say something else but count less. */
       readonly differing: readonly Source[];
-      /** How many parts were taken out later, because their source was deleted. */
+      /** How many parts were taken out later, because their source is gone or not valid. */
       readonly removed: number;
     }
   | {

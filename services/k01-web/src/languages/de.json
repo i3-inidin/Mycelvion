@@ -92,7 +92,7 @@
   "hint": {
     "partial": "Nicht alle Quellen haben geantwortet. Es kann also etwas fehlen.",
     "partial_named": "Einige Quellen haben nicht geantwortet. Es kann also etwas fehlen: {kinds}.",
-    "removed": "Teile dieser Antwort, die später entfernt wurden, weil ihre Quelle gelöscht wurde: {number}.",
+    "removed": "Teile dieser Antwort, die später entfernt wurden, weil ihre Quelle gelöscht wurde oder nicht mehr gilt: {number}.",
     "memory": {
       "applied": "Die Form der Antwort richtet sich nach dem, was sich der Assistent über Sie merken soll.",
       "unavailable": "Was sich der Assistent über Sie merken soll, war nicht zu lesen. Die Form der Antwort kann deshalb anders sein, als Sie es möchten."

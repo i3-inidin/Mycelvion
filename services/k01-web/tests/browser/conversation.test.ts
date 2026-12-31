@@ -131,7 +131,7 @@ test("a person learns what is missing, what differs and what is remembered", asy
   await heading(page, "Quellen, die etwas anderes sagen").waitFor();
   for (const text of [
     "Einige Quellen haben nicht geantwortet. Es kann also etwas fehlen: E-Mail, carrier-pigeon.",
-    "weil ihre Quelle gelöscht wurde: 2.",
+    "weil ihre Quelle gelöscht wurde oder nicht mehr gilt: 2.",
     "Die Form der Antwort richtet sich nach dem, was sich der Assistent über Sie merken soll.",
     "Der Assistent merkt sich ab jetzt: „in Stichpunkten“",
     "Es wurde nichts gespeichert.",

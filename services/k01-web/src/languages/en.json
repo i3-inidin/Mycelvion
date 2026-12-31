@@ -92,7 +92,7 @@
   "hint": {
     "partial": "Not all sources have responded, so something may be missing.",
     "partial_named": "Some sources have not responded, so something may be missing: {kinds}.",
-    "removed": "Parts of this answer that were removed later, because their source was deleted: {number}.",
+    "removed": "Parts of this answer that were removed later, because their source was deleted or is not valid any more: {number}.",
     "memory": {
       "applied": "The form of the answer follows what the assistant is to remember about you.",
       "unavailable": "What the assistant is to remember about you could not be read, so the form of the answer may be different from what you want."
