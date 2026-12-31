@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "web application"
  ],
@@ -273,15 +273,28 @@
      "session"
     ]
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "only_if_over",
+     "in": "query",
+     "required": false,
+     "schema": "op.signOut.parameter.only_if_over"
+    }
+   ],
    "request": null,
    "responses": {
     "204": {},
+    "400": {
+     "application/problem+json": "op.signOut.400"
+    },
     "401": {
      "application/problem+json": "op.signOut.401"
     },
     "403": {
      "application/problem+json": "op.signOut.403"
+    },
+    "409": {
+     "application/problem+json": "op.signOut.409"
     },
     "503": {
      "application/problem+json": "op.signOut.503"
@@ -727,14 +740,24 @@
    "op.getSession.503": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.signOut.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.signOut.401": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.signOut.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.signOut.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.signOut.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.signOut.parameter.only_if_over": {
+    "type": "boolean",
+    "default": false
    },
    "k01-web.Glance": {
     "type": "object",

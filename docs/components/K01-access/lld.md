@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.15 (what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.16 (what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -49,6 +49,7 @@ All Go parts are one program, the unit `k01-access`. The web frontend is a unit 
 3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min or what the operator has chosen in K02, absolute 8 h) and stores K02's id_token sealed. [Part 4](lld-edge.md), 2 and 3, has the details.
 4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
+6. A 401 says that the time of the session is over now, not that it stays over. K01 may have asked K02 for a token before the end, for a question or for a wish to go on in another tab. Its answer lets the session go on although the time was over meanwhile, unless somebody has ended the session. K01 waits 20 seconds for it at most, and asks a second time only if the person has just changed the area. It takes away sessions whose time is over once a minute, so the page cannot rely on that. A question that has its token already asks for no other one, however long its answer takes. A page that wants to be sure signs out with `only_if_over`. After 401 the session is gone and nothing brings it back; after 409 (`conflict.goes_on`) it goes on, for example in another tab, and the page looks at it again ([part 4](lld-edge.md), 3, "End").
 
 The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a person's program can do as well.
 
