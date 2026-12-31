@@ -20,6 +20,7 @@
     "properties": {
       "object": { "type": "keyword" },
       "source": { "type": "keyword" },
+      "space": { "type": "keyword" },
       "current": { "type": "boolean" },
       "language": { "type": "keyword" },
       "position": { "type": "integer" },

@@ -23,8 +23,10 @@ func (i *Index) Search(
 		Payload payload `json:"payload"`
 	}
 	conditions := []any{}
-	if wanted.Sources != nil {
-		conditions = append(conditions, oneOf("source", wanted.Sources))
+	if wanted.Sources != nil || wanted.Spaces != nil {
+		conditions = append(conditions, map[string]any{"should": []any{
+			oneOf("source", wanted.Sources), oneOf("space", wanted.Spaces),
+		}})
 	}
 	if wanted.Languages != nil {
 		conditions = append(conditions, oneOf("language", wanted.Languages))

@@ -1,6 +1,6 @@
-// Package statement carries out changes of statements (K09 LLD 2.2): the proof first, then the effect, then
-// the event. Both units of K09 do it in the same way, because a statement ends with a source of it, whoever
-// deletes that one.
+// Package statement carries out changes of statements (K09 LLD 2.2): the proof first, then the effect with
+// the work that brings the indexes up to it, then the event. Both units of K09 do it in the same way,
+// because a statement ends with a source of it, whoever deletes that one.
 package statement
 
 import (
@@ -47,6 +47,9 @@ type Step struct {
 type Records interface {
 	// SaveStatements adds statements, or changes the status and the review of those that exist.
 	SaveStatements(ctx context.Context, statements ...knowledge.Statement) error
+	// Order adds work for a statement, and Withdraw orders that several leave the indexes.
+	Order(ctx context.Context, work knowledge.Work, statement wire.ID, revision int) error
+	Withdraw(ctx context.Context, statements []wire.ID) error
 }
 
 // Chain is the evidence chain.
@@ -98,6 +101,9 @@ func (s *Service) Carry(ctx context.Context, steps ...Step) ([]knowledge.Stateme
 		if err := s.Records.SaveStatements(ctx, statements...); err != nil {
 			return nil, err
 		}
+		if err := s.order(ctx, some); err != nil {
+			return nil, err
+		}
 		all = append(all, statements...)
 	}
 	for index := range all {
@@ -106,6 +112,28 @@ func (s *Service) Carry(ctx context.Context, steps ...Step) ([]knowledge.Stateme
 		}
 	}
 	return all, nil
+}
+
+// order orders the work that changes leave: a new statement goes into the indexes, and one that has ended
+// leaves them. A review changes nothing there, because the metadata say what a statement is worth.
+func (s *Service) order(ctx context.Context, steps []Step) error {
+	var ended []wire.ID
+	for _, each := range steps {
+		if !each.Statement.Status.InForce() {
+			ended = append(ended, each.Statement.ID)
+			continue
+		}
+		if each.Change != Created {
+			continue
+		}
+		if err := s.Records.Order(ctx, knowledge.Publish, each.Statement.ID, 1); err != nil {
+			return err
+		}
+	}
+	if len(ended) == 0 {
+		return nil
+	}
+	return s.Records.Withdraw(ctx, ended)
 }
 
 // entry returns the entry about a change. It names the passages that the statement rests on, but not what
