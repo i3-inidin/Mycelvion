@@ -78,9 +78,10 @@ func (m *Mark) pass(found answer, take func(entry Stored) error) error {
 }
 
 // Each gives take every entry of a type since a time, in their order, and ends with the first error. It reads the
-// current epoch only: an entry of another one can have the same number, so whoever compares numbers would take one
-// for the other. The component asks for itself, also during the call of a person, whose token would find other
-// entries.
+// current epoch only, for a component that compares the numbers of entries, or that concludes something from an
+// entry that is missing: another epoch has the same numbers, and what is missing there can be lost. The K13 LLD
+// (5.1) says which component needs which epochs. The component asks for itself, also during the call of a person,
+// whose token would find other entries.
 func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
 	return r.within(ctx, url.Values{"type": {kind}, "from": {wire.At(since).String()}}, 0, take)
 }
@@ -88,6 +89,7 @@ func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take fu
 // After gives take every entry of a type that follows a mark, in their order and over all epochs, and returns the
 // next mark. So a component that has read them once learns with one short question what has been added. After an
 // error the mark is behind the last entry that was taken. It returns ErrEpoch when K13 has begun an epoch since.
+// The numbers of two epochs are the same, so only the leaf tells one entry from every other.
 func (r *Reader) After(ctx context.Context, kind string, mark Mark, take func(entry Stored) error) (Mark, error) {
 	// A component that names no run has to name a time. Here only the place counts, not a clock.
 	query := url.Values{"type": {kind}, "from": {wire.At(time.Unix(0, 0)).String()}}
