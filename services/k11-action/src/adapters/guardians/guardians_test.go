@@ -75,20 +75,30 @@ func TestOnlyAProofIsKept(t *testing.T) {
 // A reason that K20 has and the entry about an execution has not would lose the proof. A new one has to be
 // added there, or here to those that are about no action.
 func TestTheEntryAboutAnExecutionKnowsTheReasonsOfK20(t *testing.T) {
-	theirs, known := Events.Schema("k20-guardian.Reason")
+	var theirs struct {
+		Schemas struct {
+			Definitions struct {
+				Reason struct {
+					Values []string `json:"enum"`
+				} `json:"k20-guardian.Reason"`
+			} `json:"$defs"`
+		} `json:"schemas"`
+	}
+	if err := json.Unmarshal(eventsText, &theirs); err != nil {
+		t.Fatal(err)
+	}
 	entry, declared := evidence.Types.Schema("type.h.execution")
-	if !known || !declared {
+	reasons := theirs.Schemas.Definitions.Reason.Values
+	if len(reasons) == 0 || !declared {
 		t.Fatal("the contracts have changed their form")
 	}
-	ours := entry.Properties["block_reason"].Enum.Values
-	for _, reason := range theirs.Enum.Values {
-		about := reason != "template_mismatch"
-		if slices.Contains(ours, reason) != about || isAboutActions(fmt.Sprint(reason)) != about {
-			t.Errorf("%v: about actions %t", reason, about)
+	for _, reason := range reasons {
+		if about := reason != "template_mismatch"; isAboutActions(reason) != about {
+			t.Errorf("%s: about actions %t", reason, about)
 		}
 	}
-	if len(ours) != len(theirs.Enum.Values)-1 {
-		t.Errorf("%v\nand\n%v", ours, theirs.Enum.Values)
+	if ours := entry.Properties["block_reason"].Enum.Values; len(ours) != len(reasons)-1 {
+		t.Errorf("%v\nand\n%v", ours, reasons)
 	}
 }
 

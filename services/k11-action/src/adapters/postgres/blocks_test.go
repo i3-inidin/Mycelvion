@@ -135,13 +135,20 @@ func TestAContradictionStaysUnresolved(t *testing.T) {
 	}
 }
 
-func TestALateStatementResolvesTheExecutionOnce(t *testing.T) {
-	made := open(t)
-	begun := made.send("one")
-	stored, err := made.executions[0].Settle(t.Context(), made.ended(begun, execution.Unresolved, declaration.Timeout))
+// unanswered sends a mail to which the tool has not answered in time. The entries about that are still missing.
+func (s *stage) unanswered(key string) execution.Execution {
+	s.t.Helper()
+	begun := s.send(key)
+	stored, err := s.executions[0].Settle(s.t.Context(), s.ended(begun, execution.Unresolved, declaration.Timeout))
 	if err != nil || stored.State != execution.Unresolved {
-		t.Fatalf("%s, %v", stored.State, err)
+		s.t.Fatalf("%s, %v", stored.State, err)
 	}
+	return begun
+}
+
+func TestALateStatementWaitsForTheEntries(t *testing.T) {
+	made := open(t)
+	begun := made.unanswered("one")
 	early := made.executions[1].Blocked(t.Context(), stopped(begun.Declared, guardian))
 	if early == nil || errors.Is(early, declaration.ErrUnknown) || errors.Is(early, execution.ErrFollowed) {
 		t.Errorf("before the entries about the first outcome: %v", early)
@@ -156,8 +163,15 @@ func TestALateStatementResolvesTheExecutionOnce(t *testing.T) {
 	}
 	made.breaks(nil)
 	made.isStored("one", execution.Unresolved, declaration.Timeout)
-	made.resolved = nil
+}
 
+func TestALateStatementResolvesTheExecutionOnce(t *testing.T) {
+	made := open(t)
+	begun := made.unanswered("one")
+	if err := made.Prove(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	made.resolved = nil
 	made.wait(time.Hour)
 	made.hear(begun.Declared, "k20-web")
 	made.isStored("one", execution.Unresolved, declaration.Timeout)
