@@ -1,6 +1,6 @@
 //! Connects a unit with the trust kernel: evidence (K13), halts (K14), revocations (K02) and
-//! verification keys (K18). Every part is connected by its own method, so that the components of
-//! the kernel take only what exists before them (I-23).
+//! verification and data keys (K18). Every part is connected by its own method, so that the
+//! components of the kernel take only what exists before them (I-23).
 
 pub mod evidence;
 pub mod halt;
@@ -82,8 +82,8 @@ impl<'a> Kernel<'a> {
         Ok(list)
     }
 
-    /// Returns the verification keys of K18, which are read when they are needed. The setting is
-    /// `K18_ADDRESS`.
+    /// Returns the verification keys of K18, which are read when they are needed, and the way to
+    /// data keys. The setting is `K18_ADDRESS`.
     ///
     /// # Errors
     ///
