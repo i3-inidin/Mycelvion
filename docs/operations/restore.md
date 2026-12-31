@@ -52,6 +52,7 @@ Who: **C** customer IT (at site C INIDIN OÜ), **H** two people who may halt the
 | A feature was switched off | K18 repeats it | It is on again: switch it off |
 | A secret was destroyed | K18 repeats it | It can be read again: destroy it. If it had leaked, only the system outside ends it |
 | A key or the ring of a person was destroyed | K18 locks it at its start and destroys it again after the halt. One that somebody else may know stays locked, and the notice `decision` asks for a person ([k18-keys](../../services/k18-keys/README.md#operations)). Whoever had no answer yet asks again | It is there again, and nothing inside shows it: whoever has the certificate asks again |
+| A signing key was locked for good, because K14 had halted it | K18 locks it again before it signs anything. Only the keys of the checkpoints, of the journal of K18 and of the web address do not wait for that comparison (K18 LLD 6.2) | It signs again: halt it once more |
 | A key or the ring of a person was created | It is gone, and so is what it has sealed. K13 creates a missing ring anew. For the personal store of a person at K12 an administrator decides (K18 LLD 6.2) | The same |
 | A secret was stored | The value is gone: store it again | The same |
 | A policy set was put into force, or rejected | K03 halts the area until people put it right (K03 LLD 5.4) | The version of before counts again, or an approval: the policy administrators of each area compare |
@@ -60,7 +61,7 @@ Who: **C** customer IT (at site C INIDIN OÜ), **H** two people who may halt the
 | A document was taken in | The connector reads it again, and it gets a new ID. If a kept answer cites the old one, K05 holds back what rests on it until the conversation ends (K05 LLD 3.4) | The same |
 | Knowledge was deleted by people | K09 repeats it before it answers | It is there again: delete it |
 | An action token was issued or used | K19 begins a new epoch: no token from before counts | The same |
-| **Somebody signed out, or was cut off** | **The session counts again.** K02 does not compare its database with the chain | The same: suspend again whoever was suspended after the backup. The comparison with the directory finds only those who are disabled there |
+| **Somebody signed out, or was cut off** | **The session counts again.** K02 does not compare its database with the chain ([K02 LLD part 4](../components/K02-identity/lld-sign-in.md), L02-19) | The same: suspend again whoever was suspended after the backup. The comparison with the directory finds only those who are disabled there |
 | **A delegation or standing order was revoked** (from stage 2) | **It counts again**, for the same reason | The same: its person revokes it |
 | A person was erased, or a legal hold ordered | It depends on the database of K17 and not on the chain: see below | The same |
 | Anything else that somebody wrote | Gone | Gone |
