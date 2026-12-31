@@ -410,7 +410,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-11 | ~~K02 has operations for area administrators, but the schema has no action for them~~ | `identity.read`, `identity.manage` and `identity.approve` on the area, with a default rule for the group `area-admins` (K02 LLD part 5, 4) |
 | L03-12 | The signature covers the content of a version, not that it is the one in force, and it exists only from the activation on. Somebody who can write to the database could take a set out of force or change a version between approval and activation. Both contradict the entries of the evidence chain, which have the hash of the rules, but nobody compares them | K03 compares its store with the entries `k03.policy-set` at the start and regularly, if K13 lets a component read its own entries; add the row to the threat model for administrators |
 | L03-13 | When another version of an agent is admitted, K03 denies the instances that still run with the old one (3.5), but K06 lets them go on: it ends sessions only when an admission is suspended or in revalidation (K06 LLD 6) | K06 ends them after the current step in this case as well, so nobody runs into the denial |
-| L03-14 | A delegation for `space/<id>` covers documents only if K09 names the space of their source (4.1), and K09 does not do that yet. Until then an agent with such a delegation finds nothing | K09 adds the attribute; it knows the space of every source (K09 LLD 2.3) |
+| L03-14 | ~~A delegation for `space/<id>` covers documents only if K09 names the space of their source (4.1), and K09 does not do that yet~~ | Solved 31 Dec 2026: K09 names it with every document whose source belongs to a space (K09 LLD 4.1) |
 
 ---
 
