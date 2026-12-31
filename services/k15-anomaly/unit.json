@@ -4,5 +4,5 @@
   "provides": [],
   "calls": [],
   "publishes": "k15.events.v1",
-  "programs": ["k15-metrics"]
+  "programs": ["k15-logs", "k15-metrics", "k15-traces"]
 }

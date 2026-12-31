@@ -95,6 +95,21 @@ func working(ctx context.Context, stand *containers.Stand) error {
 	return errors.Join(faults...)
 }
 
+// marked returns an error when K15 does not say that the collector has taken something from the step and the
+// line of the broken report.
+func marked(ctx context.Context, stand *containers.Stand) error {
+	var faults []error
+	for _, kind := range []string{"step", "line"} {
+		question := url.Values{"query": {`mycelvion_k15_telemetry_dropped{kind="` + kind + `"} > 0`}}
+		found, err := ask(ctx, stand, collector, metricStore, "/api/v1/query?"+question.Encode())
+		if err == nil && !strings.Contains(found, `"caller"`) {
+			err = fmt.Errorf("K15 does not count what the collector has taken from a %s", kind)
+		}
+		faults = append(faults, err)
+	}
+	return errors.Join(faults...)
+}
+
 // alerted returns the names of the alerts that have arrived where they are passed on.
 func alerted(ctx context.Context, stand *containers.Stand) ([]string, error) {
 	text, err := ask(ctx, stand, metricStore, alertStore, "/api/v2/alerts")
