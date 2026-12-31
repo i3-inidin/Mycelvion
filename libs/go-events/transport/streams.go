@@ -163,8 +163,10 @@ func streamOf(component string, limits Limits) jetstream.StreamConfig {
 // consumerOf returns the settings of a unit's consumer. It hands out one event at a time, so that the unit
 // handles them in order.
 func consumerOf(workload, subject string) jetstream.ConsumerConfig {
+	name := Durable(workload, subject)
 	return jetstream.ConsumerConfig{
-		Durable:       Durable(workload, subject),
+		Name:          name, // the server returns both names, so a comparison needs both
+		Durable:       name,
 		FilterSubject: subject,
 		DeliverPolicy: jetstream.DeliverAllPolicy,
 		AckPolicy:     jetstream.AckExplicitPolicy,
