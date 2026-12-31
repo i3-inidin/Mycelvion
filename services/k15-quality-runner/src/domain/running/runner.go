@@ -144,6 +144,8 @@ func (r *Runner) carryOut(ctx context.Context, begun task) {
 			"outcome", outcome(!slices.ContainsFunc(run.Results, missed)))
 	case ctx.Err() != nil:
 		log.WarnContext(ctx, "a quality run ends with the unit")
+	case errors.Is(err, ErrEnded):
+		log.WarnContext(ctx, "a quality run was silent for too long")
 	default:
 		run.State, run.Ended, run.Error = Failed, time.Now(), r.Catalogue.From(err).First().Code
 		log.WarnContext(ctx, "a quality run has failed", "error", err)
