@@ -1,5 +1,7 @@
 //! What becomes of a payment when everything is in order, and when one thing is not.
 
+mod run;
+mod unread;
 mod world;
 
 use std::sync::Arc;
@@ -13,7 +15,8 @@ use mycelvion_wire::Timestamp;
 use super::{Failure, Outcome};
 use crate::domain::ports::State;
 use crate::domain::sample::{Sample, TOKEN};
-use world::{World, pass};
+use run::pass;
+use world::World;
 
 /// No step, or no entry.
 const NOTHING: [String; 0] = [];

@@ -26,7 +26,7 @@ use crate::adapters::memory::{AWAY, STEPS, UsedTokens};
 use crate::adapters::recipients::HiddenRecipients;
 use crate::adapters::rulebook::{self, Rulebook};
 use crate::adapters::tool::{Connector, Destination};
-use crate::api::proxy::Proxy;
+use crate::api::proxy::{Proxy, Senders};
 use crate::config::{Config, Document, Rest};
 use crate::domain::detect::Detector;
 use crate::domain::guard::{Guard, Knowledge, Ports};
@@ -175,6 +175,7 @@ fn proxy(
     ports: Ports,
     evidence: Arc<Writer>,
 ) -> Result<Proxy, Cause> {
+    let senders = Senders::new(&document)?;
     let own = Knowledge {
         translator: document.translator()?,
         tokens: Tokens::new()?,
@@ -187,7 +188,7 @@ fn proxy(
     };
     Ok(Proxy::new(
         Guard::new(own, ports),
-        document.senders,
+        senders,
         Arc::clone(&base.catalogue),
         base.accounts(Some(evidence)),
         base.telemetry.clone(),

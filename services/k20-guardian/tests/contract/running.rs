@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use http::{Request as Sent, StatusCode};
+use http::header::CONTENT_LENGTH;
+use http::{HeaderValue, Request as Sent, StatusCode};
 use http_body_util::{BodyExt, Full};
 use k20_guardian::adapters::memory::STEPS;
 use k20_guardian::api::{self, proxy};
@@ -254,6 +255,17 @@ impl Sender {
             transport: identity.transport("k20")?,
             address: address.to_owned(),
         })
+    }
+
+    /// Sends a request whose connection breaks before the whole body has arrived.
+    pub async fn send_a_part(&self, mut request: Sent<Full<Bytes>>) {
+        let address = format!("https://{}{}", self.address, request.uri());
+        *request.uri_mut() = address.parse().unwrap();
+        // The transport gives up as soon as it finds out that the body is shorter.
+        let length = HeaderValue::from(100_000_u32);
+        request.headers_mut().insert(CONTENT_LENGTH, length);
+        let answer = self.transport.request(request).await;
+        assert!(!answer.is_ok_and(|answer| answer.status().is_success()));
     }
 
     /// Sends a request as soon as the unit listens, and returns the answer.
