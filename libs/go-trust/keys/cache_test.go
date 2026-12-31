@@ -18,7 +18,9 @@ var errSilent = errors.New("no answer")
 
 // source is a K18 in simulated time.
 type source struct {
-	// takes is how long an answer needs, failure what it is, and reads how often somebody asked.
+	// set is what it publishes, takes how long an answer needs, failure what it is, and reads how often somebody
+	// asked.
+	set     jose.KeySet
 	takes   time.Duration
 	failure error
 	reads   int
@@ -28,7 +30,7 @@ type source struct {
 func (s *source) read(context.Context) (jose.KeySet, error) {
 	s.reads++
 	time.Sleep(s.takes)
-	return jose.KeySet{}, s.failure
+	return s.set, s.failure
 }
 
 // An attempt without any answer takes longer than the pause after it. Whoever asks next does not wait for

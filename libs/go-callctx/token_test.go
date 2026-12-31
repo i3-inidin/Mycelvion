@@ -7,6 +7,7 @@ import (
 	"crypto/mldsa"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -55,7 +56,7 @@ func newSetup(t *testing.T) *setup {
 	return &setup{k02: k02, caller: caller, verifier: &Verifier{
 		Issuer:   issuer,
 		Audience: "k09",
-		Keys:     func(context.Context) (jose.KeySet, error) { return keys, nil },
+		Keys:     keys.Check,
 		Cutoffs:  cutoffs{},
 	}}
 }
@@ -247,9 +248,39 @@ func TestWithoutKeysOrListsNothingIsDecided(t *testing.T) {
 	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrUnverifiable) {
 		t.Errorf("got %v without a cut-off list, want ErrUnverifiable", err)
 	}
-	s.verifier.Keys = func(context.Context) (jose.KeySet, error) { return jose.KeySet{}, errors.New("K18 is down") }
-	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrUnverifiable) {
+	s.verifier.Keys = func(context.Context, func(jose.KeySet) error) error {
+		return fmt.Errorf("K18 is down: %w", jose.ErrNoKeys)
+	}
+	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrUnverifiable) || errors.Is(err, ErrToken) {
 		t.Errorf("got %v without keys, want ErrUnverifiable", err)
+	}
+}
+
+// After an emergency rotation K02 signs at once with a key that the verifier does not have yet.
+func TestATokenByANewKeyIsNoWrongToken(t *testing.T) {
+	s := newSetup(t)
+	next := namedSigner(t, "k02.access-token/main@2")
+	newer, err := jose.NewKeySet(next.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, token := s.verifier.Keys, s.token(t, s.claimsNow(), tokenType, next)
+	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrToken) {
+		t.Errorf("a key that nobody has gives %v, want ErrToken", err)
+	}
+	s.verifier.Keys = func(ctx context.Context, check func(jose.KeySet) error) error {
+		if err := before(ctx, check); !errors.Is(err, jose.ErrUnknownKey) {
+			return err
+		}
+		return check(newer)
+	}
+	if _, err := s.verifier.Verify(s.request(t, token)); err != nil {
+		t.Errorf("a token by the new key: %v", err)
+	}
+	old := s.token(t, s.claimsNow(), tokenType, s.k02)
+	s.verifier.Keys = newer.Check
+	if _, err := s.verifier.Verify(s.request(t, old)); !errors.Is(err, ErrToken) || errors.Is(err, jose.ErrUnknownKey) {
+		t.Errorf("a token by the locked key gives %v, want ErrToken and no other look", err)
 	}
 }
 

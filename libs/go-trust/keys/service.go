@@ -56,8 +56,15 @@ func (s *Service) KeySet(ctx context.Context, purpose string) (jose.KeySet, erro
 	return s.cache(purpose).KeySet(ctx)
 }
 
-// KeySetSince returns the verification keys of a purpose as they were at a time or later. Only a key that is
-// missing there does not count; one that KeySet does not have can be new (K18 LLD 4.7).
+// Published returns the way to check signatures of a purpose: with the keys that are known, and once more with
+// newer ones when the key is unknown, because it can be new (K18 LLD 4.7). When K18 does not say which keys count,
+// the error is jose.ErrNoKeys: that is a halt and no refusal.
+func (s *Service) Published(purpose string) jose.Keys {
+	return s.cache(purpose).Check
+}
+
+// KeySetSince returns the verification keys of a purpose as they were at a time or later. It is for many
+// signatures that are checked together, and for a component that passes the keys on; everybody else uses Published.
 func (s *Service) KeySetSince(ctx context.Context, purpose string, since time.Time) (jose.KeySet, error) {
 	return s.cache(purpose).KeySetSince(ctx, since)
 }

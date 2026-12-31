@@ -110,7 +110,7 @@ func (k *Kernel) Verifier() *callctx.Verifier {
 	}
 	return &callctx.Verifier{
 		Issuer: k.base.Settings.Address("ISSUER"), Audience: number,
-		Keys: tokens.Keys(calls).KeySet, Cutoffs: revocations,
+		Keys: tokens.Keys(calls).Check, Cutoffs: revocations,
 	}
 }
 
