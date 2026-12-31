@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it. They can stop a question.
 - The application leads people to the sign-in and back, and lets them sign out.
 - Every error has a text in German and in English, and the reference for support.
 - A build that makes one page with a script, a style sheet, an icon and the licences.

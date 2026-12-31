@@ -11,7 +11,7 @@ import (
 func TestTheNamesAreThoseOfTheContract(t *testing.T) {
 	constants := []Name{
 		Operation, Caller, Provider, Code, Alert, Origin, Run, Kind, Outcome, Subject, Purpose, Area, Agent,
-		Tool, ActionType, Model, TaskType, QuestionClass, DataClass,
+		Tool, ActionType, Model, TaskType, QuestionClass, DataClass, TestSet,
 	}
 	named := slices.DeleteFunc(slices.Sorted(maps.Keys(list)), func(name Name) bool { return list[name] == "logs" })
 	if slices.Sort(constants); !slices.Equal(constants, named) {

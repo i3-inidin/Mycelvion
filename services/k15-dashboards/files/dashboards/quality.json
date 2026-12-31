@@ -1,0 +1,90 @@
+{
+  "uid": "quality", "title": "Quality", "tags": ["k15"],
+  "description": "How good are the answers, compared with the pilot targets?",
+  "schemaVersion": 41, "editable": false, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-30d", "to": "now"},
+  "links": [{"type": "dashboards", "title": "Dashboards", "tags": ["k15"], "keepTime": true}],
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Targets missed",
+      "description": "Pilot targets that the last completed run of a test set has missed, of all test sets",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum(1 - min by (test_set, kind, question_class) (mycelvion_k15_quality_met))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Rights violations",
+      "description": "Questions that have revealed something to somebody who must not know it. Target: none",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum(max by (test_set) (mycelvion_k15_quality_faults{kind='rights_violations'}))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 3, "type": "stat", "title": "Evidence gaps",
+      "description": "Entries about answers that cannot be proven. Target: none",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum(max by (test_set) (mycelvion_k15_quality_faults{kind='evidence_gaps'}))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 4, "type": "stat", "title": "Oldest result",
+      "description": "Time since the last completed run, of the test set that waits longest. There is a run every night",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max(min by (test_set) (mycelvion_k15_quality_age_seconds))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 172800}]}}}
+    },
+    {
+      "id": 5, "type": "table", "title": "Targets",
+      "description": "Every pilot target of every test set after its last completed run (ADR-0009, ADR-0040)",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 10}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "min by (test_set, kind, question_class) (mycelvion_k15_quality_met)", "instant": true, "range": false, "format": "table"}
+      ],
+      "fieldConfig": {"overrides": [{"matcher": {"id": "byName", "options": "state"}, "properties": [{"id": "mappings", "value": [{"type": "value", "options": {"0": {"text": "missed", "color": "red"}, "1": {"text": "met", "color": "green"}}}]}, {"id": "custom.cellOptions", "value": {"type": "color-text"}}]}]},
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}, "indexByName": {"test_set": 0, "kind": 1, "question_class": 2, "Value": 3}, "renameByName": {"kind": "metric", "Value": "state"}}}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Shares",
+      "description": "Targets: 100 % of the answers with evidence, 90 % of the abstentions correct, and 80 % of the answers correct, 90 % from three months after the launch",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 10}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (test_set, kind) (mycelvion_k15_quality_share_ratio)", "legendFormat": "{{test_set}} {{kind}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}}
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "First claims",
+      "description": "95 of 100 answers have their first checked claim in this time. Targets: 3 s for a simple question, 5 s for a complex one",
+      "gridPos": {"x": 0, "y": 14, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (test_set, question_class) (mycelvion_k15_quality_latency_seconds{kind='first_claim'})", "legendFormat": "{{test_set}} {{question_class}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 3}, {"color": "red", "value": 5}]}}}
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Whole answers",
+      "description": "95 of 100 questions have their whole answer in this time. Targets: 6 s for a simple question, 15 s for a complex one",
+      "gridPos": {"x": 8, "y": 14, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (test_set, question_class) (mycelvion_k15_quality_latency_seconds{kind='complete'})", "legendFormat": "{{test_set}} {{question_class}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 6}, {"color": "red", "value": 15}]}}}
+    },
+    {
+      "id": 9, "type": "logs", "title": "Runs",
+      "description": "When runs began, and how they ended; a click shows the test set and the error",
+      "gridPos": {"x": 16, "y": 14, "w": 8, "h": 8}, "datasource": {"type": "loki", "uid": "logs"},
+      "targets": [
+        {"refId": "A", "expr": "{service_name=\"k15\"} |= \"a quality run\""}
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending"}
+    }
+  ]
+}

@@ -30,10 +30,9 @@ type Instances interface {
 	Settle(ctx context.Context)
 }
 
-// Signer signs with the key of K03 for policies and checks its signatures.
+// Signer signs with the key of K03 for policies.
 type Signer interface {
 	Sign(ctx context.Context, statement []byte) (signature jsontext.Value, err error)
-	Verify(ctx context.Context, statement []byte, signature jsontext.Value) error
 }
 
 // sources are the states from which a version can take each of the steps of Activate.

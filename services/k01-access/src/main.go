@@ -22,6 +22,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/datarequests"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/notices"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
@@ -111,8 +112,8 @@ func connect(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts
 	return made, nil
 }
 
-// requests lets the unit carry out the requests of people about their own data, and forget messages that
-// nobody needs any more. K17 knows what has to stay.
+// requests lets the unit carry out the requests of people about their own data, tell them what follows from
+// the events of others, and forget messages that nobody needs any more. K17 knows what has to stay.
 func (p *parts) requests() (*datarequests.Requests, error) {
 	calls := p.kernel.Client(privacy.Provider(p.base.Settings.Address("K17_ADDRESS")))
 	bus, err := events.Connect(p.base, nil)
@@ -126,8 +127,14 @@ func (p *parts) requests() (*datarequests.Requests, error) {
 	retention := postgres.NewRetention(p.database, holds)
 	p.base.Health.AddNotice("end of retention", retention.Overdue)
 	sweeps(p.base, "end of retention", time.Hour, retention.Forget)
+	told := notices.New(p.messages, p.calls)
+	if err := told.Follow(bus); err != nil {
+		return nil, err
+	}
+	p.base.Health.AddNotice("people to tell", told.Lacking)
+	sweeps(p.base, "people to tell", time.Minute, told.Look)
 	return datarequests.Follow(p.base, privacy.Parts{
-		Calls: calls, Database: p.database, Bus: bus, Own: api.Internal,
+		Calls: calls, Database: p.database, Bus: bus, Own: api.Internal, Ended: told.Ended,
 	}, postgres.NewPeople(p.signedIn, p.messages))
 }
 

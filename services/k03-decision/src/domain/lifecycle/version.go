@@ -40,7 +40,8 @@ var (
 	ErrSecondPerson = errors.New("a second person has to approve")
 	// ErrInstances means that an instance of the unit has not loaded the version.
 	ErrInstances = errors.New("not every instance has loaded the version")
-	// ErrUnproven means that somebody has changed the store, or that it is an older copy.
+	// ErrUnproven means that somebody has changed the store, or that it is an older copy, or that the key with
+	// which K03 has signed a version was locked.
 	ErrUnproven = errors.New("the store contradicts the evidence chain")
 )
 

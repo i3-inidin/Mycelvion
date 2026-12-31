@@ -498,7 +498,9 @@ $defs:
         description: >
           Signature of K03 (K18, key k03.policy) from the activation of the version on, without its
           payload: the canonical JSON (RFC 8785) of set, area, version and hash. Baseline and default
-          are signed with the product release instead.
+          are signed with the product release instead. K03 checks only that of the version in force
+          and says in disputed when it is not valid. Left out when the database has no pair of
+          signatures there.
         $ref: "common.yaml#/$defs/SignatureSet"
       co_determination: { type: boolean }
       proposed_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
@@ -512,9 +514,10 @@ $defs:
       disputed:
         description: >
           What is wrong, when the database of K03 contradicts the evidence chain about the version of
-          this set that is in force. Both versions concerned have it: the one in force in the database
-          and the one in force in the chain. The area halts until its policy administrators have put
-          the right version or a new one into force (K03 LLD 5.4). Only in answers to people.
+          this set that is in force, or has no valid signature of K03 for it. Both versions concerned
+          have it: the one in force in the database and the one in force in the chain. The area halts
+          until its policy administrators have put the right version or a new one into force (K03 LLD
+          5.4). Only in answers to people.
         type: string
   PolicySetContent:
     description: A version with everything a second person needs to decide about it

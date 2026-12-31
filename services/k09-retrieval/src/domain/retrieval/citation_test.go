@@ -1,4 +1,4 @@
-// Tests of passages and originals that somebody asks for by their names.
+// Tests of passages, statements and originals that somebody asks for by their names.
 
 package retrieval_test
 
@@ -8,6 +8,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
@@ -143,4 +145,82 @@ func TestAnOriginalComesWithItsHash(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAStatementOfAModelNamesTheTrustInItsSources(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stage, made := told(t)
+		made.Generated, stage.papers[0].object.Container = true, "team"
+		stage.statements[made.ID] = made
+		trust := func() knowledge.Trust {
+			found, err := stage.service().Passage(t.Context(), everybody, made.ID)
+			if err != nil || found.Statement.Origin != "generated" {
+				t.Fatalf("%+v, %v", found, err)
+			}
+			return found.Source.Trust
+		}
+		before := trust()
+		sync := stage.syncs[stage.sources[0].ID]
+		sync.OpenContainers = []string{"team"}
+		stage.syncs[stage.sources[0].ID] = sync
+		if after := trust(); before != knowledge.TrustInternal || after != knowledge.TrustExternal {
+			t.Errorf("trust is %s, then %s", before, after)
+		}
+	})
+}
+
+func TestACitedStatementComesWithThePresentStatus(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stage, made := told(t)
+		for number, status := range []knowledge.Status{knowledge.Proposal, knowledge.Rejected, knowledge.Invalid} {
+			made.Status = status
+			stage.statements[made.ID] = made
+			found, err := stage.service().Passage(t.Context(), everybody, made.ID)
+			if err != nil || found.Text != "Trips are good." || found.Statement.Status != status ||
+				found.Anchor.Object != made.ID || found.Source.Standard != "statement" ||
+				len(stage.proven) != number+1 {
+				t.Fatalf("%s: %+v, %v", status, found, err)
+			}
+			// The indexes lose a statement with its end.
+			stage.papers = stage.papers[:1]
+		}
+	})
+}
+
+func TestACitedStatementThatNobodyGets(t *testing.T) {
+	const hidden = "k09.invalid.not_found"
+	for name, each := range map[string]struct {
+		change func(stage *standIns, made *knowledge.Statement)
+		code   string
+	}{
+		"denied": {func(stage *standIns, made *knowledge.Statement) { stage.deny(*made) }, hidden},
+		"erased": {func(_ *standIns, made *knowledge.Statement) { made.Text = keys.Sealed{} }, hidden},
+		"erased during the decision": {func(stage *standIns, made *knowledge.Statement) {
+			stage.meanwhile = func() { delete(stage.statements, made.ID) }
+		}, hidden},
+		"with another text": {func(_ *standIns, made *knowledge.Statement) {
+			made.Text = seal("Trips are bad.", made.TextPlace())
+		}, "k09.internal.bad_response"},
+		"without a decision": {func(stage *standIns, _ *knowledge.Statement) {
+			stage.faults["decide"] = problems.New("halted.provider")
+		}, "k09.halted.provider"},
+		"without evidence": {func(stage *standIns, _ *knowledge.Statement) {
+			stage.faults["prove"] = errors.New("no evidence")
+		}, "k09.internal.unexpected"},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			stage, made := told(t)
+			each.change(stage, &made)
+			stage.statements[made.ID] = made
+			stage.takes["decide"] = 70 * time.Millisecond
+			began := time.Now()
+			found, err := stage.service().Passage(t.Context(), everybody, made.ID)
+			if found != nil || err == nil || problems.From(err).Code != each.code {
+				t.Errorf("%s: %+v, %v", name, found, err)
+			}
+			if each.code == hidden && time.Since(began) != 500*time.Millisecond {
+				t.Errorf("%s: the answer took %s", name, time.Since(began))
+			}
+		})
+	}
 }

@@ -63,7 +63,8 @@ type Plan struct {
 // Proofs is what the evidence chain says about policy sets; provenance.History does.
 type Proofs interface {
 	// Compare asks for the versions in force and returns for every area that contradicts the chain what is
-	// wrong there. After an error nobody knows that.
+	// wrong there: lifecycle.ErrUnproven, or another error while nobody knows whether K03 has signed a version.
+	// When it returns an error itself, nobody knows anything.
 	Compare(
 		ctx context.Context, inForce func(ctx context.Context) ([]lifecycle.Version, error),
 	) (disputed map[wire.Area]error, err error)

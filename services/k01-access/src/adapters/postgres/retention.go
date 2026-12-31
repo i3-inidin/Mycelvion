@@ -22,9 +22,11 @@ const (
 WHERE (message, place) IN (SELECT message, place FROM delivery WHERE outdated AND person = $1)`
 	forgetErased = `DELETE FROM recipient
 WHERE (message, place) IN (SELECT message, place FROM delivery WHERE outdated AND person IS NULL)`
-	// forgetEmpty takes the messages for which nobody is left. A new one never comes without recipients.
+	// forgetEmpty takes the messages for which nobody is left, or was from the beginning.
 	forgetEmpty = `DELETE FROM message
 WHERE until < now() AND NOT EXISTS (SELECT FROM recipient WHERE recipient.message = message.id)`
+	// forgetLeavers takes those for whom nothing can come any more: no workflow runs longer than 90 days.
+	forgetLeavers = "DELETE FROM leaver WHERE since < now() - interval '90 days'"
 )
 
 // Holds knows whether a legal hold keeps what K01 has about a person; privacy.Holds does.
@@ -50,7 +52,8 @@ func NewRetention(database *store.Store, holds Holds) *Retention {
 // Forget removes what is too old. Without an answer about holds nothing of a person goes, and the error of
 // K17 comes back; the rest goes all the same.
 func (r *Retention) Forget(ctx context.Context) error {
-	err := errors.Join(r.remove(ctx, forgetErased), r.forgetPeople(ctx), r.remove(ctx, forgetEmpty))
+	err := errors.Join(r.remove(ctx, forgetErased), r.forgetPeople(ctx), r.remove(ctx, forgetEmpty),
+		r.remove(ctx, forgetLeavers))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.overdue = err

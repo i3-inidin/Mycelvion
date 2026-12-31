@@ -55,6 +55,10 @@ func (a *answerer) retrieve(ctx context.Context, request *server.Request) (*serv
 			return nil, denied("the token does not lead into " + space)
 		}
 	}
+	if question.MinStatus != "" && !question.MinStatus.InForce() {
+		return nil, Catalogue.New("invalid.request",
+			problem.WithDetail("min_status: questions find only statements in force"))
+	}
 	result, err := a.service.Search(ctx, reader, question)
 	if err != nil {
 		return nil, err

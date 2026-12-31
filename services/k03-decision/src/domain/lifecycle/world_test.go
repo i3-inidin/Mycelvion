@@ -223,14 +223,6 @@ func (w *world) Sign(_ context.Context, statement []byte) (jsontext.Value, error
 	return jsontext.Value(statement), w.noSignature
 }
 
-// Verify implements Signer.
-func (w *world) Verify(_ context.Context, statement []byte, signature jsontext.Value) error {
-	if string(statement) != string(signature) {
-		return errors.New("another signature")
-	}
-	return nil
-}
-
 // by returns a call of a person in the area sales.
 func by(person wire.Pseudonym) callctx.Call {
 	call := callctx.NewCall("operations")
