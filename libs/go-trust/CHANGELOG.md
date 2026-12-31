@@ -46,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A refusal of the token endpoint names the evidence entry of K02, and a halt its origin. The stand-in for K02 answers in the same way.
 - `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
+- `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
 - `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 
 ### Changed

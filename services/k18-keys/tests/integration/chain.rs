@@ -6,7 +6,7 @@ use mycelvion_callctx::Call;
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_trust::evidence::{self, Entry, Writer};
 use mycelvion_trust::local_kernel::{LocalKernel, Written};
-use mycelvion_wire::{Hash, Id};
+use mycelvion_wire::{Hash, Id, Timestamp};
 use serde_json::{Value, json};
 
 use crate::destruction::{FIRST, PERSON, RING};
@@ -14,6 +14,8 @@ use crate::postgres::TestDatabase;
 use crate::running::{watch, watch_in};
 
 const DESTROYED: &str = "k18.key.destroyed";
+
+const LOCKED: &str = "k18.key.locked";
 
 /// Returns the way of a unit of K18 into the evidence chain.
 pub async fn writer(kernel: &LocalKernel, unit: &str) -> Writer {
@@ -30,13 +32,13 @@ async fn write(kernel: &LocalKernel, fields: Value) {
 }
 
 /// Lets a unit have written an entry before this start, also one that K13 would refuse.
-fn forge(kernel: &LocalKernel, unit: &str, fields: Value) {
+fn forge(kernel: &LocalKernel, unit: &str, kind: &str, fields: Value) {
     kernel.chain.forge(Written {
         source: unit.to_owned(),
         purpose: "operations".to_owned(),
         run: Id::generate().to_string(),
-        kind: DESTROYED.to_owned(),
-        version: 2,
+        kind: kind.to_owned(),
+        version: if kind == DESTROYED { 2 } else { 1 },
         fields,
     });
 }
@@ -108,12 +110,16 @@ async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
 }
 
 #[tokio::test]
-async fn nobody_has_a_key_destroyed_through_the_chain() {
+async fn nobody_has_a_key_destroyed_or_locked_through_the_chain() {
     let erasure = || fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
     let data = || fields("k09.data/main@1", Extent::Key, Reason::Compromise);
-    for (unit, entry, reason) in [
-        ("k18-installer", erasure(), "may not write the type"),
-        ("k18", data(), "has destroyed what k18 never does"),
+    let token = Hash::sha256(b"k02.access-token/post-quantum@1");
+    let lock = json!({"key": token, "at": Timestamp::now(), "reason": "halt"});
+    let foreign = "this unit may not write the type";
+    for (unit, kind, entry, reason) in [
+        ("k18-installer", DESTROYED, erasure(), foreign),
+        ("k18-installer", LOCKED, lock, foreign),
+        ("k18", DESTROYED, data(), "destroyed what k18 never does"),
     ] {
         let database = TestDatabase::new().await;
         // It was just in use, which is enough only while K13 says nothing. This is an answer.
@@ -121,7 +127,7 @@ async fn nobody_has_a_key_destroyed_through_the_chain() {
         let kernel = LocalKernel::start_in(database.installation())
             .await
             .unwrap();
-        forge(&kernel, unit, entry);
+        forge(&kernel, unit, kind, entry);
         let test = watch_in(kernel, &database, Vec::new(), async |unit| {
             unit.shows(reason).await;
             let k13 = unit.caller("k13").await;
@@ -131,7 +137,7 @@ async fn nobody_has_a_key_destroyed_through_the_chain() {
             let k09 = unit.caller("k09").await;
             let order = json!({"purpose": "k09.data"});
             k09.post("/v1/wrap", &order).await.unwrap();
-            assert_eq!(unit.kernel.chain.entries(DESTROYED).len(), 1);
+            assert_eq!(unit.kernel.chain.entries(kind).len(), 1);
         });
         test.await;
         let session = database.open().await;

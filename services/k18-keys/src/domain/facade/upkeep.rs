@@ -33,8 +33,14 @@ impl Facade {
         let retired = self.retire_halted().await;
         let followed = self.follow_undecided().await;
         let replaced = self.replace_due().await;
+        let proven = if self.admission.comparison().is_open() {
+            self.prove_locks().await
+        } else {
+            Ok(())
+        };
         let cleared = self.clear_away().await;
-        retired.and(followed).and(replaced).and(cleared)
+        let done = retired.and(followed).and(replaced);
+        done.and(proven).and(cleared)
     }
 
     /// Deals with the versions that a halt names.
@@ -99,8 +105,9 @@ impl Facade {
     }
 
     /// Creates the next version of every key that is old enough or whose newest version is locked.
-    /// While nobody knows yet what is destroyed, that goes only for keys that never end: another
-    /// one that has to be destroyed again must not get a successor. K13 needs its keys to answer.
+    /// While nobody knows yet what is destroyed or locked, that goes only for keys that do not wait
+    /// for the chain: a successor of another one could be a key that the chain calls destroyed. K13
+    /// needs its own keys to answer.
     async fn replace_due(&self) -> Result<(), Refusal> {
         let now = Timestamp::now();
         let rules = self.admission.rules().iter();
@@ -145,6 +152,11 @@ impl Facade {
         let mut record = Record::of(&own_call(), Operation::Rotate.name());
         let done = self.succeed(newest, active_from, &mut record).await;
         self.noted(record, done).await?;
+        let rule = self.admission.rules().of(newest.reference.purpose());
+        if rule.is_some_and(|rule| self.proofs.check(rule).is_err()) {
+            // It can be the key that its purpose waits for.
+            self.proofs.hurry();
+        }
         Ok(())
     }
 }

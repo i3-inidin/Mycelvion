@@ -17,25 +17,31 @@ func halted() error {
 }
 
 func TestWhatPassesIsNoRefusal(t *testing.T) {
-	for name, change := range map[string]func(bench *bench){
-		"the IDM is gone":          func(b *bench) { b.noAnswer = signin.ErrNoIDM },
-		"K13 does not answer":      func(b *bench) { b.noEntry = halted() },
-		"K18 does not answer":      func(b *bench) { b.noPerson = halted() },
-		"the database is gone":     func(b *bench) { b.noRow = halted() },
-		"others change the person": func(b *bench) { b.noPerson = directory.ErrMeanwhile },
-		"a refusal without K13": func(b *bench) {
+	away := &problem.Problem{Code: "k02.unavailable.provider", Class: problem.Unavailable}
+	for name, each := range map[string]struct {
+		change func(bench *bench)
+		class  string
+	}{
+		"the IDM is gone":          {func(b *bench) { b.noAnswer = signin.ErrNoIDM }, ""},
+		"K13 does not answer":      {func(b *bench) { b.noEntry = halted() }, "halted"},
+		"K18 does not answer":      {func(b *bench) { b.noPerson = halted() }, "halted"},
+		"the database is gone":     {func(b *bench) { b.noRow = halted() }, "halted"},
+		"something else is away":   {func(b *bench) { b.noPerson = away }, ""},
+		"others change the person": {func(b *bench) { b.noPerson = directory.ErrMeanwhile }, ""},
+		"a refusal without K13": {func(b *bench) {
 			b.noAnswer, b.noEntry = signin.Refuse(signin.ByIDM, nil), halted()
-		},
+		}, "halted"},
 	} {
 		bench := newBench(t)
 		state := bench.begin(request())
-		change(bench)
+		each.change(bench)
 		step, err := bench.finish(state)
 		if err != nil || step.Failure == nil {
 			t.Errorf("%s: %+v, %v", name, step, err)
 			continue
 		}
-		if answer := bench.answer(step); answer.Get("error") != "temporarily_unavailable" || answer.Has("code") {
+		if answer := bench.answer(step); answer.Get("error") != "temporarily_unavailable" || answer.Has("code") ||
+			answer.Get("error_class") != each.class {
 			t.Errorf("%s: the client gets %v", name, answer)
 		}
 		if len(bench.outcomes) != 0 {
@@ -44,20 +50,42 @@ func TestWhatPassesIsNoRefusal(t *testing.T) {
 	}
 }
 
+// What a halt causes in the middle of a sign-in is no reason of a refusal, and the other way round.
+func TestARefusalSaysNothingAboutAHalt(t *testing.T) {
+	bench := newBench(t)
+	state := bench.begin(request())
+	bench.noAnswer = signin.Refuse(signin.ByIDM, halted())
+	step, err := bench.finish(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer := bench.answer(step); answer.Get("error") != "access_denied" || answer.Has("error_class") {
+		t.Errorf("the client gets %v", answer)
+	}
+}
+
 func TestTheClientLearnsThatThereIsNoWayToTheIDM(t *testing.T) {
-	for name, change := range map[string]func(bench *bench){
-		"the IDM is gone":      func(b *bench) { b.noWay = signin.ErrNoIDM },
-		"the database is gone": func(b *bench) { b.noRow = halted() },
+	for name, each := range map[string]struct {
+		change func(bench *bench)
+		class  string
+	}{
+		"the IDM is gone":      {func(b *bench) { b.noWay = signin.ErrNoIDM }, ""},
+		"the database is gone": {func(b *bench) { b.noRow = halted() }, "halted"},
 	} {
 		bench := newBench(t)
 		uri, err := bench.Push(bench.inRun("chat.answer"), "k01-web", request())
 		if err != nil {
 			t.Fatal(err)
 		}
-		change(bench)
+		each.change(bench)
 		step, err := bench.Begin(bench.inRun("system.anonymous"), "s-k01-web", uri, browser)
-		if err != nil || step.Failure == nil || bench.answer(step).Get("error") != "temporarily_unavailable" {
+		if err != nil || step.Failure == nil {
 			t.Errorf("%s: %+v, %v", name, step, err)
+			continue
+		}
+		answer := bench.answer(step)
+		if answer.Get("error") != "temporarily_unavailable" || answer.Get("error_class") != each.class {
+			t.Errorf("%s: the client gets %v", name, answer)
 		}
 	}
 }
