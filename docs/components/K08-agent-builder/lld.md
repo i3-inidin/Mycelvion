@@ -170,7 +170,7 @@ A hidden case cannot be decided, because nobody may see what the agent did in it
 
 ## 5. Publishing
 
-`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state, definition and test set, with reason `publish` (`k08.conflict.not_passed`). It counts even when other runs of this state have failed, because an agent does not do the same every time; the report says how many, and the reviewers of the admission decide what follows from that. The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
+`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state, definition and test set, with reason `publish` (`k08.conflict.not_passed`). It counts even when other runs of this state have failed, because an agent does not do the same every time; the report says how many, and the reviewers of the admission decide what follows from that. A patch version that only changes texts, such as the instructions of the agent, has no reviewers, because it inherits the admission (K04 LLD 2.2); there only the report says it (L08-5). The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
 
 K04 asks K08 for the run when somebody requests the admission, and compares the hash of the manifest. The run therefore stays as long as the version. A published draft cannot be changed, tested or deleted.
 
@@ -249,6 +249,7 @@ Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lowe
 | L08-2 | Comparing two versions on live traffic (shadow agents) | Stage 3; only read actions, results not shown to users |
 | L08-3 | How long transcripts are kept | They are deleted with the draft. For versions a period is to be decided together with that of the evidence |
 | L08-4 | The hidden cases are part of a public repository | An installation adds hidden cases of its own; where they come from is to be decided |
+| L08-5 | A patch version of an agent inherits the admission as soon as one run has passed, also when runs of the same state have failed before. Nobody has to look at the report then | K04 lets it inherit only when no run of the same state has failed before (`failed_before`); otherwise a second person decides, as for every other version |
 
 ---
 
