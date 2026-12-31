@@ -157,8 +157,21 @@ func (s *Service) Statement(ctx context.Context, reader Reader, id wire.ID) (*Re
 // Show gives a statement out that the person may read, as it is now, and proves that they got it (I-03).
 // They see only its relations to statements that they may read as well.
 func (s *Service) Show(ctx context.Context, reading *Reading, now knowledge.Statement) (*Statement, error) {
-	made := Describe(&now, reading.class.ID)
+	made, err := s.tell(ctx, reading.said, now)
+	if err != nil {
+		return nil, err
+	}
 	made.Relations = visible(now.Relations, reading.allowed.rules)
+	entry := proof{decided: reading.allowed, now: time.Now()}.entry(now.Itself().Ref(), reading)
+	if _, err := s.Chain.WriteAll(ctx, []evidence.Entry{entry}); err != nil {
+		return nil, err
+	}
+	return made, nil
+}
+
+// tell returns a statement as it is now with its text and its review, but with all its relations.
+func (s *Service) tell(ctx context.Context, of *said, now knowledge.Statement) (*Statement, error) {
+	made := Describe(&now, of.class.ID)
 	var err error
 	if made.Text, err = s.text(ctx, &now); err != nil {
 		return nil, err
@@ -169,10 +182,6 @@ func (s *Service) Show(ctx context.Context, reading *Reading, now knowledge.Stat
 			return nil, err
 		}
 		made.Review = &Review{By: now.Review.By, At: wire.At(now.Review.At), Justification: string(reason)}
-	}
-	entry := proof{decided: reading.allowed, now: time.Now()}.entry(now.Itself().Ref(), reading)
-	if _, err := s.Chain.WriteAll(ctx, []evidence.Entry{entry}); err != nil {
-		return nil, err
 	}
 	return made, nil
 }

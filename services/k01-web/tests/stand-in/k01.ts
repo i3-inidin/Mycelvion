@@ -15,6 +15,7 @@ import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: 
 import errors from "../../src/adapters/k01/generated/k01.errors.v1.json" with { type: "json" };
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
 import { Desk } from "./desk.ts";
+import { Letterbox } from "./letterbox.ts";
 
 /** The reference of everything that this K01 answers. */
 export const RUN = "019b7000-0000-7000-8000-000000000001";
@@ -57,6 +58,8 @@ export class K01 {
   readonly faults: string[] = [];
   /** The questions that people have asked, for a test to answer them. */
   readonly desk = new Desk();
+  /** The messages for the person. */
+  readonly letterbox = new Letterbox();
   /** Operations that fail, with the code of their error; without one there is no answer at all. */
   readonly failing = new Map<string, string | undefined>();
   /** The areas of the person. */
@@ -138,6 +141,10 @@ export class K01 {
         }
         this.desk.take(body as { readonly question: string }, response);
         return;
+      case "seenMessages":
+        this.letterbox.note(body as { readonly messages: readonly string[] });
+        response.writeHead(204).end();
+        return;
       default:
         refuse(response, "unavailable.not_built");
     }
@@ -163,6 +170,7 @@ export class K01 {
     switch (id) {
       case "openApplication":
       case "openConversation":
+      case "openMessages":
         await this.#give(response, "index.html");
         return;
       case "getAsset":
@@ -181,6 +189,10 @@ export class K01 {
       case "getSession":
         response.setHeader("Content-Type", "application/json");
         response.end(JSON.stringify(this.#session()));
+        return;
+      case "myMessages":
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify(this.letterbox.give(query)));
         return;
       case "signOut":
         response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");

@@ -3,8 +3,11 @@
 import { createRoot } from "react-dom/client";
 
 import { aboutThis } from "./adapters/browser/page.ts";
+import { placesOfTab } from "./adapters/browser/places.ts";
 import { tab } from "./adapters/browser/tab.ts";
+import { apiAt } from "./adapters/k01/api.ts";
 import { K01Assistant } from "./adapters/k01/assistant.ts";
+import { K01Post } from "./adapters/k01/post.ts";
 import { K01Sessions } from "./adapters/k01/sessions.ts";
 import { Access } from "./domain/access/access.ts";
 import { languageFor, ownLanguageOf, textsOf } from "./languages/languages.ts";
@@ -22,15 +25,18 @@ document.documentElement.lang = language;
 
 const sessions = new K01Sessions(location.origin);
 const access = new Access(sessions, tab);
-const assistant = new K01Assistant(
-  location.origin,
-  sessions.proof,
-  ownLanguageOf(navigator.languages),
-);
+const api = apiAt(location.origin, sessions.proof);
+const ownLanguage = ownLanguageOf(navigator.languages);
 const root = createRoot(place);
 root.render(
   <Language value={texts}>
-    <Application about={aboutThis()} access={access} assistant={assistant} page={tab.page()} />
+    <Application
+      about={aboutThis()}
+      access={access}
+      assistant={new K01Assistant(api, ownLanguage)}
+      places={placesOfTab()}
+      post={new K01Post(api, ownLanguage)}
+    />
   </Language>,
 );
 
