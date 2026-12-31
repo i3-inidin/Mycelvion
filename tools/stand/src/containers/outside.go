@@ -100,6 +100,15 @@ func (s *Stand) Way() (*http.Transport, error) {
 	return outside.Way(s.path("outside"), places)
 }
 
+// Administrator returns the customer's administrator, who changes the accounts of people.
+func (s *Stand) Administrator() (*outside.Administrator, error) {
+	way, err := s.Way()
+	if err != nil {
+		return nil, err
+	}
+	return outside.NewAdministrator(s.path("outside"), way)
+}
+
 // People returns the passwords of the customer's people by their names.
 func (s *Stand) People() (map[string]string, error) {
 	return outside.People(s.path("outside"))
