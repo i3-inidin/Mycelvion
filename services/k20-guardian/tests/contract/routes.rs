@@ -1,6 +1,7 @@
 //! What a sender learns when it asks which requests the guardian takes.
 
 use std::fs;
+use std::future::pending;
 use std::path::Path;
 use std::time::Duration;
 
@@ -8,7 +9,7 @@ use bytes::Bytes;
 use http::{Request, StatusCode};
 use http_body_util::Full;
 use mycelvion_callctx::Call;
-use mycelvion_contract::Contract;
+use mycelvion_contract::{Contract, with_causes};
 use mycelvion_trust::halt::Scope;
 use mycelvion_wire::Id;
 use serde_json::{Value, json};
@@ -87,29 +88,40 @@ async fn any_other_question_is_a_request_that_nobody_knows() {
     ended.await.unwrap();
 }
 
-#[tokio::test]
-async fn the_health_report_names_a_place_that_nobody_compares() {
-    let around = Around::start().await;
-    let notice = "not compared with the target: location of file.write";
-    let ended = around.watch(&around.configuration, async |unit: Unit| {
-        unit.is_ready().await;
-        unit.reports(notice, false).await;
-        let told = ask(&unit.sender, "GET", "/").await;
-        assert_eq!(told.body["routes"][2]["place"], "location");
-    });
-    ended.await.unwrap();
-
-    let text = fs::read(&around.configuration).unwrap();
+/// Writes the document once more with another route for files, and returns the name of the file.
+fn with_route(configuration: &str, route: Value) -> String {
+    let text = fs::read(configuration).unwrap();
     let mut document: Value = serde_json::from_slice(&text).unwrap();
-    let route = document["rest"]["routes"][2].as_object_mut().unwrap();
-    assert_eq!(route.remove("place").unwrap(), "location");
+    assert_eq!(document["rest"]["routes"][2]["action"], route["action"]);
+    document["rest"]["routes"][2] = route;
     let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{}.json", Id::generate()));
     fs::write(&file, document.to_string()).unwrap();
-    let ended = around.watch(file.to_str().unwrap(), async |unit: Unit| {
-        unit.is_ready().await;
-        unit.reports(notice, true).await;
-    });
-    ended.await.unwrap();
+    file.to_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn a_sender_learns_which_parameter_names_the_target() {
+    let around = Around::start().await;
+    let mut route = json!({"action": "file.write", "method": "POST",
+        "path": "/folders/{$target}/files"});
+    let forgotten = with_route(&around.configuration, route.clone());
+    route["place_inside"] = json!("location");
+    let inside = with_route(&around.configuration, route);
+    let own = &around.configuration;
+    for (file, member) in [(own, "place"), (&inside, "place_inside")] {
+        let ended = around.watch(file, async |unit: Unit| {
+            unit.is_ready().await;
+            let told = ask(&unit.sender, "GET", "/").await;
+            let contract = Contract::load(ROUTES).unwrap();
+            let text = told.body.to_string();
+            contract.check_document(text.as_bytes()).unwrap();
+            assert_eq!(told.body["routes"][2][member], "location");
+        });
+        ended.await.unwrap();
+    }
+    let ended = around.watch(&forgotten, async |_: Unit| pending().await).await;
+    let fault = with_causes(ended.unwrap_err().as_ref());
+    assert!(fault.contains("location names a place"), "{fault}");
 }
 
 #[tokio::test]

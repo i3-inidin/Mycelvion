@@ -27,7 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - A sender can ask with `GET /` which requests the unit takes (`k20.routes.v1` 0.1, `k20.stop.v1` 0.2). The answer does not name the address of the tool, and a halt stops it.
 
-- A request is blocked if a parameter names another place than the target (`place` of a route, `k20.configuration.v1` 0.5, `k20.routes.v1` 0.2), or if a mail does not leave from the target. A route for an action type with such a parameter that does not compare it is a notice in the health report.
+- A request is blocked if a parameter names another place than the target (`place` of a route, `k20.configuration.v1` 0.5, `k20.routes.v1` 0.2), or if a mail does not say that it leaves from the target. A route for an action type with such a parameter has to say whether it names the target (`place`) or something inside it (`place_inside`); otherwise the unit does not start.
 
 ### Changed
 

@@ -225,29 +225,59 @@ fn a_resource_that_no_parameter_can_say_is_refused() {
     assert_eq!(routes(route.clone()), None);
     route["target"] = json!("files:two");
     let reason = routes(route.clone()).unwrap();
-    assert!(reason.contains("files:two is not in Unicode NFC"), "{reason}");
-    route.as_object_mut().unwrap().remove("place");
+    let expected = "the resource of files:two is not in Unicode NFC";
+    assert!(reason.ends_with(expected), "{reason}");
+    route["place"] = Value::Null;
+    route["place_inside"] = json!("location");
     assert_eq!(routes(route), None);
 }
 
 #[test]
-fn it_is_known_which_places_nobody_compares() {
-    let route = |action: &str, place: Value| {
-        json!({"action": action, "method": "PUT", "path": format!("/{action}"),
-            "target": "hr:leave/self", "place": place})
+fn a_route_says_whether_its_place_is_the_target_or_inside_it() {
+    let refused = |action: &str, place: Value, inside: Value| {
+        let route = json!({"action": action, "method": "PUT", "path": "/a",
+            "target": "hr:leave/self", "place": place, "place_inside": inside});
+        routes(json!([route])).err()
     };
-    let described = json!([
-        route("file.write", Value::Null),
-        route("ticket.create", json!("system")),
-        // A place in the calendar is where people meet, not where the entry is.
-        route("calendar.write", Value::Null),
-        route("hr.leave-request", json!("person")),
-    ]);
-    let unchecked_of = |described: Value| routes(described).unwrap().unchecked_places();
-    let unchecked: Vec<_> = unchecked_of(described).into_iter().collect();
-    assert_eq!(unchecked, ["location of file.write"]);
-    let other = json!([route("file.write", json!("name"))]);
-    assert_eq!(unchecked_of(other).len(), 1);
+    let (none, location) = (Value::Null, json!("location"));
+    for (place, inside, expected) in [
+        (&location, &none, None),
+        (&none, &location, None),
+        (&none, &none, Some("location names a place")),
+        (&location, &location, Some("both place and place_inside")),
+        (&json!("name"), &none, Some("and not name")),
+        (&none, &json!("name"), Some("and not name")),
+    ] {
+        let reason = refused("file.write", place.clone(), inside.clone());
+        let fits = match (&reason, expected) {
+            (Some(reason), Some(expected)) => reason.contains(expected),
+            (reason, expected) => reason.is_none() && expected.is_none(),
+        };
+        assert!(fits, "{place} and {inside}: {reason:?}");
+    }
+    // A place in the calendar is where people meet, not where the entry is.
+    assert_eq!(refused("calendar.write", none.clone(), none.clone()), None);
+    // A package does not say whether a parameter names a place.
+    let leave = "hr.leave-request";
+    assert_eq!(refused(leave, none.clone(), none.clone()), None);
+    assert_eq!(refused(leave, json!("person"), none.clone()), None);
+    let reason = refused(leave, none, json!("person")).unwrap();
+    assert!(reason.contains("nothing in its action type"), "{reason}");
+}
+
+#[test]
+fn a_resource_that_the_parameter_cannot_have_is_refused() {
+    let refused = |target: &str| {
+        let route = json!({"action": "ticket.create", "method": "POST", "path": "/tickets",
+            "target": target, "place": "system"});
+        routes(json!([route])).err()
+    };
+    assert_eq!(refused("hr:leave/self"), None);
+    // The parameter has no space.
+    let reason = refused("hr:company-01").unwrap();
+    let expected = "system cannot be the resource of hr:company-01: ";
+    assert!(reason.contains(expected), "{reason}");
+    assert!(!reason.contains("company 01"), "{reason}");
 }
 
 #[test]

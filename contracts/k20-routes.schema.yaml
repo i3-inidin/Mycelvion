@@ -40,7 +40,8 @@ properties:
     description: >
       The only requests that can reach the tool, as they stand in the configuration. For one action
       type and one target there is never more than one. Where a route has a place, a sender that
-      compares this parameter with the resource before K11 consumes the token loses nothing.
+      compares this parameter with the resource before K11 consumes the token loses nothing. The one in
+      place_inside names something inside the target and is not to be compared.
     type: array
     minItems: 1
     maxItems: 200

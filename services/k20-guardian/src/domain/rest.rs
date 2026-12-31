@@ -2,7 +2,7 @@
 //! of an action are in a request once and in one way; what could be read in two ways is blocked.
 //! What goes on to the tool is made of what was read, never of what came in.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use http::header::{
@@ -134,12 +134,6 @@ impl Translator {
         })
     }
 
-    /// Returns the parameters that name a place and that no route compares with the target.
-    #[must_use]
-    pub fn unchecked_places(&self) -> BTreeSet<String> {
-        self.routes.unchecked_places()
-    }
-
     /// Reads a request.
     ///
     /// # Errors
@@ -257,12 +251,11 @@ fn parameters(found: &Found, mut members: Map<String, Value>) -> Result<Paramete
 }
 
 /// Blocks a request in which a parameter does not name the target, because the tool could follow
-/// either of them.
+/// either of them. K11 always sets what it derives, so a request without it is not from there.
 fn check_place(found: &Found, values: &Map<String, Value>) -> Result<(), Block> {
     let (target, action) = (&found.target, &found.action);
     let place = found.place.iter().map(|name| (name, &target.resource));
     let names = action.named_like_target.iter();
-    let names = names.filter(|name| values.contains_key(name.as_str()));
     for (name, expected) in place.chain(names.map(|name| (name, &target.name))) {
         let said = values.get(name.as_str()).and_then(Value::as_str);
         if said != Some(expected.as_str()) {

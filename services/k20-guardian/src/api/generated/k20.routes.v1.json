@@ -73,7 +73,12 @@
       "$ref": "#/$defs/k20-configuration.TargetName"
      },
      "place": {
-      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well. Leave it out only when the parameter names a place inside the target; the health report then says that nobody compares it.\n",
+      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Only the guardian compares it, and only with this member. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well, and the parameter must be able to have it as its value. That is so for every target when the path names the target. For an action type with a place in k11.action-types.v1 it is this parameter, and the route has either place or place_inside; the guardian does not start with none of them, both, or another parameter.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+     },
+     "place_inside": {
+      "description": "In place of place: the operator says that this parameter names a place inside the target, e.g. a folder of a drive that is the target. Then nobody compares it with the target, neither the guardian nor K11, and what an agent may reach is the whole target. Only for an action type with a place in k11.action-types.v1, and it is that parameter. The unit logs it when it starts.\n",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
      }
@@ -119,7 +124,7 @@
       "$ref": "#/$defs/k20-configuration.HeaderName"
      },
      "routes": {
-      "description": "The only requests that can reach the tool, as they stand in the configuration. For one action type and one target there is never more than one. Where a route has a place, a sender that compares this parameter with the resource before K11 consumes the token loses nothing.\n",
+      "description": "The only requests that can reach the tool, as they stand in the configuration. For one action type and one target there is never more than one. Where a route has a place, a sender that compares this parameter with the resource before K11 consumes the token loses nothing. The one in place_inside names something inside the target and is not to be compared.\n",
       "type": "array",
       "minItems": 1,
       "maxItems": 200,

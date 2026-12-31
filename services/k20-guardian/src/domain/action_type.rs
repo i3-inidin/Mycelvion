@@ -97,20 +97,17 @@ impl ActionType {
         }
         let mut sources = description.derived.values();
         if let Some(source) = sources.find(|source| *source != "target") {
-            return Err(wrong(format!("nobody can derive a parameter from {source}")));
+            return Err(wrong(format!(
+                "nobody can derive a parameter from {source}"
+            )));
         }
         let in_path = members.in_path();
         let place = description.place;
         if let Some(name) = place.as_ref().filter(|name| !is_text(&in_path, name)) {
             return Err(wrong(format!("{name} is no text that is always there")));
         }
-        // A contract with one document reads and checks parameters like everything else that reaches
-        // a component.
-        let contract = json!({"contract": name, "version": "", "schema": "parameters", "schemas":
-            {"addresses": addresses, "$defs": {"parameters": description.parameters}}});
-        let schema = Contract::load(contract.to_string().as_bytes());
         Ok(Self {
-            schema: schema.map_err(|error| wrong(error.to_string()))?,
+            schema: contract(name, addresses, &description.parameters).map_err(wrong)?,
             in_path,
             name: name.to_owned(),
             mode: description.mode,
@@ -133,6 +130,19 @@ impl ActionType {
     #[must_use]
     pub fn always_has_text(&self, parameter: &str) -> bool {
         is_text(&self.in_path, parameter)
+    }
+
+    /// Checks that a parameter without references in its schema can have this value.
+    ///
+    /// # Errors
+    ///
+    /// Returns what does not match; it names the parameter, never the value.
+    pub fn admits(&self, parameter: &str, value: &str) -> Result<(), String> {
+        let alone = json!({"properties": {parameter: self.form["properties"][parameter]}});
+        let schema = contract(&self.name, &Value::Null, &alone)?;
+        let said = json!({parameter: value}).to_string();
+        let checked = schema.check_document(said.as_bytes());
+        checked.map_err(|fault| fault.to_string())
     }
 
     /// Checks the text of parameters against their schema.
@@ -173,6 +183,14 @@ impl ActionType {
         let addresses = lists.flatten().filter_map(Value::as_str);
         addresses.map(str::to_ascii_lowercase).collect()
     }
+}
+
+/// Makes a contract with one document, which reads and checks parameters like everything else that
+/// reaches a component.
+fn contract(name: &str, addresses: &Value, parameters: &Value) -> Result<Contract, String> {
+    let contract = json!({"contract": name, "version": "", "schema": "parameters", "schemas":
+        {"addresses": addresses, "$defs": {"parameters": parameters}}});
+    Contract::load(contract.to_string().as_bytes()).map_err(|error| error.to_string())
 }
 
 fn is_text(forms: &BTreeMap<String, Form>, parameter: &str) -> bool {

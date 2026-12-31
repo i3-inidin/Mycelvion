@@ -1,6 +1,6 @@
 //! The only requests that can reach a tool with a REST interface (K20 LLD 2.1 and 5.1).
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use http::Method;
@@ -8,10 +8,11 @@ use mycelvion_contract::percent::{decode, encode};
 use mycelvion_wire::Area;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use unicode_normalization::is_nfc;
 
 use super::Contradiction;
 use super::action_type::{ActionType, ActionTypes, Form};
+
+mod place;
 
 /// What stands in a path for the target.
 const TARGET: &str = "$target";
@@ -45,6 +46,9 @@ pub struct Description {
     /// The parameter that has to say the same as the resource of the target.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
+    /// The parameter that names a place inside the target, so that nobody can compare it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place_inside: Option<String>,
 }
 
 /// All routes to a tool.
@@ -128,18 +132,6 @@ impl Routes {
         let mut routes = self.routes.iter().filter(|route| route.method == *method);
         routes.find_map(|route| route.read(&segments, &self.resources))
     }
-
-    /// Returns the parameters that name a place and that no route compares with the target, each
-    /// with its action type.
-    #[must_use]
-    pub fn unchecked_places(&self) -> BTreeSet<String> {
-        let unchecked = self.routes.iter().filter_map(|route| {
-            let place = route.action.place.as_ref();
-            let place = place.filter(|name| route.place.as_ref() != Some(*name))?;
-            Some(format!("{place} of {}", route.action.name))
-        });
-        unchecked.collect()
-    }
 }
 
 impl Route {
@@ -165,10 +157,10 @@ impl Route {
             }
             _ => return Err("either its path or its target has to name the target".to_owned()),
         };
-        if let Some(name) = &described.place {
+        if let Some(name) = place::compared(described, action)? {
             let own = target.as_ref().map(|own| &own.name);
             let is_meant = |one: &&Arc<Target>| own.is_none_or(|name| *name == one.name);
-            check_place(name, action, targets.values().filter(is_meant))?;
+            place::can_be(name, action, targets.values().filter(is_meant))?;
         }
         Ok(Self {
             method: described.method.parse().map_err(|_| "no method")?,
@@ -257,25 +249,6 @@ impl Segment {
             Self::Target => names.insert(TARGET),
             Self::Parameter(name, _) => names.insert(name),
         }
-    }
-}
-
-/// Checks that a parameter can say the same as the resources of these targets.
-fn check_place<'a>(
-    name: &str,
-    action: &ActionType,
-    mut targets: impl Iterator<Item = &'a Arc<Target>>,
-) -> Result<(), String> {
-    if !action.always_has_text(name) {
-        return Err(format!("its place {name} is no text that is always there"));
-    }
-    // K11 brings every parameter into this form, so another one would never be the same.
-    match targets.find(|target| !is_nfc(&target.resource)) {
-        Some(target) => Err(format!(
-            "the resource of {} is not in Unicode NFC",
-            target.name
-        )),
-        None => Ok(()),
     }
 }
 
