@@ -1,7 +1,7 @@
 // Package derivation does the work that a change leaves (K09 LLD 3.1 and 3.4): it makes passages of the
-// text of an original and puts them into the full-text index, gives them their vectors, and takes a deleted
-// object out of every store. The work waits in the database, so nothing is lost when the unit ends or
-// something that it needs is away.
+// text of an original and puts them into the full-text index, gives them their vectors, does the same with
+// statements, and takes what is deleted or has ended out of every store. The work waits in the database, so
+// nothing is lost when the unit ends or something that it needs is away.
 package derivation
 
 import (
@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -40,6 +41,7 @@ type Records interface {
 	Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pending, error)
 
 	Source(ctx context.Context, id wire.ID) (*knowledge.Source, error)
+	Sources(ctx context.Context, area wire.Area) ([]knowledge.Source, error)
 	Item(ctx context.Context, id wire.ID) (*knowledge.Object, error)
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)
 
@@ -61,6 +63,10 @@ type Records interface {
 	ChooseModel(ctx context.Context, in knowledge.Partition) (knowledge.Partition, error)
 	SaveVectors(ctx context.Context, in knowledge.Partition, object wire.ID, made *knowledge.Derivative) error
 
+	Statements(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Statement, error)
+	// Marks returns what decides the data class of objects.
+	Marks(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Mark, error)
+
 	Remains(ctx context.Context, object wire.ID) (knowledge.Remains, error)
 	Removed(ctx context.Context, object wire.ID) error
 }
@@ -70,6 +76,11 @@ type Originals interface {
 	Content(ctx context.Context, revision *knowledge.Revision) ([]byte, error)
 	Description(ctx context.Context, revision *knowledge.Revision) (knowledge.Description, error)
 	Remove(ctx context.Context, place string) error
+}
+
+// Sealed opens what the metadata have only sealed.
+type Sealed interface {
+	Open(ctx context.Context, sealed keys.Sealed, place string) ([]byte, error)
 }
 
 // Texts reads the text of a content.
@@ -125,6 +136,7 @@ type Gate interface {
 type Service struct {
 	Records   Records
 	Originals Originals
+	Sealed    Sealed
 	Texts     Texts
 	Index     Index
 	Vectors   Vectors

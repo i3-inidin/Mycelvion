@@ -48,7 +48,7 @@ The unit reads the document once, when it starts. A document that does not match
 
 ## Operations
 
-Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
+Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements. `refusals` counts what an agent wanted and did not get, by agent, tool, type of the action and code, when the signature of the action token is valid. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
 
 The unit reads the rule documents of K11 when it starts and every minute after that, and uses the last ones for five minutes at the most. `prohibitions` is a notice when they are not renewed, and when a rule cannot be read; every request that such a rule is about ends with `k20.halted.rules`. The log names the prohibitions in force whenever they have changed, and for each rule without an answer the rule, the line and the reason.
 

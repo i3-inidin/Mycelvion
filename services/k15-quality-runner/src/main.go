@@ -40,6 +40,7 @@ type parts struct {
 	settings running.Settings
 	records  *postgres.Records
 	chain    *proofs.Chain
+	rights   api.Rights
 	// tokens returns those with which a test person asks.
 	tokens func(person string) client.Tokens
 }
@@ -81,6 +82,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 			Schedule: running.Schedule{Nightly: chosen.Nightly, Platform: version, Begun: time.Now()},
 		},
 		records: postgres.New(database, told, base.Catalogue),
+		rights:  kernel.Decisions(),
 		chain: proofs.New(base.Name.Installation, proofs.Sources{
 			Checkpoints: own(base, proofs.Checkpoints(base.Settings.Address("K13_CHECKPOINT_ADDRESS"))),
 			Entries:     own(base, proofs.Entries(base.Settings.Address("K13_ADDRESS"))),
@@ -95,8 +97,7 @@ func own(base *unit.Base, provider client.Provider) *client.Client {
 	return client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
 }
 
-// serve starts the runs and answers the contract. An operation without a handler answers that it is not
-// built yet.
+// serve starts the runs and answers the contract.
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	k05 := assistant.Provider(base.Settings.Address("K05_ADDRESS"))
 	transport := base.Identity.Transport(k05.Workload)
@@ -108,5 +109,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Catalogue: base.Catalogue, Log: base.Log,
 	})
 	base.Go("quality runs", runner.Work)
-	return base.Serve(made.kernel.Guarded(made.kernel.Halts(false), server.Provided{Contract: api.Quality}))
+	answers := api.New(made.records, runner, made.rights, made.settings)
+	return base.Serve(made.kernel.Guarded(made.kernel.Halts(false),
+		server.Provided{Contract: api.Quality, Handlers: answers.Handlers()}))
 }

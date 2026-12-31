@@ -21,8 +21,9 @@ type stock struct {
 	// spaces are those that a question names; none stands for all.
 	spaces []string
 	// sources are those whose items the reader can reach, all is every source of the area.
-	sources, all map[wire.ID]*origin
-	classes      *catalogue.Catalogue
+	sources map[wire.ID]*origin
+	all     map[wire.ID]knowledge.Source
+	classes *catalogue.Catalogue
 }
 
 // origin is a source with what its connector reported.
@@ -51,13 +52,13 @@ func (s *Service) stock(ctx context.Context, reader Reader, spaces []string) (*s
 		return nil, err
 	}
 	reached := &stock{
-		in: in, reader: reader, spaces: spaces, sources: map[wire.ID]*origin{}, all: map[wire.ID]*origin{},
+		in: in, reader: reader, spaces: spaces, sources: map[wire.ID]*origin{}, all: map[wire.ID]knowledge.Source{},
 		classes: classes,
 	}
 	for _, source := range sources {
-		reached.all[source.ID] = &origin{source, syncs[source.ID]}
+		reached.all[source.ID] = source
 		if reached.leadsInto(source.Space) && !source.Stopped {
-			reached.sources[source.ID] = reached.all[source.ID]
+			reached.sources[source.ID] = &origin{source, syncs[source.ID]}
 		}
 	}
 	return reached, nil

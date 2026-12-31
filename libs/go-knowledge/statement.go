@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -133,6 +135,36 @@ func (s *Statement) Replaced() wire.ID {
 
 // Erased reports whether the text is gone, because the content that it rests on was erased.
 func (s *Statement) Erased() bool { return len(s.Text.Data) == 0 }
+
+// Entry returns what the indexes hold of the statement: its text as a passage, which is an object of its
+// own. Its status is not a part of it, because it changes.
+func (s *Statement) Entry(text string) Entry {
+	return Entry{Space: s.Space, Passage: Passage{
+		ID: s.ID, Object: s.ID, Revision: 1, End: utf8.RuneCountInString(text), Text: text, Language: s.Language,
+	}}
+}
+
+// ClassOf returns the data class of the statement: the highest that its sources have now. It has none when
+// one of them has none, or one whose content nobody may keep.
+func (s *Statement) ClassOf(
+	classes *catalogue.Catalogue, marks map[wire.ID]Mark, sources map[wire.ID]Source,
+) (highest catalogue.Class, known bool) {
+	for index, each := range s.Sources {
+		mark := marks[each.Object]
+		from, there := sources[mark.Source]
+		if !there {
+			return highest, false
+		}
+		class, named := from.ClassOf(mark.Label, classes)
+		if !named || class.LiveCheck == catalogue.LiveOnly {
+			return highest, false
+		}
+		if index == 0 || class.Rank > highest.Rank {
+			highest = class
+		}
+	}
+	return highest, len(s.Sources) > 0
+}
 
 // CanBecome reports whether a second person can give the statement a status. They can reject whatever is
 // in force and raise what a person has written, but never what a model has: whoever agrees with a model

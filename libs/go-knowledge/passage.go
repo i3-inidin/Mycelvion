@@ -40,11 +40,14 @@ type Passage struct {
 	Language string
 }
 
-// Entry is what an index holds of a passage: the passage itself, and what people see of its item.
+// Entry is what an index holds of a passage: the passage itself, and what people see of its item. A
+// statement is a passage of its own.
 type Entry struct {
 	Passage   Passage
 	Described Description
-	Source    wire.ID
+	// Source is the one of the item. A statement has none, but the knowledge space that it belongs to.
+	Source wire.ID
+	Space  string
 }
 
 // KnownPassage is what the metadata know about a passage. Its text and its path are missing in it.
@@ -71,8 +74,11 @@ type Vectors struct {
 type Question struct {
 	Words  string
 	Vector []float32
-	// Sources and Languages narrow the search; nil means all.
-	Sources   []wire.ID
+	// Sources and Spaces say where to look: among the items of these sources and the statements of these
+	// knowledge spaces. When both are nil, everything is searched.
+	Sources []wire.ID
+	Spaces  []string
+	// Languages narrows the search; nil means all.
 	Languages []string
 	// Limit is the largest number of passages that come back.
 	Limit int

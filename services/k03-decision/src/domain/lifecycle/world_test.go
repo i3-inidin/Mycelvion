@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -44,6 +45,8 @@ type world struct {
 	on []string
 	// lost are the last versions of sets of which only the evidence chain knows.
 	lost map[string]Version
+	// disputed are the sets about which the evidence chain says something else.
+	disputed map[string]Dispute
 	// The failures of each dependency.
 	noStore, noEvidence, noProof, noDecision, noRules, noInstances, noConfirmation, noSignature error
 }
@@ -83,6 +86,15 @@ func (w *world) InForce(area wire.Area) (*policy.Combination, error) {
 		return nil, err
 	}
 	return sets.Apply(w.on)
+}
+
+// Shipped implements decision.Rules.
+func (w *world) Shipped() (*policy.Combination, error) {
+	sets, err := w.admin.Checker.With(nil)
+	if err != nil {
+		return nil, err
+	}
+	return sets.Apply(nil)
 }
 
 // Decide implements Decider like the shipped rules: administrators may do everything in the area of
@@ -166,6 +178,20 @@ func (w *world) Approved(_ context.Context, version Version) error {
 // Last implements Proofs.
 func (w *world) Last(_ context.Context, set string) (wire.Area, int, error) {
 	return w.lost[set].Area, w.lost[set].Number, w.noProof
+}
+
+// Proven implements Proofs.
+func (w *world) Proven(
+	ctx context.Context, area wire.Area, stored Stored,
+) ([]Version, map[string]Dispute, error) {
+	versions, err := stored(ctx, area)
+	if err = errors.Join(w.noProof, err); err != nil {
+		return nil, nil, err
+	}
+	return slices.DeleteFunc(versions, func(version Version) bool {
+		_, is := w.disputed[version.Set]
+		return is
+	}), maps.Clone(w.disputed), nil
 }
 
 // Prepare implements Instances.

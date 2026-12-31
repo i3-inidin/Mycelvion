@@ -95,6 +95,16 @@ func (l *line) holds(version lifecycle.Version) error {
 	return contradiction("version %d of %s is in force, not version %d", l.inForce, version.Set, version.Number)
 }
 
+// dispute says what the chain has in an area instead of the version in force in the store; that is zero when there
+// is none. A set belongs to one area, so the others do not learn which version it has there.
+func (l *line) dispute(area wire.Area, stored int, why error) lifecycle.Dispute {
+	found := lifecycle.Dispute{Why: why, Stored: stored}
+	if area == l.area && l.inForce != 0 {
+		found.Proven, found.Hash = l.inForce, l.versions[l.inForce].hash
+	}
+	return found
+}
+
 // contradiction returns an error about the store.
 func contradiction(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", lifecycle.ErrUnproven, fmt.Sprintf(format, arguments...))

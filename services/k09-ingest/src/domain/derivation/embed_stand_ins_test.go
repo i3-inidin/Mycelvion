@@ -36,6 +36,8 @@ type meaning struct {
 	calls   []callctx.Call
 	// refused are the classes for which there is no model.
 	refused []string
+	// statement is the one that has to be published.
+	statement knowledge.Statement
 	// answering happens while the gateway makes vectors.
 	answering func(ctx context.Context)
 }

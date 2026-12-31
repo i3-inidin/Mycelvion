@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,12 +13,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k15-quality-runner/src/domain/running"
 )
 
-// lastVerdicts are those of the last completed run of a test set, in the order of its questions.
-const lastVerdicts = `SELECT test_case, person, content, question_class, kind, outcome, reasons, first_claim,
+// The verdicts of a run come in the order of its questions.
+const (
+	runVerdicts = `SELECT test_case, person, content, question_class, kind, outcome, reasons, first_claim,
   complete, run
-FROM verdict WHERE quality_run = (
-  SELECT id FROM quality_run WHERE test_set = $1 AND state = 'completed' ORDER BY id DESC LIMIT 1
-) ORDER BY position`
+FROM verdict WHERE quality_run = $1 ORDER BY position`
+	lastCompleted = `SELECT id FROM quality_run WHERE test_set = $1 AND state = 'completed'
+ORDER BY id DESC LIMIT 1`
+)
 
 // verdictColumns are the columns of a new row.
 var verdictColumns = []string{
@@ -28,17 +31,30 @@ var verdictColumns = []string{
 // Verdicts implements running.Records.
 func (r *Records) Verdicts(ctx context.Context, testSet string) (found []judging.Verdict, err error) {
 	err = r.store.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, lastVerdicts, testSet)
+		var run string
+		err := tx.QueryRow(ctx, lastCompleted, testSet).Scan(&run)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		found, err = pgx.CollectRows(rows, verdictOf)
+		found, err = verdictsOf(ctx, tx, run)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return found, nil
+}
+
+// verdictsOf reads the verdicts of a run.
+func verdictsOf(ctx context.Context, tx pgx.Tx, run string) ([]judging.Verdict, error) {
+	rows, err := tx.Query(ctx, runVerdicts, run)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, verdictOf)
 }
 
 // Complete implements running.Records. The run, its verdicts and what the others hear of it are one

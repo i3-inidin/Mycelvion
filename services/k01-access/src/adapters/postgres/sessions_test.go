@@ -12,6 +12,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
@@ -35,17 +36,26 @@ func (e *ends) Announce(_ context.Context, _ pgx.Tx, over *session.Session, how 
 // begin keeps a session that opens with "the value".
 func begin(t *testing.T, heard *ends) (*postgres.Sessions, *store.Store, *session.Session) {
 	t.Helper()
-	heard.known = map[wire.ID]session.End{}
 	database, box := open(t)
+	sessions, begun := beginIn(t, heard, database, box)
+	return sessions, database, begun
+}
+
+// beginIn does so in a database.
+func beginIn(
+	t *testing.T, heard *ends, database *store.Store, box *keys.Box,
+) (*postgres.Sessions, *session.Session) {
+	t.Helper()
+	heard.known = map[wire.ID]session.End{}
 	sessions := postgres.NewSessions(database, box, heard)
 	begun := &session.Session{
-		ID: wire.NewID(), Person: "p-01h2xcejqtf2nbrexx3vqjhp41", Areas: []wire.Area{"default", "works"},
+		ID: wire.NewID(), Person: anna, Areas: []wire.Area{"default", "works"},
 		Area: "default", SignedIn: time.Now(), Ends: time.Now().Add(time.Hour), Run: wire.NewID(),
 	}
 	if err := sessions.Add(servicetest.Run(t), "the value", begun, "the id_token"); err != nil {
 		t.Fatal(err)
 	}
-	return sessions, database, begun
+	return sessions, begun
 }
 
 func TestASessionStaysAsItHasBegun(t *testing.T) {

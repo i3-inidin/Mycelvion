@@ -83,8 +83,8 @@ func newParts() *standIns {
 func (p *standIns) work(t *testing.T, during time.Duration) {
 	t.Helper()
 	service := &derivation.Service{
-		Records: records{p}, Originals: originals{p}, Texts: reading{p}, Index: index{p}, Vectors: vectors{p},
-		Models: models{p}, Classes: classes{p}, Chain: chain{p}, Gate: gate{p}, Problems: problems,
+		Records: records{p}, Originals: originals{p}, Sealed: sealed{p}, Texts: reading{p}, Index: index{p},
+		Vectors: vectors{p}, Models: models{p}, Classes: classes{p}, Chain: chain{p}, Gate: gate{p}, Problems: problems,
 		Log: slog.New(slog.DiscardHandler),
 	}
 	ctx, end := context.WithCancel(t.Context())

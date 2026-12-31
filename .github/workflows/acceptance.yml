@@ -1,5 +1,5 @@
 # Accepts the whole platform: every check of the stand, also those that take long (ADR-0043, point 5).
-# It runs for every commit on main, for a pull request with the label "acceptance", and by hand.
+# It runs for the newest commit on main, for a pull request with the label "acceptance", and by hand.
 name: acceptance
 
 on:
@@ -17,10 +17,11 @@ defaults:
   run:
     shell: bash
 
-# A newer run of a pull request ends the one before; on main every commit has its own.
+# A newer run of a pull request ends the one before. On main a run is never ended, and of those that wait
+# only the newest stays: it takes an hour, and the newest commit contains all before it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
