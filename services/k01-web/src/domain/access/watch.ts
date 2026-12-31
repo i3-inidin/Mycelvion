@@ -5,6 +5,7 @@ import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import type { Session, Sessions } from "./access.ts";
+import { Whereabouts } from "./whereabouts.ts";
 
 /** Milliseconds between two looks as long as the end is far away. */
 const LOOK_EVERY = 60_000;
@@ -14,7 +15,7 @@ const WARNING = 120_000;
 
 /**
  * Milliseconds between two looks after that, because another tab can have gone on with the session,
- * and as long as nobody knows what K01 has done.
+ * and as long as nobody knows in which area the person is.
  */
 const LOOK_OFTEN = 10_000;
 
@@ -88,8 +89,8 @@ export class Watch {
   readonly state = new Changing<WatchState>({ kind: "quiet" });
   /** What the last look has found out about the messages. */
   readonly glimpse = new Changing<Glimpse | undefined>(undefined);
-  /** Whether K01 may have changed the session without anybody here knowing. The next look tells. */
-  readonly unsure = new Changing(false);
+  /** What is known about the area in which the person is. */
+  readonly area = new Whereabouts();
   readonly #sessions: Sessions;
   readonly #guard: Guard;
   /** Undefined if there is nothing to watch over. */
@@ -105,7 +106,7 @@ export class Watch {
     this.stop();
     const round = { session, isLooking: false, hasNews: false, open: 0, othersUntil: 0 };
     this.#round = round;
-    this.unsure.set(false);
+    this.area.begin();
     this.#show(round);
     this.#wait(round);
   }
@@ -132,22 +133,14 @@ export class Watch {
     }
   }
 
-  /**
-   * Looks at once because something that changes the session did not work. If nobody knows what K01
-   * has done, the watch is unsure and looks often until K01 has said how it stands.
-   */
-  lookAfter(trouble: Trouble): void {
-    if (trouble.leavesOpen) {
-      this.unsure.set(true);
-    }
-    this.wake();
-  }
-
   /** Goes by what another tab has told. While it goes on with the session, nothing ends it here. */
   hear(news: News): void {
     const round = this.#round;
     if (round !== undefined) {
       round.othersUntil = news === "going_on" ? Date.now() + OTHERS : 0;
+      if (news === "changed") {
+        this.area.doubt();
+      }
       this.wake();
     }
   }
@@ -164,6 +157,26 @@ export class Watch {
       round.trouble = trouble;
       this.#show(round);
     }
+  }
+
+  /**
+   * Goes to another area, and returns why it did not work. Whatever K01 has said, the watch looks
+   * then; if it has said nothing that anybody understands, nobody knows the area until that look.
+   */
+  async changeArea(work: () => Promise<Session>): Promise<Trouble | undefined> {
+    const round = this.#round;
+    const { state } = this.area;
+    const before = state.now();
+    state.set("changing");
+    const trouble = await this.waitFor(work);
+    if (this.#round !== round) {
+      return trouble;
+    }
+    // A refusal says nothing about a wish before it whose answer got lost.
+    const isKnown = before === "known" && trouble?.leavesOpen !== true;
+    state.set(isKnown ? "known" : "unknown");
+    this.wake();
+    return trouble;
   }
 
   /**
@@ -255,7 +268,7 @@ export class Watch {
       round.trouble = undefined;
     }
     round.session = session;
-    this.unsure.set(false);
+    this.area.confirm();
     this.#show(round);
     this.#wait(round);
     return true;
@@ -306,7 +319,7 @@ export class Watch {
     const others = round.othersUntil - Date.now();
     let wait = others > 0 ? Math.min(GRACE, others) : GRACE;
     if (left > WARNING) {
-      const often = this.unsure.now() ? LOOK_OFTEN : LOOK_EVERY;
+      const often = this.area.isKnown() ? LOOK_EVERY : LOOK_OFTEN;
       wait = Math.min(often, left - WARNING + MARGIN);
     } else if (left > 0) {
       wait = Math.min(LOOK_OFTEN, left);

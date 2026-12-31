@@ -175,32 +175,63 @@ test("a device that has no connection yet after a sleep has five seconds for it"
   }
 });
 
-test("as long as nobody knows what K01 has done, the watch looks often", async (t) => {
+test("as long as nobody knows the area, the watch looks often", async (t) => {
   for (const area of ["estonia", "latvia"]) {
     const { heard, k01, watch } = begin(t, 30 * MINUTE);
     k01.failing = { text: "no_connection" };
-    watch.lookAfter(troubleOf("no_connection"));
+    const work = watch.changeArea(() => k01.choose());
+    assert.equal(watch.area.state.now(), "changing");
+    await work;
     await pass(t, 20 * SECOND);
-    assert.deepEqual([k01.calls.length, watch.unsure.now()], [3, true]);
+    const looks = k01.calls.length;
+    assert.deepEqual([looks, watch.area.state.now()], [4, "unknown"]);
     k01.failing = undefined;
     k01.area = area;
     await pass(t, 10 * SECOND);
     const isSame = area === "estonia";
-    assert.deepEqual(heard, isSame ? [] : ["changed"]);
+    assert.equal(heard.includes("changed"), !isSame);
+    assert.equal(watch.area.isKnown(), isSame);
     await pass(t, 50 * SECOND);
-    assert.deepEqual([k01.calls.length, watch.unsure.now()], [4, !isSame]);
+    assert.equal(k01.calls.length, looks + 1);
     t.mock.timers.reset();
   }
 });
 
-test("an answer that says no leaves nothing open, and the watch still looks", async (t) => {
+test("a refusal leaves the area as known as it was before", async (t) => {
   const { k01, watch } = begin(t, 30 * MINUTE);
-  watch.lookAfter(troubleOf("paused"));
-  assert.deepEqual([k01.calls, watch.unsure.now()], [["glance"], false]);
-  watch.lookAfter(troubleOf("reload"));
-  assert.equal(watch.unsure.now(), true);
+  const refused = (): Promise<never> => Promise.reject(troubleOf("paused"));
+  await watch.changeArea(refused);
+  assert.deepEqual([k01.calls, watch.area.state.now()], [["glance"], "known"]);
   await setImmediate();
-  assert.equal(watch.unsure.now(), false);
+  k01.failing = { text: "no_connection" };
+  await watch.changeArea(() => k01.choose());
+  await watch.changeArea(refused);
+  assert.equal(watch.area.state.now(), "unknown");
+  k01.failing = undefined;
+  await pass(t, 10 * SECOND);
+  assert.equal(watch.area.state.now(), "known");
+});
+
+test("while K01 changes the area, no look says that it is known", async (t) => {
+  const { k01, watch } = begin(t, 30 * MINUTE);
+  const answer = Promise.withResolvers<never>();
+  const work = watch.changeArea(() => answer.promise);
+  watch.wake();
+  await setImmediate();
+  assert.deepEqual([k01.calls, watch.area.state.now()], [["glance"], "changing"]);
+  answer.reject(troubleOf("try_again_later"));
+  await work;
+  assert.equal(watch.area.state.now(), "known");
+});
+
+test("news of another tab leave the area open until K01 has named it", async (t) => {
+  const { watch } = begin(t, 30 * MINUTE);
+  watch.hear("going_on");
+  assert.equal(watch.area.state.now(), "known");
+  watch.hear("changed");
+  assert.equal(watch.area.state.now(), "unknown");
+  await setImmediate();
+  assert.equal(watch.area.state.now(), "known");
 });
 
 test("a session of somebody else is no session that goes on", async (t) => {
