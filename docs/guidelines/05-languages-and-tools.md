@@ -53,7 +53,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 
 ## 5.6 Checks in CI
 
-- `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
+- `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them. A change to a `README.md` or a `CHANGELOG.md` alone runs none, because no unit is built from them.
 - Units share jobs, because GitHub runs only a few jobs at a time for the whole repository: `changed_units.py` opens another job only when the checks of one would take longer than about five minutes. A job checks its units one after the other, goes on when one fails, and ends with the result and the time of each.
 - A change to a contract, a library, the trust kernel, a `unit.json` or CI also runs the whole platform: `tools/stand` starts all units from their images and checks how they work together ([ADR-0043](../decisions/ADR-0043.md)). A change inside any other service runs only that service.
 - When a component is finished, the whole platform is accepted: `.github/workflows/acceptance.yml` runs every check of `tools/stand`, also those that take long, such as what happens while parts of the platform are away. It runs for the newest commit on `main`, one run after the other, for a pull request with the label `acceptance`, and by hand. A pull request that finishes a component, or changes how a unit behaves when something it needs is missing, carries the label.

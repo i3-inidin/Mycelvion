@@ -24,7 +24,7 @@ use super::admission::{Admission, Halts};
 use super::destruction::{Destructions, LegalHolds};
 use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
-use super::keys::{KeyTable, KeyVersion};
+use super::keys::{KeyTable, KeyVersion, State};
 use super::rules::{Rule, Rules};
 use super::sections::Sections;
 use super::store::KeyStore;
@@ -162,6 +162,8 @@ impl Facade {
 
 /// The refusal of a version that cannot do this in its state.
 fn stopped(version: &KeyVersion, now: Timestamp) -> Refusal {
-    let state = version.state(now).name();
-    Refusal::State(format!("{} is {state}", version.reference))
+    match version.state(now) {
+        State::Destroyed => Refusal::Destroyed(version.reference.to_string()),
+        state => Refusal::State(format!("{} is {}", version.reference, state.name())),
+    }
 }

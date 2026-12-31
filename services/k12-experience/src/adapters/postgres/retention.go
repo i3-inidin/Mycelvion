@@ -29,16 +29,22 @@ WHERE principal IS NULL AND recorded < $1 ORDER BY record.id LIMIT 1000`
 	deleteHashKeys = `DELETE FROM hash_key WHERE year <= $1 AND NOT EXISTS (
   SELECT FROM holder WHERE holder.area = hash_key.area AND holder.year = hash_key.year)`
 
-	addLeaver = `INSERT INTO personal.leaver (person, since, process)
-SELECT person, $2::timestamptz, $3::uuid FROM personal.store WHERE person = $1 ON CONFLICT DO NOTHING`
-	deleteLeaver = "DELETE FROM personal.leaver WHERE person = $1"
-	findLeavers  = "SELECT person, process::text FROM personal.leaver WHERE since < $1 ORDER BY person"
+	addLeaver = `INSERT INTO personal.leaver AS known (person, since, process)
+SELECT person, $2::timestamptz, $3::uuid FROM personal.store WHERE person = $1
+ON CONFLICT (person) DO UPDATE SET since = greatest(known.since, EXCLUDED.since)`
+	deleteLeaver = "DELETE FROM personal.leaver WHERE person = $1 AND since <= $2"
+	dropLeaver   = "DELETE FROM personal.leaver WHERE person = $1 AND since = $2"
+	findLeavers  = "SELECT person, since, process::text FROM personal.leaver WHERE since < $1 ORDER BY person"
+
+	endStore = `DELETE FROM personal.store WHERE person = $1 AND EXISTS (
+  SELECT FROM personal.leaver WHERE leaver.person = $1 AND process = $2::uuid)`
 )
 
-// Leaver is somebody whose personal store ends. The process stands for that in the evidence chain and in
-// K18.
+// Leaver is somebody who has left, as far as K12 has heard, and whose personal store ends. The process
+// stands for that in the evidence chain and in K18.
 type Leaver struct {
 	Person  wire.Pseudonym
+	Since   time.Time
 	Process wire.ID
 }
 
@@ -89,15 +95,21 @@ func (s *Store) Tidy(ctx context.Context, before time.Time) error {
 	})
 }
 
-// Leave notes that a person has left, if they have a personal store.
-func (s *Store) Leave(ctx context.Context, person wire.Pseudonym, since time.Time) error {
-	_, err := s.changes(ctx, addLeaver, string(person), since, string(wire.NewID()))
+// Leave notes that a person has left at a time, if they have a personal store. The latest time counts.
+func (s *Store) Leave(ctx context.Context, person wire.Pseudonym, at time.Time) error {
+	_, err := s.changes(ctx, addLeaver, string(person), at, string(wire.NewID()))
 	return err
 }
 
-// Return forgets that a person has left.
-func (s *Store) Return(ctx context.Context, person wire.Pseudonym) error {
-	_, err := s.changes(ctx, deleteLeaver, string(person))
+// Return forgets that a person has left, unless that was after the time at which they were there.
+func (s *Store) Return(ctx context.Context, person wire.Pseudonym, at time.Time) error {
+	_, err := s.changes(ctx, deleteLeaver, string(person), at)
+	return err
+}
+
+// Drop forgets a note that was wrong. One that K02 has renewed since it was read stays.
+func (s *Store) Drop(ctx context.Context, wrong Leaver) error {
+	_, err := s.changes(ctx, dropLeaver, string(wrong.Person), wrong.Since)
 	return err
 }
 
@@ -114,8 +126,9 @@ func (s *Store) Leavers(ctx context.Context, before time.Time) (found []Leaver, 
 	return found, err
 }
 
-// DeletePersonal deletes the personal store of a person.
-func (s *Store) DeletePersonal(ctx context.Context, person wire.Pseudonym) error {
-	_, err := s.changes(ctx, forgetStore, string(person))
+// DeletePersonal deletes the personal store of somebody who has left, as long as it is the one that this
+// process ends. So whoever comes late with it cannot delete a store that the person has begun since.
+func (s *Store) DeletePersonal(ctx context.Context, person wire.Pseudonym, process wire.ID) error {
+	_, err := s.changes(ctx, endStore, string(person), string(process))
 	return err
 }

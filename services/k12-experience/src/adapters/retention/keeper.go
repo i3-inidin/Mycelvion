@@ -1,11 +1,13 @@
 // Package retention deletes what K12 may not keep any longer (K12 LLD 3.6): run records after 13 months,
 // and the personal store of a person 30 days after they have left. Before something of a person goes, K17
-// says whether a legal hold keeps it. Without its answer everything stays.
+// says whether a legal hold keeps it, and before a store goes, K02 says whether its person is still gone.
+// Without these answers everything stays.
 package retention
 
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -18,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/reports"
@@ -48,6 +51,12 @@ type Holds interface {
 	Keep(ctx context.Context, person wire.Pseudonym) (bool, error)
 }
 
+// People knows who has left the organisation; identity.People does.
+type People interface {
+	// Standing returns how it stands with a person now. Who left before the given time is gone.
+	Standing(ctx context.Context, person wire.Pseudonym, before time.Time) (identity.Standing, error)
+}
+
 // Seals opens what K12 has sealed; keys.Box does.
 type Seals interface {
 	Open(ctx context.Context, sealed keys.Sealed, place string) ([]byte, error)
@@ -66,6 +75,7 @@ type Stores interface {
 // Keeper deletes every night what has to go.
 type Keeper struct {
 	Holds  Holds
+	People People
 	Seals  Seals
 	Proofs Proofs
 	Stores Stores
@@ -90,7 +100,9 @@ func (k *Keeper) Attach(base *unit.Base, bus *events.Bus) error {
 	return nil
 }
 
-// person notes who has left. Whoever is suspended can come back, so nothing happens then.
+// person notes who has left, and when that became true at K02. An event can be old and come after a newer
+// one. So a note is only a reason to ask K02 later, and only news from after it can take it away. Whoever is
+// suspended can come back, so nothing happens then.
 func (k *Keeper) person(ctx context.Context, event events.Event) error {
 	var said struct {
 		Person wire.Pseudonym `json:"person"`
@@ -101,9 +113,9 @@ func (k *Keeper) person(ctx context.Context, event events.Event) error {
 	}
 	switch {
 	case event.Type == "k02.person.deprovisioned":
-		return k.Store.Leave(ctx, said.Person, k.Now())
+		return k.Store.Leave(ctx, said.Person, event.Time.Time)
 	case event.Type == "k02.person.provisioned", said.State == "active":
-		return k.Store.Return(ctx, said.Person)
+		return k.Store.Return(ctx, said.Person, event.Time.Time)
 	}
 	return nil
 }
@@ -182,28 +194,44 @@ func (k *Keeper) delete(ctx context.Context, holder wire.Pseudonym, find func() 
 	}
 }
 
-// leavers ends the personal stores of those who left long enough ago, unless a legal hold keeps them.
+// leavers ends the personal stores of those who left long enough ago. An answer of K02 that says nothing
+// clear about one person holds up nobody else, but the night is not finished then.
 func (k *Keeper) leavers(ctx context.Context, now time.Time) error {
 	gone, err := k.Store.Leavers(ctx, now.Add(-farewell))
 	if err != nil {
 		return err
 	}
+	var unclear error
 	for _, each := range gone {
-		kept, err := k.Holds.Keep(ctx, each.Person)
-		if err != nil {
-			return err
+		err := k.leaver(ctx, each, now)
+		if err != nil && !errors.Is(err, identity.ErrUnclear) {
+			return errors.Join(unclear, err)
 		}
-		if kept {
-			continue
-		}
-		if _, err := k.Proofs.Write(ctx, deletions.Left(each.Process)); err != nil {
-			return err
-		}
-		if err := k.Stores.End(ctx, each.Person, each.Process, now); err != nil {
-			return err
-		}
+		unclear = errors.Join(unclear, err)
 	}
-	return nil
+	return unclear
+}
+
+// leaver ends the personal store of somebody, unless a legal hold keeps it. That cannot be undone, and an
+// event can be old. So K02 is asked last, and only its answer now counts, not what was noted.
+func (k *Keeper) leaver(ctx context.Context, noted postgres.Leaver, now time.Time) error {
+	if kept, err := k.Holds.Keep(ctx, noted.Person); err != nil || kept {
+		return err
+	}
+	standing, err := k.People.Standing(ctx, noted.Person, now.Add(-farewell))
+	switch {
+	case err != nil:
+		return err
+	case standing == identity.Present:
+		k.Log.Warn("a personal store stays, because its person is there although they were noted as gone")
+		return k.Store.Drop(ctx, noted)
+	case standing != identity.Gone:
+		return nil
+	}
+	if _, err := k.Proofs.Write(ctx, deletions.Left(noted.Process)); err != nil {
+		return err
+	}
+	return k.Stores.End(ctx, noted.Person, noted.Process, now)
 }
 
 // latest returns when the work of a night was done the last time, and done sets it.

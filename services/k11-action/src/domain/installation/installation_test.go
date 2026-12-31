@@ -59,6 +59,30 @@ func TestWhatDoesNotFitTogetherIsRefused(t *testing.T) {
 	}
 }
 
+func TestOnlyOneToolHasAGuardian(t *testing.T) {
+	const name, endpoint = "k20", "https://k20:8444"
+	tools := func(second *Guardian) []Tool {
+		return []Tool{
+			{ID: "calendar", Adapter: "k11-adapter-rest"},
+			{ID: "erp-payments", Adapter: "k11-adapter-rest", Guardian: &Guardian{Name: name, Endpoint: endpoint}},
+			{ID: "mail-gateway", Adapter: "k11-adapter-smtp", Guardian: second},
+		}
+	}
+	if _, err := New(nil, tools(nil), nil); err != nil {
+		t.Errorf("one tool with a guardian: %v", err)
+	}
+	for what, second := range map[string]*Guardian{
+		"the same guardian": {Name: name, Endpoint: endpoint},
+		"another name":      {Name: "k20-smtp", Endpoint: endpoint},
+		"another endpoint":  {Name: name, Endpoint: "smtp://k20:8465"},
+	} {
+		_, err := New(nil, tools(second), nil)
+		if err == nil || !strings.Contains(err.Error(), "erp-payments and mail-gateway both have a guardian") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
 func TestAutonomyIsOrdered(t *testing.T) {
 	cases := []struct {
 		allowed, wanted Autonomy
