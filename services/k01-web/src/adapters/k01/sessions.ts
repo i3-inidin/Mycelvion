@@ -23,7 +23,7 @@ export class K01Sessions implements Sessions {
   #proof: string | undefined;
   /** How many times the application has asked for a session so far. */
   #questions = 0;
-  /** The question that has brought the proof, or the last one before the proof was forgotten. */
+  /** The question that has brought the proof, or the last one before the end of the session. */
   #proven = 0;
 
   constructor(base: string) {
@@ -69,10 +69,15 @@ export class K01Sessions implements Sessions {
     await answered(this.#client.call("signOut", {}));
   }
 
+  /** Keeps the proof as it is: an answer that still comes may be about another session. */
+  hold(): void {
+    this.#proven = this.#questions;
+  }
+
   /** Forgets what is left of a session that has ended. */
   forget(): void {
     this.#proof = undefined;
-    this.#proven = this.#questions;
+    this.hold();
   }
 
   /** Returns the address at which a sign-in begins that ends at a page of this application. */

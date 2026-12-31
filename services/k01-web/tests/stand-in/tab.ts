@@ -68,6 +68,7 @@ export function open(t: TestContext, refusals: Refusals): Opened {
     goOn: () => outcome(undefined, SESSION),
     choose: (area) => outcome(refusals.choose, { ...SESSION, area }),
     end: () => outcome(refusals.end, undefined),
+    hold: () => undefined,
     forget: () => undefined,
     signInAddress: (page: string) => `/sign-in?return_to=${page}`,
   };

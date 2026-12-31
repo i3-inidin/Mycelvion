@@ -29,6 +29,18 @@ test("a late answer brings no proof back that the application has forgotten", as
   assert.equal(proofOf(sessions), SECOND);
 });
 
+test("a page ends the session that it had, not the one of a late answer", async (t) => {
+  const { answers, sessions } = begin(t);
+  const early = sessions.current();
+  answers.shift()?.(answerWith(FIRST));
+  await early;
+  const late = sessions.glance();
+  sessions.hold();
+  answers.shift()?.(Response.json({ session: sessionWith(SECOND), messages: { unseen: 0 } }));
+  await late;
+  assert.equal(proofOf(sessions), FIRST);
+});
+
 test("the proof is the one of the last question, whatever answer comes last", async (t) => {
   const { answers, sessions } = begin(t);
   const work = [sessions.current(), sessions.current()];
@@ -65,7 +77,11 @@ function proofOf(sessions: K01Sessions): string | undefined {
 }
 
 function answerWith(csrf: string): Response {
-  return Response.json({
+  return Response.json(sessionWith(csrf));
+}
+
+function sessionWith(csrf: string): object {
+  return {
     person: `p-${"0".repeat(26)}`,
     area: "estonia",
     areas: ["estonia"],
@@ -74,5 +90,5 @@ function answerWith(csrf: string): Response {
     ends: "2026-12-31T18:00:00.000Z",
     now: "2026-12-31T10:00:00.000Z",
     csrf,
-  });
+  };
 }
