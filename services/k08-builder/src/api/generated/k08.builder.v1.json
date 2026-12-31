@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.7.1",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k04",
@@ -1127,12 +1127,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
    "k08-builder.Template": {
+    "description": "A definition with its tests that many organisations can begin with. It names no models, because every installation has others.\n",
     "type": "object",
     "required": [
      "id",
      "name",
      "description",
      "version",
+     "needs",
      "cases",
      "hidden_cases"
     ],
@@ -1150,6 +1152,14 @@
      },
      "version": {
       "$ref": "#/$defs/k04-registry.SemVer"
+     },
+     "needs": {
+      "description": "What has another name in every installation. The names here stand for it in the template",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k08-builder.Need"
+      }
      },
      "cases": {
       "type": "integer",
@@ -1172,6 +1182,33 @@
     "description": "Version of what is registered, <major>.<minor>.<patch>",
     "type": "string",
     "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k08-builder.Need": {
+    "description": "A tool or a knowledge space without which the template does not work",
+    "type": "object",
+    "required": [
+     "name",
+     "kind",
+     "description"
+    ],
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k08-builder.TemplateId"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "tool",
+       "knowledge_space"
+      ],
+      "description": "Kind of the entry in K04"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "What it has to do or to contain"
+     }
+    }
    },
    "op.listTemplates.200": {
     "type": "array",
@@ -1434,6 +1471,17 @@
      "template": {
       "$ref": "#/$defs/k08-builder.TemplateId",
       "description": "Start with this template"
+     },
+     "names": {
+      "description": "For the name of each need of the template the subject that the tool or the knowledge space has in K04. Only with a template, and then for all of its needs\n",
+      "type": "object",
+      "maxProperties": 20,
+      "propertyNames": {
+       "$ref": "#/$defs/k08-builder.TemplateId"
+      },
+      "additionalProperties": {
+       "$ref": "#/$defs/k04-registry.Subject"
+      }
      }
     },
     "oneOf": [
@@ -1453,7 +1501,8 @@
       ],
       "properties": {
        "agent": false,
-       "template": false
+       "template": false,
+       "names": false
       }
      },
      {
@@ -1525,6 +1574,11 @@
      "limited",
      "high"
     ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
    },
    "op.createDraft.request": {
     "$ref": "#/$defs/k08-builder.DraftNew"
@@ -2023,11 +2077,6 @@
      "internal",
      "external"
     ]
-   },
-   "k04-registry.Subject": {
-    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
-    "type": "string",
-    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
    },
    "k08-test-case.ToolResponse": {
     "description": "What the simulator answers to a call of a tool that reads. The first response whose tool and condition fit counts; a call that none fits is an error for the agent.\n",

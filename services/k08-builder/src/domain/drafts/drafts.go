@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/templates"
 )
 
 // external is the origin of an AI client that runs outside the platform. Nobody can test it here.
@@ -72,16 +73,18 @@ func NewDrafts(gate *entries.Gate, registry Registry, records Records) *Drafts {
 // Create begins a draft. The key is that of the request: when it comes again, a new agent is not registered
 // a second time.
 func (d *Drafts) Create(ctx context.Context, book Book, by entries.Person, key string, wanted New) (Shown, error) {
-	if wanted.Template != "" {
-		return Shown{}, refusal.New(refusal.NotBuilt, "there are no templates yet")
+	manifest, tests, err := fromTemplate(wanted)
+	if err != nil {
+		return Shown{}, err
 	}
 	entry, err := d.entryFor(ctx, by, key, wanted)
 	if err != nil {
 		return Shown{}, err
 	}
-	manifest, tests, err := d.content(ctx, entry.ID, wanted)
-	if err != nil {
-		return Shown{}, err
+	if wanted.Version != "" {
+		if manifest, tests, err = d.ofVersion(ctx, entry.ID, wanted.Version); err != nil {
+			return Shown{}, err
+		}
 	}
 	draft, err := newDraft(entry, tests.Template).with(manifest, tests.Suite)
 	if err != nil {
@@ -103,13 +106,22 @@ func (d *Drafts) entryFor(ctx context.Context, by entries.Person, key string, wa
 	return d.registry.Register(ctx, key, agent)
 }
 
-// content returns the definition and the tests with which a draft begins: those of a version, or empty ones.
-func (d *Drafts) content(ctx context.Context, entry wire.ID, wanted New) (jsontext.Value, Tested, error) {
-	untested := Tested{Template: wanted.Template, Suite: suites.Empty()}
-	if wanted.Version == "" {
-		return nothing, untested, nil
+// fromTemplate returns the definition and the tests of the template with which a draft begins, or empty ones. A
+// refusal comes before K04 has registered anything.
+func fromTemplate(wanted New) (jsontext.Value, Tested, error) {
+	switch {
+	case wanted.Template != "":
+		manifest, tests, err := templates.Begin(wanted.Template, wanted.Names)
+		return manifest, Tested{Template: wanted.Template, Suite: tests}, err
+	case len(wanted.Names) > 0:
+		return nil, Tested{}, refusal.New(refusal.InvalidRequest, "names: they are for the needs of a template")
 	}
-	version, err := d.registry.Version(ctx, entry, wanted.Version)
+	return nothing, Tested{Suite: suites.Empty()}, nil
+}
+
+// ofVersion returns the definition of a version and the tests that it has passed.
+func (d *Drafts) ofVersion(ctx context.Context, entry wire.ID, number string) (jsontext.Value, Tested, error) {
+	version, err := d.registry.Version(ctx, entry, number)
 	switch {
 	case err != nil:
 		return nil, Tested{}, err
@@ -119,7 +131,7 @@ func (d *Drafts) content(ctx context.Context, entry wire.ID, wanted New) (jsonte
 		return nil, Tested{}, refusal.New(refusal.InvalidRequest,
 			"version: that of an AI client outside of the platform")
 	case version.TestRun == "":
-		return version.Manifest, untested, nil
+		return version.Manifest, Tested{Suite: suites.Empty()}, nil
 	}
 	tested, err := d.records.Tested(ctx, entry, version.TestRun)
 	switch {

@@ -27,6 +27,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |
 | Destruction certificate | Vernichtungsnachweis | Signed proof that a key has been destroyed |
+| Draft (of an agent) | Entwurf | Definition and test set of an agent on the way to a version; it runs only in tests (K08 LLD 2) |
 | Error catalogue | Fehlerkatalog | List of all error codes a component can return, each with status, reaction, message for the person and text for the administrator (ADR-0042) |
 | Evidence chain (K13) | Nachweiskette | Tamper-evident log of every decision, retrieval and action |
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
@@ -48,6 +49,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Knowledge space | Wissensraum | A named part of the knowledge of an area: the sources assigned to it and the statements about them, with the groups that write and read statements there; a delegation can be limited to it (K09) |
 | Legal hold | Aufbewahrungssperre | Keeps the data of named people in named components for a legal claim (GDPR Art. 17(3)(e)); two people set and release it in K17, and nothing it covers is erased (K17 LLD 3.1) |
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
+| Need (of a template) | Bedarf (einer Vorlage) | A tool or a knowledge space without which a template does not work and which has another name in every installation; whoever begins a draft names it (K08 LLD 3.1) |
 | Operator | Betreiber | The organisation that runs an installation and decides on and is responsible for its use, normally the customer; at deployment site C we operate only technically (ADR-0028) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
 | Origin (of an error) | Fehlerursprung | The component, code and evidence entry where an error first arose; kept while the error is passed on (ADR-0042) |
@@ -71,5 +73,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Subject (of a registry entry) | Bezeichner | The name under which other components ask K04 about an entry, e.g. the ID in the model catalogue of K10 (K04 LLD 2.3) |
 | Switchable feature | Abschaltbare Funktion | A feature whose use may be legally restricted depending on country, jurisdiction or time; listed in the K18 feature catalogue and off in a new installation (ADR-0028) |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |
+| Template | Vorlage | A definition of an agent with its tests that many organisations can begin with; part of the program of K08 (K08 LLD 3.1) |
+| Test set | Testsatz | The cases of an agent, each with what has to come of it; part of its draft, and every version names the run that has passed it (K08 LLD 3) |
 | Voice adapter | Sprachadapter | Small process per telephony provider family that translates the provider's calls and audio into `k01.voice.v1`; runs inside the installation (ADR-0029) |
 | Voice line | Sprachleitung | Phone numbers bound to one front agent, with AI notice, recording mode, transfer list and limits; set with four eyes (K01 LLD part 3) |

@@ -10,15 +10,31 @@ $defs:
   TemplateId: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 64 }
   Pseudonym: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
   Template:
+    description: >
+      A definition with its tests that many organisations can begin with. It names no models, because every
+      installation has others.
     type: object
-    required: [id, name, description, version, cases, hidden_cases]
+    required: [id, name, description, version, needs, cases, hidden_cases]
     properties:
       id: { $ref: "#/$defs/TemplateId" }
       name: { type: string, maxLength: 100 }
       description: { type: string, maxLength: 500 }
       version: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
+      needs:
+        description: What has another name in every installation. The names here stand for it in the template
+        type: array
+        maxItems: 20
+        items: { $ref: "#/$defs/Need" }
       cases: { type: integer, minimum: 0, description: Cases that a draft starts with }
       hidden_cases: { type: integer, minimum: 0, description: Cases whose content nobody sees }
+  Need:
+    description: A tool or a knowledge space without which the template does not work
+    type: object
+    required: [name, kind, description]
+    properties:
+      name: { $ref: "#/$defs/TemplateId" }
+      kind: { type: string, enum: [tool, knowledge_space], description: Kind of the entry in K04 }
+      description: { type: string, maxLength: 500, description: What it has to do or to contain }
   AgentNew:
     description: The entry that K08 registers in K04 for a new agent; its area is that of the person
     type: object
@@ -42,11 +58,19 @@ $defs:
         description: Start with this version of the entry and with its tests
         allOf: [{ $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }]
       template: { $ref: "#/$defs/TemplateId", description: Start with this template }
+      names:
+        description: >
+          For the name of each need of the template the subject that the tool or the knowledge space has in
+          K04. Only with a template, and then for all of its needs
+        type: object
+        maxProperties: 20
+        propertyNames: { $ref: "#/$defs/TemplateId" }
+        additionalProperties: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
     oneOf:
       - required: [agent]
         properties: { entry: false, version: false }
       - required: [entry, version]
-        properties: { agent: false, template: false }
+        properties: { agent: false, template: false, names: false }
       - required: [entry]
         properties: { agent: false, version: false }
   DraftSummary:

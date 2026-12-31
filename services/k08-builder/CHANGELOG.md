@@ -17,9 +17,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Publishing: a draft that has passed its tests becomes a version in K04, and K08 announces it.
 - Revalidations: when K04 blocks an agent because of an incident, K08 keeps that it has to be tested again, and says what follows from the signals that K21 has. The responsible person names the cases of the incident, K08 tests the version with them, and tells K04 how that has ended. The cases stay in every later test of the agent.
 - Reviews: a person decides a case about which the judge has no usable opinion, or opinions that lie apart.
+- Templates: a draft can begin with a research assistant or with a mail triage, both with their tests. Whoever begins it says which knowledge space of the installation the template means.
 
 ### Changed
 
+- `k08.builder.v1` 0.8: a template says what it needs of the installation, and a new draft what the installation calls it.
+- The test set of an agent to which the rule of two can refuse nothing no longer lacks a case of that rule.
 - `k08.builder.v1` 0.7: a revalidation names the admission in K04, and it ends when K04 does not wait for the tests any more.
 - `k08.builder.v1` 0.6: the report on a test run has the hashes of what was tested, so that its proof covers them.
 - `k08.builder.v1` 0.5: a list of test runs has no reports, the report on a test that K06 has lost no hash of a transcript, and a case whose tests still run no result.
