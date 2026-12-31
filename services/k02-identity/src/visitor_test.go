@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -64,4 +65,17 @@ func request(agent agents.Definition, body any) client.Input {
 			"If-Match":        {`"` + strconv.FormatInt(agent.Revision, 10) + `"`},
 		},
 	}
+}
+
+// patch returns the parts of a request that changes an agent. The contract takes only a merge patch, and the
+// client sends what it encodes itself as plain JSON.
+func (v *visitor) patch(agent agents.Definition, wanted map[string]any) client.Input {
+	v.stage.t.Helper()
+	text, err := json.Marshal(wanted)
+	if err != nil {
+		v.stage.t.Fatal(err)
+	}
+	input := request(agent, nil)
+	input.Raw, input.MediaType = text, "application/merge-patch+json"
+	return input
 }
