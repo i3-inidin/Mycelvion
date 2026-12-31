@@ -97,14 +97,13 @@ impl Keys {
         if let Some(set) = own.kept().younger_than(REFRESH) {
             return Ok(set);
         }
-        let _turn = match own.turn.try_lock() {
-            Ok(turn) => turn,
-            Err(_) => {
-                if let Some(set) = own.kept().younger_than(MAX_AGE) {
-                    return Ok(set);
-                }
-                own.turn.lock().await
+        let _turn = if let Ok(turn) = own.turn.try_lock() {
+            turn
+        } else {
+            if let Some(set) = own.kept().younger_than(MAX_AGE) {
+                return Ok(set);
             }
+            own.turn.lock().await
         };
         if let Some(set) = own.kept().younger_than(REFRESH) {
             return Ok(set);
