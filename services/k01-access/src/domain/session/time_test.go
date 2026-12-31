@@ -106,6 +106,40 @@ func TestALateTokenBringsNoSessionBack(t *testing.T) {
 	})
 }
 
+// Another tab has asked in time and hears from K02 only after the end. Whoever comes first decides.
+func TestAPageThatIsNotSureEndsNoSessionThatGoesOn(t *testing.T) {
+	for order, expected := range map[string]struct {
+		after time.Duration
+		left  error
+		late  error
+		open  int
+	}{
+		"the page before K02": {time.Second, session.ErrOver, session.ErrOver, 0},
+		"K02 before the page": {3 * time.Second, session.ErrGoesOn, nil, 1},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			service, kept := started(&provider{idle: shortest, slow: 5 * time.Second})
+			kept.open["value"].Idle = shortest
+			time.Sleep(shortest - 3*time.Second)
+			var late error
+			go func() { _, late = service.GoOn(t.Context(), "value") }()
+			time.Sleep(3 * time.Second)
+			if _, err := service.Look(t.Context(), "value"); !errors.Is(err, session.ErrOver) {
+				t.Errorf("%s: the time is over, but the page finds %v", order, err)
+			}
+			time.Sleep(expected.after)
+			if err := service.SignOutIfOver(t.Context(), "value"); !errors.Is(err, expected.left) {
+				t.Errorf("%s: the page gets %v", order, err)
+			}
+			time.Sleep(5 * time.Second)
+			synctest.Wait()
+			if !errors.Is(late, expected.late) || len(kept.open) != expected.open {
+				t.Errorf("%s: the other tab gets %v, and %d sessions are open", order, late, len(kept.open))
+			}
+		})
+	}
+}
+
 func TestALateTokenIsGoodWhenNobodyHasEndedTheSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		service, kept := started(&provider{idle: shortest, slow: 5 * time.Second})

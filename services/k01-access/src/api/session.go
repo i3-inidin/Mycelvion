@@ -4,9 +4,14 @@
 package api
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"net/http"
+	"strconv"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	queued "github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/message"
@@ -36,6 +41,8 @@ type glance struct {
 type sessionWay struct {
 	sessions *session.Service
 	messages Messages
+	halts    Halts
+	refusals server.Recorder
 }
 
 // show answers getSession.
@@ -67,7 +74,8 @@ func (w *sessionWay) goOn(ctx context.Context, request *server.Request) (*server
 	return viewed(value, found, err)
 }
 
-// choose answers chooseArea.
+// choose answers chooseArea. It works also when the area is halted in which the person is, but not when the
+// chosen one is.
 func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var chosen struct {
 		Area wire.Area `json:"area"`
@@ -76,13 +84,53 @@ func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*serv
 		return nil, err
 	}
 	value := cookieOf(request.Original, sessionCookie)
-	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area)
+	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area, func() error {
+		return haltOf(w.halts, request.Call, chosen.Area)
+	})
+	if errors.Is(err, session.ErrForeignArea) {
+		return nil, w.foreign(ctx, request, value)
+	}
 	return viewed(value, found, err)
 }
 
-// leave answers signOut. The browser forgets the cookie, which opens nothing any more.
+// foreign refuses an area that is not one of the person's. K13 learns who it was from their token only, which
+// the call does not have, so K01 writes the entry here with that of the area in which they are.
+func (w *sessionWay) foreign(ctx context.Context, request *server.Request, value string) error {
+	call := request.Call
+	token, err := w.sessions.Open(ctx, value)
+	if err != nil {
+		return notOpen(err)
+	}
+	call.Token = token
+	ctx, cancel := callctx.With(context.WithoutCancel(ctx), call)
+	defer cancel()
+	denied := Catalogue.New("forbidden.denied", problem.WithCause(session.ErrForeignArea))
+	entry, err := w.refusals.Refused(ctx, server.Refusal{
+		Operation: request.Operation.ID, Caller: call.Caller, Code: denied.Code,
+	})
+	if err != nil {
+		return err
+	}
+	denied.Evidence = &entry
+	return denied
+}
+
+// leave answers signOut. After it the browser forgets the cookie, which opens nothing any more.
 func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := w.sessions.SignOut(ctx, cookieOf(request.Original, sessionCookie)); err != nil {
+	// There are more ways to write a boolean that the check of the request lets through.
+	onlyIfOver, err := strconv.ParseBool(cmp.Or(request.Query.Get("only_if_over"), "false"))
+	if err != nil {
+		return nil, err
+	}
+	end := w.sessions.SignOut
+	if onlyIfOver {
+		end = w.sessions.SignOutIfOver
+	}
+	err = end(ctx, cookieOf(request.Original, sessionCookie))
+	if errors.Is(err, session.ErrGoesOn) {
+		return nil, Catalogue.New("conflict.goes_on", problem.WithCause(err))
+	}
+	if err != nil {
 		return nil, notOpen(err)
 	}
 	return keeping(server.Empty(http.StatusNoContent), opening("", -1)), nil

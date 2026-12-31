@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/choice"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/extraction"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/people"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
@@ -64,6 +65,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	told := journal.Attach(base, database, bus)
+	if err := choice.Follow(bus, database.ChoiceChanged); err != nil {
+		return nil, err
+	}
 	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
 	service.Records, service.Journal, service.Deletions = database, told, deletions
 	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
@@ -86,6 +90,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 // left.
 func work(base *unit.Base, workers int, service *derivation.Service) {
 	service.Waiting = base.Telemetry.Gauge("work.waiting", "{job}", telemetry.Kind)
+	service.Refused = base.Telemetry.Gauge("work.refused", "{job}", telemetry.Kind)
 	service.GivenUp = base.Telemetry.Gauge("work.given_up", "{job}", telemetry.Kind)
 	base.Go("count of the work", service.Count)
 	for _, kind := range knowledge.Works {

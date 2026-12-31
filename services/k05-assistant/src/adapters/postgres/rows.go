@@ -29,7 +29,8 @@ WHERE person = $1 AND area = $2 AND closed IS NULL AND id < $3 ORDER BY id DESC 
   title, questions, created, active)
 VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, coalesce($9::bytea, ''), $10, $11, $12)`
 
-	selectLastTurns = `SELECT run::text, answer::text, data_class, preferences::text[], content FROM turn
+	selectLastTurns = `SELECT run::text, answer::text, data_class, preferences::text[],
+  withheld::text[], content FROM turn
 WHERE conversation = $1 ORDER BY number DESC LIMIT $2`
 	insertTurn = `INSERT INTO turn (conversation, number, answer, run, data_class, content, originals, preferences)
 VALUES ($1, $2, $3, $4, $5, $6, coalesce($7::text[], '{}')::uuid[], coalesce($8::text[], '{}')::uuid[])`
@@ -95,7 +96,9 @@ type sealedTurn struct {
 	run, answer wire.ID
 	class       string
 	preferences []string
-	content     []byte
+	// withheld are the originals and statements that K09 does not know.
+	withheld []string
+	content  []byte
 }
 
 // lastTurns returns the last turns of a conversation, the oldest of them first.
@@ -106,7 +109,7 @@ func lastTurns(ctx context.Context, tx pgx.Tx, conversation wire.ID, most int) (
 	}
 	found, err := pgx.CollectRows(rows, func(from pgx.CollectableRow) (sealedTurn, error) {
 		var each sealedTurn
-		err := from.Scan(&each.run, &each.answer, &each.class, &each.preferences, &each.content)
+		err := from.Scan(&each.run, &each.answer, &each.class, &each.preferences, &each.withheld, &each.content)
 		return each, err
 	})
 	slices.Reverse(found)

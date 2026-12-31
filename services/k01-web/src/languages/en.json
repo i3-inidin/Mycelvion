@@ -8,7 +8,17 @@
   },
   "access": {
     "starting": "One moment, please.",
-    "area": "Area: {area}",
+    "areas": {
+      "here": "Area: {area}",
+      "change": "Change the area",
+      "heading": "Go on in another area",
+      "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
+      "go_to": "Go to {area}",
+      "moving": "The platform is changing to the area {area}.",
+      "unknown": "It is not known yet whether you are in the area {area} or in {other}. The application is asking the platform.",
+      "still_here": "You are still in the area {area}, not in {other}.",
+      "paused": "If only the area {area} is paused, you can go on in another one."
+    },
     "sign_in": "Sign in",
     "sign_out": "Sign out",
     "still_in": "You are still signed in.",
@@ -16,9 +26,26 @@
       "heading": "You have signed out",
       "text": "You may still be signed in at your organisation. On a device that others use as well, please sign out there too."
     },
+    "ended": {
+      "heading": "Your session has ended",
+      "text": "Nothing of it is left on this page, also not what you had written and not sent. Please sign in again to go on."
+    },
+    "unconfirmed": {
+      "heading": "Your session may still be open",
+      "text": "Nothing of it is left on this page, but the platform has not confirmed that it has ended. Until then, whoever uses this browser may be able to go on with it. This page asks again when the connection is back or when you come back to it. If you cannot wait for that, please close all windows of the browser. This is not enough if your browser opens the last pages again when it starts."
+    },
     "no_session": {
       "heading": "You are not signed in",
       "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
+    },
+    "ending": {
+      "label": "End of your session",
+      "text": "Your session ends at {time}.",
+      "unused": "The platform has not heard from you for a while. What you read and write here does not reach it before you send something.",
+      "final": "It cannot go on for longer. After that you can sign in again.",
+      "gone": "Everything on this page goes with it, also what you have written and not sent.",
+      "go_on": "Stay signed in",
+      "going_on": "The platform is extending your session."
     }
   },
   "navigation": {
@@ -26,7 +53,8 @@
     "questions": "Questions",
     "unseen": "new: {number}",
     "elsewhere": "in other areas: {number}",
-    "unknown": "could not be read"
+    "unknown": "could not be read",
+    "as_of": "as of {time}"
   },
   "conversation": {
     "heading": "Ask the knowledge of your organisation",
@@ -99,7 +127,10 @@
   "hint": {
     "partial": "Not all sources have responded, so something may be missing.",
     "partial_named": "Some sources have not responded, so something may be missing: {kinds}.",
-    "removed": "Parts of this answer that were removed later, because their source was deleted: {number}.",
+    "removed": "Parts of this answer that were removed later, because their source was deleted or is not valid any more: {number}.",
+    "withheld": "Parts of this answer that are not shown for now, because their source cannot be checked at the moment: {number}.",
+    "removed_contradictions": "Contradicting sources that were removed later, because they were deleted or are not valid any more: {number}.",
+    "withheld_contradictions": "Contradicting sources that are not shown for now, because they cannot be checked at the moment: {number}.",
     "memory": {
       "applied": "The form of the answer follows what the assistant is to remember about you.",
       "unavailable": "What the assistant is to remember about you could not be read, so the form of the answer may be different from what you want."
@@ -134,6 +165,8 @@
       "all_seen": "You have seen all messages.",
       "none": "There are no messages for you here."
     },
+    "changed": "Your messages have changed meanwhile.",
+    "show": "Show them",
     "all_seen": "I have seen all of these",
     "older": "Show older messages",
     "no_older": "There are no older messages.",
@@ -188,6 +221,7 @@
       "no_connection": "The platform does not answer. Please check your connection and try again.",
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
+      "other_session": "This page belongs to an earlier sign-in. Please load it again.",
       "paused": "The platform is paused. Please try again later.",
       "queued": "Your request is waiting for its turn. You do not have to do anything.",
       "reload": "This page and the platform do not fit together any more. Please load the page again.",

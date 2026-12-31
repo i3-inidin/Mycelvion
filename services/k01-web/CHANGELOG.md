@@ -6,8 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- People with several areas go from one to another, also when their own one is paused. If the answer gets lost, the page says that nobody knows the area yet, and finds it out.
+- People learn two minutes before that their session ends, and can go on with it. After the end nothing personal is left in any tab, and the session has ended at K01 too, or the page says that nobody has confirmed it and tries again. A session that goes on in another tab does not end because of that.
+- The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.
+- People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it, also which parts were removed later or are held back. They can stop a question.
 - People read what the platform has to tell them, say what they have seen, and learn in which other areas something waits. Every page has an address, and the conversation stays while another one is open.
-- People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it. They can stop a question.
 - The application leads people to the sign-in and back, and lets them sign out.
 - Every error has a text in German and in English, and the reference for support.
 - A build that makes one page with a script, a style sheet, an icon and the licences, and says for the bill of materials which packages are in the script.

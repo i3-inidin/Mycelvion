@@ -19,6 +19,13 @@ export class Letterbox {
     const limit = Number(query.get("limit") ?? 100);
     return {
       messages: this.messages.slice(before + 1, before + 1 + limit),
+      ...this.count(),
+    };
+  }
+
+  /** Returns how many the person has not seen. */
+  count(): Pick<MessageList, "unseen" | "elsewhere"> {
+    return {
       unseen: this.messages.filter(({ seen }) => !seen).length,
       ...(this.elsewhere.length > 0 && { elsewhere: this.elsewhere }),
     };

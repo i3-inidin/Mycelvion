@@ -13,6 +13,24 @@
     "k18.key-service.v1"
   ],
   "publishes": "k09.events.v1",
+  "follows": [
+    {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.admissions"
+    },
+    {
+      "contract": "k10.events.v1",
+      "subject": "mycelvion.k10.models"
+    },
+    {
+      "contract": "k10.events.v1",
+      "subject": "mycelvion.k10.providers"
+    },
+    {
+      "contract": "k10.events.v1",
+      "subject": "mycelvion.k10.rules"
+    }
+  ],
   "database_of": "k09",
   "programs": [
     "k09-originals",

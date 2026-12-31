@@ -6,12 +6,17 @@ import type { Access, AccessState } from "../domain/access/access.ts";
 import type { Assistant } from "../domain/conversation/conversation.ts";
 import { Inbox, type Post } from "../domain/messages/inbox.ts";
 import { MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
+import { filled } from "../languages/languages.ts";
+import { AreaWay, useOpening } from "./access/area-way.tsx";
+import { EndingNote } from "./access/ending-note.tsx";
+import { usePlace } from "./access/place.ts";
 import { SessionBar } from "./access/session-bar.tsx";
 import { ConversationPage } from "./conversation/conversation-page.tsx";
 import { Headline } from "./headline.tsx";
 import { useTexts } from "./language.ts";
 import { MessagesPage } from "./messages/messages-page.tsx";
 import { Navigation } from "./navigation.tsx";
+import { timeOf } from "./times.ts";
 import { useChanging } from "./use-changing.ts";
 
 /** What people need who are signed in. */
@@ -25,24 +30,48 @@ export interface SignedInProps {
 
 /**
  * The pages for people who are signed in. The conversation stays there while another page is open;
- * nothing stays when the person signs out.
+ * nothing stays when the session ends. While nobody knows whether it goes on, nothing can be seen.
  */
 export function SignedIn({ access, assistant, places, post, state }: SignedInProps) {
-  const { application, messages, trouble } = useTexts();
+  const { access: accessTexts, application, code, messages, trouble } = useTexts();
   const [inbox] = useState(() => new Inbox(post));
   const page = useChanging(places.open);
+  const { watch } = access;
+  const ending = useChanging(watch.state);
+  const isHidden = ending.kind === "checking";
+  const keepPlace = usePlace(watch, ending.kind);
+  const opening = useOpening(state.session);
   useEffect(() => {
     void inbox.look();
-  }, [inbox]);
-  useTitle(page === MESSAGES ? `${messages.heading} · ${application.name}` : application.name);
+    return watch.glimpse.follow(() => {
+      const glimpse = watch.glimpse.now();
+      if (glimpse !== undefined) {
+        inbox.hear(glimpse.count, glimpse.asked);
+      }
+    });
+  }, [inbox, watch]);
+  let about = page === MESSAGES ? messages.heading : undefined;
+  if (ending.kind === "ending") {
+    // Whoever works in another window sees only the title of this tab.
+    about = filled(accessTexts.ending.text, { time: timeOf(ending.at, code) });
+  }
+  useTitle(about === undefined ? application.name : `${about} · ${application.name}`);
   return (
-    <>
-      <header>
+    <AreaWay value={opening.way}>
+      <header hidden={isHidden}>
         <p className="name">{application.name}</p>
-        <SessionBar access={access} state={state} />
+        <SessionBar access={access} opening={opening} state={state} />
         <Navigation inbox={inbox} page={page} places={places} />
       </header>
-      <main>
+      {ending.kind === "ending" && (
+        <EndingNote state={ending} watch={watch} onArrival={keepPlace} />
+      )}
+      {isHidden && (
+        <main>
+          <p role="status">{accessTexts.starting}</p>
+        </main>
+      )}
+      <main hidden={isHidden}>
         <ConversationPage assistant={assistant} isOpen={page === QUESTIONS} />
         {page === MESSAGES && <MessagesPage inbox={inbox} session={state.session} />}
         {page !== MESSAGES && page !== QUESTIONS && (
@@ -52,7 +81,7 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
           </>
         )}
       </main>
-    </>
+    </AreaWay>
   );
 }
 

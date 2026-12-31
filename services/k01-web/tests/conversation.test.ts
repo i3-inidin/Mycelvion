@@ -21,6 +21,7 @@ const ANSWERED: Outcome = {
   status: "reviewed",
   differing: [],
   removed: 0,
+  withheld: 0,
 };
 
 /** What happens to a question: something comes, it fails, or somebody else does something. */
@@ -156,6 +157,8 @@ function answerTo(question: string, outcome: Outcome): Answer {
     id: `answer to ${question}`,
     question,
     outcome,
+    removedContradictions: 0,
+    withheldContradictions: 0,
     silent: undefined,
     memory: undefined,
     remembered: [],

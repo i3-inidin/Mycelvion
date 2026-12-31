@@ -10,7 +10,7 @@ Built so far are questions by words and by meaning with passages as evidence, pa
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.18 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase`, `exportRecords` |
+| `k09.retrieval.v1` | 0.19 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `checkReferences`, `erase`, `exportRecords` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
@@ -37,7 +37,7 @@ Sources and knowledge spaces are not settings. A person with the right `knowledg
 
 Health as in every unit. One log line per request, without content. The unit is not ready without the database and without the catalogues of K03. The notice `events of changes` in the health report says since when events wait because the event transport does not take them; the change itself is in effect.
 
-- Health reason `deletions`: the unit compares its deletions with the evidence chain at every start, and answers `k09.halted.deletions` until none is missing. If it does not end, look at the log line `deletions are not compared`, which has the reason in `code` and `error`. If `error` names K13, it does not answer, or takes nothing from K09 yet because it has begun a new epoch and two people have not released the halt. With `k09.halted.deletions` numbers are missing that the evidence chain has lost as well. Waiting does not help then, and neither does the other unit: restore a later backup of the database, or begin with an empty one and let the connectors deliver everything again (K09 LLD 8).
+- Health reason `deletions`: the unit compares its deletions with the evidence chain at every start, and answers `k09.halted.deletions` until none is missing. If it does not end, look at the log line `deletions are not compared`, which has the reason in `code` and `error`. If `error` names K13, it does not answer, or takes nothing from K09 yet because it has begun a new epoch and two people have not released the halt. With `k09.halted.deletions` numbers are missing that the evidence chain has lost as well. Waiting does not help then, and neither does the other unit: restore a later backup of the database, or begin with an empty one and let the connectors deliver everything again (K09 LLD 8). If `error` says `this unit may not write the type`, somebody else has written a deletion: nothing is deleted, and the way on is in the [README of `k13-acceptor`](../k13-acceptor/README.md#operations).
 - Health notice `data requests`: requests of people cannot be carried out or confirmed; it has the last reason. They go on by themselves once it is gone.
 - Health notice `k09-search`: the full-text index does not answer. Questions are then answered by meaning only (`mode: vector`, `completeness: partial`), or with `completeness: unavailable` when there are no vectors either. Single passages are refused as `k09.unavailable.provider`.
 - Health notice `k09-vectors`: the index of the vectors does not answer. Questions are then answered by words only (`mode: fulltext`), and the answer is complete.
@@ -60,6 +60,6 @@ Health as in every unit. One log line per request, without content. The unit is 
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
 - K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
 - What belongs to a person goes only to K17, and only for a request for access that K17 has sent. An erasure asks K17 for legal holds first. Every confirmation says that K09 has not looked for the person in objects of others.
-- Otherwise only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
+- Otherwise only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions, or compares what it cites, gets IDs, numbers, states and references, no names and no content.
 - A change takes effect only with its entry in the evidence chain (I-03). If the transaction fails after the entry was written, the entry stands for a change without effect.
 - `trust` cannot be set: it follows from who can write into the source (ADR-0037), and a wish for another value is refused.
