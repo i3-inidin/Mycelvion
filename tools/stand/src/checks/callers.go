@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -52,18 +53,24 @@ type callers struct {
 // client returns a client for a contract that shows the certificate of a workload. Without tokens it calls
 // for nobody but the workload.
 func (c callers) client(ctx context.Context, as, name string, tokens client.Tokens) (*client.Client, error) {
+	return c.clientOf(ctx, as, c.units.Provider(name), c.units.Contract(name), tokens)
+}
+
+// clientOf lets the stand act as a caller of one unit, which may be one of several with the same contract.
+func (c callers) clientOf(
+	ctx context.Context, as, provider string, provided *contract.Contract, tokens client.Tokens,
+) (*client.Client, error) {
 	own, err := c.stand.Identity(ctx, as)
 	if err != nil {
 		return nil, err
 	}
 	component, _, _ := strings.Cut(as, "-")
-	provider := c.units.Provider(name)
 	var way http.RoundTripper = own.Transport(provider)
 	if c.single {
 		way = once{way}
 	}
 	return client.New(client.Provider{
-		Workload: provider, Address: c.stand.Address(provider), Contract: c.units.Contract(name),
+		Workload: provider, Address: c.stand.Address(provider), Contract: provided,
 	}, way, problem.Shared(component), tokens), nil
 }
 

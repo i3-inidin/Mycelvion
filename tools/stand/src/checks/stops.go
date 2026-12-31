@@ -138,15 +138,16 @@ func (o *officers) gates(ctx context.Context) ([]gate, error) {
 	return found, errors.Join(deaf...)
 }
 
-// gate returns the first call that a unit refuses because of the halt in force, or nil.
+// gate returns the first call that a unit refuses because of the halt in force, or nil. Every unit says how
+// it is during a halt, too.
 func (o *officers) gate(ctx context.Context, unit installation.Unit, from *relays) *gate {
 	edges := (&round{stand: o.stand, units: o.units, person: from.who.id}).edges(unit)
 	slices.SortStableFunc(edges, func(a, b edge) int { return cmp.Compare(weight(a), weight(b)) })
 	for _, each := range edges {
-		if !allows(each.operation, each.caller) {
+		if asksForHealth(each.operation) || !allows(each.operation, each.caller) {
 			continue
 		}
-		calls, err := o.client(ctx, each.caller, each.operation.Contract().Name, from.of(each.caller))
+		calls, err := o.clientOf(ctx, each.caller, unit.Workload, each.operation.Contract(), from.of(each.caller))
 		if err != nil {
 			continue
 		}
