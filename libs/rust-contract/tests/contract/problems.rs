@@ -4,7 +4,7 @@ use std::error::Error as _;
 use std::time::Duration;
 
 use http::{HeaderMap, StatusCode};
-use mycelvion_contract::{Alert, Catalogue, Class, Hop, Problem, Reaction, with_causes};
+use mycelvion_contract::{Alert, Catalogue, Class, Hop, Problem, Reaction, lacking, with_causes};
 use mycelvion_wire::{EvidenceRef, Hash};
 
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");
@@ -84,6 +84,30 @@ fn the_chain_keeps_the_origin_over_several_hops() {
     assert_eq!(third.received().unwrap().code(), "k13.halted.evidence");
     let log = "k05.unavailable.provider: k13.halted.evidence: k18.halted.evidence";
     assert_eq!(with_causes(&third), log);
+}
+
+#[test]
+fn only_the_component_knows_whom_it_lacks() {
+    let catalogue = catalogue("k05");
+    let other = self::catalogue("k13").problem("halted.keys");
+    let refused = catalogue
+        .problem("halted.evidence")
+        .via("k13", "writeEntry", other);
+    let silent = catalogue.problem("halted.halt_state").with_provider("k14");
+    let body = silent.answer().into_body();
+    assert!(!String::from_utf8_lossy(&body).contains("k14"));
+    let own = catalogue
+        .problem("internal.unexpected")
+        .because("disk full");
+    let later = catalogue.problem("internal.unexpected").because(silent);
+    for (problem, component, code) in [
+        (&refused, "k13", "k05.halted.evidence"),
+        (&later, "k14", "k05.halted.halt_state"),
+    ] {
+        let found = lacking(problem).unwrap();
+        assert_eq!((found.provider(), found.code()), (Some(component), code));
+    }
+    assert!(lacking(&own).is_none());
 }
 
 #[test]

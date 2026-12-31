@@ -5,6 +5,7 @@
 
 mod answer;
 mod catalogue;
+mod causes;
 mod check;
 mod contract;
 mod described;
@@ -16,12 +17,13 @@ mod problem;
 
 pub use answer::NotAProblem;
 pub use catalogue::{Alert, Catalogue, Entry, Reaction};
+pub use causes::{lacking, with_causes};
 pub use check::Fault;
 pub use contract::Contract;
 pub use evidence::EvidenceType;
 pub use operation::{Callers, Operation};
 pub use percent::query;
-pub use problem::{Cause, Class, Hop, Origin, Problem, with_causes};
+pub use problem::{Cause, Class, Hop, Origin, Problem};
 
 /// A generated file cannot be used. That is a mistake in the build of a unit, never one of a caller.
 #[derive(Debug, thiserror::Error)]

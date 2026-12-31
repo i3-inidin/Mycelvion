@@ -27,7 +27,7 @@ None.
 
 ## Operations
 
-`with_causes` gives the text of an error for the log: every code on the way back and the exact cause. The cause never travels to the caller.
+`with_causes` gives the text of an error for the log: every code on the way back and the exact cause. `lacking` finds the component whose failure an error tells, for the health of a unit (`Problem::with_provider`). Neither the cause nor the name of that component travels to the caller.
 
 ## Security notes
 

@@ -1,8 +1,7 @@
 //! Errors as they travel between components, with the chain back to their origin (ADR-0042, 1).
 
 use std::error::Error;
-use std::fmt::{self, Write as _};
-use std::iter::successors;
+use std::fmt;
 use std::time::Duration;
 
 use http::StatusCode;
@@ -91,6 +90,7 @@ pub(crate) struct Content {
     /// Travels as the header `Retry-After`.
     pub(crate) retry_after: Option<Duration>,
     pub(crate) cause: Option<Cause>,
+    pub(crate) provider: Option<String>,
     pub(crate) alert: Alert,
 }
 
@@ -137,6 +137,7 @@ impl Problem {
             class: entry.class,
             retry_after: entry.wait,
             cause: None,
+            provider: None,
             alert: entry.alert,
         }))
     }
@@ -145,6 +146,14 @@ impl Problem {
     #[must_use]
     pub fn because(mut self, cause: impl Into<Cause>) -> Self {
         self.0.cause = Some(cause.into());
+        self
+    }
+
+    /// Names the component whose failure led to the problem, by the name in its certificate. It is
+    /// never sent: the caller learns the way of an error from its hops.
+    #[must_use]
+    pub fn with_provider(mut self, component: &str) -> Self {
+        self.0.provider = Some(component.to_owned());
         self
     }
 
@@ -183,7 +192,7 @@ impl Problem {
         hops.truncate(MAX_HOPS);
         self.0.sent.hops = hops;
         self.0.sent.origin = Some(received.origin());
-        self.because(received)
+        self.with_provider(component).because(received)
     }
 
     /// Returns the HTTP status.
@@ -258,6 +267,13 @@ impl Problem {
         &self.0.sent.hops
     }
 
+    /// Returns the component whose failure led to the problem, or `None` when the reason is the
+    /// component's own.
+    #[must_use]
+    pub fn provider(&self) -> Option<&str> {
+        self.0.provider.as_deref()
+    }
+
     /// Returns the provider's own answer behind this problem, for callers that handle a refusal
     /// such as a conflict themselves.
     #[must_use]
@@ -281,15 +297,4 @@ impl Error for Problem {
         let cause: &(dyn Error + 'static) = self.0.cause.as_deref()?;
         Some(cause)
     }
-}
-
-/// Returns an error with everything that caused it, for the log.
-#[must_use]
-pub fn with_causes(error: &(dyn Error + 'static)) -> String {
-    let mut text = error.to_string();
-    for cause in successors(error.source(), |cause| (**cause).source()) {
-        // Writing to a text cannot fail.
-        let _ = write!(text, ": {cause}");
-    }
-    text
 }
