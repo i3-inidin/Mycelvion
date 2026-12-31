@@ -2,6 +2,7 @@ package intake
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,10 +86,26 @@ func TestAnAnomalyIsAboutWhatItNames(t *testing.T) {
 		"component": {Reference: agent},
 	} {
 		signal := sent(t, Quality, "k15.anomaly", map[string]any{
-			"dimension": dimension, "subject": agent, "metric": "calls", "z": 5.1, "window": "PT1H",
+			"dimension": dimension, "subject": agent, "metric": "refused", "code": "k11.forbidden.denied",
+			"z": 5.1, "window": "PT1H",
 		})
-		if signal.Subject != want || len(signal.Codes) != 1 || signal.Codes[0] != "calls" {
+		if signal.Subject != want || !slices.Equal(signal.Codes, []string{"refused", "k11.forbidden.denied"}) {
 			t.Errorf("%s: %+v", dimension, *signal)
+		}
+	}
+}
+
+func TestEveryCrossingSaysWhoseStepTokenItRefused(t *testing.T) {
+	for _, crossing := range []*contract.Contract{Assistant, Knowledge, Models, Actions} {
+		signal := sent(t, crossing, crossing.Component()+".step.refused", map[string]any{
+			"agent": agent, "step": some + "/3", "reason": "token_consumed", "run": some, "area": "works",
+			"evidence": proof,
+		})
+		want := signals.Subject{Agent: agent, Reference: some + "/3", Area: "works"}
+		if signal.Kind != signals.StepRefused || signal.Source != crossing.Component() ||
+			signal.Subject != want || signal.Run != some || signal.Evidence[0] != proof ||
+			!slices.Equal(signal.Codes, []string{"token_consumed"}) {
+			t.Errorf("%s: %+v", crossing.Component(), *signal)
 		}
 	}
 }

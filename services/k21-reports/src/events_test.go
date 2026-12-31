@@ -27,9 +27,10 @@ import (
 
 // speakers are the components whose events K21 follows, each with its contract.
 var speakers = map[string]*contract.Contract{
-	"k02": intake.Identity, "k04": intake.Registry, "k06": intake.Runtime, "k11": intake.Actions,
-	"k08": intake.Tests, "k12": intake.Learning,
-	"k13": intake.Evidence, "k14": intake.Halts, "k15": intake.Quality, "k20": intake.Guardians,
+	"k02": intake.Identity, "k04": intake.Registry, "k05": intake.Assistant, "k06": intake.Runtime,
+	"k08": intake.Tests, "k09": intake.Knowledge, "k10": intake.Models, "k11": intake.Actions,
+	"k12": intake.Learning, "k13": intake.Evidence, "k14": intake.Halts, "k15": intake.Quality,
+	"k17": privacy.Events, "k20": intake.Guardians,
 }
 
 // news are the events of K21 that K01 follows.
@@ -59,7 +60,7 @@ func startConfigured(t *testing.T, configuration string) (*stage, *traffic) {
 	requests := transport.Follow{Provider: privacy.Events, Subject: privacy.Subject}
 	units := []transport.Unit{
 		{Workload: "k21", Publishes: api.Report, Follows: append(slices.Clone(intake.Follows), requests)},
-		{Workload: "k01", Follows: []transport.Follow{news}}, privacytest.Publisher,
+		{Workload: "k01", Follows: []transport.Follow{news}},
 	}
 	for _, name := range slices.Sorted(maps.Keys(speakers)) {
 		units = append(units, transport.Unit{Workload: name, Publishes: speakers[name]})

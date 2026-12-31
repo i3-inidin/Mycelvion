@@ -3,6 +3,8 @@
 package intake
 
 import (
+	"strings"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
@@ -31,6 +33,7 @@ type content struct {
 	Declaration string `json:"declaration"`
 	Receipt     string `json:"receipt"`
 	Plan        string `json:"plan"`
+	Step        string `json:"step"`
 	Order       string `json:"order"`
 	Delegation  string `json:"delegation"`
 	Trigger     string `json:"trigger"`
@@ -57,10 +60,14 @@ var meanings = map[string]func(data *content) meaning{
 	"k02.standing-order.ended":   orderEnded,
 	"k02.task-plan.closed":       planClosed,
 	"k02.finding":                identityFinding,
+	"k05.step.refused":           stepRefused,
 	"k06.trigger.paused":         triggerPaused,
+	"k09.step.refused":           stepRefused,
+	"k10.step.refused":           stepRefused,
 	"k11.content.rejected":       contentRejected,
 	"k11.execution.unresolved":   executionUnresolved,
 	"k11.reconciliation.finding": reconciliation,
+	"k11.step.refused":           stepRefused,
 	"k12.tool.recurring-failure": toolFailure,
 	"k13.halted":                 chainHalted,
 	"k15.anomaly":                anomaly,
@@ -83,8 +90,9 @@ func read(event events.Event) (*signals.Signal, error) {
 	if meant.kind == "" {
 		return nil, nil
 	}
+	source, _, _ := strings.Cut(event.Type, ".")
 	signal := &signals.Signal{
-		ID: event.ID, Source: meant.kind.Source(), Kind: meant.kind, Time: event.Time, Run: data.Run,
+		ID: event.ID, Source: source, Kind: meant.kind, Time: event.Time, Run: data.Run,
 		Subject: signals.Subject{
 			Agent: wire.Pseudonym(data.Agent), Tool: data.Tool, ActionType: data.Action,
 			Reference: meant.reference, Area: data.Area,
@@ -131,6 +139,12 @@ func identityFinding(data *content) meaning {
 		return meaning{}
 	}
 	return meaning{kind: signals.Kind(data.Finding), reference: data.Reference}
+}
+
+// The crossings: somebody has shown the step token of an agent again, or for another step.
+
+func stepRefused(data *content) meaning {
+	return meaning{signals.StepRefused, data.Step, []string{data.Reason}}
 }
 
 // K06
@@ -180,7 +194,7 @@ func chainHalted(data *content) meaning {
 // K15
 
 func anomaly(data *content) meaning {
-	made := meaning{kind: signals.Anomaly, codes: []string{data.Metric}}
+	made := meaning{kind: signals.Anomaly, codes: []string{data.Metric, data.Code}}
 	switch signals.Part(data.Dimension) {
 	case signals.Agent:
 		data.Agent = data.Subject

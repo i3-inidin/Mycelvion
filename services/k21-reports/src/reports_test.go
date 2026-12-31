@@ -1,4 +1,4 @@
-// Tests of what people report about an agent or a tool (K21 LLD 1).
+// Tests of what people report about an agent, a tool or a component of the platform (K21 LLD 1).
 
 package main
 
@@ -92,6 +92,21 @@ func TestAReportDoesNotSayWhetherTheAgentExists(t *testing.T) {
 	incident := stage.listed(admin, nil)[0]
 	if made.ID == "" || len(incident.Owners) != 0 || incident.OwnersUnknown || len(stage.listed(owner, nil)) != 0 {
 		t.Errorf("incident %+v", incident)
+	}
+}
+
+// Nothing else tells K21 of a suspicion about the platform itself, such as a key in wrong hands.
+func TestAReportAboutAComponentIsForOperations(t *testing.T) {
+	stage := start(t)
+	stage.rules()
+	stage.must(report("component", "k22"), nil)
+	incident := stage.listed(admin, nil)[0]
+	if incident.Kind != signals.Reported || incident.Subject != (signals.Subject{Reference: "k22"}) ||
+		len(incident.Owners) != 0 || incident.OwnersUnknown {
+		t.Errorf("incident %+v", incident)
+	}
+	if code := stage.do(report("component", "crm"), nil); code != "invalid.request" {
+		t.Errorf("a report about something that is no component: %q", code)
 	}
 }
 

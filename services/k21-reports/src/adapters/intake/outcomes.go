@@ -31,7 +31,11 @@ type outcome struct {
 	ResolvedAs string         `json:"resolved_as"`
 	Finding    string         `json:"finding"`
 	Agent      wire.Pseudonym `json:"agent"`
-	at         time.Time
+
+	Hold wire.ID        `json:"hold"`
+	Area wire.Area      `json:"area"`
+	Due  wire.Timestamp `json:"due"`
+	at   time.Time
 }
 
 // outcomes says for the types of events what K21 notes.
@@ -61,6 +65,12 @@ var outcomes = map[string]func(ctx context.Context, taker Taker, said outcome) e
 	},
 	"k14.released": func(ctx context.Context, taker Taker, said outcome) error {
 		return taker.Halted(ctx, said.Halt, false)
+	},
+	"k17.legal-hold.review-due": func(ctx context.Context, taker Taker, said outcome) error {
+		return taker.ReviewDue(ctx, said.Hold, said.Area, said.Due.Time)
+	},
+	"k17.legal-hold.reviewed": func(ctx context.Context, taker Taker, said outcome) error {
+		return taker.Met(ctx, obligations.ReviewLegalHold, string(said.Hold))
 	},
 }
 
