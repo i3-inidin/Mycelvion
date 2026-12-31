@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 |
+| **Version** | 31 Dec 2026, draft 0.9 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -119,7 +119,7 @@ sequenceDiagram
 
 **The cookie** `__Host-k01-session` has 256 random bits, `HttpOnly`, `Secure` and `SameSite=Strict`. No script can read it, no other site can send it. It ends with the browser.
 
-**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`).
+**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`), and what the page is made of (`getAsset`).
 
 **What K01 stores:**
 
@@ -175,7 +175,7 @@ K01 is one process with two listeners. What comes in at one never gets what the 
 |---|---|---|
 | Who comes | Components, with a certificate of the installation | Anybody |
 | What K01 shows them | Its certificate from K22 | A certificate for its host name, from an authority that browsers and the customer's IDM trust |
-| What is there | `requestAgent` and `getAgentRequest` for K06 | `k01.web.v1`, `k01.api.v1`, `/mcp`, the application, and the paths of K02 below |
+| What is there | `requestAgent` and `getAgentRequest` for K06 | `k01.web.v1` with the application, `k01.api.v1`, `/mcp`, and the paths of K02 below |
 | Who comes without a proof gets | `forbidden.edge` with an evidence entry, as from every component | `forbidden.signed_out`, without an entry: strangers must not be able to fill the evidence chain |
 
 **Encryption.** The outer door accepts TLS 1.3 with `X25519MLKEM768` and nothing else, not even for public data. The guideline (7.4) allows more, but every request here carries the cookie of a session or a token, and current browsers all have this key exchange.

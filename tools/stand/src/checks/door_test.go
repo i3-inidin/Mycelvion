@@ -3,6 +3,7 @@ package checks
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -45,5 +46,10 @@ func TestAStrangerMustNotGetIn(t *testing.T) {
 		if (err == nil) != fine {
 			t.Errorf("status %d: %v", status, err)
 		}
+	}
+	public := strings.Replace(doorContract, `"security": [["session"]]`, `"security": [], "public": true`, 1)
+	operation, _ = contract.MustLoad([]byte(public)).Operation("ask")
+	if err := stranger(t.Context(), answering{t, http.StatusOK}, "people.example.org", operation); err != nil {
+		t.Errorf("what is for everybody: %v", err)
 	}
 }

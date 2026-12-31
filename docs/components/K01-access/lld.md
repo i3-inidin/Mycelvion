@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.10 (the web frontend is a unit of its own, 1; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -35,7 +35,7 @@ flowchart LR
 | Channel core | Shared library: token exchange per audience, purpose, run ID, `traceparent`, uniform errors | Go |
 | Session store | Sessions with references to K02 tokens (encrypted) | PostgreSQL |
 
-All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k01-api`, plus the TypeScript `k01-teams`).
+All Go parts are one program, the unit `k01-access`. The web frontend is a unit of its own, `k01-web`, but it runs in the browser: its files are in the image of `k01-access`, which gives them out. The Teams adapter is the unit `k01-teams`.
 
 ---
 
