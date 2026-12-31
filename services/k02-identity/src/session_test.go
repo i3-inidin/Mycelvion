@@ -28,6 +28,7 @@ type given struct {
 	Access   string `json:"access_token"`
 	Identity string `json:"id_token"`
 	Life     int    `json:"expires_in"`
+	Idle     int    `json:"session_idle"`
 }
 
 // askToken sends a form of K01 to the token endpoint with a proof of its key.
