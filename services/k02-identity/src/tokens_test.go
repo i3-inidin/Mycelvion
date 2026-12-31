@@ -121,6 +121,26 @@ func (s *stage) exchanges() []string {
 	return list
 }
 
+// A component that has read the keys before takes a token by the new key at once (K18 LLD 4.7).
+func TestATokenCountsAtOnceAfterAnEmergencyRotation(t *testing.T) {
+	stage := start(t)
+	ctx, verifier := servicetest.Run(t), stage.verifier("k10")
+	call, _ := callctx.From(ctx)
+	for _, rotated := range []bool{false, true} {
+		if rotated {
+			stage.Vault.Lock(tokenPurpose, "halted.halt")
+			stage.Vault.Renew(tokenPurpose)
+		}
+		text, _, err := stage.source("k09-sharepoint").Token(ctx, call, "k10")
+		if err != nil {
+			t.Fatalf("rotated %t: %v", rotated, err)
+		}
+		if _, err := verifier.VerifyText(ctx, text); err != nil {
+			t.Errorf("rotated %t: %v", rotated, err)
+		}
+	}
+}
+
 func TestAComponentWorksOnItsOwnAccount(t *testing.T) {
 	stage := start(t)
 	ctx := servicetest.Run(t)
