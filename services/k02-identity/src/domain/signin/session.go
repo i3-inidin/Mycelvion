@@ -118,7 +118,7 @@ func (s *Sessions) Use(ctx context.Context, id wire.ID) (*tokens.Session, error)
 	return session, nil
 }
 
-// End ends a session because the person signs out at the client.
+// End ends a session that has ended at its client: the person has signed out there, or its time is over.
 func (s *Sessions) End(ctx context.Context, id wire.ID, client wire.Pseudonym) error {
 	elsewhere, err := s.store.End(ctx, id, client)
 	if err == nil && elsewhere {

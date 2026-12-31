@@ -144,6 +144,9 @@ func TestRefusalAndHaltOfTheTokenEndpointDiffer(t *testing.T) {
 		if !isProblem || found.Code != expected {
 			t.Errorf("%s gives %v", failure, err)
 		}
+		if stopped := failure == "temporarily_unavailable"; stopped && found.First().Code != "k02.halted.evidence" {
+			t.Errorf("the halt began at %+v", found.First())
+		}
 	}
 }
 

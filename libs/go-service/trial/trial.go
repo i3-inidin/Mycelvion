@@ -22,8 +22,8 @@ var errSeen = errors.New("event seen")
 
 // Call sends a sample to an operation and returns the unit's refusal. Nothing means that the unit
 // answered as the contract says, of a stream with a first event, or with an error in a form of its own that
-// has no problem. An error means that there was no answer, or one that does not match the contract. The context carries the run, and a purpose that the
-// call has unless the contract asks for another.
+// has no problem. An error means that there was no answer, or one that does not match the contract. The
+// context carries the run, and a purpose that the call has unless the contract asks for another.
 func Call(ctx context.Context, calls *client.Client, operation *contract.Operation) (*problem.Problem, error) {
 	request, err := sample.NewRequest(operation)
 	if err != nil {

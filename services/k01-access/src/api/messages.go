@@ -39,6 +39,8 @@ type Messages interface {
 	// List returns a page of what a person finds, and notes that they have it. When the message before the
 	// page is none of theirs, the error is queued.ErrUnknown.
 	List(ctx context.Context, reader queued.Reader, page queued.Page) (*queued.List, error)
+	// Count says how many messages a person has not seen. Nobody has got one because of that.
+	Count(ctx context.Context, reader queued.Reader) (queued.Count, error)
 	// See notes which of their messages a person has seen.
 	See(ctx context.Context, person wire.Pseudonym, seen []wire.ID) error
 }

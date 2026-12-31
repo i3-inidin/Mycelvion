@@ -226,7 +226,7 @@ func (i *Issuer) failing() *server.Answer {
 	case "":
 		return nil
 	case unavailable:
-		return refuse(http.StatusServiceUnavailable, i.failure)
+		return halted()
 	}
 	return refuse(http.StatusBadRequest, i.failure)
 }
@@ -293,6 +293,13 @@ func (i *Issuer) read(text, holder string) (callctx.Token, error) {
 // refuse returns an error of OAuth.
 func refuse(status int, reason string) *server.Answer {
 	return server.JSON(status, map[string]string{"error": reason})
+}
+
+// halted returns the error of a K02 that cannot write evidence. As that of K02, it has the problem as well.
+func halted() *server.Answer {
+	return server.JSON(http.StatusServiceUnavailable, map[string]any{
+		"error": unavailable, "problem": problem.Shared("k02").New("halted.evidence", problem.WithProvider("k13")),
+	})
 }
 
 // keys returns the verification keys: the own one, and that of the K02 under test as soon as it has one.

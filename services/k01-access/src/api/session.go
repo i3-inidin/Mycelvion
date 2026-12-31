@@ -1,5 +1,5 @@
-// What the web application does with its session (K01 LLD part 4, 3; operations getSession, chooseArea and
-// signOut).
+// What the web application does with its session (K01 LLD part 4, 3; operations getSession, glanceAtSession,
+// continueSession, chooseArea and signOut).
 
 package api
 
@@ -9,6 +9,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	queued "github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/message"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
@@ -20,18 +21,49 @@ type sessionView struct {
 	SignedIn    wire.Timestamp `json:"signed_in"`
 	UnusedUntil wire.Timestamp `json:"unused_until"`
 	Ends        wire.Timestamp `json:"ends"`
-	Proof       string         `json:"csrf"`
+	// Now is the time by the clock that ends the session; the one of the browser can be wrong.
+	Now   wire.Timestamp `json:"now"`
+	Proof string         `json:"csrf"`
+}
+
+// glance is what the application may know in between, without the person having done anything.
+type glance struct {
+	Session  sessionView  `json:"session"`
+	Messages queued.Count `json:"messages"`
 }
 
 // sessionWay answers the operations of a session.
 type sessionWay struct {
 	sessions *session.Service
+	messages Messages
 }
 
 // show answers getSession.
 func (w *sessionWay) show(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	value := cookieOf(request.Original, sessionCookie)
 	found, err := w.sessions.Look(ctx, value)
+	return viewed(value, found, err)
+}
+
+// glance answers glanceAtSession. It changes nothing and asks nobody but the database of K01.
+func (w *sessionWay) glance(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	value := cookieOf(request.Original, sessionCookie)
+	found, err := w.sessions.Look(ctx, value)
+	if err != nil {
+		return nil, notOpen(err)
+	}
+	reader := queued.Reader{Person: found.Person, Area: found.Area, Areas: found.Areas}
+	count, err := w.messages.Count(ctx, reader)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusOK, glance{Session: viewOf(value, found), Messages: count}), nil
+}
+
+// goOn answers continueSession.
+func (w *sessionWay) goOn(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	value := cookieOf(request.Original, sessionCookie)
+	found, err := w.sessions.GoOn(ctx, value)
 	return viewed(value, found, err)
 }
 
@@ -61,8 +93,13 @@ func viewed(value string, found *session.Session, err error) (*server.Answer, er
 	if err != nil {
 		return nil, notOpen(err)
 	}
-	return server.JSON(http.StatusOK, sessionView{
+	return server.JSON(http.StatusOK, viewOf(value, found)), nil
+}
+
+func viewOf(value string, found *session.Session) sessionView {
+	return sessionView{
 		Person: found.Person, Area: found.Area, Areas: found.Areas, SignedIn: wire.At(found.SignedIn),
-		UnusedUntil: wire.At(found.UnusedUntil()), Ends: wire.At(found.Ends), Proof: session.Proof(value),
-	}), nil
+		UnusedUntil: wire.At(found.UnusedUntil()), Ends: wire.At(found.Ends), Now: wire.At(found.Now),
+		Proof: session.Proof(value),
+	}
 }
