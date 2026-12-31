@@ -89,6 +89,21 @@ func TestARefusedRequestIsDropped(t *testing.T) {
 	}
 }
 
+// A request that K17 does not know any more can have been refused as well as not. So nothing is erased, and the health
+// report says that it waits.
+func TestNothingIsErasedForARequestThatK17DoesNotKnow(t *testing.T) {
+	made, person := start(t), privacytest.Somebody()
+	made.Give(t, person)
+	made.k17.OpenUnknown(t, privacy.Erasure, person)
+	privacytest.AwaitNotice(t, made.unit.Report, true)
+	if said := made.k17.Confirmed(t, made.k17.Open(t, privacy.Access, person), 1); said.Result != "done" {
+		t.Errorf("after the unknown erasure there is %q", said.Result)
+	}
+	if !made.Has(t, person) {
+		t.Error("the component erases for a request that K17 does not know")
+	}
+}
+
 // A unit that tells people how their requests have ended hears of every end once it can note it, also of
 // a request that it had nothing to do with.
 func TestAUnitHearsHowRequestsEnd(t *testing.T) {

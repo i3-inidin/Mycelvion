@@ -92,7 +92,7 @@ Events can come twice and a confirmation can be repeated: acting twice changes n
 
 The event transport keeps an event for seven days (ADR-0036). A holder that does not run for longer would never learn of a request, so K17 publishes its last event again every six days for the holders that have not confirmed yet: `k17.request.opened`, or `k17.request.resumed` for those that it has asked a second time. Each asking has a number (`round`), which the holder names in its confirmation. In a round that it has confirmed already it only sends its confirmation again; in a new one, after `k17.request.resumed`, it acts again. A result of an earlier round does not count, so a confirmation that was late never stands for an erasure that has still to come.
 
-A holder keeps a request until 30 days after `k17.request.completed`, because K17 fetches the export then, at the longest until a year after the due date. After `k17.request.rejected` it drops it at once. It also asks K17 before every step whether the request still counts, because that event can have been lost with a restore (3.6).
+A holder keeps a request until 30 days after `k17.request.completed`, because K17 fetches the export then, at the longest until a year after the due date. After `k17.request.rejected` it drops it at once. It also asks K17 before every step whether the request still counts, for two reasons: that event can have been lost with a restore (3.6), and an older event of the request can come again after it. The holder has dropped the request then and would take it for a new one.
 
 ### 3.3 States, deadline and decisions of the controller
 

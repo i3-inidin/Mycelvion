@@ -131,7 +131,9 @@ func (k *K17) still(_ context.Context, asked *server.Request) (*server.Answer, e
 	if err := k.admit(asked); err != nil {
 		return nil, err
 	}
-	found, known := k.requests[wire.ID(asked.Path["request"])]
+	request := wire.ID(asked.Path["request"])
+	k.checked[request]++
+	found, known := k.requests[request]
 	if !known {
 		return nil, k.catalogue.New("invalid.not_found")
 	}

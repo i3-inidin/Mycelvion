@@ -51,7 +51,9 @@ type K17 struct {
 	requests map[wire.ID]*request
 	holds    map[wire.Pseudonym]wire.ID
 	asked    map[wire.Pseudonym]int
-	silent   bool
+	// checked counts how often the component has asked whether it may act on a request.
+	checked map[wire.ID]int
+	silent  bool
 }
 
 // request is a request with everything the component has confirmed.
@@ -85,6 +87,7 @@ func Start(
 	made := &K17{
 		component: number, stream: carrier.Connect(t, workload), catalogue: problem.MustLoad(workload, errorsText),
 		requests: map[wire.ID]*request{}, holds: map[wire.Pseudonym]wire.ID{}, asked: map[wire.Pseudonym]int{},
+		checked: map[wire.ID]int{},
 	}
 	made.Address = installation.Serve(workload, server.Settings{
 		Catalogue: made.catalogue, Verifier: &callctx.Verifier{},
@@ -107,15 +110,27 @@ func Somebody() wire.Pseudonym {
 // Open sends the component a request of a person.
 func (k *K17) Open(t *testing.T, kind privacy.Kind, person wire.Pseudonym) wire.ID {
 	t.Helper()
-	made := task{
-		Request: wire.NewID(), Kind: kind, Subject: person, Holders: []string{k.component},
-		Due: wire.At(time.Now().AddDate(0, 1, 0)), Round: 1, Evidence: reference(),
-	}
+	made := k.task(kind, person)
 	k.mu.Lock()
 	k.requests[made.Request] = &request{task: made}
 	k.mu.Unlock()
 	k.ask(t, made)
 	return made.Request
+}
+
+// OpenUnknown sends the component a request that K17 does not know any more, e.g. because its own database is older
+// than the event.
+func (k *K17) OpenUnknown(t *testing.T, kind privacy.Kind, person wire.Pseudonym) {
+	t.Helper()
+	k.ask(t, k.task(kind, person))
+}
+
+// task returns what a new request asks of the component.
+func (k *K17) task(kind privacy.Kind, person wire.Pseudonym) task {
+	return task{
+		Request: wire.NewID(), Kind: kind, Subject: person, Holders: []string{k.component},
+		Due: wire.At(time.Now().AddDate(0, 1, 0)), Round: 1, Evidence: reference(),
+	}
 }
 
 // Repeat sends a request again, as K17 does when it misses the confirmation.
@@ -208,6 +223,13 @@ func (k *K17) Asked(person wire.Pseudonym) int {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.asked[person]
+}
+
+// Checked returns how often the component has asked whether it may act on a request.
+func (k *K17) Checked(request wire.ID) int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.checked[request]
 }
 
 // Confirmed waits until the component has confirmed a request so many times, and returns the last
