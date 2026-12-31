@@ -164,6 +164,42 @@ test("an end that K01 has not confirmed is tried again when the connection is ba
   assert.deepEqual([forgotten, tab.told], [1, ["changed", "changed"]]);
 });
 
+test("a page does not end a session that lives on in another tab", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  for (const reason of ["news", "time"] as const) {
+    for (const goesOn of [true, false]) {
+      const refusals: Refusals = {};
+      const { access, sessions } = open(t, refusals);
+      await access.enter();
+      Object.assign(refusals, { current: "no_connection", end: "no_connection" });
+      refusals.glance = "sign_in";
+      access.watch.wake();
+      await setImmediate();
+      if (reason === "news") {
+        access.hear("changed");
+        await setImmediate();
+      } else {
+        t.mock.timers.tick(121_000);
+      }
+      let ends = 0;
+      sessions.end = () => {
+        ends += 1;
+        return Promise.resolve();
+      };
+      delete refusals.current;
+      if (!goesOn) {
+        refusals.current = "sign_in";
+      }
+      access.comeBack();
+      await setImmediate();
+      const expected = goesOn
+        ? [{ kind: "signed_in", session: SESSION }, 0]
+        : [{ kind: "signed_out", why: "ended" }, 1];
+      assert.deepEqual([access.state.now(), ends], expected, `${reason}, ${String(goesOn)}`);
+    }
+  }
+});
+
 test("whoever signs out while the session ends does not come back", async (t) => {
   for (const late of ["failure", "success"] as const) {
     const refusals: Refusals = {};

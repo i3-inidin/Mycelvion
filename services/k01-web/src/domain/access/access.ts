@@ -5,6 +5,9 @@ import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import { type News, Watch } from "./watch.ts";
 
+/** Milliseconds for which this page signs out again after the end, unless another tab has news. */
+const OWN_END = 120_000;
+
 /** When a session ends if nobody does anything. */
 export interface End {
   /** The time by the clock of this device. */
@@ -66,6 +69,8 @@ export interface Sessions {
   goOn(): Promise<Session>;
   /** Ends the session. */
   end(): Promise<void>;
+  /** Keeps to the session as it is now: an answer that still comes may be about another one. */
+  hold(): void;
   /** Forgets what is left of a session that has ended, also if an answer about it still comes. */
   forget(): void;
   /** Returns the address at which a sign-in begins that ends at a page of this application. */
@@ -94,6 +99,8 @@ export class Access {
   readonly watch: Watch;
   readonly #sessions: Sessions;
   readonly #tab: Tab;
+  /** Until when the session that has ended here can only be the one of this page. */
+  #ownUntil = 0;
 
   constructor(sessions: Sessions, tab: Tab) {
     this.#sessions = sessions;
@@ -173,17 +180,29 @@ export class Access {
   hear(news: News): void {
     this.watch.hear(news);
     if (news === "changed") {
+      this.#ownUntil = 0;
       void this.endAgain();
       void this.#lookForSession();
     }
   }
 
-  /** Tries again to end a session at K01 of which nobody has confirmed the end. */
+  /**
+   * Tries again to end a session at K01 of which nobody has confirmed the end. After a while the
+   * session may live on in another tab, so the application only ends it then if K01 knows none.
+   */
   async endAgain(): Promise<void> {
     if (!this.#isUnconfirmed()) {
       return;
     }
-    const trouble = await this.#end();
+    const found = Date.now() < this.#ownUntil ? undefined : await this.#find();
+    if (!this.#isUnconfirmed()) {
+      return;
+    }
+    if (found?.session !== undefined) {
+      this.#open(found.session);
+      return;
+    }
+    const trouble = found?.trouble ?? (await this.#end());
     if (this.#isUnconfirmed()) {
       await this.#conclude(trouble);
     }
@@ -194,6 +213,8 @@ export class Access {
    * there, and its token would let the session go on after the person has read that it is over.
    */
   async #close(): Promise<void> {
+    this.#sessions.hold();
+    this.#ownUntil = Date.now() + OWN_END;
     this.state.set({ kind: "leaving" });
     const trouble = await this.#end();
     if (this.state.now().kind === "leaving") {
@@ -231,14 +252,20 @@ export class Access {
     if (before.kind !== "signed_out" || before.why === "unconfirmed") {
       return;
     }
+    // Without an answer the page stays as it is, and what it says stays true.
+    const { session } = await this.#find();
+    if (session !== undefined && this.state.now() === before) {
+      this.#open(session);
+    }
+  }
+
+  /** Asks K01 for a session. Without one and without a trouble there is none. */
+  async #find(): Promise<{ readonly session?: Session; readonly trouble?: Trouble }> {
     try {
-      const session = await this.#sessions.current();
-      if (this.state.now() === before) {
-        this.#open(session);
-      }
+      return { session: await this.#sessions.current() };
     } catch (thrown) {
-      // Without an answer the page stays as it is, and what it says stays true.
-      troubleIn(thrown);
+      const trouble = troubleIn(thrown);
+      return trouble.text === "sign_in" ? {} : { trouble };
     }
   }
 

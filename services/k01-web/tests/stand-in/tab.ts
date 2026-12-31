@@ -66,6 +66,7 @@ export function open(t: TestContext, refusals: Refusals): Opened {
       outcome(refusals.glance, { session: SESSION, count: { unseen: 0, elsewhere: [] } }),
     goOn: () => outcome(undefined, SESSION),
     end: () => outcome(refusals.end, undefined),
+    hold: () => undefined,
     forget: () => undefined,
     signInAddress: (page: string) => `/sign-in?return_to=${page}`,
   };

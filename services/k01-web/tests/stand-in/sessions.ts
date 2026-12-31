@@ -63,6 +63,10 @@ export class FakeSessions implements Sessions {
     return this.#answer("end", () => undefined);
   }
 
+  hold(): void {
+    this.calls.push("hold");
+  }
+
   forget(): void {
     this.calls.push("forget");
   }
