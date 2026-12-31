@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
 // patience is how long K01 waits for K02 in these tests.
@@ -82,7 +85,7 @@ func TestWhatAFailureOfK02SaysAboutASession(t *testing.T) {
 		"no answer":        {silent, session.ErrAway, "k01.halted.provider"},
 		"no time left":     {refuses(t, "unavailable.deadline"), session.ErrAway, "k01.halted.provider"},
 		"status 500":       {broken, session.ErrAway, "k01.halted.provider"},
-		"K01 is not known": {refuses(t, "forbidden.identity"), nil, "k01.unavailable.provider"},
+		"K01 is not known": {refuses(t, "forbidden.identity"), nil, "k01.unavailable.configuration"},
 		"no token":         {unreadable, nil, "k01.internal.bad_response"},
 	} {
 		_, err := answering(t, each.token).Renew(servicetest.Run(t), "the id_token", "works")
@@ -113,6 +116,28 @@ func TestARunWithLittleTimeIsNoSilenceOfK02(t *testing.T) {
 	}
 }
 
+// K02 says invalid_grant for every refusal. If its own problem is a halt, it has refused nobody.
+func TestAHaltIsNoDenialWhateverTheWordIs(t *testing.T) {
+	halt := servicetest.Catalogue(t, "k02").New("halted.evidence")
+	k02 := answering(t, func(context.Context, *server.Request) (*server.Answer, error) {
+		return server.JSON(http.StatusBadRequest, map[string]any{"error": "invalid_grant", "problem": halt}), nil
+	})
+	_, renewed := k02.Renew(servicetest.Run(t), "the id_token", "works")
+	if !errors.Is(renewed, session.ErrAway) || errors.Is(renewed, session.ErrOver) {
+		t.Errorf("the session is over: %v", renewed)
+	}
+	proof := signin.Proof{Verifier: strings.Repeat("v", 43), Seed: make([]byte, 32)}
+	_, redeemed := k02.Redeem(servicetest.Run(t), "the code", proof)
+	if errors.Is(redeemed, signin.ErrStale) {
+		t.Errorf("the code is good no more: %v", redeemed)
+	}
+	for _, err := range []error{renewed, redeemed} {
+		if failure, isProblem := problem.As(err); !isProblem || failure.Code != "k01.halted.provider" {
+			t.Errorf("the error is %v", err)
+		}
+	}
+}
+
 // refuses returns a token endpoint that answers with an error of K02.
 func refuses(t *testing.T, reason string) server.Handler {
 	t.Helper()
@@ -121,7 +146,7 @@ func refuses(t *testing.T, reason string) server.Handler {
 }
 
 // answering returns K02 as K01 sees it, with a token endpoint of the test. K01 does not wait long for it.
-func answering(t *testing.T, token server.Handler) session.Provider {
+func answering(t *testing.T, token server.Handler) *openid.Provider {
 	t.Helper()
 	installation := servicetest.New(t)
 	address := installation.Serve("k02", server.Settings{

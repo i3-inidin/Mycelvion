@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.7.1",
+ "version": "0.8.0",
  "consumers": [
   "all"
  ],
@@ -86,6 +86,15 @@
    "person_message": "not_available_yet",
    "admin_message": "Somebody from outside the organisation asked for something that the operator has switched off, or whose state K18 does not tell, which counts as off: front.agents, or a way to verify a customer. The log line of the call names the feature. Nothing has to be done if it is off on purpose.",
    "alert": "none"
+  },
+  {
+   "code": "unavailable.configuration",
+   "status": 503,
+   "title": "Not available",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "Trying again does not help: K02 does not take a request of K01, e.g. because its configuration does not know K01 or has another redirect address, or K02 cannot use the answer of the IDM. The log line of the same run says which. In the first case compare the client s-k01 in the configuration of K02 with the address of the outer edge. In the second one the entry k02.sign-in has the reason; check the connection to this IDM (K02 LLD part 4, 1 and 3).",
+   "alert": "warning"
   },
   {
    "code": "unavailable.too_many",

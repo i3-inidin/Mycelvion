@@ -108,8 +108,9 @@ func TestWhatK02SaysWhenItBeginsNoSignIn(t *testing.T) {
 		code, origin string
 	}{
 		"no such connection":     {trusttest.WrongConnection(), "invalid.connection", "k02.invalid.connection"},
-		"another address of K01": {of.New("invalid.request"), "unavailable.provider", "k02.invalid.request"},
-		"K01 is not known":       {of.New("forbidden.identity"), "unavailable.provider", "k02.forbidden.identity"},
+		"another address of K01": {of.New("invalid.request"), "unavailable.configuration", "k02.invalid.request"},
+		"K01 is not known":       {of.New("forbidden.identity"), "unavailable.configuration", "k02.forbidden.identity"},
+		"K01 may not ask":        {of.New("forbidden.edge"), "unavailable.configuration", "k02.forbidden.edge"},
 		"a halt behind K02":      {haltedByK13(t), "halted.provider", "k13.halted.keys"},
 		"a fault behind K02":     {of.New("unavailable.provider"), "unavailable.provider", "k02.unavailable.provider"},
 		"K02 is late":            {of.New("unavailable.deadline"), "halted.provider", "k02.unavailable.deadline"},

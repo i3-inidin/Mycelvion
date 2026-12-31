@@ -132,6 +132,8 @@ func unfinished(err error, next signin.Next) error {
 		err = because("forbidden.sign_in", err)
 	case errors.Is(err, signin.ErrAway):
 		err = because("unavailable.provider", err)
+	case errors.Is(err, signin.ErrUnusable):
+		err = because("unavailable.configuration", err)
 	}
 	failure := *Catalogue.From(err)
 	failure.Run = next.Run

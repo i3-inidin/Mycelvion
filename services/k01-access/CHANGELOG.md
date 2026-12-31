@@ -34,5 +34,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Nothing waits any more for people who have left the organisation (K02).
 - After an erasure the words of a message go as soon as nobody is left for whom they are.
 - The web application: it is in the image, the program checks it at the start and gives it out. Somebody who opens an address where nothing is gets a page with the way back.
-- The errors of K01 keep the reason of K02 and its origin, and a halt behind K02 says that the platform is paused. Only a connection that K02 does not have counts as a wrong link.
+- The errors of K01 keep the reason of K02 and its origin, and a halt behind K02 says that the platform is paused when K01 has asked K02 itself. Only a connection that K02 does not have counts as a wrong link.
+- When K02 does not take the requests of K01, or cannot use the answer of the IDM, people learn that administrators have to look at it, and those get an alert (`unavailable.configuration`).
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

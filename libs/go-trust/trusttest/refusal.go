@@ -10,10 +10,12 @@ import (
 )
 
 // OAuth gives an error of K02 the form of RFC 6749, 5.2, as K02 does for its operations token and
-// pushAuthorization. Tests that play K02 themselves need it, because a problem without this form is what K01
-// and the others get only for errors inside K02.
+// pushAuthorization. Tests that play K02 themselves need it. K01 and the others get a problem without this form
+// only for errors inside K02, and when the caller may not call the operation at all.
 func OAuth(failure *problem.Problem) *server.Answer {
 	switch {
+	case failure.HasReason("forbidden.edge"):
+		return nil
 	case failure.HasReason("forbidden.identity"):
 		return inOAuth(http.StatusUnauthorized, "invalid_client", failure)
 	case failure.Class == problem.Forbidden:

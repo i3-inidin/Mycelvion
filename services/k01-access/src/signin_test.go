@@ -192,7 +192,8 @@ func TestAWrongConnectionIsAWrongAddress(t *testing.T) {
 	entrance.kernel.Issuer.Fail("invalid_request")
 	for _, path := range []string{"/sign-in", "/sign-in?connection=partners"} {
 		response, text := entrance.open(http.MethodGet, path)
-		if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(text, "in a few minutes") {
+		if response.StatusCode != http.StatusServiceUnavailable ||
+			!strings.Contains(text, "Your administrator can see it") {
 			t.Errorf("%s: status %d, the page says:\n%s", path, response.StatusCode, text)
 		}
 	}

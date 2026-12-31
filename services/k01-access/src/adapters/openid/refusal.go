@@ -3,6 +3,7 @@
 package openid
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,8 +16,7 @@ import (
 
 // notBegun returns the problem of a sign-in that K02 does not begin. If the address names a connection that
 // K02 does not have, trying again does not help the person, but another link does. K02 has a code of its own
-// for that. Everything else that it calls invalid, such as a redirect address that it does not know, is a
-// fault of the installation.
+// for that.
 func (p *Provider) notBegun(ctx context.Context, asked time.Time, err error) error {
 	if said := answerOf(err); said != nil && said.HasReason("invalid.connection") {
 		return p.instead("invalid.connection", err)
@@ -26,19 +26,25 @@ func (p *Provider) notBegun(ctx context.Context, asked time.Time, err error) err
 
 // refused returns the problem of a request that K02 does not carry out. What K02 says in its problem counts
 // before the word of OAuth, which is the same for a halt, for the end of its time and for everything else that
-// passes. If K02 refuses the request, the two configurations do not fit, and the log says what K02 has against
-// it. The person can only try later, and no stranger can fill the evidence chain with it.
+// passes. An answer without such a word is one of the client, which knows what it means. Only a refusal is
+// different: K02 has no word when K01 may not call the operation at all, and the client takes that for a denial
+// of the person. K02 refuses K01 here because the two configurations do not fit, such as with a redirect
+// address that it does not know. Waiting does not help, so somebody has to look at it, and the log says what
+// K02 has against the request. No stranger can fill the evidence chain with it.
 func (p *Provider) refused(ctx context.Context, asked time.Time, err error) error {
 	said, word := answerOf(err), tokens.Refusal(err)
 	switch {
 	case said != nil && said.HasReason("unavailable.deadline"):
 		return p.tooLate(ctx, asked, err)
-	case word == "":
+	case word == "" && (said == nil || said.Class != problem.Forbidden):
 		return err
 	case said != nil && said.Class == problem.Halted:
 		return p.instead("halted.provider", err)
+	case word == "temporarily_unavailable":
+		return p.instead("unavailable.provider", err)
 	}
-	return p.instead("unavailable.provider", fmt.Errorf("k02 refuses a request of %s: %s: %w", self, word, err))
+	refused := fmt.Errorf("k02 refuses a request of %s: %s: %w", self, cmp.Or(word, "not allowed at all"), err)
+	return p.instead("unavailable.configuration", refused)
 }
 
 // tooLate gives the silence of K02 one code. K02 knows how long K01 waits for it, so either of them can be the
@@ -50,6 +56,13 @@ func (p *Provider) tooLate(ctx context.Context, asked time.Time, err error) erro
 		return p.instead("unavailable.deadline", err)
 	}
 	return p.instead("halted.provider", err)
+}
+
+// isDenial reports whether K02 gives nothing for a code or a session. If its problem says that it is halted or
+// cannot answer, nothing is decided, whatever the word of OAuth is.
+func isDenial(err error) bool {
+	said := answerOf(err)
+	return tokens.Refusal(err) == "invalid_grant" && (said == nil || said.Class == problem.Forbidden)
 }
 
 // denied returns the problem of a code or a session for which K02 gives nothing. K02 does not say why, but its

@@ -25,6 +25,7 @@ func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
 		"too old":         {signin.Return{Error: "login_required"}, false, nil, "https://k02"},
 		"too old again":   {signin.Return{Error: "login_required"}, true, signin.ErrRefused, ""},
 		"K02 is halted":   {signin.Return{Error: "temporarily_unavailable"}, false, signin.ErrAway, ""},
+		"a broken IDM":    {signin.Return{Error: "server_error"}, false, signin.ErrUnusable, ""},
 		"an unknown word": {signin.Return{Error: "some_error"}, false, signin.ErrStale, ""},
 	} {
 		k02, kept, begun := &provider{}, attempts{}, &sessions{}
