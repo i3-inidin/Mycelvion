@@ -37,6 +37,8 @@ var pauses = []time.Duration{time.Minute, 5 * time.Minute, 25 * time.Minute, 2 *
 type postponed struct {
 	pause  time.Duration
 	reason error
+	// refused is the choice of models under which K10 has refused, if that is the reason.
+	refused knowledge.Choice
 }
 
 func (p *postponed) Error() string { return p.reason.Error() }
@@ -77,6 +79,7 @@ func (s *Service) Count(ctx context.Context) error {
 		if left, err := s.Records.Pending(ctx); err == nil {
 			for work, pending := range left {
 				s.Waiting.Set(float64(pending.Waiting), string(work))
+				s.Refused.Set(float64(pending.Refused), string(work))
 				s.GivenUp.Set(float64(pending.GivenUp), string(work))
 			}
 		}
@@ -166,7 +169,7 @@ func (s *Service) fail(ctx context.Context, job knowledge.Job, failure error) (t
 func (s *Service) setback(ctx context.Context, job knowledge.Job, failure error) knowledge.Setback {
 	found := s.Problems.From(failure)
 	if later, is := errors.AsType[*postponed](failure); is {
-		return knowledge.Setback{Failure: found.Code, Pause: later.pause, Excused: true}
+		return knowledge.Setback{Failure: found.Code, Pause: later.pause, Excused: true, Refused: later.refused}
 	}
 	passing := found.Class == problem.Halted || found.Class == problem.Unavailable
 	removal := job.Work == knowledge.Remove

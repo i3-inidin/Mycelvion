@@ -85,7 +85,7 @@ func (s *Service) carryOut(ctx context.Context, value string, id wire.ID, place 
 	if err == nil {
 		place.token, place.asked = token, asked
 	}
-	place.failure, place.failed = err, time.Now()
+	place.failure, place.failed, place.about = err, time.Now(), open.area
 	open.token, open.err = token, err
 	place.open = nil
 	place.answered++
