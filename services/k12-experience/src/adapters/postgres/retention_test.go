@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -101,7 +102,9 @@ func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	} {
 		tell := made.Return
 		if each.leave {
-			tell = made.Leave
+			tell = func(ctx context.Context, person wire.Pseudonym, at time.Time) error {
+				return made.Leave(ctx, person, at, at)
+			}
 		}
 		if err := tell(ctx, anna, day(each.day)); err != nil {
 			t.Fatal(err)
@@ -119,6 +122,27 @@ func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	}
 }
 
+// The clock of K02 is 40 days behind. Only news from after its time takes the note away.
+func TestTheTimeOfHearingCounts(t *testing.T) {
+	made, ctx := open(t), t.Context()
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	left := noon.AddDate(0, 0, -40)
+	if err := made.Leave(ctx, anna, left, noon); err != nil {
+		t.Fatal(err)
+	}
+	if early, found := made.gone(noon), made.gone(noon.Add(time.Second)); len(early) != 0 || len(found) != 1 {
+		t.Errorf("found %v too early, and then %v", early, found)
+	}
+	if err := made.Return(ctx, anna, left.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if found := made.gone(noon.AddDate(1, 0, 0)); len(found) != 0 {
+		t.Errorf("who is back is still noted: %v", found)
+	}
+}
+
 // Ben has no store, so nothing is noted about them.
 func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 	made, ctx := open(t), t.Context()
@@ -126,7 +150,7 @@ func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, person := range []wire.Pseudonym{anna, ben} {
-		if err := made.Leave(ctx, person, noon); err != nil {
+		if err := made.Leave(ctx, person, noon, noon); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -135,7 +159,7 @@ func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 	if len(before) != 1 || before[0].Person != anna {
 		t.Fatalf("noted: %v", before)
 	}
-	if err := made.Leave(ctx, anna, late); err != nil {
+	if err := made.Leave(ctx, anna, late, late); err != nil {
 		t.Fatal(err)
 	}
 	if err := made.Drop(ctx, before[0]); err != nil || len(made.gone(later)) != 1 {
@@ -151,7 +175,7 @@ func TestOnlyTheStoreThatAProcessEndsGoes(t *testing.T) {
 	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
 		t.Fatal(err)
 	}
-	if err := made.Leave(ctx, anna, noon); err != nil {
+	if err := made.Leave(ctx, anna, noon, noon); err != nil {
 		t.Fatal(err)
 	}
 	process := made.gone(noon.AddDate(0, 0, 1))[0].Process

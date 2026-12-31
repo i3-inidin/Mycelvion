@@ -107,9 +107,9 @@ func (k *Keeper) Attach(base *unit.Base, bus *events.Bus) error {
 	return nil
 }
 
-// person notes who has left, and when that became true at K02. An event can be old and come after a newer
-// one. So a note is only a reason to ask K02 later, and only news from after it can take it away. Whoever is
-// suspended can come back, so nothing happens then.
+// person notes who has left, when that became true at K02, and when K12 hears it. An event can be old and come
+// after a newer one. So a note is only a reason to ask K02 later, and only news from after its time at K02 can
+// take it away. Whoever is suspended can come back, so nothing happens then.
 func (k *Keeper) person(ctx context.Context, event events.Event) error {
 	var said struct {
 		Person wire.Pseudonym `json:"person"`
@@ -120,7 +120,7 @@ func (k *Keeper) person(ctx context.Context, event events.Event) error {
 	}
 	switch {
 	case event.Type == "k02.person.deprovisioned":
-		return k.Store.Leave(ctx, said.Person, event.Time.Time)
+		return k.Store.Leave(ctx, said.Person, event.Time.Time, k.Now())
 	case event.Type == "k02.person.provisioned", said.State == "active":
 		return k.Store.Return(ctx, said.Person, event.Time.Time)
 	}
