@@ -28,7 +28,7 @@ type shop struct {
 	asking func()
 	// faster is what another instance does before this one decides.
 	faster func()
-	chain error
+	chain  error
 
 	asked   [][]wire.ID
 	noted   []wire.ID
@@ -140,7 +140,9 @@ var errStuck = errors.New("stuck")
 func passing(err error) bool { return errors.Is(err, errDown) }
 
 // comparison returns one that is always due.
-func (s *shop) comparison() *deletions.Comparison { return deletions.NewComparison(s, s, s, passing, 0) }
+func (s *shop) comparison() *deletions.Comparison {
+	return deletions.NewComparison(s, s, s, passing, 0)
+}
 
 // answer returns a kept answer.
 func answer(id wire.ID, sources ...wire.ID) deletions.Quoting {
