@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.16 (a cut-off for an area, L01-5; what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.15 (what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -246,4 +246,3 @@ End-to-end tests per channel (web, Teams test tenant, MCP conformance against th
 | L01-2 | MCP dynamic client registration | Off by default; enable per installation only with K03 policy for registered client types |
 | L01-3 | Passkeys | Sign-in passkeys only via the IDM (Keycloak or the customer's). The order key passkey is a separate WebAuthn credential that only signs standing orders; K01 runs the browser ceremony, K02 stores the public key; it never authenticates a session |
 | L01-4 | People's own programs and MCP clients cannot get a token yet: K02 is the OpenID provider of K01's units only, and its tokens are bound to an ML-DSA-65 key, which common clients do not have | Decide with K02: registration of clients with their class (2.3), and either a small companion program that holds the key on the person's device, or a registered exception (guideline 7.6) |
-| L01-5 | K02 does not act on `k14.halted` yet, so a halt of an area cuts nothing off there (K14 LLD 3.6). A cut-off lies one second after the change (K02 LLD 6.4). A token for the area that K02 gives in this second, or during the halt if the cut-off moves on, is revoked when it comes, and K01 takes that for the end of the session (part 4, 3.2) | Only if K02 will cut off areas: K01 distinguishes what was cut off. For an area it asks again shortly, and the session goes on. A cut-off for the person still ends it |
