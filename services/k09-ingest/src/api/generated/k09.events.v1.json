@@ -62,7 +62,8 @@
       "$ref": "#/$defs/common.Id"
      },
      "source": {
-      "type": "string"
+      "type": "string",
+      "description": "The unit that sends it: spiffe://<installation>/<workload>"
      },
      "type": {
       "type": "string",
@@ -277,7 +278,8 @@
           ]
          },
          "replaces": {
-          "$ref": "#/$defs/common.Id"
+          "$ref": "#/$defs/common.Id",
+          "description": "The statement whose place it has taken"
          },
          "owners": {
           "description": "People to be told, by their pseudonym",

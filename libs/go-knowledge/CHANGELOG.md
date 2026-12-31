@@ -23,12 +23,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` lists what K09 has of a source, page by page, and keeps how many items a connector left out.
 - `Source.AsksLive`: only sources of some standards can be asked in the name of a person.
 - `records` returns the deletions after a number and those of given objects, with the statements that became invalid, and the number of the last one without waiting for a change.
+- Statements with their sources, relations and reviews, their table in `records`, and package `statement`, which changes them with proof and event.
+- `records.HoldItems` makes a change the only one of several items.
 
 ### Changed
 
 - An item keeps its sensitivity label instead of a data class. The class follows from the source and the catalogue of the moment, so a change of them applies to every item at once.
 - Every kind of work is taken on its own, so that what one of them waits for holds up no other. Vectors do not count for the bound of the backlog.
-- A deletion names the derivatives that are invalid with it, in its proof and with an event for each.
+- A deletion names the derivatives that are invalid with it, in its proof and with an event for each. The statements among them end with a proof and an event of their own.
 - `deletion` deletes several objects at once, all or none.
 - `deletion.Attach` closes a unit at its start until the database has every deletion that the evidence chain knows.
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.

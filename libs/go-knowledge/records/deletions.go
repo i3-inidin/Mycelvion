@@ -139,8 +139,9 @@ func (d *Database) Erased(ctx context.Context, source wire.ID, name string, cont
 
 // Delete enters deletions into the log, all or none; no object can be deleted twice. The names of the
 // objects, their readers and the keys of their originals are gone with this change, and what was made from
-// them is invalid; the work Remove takes them out of the other stores. After a restore the log can also get
-// deletions of objects that the database does not know.
+// them is invalid; the work Remove takes them out of the other stores. Unless the source itself has deleted
+// an object, the texts of the statements that rest on it are gone as well. After a restore the log can also
+// get deletions of objects that the database does not know.
 func (d *Database) Delete(ctx context.Context, deletions ...knowledge.Deletion) error {
 	count := len(deletions)
 	numbers, times := make([]int64, count), make([]time.Time, count)
@@ -159,7 +160,9 @@ func (d *Database) Delete(ctx context.Context, deletions ...knowledge.Deletion) 
 		if _, err := tx.Exec(ctx, forgetObjects, objects, numbers); err != nil {
 			return err
 		}
-		for _, step := range []string{forgetRights, forgetRevisions, invalidateMade, orderRemoval, forgetWork} {
+		for _, step := range []string{
+			forgetRights, forgetRevisions, forgetTexts, invalidateMade, orderRemoval, forgetWork,
+		} {
 			if _, err := tx.Exec(ctx, step, objects); err != nil {
 				return err
 			}

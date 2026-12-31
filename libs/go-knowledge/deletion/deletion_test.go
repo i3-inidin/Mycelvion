@@ -48,6 +48,15 @@ func (p *parts) Delete(_ context.Context, deletions ...knowledge.Deletion) error
 	return p.note("records", step)
 }
 
+func (p *parts) RestingOn(_ context.Context, objects []wire.ID) ([]knowledge.Statement, error) {
+	return []knowledge.Statement{{ID: wire.NewID(), Status: knowledge.Reviewed}},
+		p.note("statements", fmt.Sprintf("statements on %d", len(objects)))
+}
+
+func (p *parts) SaveStatements(_ context.Context, statements ...knowledge.Statement) error {
+	return p.note("ended", fmt.Sprintf("%d %s", len(statements), statements[0].Status))
+}
+
 func (p *parts) WriteAll(_ context.Context, entries []evidence.Entry) ([]wire.EvidenceRef, error) {
 	places, next := make([]wire.EvidenceRef, len(entries)), uint64(40)
 	for index := range places {
@@ -63,12 +72,13 @@ func (p *parts) Announce(_ context.Context, event string, _ map[string]any) erro
 
 func TestTheProofComesBeforeTheEffect(t *testing.T) {
 	all := []string{
-		"number", "derivatives", "derivatives", "proof of 2 w.deletion", "effect 8 by 40 9 by 41",
+		"number", "derivatives", "derivatives", "proof of 2 w.deletion", "statements on 2", "effect 8 by 40 9 by 41",
 		"event k09.original.deleted", "event k09.derivative.invalidated",
 		"event k09.original.deleted", "event k09.derivative.invalidated",
+		"proof of 1 k09.statement", "1 invalid", "event k09.statement.changed",
 	}
 	for missing, done := range map[string]int{
-		"": 9, "number": 0, "derivatives": 1, "chain": 3, "records": 4, "journal": 5,
+		"": 13, "number": 0, "derivatives": 1, "chain": 3, "statements": 4, "records": 5, "journal": 6, "ended": 11,
 	} {
 		given := &parts{missing: missing}
 		service := deletion.Service{Records: given, Chain: given, Journal: given}

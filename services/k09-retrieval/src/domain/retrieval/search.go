@@ -65,7 +65,7 @@ func (s *search) answer(ctx context.Context, reader Reader) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	decided, err := s.decide(ctx, itemsOf(hits))
+	decided, err := decide(ctx, s.Rights, itemsOf(hits))
 	if err != nil {
 		return nil, err
 	}

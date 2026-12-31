@@ -2734,6 +2734,7 @@
     }
    },
    "k09-retrieval.StatementStatus": {
+    "description": "In force are proposal, proven, reviewed and authoritative, each worth more than the one before. invalid: one of its sources was deleted, or another statement has replaced it; rejected: a second person has refused it.\n",
     "type": "string",
     "enum": [
      "proposal",
@@ -2842,6 +2843,10 @@
        "trust"
       ],
       "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id",
+        "description": "The source as K09 knows it; missing for a statement"
+       },
        "standard": {
         "description": "Standard of the source; statement for a statement kept by K09 itself",
         "type": "string",
@@ -2994,8 +2999,10 @@
     ]
    },
    "k09-retrieval.Relations": {
+    "description": "How it stands to other statements. At most one of them is replaced, and only one of the same space. Whoever reads a statement sees only its relations to statements they may read.\n",
     "type": "array",
     "maxItems": 100,
+    "uniqueItems": true,
     "items": {
      "type": "object",
      "required": [

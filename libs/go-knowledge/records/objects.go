@@ -5,6 +5,8 @@ package records
 import (
 	"cmp"
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -49,6 +51,22 @@ func (d *Database) Hold(ctx context.Context, source wire.ID, name string) error 
 	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return lock(ctx, tx, "item/"+string(source)+"/"+name)
 	})
+}
+
+// HoldItems does the same for several objects, and returns those that are not deleted. Everybody takes them
+// in the same order, so nobody waits for somebody who waits in turn.
+func (d *Database) HoldItems(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Object, error) {
+	there, err := d.Items(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range slices.Sorted(maps.Keys(there)) {
+		if err := d.Hold(ctx, there[id].Source, there[id].Name); err != nil {
+			return nil, err
+		}
+	}
+	// Somebody else can have deleted one of them while this change waited.
+	return d.Items(ctx, ids)
 }
 
 // Object returns the object of an item, or nil when there is none or it is deleted.

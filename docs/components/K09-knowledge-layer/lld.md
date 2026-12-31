@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.23 (K03 learns the space of a document 4.1; replay of deletions, proofs without effect 3.4; deletion log and erasures 3.4; connectors in part 2; data class follows from the label at every question 2.1, 2.4, 3.1; files as a source 3.2; vectors: model of a generation, order of the work, refusals 3.1; search in both indexes and what is missing 4.1, 4.2, 8; what a token reaches, what an index returns, single decisions and completeness 4.1 to 4.3; what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 31 Dec 2026, draft 0.24 (statements: writing, reading, review, replacing and end 2.2, 3.4; K03 learns the space of a document 4.1; replay of deletions, proofs without effect 3.4; deletion log and erasures 3.4; connectors in part 2; data class follows from the label at every question 2.1, 2.4, 3.1; files as a source 3.2; vectors: model of a generation, order of the work, refusals 3.1; search in both indexes and what is missing 4.1, 4.2, 8; what a token reaches, what an index returns, single decisions and completeness 4.1 to 4.3; what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-connectors.md](lld-connectors.md): connectors |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
@@ -82,19 +82,29 @@ MinIO is not used: its community edition went into maintenance mode in 2025. The
 | Field | Meaning |
 |---|---|
 | id, area, text, language | The statement itself |
-| status | `proposal`, `proven`, `reviewed`, `authoritative` (HLD 4); `proven` is set only by K12 |
+| status | In force are `proposal`, `proven`, `reviewed`, `authoritative` (HLD 4), each worth more than the one before; `proven` is set only by K12. `invalid` and `rejected` are not |
 | origin | `generated` (by an agent or model) or `human` |
-| sources | Passages that support it (mandatory) |
-| owners | People responsible for it |
+| sources | Passages that support it (mandatory), in the order of its author |
+| owners | People responsible for it; unless named, its author |
 | valid_from, valid_until | Validity |
-| second_review | Person and time, required for `reviewed` and above |
+| second_review | The last decision of a second person: who, when and why; required for `reviewed` and above |
 | relations | `supports`, `contradicts`, `replaces`, `related` to other statements |
 | space, scope | Knowledge space it belongs to (2.3); groups that may read it, by default the readers of the space |
-| data class | The highest class of its sources; never above that of its space |
+| data class | The highest class that its sources have now; never above that of its space |
 
 A model proposal never becomes `reviewed` by itself; a person creates a new statement with `origin=human` that `replaces` the proposal (Mnemosarch pattern). Statements are derivatives: if a source passage is deleted, the statement becomes `invalid` and its owners are notified (event `k09.statement.changed` names them).
 
-Who writes needs the K03 action `write` on the space; who cites a passage must be allowed to read it, otherwise it counts as not found. A second review needs the same right and another person than the author. The text is encrypted under `k09.data` in the database; the indexes hold it like the text of a passage.
+**Writing.** The token needs the scope `write:knowledge` or `write:space/<id>`, which K09 checks itself for a person (4.1), and K03 decides `write` on the space. It is asked about a space that does not exist as well, so a refusal does not tell that. The author must be allowed to read every passage and every statement that the new one names, as if they followed a citation; anything else counts as not found. Of a statement only status and review change. Whoever wants to say something else writes a new one that replaces it.
+
+**Reading.** K03 decides about a statement as about a document (4.1), with its data class, its groups or else the readers of its space, and its owners as persons. The right to write gives no right to read. A relation to a statement that the person may not read is left out; the IDs of its sources are all there, because a statement is worth nothing without its grounds, but they open only what the person may read. The data class is found anew each time: once a source has a higher class than the space may have, nobody gets the statement any more.
+
+**Second review.** A person who may write in the space, but not the author, raises the statement of a person to `reviewed` or `authoritative`, or rejects any that is in force. One of a model they can only reject.
+
+**Replacing.** A statement takes the place of at most one other, in the same space. It does so as soon as its own status is worth at least as much: a proposal replaces a proposal at once, but what was reviewed only with a second review of its own. The other one is `invalid` from then on.
+
+**Proof and end.** Every change has its entry `k09.statement` before it takes effect, and its event `k09.statement.changed`. That includes the end with the deletion of a source, whichever unit deletes it. If the source was erased, the text and the justification of the review go with it, because the erased content can be in them as well, and nobody gets the statement any more. If only its source has deleted it, the text stays, marked as `invalid`.
+
+**Texts.** Text and justification are encrypted under `k09.data` in the database; the indexes hold the text like that of a passage. The answer that K09 keeps for a repeated request is without the text.
 
 ### 2.3 Knowledge spaces
 
@@ -206,10 +216,10 @@ A source with a standard that cannot be asked live is never asked, whatever its 
 
 1. The connector reports a deletion (`DELETE /v1/items/{source}/{external_id}`); K17 erasure arrives via the retrieval API with `audit` purpose (see below).
 2. The object is marked deleted and the deletion log entry is written together with `w.deletion` in K13. From this moment the retrieval service excludes it (the deletion watermark is part of every snapshot). Deletions get consecutive numbers one after the other, so whoever knows the watermark knows that nothing before it is missing.
-3. Derivatives that name the object as input are invalidated, including those with several inputs; statements become `invalid`.
+3. Derivatives that name the object as input are invalidated, including those with several inputs; statements become `invalid`, each with a proof and an event of its own (2.2).
 4. Event `k09.original.deleted` and `k09.derivative.invalidated` go out; K12 removes learned entries that reference them, K05 the claims of kept answers that rest on them (K05 LLD 3.4). Whoever missed events or was restored reads the deletions after a number from `GET /v1/deletions`; each names the statements that became invalid with it.
 5. With the deletion itself the metadata lose the name of the item, its readers, and the wrapped data keys, titles and links of all its revisions. Index entries, vectors and the stored originals are removed by a worker (3.1), once nobody works on a derivation of the object any more. Every revision has a data key of its own; without its wrapped form nobody opens a copy of the original that is left in a backup of the store. A backup of the database holds the wrapped key until the backup expires, and the replay (6) deletes it again after a restore.
-6. **After a restore**, the deletions that the database lost are replayed before the units open: at every start each unit asks K13 for its own `w.deletion` entries since the last deletion before which no number is missing, with an overlap of one day. A deletion that was in effect gets its number and its proof back, also when the database does not know its object any more, and it is announced again. As long as K13 does not answer, or a number is missing because the other unit has not replayed its own deletions yet, the unit is not ready and answers `k09.halted.deletions`. A unit cannot see that the other one has lost the latest deletions of all. So a restore of the database ends with a start of both units, and the halt after a restore (K18 LLD 6.2) ends only when both are ready.
+6. **After a restore**, the deletions that the database lost are replayed before the units open: at every start each unit asks K13 for its own `w.deletion` entries since the last deletion before which no number is missing, with an overlap of one day. A deletion that was in effect gets its number and its proof back, also when the database does not know its object any more, and it is announced again. As long as K13 does not answer, or a number is missing because the other unit has not replayed its own deletions yet, the unit is not ready and answers `k09.halted.deletions`. A unit cannot see that the other one has lost the latest deletions of all. So a restore of the database ends with a start of both units, and the halt after a restore (K18 LLD 6.2) ends only when both are ready. Statements and reviews that were written after the backup are lost; their entries in K13 tell who has to write them again.
 
 **A proof without effect.** The proof of a deletion comes before its effect. When a unit ends in between, the entry stands alone, and the next deletion gets the same number. An entry therefore counts as in effect only if no later one has its number or its object. The others are carried out at the next start as new deletions, with a number and a proof of their own. A deletion that a source has reported is left out if the source has confirmed the item since: it has the item again.
 
@@ -386,6 +396,7 @@ Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.l
 | Contract | The three OpenAPI contracts and the events against the implementation; every connector against `k09.connector.v1` |
 | Rights | Per standard: a document visible to group A is never released to a person outside A (pre-filter disabled, K03 only); sharing links; changed rights after delta |
 | Deletion | Delete original → gone from retrieval at once, derivatives invalid, statement invalid, K12 event; replay after restore |
+| Statements | Who writes, reads and reviews; what counts as not found; one takes the place of another; a source with a higher class than the space; the end with a source, with and without the text |
 | Leakage | No counts, no timing difference beyond tolerance between "no hits" and "hits denied" |
 | Load | Latency targets with 10 million passages per area |
 | Graph | Test tenant; throttling simulation |
@@ -415,8 +426,8 @@ Where the code knowingly differs from this design (guideline 4).
 | Rerank (4.1) | The order is that of the rank fusion | It costs a call of a model per question. Whether it helps needs a measurement with real questions |
 | Threshold for vectors (4.1) | A question by meaning always finds something, however far away it is | What is near enough depends on the model; no contract has a value for it. K05 has to judge the passages |
 | Live search and live check (4.1, steps 3 and 4) | No source is asked. One that should have been counts as one that did not answer; an item that needs the confirmation of its source is left out, and `getPassage` and `getOriginal` answer `unavailable.not_built` for it if the source could be asked | The connectors come later |
-| Questions of agents (4.1, 5) | `k09.unavailable.not_built` | The step of a task plan has to be consumed first, which comes with the agents of stage 2 |
-| Statements as evidence (4.2) | `statements_only` finds nothing | Statements are not built |
+| Questions of agents (4.1, 5) and statements that they write (2.2) | `k09.unavailable.not_built` | The step of a task plan has to be consumed first, which comes with the agents of stage 2 |
+| Statements as evidence (4.2) | People can write and review statements, but no question finds one: `statements_only` finds nothing, and `listStatements` answers `k09.unavailable.not_built` | They come into the indexes with the next step |
 | Text in pictures (1) | Tika runs without Tesseract. A scanned document has no text, and nobody finds it by its content | The smaller image of Tika comes without Tesseract, and which languages to read is a decision of the operator |
 | A new generation of the indexes (7) | Each area has its first generation. Nothing builds another one yet, not for another embedding model and not after the loss of an index | It needs an operation for administrators, and a count of the work that is left for the old one |
 | Work that was given up (3.1) | Only a new delivery of the item orders it again | No contract has an operation for it |

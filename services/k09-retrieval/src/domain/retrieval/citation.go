@@ -115,7 +115,7 @@ func (s *Service) open(
 	if wanted == nil {
 		return nil, s.unseen(ctx, came)
 	}
-	allowed, err := s.decide(ctx, []*item{wanted})
+	allowed, err := decide(ctx, s.Rights, []*item{wanted})
 	switch {
 	case err != nil:
 		return nil, err
@@ -160,8 +160,17 @@ func (s *Service) read(
 
 // unseen answers for what does not exist or must not be read, at a time that does not say which.
 func (s *Service) unseen(ctx context.Context, came time.Time) error {
-	if err := wait(ctx, came); err != nil {
+	return s.Late(ctx, came, s.Problems.New("invalid.not_found"))
+}
+
+// Late holds an error back until the next full half second after a question came, if it says that something
+// does not exist. So nobody can tell by the time whether it does.
+func (s *Service) Late(ctx context.Context, came time.Time, err error) error {
+	if !s.Problems.From(err).HasReason("invalid.not_found") {
 		return err
 	}
-	return s.Problems.New("invalid.not_found")
+	if stopped := wait(ctx, came); stopped != nil {
+		return stopped
+	}
+	return err
 }

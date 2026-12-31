@@ -12,3 +12,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Vectors of the passages, made by the model that K10 chooses for an area. Every kind of work has its own workers, so that what one waits for does not hold up the others.
 - At its start the unit carries out the deletions that a restored database has lost, before it takes anything in.
 - A connector learns which source is its own (`getOwnSource`) and which items K09 has of it (`listItems`); the answer to new rights names the version of the content.
+- The deletion of an item ends the statements that rest on it, each with a proof and an event.

@@ -7,12 +7,14 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/deletion"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/embedding"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/originals"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/statement"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/vectors"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -21,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/erasure"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/statements"
 )
 
 // version is set when the image is built.
@@ -47,11 +50,13 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	chain, classes, decisions := kernel.Evidence(), kernel.Catalogues(), kernel.Decisions()
 	gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
+	sealing := kernel.Keys(false)
+	texts := sealing.Box(knowledge.Sealing)
 	changes := &administration.Service{Chain: chain, Classes: classes, Problems: api.Catalogue}
 	questions := &retrieval.Service{
 		Index: fulltext.Open(base), Vectors: vectors.Open(base), Models: embedding.New(gateway, api.Catalogue),
-		Rights: decisions, Chain: chain, Classes: classes,
-		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
+		Rights: decisions, Chain: chain, Classes: classes, Texts: texts,
+		Originals: originals.NewKeeper(sealing, originals.Open(base), api.Catalogue),
 		Problems:  api.Catalogue, Log: base.Log,
 	}
 	halts := kernel.Halts(false)
@@ -64,10 +69,15 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes.Records, changes.Journal, questions.Records = database, told, database
 	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
 	erasures := &erasure.Service{Records: database, Deletions: deletions, Problems: api.Catalogue}
+	authors := &statements.Service{
+		Records: database, Readings: questions, Rights: decisions, Classes: classes, Texts: texts,
+		Changes: &statement.Service{Records: database, Chain: chain, Journal: told}, Problems: api.Catalogue,
+	}
 	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	handlers := api.Administration(database, decisions, changes)
 	maps.Copy(handlers, api.Questions(questions))
 	maps.Copy(handlers, api.Deletions(database, erasures))
+	maps.Copy(handlers, api.Statements(database, authors))
 	settings.Provided = []server.Provided{
 		{Contract: api.Retrieval, Handlers: handlers}, {Contract: api.Availability},
 	}

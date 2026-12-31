@@ -6,10 +6,11 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Package | What it does |
 |---|---|
-| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, questions, derivatives, work that waits, data class, age of rights, trust. No access to any store |
+| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, statements, questions, derivatives, work that waits, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
-| `deletion` | The one way to delete objects: next numbers, proof, effect, events. At the start of a unit the replay of what its database has lost |
+| `deletion` | The one way to delete objects: next numbers, proof, effect, events, and the end of the statements that rest on them. At the start of a unit the replay of what its database has lost |
+| `statement` | The one way to change statements: proof, effect, event |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
 | `fulltext` | Passages in OpenSearch, one index per area and generation: put, find by words, hide, remove |
 | `vectors` | The same passages with their vectors in Qdrant, one collection per area and generation: put, find by meaning, remove |
@@ -22,10 +23,10 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.14 | names of sources and knowledge spaces in JSON |
+| `k09.retrieval.v1` | 0.15 | names of sources, knowledge spaces and relations of statements in JSON |
 | `k09.ingest.v1` | 0.8 | names of the sync state in JSON |
 | `k09.events.v1` | 0.3 | events, checked against the contract of the unit |
-| `k13.event-types.v1` | 0.47 | evidence type `w.deletion` |
+| `k13.event-types.v1` | 0.49 | evidence types `w.deletion` and `k09.statement` |
 | `k03.catalogues.v1` | 0.18 | data classes, ages of rights, sensitivity labels |
 | `k18.key-service.v1` | 0.6 | data keys under the purpose `k09.data` |
 | `k10.model.v1` | 0.5 | vectors of texts (`embed`) |
@@ -63,8 +64,8 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 ## Security notes
 
 - `records` writes no evidence. A unit writes the entry to K13 before the change applies (I-03) and saves its reference with the change.
-- Titles, links and texts of items are never in the metadata in the clear.
-- A deletion takes the name, the readers and the wrapped keys of an item with it in the same transaction. What stays are hashes, by which content that was erased is recognised.
+- Titles, links and texts of items are never in the metadata in the clear, nor are the texts of statements and the justifications of their reviews.
+- A deletion takes the name, the readers and the wrapped keys of an item with it in the same transaction. What stays are hashes, by which content that was erased is recognised. Unless the source itself has deleted the item, the texts of the statements that rest on it are gone as well.
 - The store for originals gets only sealed content under names that say nothing. Every revision has a data key of its own under `k09.data`; once its wrapped form is deleted, no copy of the original can be opened.
 - Signatures for the store are HMAC-SHA-256, as its protocol demands. They give access to the bucket and protect nothing else. The access key of the store that Mycelvion brings along is in the code: its companion decides who gets in, not the key.
 - Both indexes hold texts and titles in the clear, because no search works without them. What they return is only a hint: a unit releases a passage only after it has compared its hashes with the metadata and K03 has decided.

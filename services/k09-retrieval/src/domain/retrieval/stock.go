@@ -16,9 +16,13 @@ import (
 
 // stock is what a reader can reach, as the metadata know it at one moment.
 type stock struct {
-	in      knowledge.Partition
-	sources map[wire.ID]*origin
-	classes *catalogue.Catalogue
+	in     knowledge.Partition
+	reader Reader
+	// spaces are those that a question names; none stands for all.
+	spaces []string
+	// sources are those whose items the reader can reach, all is every source of the area.
+	sources, all map[wire.ID]*origin
+	classes      *catalogue.Catalogue
 }
 
 // origin is a source with what its connector reported.
@@ -46,15 +50,24 @@ func (s *Service) stock(ctx context.Context, reader Reader, spaces []string) (*s
 	if err != nil {
 		return nil, err
 	}
-	reached := &stock{in: in, sources: map[wire.ID]*origin{}, classes: classes}
+	reached := &stock{
+		in: in, reader: reader, spaces: spaces, sources: map[wire.ID]*origin{}, all: map[wire.ID]*origin{},
+		classes: classes,
+	}
 	for _, source := range sources {
-		inside := reader.Spaces == nil || slices.Contains(reader.Spaces, source.Space)
-		wanted := len(spaces) == 0 || slices.Contains(spaces, source.Space)
-		if inside && wanted && !source.Stopped {
-			reached.sources[source.ID] = &origin{source, syncs[source.ID]}
+		reached.all[source.ID] = &origin{source, syncs[source.ID]}
+		if reached.leadsInto(source.Space) && !source.Stopped {
+			reached.sources[source.ID] = reached.all[source.ID]
 		}
 	}
 	return reached, nil
+}
+
+// leadsInto reports whether the token of the reader and their question lead into a knowledge space. The
+// empty name stands for the sources that belong to none.
+func (s *stock) leadsInto(space string) bool {
+	inside := s.reader.Spaces == nil || slices.Contains(s.reader.Spaces, space)
+	return inside && (len(s.spaces) == 0 || slices.Contains(s.spaces, space))
 }
 
 // indexed returns the sources whose items are in the indexes.
@@ -112,6 +125,9 @@ func (s *Service) items(ctx context.Context, from *stock, ids []wire.ID) (map[wi
 	}
 	return found, nil
 }
+
+// id returns the object.
+func (i *item) id() wire.ID { return i.ID }
 
 // document returns the item as K03 decides about it. For an item whose rights have changed it names the
 // readers from before: then only the source can still allow the reading, and nobody whom K03 denies gets

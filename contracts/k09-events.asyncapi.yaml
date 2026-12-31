@@ -77,7 +77,7 @@ components:
       properties:
         specversion: { const: "1.0" }
         id: { $ref: "common.yaml#/$defs/Id" }
-        source: { type: string }
+        source: { type: string, description: "The unit that sends it: spiffe://<installation>/<workload>" }
         type: { type: string, pattern: "^k09\\." }
         time: { $ref: "common.yaml#/$defs/Timestamp" }
         data: { type: object }
@@ -131,6 +131,9 @@ components:
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     StatementChanged:
       name: k09.statement.changed
+      description: >
+        A statement is new, was reviewed, or is not in force any more: invalid with a deleted source or
+        because another one replaced it, or rejected
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -141,7 +144,7 @@ components:
                 properties:
                   statement: { $ref: "common.yaml#/$defs/Id" }
                   status: { type: string, enum: [proposal, proven, reviewed, authoritative, invalid, rejected] }
-                  replaces: { $ref: "common.yaml#/$defs/Id" }
+                  replaces: { $ref: "common.yaml#/$defs/Id", description: The statement whose place it has taken }
                   owners:
                     description: People to be told, by their pseudonym
                     type: array
