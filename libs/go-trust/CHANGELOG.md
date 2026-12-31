@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
 - A component's own token for the area that a call names; before, it was always for the first one that K02 lists.
 - The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
+- The stand-in for K02 says in `session_idle` how long a session goes on without another token; `Issuer.Idle` changes it.
 - `tokens.Endpoint` and `tokens.Refusal`: requests to K02's token endpoint of every kind, for K01.
 - `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
 - `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.
