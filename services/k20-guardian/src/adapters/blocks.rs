@@ -7,15 +7,15 @@ use std::time::Duration;
 
 use mycelvion_callctx::Pending;
 use mycelvion_contract::{Cause, Contract, with_causes};
-use mycelvion_store::{Database, Fault, Parameter, Type};
+use mycelvion_store::{Database, Fault, Parameter, Type, answered};
 use mycelvion_wire::{EvidenceRef, Id, Timestamp};
 use serde_json::json;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use tracing::{error, info, warn};
 
 use super::chain::PROTOCOL;
 use crate::domain::ports::{Blocks, Record};
-use crate::domain::token::{Claims, SKEW};
+use crate::domain::token::{Claims, SKEW, Tool};
 
 /// The generated contract of the events.
 pub const CONTRACT: &[u8] = include_bytes!("generated/k20.events.v1.json");
@@ -24,7 +24,10 @@ pub const CONTRACT: &[u8] = include_bytes!("generated/k20.events.v1.json");
 const BLOCKED: &str = "k20.blocked";
 
 /// Keeps an event and uses up its token, in one statement.
-const KEEP: &str = "SELECT keep_block($1, $2, $3, $4, to_timestamp($5), to_timestamp($6))";
+const KEEP: &str = "SELECT keep_block($1, $2, $3, $4, $5, to_timestamp($6), to_timestamp($7))";
+
+/// The time that a request waits for the database to take its event.
+const PATIENCE: Duration = Duration::from_secs(2);
 
 /// The time until the database is asked again when it has not taken an event.
 const AGAIN: Duration = Duration::from_secs(5);
@@ -38,6 +41,7 @@ pub struct Announcer {
     contract: Contract,
     source: String,
     guardian: String,
+    tool: Tool,
     waiting: Mutex<Waiting>,
 }
 
@@ -47,7 +51,7 @@ struct Waiting {
     events: VecDeque<Arc<Event>>,
     /// Why they wait.
     reason: Option<String>,
-    /// How many events will never be sent, and why the last one of them.
+    /// How many events will never be sent, and what the log says about the last one of them.
     lost: Option<(u64, String)>,
 }
 
@@ -58,21 +62,37 @@ struct Event {
     /// What it says, as JSON, but for what only the database knows.
     about: String,
     token: Option<Claims>,
+    /// How administrators find the block.
+    name: String,
+}
+
+/// Why an event is not in the database.
+enum Failure {
+    /// The database cannot take any event now.
+    Away(String),
+    /// It will never take this one.
+    Refused(String),
 }
 
 impl Announcer {
-    /// Takes the database of the guardian, whose schema is current, and the name in the
-    /// certificate of the guardian, in full and as it calls itself.
+    /// Takes the database of the guardian, whose schema is current, the name in the certificate of
+    /// the guardian, in full and as it calls itself, and its tool.
     ///
     /// # Errors
     ///
     /// Returns why the generated contract cannot be used.
-    pub fn new(database: Arc<Database>, source: String, guardian: &str) -> Result<Self, Cause> {
+    pub fn new(
+        database: Arc<Database>,
+        source: String,
+        guardian: &str,
+        tool: Tool,
+    ) -> Result<Self, Cause> {
         Ok(Self {
             database,
             contract: Contract::load(CONTRACT)?,
             source,
             guardian: guardian.to_owned(),
+            tool,
             waiting: Mutex::default(),
         })
     }
@@ -91,7 +111,7 @@ impl Announcer {
         let waiting = self.waiting();
         let number = waiting.events.len();
         let wait = |reason: &String| format!("{number} waiting for the database: {reason}");
-        let lose = |(number, reason): &(u64, String)| format!("{number} lost: {reason}");
+        let lose = |(number, reason): &(u64, String)| format!("{number} lost, the last: {reason}");
         let waits = waiting.reason.iter().map(wait);
         let all: Vec<String> = waits.chain(waiting.lost.iter().map(lose)).collect();
         (!all.is_empty()).then(|| all.join("; "))
@@ -142,20 +162,33 @@ impl Announcer {
             time,
             about: about.to_string(),
             token: token.cloned(),
+            name: name(token, entry),
         })
     }
 
     /// Puts an event into the database, or keeps it here until the database takes it. As long as
     /// others wait, no request waits for another attempt.
     async fn keep(&self, event: Event) {
-        let mut failure = None;
-        if self.waiting().reason.is_none() {
-            let Err(fault) = self.write(&event).await else {
+        {
+            let mut waiting = self.waiting();
+            if waiting.reason.is_some() {
+                waiting.add(event);
                 return;
-            };
-            failure = Some(with_causes(&fault));
+            }
         }
-        self.waiting().add(event, failure);
+        let late = || Err(Failure::Away("no answer in time".to_owned()));
+        // A statement that is given up here can still succeed. Then the next attempt adds nothing.
+        let kept = timeout(PATIENCE, self.write(&event)).await;
+        match kept.unwrap_or_else(|_| late()) {
+            Ok(()) => {}
+            Err(Failure::Refused(reason)) => self.waiting().lose(&event.name, &reason),
+            Err(Failure::Away(reason)) => {
+                warn!(error = reason, "events about blocks wait");
+                let mut waiting = self.waiting();
+                waiting.reason = Some(reason);
+                waiting.add(event);
+            }
+        }
     }
 
     /// Lets the database take what waits. One that it refuses does not hold up the others.
@@ -163,13 +196,18 @@ impl Announcer {
         let events: Vec<_> = self.waiting().events.iter().cloned().collect();
         let mut failure = None;
         for event in events {
-            let Err(fault) = self.write(&event).await else {
-                self.waiting().events.retain(|other| other.id != event.id);
-                continue;
+            let refused = match self.write(&event).await {
+                Ok(()) => None,
+                Err(Failure::Refused(reason)) => Some(reason),
+                Err(Failure::Away(reason)) => {
+                    failure = Some(reason);
+                    break;
+                }
             };
-            failure = Some(with_causes(&fault));
-            if matches!(fault, Fault::Away(_)) {
-                break;
+            let mut waiting = self.waiting();
+            waiting.events.retain(|other| other.id != event.id);
+            if let Some(reason) = refused {
+                waiting.lose(&event.name, &reason);
             }
         }
         let mut waiting = self.waiting();
@@ -181,13 +219,15 @@ impl Announcer {
     }
 
     /// Puts an event into the database and uses up its token.
-    async fn write(&self, event: &Event) -> Result<(), Fault> {
+    async fn write(&self, event: &Event) -> Result<(), Failure> {
         let token = event.token.as_ref();
-        let values: [Parameter<'_>; 6] = [
+        let is_ours = token.is_some_and(|claims| self.tool.is(&claims.tool));
+        let values: [Parameter<'_>; 7] = [
             (&event.id.as_str(), Type::TEXT),
             (&event.time.time(), Type::TIMESTAMPTZ),
             (&event.about, Type::TEXT),
             (&token.map(|claims| claims.id.as_str()), Type::TEXT),
+            (&is_ours, Type::BOOL),
             // The clocks of K19 and of the database may differ.
             (
                 &token.map(|claims| claims.issued_at.saturating_sub(SKEW)),
@@ -195,32 +235,44 @@ impl Announcer {
             ),
             (&token.map(|claims| claims.expires), Type::INT8),
         ];
-        self.database.execute(KEEP, &values).await?;
-        Ok(())
+        let away = |fault: Fault| Failure::Away(with_causes(&fault));
+        // Whoever cannot sign in can later, when somebody has acted, and this event is not why.
+        let session = self.database.session().await.map_err(away)?;
+        match answered(session.execute_typed(KEEP, &values)).await {
+            Ok(_) => Ok(()),
+            Err(fault @ Fault::Away(_)) => Err(away(fault)),
+            Err(fault @ Fault::Defect(_)) => Err(Failure::Refused(with_causes(&fault))),
+        }
+    }
+}
+
+/// Names a block as the administrators find it at K19 and K11, and in the evidence chain.
+fn name(token: Option<&Claims>, entry: &EvidenceRef) -> String {
+    let EvidenceRef { sequence, hash } = entry;
+    let evidence = format!("evidence {sequence}@{hash}");
+    match token {
+        Some(claims) => format!("token {}, {evidence}", claims.id),
+        None => format!("no valid token, {evidence}"),
     }
 }
 
 impl Waiting {
-    /// Adds an event, and why the database has not taken it if that was tried just now.
-    fn add(&mut self, event: Event, failure: Option<String>) {
-        if let Some(reason) = failure {
-            if self.reason.is_none() {
-                warn!(error = reason, "events about blocks wait");
-            }
-            self.reason = Some(reason);
-        }
+    /// Adds an event if there is a place for it.
+    fn add(&mut self, event: Event) {
         if self.events.len() < MOST {
             self.events.push_back(Arc::new(event));
         } else {
-            self.lose("too many wait for the database".to_owned());
+            self.lose(&event.name, "too many wait for the database");
         }
     }
 
-    /// Counts an event that will never be sent.
-    fn lose(&mut self, reason: String) {
-        error!(error = reason, "an event about a block is lost");
+    /// Counts an event that will never be sent. The log names the block, because K11 takes the end
+    /// of its execution for unknown, and somebody has to find out what it was.
+    fn lose(&mut self, name: &str, reason: &str) {
+        let error = format!("{name}: {reason}");
+        error!(error, "an event about a block is lost");
         let before = self.lost.take().map_or(0, |(number, _)| number);
-        self.lost = Some((before + 1, reason));
+        self.lost = Some((before + 1, error));
     }
 }
 
@@ -234,7 +286,10 @@ impl Blocks for Announcer {
         Box::pin(async move {
             match self.event(record, token, entry) {
                 Ok(event) => self.keep(event).await,
-                Err(fault) => self.waiting().lose(with_causes(fault.as_ref())),
+                Err(fault) => {
+                    let reason = with_causes(fault.as_ref());
+                    self.waiting().lose(&name(token, entry), &reason);
+                }
             }
         })
     }

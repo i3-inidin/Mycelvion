@@ -1,18 +1,19 @@
 //! What becomes of the event about a block, and of its token, whatever happens to the database.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use k20_guardian::adapters::blocks::Announcer;
 use k20_guardian::domain::ports::{Blocks, Record};
-use k20_guardian::domain::token::Claims;
+use k20_guardian::domain::token::{Claims, Tool};
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_wire::{EvidenceRef, Hash};
 use serde_json::{Value, json};
 use tokio::join;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
-use super::memory::{connected, instance, issued, older, refused};
+use super::log::Log;
+use super::memory::{connected, instance, issued, older, refused, run};
 
 /// What the memory says about a token that is used up.
 const USED: Option<&str> = Some("token_invalid: used");
@@ -20,7 +21,12 @@ const USED: Option<&str> = Some("token_invalid: used");
 /// Returns what one instance of the guardian tells others with.
 async fn announcer(local: &LocalDatabase) -> Arc<Announcer> {
     let database = connected(local).await;
-    let announcer = Announcer::new(database, "spiffe://test/k20".to_owned(), "k20");
+    let tool = Tool {
+        id: "erp-payments".to_owned(),
+        versions: vec!["3.2.0".to_owned()],
+    };
+    let source = "spiffe://test/k20".to_owned();
+    let announcer = Announcer::new(database, source, "k20", tool);
     Arc::new(announcer.unwrap())
 }
 
@@ -49,6 +55,19 @@ async fn events(local: &LocalDatabase) -> Vec<Value> {
     let rows = session.query_typed(all, &[]).await.unwrap();
     let read = |text: &str| serde_json::from_str(text).unwrap();
     rows.iter().map(|row| read(row.get(0))).collect()
+}
+
+/// Lets the database take the events that wait in memory.
+async fn let_go(announcer: &Arc<Announcer>) {
+    tokio::spawn(Arc::clone(announcer).follow());
+    for _ in 0..600 {
+        let notice = announcer.notice().unwrap_or_default();
+        if !notice.contains("waiting") {
+            return;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the events still wait: {:?}", announcer.notice());
 }
 
 #[tokio::test]
@@ -97,6 +116,20 @@ async fn it_never_says_so_when_something_was_sent_or_nobody_knows() {
 }
 
 #[tokio::test]
+async fn it_says_nothing_about_the_token_of_another_guardian() {
+    let local = older().await;
+    let (announcer, memory) = (announcer(&local).await, instance(&local).await);
+    for tool in ["crm-mail@3.2.0", "erp-payments@4.0.0"] {
+        let mut token = issued();
+        token.claims.tool = tool.to_owned();
+        tell(&announcer, Some(&token.claims)).await;
+        let events = events(&local).await;
+        assert_eq!(events.last().unwrap()["nothing_sent"], false, "{tool}");
+        assert_eq!(refused(&memory, &token).await, None, "it is not used up");
+    }
+}
+
+#[tokio::test]
 async fn a_block_and_a_request_with_the_same_token_agree_who_was_first() {
     let local = older().await;
     let (announcer, memory) = (announcer(&local).await, instance(&local).await);
@@ -131,19 +164,106 @@ async fn events_wait_until_the_database_is_back() {
     tell(&announcer, None).await;
     let notice = announcer.notice().unwrap();
     assert!(notice.starts_with("2 waiting for the database"), "{notice}");
-    tokio::spawn(Arc::clone(&announcer).follow());
     local.let_in().await.unwrap();
-    for _ in 0..600 {
-        if announcer.notice().is_none() {
-            let events = events(&local).await;
-            assert_eq!(events.len(), 2);
-            assert_eq!(events[0]["nothing_sent"], true);
-            assert_eq!(refused(&memory, &token).await.as_deref(), USED);
-            return;
+    let_go(&announcer).await;
+    assert_eq!(announcer.notice(), None);
+    let events = events(&local).await;
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["nothing_sent"], true);
+    assert_eq!(refused(&memory, &token).await.as_deref(), USED);
+}
+
+#[tokio::test]
+async fn an_event_that_waited_knows_what_another_instance_has_sent() {
+    let local = older().await;
+    let (announcer, token) = (announcer(&local).await, issued());
+    local.lock_out().await.unwrap();
+    tell(&announcer, Some(&token.claims)).await;
+    local.let_in().await.unwrap();
+    let another = instance(&local).await;
+    assert_eq!(refused(&another, &token).await, None, "it is sent");
+    let_go(&announcer).await;
+    assert_eq!(events(&local).await[0]["nothing_sent"], false);
+}
+
+/// The database takes the event, but only after the guardian has given up waiting for the answer.
+#[tokio::test]
+async fn an_event_whose_answer_was_lost_comes_again_with_the_same_id() {
+    for is_sent in [false, true] {
+        let local = older().await;
+        let (announcer, token) = (announcer(&local).await, issued());
+        let busy = local.open().await.unwrap();
+        let lock = "BEGIN; LOCK TABLE outbox";
+        busy.batch_execute(lock).await.unwrap();
+        let start = Instant::now();
+        tell(&announcer, Some(&token.claims)).await;
+        assert!(start.elapsed() < Duration::from_secs(4), "a sender waits");
+        busy.batch_execute("COMMIT").await.unwrap();
+        let arrival = async {
+            while events(&local).await.is_empty() {
+                sleep(Duration::from_millis(50)).await;
+            }
+        };
+        timeout(Duration::from_secs(10), arrival).await.unwrap();
+        assert_eq!(events(&local).await[0]["nothing_sent"], true);
+        let first = id(&local).await;
+        if is_sent {
+            run(&local, "DELETE FROM outbox").await;
         }
-        sleep(Duration::from_millis(50)).await;
+        let_go(&announcer).await;
+        assert_eq!(id(&local).await, first);
+        let events = events(&local).await;
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0]["nothing_sent"], !is_sent);
     }
-    panic!("the events still wait: {:?}", announcer.notice());
+}
+
+/// Returns the ID of the first event that waits for the transport.
+async fn id(local: &LocalDatabase) -> String {
+    let session = local.open().await.unwrap();
+    let first = "SELECT id FROM outbox ORDER BY sequence LIMIT 1";
+    let rows = session.query_typed(first, &[]).await.unwrap();
+    rows[0].get(0)
+}
+
+#[tokio::test]
+async fn an_event_without_a_place_is_lost_and_the_log_names_it() {
+    let log = Log::default();
+    let _kept = log.keep();
+    let local = older().await;
+    let (announcer, token) = (announcer(&local).await, issued());
+    local.lock_out().await.unwrap();
+    for _ in 0..1_000 {
+        tell(&announcer, None).await;
+    }
+    assert_eq!(log.errors(), [""; 0]);
+    tell(&announcer, Some(&token.claims)).await;
+    let (jti, hash) = (&token.claims.id, entry().hash);
+    let lost = format!("token {jti}, evidence 7@{hash}: too many wait for the database");
+    assert_eq!(log.errors(), [lost.as_str()]);
+    let notice = announcer.notice().unwrap();
+    assert!(notice.starts_with("1000 waiting"), "{notice}");
+    assert!(notice.ends_with(&format!("1 lost, the last: {lost}")));
+}
+
+#[tokio::test]
+async fn an_event_that_the_database_refuses_is_lost_and_not_tried_again() {
+    let local = older().await;
+    let only = "ALTER TABLE outbox ADD CHECK (data LIKE '%payment.create%')";
+    run(&local, only).await;
+    let announcer = announcer(&local).await;
+    tell(&announcer, None).await;
+    let notice = announcer.notice().unwrap();
+    assert!(notice.starts_with("1 lost, the last: no valid token, evidence 7@"));
+
+    local.lock_out().await.unwrap();
+    tell(&announcer, None).await;
+    tell(&announcer, Some(&issued().claims)).await;
+    local.let_in().await.unwrap();
+    let_go(&announcer).await;
+    let notice = announcer.notice().unwrap();
+    assert!(notice.starts_with("2 lost, "), "{notice}");
+    assert_eq!(events(&local).await.len(), 1);
 }
 
 #[tokio::test]
@@ -154,7 +274,7 @@ async fn an_event_that_nobody_could_read_does_not_hold_up_the_others() {
     claims.action = "payment_create".to_owned();
     tell(&announcer, Some(&claims)).await;
     let notice = announcer.notice().unwrap();
-    assert!(notice.starts_with("1 lost: "), "{notice}");
+    assert!(notice.starts_with("1 lost, "), "{notice}");
     assert!(notice.contains("/data/action"), "{notice}");
     tell(&announcer, Some(&issued().claims)).await;
     assert_eq!(events(&local).await.len(), 1);

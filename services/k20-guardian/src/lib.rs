@@ -32,7 +32,7 @@ use crate::domain::detect::Detector;
 use crate::domain::guard::{Guard, Knowledge, Ports};
 use crate::domain::limits::{Allowance, Domains};
 use crate::domain::receipt::Receipts;
-use crate::domain::token::Tokens;
+use crate::domain::token::{Tokens, Tool};
 
 /// The version of the program; the build of the image sets it.
 const VERSION: &str = match option_env!("MYCELVION_VERSION") {
@@ -76,7 +76,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         memory: memory(base, Arc::clone(&database), document.limits.hours),
         way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
-        blocks: announcer(base, database, outbox)?,
+        blocks: announcer(base, database, outbox, document.tool.clone())?,
     };
     let proxy = proxy(base, document, ports, evidence.clone())?;
     base.listen(&config.listen, Arc::new(proxy)).await?;
@@ -141,9 +141,10 @@ fn announcer(
     base: &Base,
     database: Arc<Database>,
     outbox: Outbox,
+    tool: Tool,
 ) -> Result<Arc<Announcer>, Cause> {
-    let source = base.name.to_string();
-    let announcer = Announcer::new(Arc::clone(&database), source, base.name.component())?;
+    let (source, guardian) = (base.name.to_string(), base.name.component());
+    let announcer = Announcer::new(Arc::clone(&database), source, guardian, tool)?;
     let announcer = Arc::new(announcer);
     base.run("blocks", Arc::clone(&announcer).follow());
     let watched = Arc::clone(&announcer);

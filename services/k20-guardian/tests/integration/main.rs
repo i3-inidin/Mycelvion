@@ -2,5 +2,6 @@
 
 mod blocks;
 mod limits;
+mod log;
 mod memory;
 mod recipients;
