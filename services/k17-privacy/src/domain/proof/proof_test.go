@@ -127,13 +127,16 @@ func TestWhatThePackageSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	wanted := []string{
-		"area", "decisions", "delayed", "due", "evidence", "holders", "id", "keys", "kind", "not_asked",
-		"on_behalf", "opened", "subject", "without_proof",
+		"after_restore", "area", "decisions", "delayed", "due", "evidence", "holders", "id", "keys", "kind",
+		"not_asked", "on_behalf", "opened", "subject", "without_proof",
 	}
 	if found := slices.Sorted(maps.Keys(members)); !slices.Equal(found, wanted) {
 		t.Errorf("the request has %q", found)
 	}
 	if text := string(files[0].text); !strings.Contains(text, `"ends_after": "P1D"`) {
 		t.Errorf("who is not asked: %s", text)
+	}
+	if text := made.describe(finished(somebody), nil, noon).AfterRestore; text != "" {
+		t.Errorf("a request that erases nothing says what becomes of an erasure after a restore: %s", text)
 	}
 }

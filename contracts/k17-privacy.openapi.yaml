@@ -232,7 +232,8 @@ paths:
       summary: The signed proof package of a complete request
       description: >
         The proof package: request, confirmations, destruction certificates and the entries of the evidence
-        chain with their proofs, signed with k17.proof (K17 LLD 3.4). For the person concerned and the data
+        chain with their proofs, signed with k17.proof (K17 LLD 3.4). For an erasure it also says what
+        becomes of it when a backup from before is put back. For the person concerned and the data
         protection officer. Before the request is complete there is none (k17.conflict.state).
       parameters:
         - $ref: "#/components/parameters/Purpose"

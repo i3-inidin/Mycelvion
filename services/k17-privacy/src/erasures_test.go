@@ -159,6 +159,7 @@ func (s *stage) round(request wire.ID, component string) int {
 func TestAnErasureThatWasCarriedOutAgain(t *testing.T) {
 	s := start(t)
 	made := s.opens(mia, "erasure")
+	s.expect(made.asked(1, "k02")) // Until its event is out the request is still open.
 	at := wire.At(s.now().Add(time.Hour))
 	kept := map[string]any{"result": "refused_legal_hold", "round": 1, "repeated": at, "note": "It is there again."}
 	again := map[string]any{"result": "done", "round": 1, "repeated": at}
@@ -204,6 +205,7 @@ func TestOnlyTheHolderSpeaksForItsComponent(t *testing.T) {
 	s := start(t)
 	made := s.opens(mia, "erasure")
 	s.done(made.ID, 1, "done", "k02")
+	s.pass(time.Hour) // K17 asks the others an hour after K02.
 	s.wait("K09 is asked", func() bool { return s.round(made.ID, "k09") == 1 })
 	const connector = "k09-connector-files"
 	for operation, code := range map[string]string{
