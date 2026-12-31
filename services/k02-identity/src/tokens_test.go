@@ -59,7 +59,7 @@ func (s *stage) verifier(component string) *callctx.Verifier {
 	})
 	s.wait("the list of what was cut off", func() bool { return revocations.Current() == nil })
 	return &callctx.Verifier{
-		Issuer: s.address, Audience: component, Cutoffs: revocations, Keys: tokens.Keys(calls).KeySet,
+		Issuer: s.address, Audience: component, Cutoffs: revocations, Keys: tokens.Keys(calls).Check,
 	}
 }
 
