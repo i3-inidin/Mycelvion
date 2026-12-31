@@ -9,13 +9,17 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/door"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/datarequests"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
@@ -40,8 +44,7 @@ func component() unit.Component {
 	return unit.Component{Workload: "k01", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit and opens both doors. An operation without a handler answers that it is not
-// built yet.
+// build connects the unit and opens both doors.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
@@ -51,8 +54,16 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	inside := kernel.Guarded(kernel.Halts(false), server.Provided{Contract: api.API})
-	services, err := connect(ctx, base, kernel, inside.Verifier)
+	made, err := connect(ctx, base, kernel)
+	if err != nil {
+		return nil, err
+	}
+	requests, err := made.requests()
+	if err != nil {
+		return nil, err
+	}
+	inside := kernel.Guarded(kernel.Halts(false), api.Inside(requests)...)
+	services, err := made.services(inside.Verifier)
 	if err != nil {
 		return nil, err
 	}
@@ -66,36 +77,70 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	return base.Serve(inside)
 }
 
-// connect returns what the outer door works with.
-func connect(
-	ctx context.Context, base *unit.Base, kernel *trust.Kernel, verifier *callctx.Verifier,
-) (api.Services, error) {
-	k02, most := base.Settings.Address("K02_ADDRESS"), map[limit.Kind]int{
-		limit.Calls:     base.Settings.Number("CALLS_PER_MINUTE", 600, 1, 100_000),
-		limit.Questions: base.Settings.Number("QUESTIONS_PER_MINUTE", 60, 1, 10_000),
-	}
+// parts is what the unit works with at both doors.
+type parts struct {
+	base     *unit.Base
+	kernel   *trust.Kernel
+	database *store.Store
+	// box seals what the unit keeps, calls asks K02, and entries writes about sessions into the evidence
+	// chain.
+	box     *keys.Box
+	calls   *client.Client
+	entries *journal.Sessions
+	// signedIn has the sessions of everybody.
+	signedIn *postgres.Sessions
+}
+
+// connect prepares them. The others hear of the end of a session as long as the unit runs.
+func connect(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, error) {
 	database, err := postgres.Open(ctx, base)
 	if err != nil {
-		return api.Services{}, err
+		return nil, err
 	}
-	box, limits := kernel.Keys(false).Box(dataPurpose), limit.New(postgres.NewCounts(database), most)
-	calls, entries := kernel.Client(tokens.Provider(k02)), journal.NewSessions(kernel.Evidence())
-	provider, err := openid.New(tokens.Endpoint{Calls: calls, Address: k02}, verifier, api.Catalogue)
+	made := &parts{
+		base: base, kernel: kernel, database: database, box: kernel.Keys(false).Box(dataPurpose),
+		calls:   kernel.Client(tokens.Provider(base.Settings.Address("K02_ADDRESS"))),
+		entries: journal.NewSessions(kernel.Evidence()),
+	}
+	ends := announce.NewEnds(database, made.entries, made.calls, base.Log)
+	ends.Attach(base)
+	made.signedIn = postgres.NewSessions(database, made.box, ends)
+	return made, nil
+}
+
+// requests lets the unit carry out the requests of people about their own data.
+func (p *parts) requests() (*datarequests.Requests, error) {
+	bus, err := events.Connect(p.base, nil)
+	if err != nil {
+		return nil, err
+	}
+	return datarequests.Follow(p.base, privacy.Parts{
+		Calls:    p.kernel.Client(privacy.Provider(p.base.Settings.Address("K17_ADDRESS"))),
+		Database: p.database, Bus: bus, Own: api.Internal,
+	}, postgres.NewPeople(p.signedIn))
+}
+
+// services returns what the outer door works with.
+func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
+	settings, k02 := p.base.Settings, p.base.Settings.Address("K02_ADDRESS")
+	limits := limit.New(postgres.NewCounts(p.database), map[limit.Kind]int{
+		limit.Calls:     settings.Number("CALLS_PER_MINUTE", 600, 1, 100_000),
+		limit.Questions: settings.Number("QUESTIONS_PER_MINUTE", 60, 1, 10_000),
+	})
+	provider, err := openid.New(tokens.Endpoint{Calls: p.calls, Address: k02}, verifier, api.Catalogue)
 	if err != nil {
 		return api.Services{}, err
 	}
-	ends := announce.NewEnds(database, entries, calls, base.Log)
-	ends.Attach(base)
-	sessions := session.New(postgres.NewSessions(database, box, ends), provider, entries)
-	base.Go("sweep", func(ctx context.Context) error {
-		report := func(err error) { base.Log.Warn("what is over is still there", "error", err) }
+	sessions := session.New(p.signedIn, provider, p.entries)
+	p.base.Go("sweep", func(ctx context.Context) error {
+		report := func(err error) { p.base.Log.Warn("what is over is still there", "error", err) }
 		return sweep(ctx, report, sessions.Expire, limits.Forget)
 	})
 	return api.Services{
-		Identity:   kernel.Client(api.IdentityProvider(k02)),
-		Directory:  kernel.Client(api.DirectoryProvider(base.Settings.Address("K02_DIRECTORY_ADDRESS"))),
-		Components: components(base, kernel),
-		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions),
+		Identity:   p.kernel.Client(api.IdentityProvider(k02)),
+		Directory:  p.kernel.Client(api.DirectoryProvider(settings.Address("K02_DIRECTORY_ADDRESS"))),
+		Components: components(p.base, p.kernel),
+		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(p.database, p.box), sessions),
 		Sessions:   sessions, Limits: limits,
 	}, nil
 }

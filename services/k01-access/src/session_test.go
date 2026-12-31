@@ -28,7 +28,13 @@ type view struct {
 // signIn lets a person sign in who belongs to some areas.
 func (e *entrance) signIn(areas ...wire.Area) {
 	e.t.Helper()
-	e.kernel.Issuer.Visit(trusttest.Visitor{Person: person, Areas: areas})
+	e.signInAs(person, areas...)
+}
+
+// signInAs does so for anybody.
+func (e *entrance) signInAs(who wire.Pseudonym, areas ...wire.Area) {
+	e.t.Helper()
+	e.kernel.Issuer.Visit(trusttest.Visitor{Person: who, Areas: areas})
 	if response, text := e.open(http.MethodGet, "/sign-in"); e.cookie(sessionCookie) == "" {
 		e.t.Fatalf("nobody is signed in: status %d, %s", response.StatusCode, text)
 	}

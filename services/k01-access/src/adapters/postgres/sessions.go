@@ -126,29 +126,37 @@ func (s *Sessions) Expire(ctx context.Context) error {
 }
 
 // end removes the sessions that a statement returns, and announces it. It returns how many they were.
-func (s *Sessions) end(ctx context.Context, how session.End, statement string, argument any) (int, error) {
-	ended := 0
-	err := s.store.Write(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, statement, argument)
-		if err != nil {
-			return err
-		}
-		all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*session.Session, error) {
-			var over session.Session
-			return &over, row.Scan(&over.ID, &over.Run, &over.Ends)
-		})
-		if err != nil {
-			return err
-		}
-		for _, over := range all {
-			if err := s.announcer.Announce(ctx, tx, over, how); err != nil {
-				return err
-			}
-		}
-		ended = len(all)
-		return nil
+func (s *Sessions) end(
+	ctx context.Context, how session.End, statement string, argument any,
+) (ended int, err error) {
+	err = s.store.Write(ctx, func(tx pgx.Tx) error {
+		ended, err = s.endIn(ctx, tx, how, statement, argument)
+		return err
 	})
 	return ended, err
+}
+
+// endIn does the same as part of a transaction.
+func (s *Sessions) endIn(
+	ctx context.Context, tx pgx.Tx, how session.End, statement string, argument any,
+) (int, error) {
+	rows, err := tx.Query(ctx, statement, argument)
+	if err != nil {
+		return 0, err
+	}
+	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*session.Session, error) {
+		var over session.Session
+		return &over, row.Scan(&over.ID, &over.Run, &over.Ends)
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, over := range all {
+		if err := s.announcer.Announce(ctx, tx, over, how); err != nil {
+			return 0, err
+		}
+	}
+	return len(all), nil
 }
 
 // change carries out a statement of which nobody needs the result.

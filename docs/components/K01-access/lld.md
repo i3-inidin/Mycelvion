@@ -186,7 +186,7 @@ K01 keeps two things with the pseudonym of a person, and answers for them to K17
 | Rectification, objection | The controller decides: they say what has happened, so there is nothing that K01 could correct | The same |
 
 - K17 gets the data with `exportRecords`. It has neither the id_token nor anything of the cookie: whoever has these can act as the person.
-- That there was a session stays in the evidence chain, which K13 answers for.
+- That there was a session stays in the evidence chain, which K13 answers for. So a legal hold keeps no session from ending.
 - The counts for the limits (part 4, 1) have the pseudonym for a minute and go by themselves. They are in no answer.
 
 ---
