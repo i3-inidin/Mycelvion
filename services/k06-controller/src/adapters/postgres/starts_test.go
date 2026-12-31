@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k06-controller/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k06-controller/src/domain/session"
 )
 
@@ -38,7 +37,7 @@ func TestTheSameRequestStartsOneSession(t *testing.T) {
 		t.Errorf("%d sessions with %d names", started, len(ids))
 	}
 	other := stage.order("once", func(start *session.Start) { start.Order.Hash = wire.SHA256([]byte("other")) })
-	if _, _, err := stage.Start(t.Context(), other); !errors.Is(err, postgres.ErrOtherRequest) {
+	if _, _, err := stage.Start(t.Context(), other); !errors.Is(err, session.ErrOtherRequest) {
 		t.Errorf("another request with the same key: %v", err)
 	}
 	somebody := stage.order("once", func(start *session.Start) { start.Starter.Person = "" })
@@ -61,7 +60,7 @@ func TestThereAreOnlySoManyPlaces(t *testing.T) {
 		"deployment": {Deployment: 2}, "area": {Area: 2}, "installation": {All: 2},
 	} {
 		order := stage.order(name, with(places, session.Interactive))
-		if _, _, err := stage.Start(t.Context(), order); !errors.Is(err, postgres.ErrFull) {
+		if _, _, err := stage.Start(t.Context(), order); !errors.Is(err, session.ErrFull) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

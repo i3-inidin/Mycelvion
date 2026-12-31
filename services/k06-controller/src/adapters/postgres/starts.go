@@ -72,12 +72,12 @@ func startedBefore(ctx context.Context, tx pgx.Tx, start session.Start) (*sessio
 	case err != nil:
 		return nil, err
 	case hash != string(start.Order.Hash):
-		return nil, ErrOtherRequest
+		return nil, session.ErrOtherRequest
 	}
 	return read(content, revision)
 }
 
-// hasPlace returns ErrFull when there is no place for one more session.
+// hasPlace returns session.ErrFull when there is no place for one more session.
 func hasPlace(ctx context.Context, tx pgx.Tx, start session.Start) error {
 	beside := []string{string(session.Interactive), string(session.Workflow)}
 	if start.Mode == session.Triggered || start.Mode == session.Test {
@@ -93,7 +93,7 @@ func hasPlace(ctx context.Context, tx pgx.Tx, start session.Start) error {
 		{deployment, start.Places.Deployment}, {area, start.Places.Area}, {all, start.Places.All},
 	} {
 		if place.most > 0 && place.taken >= place.most {
-			return ErrFull
+			return session.ErrFull
 		}
 	}
 	return nil

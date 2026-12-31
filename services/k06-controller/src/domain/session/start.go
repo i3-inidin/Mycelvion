@@ -4,8 +4,21 @@ package session
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// Errors of whoever keeps the sessions.
+var (
+	// ErrUnknown says that there is no such session.
+	ErrUnknown = errors.New("there is no such session")
+	// ErrFull says that no further session can run at the moment.
+	ErrFull = errors.New("too many sessions run at the same time")
+	// ErrOtherRequest says that the starter has used the same key for another request before.
+	ErrOtherRequest = errors.New("the key of the request was used for another one")
+	// ErrKeyInUse says that another session has the key.
+	ErrKeyInUse = errors.New("the key belongs to another session")
 )
 
 // Start is a new session with everything that has to be kept together with it.

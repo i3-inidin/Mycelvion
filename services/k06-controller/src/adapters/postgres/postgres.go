@@ -7,7 +7,6 @@ import (
 	"context"
 	"embed"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io/fs"
 	"time"
@@ -27,17 +26,6 @@ var migrations embed.FS
 func Migrations() (fs.FS, error) {
 	return fs.Sub(migrations, "migrations")
 }
-
-var (
-	// ErrUnknown says that there is no such session.
-	ErrUnknown = errors.New("there is no such session")
-	// ErrFull says that no further session can run at the moment.
-	ErrFull = errors.New("too many sessions run at the same time")
-	// ErrOtherRequest says that the starter has used the same key for another request before.
-	ErrOtherRequest = errors.New("the key of the request was used for another one")
-	// ErrKeyInUse says that another session has the key.
-	ErrKeyInUse = errors.New("the key belongs to another session")
-)
 
 // Box seals what was said in a session; keys.Box does, for the purpose k06.data.
 type Box interface {
@@ -103,7 +91,7 @@ func (s *Sessions) Change(
 		return s.keep(ctx, tx, found, said)
 	})
 	if store.Repeats(err, "session_thumbprint") {
-		return nil, ErrKeyInUse
+		return nil, session.ErrKeyInUse
 	}
 	if err != nil {
 		return nil, err
