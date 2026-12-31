@@ -20,27 +20,23 @@ fn look(mark: Mark, is_fresh: bool) -> Look {
     Look {
         now: Timestamp::now(),
         mark: Some(mark),
+        locks: None,
         is_past: true,
         is_fresh,
     }
 }
 
 #[test]
-fn only_what_never_ends_works_before_the_comparison() {
+fn before_the_comparison_only_data_and_the_chain_go_on() {
     let rules = Rules::parse(RULES).unwrap();
     let comparison = Comparison::default();
-    let closed = rules.iter().filter(|rule| comparison.check(rule).is_err());
-    let closed: Vec<_> = closed.map(|rule| rule.purpose.as_str()).collect();
-    let all = [
-        "k02.access-token",
-        "k02.external-token",
-        "k02.order",
-        "k02.task-plan",
-        "k11.decision",
-        "k12.user",
-        "k13.person",
-    ];
-    assert_eq!(closed, all);
+    let is_closed = |purpose| comparison.check(rules.of(purpose).unwrap()).is_err();
+    for purpose in ["k02.order", "k12.user", "k13.person", "k19.action-token"] {
+        assert!(is_closed(purpose), "{purpose} works");
+    }
+    for purpose in ["k01.edge-tls", "k02.data", "k13.checkpoint", "k18.journal"] {
+        assert!(!is_closed(purpose), "{purpose} waits");
+    }
     comparison.note(mark(0, 0));
     assert!(rules.iter().all(|rule| comparison.check(rule).is_ok()));
 }

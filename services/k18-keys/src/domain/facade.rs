@@ -7,6 +7,7 @@ mod create;
 mod describe;
 mod destroy;
 mod evidence;
+mod probe;
 mod proofs;
 mod publish;
 mod recognise;
@@ -28,6 +29,7 @@ use super::destruction_list::DestructionList;
 use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
 use super::keys::{KeyTable, KeyVersion, State};
+use super::lock_list::LockList;
 use super::rules::{Rule, Rules};
 use super::sections::Sections;
 use super::store::KeyStore;
@@ -55,6 +57,8 @@ pub struct Ports {
     pub destructions: Arc<dyn Destructions>,
     /// The destructions that only the evidence chain knows.
     pub list: Arc<dyn DestructionList>,
+    /// The locks that the evidence chain knows.
+    pub locks: Arc<dyn LockList>,
     /// The evidence chain of K13.
     pub evidence: Arc<dyn Evidence>,
     /// The halts of K14.
@@ -72,6 +76,7 @@ pub struct Facade {
     sections: Arc<dyn Sections>,
     destructions: Arc<dyn Destructions>,
     list: Arc<dyn DestructionList>,
+    locks: Arc<dyn LockList>,
     evidence: Arc<dyn Evidence>,
     holds: Arc<dyn LegalHolds>,
     /// How long backups keep what is destroyed here.
@@ -98,6 +103,7 @@ impl Facade {
             sections: ports.sections,
             destructions: ports.destructions,
             list: ports.list,
+            locks: ports.locks,
             evidence: ports.evidence,
             holds: ports.holds,
             backups,
