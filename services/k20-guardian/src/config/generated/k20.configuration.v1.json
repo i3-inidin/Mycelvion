@@ -194,12 +194,22 @@
      "target": {
       "description": "The target of this route, one of targets; needed exactly when its path names none",
       "$ref": "#/$defs/k20-configuration.TargetName"
+     },
+     "place": {
+      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Only the guardian compares it, and only with this member. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well, and the parameter must be able to have it as its value. That is so for every target when the path names the target. For an action type with a place in k11.action-types.v1 it is this parameter, and the route has either place or place_inside; the guardian does not start with none of them, both, or another parameter.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+     },
+     "place_inside": {
+      "description": "In place of place: the operator says that this parameter names a place inside the target, e.g. a folder of a drive that is the target. Then nobody compares it with the target, neither the guardian nor K11, and what an agent may reach is the whole target. Only for an action type that has place_can_be_inside in k11.action-types.v1, and it is the parameter in its place: file.write has it, ticket.create not, because its system is always the target itself. The guardian does not start with it for another type, and logs it when it starts.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
      }
     }
    },
    "document": {
     "title": "K20 configuration of a guardian (contract k20.configuration.v1)",
-    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.4.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.5.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k20.configuration.v1",
     "x-mycelvion-consumers": [
      "k20"
@@ -270,7 +280,7 @@
       }
      },
      "types": {
-      "description": "Action types from the packages of the installation (ADR-0023) that the routes use, with the same content as in the package. The guardian knows the types of the product itself. A package does not say which parameters are recipients, so the limits do NOT cover these types: do not approve one that sends messages or invitations (K20 LLD, L20-7).\n",
+      "description": "Action types from the packages of the installation (ADR-0023) that the routes use, with the same content as in the package. The guardian knows the types of the product itself. A package does not say which parameters are recipients, so the limits do NOT cover these types: do not approve one that sends messages or invitations (K20 LLD, L20-7). It does not say either which parameter names a place, so the guardian does not ask for place in their routes (L20-11).\n",
       "type": "object",
       "maxProperties": 100,
       "propertyNames": {
