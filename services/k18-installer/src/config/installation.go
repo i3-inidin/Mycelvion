@@ -26,6 +26,7 @@ func parse(text []byte) (installation.Installation, error) {
 			Workload  string   `json:"workload"`
 			Addresses []string `json:"addresses"`
 		} `json:"units"`
+		Events string `json:"events"`
 	}
 	if err := document.CheckDocument(text); err != nil {
 		return installation.Installation{}, fmt.Errorf("the file about the installation: %w", err)
@@ -33,7 +34,7 @@ func parse(text []byte) (installation.Installation, error) {
 	if err := json.Unmarshal(text, &file); err != nil {
 		return installation.Installation{}, fmt.Errorf("read the file about the installation: %w", err)
 	}
-	read := installation.Installation{Name: file.Installation}
+	read := installation.Installation{Name: file.Installation, Events: file.Events}
 	for _, each := range file.Units {
 		if _, twice := read.Unit(each.Workload); twice {
 			return installation.Installation{}, fmt.Errorf("%s stands twice in the file", each.Workload)
