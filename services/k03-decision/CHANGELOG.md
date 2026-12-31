@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- K02 can ask whether a version of a policy set is in force, and in which area, before it lets a service account act by its rules.
 - Questions of agents that act for a person or a service account: K02 says whether agent, instance, delegation and step are in order, K04 whether it has admitted the version that runs. The scopes of delegation and token, the signed step and the limits of the admission have to cover the question. A cut-off reported by K02 takes effect at once.
 - A role that somebody has in one area counts only there. The configuration of K02 says which group has which role.
 - Rules that belong to an operator feature apply while it is on in the area. A switch counts from the next question on, and a feature whose state is unknown is off. A test of a policy set names the features that are on for it.

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.14.0
+  version: 0.15.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
@@ -246,6 +246,31 @@ paths:
             application/json:
               schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetContent" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/policy-sets/{set}/versions/{version}/state:
+    get:
+      tags: [Policies]
+      operationId: policySetState
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k02]
+      summary: Whether a version is in force, and in which area
+      description: >
+        Asked by K02 on its own account (purpose system.provisioning): a service account becomes active
+        only when the version that gives it its rights is active in its area (K02 LLD part 3). The
+        answer names neither the rules nor the people who proposed and approved them.
+      parameters:
+        - $ref: "#/components/parameters/PolicySetId"
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The version with its area, state and hash
+          content:
+            application/json:
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/policy-sets/{set}/approvals:
