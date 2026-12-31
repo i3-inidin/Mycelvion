@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -21,6 +22,9 @@ const (
 	// reading and writing are the modes of a scope that K09 knows.
 	reading = "read"
 	writing = "write"
+
+	// statementPage is how many statements a page has when nobody says it.
+	statementPage = 50
 )
 
 // forOriginals are the purposes for which somebody gets a whole original. For every other one passages
@@ -37,6 +41,7 @@ func Questions(service *retrieval.Service) server.Handlers {
 	made := &answerer{service}
 	return server.Handlers{
 		"retrieve": made.retrieve, "getPassage": made.getPassage, "getOriginal": made.getOriginal,
+		"listStatements": made.listStatements,
 	}
 }
 
@@ -50,10 +55,8 @@ func (a *answerer) retrieve(ctx context.Context, request *server.Request) (*serv
 	if err := request.Decode(&question); err != nil {
 		return nil, err
 	}
-	for _, space := range question.Spaces {
-		if reader.Spaces != nil && !slices.Contains(reader.Spaces, space) {
-			return nil, denied("the token does not lead into " + space)
-		}
+	if err := leadsInto(reader, question.Spaces...); err != nil {
+		return nil, err
 	}
 	if question.MinStatus != "" && !question.MinStatus.InForce() {
 		return nil, Catalogue.New("invalid.request",
@@ -98,6 +101,46 @@ func (a *answerer) getOriginal(ctx context.Context, request *server.Request) (*s
 	}
 	answer := &server.Answer{Status: http.StatusOK, Raw: found.Content, MediaType: "application/octet-stream"}
 	return answer.WithHeader("Digest", string(found.Hash)).WithHeader("Mycelvion-Media-Type", found.MediaType), nil
+}
+
+// listStatements returns a page of statements.
+func (a *answerer) listStatements(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	reader, err := readerOf(request.Call)
+	if err != nil {
+		return nil, err
+	}
+	limit, err := number(request.Query, "limit", statementPage)
+	if err != nil {
+		return nil, err
+	}
+	wanted := retrieval.Listing{
+		Space: request.Query.Get("space"), Status: knowledge.Status(request.Query.Get("status")),
+		About: request.Query.Get("about"), After: wire.ID(request.Query.Get("after")), Limit: limit,
+	}
+	if wanted.Space != "" {
+		if err := leadsInto(reader, wanted.Space); err != nil {
+			return nil, err
+		}
+	}
+	if wanted.About != "" && wanted.Status != "" && !wanted.Status.InForce() {
+		return nil, Catalogue.New("invalid.request",
+			problem.WithDetail("status: a search finds only statements in force"))
+	}
+	found, err := a.service.List(ctx, reader, wanted)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusOK, found), nil
+}
+
+// leadsInto refuses knowledge spaces that are not in the token.
+func leadsInto(reader retrieval.Reader, spaces ...string) error {
+	for _, space := range spaces {
+		if reader.Spaces != nil && !slices.Contains(reader.Spaces, space) {
+			return denied("the token does not lead into " + space)
+		}
+	}
+	return nil
 }
 
 // readerOf returns what the token of a person says about their questions. For an agent K09 would have to

@@ -43,6 +43,29 @@ fn a_token_of_k19_for_the_request_is_accepted() {
 }
 
 #[test]
+fn the_last_agent_in_the_chain_sends_or_whoever_the_token_is_for() {
+    let (first, last) = (
+        "a-01h2xcejqtf2nbrexx3vqjhp41",
+        "a-01h2xcejqtf2nbrexx3vqjhp42",
+    );
+    let person = "p-01h2xcejqtf2nbrexx3vqjhp41";
+    for (actors, expected) in [
+        (Some(json!({"sub": last, "act": {"sub": first}})), last),
+        (Some(json!({"sub": "s-k05", "act": {"sub": first}})), first),
+        (Some(json!({"sub": "s-k07"})), person),
+        (None, person),
+    ] {
+        let mut sample = Sample::new();
+        let claims = sample.claims.as_object_mut().unwrap();
+        claims.insert("sub".to_owned(), json!(person));
+        claims.remove("act");
+        claims.extend(actors.map(|actors| ("act".to_owned(), actors)));
+        let token = read(&sample, &sample.headers()).unwrap();
+        assert_eq!(token.claims.sender().as_str(), expected);
+    }
+}
+
+#[test]
 fn what_k19_has_not_signed_is_no_token() {
     let sample = Sample::new();
     let forger = LocalKeys::default();

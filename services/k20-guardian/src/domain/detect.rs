@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 
+use super::limits::Domains;
 use account::Form;
 use money::Amount;
 
@@ -104,8 +105,7 @@ enum Class {
 
 /// Finds the facts for one organisation.
 pub struct Detector {
-    /// Its mail domains, in lower case and ASCII form.
-    domains: BTreeSet<String>,
+    domains: Domains,
 }
 
 impl Detector {
@@ -113,7 +113,7 @@ impl Detector {
     #[must_use]
     pub fn new(domains: impl IntoIterator<Item = String>) -> Self {
         Self {
-            domains: domains.into_iter().collect(),
+            domains: Domains::new(domains),
         }
     }
 
@@ -151,9 +151,7 @@ impl Detector {
     }
 
     fn recipients(&self, addresses: &BTreeSet<String>) -> Recipients {
-        let domains = addresses.iter().filter_map(|each| each.rsplit('@').next());
-        let (own, others): (Vec<_>, Vec<_>) =
-            domains.partition(|domain| self.domains.contains(*domain));
+        let (own, others) = self.domains.split(addresses);
         Recipients {
             count: addresses.len(),
             internal: own.len(),
