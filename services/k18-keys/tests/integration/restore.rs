@@ -38,6 +38,14 @@ pub fn last(bench: &Bench) -> Destruction {
     destroyed.last().unwrap().clone()
 }
 
+/// Returns the certificate of the last destruction as it is now. The chain has got it without its
+/// place there.
+pub async fn certified(bench: &Bench) -> Destruction {
+    let id = last(bench).content.id;
+    let certificate = bench.facade.certificate(&call("k17"), &id).await;
+    certificate.unwrap()
+}
+
 #[tokio::test]
 async fn an_erased_ring_stays_erased() {
     let bench = Bench::new(None).await;
@@ -59,7 +67,7 @@ async fn an_erased_ring_stays_erased() {
     finish(&bench).await;
     let refused = code(bench.open(&wrapped).await);
     assert_eq!(refused.as_deref(), Some("forbidden.destroyed"));
-    let again = last(&bench);
+    let again = certified(&bench).await;
     assert_ne!(again.content.id, first.content.id);
     assert_eq!(again.content.subject, first.content.subject);
     assert_eq!(again.content.versions, [1]);

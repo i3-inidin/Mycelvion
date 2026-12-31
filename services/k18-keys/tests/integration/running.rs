@@ -43,6 +43,13 @@ impl Running {
         self.tells("unit without a notice", is_whole).await;
     }
 
+    /// Waits until the unit is ready and has tried to compare its keys, whatever came of it.
+    pub async fn has_compared(&self) {
+        let is_ready = |answer: &str| answer.contains(r#""ready":true"#);
+        let has_tried = |answer: &str| is_ready(answer) && !answer.contains("not compared yet");
+        self.tells("unit that has compared", has_tried).await;
+    }
+
     /// Asks for the health of the unit until the answer is as it should be.
     async fn tells(&self, wanted: &str, is_right: impl Fn(&str) -> bool) {
         let mut answer = String::new();

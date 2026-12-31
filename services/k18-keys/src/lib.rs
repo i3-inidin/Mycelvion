@@ -50,18 +50,22 @@ struct Rhythm {
     pause: Duration,
     /// The time until it is tried again when it has failed.
     again: Duration,
+    /// What is missing until the first round is over.
+    missing: Option<&'static str>,
 }
 
 /// Something is always due.
 const STEADY: Rhythm = Rhythm {
     pause: PULSE,
     again: Duration::from_secs(30),
+    missing: None,
 };
 
 /// Nothing changes for a long time, but at the start many wait for it.
 const COMPARISON: Rhythm = Rhythm {
     pause: Duration::from_mins(1),
     again: PULSE,
+    missing: Some("the keys are not compared yet with the evidence chain"),
 };
 
 /// Something that the facade does by itself as long as the unit runs.
@@ -179,9 +183,10 @@ async fn look_after_evidence(base: &Base, facade: &Arc<Facade>) -> Result<(), Ca
     Ok(())
 }
 
-/// Lets the facade do a duty as long as the unit runs. While it fails, the reason is a notice.
+/// Lets the facade do a duty as long as the unit runs. While it fails, the reason is a notice, and
+/// so is what is missing before the first round.
 fn take_over(base: &Base, name: &'static str, facade: &Arc<Facade>, rhythm: Rhythm, duty: Duty) {
-    let (failed, failure) = watch::channel(None);
+    let (failed, failure) = watch::channel(rhythm.missing.map(str::to_owned));
     let work = repeat(name, Arc::clone(facade), rhythm, duty, failed);
     base.run(name, work);
     base.health
@@ -222,10 +227,10 @@ async fn repeat(
             if let Some(error) = &failure {
                 warn!(error, "{name} does not work");
             } else {
-                info!("{name} works again");
+                info!("{name} works");
             }
         }
-        let Rhythm { pause, again } = rhythm;
+        let Rhythm { pause, again, .. } = rhythm;
         sleep(if failure.is_some() { again } else { pause }).await;
     }
 }

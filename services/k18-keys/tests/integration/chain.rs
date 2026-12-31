@@ -151,7 +151,7 @@ async fn a_refusal_of_k13_is_not_silence() {
         .unwrap();
     kernel.chain.fail(Some("forbidden.denied"));
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
-        unit.shows("destruction list").await;
+        unit.has_compared().await;
         let k02 = unit.caller("k02").await;
         let refused = k02.get("/v1/jwks/k02.access-token").await.unwrap_err();
         assert_eq!(refused, "k18.halted.evidence");

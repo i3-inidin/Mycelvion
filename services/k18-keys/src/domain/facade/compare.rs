@@ -44,7 +44,9 @@ impl Facade {
             Err(_) => comparison.doubt(),
         }
         if before != (comparison.is_open(), comparison.is_done()) {
+            // The purposes that have waited for this get their chance now.
             self.proofs.hurry();
+            self.look_after_store().await;
         }
         let goes_on = compared.is_err() && comparison.is_open();
         if goes_on

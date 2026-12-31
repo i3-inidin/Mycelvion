@@ -9,7 +9,7 @@ use crate::bench::{Bench, code};
 use crate::destruction::{
     FIRST, RING, SECOND, check_proof, compromised, create, destroy, erasure, wrap,
 };
-use crate::restore::{finish, last};
+use crate::restore::{certified, finish, last};
 use crate::running::until;
 
 const TOKENS: &str = "k02.access-token";
@@ -102,7 +102,7 @@ async fn one_order_ends_all_versions_that_are_back() {
     // The copy has both, and the chain has them under two certificates.
     let bench = bench.put_back().await;
     finish(&bench).await;
-    let again = last(&bench);
+    let again = certified(&bench).await;
     assert_eq!(again.content.versions, [1, 2]);
     assert_eq!(again.content.request, erased.content.id);
     check_proof(&bench, &again).await;
