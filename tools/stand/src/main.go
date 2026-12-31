@@ -23,6 +23,7 @@ const usage = `stand [flags] edges          shows who calls and follows whom, fr
 stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] check path     checks the way of two people through the trust kernel
+stand [flags] check readiness  checks that the readiness check finds every unit ready
 stand [flags] check web      checks that somebody can use the web application
 stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] check keys     checks that every component can use its keys, and nobody else
@@ -106,6 +107,8 @@ func check(
 		return checks.Closed(ctx, stand, units)
 	case "path":
 		return checks.Path(ctx, stand, units)
+	case "readiness":
+		return checks.Readiness(ctx, stand)
 	case "web":
 		return checks.Application(ctx, stand, units)
 	case "wiring":

@@ -224,6 +224,7 @@ func TestInstancesKnowEachOther(t *testing.T) {
 	second := content.Services["k14-2"]
 	hasSettings(t, second, map[string]string{
 		"MYCELVION_K14_INSTANCE":  "2",
+		"MYCELVION_K14_FORM":      "first-start",
 		"MYCELVION_K14_INSTANCES": "k14-1:8443,k14-2:8443,k14-3:8443",
 		"MYCELVION_K14_LOG_DIR":   "/data/log_dir",
 
