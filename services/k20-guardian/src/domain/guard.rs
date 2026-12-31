@@ -2,12 +2,13 @@
 //! tool, and one that passes reaches it once.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use http::{HeaderMap, Response};
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
+use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::Use;
 use mycelvion_wire::Timestamp;
 use tracing::error;
@@ -151,8 +152,26 @@ impl Guard {
     /// Returns the token of a request that is blocked before anybody has looked at it, so that K11
     /// learns which execution has ended. What is wrong with a token has no influence on the reason.
     async fn token_in(&self, headers: &HeaderMap) -> Option<Token> {
-        let keys = self.ports.keys.of(token::PURPOSE).await.ok()?;
-        self.own.tokens.read(headers, &keys).ok()
+        let read = |keys: &KeySet| self.own.tokens.read(headers, keys);
+        self.signed(token::PURPOSE, read).await.ok()
+    }
+
+    /// Reads something that others have signed. When the key can be newer than the keys that the
+    /// guardian has, it gets newer ones before it decides: after an emergency rotation K18 signs at
+    /// once with a new key. Without an answer of K18 that is a halt and no block.
+    async fn signed<T>(
+        &self,
+        purpose: &str,
+        read: impl Fn(&KeySet) -> Result<T, Block>,
+    ) -> Result<T, Stop> {
+        let asked = Instant::now();
+        let keys = self.ports.keys.of(purpose).await?;
+        let first = read(&keys);
+        if !first.as_ref().is_err_and(|block| block.needs_keys) {
+            return first.map_err(Stop::from);
+        }
+        let keys = self.ports.keys.since(purpose, asked).await?;
+        read(&keys).map_err(Stop::from)
     }
 
     /// Goes through the checks. The token is kept as soon as its signature is valid.
@@ -166,14 +185,14 @@ impl Guard {
         self.is_open(call)?;
         let asked = self.read(arrived, known).await?;
 
-        let keys = ports.keys.of(token::PURPOSE).await?;
-        let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
+        let read = |keys: &KeySet| own.tokens.read(arrived.headers, keys);
+        let token = &*known.insert(self.signed(token::PURPOSE, read).await?);
         token.check(&asked, &own.tool, (own.clock)())?;
         let state = ports.ledger.state(call, &token.claims.id).await?;
         check_state(token, state)?;
 
-        let keys = ports.keys.of(receipt::PURPOSE).await?;
-        let receipt = own.receipts.read(arrived.headers, &keys)?;
+        let read = |keys: &KeySet| own.receipts.read(arrived.headers, keys);
+        let receipt = self.signed(receipt::PURPOSE, read).await?;
         receipt.check(&asked, token)?;
         receipt.check_contents(&asked, token)?;
         ports.prohibitions.check(call, &asked, token).await?;

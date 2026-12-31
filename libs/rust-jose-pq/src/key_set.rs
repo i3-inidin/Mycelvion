@@ -60,6 +60,21 @@ impl KeySet {
         (found == purpose).then(|| self.find(key_id)).flatten()
     }
 
+    /// Reports whether a newer set of this purpose could have a key that this one lacks.
+    ///
+    /// Versions of a key only grow, and one that was replaced in the usual way stays in the set. So
+    /// one that is older than another version in the set is locked or destroyed, and a newer set
+    /// would not have it either.
+    #[must_use]
+    pub fn may_lack(&self, purpose: &str, key_id: &str) -> bool {
+        let Some((name, version)) = split_version(key_id) else {
+            return false;
+        };
+        let of = name.split_once('/').map(|(found, _)| found);
+        let mut known = self.keys.keys().filter_map(|known| split_version(known));
+        of == Some(purpose) && known.all(|(other, number)| other != name || number < version)
+    }
+
     /// Returns the key the key service signs with for an algorithm.
     #[must_use]
     pub fn active(&self, algorithm: Algorithm) -> Option<&PublicKey> {
@@ -71,6 +86,13 @@ impl KeySet {
     pub fn iter(&self) -> impl Iterator<Item = &PublicKey> {
         self.keys.values()
     }
+}
+
+/// Splits a key reference (`<purpose>/<key>@<version>`) before its version.
+fn split_version(key_id: &str) -> Option<(&str, u32)> {
+    let (name, version) = key_id.rsplit_once('@')?;
+    let number: u32 = version.parse().ok()?;
+    (number.to_string() == version).then_some((name, number))
 }
 
 impl TryFrom<Document> for KeySet {

@@ -18,9 +18,9 @@ Built so far: the way to the sign-in and back, the end of a session, the change 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.11 | called: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut`; `signIn` is opened by the browser |
+| `k01.web.v1` | 0.12 | called: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut`; `signIn` is opened by the browser |
 | `k01.api.v1` | 0.14 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
-| `k01.errors.v1` | 0.6 | which text a person reads for which error |
+| `k01.errors.v1` | 0.8 | which text a person reads for which error |
 
 ## Run locally
 

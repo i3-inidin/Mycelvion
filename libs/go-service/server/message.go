@@ -39,9 +39,18 @@ type Request struct {
 	place *place
 }
 
-// Decode reads the JSON body into a value.
+// errBody marks a body that the schema of its contract allows although one of its values has not the form that
+// the contract means, such as a hash that is too short. That is a mistake of the caller.
+var errBody = errors.New("a value in the body is malformed")
+
+// Decode reads the JSON body into a value. When a handler returns the error for a malformed value, the caller gets
+// invalid.request. Any other error means that the contract and the component do not fit together.
 func (r *Request) Decode(into any) error {
-	if err := json.Unmarshal(r.Body, into); err != nil {
+	err := json.Unmarshal(r.Body, into)
+	switch {
+	case errors.Is(err, wire.ErrMalformed):
+		return fmt.Errorf("decode body of %s: %w: %w", r.Operation.ID, errBody, err)
+	case err != nil:
 		return fmt.Errorf("decode body of %s: %w", r.Operation.ID, err)
 	}
 	return nil

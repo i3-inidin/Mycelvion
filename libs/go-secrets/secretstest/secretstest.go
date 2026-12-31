@@ -65,14 +65,10 @@ func New(t *testing.T, installation *servicetest.Installation) *Vault {
 		Provided: []server.Provided{{
 			Contract: secrets.Contract, Handlers: server.Handlers{"readSecretValue": made.read},
 		}},
-		Verifier: &callctx.Verifier{Keys: noKeys},
+		// No key is known, so the stand-in refuses every token: nobody administers credentials here.
+		Verifier: &callctx.Verifier{Keys: jose.KeySet{}.Check},
 	})
 	return made
-}
-
-// noKeys lets the stand-in refuse every token: nobody administers credentials here.
-func noKeys(context.Context) (jose.KeySet, error) {
-	return jose.KeySet{}, nil
 }
 
 // Settings returns the setting with which a unit finds the stand-in.

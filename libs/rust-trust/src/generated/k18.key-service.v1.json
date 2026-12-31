@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.6.4",
+ "version": "0.6.5",
  "consumers": [
   "k01",
   "k02",
@@ -1166,6 +1166,7 @@
       ]
      },
      "request": {
+      "description": "The process that asked for it. When a restore had brought the key back, the certificate of its first destruction (K18 LLD 6.2)\n",
       "$ref": "#/$defs/common.Id"
      },
      "state": {

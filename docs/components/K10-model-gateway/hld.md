@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (interfaces, 4) |
+| **Version** | 31 Dec 2026, draft 0.3 (what is proven before and after a call, 5; interfaces, 4) |
 | **Build stage** | 1 (complete, ADR-0013) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K10, 3.1 F5, I-02, I-03, I-07, I-14, I-19, I-20; [ADR-0007](../../decisions/ADR-0007.md), [ADR-0013](../../decisions/ADR-0013.md), [ADR-0017](../../decisions/ADR-0017.md); [K03 LLD](../K03-access-decision/lld.md), [K16 HLD](../K16-costs/hld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -52,7 +52,7 @@ K10 is **crossing 2**: the only route from the platform to any model. It is prov
 |---|---|
 | I-02 Models only through crossing 2 | Egress to providers only from K10; network policy blocks others |
 | I-19 Data class before routing | Candidates filtered by K03 `model.use` before any scoring |
-| I-03 No proof, no crossing | `f.model` before the answer is returned |
+| I-03 No proof, no crossing | `f.model` before a provider gets anything, and once more with the end of the call before the answer is returned. Without the first nothing leaves, without the second nobody gets the answer |
 | I-14 No weight changes from use | No fine-tuning path from usage data |
 | I-20 No cloud dependency | Local models via OpenAI-compatible servers (e.g. vLLM) at every site |
 

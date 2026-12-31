@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.27.0",
+ "version": "0.28.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "data_classes": [
    {
     "id": "public",
@@ -275,7 +275,7 @@
    },
    {
     "id": "system.action-check",
-    "description": "Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed change (K08); nothing is decided or executed\n"
+    "description": "Ask K11 what it would say about an action, before a task plan is signed (K02), for a proposed change (K08) or before a person decides about it in a workflow (K07); nothing is decided or executed\n"
    },
    {
     "id": "system.rulebook",

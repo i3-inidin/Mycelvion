@@ -31,14 +31,17 @@ type Tool struct {
 	entry wire.ID
 }
 
-// MailGateway returns a tool that sends mails behind a guardian, admitted in an area.
+// MailGateway returns a tool that sends mails and keeps a log of them, admitted in an area. No guardian stands
+// before it: the test installation has only one, and that is the one of the ERP system.
 func MailGateway(area wire.Area) Tool {
 	return Tool{
 		ID: "mail-gateway", Version: "1.4.0", Area: area,
 		Manifest: map[string]any{
 			"description": "The mail server of the organisation", "protocol": "smtp",
-			"endpoint": "smtp://mail.example.org:465", "tool_class": "C", "guardian": true,
-			"action_types": []string{"mail.send"}, "outcome": map[string]any{"guarantee": "unverifiable"},
+			"endpoint": "smtp://mail.example.org:465", "tool_class": "B", "guardian": false,
+			"action_types": []string{"mail.send"}, "outcome": map[string]any{
+				"guarantee": "verifiable", "correlation_field": "Message-ID", "log_max_lag_s": 60,
+			},
 		},
 		Limits: map[string]any{"action_types": []string{"mail.send"}, "autonomy_ceiling": "supervised"},
 	}

@@ -4,12 +4,15 @@ package requests
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// leftOpen returns an erasure in which K09 has left two objects open and all others are done.
+// leftOpen returns an erasure in which K09 has left two objects open and all others are done. The real K09 lists
+// none so far, because it cannot look for a person in objects of others (K09 LLD 3.7).
 func leftOpen(t *testing.T) (request *Request, first, second wire.ID) {
 	t.Helper()
 	made := Request{ID: wire.NewID(), Kind: Erasure, Note: "please"}.Open([]Holder{
@@ -72,6 +75,41 @@ func TestOnlyWhatIsNamedIsErased(t *testing.T) {
 	decision := Decision{Verdict: Settle, Holder: "k16", Erase: []wire.ID{object}}
 	if err := objection.Decide(decision, noon); !errors.Is(err, ErrUnfit) {
 		t.Errorf("an objection erases objects: %v", err)
+	}
+}
+
+// A legal hold keeps an object for its owner as well as for the person of the request. What is gone already
+// cannot be kept.
+func TestALegalHoldKeepsAnObject(t *testing.T) {
+	const lena, mats = wire.Pseudonym("p-lena"), wire.Pseudonym("p-mats")
+	request, first, second := leftOpen(t)
+	request.Subject = "p-mia"
+	order := Decision{Verdict: Settle, Holder: "k09", Erase: []wire.ID{second, first, second}}
+	if err := request.Decide(order, noon); err != nil {
+		t.Fatal(err)
+	}
+	wanted := []wire.ID{first, second}
+	slices.Sort(wanted)
+	if found := request.Decisions[0].Erase; !slices.Equal(found, wanted) {
+		t.Errorf("erased are %v", found)
+	}
+	belongings := map[wire.ID][]wire.Pseudonym{first: {mats, lena}, second: {}}
+	if found := request.Concerned(belongings); !slices.Equal(found, []wire.Pseudonym{lena, mats, "p-mia"}) {
+		t.Errorf("concerned are %v", found)
+	}
+	for held, kept := range map[wire.Pseudonym][]wire.ID{"p-nobody": nil, mats: {first}, "p-mia": wanted} {
+		err := request.Free(belongings, []wire.Pseudonym{held})
+		if errors.Is(err, ErrHeld) != (kept != nil) {
+			t.Errorf("a hold on %s: %v", held, err)
+		}
+		for _, each := range kept {
+			if !strings.Contains(err.Error(), string(each)) || strings.Contains(err.Error(), "p-") {
+				t.Errorf("a hold on %s says %q", held, err)
+			}
+		}
+	}
+	if err := request.Free(nil, []wire.Pseudonym{"p-mia"}); err != nil {
+		t.Errorf("without the objects: %v", err)
 	}
 }
 

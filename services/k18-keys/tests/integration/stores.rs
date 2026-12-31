@@ -74,18 +74,26 @@ pub async fn wraps(store: &dyn KeyStore) {
     }
 }
 
-/// A destroyed key opens nothing any more, and nobody minds when it is destroyed again.
+/// A destroyed key opens and signs nothing any more, and nobody minds when it is destroyed again.
 pub async fn destroys(store: &dyn KeyStore) {
     let key = created(store, "k12.user/one", Kind::Wrapping).await;
     let other = created(store, "k12.user/other", Kind::Wrapping).await;
     let lost = store.wrap(&key, &[7; 32], b"").await.unwrap();
     let kept = store.wrap(&other, &[7; 32], b"").await.unwrap();
+    assert!(store.has(&key.reference).await.unwrap());
     for _ in 0..2 {
         store.destroy(&key).await.unwrap();
+        assert!(!store.has(&key.reference).await.unwrap());
         let refused = store.open(&key, &lost, b"").await.unwrap_err();
         assert_eq!(refused.code(), "halted.store");
     }
     store.open(&other, &kept, b"").await.unwrap();
+    let kind = Kind::Signing(Algorithm::EdDsa);
+    let key = created(store, "k03.policy/classical", kind).await;
+    store.destroy(&key).await.unwrap();
+    let input = Input::of(MESSAGE, &key).unwrap();
+    let refused = store.sign(&key, &input).await.unwrap_err();
+    assert_eq!(refused.code(), "halted.store");
 }
 
 /// Returns a file that no other test uses.

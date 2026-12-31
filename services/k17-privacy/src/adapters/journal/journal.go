@@ -99,12 +99,19 @@ func (j *Journal) Changed(
 				Pseudonym: request.Subject, Fields: map[string]any{"on_behalf": true},
 			}}
 		}
-	case requests.WasConfirmed:
+	case requests.WasConfirmed, requests.WasRepeated:
 		fields["holder"], fields["result"] = step.Holder, step.Result
 	case requests.WasDelayed:
 		fields["missing"] = step.Missing
 	case requests.WasSettled:
-		fields["holder"] = step.Holder
+		fields["holder"], fields["objects_count"] = step.Holder, len(step.Erase)
+		if len(step.Erase) > 0 {
+			list, err := wire.Canonical(step.Erase)
+			if err != nil {
+				return wire.EvidenceRef{}, fmt.Errorf("list of the objects: %w", err)
+			}
+			fields["objects_hash"] = wire.SHA256(list)
+		}
 	case requests.WasCompleted:
 		fields["proof_hash"] = step.Proof
 	}

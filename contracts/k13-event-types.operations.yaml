@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.63.0
+version: 0.67.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -89,12 +89,14 @@ types:
     fields:
       request: { type: id }
       kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected] }
+      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected, repeated], note: "repeated: what has become of data that came back with a backup after a holder had erased it" }
       due: { type: timestamp }
-      holder: { type: code, note: "for confirmed and settled" }
-      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed" }
+      holder: { type: code, note: "for confirmed, settled and repeated" }
+      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed and repeated" }
       missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
       reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
+      objects_count: { type: number, note: "for settled: how many objects of the holder are to be erased. The entry comes before the erasure; if that fails, K17 keeps no decision, and a repeated one gets an entry of its own. K09 can still erase what it had proven until then" }
+      objects_hash: { type: hash, note: "for settled with objects: over their IDs as a sorted JSON array without spaces" }
       proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }
     persons:
       on_behalf: { type: boolean, personal: true, note: "somebody else opened it for this person" }
@@ -127,11 +129,19 @@ types:
       to: { type: number }
       last_hash: { type: hash }
   k18.key.destroyed:
-    version: 1
+    version: 2
     writers: [k18]
     exact: true
     fields:
-      certificate: { type: id }
+      certificate: { type: id, note: "twice when a restore came between; the later entry has the later dates" }
+      subject: { type: code, values: [ring, key], note: "the whole ring, or one version of a key" }
+      keys:
+        type: ref_list
+        note: >
+          SHA-256 of the reference (<purpose>/<name>@<version>) of every destroyed version. The name of
+          a ring has the pseudonym of its holder and entries stay for good, so the names are not here.
+          After a restore K18 finds by them what has to stay destroyed (K18 LLD 6.2).
+      reason: { type: code, values: [data_subject_erasure, retention_end, compromise, replacement] }
       grade: { type: code, values: [N1, N2] }
       backup_free_from: { type: timestamp }
   k18.update:

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.8 (what a 503 means for an IDM that pushes, section 2; a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -62,6 +62,8 @@ The administrator gives the operator the issuer, the name of the client and the 
 | A group | Its `value` in the list of a person is the identifier that a sign-in brings in the claim `groups` |
 | No longer there | A question about one person or one group by its identifier is answered with 404, or a search with an empty list |
 
+**For a push** (part 1, 6.1) the IDM gets the address `<address of K02>/scim/v2` and a token. After an answer 503 it has to push the same again, and must not give up after a few attempts: K02 cannot do everything at the moment, and the rest comes only with the repetition. A suspension may count already then. While the key of the names is halted, K02 takes the platform from the person at once and still answers 503 (part 1, 8). The same push twice does no harm.
+
 **Keycloak.** Its own claim for groups has paths, which change when somebody renames a group. Instead, each group gets an attribute with its identifier, and a mapper of the type "User Attribute" with aggregated values writes this attribute of all groups, and of the groups above them, into the claim `groups`. For Active Directory and LDAP the group mapper of the user federation fills the attribute with `objectGUID` or `entryUUID`.
 
 Keycloak has a SCIM service for the reconciler (checked with 26.8):
@@ -100,7 +102,7 @@ sequenceDiagram
   B->>K01: code, state, iss
 ```
 
-**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts. A name that the configuration does not have is usually a wrong link of a person, so its refusal has a code of its own (`k02.invalid.connection`).
+**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts. A name that the configuration does not have is usually a wrong link of a person, so its refusal has a code of its own (`k02.invalid.connection`), and K01 raises no alert.
 
 **Values in the browser.** Three values pass through it: the `request_uri` (good for 60 s), the `state` for the IDM (10 min) and the code (60 s). Each is random and good once. K02's database has only their hashes, and what belongs to a value goes with its first use. So neither a second click nor a copied address continues a sign-in.
 

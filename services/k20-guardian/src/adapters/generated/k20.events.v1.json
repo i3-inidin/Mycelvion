@@ -1,11 +1,9 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
  "contract": "k20.events.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k11",
-  "k14",
-  "k15",
   "k21"
  ],
  "events": [

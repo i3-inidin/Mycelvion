@@ -13,6 +13,10 @@ import (
 type Result string
 
 const (
+	// handedOver is the entry before a provider gets the call. Every other result but refused is the end of
+	// one that has this result.
+	handedOver Result = "sent"
+
 	complete Result = "complete"
 	// broken is an answer that broke off, failed a call without an answer.
 	broken Result = "broken"
@@ -34,7 +38,9 @@ type Entry struct {
 	DataClass string `json:"data_class"`
 	Rules     string `json:"routing_rule"`
 	Result    Result `json:"result"`
-	// Reason is the code of the error, unless the result is complete.
+	// RefersTo is the reference to the entry that an end belongs to.
+	RefersTo string `json:"refers_to,omitzero"`
+	// Reason is the code of the error, unless the result is sent or complete.
 	Reason    string   `json:"reason,omitzero"`
 	LeftOut   []string `json:"left_out,omitzero"`
 	TokensIn  int      `json:"tokens_in,omitzero"`
@@ -45,7 +51,9 @@ type Entry struct {
 	Masked    bool      `json:"masked,omitzero"`
 	Fallbacks int       `json:"fallbacks,omitzero"`
 	Prompt    wire.Hash `json:"prompt_hash"`
-	Output    wire.Hash `json:"output_hash,omitzero"`
+	// Sent stands for what the provider gets; only the entry before the call has it.
+	Sent   wire.Hash `json:"sent_hash,omitzero"`
+	Output wire.Hash `json:"output_hash,omitzero"`
 }
 
 // names returns the models that were left out with their reasons. When there are too many for the

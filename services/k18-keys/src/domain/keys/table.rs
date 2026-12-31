@@ -48,8 +48,8 @@ pub trait KeyTable: Send + Sync {
     fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>>;
 
     /// Lists the newest versions that need a successor: of each purpose those that took over
-    /// before a time, and those that are locked. They are sorted by purpose and age; of many only
-    /// the first ones are there.
+    /// before a time, and those that are locked, but none of a ring whose destruction has begun.
+    /// They are sorted by purpose and age; of many only the first ones are there.
     fn due<'a>(
         &'a self,
         latest: &'a [(&'a str, Timestamp)],
@@ -71,6 +71,10 @@ pub trait KeyTable: Send + Sync {
         reference: &'a KeyRef,
         now: Timestamp,
     ) -> Pending<'a, Result<(), Refusal>>;
+
+    /// Reports whether an instance has begun to create a version, as the journal says. It has not
+    /// when it was refused before.
+    fn has_begun<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>>;
 
     /// Reports whether this instance keeps house for all of them. It takes this duty when nobody
     /// has it, and keeps it as long as it is connected.

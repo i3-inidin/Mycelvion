@@ -117,6 +117,16 @@ fn a_description_that_contradicts_itself_is_refused() {
             "twice",
             json!([route(leave, "/{$target}/{$target}", none.clone())]),
         ),
+        (
+            "its place note is no text",
+            json!([{"action": leave, "method": "PUT", "path": "/a", "target": own,
+                "place": "note"}]),
+        ),
+        (
+            "its place year is no text",
+            json!([{"action": leave, "method": "PUT", "path": "/a", "target": own,
+                "place": "year"}]),
+        ),
         // One is no text and no whole number, one can be missing, and nobody knows the last one.
         (
             "days is no parameter",
@@ -192,6 +202,88 @@ fn a_target_whose_resource_cannot_be_in_a_path_is_refused() {
         let reason = reason.unwrap().to_string();
         assert!(reason.starts_with("target hr:one: its"), "{reason}");
     }
+}
+
+#[test]
+fn a_resource_that_no_parameter_can_say_is_refused() {
+    // The second one is an o with a sign of its own for the two dots.
+    let targets = json!([
+        {"name": "files:one", "resource": "K\u{f6}ln"},
+        {"name": "files:two", "resource": "Ko\u{308}ln"},
+    ]);
+    let routes = |route: Value| {
+        let described = serde_json::from_value(json!([route])).unwrap();
+        let described: Vec<Description> = described;
+        let targets = serde_json::from_value(targets.clone()).unwrap();
+        let routes = Routes::new(&described, &types(), targets);
+        routes.err().map(|error| error.to_string())
+    };
+    let mut route = json!({
+        "action": "file.write", "method": "POST", "path": "/files", "target": "files:one",
+        "place": "location",
+    });
+    assert_eq!(routes(route.clone()), None);
+    route["target"] = json!("files:two");
+    let reason = routes(route.clone()).unwrap();
+    let expected = "the resource of files:two is not in Unicode NFC";
+    assert!(reason.ends_with(expected), "{reason}");
+    route["place"] = Value::Null;
+    route["place_inside"] = json!("location");
+    assert_eq!(routes(route), None);
+}
+
+#[test]
+fn a_route_says_whether_its_place_is_the_target_or_inside_it() {
+    let refused = |action: &str, place: Value, inside: Value| {
+        let route = json!({"action": action, "method": "PUT", "path": "/a",
+            "target": "hr:leave/self", "place": place, "place_inside": inside});
+        routes(json!([route])).err()
+    };
+    let (none, location) = (Value::Null, json!("location"));
+    for (place, inside, expected) in [
+        (&location, &none, None),
+        (&none, &location, None),
+        (&none, &none, Some("location names a place")),
+        (&location, &location, Some("both place and place_inside")),
+        (&json!("name"), &none, Some("and not name")),
+        (&none, &json!("name"), Some("and not name")),
+    ] {
+        let reason = refused("file.write", place.clone(), inside.clone());
+        let fits = match (&reason, expected) {
+            (Some(reason), Some(expected)) => reason.contains(expected),
+            (reason, expected) => reason.is_none() && expected.is_none(),
+        };
+        assert!(fits, "{place} and {inside}: {reason:?}");
+    }
+    // The system of a ticket is the target itself, so nobody can say that it is inside it.
+    let system = json!("system");
+    let ticket = |place, inside| refused("ticket.create", place, inside);
+    assert_eq!(ticket(system.clone(), none.clone()), None);
+    let reason = ticket(none.clone(), system).unwrap();
+    assert!(reason.contains("system is always the target"), "{reason}");
+    // A place in the calendar is where people meet, not where the entry is.
+    assert_eq!(refused("calendar.write", none.clone(), none.clone()), None);
+    // A package does not say whether a parameter names a place.
+    let leave = "hr.leave-request";
+    assert_eq!(refused(leave, none.clone(), none.clone()), None);
+    assert_eq!(refused(leave, json!("person"), none.clone()), None);
+    let reason = refused(leave, none, json!("person")).unwrap();
+    assert!(reason.contains("nothing in its action type"), "{reason}");
+}
+
+#[test]
+fn a_resource_that_the_parameter_cannot_have_is_refused() {
+    let refused = |target: &str| {
+        let route = json!({"action": "ticket.create", "method": "POST", "path": "/tickets",
+            "target": target, "place": "system"});
+        routes(json!([route])).err()
+    };
+    assert_eq!(refused("hr:leave/self"), None);
+    // The parameter has no space.
+    let reason = refused("hr:company-01").unwrap();
+    let expected = "system cannot be the resource of hr:company-01: ";
+    assert!(reason.contains(expected), "{reason}");
+    assert!(!reason.contains("company 01"), "{reason}");
 }
 
 #[test]

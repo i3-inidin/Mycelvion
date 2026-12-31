@@ -164,10 +164,70 @@ fn a_request_that_names_files_is_blocked() {
         let asked = translator.read(sent.saying(mail.to_string()).arrived());
         asked.err().map(|block| block.check)
     };
-    let mut mail = json!({"to": ["ada@example.org"], "subject": "Plan", "body": "Enclosed."});
+    let mut mail = json!({"from": "erp:company-01", "to": ["ada@example.org"], "subject": "Plan",
+        "body": "Enclosed."});
     assert_eq!(blocked(&mail), None);
     mail["attachments"] = json!([{"name": "plan.pdf", "passage_or_object": "k09:object/1"}]);
     assert_eq!(blocked(&mail), Some("attachments"));
+}
+
+#[test]
+fn a_file_for_another_place_than_the_target_is_blocked() {
+    let sent = |folder: &str, location: &str| {
+        let file = json!({"location": location, "name": "note.txt", "content": "At ten."});
+        let sent = payment().to(Method::POST, &format!("/folders/{folder}/files"));
+        sent.saying(file.to_string()).arrive()
+    };
+    let asked = sent("team-notes", "team-notes").unwrap();
+    assert_eq!(asked.target.name, "files:team-notes");
+    for location in [
+        "company-01",
+        "files:team-notes",
+        "Team-notes",
+        "team-notes/",
+        "team-notes ",
+        "",
+    ] {
+        let blocked = sent("team-notes", location).err();
+        assert_eq!(blocked.as_deref(), Some("place"), "{location}");
+    }
+    let blocked = sent("company-01", "team-notes").err();
+    assert_eq!(blocked.as_deref(), Some("place"));
+}
+
+#[test]
+fn a_mail_leaves_only_from_the_mailbox_that_is_the_target() {
+    let mut document = Document::read(CONFIGURATION).unwrap();
+    let route = json!({"action": "mail.send", "method": "POST", "path": "/mails",
+        "target": "erp:company-01"});
+    document.rest.routes = vec![serde_json::from_value(route).unwrap()];
+    let translator = document.translator().unwrap();
+    let mut mail = json!({"to": ["ada@example.org"], "subject": "Plan", "body": "-"});
+    let blocked = |mail: &Value| {
+        let sent = payment().to(Method::POST, "/mails");
+        let asked = translator.read(sent.saying(mail.to_string()).arrived());
+        asked.err().map(|block| block.check)
+    };
+    assert_eq!(blocked(&mail), Some("place"), "K11 always says it");
+    for (from, expected) in [("erp:company-01", None), ("erp:company-02", Some("place"))] {
+        mail["from"] = json!(from);
+        assert_eq!(blocked(&mail), expected, "{from}");
+    }
+}
+
+#[test]
+fn a_place_inside_the_target_goes_on() {
+    let mut document = Document::read(CONFIGURATION).unwrap();
+    assert_eq!(document.places_inside(), [""; 0]);
+    let route = json!({"action": "file.write", "method": "POST", "path": "/folders/{$target}/files",
+        "place_inside": "location"});
+    document.rest.routes = vec![serde_json::from_value(route).unwrap()];
+    assert_eq!(document.places_inside(), ["location of file.write"]);
+    let file = json!({"location": "minutes/2027", "name": "note.txt", "content": "At ten."});
+    let sent = payment().to(Method::POST, "/folders/team-notes/files");
+    let translator = document.translator().unwrap();
+    let asked = translator.read(sent.saying(file.to_string()).arrived());
+    assert_eq!(asked.ok().unwrap().target.name, "files:team-notes");
 }
 
 #[test]

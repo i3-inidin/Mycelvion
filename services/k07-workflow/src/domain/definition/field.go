@@ -4,9 +4,12 @@ package definition
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"math"
 	"regexp"
 	"regexp/syntax"
 	"slices"
+	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/expressions"
 )
@@ -72,11 +75,66 @@ func whole(pattern string) bool {
 	return read.Sub[0].Op == syntax.OpBeginText && read.Sub[len(read.Sub)-1].Op == syntax.OpEndText
 }
 
-// check checks what the contract cannot say about a field.
+// check checks what the contract cannot say about a field: that its limits are for its type, and that they
+// leave room for a value.
 func (f Field) check(place string, found *Problems) {
 	if _, err := regexp.Compile(f.Pattern); err != nil {
 		found.add(place+"/pattern", err.Error())
 	}
+	for index, value := range f.Enum {
+		if !f.takes(value) {
+			found.add(place+"/enum/"+strconv.Itoa(index), "is not of the type "+f.Type)
+		}
+	}
+	foreign := f.foreign()
+	for _, member := range names(foreign) {
+		found.add(place+"/"+member, "is only for "+foreign[member])
+	}
+	least, hasLeast := size(f.Minimum)
+	most, hasMost := size(f.Maximum)
+	if hasLeast && hasMost && least > most {
+		found.add(place+"/minimum", "is above the maximum, so no value fits")
+	}
+}
+
+// foreign returns the limits that say nothing about the type of the field, each with what it is for.
+func (f Field) foreign() map[string]string {
+	limits := map[string]string{}
+	if f.Type != "string" {
+		for member, given := range map[string]bool{
+			"format": f.Format != "", "pattern": f.Pattern != "", "maxLength": f.MaxLength > 0,
+		} {
+			if given {
+				limits[member] = "texts"
+			}
+		}
+	}
+	if f.Type != "integer" && f.Type != "number" {
+		for member, limit := range map[string]jsontext.Value{"minimum": f.Minimum, "maximum": f.Maximum} {
+			if len(limit) > 0 {
+				limits[member] = "numbers"
+			}
+		}
+	}
+	return limits
+}
+
+// takes reports whether a value has the type of the field.
+func (f Field) takes(value jsontext.Value) bool {
+	switch value.Kind() {
+	case '"':
+		return f.Type == "string"
+	case 't', 'f':
+		return f.Type == "boolean"
+	}
+	given, isNumber := size(value)
+	return isNumber && (f.Type == "number" || f.Type == "integer" && given == math.Trunc(given))
+}
+
+// size returns a value that is a number.
+func size(value jsontext.Value) (number float64, isNumber bool) {
+	isNumber = len(value) > 0 && json.Unmarshal(value, &number) == nil
+	return number, isNumber
 }
 
 // check checks what the contract cannot say about an object. structured says that no free text may fit.

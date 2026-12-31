@@ -2,6 +2,7 @@
 
 mod around;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ use mycelvion_wire::KeyRef;
 
 use self::around::{Counted, Halted, Held, Limited, Taken};
 use crate::postgres::TestDatabase;
+use crate::running::until;
 
 /// How long backups keep what is destroyed.
 pub const BACKUPS: Duration = Duration::from_hours(720);
@@ -38,38 +40,84 @@ pub struct Bench {
     /// The legal holds that it asks for.
     pub holds: Arc<Held>,
     /// Its database.
-    pub database: TestDatabase,
+    pub database: Arc<TestDatabase>,
 }
 
 impl Bench {
     /// Connects the facade, and lets the key store show what it can do.
     pub async fn new(lacks: Option<Kind>) -> Self {
-        let database = TestDatabase::new().await;
+        let database = Arc::new(TestDatabase::new().await);
+        let keys = database.keys();
+        Self::start(database, Arc::default(), lacks, keys).await
+    }
+
+    /// Makes a copy of the database and of the key store, and waits until the facade has new
+    /// connections.
+    pub async fn back_up(&self) {
+        self.database.back_up().await;
+        until(async || {
+            let compared = self.facade.compare().await;
+            compared.is_ok() && self.wrap().await.is_ok()
+        })
+        .await;
+    }
+
+    /// Puts the last copy of the database and of the key store back, and starts the facade again.
+    pub async fn put_back(self) -> Self {
+        self.database.put_back().await;
+        self.restart().await
+    }
+
+    /// Starts the facade again with the same database.
+    pub async fn restart(self) -> Self {
+        let keys = self.database.keys();
+        Self::start(self.database, self.evidence, None, keys).await
+    }
+
+    /// Lets time pass since the database was used.
+    pub async fn rest(&self, time: &str) {
+        let statement = format!(
+            "UPDATE comparison SET until = until - interval '{time}',
+                running = running - interval '{time}'"
+        );
+        self.change(&statement).await;
+    }
+
+    /// Starts a facade with a database, the evidence chain and the file of a key store. While K13
+    /// is away the facade cannot compare the first two.
+    pub async fn start(
+        database: Arc<TestDatabase>,
+        evidence: Arc<Taken>,
+        lacks: Option<Kind>,
+        keys: PathBuf,
+    ) -> Self {
         let table = Arc::new(database.tables().await);
         let (entries, writer) = Entries::new(Arc::clone(table.access()));
         tokio::spawn(async { drop(writer.await) });
-        let store = TestStore::open(database.directory.join("keys.json")).unwrap();
+        let store = TestStore::open(keys).unwrap();
         let store = Arc::new(Counted::new(store, lacks));
         let journal = Arc::new(Limited::new(entries));
-        let evidence: Arc<Taken> = Arc::default();
         let (halts, holds): (Arc<Halted>, Arc<Held>) = (Arc::default(), Arc::default());
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
         let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
         let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
-        let used_holds = Arc::clone(&holds);
+        let (used_holds, list) = (Arc::clone(&holds), Arc::clone(&table));
         let ports = Ports {
             table,
             store: used_store,
             journal: used_journal,
             sections,
             destructions,
+            list,
             evidence: used_evidence,
             halts: used_halts,
             holds: used_holds,
         };
         let facade = Facade::new(Rules::parse(RULES).unwrap(), BACKUPS, ports);
-        facade.look_after_store().await;
         facade.look_after_evidence().await.unwrap();
+        let is_away = *evidence.is_away.lock().unwrap();
+        assert_eq!(facade.compare().await.is_err(), is_away);
+        facade.look_after_store().await;
         Self {
             facade,
             journal,

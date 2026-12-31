@@ -42,6 +42,14 @@ type holderPart struct {
 	ObjectsOpen  int                `json:"objects_open,omitzero"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+	Repetition   *repetition        `json:"repetition,omitempty"`
+}
+
+// repetition is what has become of data that had come back with a backup.
+type repetition struct {
+	At     wire.Timestamp  `json:"at"`
+	Result requests.Result `json:"result"`
+	Note   string          `json:"note,omitzero"`
 }
 
 // destroyedKey is an order to K18 to destroy a ring of the person.
@@ -75,6 +83,9 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 	}
 	for index, each := range request.Parts {
 		part := holderPart{Component: each.Component, State: each.State, Asked: moment(each.Asked)}
+		if last := each.Repetition; !last.At.IsZero() {
+			part.Repetition = &repetition{last.At, last.Result, last.Note}
+		}
 		if each.State != requests.PartWaiting {
 			part.Confirmed, part.Export, part.Note = moment(each.Confirmed), each.Said.Export != "", each.Said.Note
 			part.Evidence, part.Certificates = each.Said.Evidence, each.Said.Certificates

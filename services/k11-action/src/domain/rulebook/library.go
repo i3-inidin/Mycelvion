@@ -170,18 +170,24 @@ func (l *Library) InForce(ctx context.Context) ([]Document, error) {
 	return l.proven(ctx, l.Shelf.Active)
 }
 
-// Read returns every version of the documents of an area and of the product, for the person behind the call.
-func (l *Library) Read(ctx context.Context, area wire.Area) ([]Document, error) {
+// MayRead returns nil when K03 lets the person behind the call read the rules of an area, and ErrNotAllowed when
+// it does not.
+func (l *Library) MayRead(ctx context.Context, area wire.Area) error {
 	decided, err := l.Rights.Decide(ctx, decision.Question{
 		Action: "rule.read", Resource: decision.Resource{
 			Type: "RuleSet", ID: string(area), Attributes: map[string]any{"area": area},
 		},
 	})
-	if err != nil {
-		return nil, err
+	if err == nil && !decided.Allowed() {
+		return ErrNotAllowed
 	}
-	if !decided.Allowed() {
-		return nil, ErrNotAllowed
+	return err
+}
+
+// Read returns every version of the documents of an area and of the product, for the person behind the call.
+func (l *Library) Read(ctx context.Context, area wire.Area) ([]Document, error) {
+	if err := l.MayRead(ctx, area); err != nil {
+		return nil, err
 	}
 	return l.proven(ctx, func(ctx context.Context) ([]Document, error) { return l.Shelf.Of(ctx, area) })
 }
