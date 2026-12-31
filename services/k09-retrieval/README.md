@@ -10,7 +10,7 @@ Built so far are questions by words and by meaning with passages as evidence, pa
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.18 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase`, `exportRecords` |
+| `k09.retrieval.v1` | 0.19 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listStatements`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `checkReferences`, `erase`, `exportRecords` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
@@ -60,6 +60,6 @@ Health as in every unit. One log line per request, without content. The unit is 
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
 - K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
 - What belongs to a person goes only to K17, and only for a request for access that K17 has sent. An erasure asks K17 for legal holds first. Every confirmation says that K09 has not looked for the person in objects of others.
-- Otherwise only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
+- Otherwise only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions, or compares what it cites, gets IDs, numbers, states and references, no names and no content.
 - A change takes effect only with its entry in the evidence chain (I-03). If the transaction fails after the entry was written, the entry stands for a change without effect.
 - `trust` cannot be set: it follows from who can write into the source (ADR-0037), and a wish for another value is refused.
