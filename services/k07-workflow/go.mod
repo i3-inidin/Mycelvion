@@ -9,19 +9,24 @@ godebug (
 )
 
 require (
+	cel.dev/cel-go v0.33.5
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
 	go.temporal.io/api v1.64.4
 	go.temporal.io/sdk v1.53.0
+	go.yaml.in/yaml/v3 v3.0.4
 	google.golang.org/grpc v1.83.2
 	google.golang.org/protobuf v1.36.11
 )
 
 require (
+	cel.dev/expr v0.25.1 // indirect
+	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/facebookgo/clock v0.0.0-20150410010913-600d898af40a // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
@@ -31,7 +36,6 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.29.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/nats-io/nats.go v1.56.0 // indirect
 	github.com/nats-io/nkeys v0.4.16 // indirect
@@ -44,6 +48,7 @@ require (
 	github.com/stretchr/objx v0.5.2 // indirect
 	github.com/stretchr/testify v1.10.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/exp v0.0.0-20240823005443-9b4947da3948 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
