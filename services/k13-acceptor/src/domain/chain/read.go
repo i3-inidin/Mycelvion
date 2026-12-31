@@ -23,10 +23,12 @@ var ErrNotFound = errors.New("the chain does not have it")
 
 // Query selects entries. An empty field does not restrict them.
 type Query struct {
-	Source string
-	Run    wire.ID
-	Type   string
-	Area   wire.Area
+	// Component is the source of the unit whose name is the number of a component. It selects what all units of
+	// the component have written, e.g. k09 and k09-ingest.
+	Component string
+	Run       wire.ID
+	Type      string
+	Area      wire.Area
 	// From and To bound the time of acceptance; an entry accepted at To is not selected.
 	From, To wire.Timestamp
 	// First is the lowest sequence number, Limit the highest number of entries.

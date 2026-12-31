@@ -24,7 +24,7 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 |---|---|---|
 | `k13.checkpoints.v1` | 0.4 | provided |
 | `k13.configuration.v1` | 0.2 | read at the start |
-| `k13.evidence.v1` | 0.7 | called: `treeHead`, `consistencyProof`, for the beginning of an epoch `getEntry` and `inclusionProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
+| `k13.evidence.v1` | 0.8 | called: `treeHead`, `consistencyProof`, for the beginning of an epoch `getEntry` and `inclusionProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
 | `k13.events.v1` | 0.3 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
 | `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint` |
 | RFC 3161 | – | called: the time-stamping authorities that the operator has chosen |

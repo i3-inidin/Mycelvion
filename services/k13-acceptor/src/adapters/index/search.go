@@ -61,8 +61,12 @@ func (i *Index) conditions(size uint64, query chain.Query) *conditions {
 	made.add("epoch = ", i.epoch)
 	made.add("sequence >= ", query.First)
 	made.add("sequence < ", size)
+	if query.Component != "" {
+		made.texts = append(made.texts, fmt.Sprintf("(source = %s OR starts_with(source, %s))",
+			made.value(query.Component), made.value(query.Component+"-")))
+	}
 	for _, each := range [...]struct{ column, value string }{
-		{"source", query.Source}, {"run", string(query.Run)}, {"type", query.Type}, {"area", string(query.Area)},
+		{"run", string(query.Run)}, {"type", query.Type}, {"area", string(query.Area)},
 	} {
 		if each.value != "" {
 			made.add(each.column+" = ", each.value)
