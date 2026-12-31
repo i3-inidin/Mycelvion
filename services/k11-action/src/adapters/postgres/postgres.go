@@ -50,6 +50,8 @@ type Journal interface {
 	// Settled says and proves what became of an execution and with it of its attempt, lets Notes keep both
 	// entries, and tells K16 whether the action counts.
 	Settled(ctx context.Context, tx pgx.Tx, settled execution.Execution) error
+	// Resolved does the same for an outcome that nobody knew at first, but K16 has counted the action by then.
+	Resolved(ctx context.Context, tx pgx.Tx, resolved execution.Execution) error
 	// Adopted proves that a version of a rule is in force, and lets Notes keep the entry.
 	Adopted(ctx context.Context, tx pgx.Tx, adopted rulebook.Document) error
 	// Prove brings everything into the evidence chain that waits for it.

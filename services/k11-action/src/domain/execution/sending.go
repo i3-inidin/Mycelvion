@@ -119,6 +119,9 @@ func (j *job) send(ctx context.Context) Execution {
 		j.warn(ctx, "an action was not sent by its adapter", err)
 		return begun.unsent(whyUnsent(err))
 	}
+	if said.State == Blocked && begun.Guardian != "" {
+		j.awaitBlock(ctx)
+	}
 	return begun.became(said)
 }
 

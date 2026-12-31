@@ -59,7 +59,8 @@ func (s *stage) sending(declared declaration.Declaration, key string) execution.
 	return execution.Execution{
 		ID: wire.NewID(), Declared: declared, Caller: "k06-proxy", Key: key, Content: wire.SHA256([]byte(key)),
 		State: execution.Sending, Guarantee: installation.Unverifiable, Started: s.now(),
-		Until: s.now().Add(2 * time.Minute), Rulebook: "0123456789abcdef", Sent: wire.SHA256([]byte("content")),
+		Until: s.now().Add(2 * time.Minute), Guardian: guardian,
+		Rulebook: "0123456789abcdef", Sent: wire.SHA256([]byte("content")),
 		Receipt: execution.Receipt{
 			Signed: jose.SignatureSet{
 				Payload: "e30", Signatures: []jose.SetSignature{{Protected: "e30", Signature: "b25l"}},
