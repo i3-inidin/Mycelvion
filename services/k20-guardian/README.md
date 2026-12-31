@@ -12,7 +12,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 |---|---|---|
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.2 | the errors of the unit |
-| `k20.events.v1` | 0.5 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
+| `k20.events.v1` | 0.6 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
 | `k20.configuration.v1` | 0.4 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
@@ -49,6 +49,8 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 The unit reads the document once, when it starts. A document that does not match its contract, that contradicts itself, or whose trust anchor cannot be read, ends the start.
 
 ## Operations
+
+**An installation can have only one guardian for now**, and so only one tool behind it: all guardians would share a name and the subject of their events, and one could report for another that nothing was sent ([LLD](../../docs/components/K20-guardians/lld.md) 5.1, L20-10). Nothing checks this yet. Several instances of the one guardian are no problem.
 
 Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements, and questions about the routes `routes`. `refusals` counts what an agent wanted and did not get, by agent, tool, type of the action and code, when the signature of the action token is valid. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
 
