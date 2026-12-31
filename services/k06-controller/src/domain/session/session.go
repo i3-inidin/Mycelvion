@@ -5,6 +5,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -54,7 +55,17 @@ var (
 	ErrStolen = errors.New("another key has used the ticket of the session before")
 	// ErrNobody says that nobody is there to whom the agent could talk.
 	ErrNobody = errors.New("nobody is there in this session")
+	// errLeaves is the ErrEnded of a session that ends with this very change.
+	errLeaves = fmt.Errorf("%w with this call", ErrEnded)
 )
+
+// Stays reports whether a change has to be written down although it has returned an error: the rule
+// of two has refused something, the session has ended with the change, or somebody else has its
+// ticket.
+func Stays(err error) bool {
+	var refusal *marks.Refusal
+	return errors.As(err, &refusal) || errors.Is(err, errLeaves) || errors.Is(err, ErrStolen)
+}
 
 // Room is the sandbox of a session and the key that was made in it.
 type Room struct {
@@ -94,7 +105,7 @@ type Session struct {
 	Room  Room  `json:"room"`
 	Right Right `json:"right,omitzero"`
 	// Marks only ever switch on. Class is the highest data class that was read, and Refused has the
-	// marks that the session wanted and must not have, once that is in the evidence chain.
+	// marks that the session wanted and must not have.
 	Marks   marks.Set `json:"marks"`
 	Class   string    `json:"class,omitzero"`
 	Refused marks.Set `json:"refused,omitzero"`
@@ -128,6 +139,11 @@ type Session struct {
 	Leaving   Reason    `json:"leaving,omitzero"`
 	Ended     time.Time `json:"ended,omitzero"`
 	EndReason Reason    `json:"end_reason,omitzero"`
+	// Fault is the code of the error that did not let the session start.
+	Fault string `json:"fault,omitzero"`
+
+	// Revision counts the changes, for whoever waits for the next one. The store sets it.
+	Revision int64 `json:"-"`
 
 	writes Writes
 }

@@ -60,6 +60,14 @@ type Starter struct {
 	Person    wire.Pseudonym `json:"person,omitzero"`
 }
 
+// String names the starter among all others.
+func (s Starter) String() string {
+	if s.Person == "" {
+		return s.Component
+	}
+	return s.Component + "/" + string(s.Person)
+}
+
 // Input is what a session works on. The texts are elsewhere, sealed; here are their names.
 type Input struct {
 	Text        wire.ID  `json:"text"`
@@ -85,6 +93,8 @@ type Basis struct {
 	Version    string         `json:"version,omitzero"`
 	Manifest   wire.Hash      `json:"manifest,omitzero"`
 	Deployment wire.ID        `json:"deployment,omitzero"`
+	// Definition is the hash of what the brief says about the agent: its manifest and its tools.
+	Definition wire.Hash `json:"definition,omitzero"`
 	// Principal has delegated: the person, or a service account. Person may see what is said in the
 	// session: the same one, or whoever instructs the agent of the account.
 	Principal  wire.Pseudonym `json:"principal,omitzero"`

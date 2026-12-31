@@ -19,27 +19,39 @@ type Writes struct {
 }
 
 // Fact is something that others have to know about, from the events or the evidence chain.
-type Fact string
+type Fact struct {
+	Change Change
+	// Refused is the mark that the session must not have, when something was held back. Action is
+	// what would have brought it, and Tool what would have done that, if it is known.
+	Refused marks.Mark
+	Action  string
+	Tool    string
+}
 
-// The facts, as the evidence type k06.session calls them.
+// Change says what has happened to a session.
+type Change string
+
+// The changes that others hear of, as the evidence type k06.session calls them.
 const (
-	Began Fact = "started"
-	Over  Fact = "ended"
+	Began Change = "started"
+	Held  Change = "blocked"
+	Over  Change = "ended"
 )
 
 // Step is a step as those see it who may see the session: without what it was about.
 type Step struct {
-	Number  int
-	Kind    string
-	Target  string
-	Result  string
-	Attempt int
+	Number  int    `json:"number"`
+	Kind    string `json:"kind"`
+	Target  string `json:"target,omitzero"`
+	Result  string `json:"result"`
+	Attempt int    `json:"attempt"`
 	// Reason is the code of the error.
-	Reason string
+	Reason string `json:"reason,omitzero"`
 	// Marks are those of the session after the step.
-	Marks marks.Set
-	Began time.Time
-	Took  time.Duration
+	Marks marks.Set `json:"marks"`
+	Began time.Time `json:"began"`
+	// Took is in milliseconds.
+	Took int64 `json:"took"`
 }
 
 // Kinds and results of steps, as the contract calls them.
@@ -55,20 +67,20 @@ const (
 // News is something that the agent program is told: words, a decision, or a ticket to open the
 // session once more. Text and Ticket name what was sealed.
 type News struct {
-	Number      int
-	Text        wire.ID
-	Voice       Voice
-	Declaration wire.ID
-	Decision    Decision
-	Ticket      wire.ID
+	Number      int      `json:"number"`
+	Text        wire.ID  `json:"text,omitzero"`
+	Voice       Voice    `json:"voice,omitzero"`
+	Declaration wire.ID  `json:"declaration,omitzero"`
+	Decision    Decision `json:"decision,omitzero"`
+	Ticket      wire.ID  `json:"ticket,omitzero"`
 }
 
 // Decision is what people have decided about a declaration (K11 LLD 3.4).
 type Decision struct {
 	// State is confirmed, rejected or expired.
-	State string
+	State string `json:"state"`
 	// Expires is the time until which a confirmation counts.
-	Expires time.Time
+	Expires time.Time `json:"expires,omitzero"`
 }
 
 // Closing is something elsewhere that is open when a session has ended.

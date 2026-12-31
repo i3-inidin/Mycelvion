@@ -13,8 +13,11 @@ import (
 // after a time of waiting.
 const enough = 5 * time.Minute
 
+// noSandbox is the code of a start of which nobody has heard any more.
+const noSandbox = "unavailable.sandbox"
+
 // Open binds the session to the key that its sandbox has made. The ticket counts once; the same key
-// may repeat the call when the answer was lost. After ErrStolen the session has to end.
+// may repeat the call when the answer was lost. With ErrStolen the session ends.
 func (s *Session) Open(ticket string, key Key, now time.Time) error {
 	switch {
 	case s.State == Ended:
@@ -22,6 +25,7 @@ func (s *Session) Open(ticket string, key Key, now time.Time) error {
 	case wire.SHA256([]byte(ticket)) != s.Room.Ticket:
 		return ErrTicket
 	case s.Room.Used && s.Room.Key != key:
+		s.End(Failed, now)
 		return ErrStolen
 	}
 	s.Room.Key, s.Room.Used, s.Seen = key, true, now
@@ -47,7 +51,7 @@ func (s *Session) Work(now time.Time) error {
 		return nil
 	}
 	s.State, s.Seen, s.Ends = Running, now, now.Add(time.Duration(s.Limits.Work))
-	s.writes.Facts = append(s.writes.Facts, Began)
+	s.writes.Facts = append(s.writes.Facts, Fact{Change: Began})
 	return nil
 }
 
@@ -214,11 +218,24 @@ func (s *Session) ends() []time.Time {
 // EndIfDue ends a session whose time is over, and reports whether it was.
 func (s *Session) EndIfDue(now time.Time) bool {
 	due, reason := s.Due()
-	if s.State == Ended || now.Before(due) {
+	switch {
+	case s.State == Ended || now.Before(due):
 		return false
+	case s.State == Starting:
+		s.Fail(noSandbox, now)
+	default:
+		s.End(reason, now)
 	}
-	s.End(reason, now)
 	return true
+}
+
+// Fail ends a session that could not start, with the code of the error. Whoever repeats the request
+// for it gets the same answer.
+func (s *Session) Fail(code string, now time.Time) {
+	if s.State == Starting {
+		s.Fault = code
+	}
+	s.End(Failed, now)
 }
 
 // Leave ends the session after the call that is under way, or at once if there is none.
@@ -258,5 +275,5 @@ func (s *Session) End(reason Reason, now time.Time) {
 	s.State, s.EndReason, s.Ended = Ended, reason, now
 	s.Call, s.Leaving, s.Question, s.Since = nil, "", "", time.Time{}
 	s.writes.Closings = append(s.writes.Closings, s.open()...)
-	s.writes.Facts = append(s.writes.Facts, Over)
+	s.writes.Facts = append(s.writes.Facts, Fact{Change: Over})
 }

@@ -103,9 +103,12 @@ func NewPlan(id wire.ID, ends time.Time, items []Item) Plan {
 	return made
 }
 
-// Check returns why the agent program must not plan these steps. The error wraps ErrPlan, ErrUsedUp
-// or ErrNotBuilt, or a marks.Refusal.
-func (s *Session) Check(items []Item, classes marks.Classes) error {
+// Propose begins the call in which K02 signs a plan of these steps, if the agent program may plan
+// them. The error wraps ErrEnded, ErrBusy, ErrUsedUp, ErrPlan or ErrNotBuilt, or a marks.Refusal.
+func (s *Session) Propose(items []Item, classes marks.Classes, now, until time.Time) error {
+	if err := s.free(now); err != nil {
+		return err
+	}
 	if left := s.Limits.Steps - s.Planned; len(items) > left {
 		return fmt.Errorf("%w: %d steps are left", ErrUsedUp, left)
 	}
@@ -121,10 +124,10 @@ func (s *Session) Check(items []Item, classes marks.Classes) error {
 			err = fmt.Errorf("%w: steps have the numbers 1, 2, 3", ErrPlan)
 		}
 		if err != nil {
-			return fmt.Errorf("step %d: %w", index+1, err)
+			return fmt.Errorf("step %d: %w", index+1, s.block(err, item.Action, ""))
 		}
 	}
-	return nil
+	return s.Hold(now, until)
 }
 
 // check returns why a step does not fit to the session.

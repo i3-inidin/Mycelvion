@@ -4,6 +4,7 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -21,7 +22,7 @@ type Call struct {
 	Until time.Time `json:"until"`
 }
 
-// Hold begins a call that is no step: a plan or a token at K02.
+// Hold begins a call that is no step: for a plan or a token at K02.
 func (s *Session) Hold(now, until time.Time) error {
 	if err := s.free(now); err != nil {
 		return err
@@ -39,7 +40,7 @@ func (s *Session) Release(now time.Time) error {
 	s.Call, s.Seen = nil, now
 	if s.Leaving != "" {
 		s.End(s.Leaving, now)
-		return ErrEnded
+		return errLeaves
 	}
 	return nil
 }
@@ -52,6 +53,8 @@ type Use struct {
 	Kind    Kind
 	Object
 	Class string
+	// Tool is what would act, for an action.
+	Tool string
 }
 
 // Enter begins the call for a step, if it is what the plan says, something is left of the limits,
@@ -80,7 +83,7 @@ func (s *Session) Enter(use Use, classes marks.Classes, now, until time.Time) er
 			return err
 		}
 		if s.Marks, err = allowed.Add(s.Marks, marks.External); err != nil {
-			return err
+			return s.block(err, use.Action, use.Tool)
 		}
 	}
 	if task.State == TaskReady {
@@ -113,15 +116,23 @@ func (t *Task) takes(use Use) error {
 	return nil
 }
 
-// Block notes that the rule of two did not let something happen, and reports whether this mark was
-// refused for the first time. The session goes on without it.
-func (s *Session) Block(mark marks.Mark) bool {
-	first := !s.Refused.Has(mark)
-	s.Refused = s.Refused.With(mark)
+// block notes that the rule of two did not let an action happen, and returns the refusal. The
+// session goes on without it, and others hear of the first refusal of each mark. Any other error comes
+// back as it is.
+func (s *Session) block(err error, action, tool string) error {
+	var refusal *marks.Refusal
+	if !errors.As(err, &refusal) {
+		return err
+	}
+	if !s.Refused.Has(refusal.Mark) {
+		s.writes.Facts = append(s.writes.Facts,
+			Fact{Change: Held, Refused: refusal.Mark, Action: action, Tool: tool})
+	}
+	s.Refused = s.Refused.With(refusal.Mark)
 	if s.State == Running {
 		s.State = Blocked
 	}
-	return first
+	return err
 }
 
 // Verdict says how the call for a step has ended.
@@ -218,6 +229,6 @@ var kinds = map[Kind]string{Reading: "knowledge", Thinking: "model", Writing: "a
 func (s *Session) record(task *Task, result, reason string, now time.Time) {
 	s.writes.Steps = append(s.writes.Steps, Step{
 		Number: task.Step, Kind: kinds[task.Kind], Target: task.Target, Result: result, Reason: reason,
-		Attempt: task.Attempt, Marks: s.Marks, Began: task.Began, Took: now.Sub(task.Began),
+		Attempt: task.Attempt, Marks: s.Marks, Began: task.Began, Took: now.Sub(task.Began).Milliseconds(),
 	})
 }

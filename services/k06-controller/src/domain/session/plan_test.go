@@ -55,11 +55,15 @@ func planned(t *testing.T, items ...session.Item) *session.Session {
 // file lets a session file a plan, and returns its ID.
 func file(t *testing.T, made *session.Session, items ...session.Item) wire.ID {
 	t.Helper()
-	must(t, made.Check(items, classes))
-	must(t, made.Hold(start, start.Add(time.Minute)))
+	must(t, propose(made, items...))
 	id := wire.NewID()
 	must(t, made.File(session.NewPlan(id, start.Add(20*time.Minute), items), start))
 	return id
+}
+
+// propose asks for a plan.
+func propose(made *session.Session, items ...session.Item) error {
+	return made.Propose(items, classes, start, start.Add(time.Minute))
 }
 
 // use returns the call for a step of the plan, in its next attempt.
@@ -124,13 +128,13 @@ func TestWhatAPlanMayHave(t *testing.T) {
 			change(read, func(item *session.Item) { item.Scopes = []string{"read:mailbox/self"} }),
 		}},
 	} {
-		if err := running(t).Check(test.items, classes); !errors.Is(err, test.err) {
+		if err := propose(running(t), test.items...); !errors.Is(err, test.err) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	quiet := running(t, func(basis *session.Basis) { basis.Profile = []marks.Mark{marks.Sensitive} })
 	var refusal *marks.Refusal
-	if err := quiet.Check([]session.Item{write}, classes); !errors.As(err, &refusal) {
+	if err := propose(quiet, write); !errors.As(err, &refusal) {
 		t.Errorf("an effect outside of an agent that must not have one: %v", err)
 	}
 }

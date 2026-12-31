@@ -20,10 +20,10 @@ func TestATicketOpensForOneKey(t *testing.T) {
 	must(t, made.Open(ticket, key, start))
 	must(t, made.Open(ticket, key, start.Add(time.Second)))
 	thief := session.Key{Public: "public", Thumbprint: "of somebody else"}
-	if err := made.Open(ticket, thief, start); !errors.Is(err, session.ErrStolen) || made.Room.Key != key {
-		t.Errorf("another key: %v", err)
+	err := made.Open(ticket, thief, start)
+	if !errors.Is(err, session.ErrStolen) || !session.Stays(err) || made.State != session.Ended {
+		t.Errorf("another key: %s, %v", made.State, err)
 	}
-	made.End(session.Failed, start)
 	if err := made.Open(ticket, key, start); !errors.Is(err, session.ErrEnded) {
 		t.Errorf("after the end: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestTheTimeForWorkBeginsWithTheBrief(t *testing.T) {
 	if made.State != session.Running || !made.Ends.Equal(later.Add(work)) {
 		t.Errorf("%s until %s", made.State, made.Ends)
 	}
-	if writes := made.Take(); !slices.Equal(writes.Facts, []session.Fact{session.Began}) {
+	if writes := made.Take(); !slices.Equal(writes.Facts, []session.Fact{{Change: session.Began}}) {
 		t.Errorf("%+v", writes)
 	}
 }
@@ -91,9 +91,22 @@ func TestASessionEndsByItself(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestASessionThatDidNotStartSaysWhy(t *testing.T) {
 	silent := starting(t)
-	if due, reason := silent.Due(); !due.Equal(start.Add(quiet)) || reason != session.Failed {
-		t.Errorf("a sandbox that does not come: %s, %s", due, reason)
+	if silent.EndIfDue(start.Add(quiet-1)) || !silent.EndIfDue(start.Add(quiet)) {
+		t.Errorf("a sandbox that does not come: %s", silent.State)
+	}
+	if silent.EndReason != session.Failed || silent.Fault != "unavailable.sandbox" {
+		t.Errorf("%s, %s", silent.EndReason, silent.Fault)
+	}
+	refused := starting(t)
+	refused.Fail("forbidden.delegation", start)
+	begun := running(t)
+	begun.Fail("forbidden.delegation", start)
+	if refused.Fault != "forbidden.delegation" || begun.Fault != "" || begun.EndReason != session.Failed {
+		t.Errorf("%q, %q", refused.Fault, begun.Fault)
 	}
 }
 
@@ -217,7 +230,8 @@ func TestASessionLeavesAfterItsCall(t *testing.T) {
 	if err := made.Hear(wire.NewID(), start); !errors.Is(err, session.ErrEnded) {
 		t.Errorf("a session that leaves still listens: %v", err)
 	}
-	if err := made.Release(start); !errors.Is(err, session.ErrEnded) || made.EndReason != session.FeatureOff {
+	err := made.Release(start)
+	if !errors.Is(err, session.ErrEnded) || !session.Stays(err) || made.EndReason != session.FeatureOff {
 		t.Errorf("%s, %v", made.EndReason, err)
 	}
 	idle := running(t)
@@ -249,7 +263,7 @@ func TestTheEndClosesWhatIsOpen(t *testing.T) {
 				session.SandboxOpen, session.DeclarationOpen, session.GrantOpen, session.RuntimeOpen,
 			}
 		}
-		if !slices.Equal(kinds, want) || !slices.Equal(writes.Facts, []session.Fact{session.Over}) {
+		if !slices.Equal(kinds, want) || !slices.Equal(writes.Facts, []session.Fact{{Change: session.Over}}) {
 			t.Errorf("%s: %v, %v", reason, kinds, writes.Facts)
 		}
 		if made.EndReason != reason || made.Call != nil || len(made.Take().Closings) != 0 {

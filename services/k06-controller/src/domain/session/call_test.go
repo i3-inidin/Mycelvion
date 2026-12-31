@@ -26,7 +26,7 @@ func TestAStepRuns(t *testing.T) {
 		t.Fatalf("%+v", steps)
 	}
 	last := steps[1]
-	if last.Number != 1 || last.Kind != "knowledge" || last.Took != 2*time.Second || last.Marks != touched.Marks {
+	if last.Number != 1 || last.Kind != "knowledge" || last.Took != 2000 || last.Marks != touched.Marks {
 		t.Errorf("%+v", last)
 	}
 }
@@ -91,10 +91,10 @@ func TestAFailedStepHasOneMoreAttempt(t *testing.T) {
 	if made.Plan != nil || !slices.Equal(writes.Closings, want) || writes.Steps[1].Attempt != 2 {
 		t.Errorf("%+v", writes)
 	}
-	if err = made.Check([]session.Item{write}, classes); !errors.Is(err, session.ErrPlan) {
+	if err = propose(made, write); !errors.Is(err, session.ErrPlan) || session.Stays(err) {
 		t.Errorf("the same in a new plan: %v", err)
 	}
-	must(t, made.Check([]session.Item{read}, classes))
+	must(t, propose(made, read))
 	unproven := planned(t, write)
 	run(t, unproven, 1, session.Outcome{Verdict: session.StepFailed})
 	if unproven.Plan != nil {
@@ -159,7 +159,7 @@ func TestAModelGetsNothingBelowItsClass(t *testing.T) {
 	if err := enter(made, use(made, 1)); !errors.Is(err, session.ErrPlan) {
 		t.Errorf("%v", err)
 	}
-	if err := made.Check([]session.Item{below}, classes); !errors.Is(err, session.ErrPlan) {
+	if err := propose(made, below); !errors.Is(err, session.ErrPlan) {
 		t.Errorf("in a new plan: %v", err)
 	}
 	next := read
@@ -174,8 +174,18 @@ func TestAModelGetsNothingBelowItsClass(t *testing.T) {
 
 func TestABlockedSessionGoesOn(t *testing.T) {
 	made := planned(t, read)
-	if !made.Block(marks.External) || made.Block(marks.External) || made.State != session.Blocked {
-		t.Errorf("%s, %+v", made.State, made.Refused)
+	made.Profile = []marks.Mark{marks.Untrusted}
+	made.Take()
+	var refusal *marks.Refusal
+	for range 2 {
+		err := propose(made, write)
+		if !errors.As(err, &refusal) || !session.Stays(err) || made.State != session.Blocked || made.Call != nil {
+			t.Fatalf("%s, %v", made.State, err)
+		}
+	}
+	held := session.Fact{Change: session.Held, Refused: marks.External, Action: "calendar.create"}
+	if facts := made.Take().Facts; !slices.Equal(facts, []session.Fact{held}) || !made.Refused.External {
+		t.Errorf("others hear of %+v", facts)
 	}
 	run(t, made, 1, session.Outcome{})
 	if made.State != session.Running {
@@ -183,9 +193,13 @@ func TestABlockedSessionGoesOn(t *testing.T) {
 	}
 	locked := planned(t, write)
 	locked.Profile = []marks.Mark{marks.Untrusted}
-	var refusal *marks.Refusal
-	if err := enter(locked, use(locked, 1)); !errors.As(err, &refusal) || locked.Call != nil {
+	call := use(locked, 1)
+	call.Tool = "graph"
+	if err := enter(locked, call); !errors.As(err, &refusal) || locked.Call != nil || locked.Marks.External {
 		t.Errorf("%v", err)
+	}
+	if facts := locked.Take().Facts; len(facts) != 1 || facts[0].Tool != "graph" {
+		t.Errorf("%+v", facts)
 	}
 }
 
@@ -202,14 +216,14 @@ func TestTheEndCutsTheCall(t *testing.T) {
 	if writes.Closings[0].Kind != session.SandboxOpen || writes.Closings[1].Name != plan {
 		t.Errorf("%+v", writes.Closings)
 	}
-	if err := made.Settle(session.Outcome{}, start); !errors.Is(err, session.ErrEnded) {
+	if err := made.Settle(session.Outcome{}, start); !errors.Is(err, session.ErrEnded) || session.Stays(err) {
 		t.Errorf("a result after the end: %v", err)
 	}
 	leaving := planned(t, write)
 	must(t, enter(leaving, use(leaving, 1)))
 	leaving.Leave(session.Revoked, start)
 	err := leaving.Settle(session.Outcome{}, start)
-	if !errors.Is(err, session.ErrEnded) || leaving.EndReason != session.Revoked {
+	if !errors.Is(err, session.ErrEnded) || !session.Stays(err) || leaving.EndReason != session.Revoked {
 		t.Errorf("%s, %v", leaving.EndReason, err)
 	}
 	if steps := leaving.Take().Steps; steps[len(steps)-1].Result != session.OK {
