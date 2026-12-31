@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Makes the contracts in `contracts/` executable for Rust ([I-21](../../docs/01-high-level-design.md), [ADR-0042](../../docs/decisions/ADR-0042.md)): which operation a request is for, who may call it, whether requests, answers, events of a stream and entries of the evidence chain match their schemas, and errors with their chain back to the origin. It is the counterpart of [`go-contract`](../go-contract/README.md) and [`go-problem`](../go-problem/README.md). Consumers: `rust-service`, K18, K20.
+Makes the contracts in `contracts/` executable for Rust ([I-21](../../docs/01-high-level-design.md), [ADR-0042](../../docs/decisions/ADR-0042.md)): which operation a request is for, who may call it, whether requests, answers, events and entries of the evidence chain match their schemas, and errors with their chain back to the origin. It is the counterpart of [`go-contract`](../go-contract/README.md) and [`go-problem`](../go-problem/README.md). Consumers: `rust-service`, K18, K20.
 
 ## Contracts
 
@@ -34,4 +34,4 @@ None.
 - Faults name fields and never their values, so they may go to the log and to the caller.
 - A JSON text with a double member name is refused, because two readers could understand it differently.
 - An operation without a declared caller class makes the contract unusable; it is never open by omission.
-- Not supported yet, and refused instead of ignored: bodies that are forms. Contracts for events (AsyncAPI) and the personal fields of evidence are not read yet.
+- Not supported yet, and refused instead of ignored: bodies that are forms. The consumers of events and the personal fields of evidence are not read yet.

@@ -16,7 +16,7 @@ A unit calls `Database::start` in its build function with its settings, its step
 
 `query` and `execute` run one statement on a connection that all requests share. The server works on them one after the other, so they have to be short, and one statement is one transaction. Work that takes longer, or that needs several statements, opens a connection of its own with `Database::access`. Nothing is repeated: when an answer is lost, the caller gets `Fault::Away` and does not know whether the statement has changed something.
 
-Not here, because no Rust component needs it: messages that belong to a change (`outbox` in Go), answers kept for repeated requests (`once`), and tables of a library.
+Events that belong to a change are in [rust-events](../rust-events/README.md). Not here, because no Rust component needs them: answers kept for repeated requests (`once` in Go), and tables of a library.
 
 ## Contracts
 
