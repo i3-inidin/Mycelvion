@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.9.0",
+ "version": "0.10.0",
  "consumers": [
   "k01",
   "k02",
@@ -1738,7 +1738,7 @@
     "$ref": "#/$defs/common.Id"
    },
    "k11-rulebook.RuleDocument": {
-    "description": "A version of a rule document. Its tests are only in the answer for a single version.",
+    "description": "A version of a rule document. A list of them leaves out the tests.",
     "type": "object",
     "required": [
      "content",
@@ -1797,7 +1797,7 @@
     }
    },
    "k11-rulebook.RuleContent": {
-    "description": "What somebody proposes. It never changes afterwards; a change is a new version.",
+    "description": "What a version of a rule document says. It never changes; a change is a new version. Only a proposal and the answer about a single version always have the tests.\n",
     "type": "object",
     "required": [
      "id",
@@ -1807,8 +1807,7 @@
      "reason_code",
      "owner",
      "action_types",
-     "rego",
-     "tests"
+     "rego"
     ],
     "additionalProperties": false,
     "properties": {
@@ -2170,8 +2169,30 @@
    "op.listRuleDocuments.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "k11-rulebook.RuleProposal": {
+    "description": "What somebody proposes",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-rulebook.RuleContent"
+     },
+     {
+      "type": "object",
+      "required": [
+       "tests"
+      ],
+      "properties": {
+       "tests": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k11-rulebook.RuleTest"
+        }
+       }
+      }
+     }
+    ]
+   },
    "op.proposeRuleDocument.request": {
-    "$ref": "#/$defs/k11-rulebook.RuleContent"
+    "$ref": "#/$defs/k11-rulebook.RuleProposal"
    },
    "op.proposeRuleDocument.201": {
     "$ref": "#/$defs/k11-rulebook.RuleDocument"
@@ -2201,8 +2222,24 @@
     "type": "string",
     "maxLength": 128
    },
+   "k11-rulebook.TestedRuleDocument": {
+    "description": "A version of a rule document with its tests",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-rulebook.RuleDocument"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "content": {
+        "$ref": "#/$defs/k11-rulebook.RuleProposal"
+       }
+      }
+     }
+    ]
+   },
    "op.getRuleDocument.200": {
-    "$ref": "#/$defs/k11-rulebook.RuleDocument"
+    "$ref": "#/$defs/k11-rulebook.TestedRuleDocument"
    },
    "op.getRuleDocument.403": {
     "$ref": "#/$defs/common.Problem"

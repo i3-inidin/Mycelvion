@@ -5,7 +5,7 @@ title: "K11 rulebook (contract k11.rulebook.v1)"
 description: >
   Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated
   (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them
-  with its own evaluator on its own facts (K20 LLD 2). Version 0.2.0.
+  with its own evaluator on its own facts (K20 LLD 2). Version 0.3.0.
 x-mycelvion-contract: k11.rulebook.v1
 x-mycelvion-consumers: [k01, k08, k20]
 $ref: "#/$defs/RuleDocument"
@@ -32,9 +32,11 @@ $defs:
     enum: [prohibition, condition, referral, exception]
   ReasonCode: { type: string, pattern: "^[a-z][a-z0-9_]{1,62}$" }
   RuleContent:
-    description: What somebody proposes. It never changes afterwards; a change is a new version.
+    description: >
+      What a version of a rule document says. It never changes; a change is a new version. Only a
+      proposal and the answer about a single version always have the tests.
     type: object
-    required: [id, tier, type, title, reason_code, owner, action_types, rego, tests]
+    required: [id, tier, type, title, reason_code, owner, action_types, rego]
     additionalProperties: false
     properties:
       id: { $ref: "#/$defs/RuleId" }
@@ -148,6 +150,13 @@ $defs:
         minItems: 2
         maxItems: 200
         items: { $ref: "#/$defs/RuleTest" }
+  RuleProposal:
+    description: What somebody proposes
+    allOf:
+      - $ref: "#/$defs/RuleContent"
+      - type: object
+        required: [tests]
+        properties: { tests: { type: array, items: { $ref: "#/$defs/RuleTest" } } }
   RuleTest:
     type: object
     required: [name, expected, input]
@@ -157,7 +166,7 @@ $defs:
       expected: { type: boolean, description: Whether the rule speaks (denies, refers or relaxes) in this case }
       input: { $ref: "#/$defs/RuleInput" }
   RuleDocument:
-    description: A version of a rule document. Its tests are only in the answer for a single version.
+    description: A version of a rule document. A list of them leaves out the tests.
     type: object
     required: [content, version, state, hash]
     properties:
@@ -178,6 +187,13 @@ $defs:
       justification: { type: string, maxLength: 1000, description: Why the second person approved or rejected it }
       changed: { $ref: "common.yaml#/$defs/Timestamp", description: Time of the last change of the state }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  TestedRuleDocument:
+    description: A version of a rule document with its tests
+    allOf:
+      - $ref: "#/$defs/RuleDocument"
+      - type: object
+        properties:
+          content: { $ref: "#/$defs/RuleProposal" }
   RuleStep:
     type: object
     required: [version, mode, justification]
