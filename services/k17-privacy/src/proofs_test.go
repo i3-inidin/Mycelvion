@@ -105,7 +105,7 @@ func TestAProofPackageWaitsForItsCheckpoint(t *testing.T) {
 	s.notice("without a proof package for an hour: 1; they wait", true)
 	s.notary.change(func(n *notary) { n.failure = "" })
 	s.sign()
-	if found := s.ends(mia, made.ID); len(found.entries) != 8 || found.files["certificates.json"] != nil {
+	if found := s.ends(mia, made.ID); len(found.entries) != proven || found.files["certificates.json"] != nil {
 		t.Errorf("proven are %q", found.entries)
 	}
 	s.notice("requests of people", false)
@@ -165,7 +165,7 @@ func TestAfterARestoreOfK13(t *testing.T) {
 	if err := json.Unmarshal(found.files["request.json"], &said); err != nil {
 		t.Fatal(err)
 	}
-	if len(said.Evidence) != 8 || !slices.Equal(said.WithoutProof, said.Evidence) || len(found.entries) != 0 {
+	if len(said.Evidence) != proven || !slices.Equal(said.WithoutProof, said.Evidence) || len(found.entries) != 0 {
 		t.Errorf("without a proof are %v of %v; proven are %q", said.WithoutProof, said.Evidence, found.entries)
 	}
 }

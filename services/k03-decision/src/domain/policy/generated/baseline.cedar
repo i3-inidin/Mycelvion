@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 7. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 8. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")

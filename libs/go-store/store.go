@@ -152,7 +152,9 @@ func (s *Store) end(ctx context.Context, log *slog.Logger) {
 }
 
 // serverOf returns the name in the certificate of the database server.
-func serverOf(base *unit.Base) string { return base.Settings.Optional("DATABASE_SERVER", "k18-database") }
+func serverOf(base *unit.Base) string {
+	return base.Settings.Optional("DATABASE_SERVER", "k18-database")
+}
 
 // configure reads the settings of the connection; standard is the number of connections without a setting.
 // Nothing comes from the variables that PostgreSQL clients read by themselves.
