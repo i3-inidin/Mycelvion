@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.41.0",
+ "version": "0.42.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -81,7 +81,7 @@
   },
   {
    "type": "f.answer",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k05"
    ],
@@ -1169,6 +1169,11 @@
    "type.f.answer": {
     "type": "object",
     "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
      "answer_hash": {
       "$ref": "#/$defs/common.Hash"
      },

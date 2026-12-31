@@ -103,7 +103,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.access` | K03 | Decision, rule and version, reason code |
 | `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
 | `f.model` | K10 | Model, provider, data class, routing rule, result and reason, models left out, tokens, costs; one entry per provider that received the call, or one with result `refused` when nothing left K10 (K10 LLD 3.4) |
-| `f.answer` | K05 | Answer hash, evidence references, outcome with the reason, task and question class, status, abstention yes/no, memory entries used (references only) |
+| `f.answer` | K05 | Entry of the question, which has exactly one end; answer hash, evidence references, outcome with the reason, task and question class, status, abstention yes/no, memory entries used (references only) |
 | `k05.conversation` | K05 | Conversation that was destroyed, or claims taken out of it because an original was deleted (I-09); reason, never content |
 | `w.ingest`, `w.rights`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, version of the rights with a hash of the readers, kind of derivative |
 | `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
