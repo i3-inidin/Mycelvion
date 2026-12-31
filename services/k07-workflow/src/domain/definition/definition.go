@@ -102,6 +102,9 @@ func (d *Definition) complete() {
 		if _, twice := d.position[step.ID]; !twice {
 			d.position[step.ID] = index
 		}
+		if step.Kind == TaskStep && len(step.Outcomes) == 0 {
+			step.Outcomes = []string{"done"}
+		}
 		if step.Next != "" {
 			continue
 		}

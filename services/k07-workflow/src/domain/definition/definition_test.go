@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/expressions"
 )
 
 // file returns a definition of the tests.
@@ -89,6 +90,23 @@ func TestWrongDefinitionsAreRefused(t *testing.T) {
 		{"a pattern that is none", "^ORD-[0-9]{6}$", "^ORD-(", "/inputs/order/pattern", "missing"},
 		{"a member that is missing", "[rating]", "[ratings]", "/forms/review/required", "there is no member ratings"},
 		{"a member that is there twice", "[rating]", "[rating, rating]", "/forms/review/required", "twice"},
+		{"no condition", "price_cents < 100000", "price_cents", "/steps/1/when", "not true or false"},
+		{"a result of a later step", "steps.ask.output.price_cents <", "steps.approve.output.rating <",
+			"/steps/1/when", "undefined field 'approve'"},
+		{"a result that may be missing", "'count': inputs.count", "'by': steps.approve.outcome",
+			"/steps/4/params", "ask has(steps.approve) first"},
+		{"a remark in a condition", "steps.approve.outcome ==", "steps.approve.output.remark ==",
+			"/steps/3/when", "free text"},
+		{"a wish in an action", "{'order': inputs.order", "{'order': inputs.wish", "/steps/4/params", "free text"},
+		{"a wish in a message", "{ order: inputs.order", "{ order: inputs.wish", "/steps/5/values/order", "free text"},
+		{"a filter without its event", "event.order ==", "order ==", "/steps/6/filter", "undeclared reference"},
+		{"nothing to show", "[inputs, ask]", "[inputs, cheap]", "/steps/2/shows", "no earlier step with an output"},
+		{"a decision about the unseen", "[inputs, ask]", "[ask]", "/steps/2/decision/binds_to", "not see the inputs"},
+		{"a preview of no action", "preview: buy", "preview: tell", "/steps/2/preview", "no later action"},
+		{"a preview of the unknown", "'count': inputs.count",
+			"'count': has(steps.approve) ? steps.approve.output.rating : 1", "/steps/2/preview", "'approve'"},
+		{"nobody with other eyes", "{ group: purchasing }", "{ run_person: true }",
+			"/steps/2/decision/four_eyes", "nobody can decide"},
 	} {
 		t.Run(change.name, func(t *testing.T) {
 			text := file(t, "every-kind")
@@ -101,12 +119,43 @@ func TestWrongDefinitionsAreRefused(t *testing.T) {
 	}
 }
 
+func TestTheWayDecidesWhatAStepCanRead(t *testing.T) {
+	const text = `
+name: two-ways
+version: 1.0.0
+purpose: act-on-behalf
+steps:
+  - { id: first, kind: task, title: Decide, assignee: { run_person: true }, timeout: P1D, else: last }
+  - { id: after, kind: condition, when: steps.first.outcome == 'done', then: MORE, else: end }
+  - { id: last, kind: condition, when: steps.first.outcome == 'done', then: end, else: end }`
+	_, err := read(strings.Replace(text, "MORE", "end", 1))
+	expect(t, err, "/steps/2/when", "undefined field 'first'")
+	_, err = read(strings.Replace(text, "MORE", "last", 1))
+	expect(t, err, "/steps/2/when", "ask has(steps.first) first")
+}
+
+func TestConditionsAreReady(t *testing.T) {
+	read, err := read(file(t, "every-kind"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, _ := read.Step("cheap")
+	offer := map[string]any{"output": map[string]any{"price_cents": int64(500)}}
+	holds, err := step.When.Holds(expressions.Values{expressions.Steps: map[string]any{"ask": offer}})
+	if err != nil || !holds {
+		t.Errorf("a cheap offer is not cheap: %v", err)
+	}
+}
+
 func TestAfterAHandOverOnlyPeopleAct(t *testing.T) {
 	text := file(t, "hand-over")
 	_, err := read(strings.Replace(text, "assignee: { group: support-leads }", "assignee: { run_person: true }", 1))
 	expect(t, err, "/steps/1", "only waits and tasks for groups")
 	_, err = read(strings.Replace(text, "steps:", "inputs: { note: { type: boolean } }\nsteps:", 1))
 	expect(t, err, "/inputs", "the event of the trigger")
+	const wait = "  - { id: more, kind: wait, app: shop, event: e, timeout: P1D, filter: event.a == inputs.contact }"
+	_, err = read(text + wait)
+	expect(t, err, "/steps/2/filter", "ask has(inputs.contact) first")
 }
 
 // expect fails the test when the error does not name the problem.

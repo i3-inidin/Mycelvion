@@ -4,7 +4,7 @@
 
 Runs admitted workflows with their steps, tasks for people and hooks. Design: [HLD](../../docs/components/K07-workflows-apps/hld.md), [LLD](../../docs/components/K07-workflows-apps/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k07.unavailable.not_built` until it is built. The connection with the engine and the reader of definitions are there, but no operation uses them yet.
+The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k07.unavailable.not_built` until it is built. The connection with the engine and the reader of definitions, which also checks their expressions, are there, but no operation uses them yet.
 
 ## Contracts
 

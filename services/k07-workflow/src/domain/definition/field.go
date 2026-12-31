@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"slices"
+
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/expressions"
 )
 
 // Object has exactly the members that are described.
@@ -34,6 +36,30 @@ type Field struct {
 // person, because it can say anything, also to an agent (K07 LLD 4).
 func (f Field) Free() bool {
 	return f.Type == "string" && len(f.Enum) == 0 && f.Format == "" && !whole(f.Pattern)
+}
+
+// kind says what an expression gets when it reads the field.
+func (f Field) kind() expressions.Kind {
+	switch {
+	case f.Type == "integer":
+		return expressions.Whole
+	case f.Type == "number":
+		return expressions.Number
+	case f.Type == "boolean":
+		return expressions.Truth
+	case f.Free():
+		return expressions.FreeText
+	}
+	return expressions.Text
+}
+
+// seen returns what expressions see of an object that they find under a path.
+func (o Object) seen(path string) *expressions.Object {
+	members := make(map[string]expressions.Member, len(o.Properties))
+	for name, field := range o.Properties {
+		members[name] = expressions.Member{Kind: field.kind(), Maybe: !slices.Contains(o.Required, name)}
+	}
+	return &expressions.Object{Path: path, Members: members}
 }
 
 // whole reports whether a pattern describes a text from its beginning to its end. ^a|b$ does not: it fits

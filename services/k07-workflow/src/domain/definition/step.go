@@ -38,19 +38,33 @@ type Step struct {
 	// Timeout is how long it takes at most; 0 is as long as the run.
 	Timeout Span `json:"timeout"`
 
-	// Extracts is the schema of what an agent answers. Without it the answer is a text.
-	Extracts Reference `json:"extraction_schema"`
+	// Input is what an agent gets as its task, and Extracts the schema of what it answers. Without a schema
+	// the answer is a text.
+	Input    Expression `json:"input"`
+	Extracts Reference  `json:"extraction_schema"`
 
-	// Assignee gets the task, and fills in the Form.
+	// Params are the parameters of an action.
+	Params Expression `json:"params"`
+
+	// Assignee gets the task. Shows names the results that the person sees for it, and Preview the later
+	// action whose parameters they see. They fill in the Form and choose one of the Outcomes.
 	Assignee People    `json:"assignee"`
+	Shows    []string  `json:"shows"`
+	Preview  string    `json:"preview"`
 	Form     Reference `json:"form"`
+	Outcomes []string  `json:"outcomes"`
+	Decision *Decision `json:"decision"`
 
-	// Duration is how long a wait lasts that waits for no event.
-	Duration Span `json:"duration"`
+	// When is what a condition asks.
+	When Expression `json:"when"`
+
+	// Duration is how long a wait lasts that waits for no event. Filter says which event ends the others.
+	Duration Span       `json:"duration"`
+	Filter   Expression `json:"filter"`
 
 	// Template is the text of a message or a campaign, Values has an expression for each place in it.
-	Template string            `json:"template"`
-	Values   map[string]string `json:"values"`
+	Template string                 `json:"template"`
+	Values   map[string]*Expression `json:"values"`
 
 	// MemberTask is what each person confirms who gets the message of a campaign.
 	MemberTask MemberTask `json:"member_task"`
@@ -66,6 +80,15 @@ type People struct {
 	Person    wire.Pseudonym `json:"person"`
 	Group     string         `json:"group"`
 	RunPerson bool           `json:"run_person"`
+}
+
+// Decision has the rules for a task in which somebody decides (K07 LLD 3.1).
+type Decision struct {
+	// BindsTo names the parts that must not change until the decision: definition, inputs, outputs, preview.
+	BindsTo []string `json:"binds_to"`
+	// FourEyes keeps the person of the run and everybody who has decided in it before from deciding.
+	FourEyes       bool `json:"four_eyes"`
+	ReasonRequired bool `json:"reason_required"`
 }
 
 // MemberTask is the confirmation that a campaign asks for.

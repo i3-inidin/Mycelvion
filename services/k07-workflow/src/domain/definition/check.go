@@ -1,4 +1,5 @@
-// What the contract cannot say about a definition: its order, its names and its times (K07 LLD 2.1).
+// What the contract cannot say about a definition (K07 LLD 2.1): its order, its names and its times. The
+// expressions are checked last, because the order says what they can read.
 
 package definition
 
@@ -25,6 +26,9 @@ func (d *Definition) check() Problems {
 	}
 	for _, name := range names(d.Templates) {
 		d.Templates[name].check("/templates/"+name, &found)
+	}
+	if len(found) == 0 {
+		d.checkExpressions(&found)
 	}
 	return found
 }
