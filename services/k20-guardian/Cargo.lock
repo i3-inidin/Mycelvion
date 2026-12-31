@@ -1066,13 +1066,11 @@ dependencies = [
 name = "mycelvion-store"
 version = "0.1.0"
 dependencies = [
- "http",
  "mycelvion-callctx",
  "mycelvion-contract",
  "mycelvion-identity",
  "mycelvion-service",
  "mycelvion-wire",
- "serde_json",
  "thiserror",
  "tokio",
  "tokio-postgres",
