@@ -42,8 +42,12 @@ func TestOldKeysOpenOldNotes(t *testing.T) {
 	old, current := checkpointtest.New(t, "1"), checkpointtest.New(t, "2")
 	keys := slices.Concat(current.Keys, old.Keys)
 	for _, signer := range []*checkpointtest.Signer{old, current} {
-		if read, err := checkpoint.Open(signer.Note(t, tree), origin, keys...); err != nil || read != tree {
-			t.Errorf("read %+v, %v", read, err)
+		read, by, err := checkpoint.OpenBy(signer.Note(t, tree), origin, keys...)
+		if err != nil || read != tree {
+			t.Fatalf("read %+v, %v", read, err)
+		}
+		if len(by) != 2 || by[0].KeyID != signer.Keys[0].KeyID || by[1].KeyID != signer.Keys[1].KeyID {
+			t.Errorf("signed by %+v", by)
 		}
 	}
 	_, err := checkpoint.Open(old.Note(t, tree), origin, current.Keys...)
