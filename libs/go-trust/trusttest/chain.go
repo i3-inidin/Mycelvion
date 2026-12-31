@@ -4,6 +4,7 @@ package trusttest
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json/jsontext"
 	"net/http"
 	"reflect"
@@ -15,10 +16,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+//go:embed generated/k13.errors.v1.json
+var errorsOfK13 []byte
 
 // Chain is an evidence chain in memory.
 type Chain struct {
@@ -69,7 +72,7 @@ type Person struct {
 // startChain starts the stand-in.
 func startChain(kernel *Kernel) *Chain {
 	kernel.t.Helper()
-	chain := &Chain{catalogue: servicetest.Catalogue(kernel.t, "k13"), places: map[string]int{}}
+	chain := &Chain{catalogue: problem.MustLoad("k13", errorsOfK13), places: map[string]int{}}
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
 		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
 		"searchEntries": chain.searchEntries, "getEntry": chain.getEntry, "inclusionProof": chain.inclusionProof,
@@ -77,7 +80,7 @@ func startChain(kernel *Kernel) *Chain {
 	return chain
 }
 
-// Fail lets every write fail with a reason such as halted.provider, and the chain says that it is
+// Fail lets every write fail with a reason such as halted.provider or halted.log, and the chain says that it is
 // halted; an empty reason ends that.
 func (c *Chain) Fail(reason string) {
 	c.mu.Lock()

@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,31 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+// HaltWrapping halts the wrapping key of a purpose, as K14 does with the scope key: until Release it neither
+// wraps nor opens anything, and all other keys go on.
+func (v *Vault) HaltWrapping(purpose string) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.halted = append(v.halted, purpose)
+}
+
+// Release ends every halt of a wrapping key.
+func (v *Vault) Release() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.halted = nil
+}
+
+// useWrapping does the same as use for a wrapping key, which can be halted on its own. An attempt during the halt
+// counts as well. The caller holds the lock.
+func (v *Vault) useWrapping(operation, purpose string) (map[string]any, error) {
+	note, err := v.use(operation, purpose)
+	if err == nil && slices.Contains(v.halted, purpose) {
+		return nil, v.catalogue.New("halted.halt")
+	}
+	return note, err
+}
 
 // wrap encrypts a data key, normally a new one.
 func (v *Vault) wrap(_ context.Context, request *server.Request) (*server.Answer, error) {
@@ -31,7 +57,7 @@ func (v *Vault) wrap(_ context.Context, request *server.Request) (*server.Answer
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	note, err := v.use("wrap", order.Purpose)
+	note, err := v.useWrapping("wrap", order.Purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +101,7 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	if err := v.ofPerson(request, purpose, holder); err != nil {
 		return nil, err
 	}
-	note, err := v.use("unwrap", purpose)
+	note, err := v.useWrapping("unwrap", purpose)
 	if err != nil {
 		return nil, err
 	}
