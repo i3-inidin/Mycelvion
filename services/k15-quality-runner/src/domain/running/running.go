@@ -52,8 +52,13 @@ type Run struct {
 	Results []judging.Result
 }
 
-// ErrRunning says that another run is taking place.
-var ErrRunning = errors.New("another quality run is taking place")
+var (
+	// ErrRunning says that another run is taking place.
+	ErrRunning = errors.New("another quality run is taking place")
+	// ErrEnded says that a run does not take place any more: it was silent for so long that it counts as
+	// interrupted.
+	ErrEnded = errors.New("the quality run has ended already")
+)
 
 // Assistant answers the test people.
 type Assistant interface {
@@ -68,9 +73,9 @@ type Chain interface {
 	Missing(ctx context.Context, entries []wire.EvidenceRef) ([]wire.EvidenceRef, error)
 }
 
-// Records keeps the runs.
+// Records keeps the runs. What changes a run returns ErrEnded when it has ended already.
 type Records interface {
-	// Tidy ends runs that nobody carries out any more, and deletes those that are too old.
+	// Tidy ends a run that nobody carries out any more, and deletes those that are too old.
 	Tidy(ctx context.Context) error
 	// Last returns the run of a test set that began last, or nil.
 	Last(ctx context.Context, testSet string) (*Run, error)

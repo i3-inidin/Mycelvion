@@ -6,6 +6,8 @@ package standin
 import (
 	"context"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"sync"
@@ -149,22 +151,32 @@ func (c *Chain) inclusion(_ context.Context, request *server.Request) (*server.A
 	sequence, errSequence := strconv.ParseUint(request.Query.Get("sequence"), 10, 64)
 	size, errSize := strconv.ParseUint(request.Query.Get("size"), 10, 64)
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if reason := c.failures["inclusionProof"]; reason != "" {
+	reason := c.failures["inclusionProof"]
+	c.mu.Unlock()
+	if reason != "" {
 		return nil, c.catalogue.New(reason)
 	}
-	if errSequence != nil || errSize != nil || size > c.tree.Size() {
-		return nil, c.catalogue.New("invalid.not_found")
-	}
-	raw, err := c.tree.InclusionProof(sequence, size)
-	if err != nil {
+	hashes, err := c.Prove(sequence, size)
+	if err := errors.Join(errSequence, errSize, err); err != nil {
 		return nil, c.catalogue.New("invalid.not_found", problem.WithCause(err))
 	}
+	return server.JSON(http.StatusOK, map[string]any{"sequence": sequence, "size": size, "hashes": hashes}), nil
+}
+
+// Prove returns the proof that an entry is in the tree of a size. With it the K13 of a trusttest.Kernel
+// can prove the same.
+func (c *Chain) Prove(sequence, size uint64) ([]wire.Hash, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if size > c.tree.Size() {
+		return nil, fmt.Errorf("the tree has %d entries, not %d", c.tree.Size(), size)
+	}
+	raw, err := c.tree.InclusionProof(sequence, size)
 	hashes := make([]wire.Hash, len(raw))
 	for index, each := range raw {
 		hashes[index] = hashOf(each)
 	}
-	return server.JSON(http.StatusOK, map[string]any{"sequence": sequence, "size": size, "hashes": hashes}), nil
+	return hashes, err
 }
 
 // hashOf returns a raw hash in the form of the contracts.
