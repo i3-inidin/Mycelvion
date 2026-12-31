@@ -77,6 +77,35 @@ test("whoever cannot go to another area reads that they are still in the one bef
   await assertAccessible(page);
 });
 
+test("a person learns of another area also when the answer of K01 is lost", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  await page.getByLabel("Your question").fill(DRAFT);
+  k01.losing.add("chooseArea");
+  k01.failing.set("glanceAtSession", "unavailable.provider");
+  await page.getByRole("button", { name: "Change the area" }).click();
+  await page.getByRole("button", { name: "Go to latvia" }).click();
+  assert.match(await alert(page), /The platform does not answer/);
+  await page.getByText("whether you are in the area estonia or in latvia").waitFor();
+  assert.equal(await page.getByText("You are still in the area").count(), 0);
+  await assertAccessible(page);
+  k01.failing.clear();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.getByText("Area: latvia").waitFor();
+  assert.equal(await page.getByLabel("Your question").inputValue(), "");
+  assert.equal(await heading(page, CHOICE).count(), 0);
+});
+
+test("without an answer and without a change the person learns that they have stayed", async (t) => {
+  const { k01, page } = await visitInTwo(t);
+  k01.failing.set("chooseArea", undefined);
+  await page.getByLabel("Your question").fill(DRAFT);
+  await page.getByRole("button", { name: "Change the area" }).click();
+  await page.getByRole("button", { name: "Go to latvia" }).click();
+  await page.getByText("You are still in the area estonia, not in latvia.").waitFor();
+  assert.match(await alert(page), /The platform does not answer/);
+  assert.equal(await page.getByLabel("Your question").inputValue(), DRAFT);
+});
+
 test("a person who does not belong to the chosen area any more is signed out", async (t) => {
   const { k01, page } = await visitInTwo(t);
   await page.getByRole("button", { name: "Change the area" }).click();

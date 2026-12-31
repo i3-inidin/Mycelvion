@@ -18,6 +18,8 @@ export class FakeSessions implements Sessions {
   readonly calls: string[] = [];
   /** Who is signed in. */
   person = "p-1";
+  /** The area in which they work. */
+  area = "estonia";
   /** When the session ends if nobody uses it. */
   unusedUntil: number;
   /** When it ends in any case. */
@@ -37,7 +39,7 @@ export class FakeSessions implements Sessions {
   get session(): Session {
     const at = Math.min(this.unusedUntil, this.ends);
     const end = { at: new Date(at), isFinal: at === this.ends };
-    return { person: this.person, area: "estonia", areas: ["estonia"], end };
+    return { person: this.person, area: this.area, areas: ["estonia", "latvia"], end };
   }
 
   /** Returns the session, as long as its time is not over. */
@@ -76,6 +78,11 @@ export class FakeSessions implements Sessions {
   /** Signs out. */
   end(): Promise<void> {
     return this.#answer("end", () => undefined);
+  }
+
+  /** Signs out if the time is over, which it is not as long as this K01 answers at all. */
+  endIfOver(): Promise<boolean> {
+    return this.#answer("end if over", () => false);
   }
 
   /** Only notes that it was asked for. */

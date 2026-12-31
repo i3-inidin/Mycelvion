@@ -85,9 +85,9 @@ test("a session that ends by itself leaves nothing, here and in the other tabs",
   const refusals: Refusals = {};
   const { access, sessions, tab } = open(t, refusals);
   const ended: string[] = [];
-  sessions.end = () => {
-    ended.push("end");
-    return Promise.resolve();
+  sessions.endIfOver = () => {
+    ended.push("end if over");
+    return Promise.resolve(true);
   };
   sessions.forget = () => {
     ended.push("forget");
@@ -98,7 +98,7 @@ test("a session that ends by itself leaves nothing, here and in the other tabs",
   await setImmediate();
   // K01 may still wait for a token that lets the session go on, so it has to end it.
   assert.deepEqual(access.state.now(), { kind: "signed_out", why: "ended" });
-  assert.deepEqual([ended, tab.visited, tab.told], [["end", "forget"], [], ["changed"]]);
+  assert.deepEqual([ended, tab.visited, tab.told], [["end if over", "forget"], [], ["changed"]]);
 });
 
 test("a page says that a session is over only when K01 has confirmed it", async (t) => {
@@ -116,14 +116,35 @@ test("a page says that a session is over only when K01 has confirmed it", async 
   assert.deepEqual([state.trouble?.text, tab.told], ["no_connection", ["changed"]]);
 });
 
-test("a session that K01 does not end for this page is another one", async (t) => {
+test("a page that takes a session for over does not end one that goes on", async (t) => {
+  const refusals: Refusals = {};
+  const { access, tab } = open(t, refusals);
+  await access.enter();
+  Object.assign(refusals, { glance: "sign_in", goesOn: true });
+  const seen: string[] = [];
+  access.state.follow(() => seen.push(access.state.now().kind));
+  access.watch.wake();
+  await setImmediate();
+  // Between the two, nothing is there of what was on the page.
+  assert.deepEqual(seen, ["leaving", "signed_in"]);
+  assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION });
+  assert.deepEqual([tab.visited, tab.told], [[], []]);
+});
+
+test("a session that goes on and cannot be opened may still be open", async (t) => {
   const refusals: Refusals = {};
   const { access } = open(t, refusals);
   await access.enter();
-  Object.assign(refusals, { glance: "sign_in", end: "other_session" });
+  Object.assign(refusals, { current: "no_connection", glance: "sign_in", goesOn: true });
   access.watch.wake();
   await setImmediate();
-  assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION });
+  const state = access.state.now();
+  assert.ok(state.kind === "signed_out" && state.why === "unconfirmed");
+  assert.equal(state.trouble?.text, "no_connection");
+  // Without a session after all, the page says so and leads nobody anywhere.
+  refusals.current = "sign_in";
+  await access.endAgain();
+  assert.deepEqual(access.state.now(), { kind: "signed_out", why: "ended" });
 });
 
 test("an answer that nobody understands does not confirm the end", async (t) => {
@@ -164,39 +185,23 @@ test("an end that K01 has not confirmed is tried again when the connection is ba
   assert.deepEqual([forgotten, tab.told], [1, ["changed", "changed"]]);
 });
 
-test("a page does not end a session that lives on in another tab", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
-  for (const reason of ["news", "time"] as const) {
-    for (const goesOn of [true, false]) {
-      const refusals: Refusals = {};
-      const { access, sessions } = open(t, refusals);
-      await access.enter();
-      Object.assign(refusals, { current: "no_connection", end: "no_connection" });
-      refusals.glance = "sign_in";
-      access.watch.wake();
-      await setImmediate();
-      if (reason === "news") {
-        access.hear("changed");
-        await setImmediate();
-      } else {
-        t.mock.timers.tick(121_000);
-      }
-      let ends = 0;
-      sessions.end = () => {
-        ends += 1;
-        return Promise.resolve();
-      };
-      delete refusals.current;
-      if (!goesOn) {
-        refusals.current = "sign_in";
-      }
+test("a page that tries again finds the session that goes on in another tab", async (t) => {
+  for (const reason of ["news", "connection"] as const) {
+    const refusals: Refusals = {};
+    const { access } = open(t, refusals);
+    await access.enter();
+    Object.assign(refusals, { glance: "sign_in", end: "no_connection" });
+    access.watch.wake();
+    await setImmediate();
+    delete refusals.end;
+    refusals.goesOn = true;
+    if (reason === "news") {
+      access.hear("changed");
+    } else {
       access.comeBack();
-      await setImmediate();
-      const expected = goesOn
-        ? [{ kind: "signed_in", session: SESSION }, 0]
-        : [{ kind: "signed_out", why: "ended" }, 1];
-      assert.deepEqual([access.state.now(), ends], expected, `${reason}, ${String(goesOn)}`);
     }
+    await setImmediate();
+    assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION }, reason);
   }
 });
 
@@ -208,7 +213,6 @@ test("whoever signs out while the session ends does not come back", async (t) =>
     const settle = Promise.withResolvers<undefined>();
     sessions.end = () => settle.promise;
     const work = access.signOut();
-    sessions.end = () => Promise.resolve();
     refusals.glance = "sign_in";
     access.watch.wake();
     await setImmediate();
@@ -268,6 +272,28 @@ test("whoever cannot go to another area stays, unless the session is over", asyn
   await gone.access.chooseArea("latvia");
   await setImmediate();
   assert.deepEqual(gone.access.state.now(), { kind: "signed_out", why: "ended" });
+});
+
+test("without an answer the next look says in which area the person is", async (t) => {
+  for (const area of ["estonia", "latvia"]) {
+    const refusals: Refusals = { choose: "no_connection" };
+    const { access, sessions } = open(t, refusals);
+    await access.enter();
+    refusals.glance = "no_connection";
+    assert.equal((await access.chooseArea("latvia"))?.text, "no_connection");
+    await setImmediate();
+    assert.equal(access.watch.unsure.now(), true);
+    const session = { ...SESSION, area };
+    sessions.current = () => Promise.resolve(session);
+    sessions.glance = () => Promise.resolve({ session, count: { unseen: 0, elsewhere: [] } });
+    const seen: string[] = [];
+    access.state.follow(() => seen.push(access.state.now().kind));
+    access.comeBack();
+    await setImmediate();
+    assert.equal(access.watch.unsure.now(), false);
+    assert.deepEqual(access.state.now(), { kind: "signed_in", session });
+    assert.deepEqual(seen, area === "estonia" ? [] : ["starting", "signed_in"]);
+  }
 });
 
 test("the other tabs hear of a sign-in", async (t) => {
