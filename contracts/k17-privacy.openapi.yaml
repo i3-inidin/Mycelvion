@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.9.0"
+  version: "0.11.0"
   description: >
     Data requests of people with the confirmations of all holders and proof packages, legal holds, AI fact
     sheet, records of processing and pilot mode (K17 LLD). People use the purpose audit, holders of
@@ -166,7 +166,8 @@ paths:
       description: >
         A decision of the controller. settle closes the part of a holder that confirmed partial; for an
         erasure it names the objects of K09 to be erased, which K17 then has erased. reject ends the request.
-        Whatever does not fit the state is k17.conflict.state.
+        Whatever does not fit the state is k17.conflict.state. If a legal hold keeps one of the objects,
+        nothing is decided or erased, and k17.conflict.legal_hold names these objects.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -262,7 +263,8 @@ paths:
         backup, and with it a request that the controller has refused since: the event about the refusal does
         not come a second time. An older event of the request can also come again after the holder has dropped
         it. The purpose is system.data-requests. A component that was not asked for the request gets
-        k17.forbidden.holder.
+        k17.forbidden.holder. Until K17 has compared its own database with the evidence chain after a start,
+        the answer is k17.halted.comparison: the refusal can be missing there (K17 LLD 3.6).
       security:
         - mtls: []
       parameters:
@@ -290,7 +292,9 @@ paths:
         erasures that it has confirmed itself, never what others have done. The purpose is
         system.data-requests. What a legal hold has kept is not in the list, because K17 sends its event for
         that again. What the controller has refused is not either: the person goes on, and nothing of theirs
-        may be erased any more.
+        may be erased any more. Until K17 has compared its own database with the evidence chain after a start,
+        the answer is k17.halted.comparison. An erasure that this database has lost is not in the list, because
+        K17 knows no person for it; the health report of K17 counts those.
       security:
         - mtls: []
       parameters:

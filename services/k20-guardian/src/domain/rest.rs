@@ -246,7 +246,24 @@ fn parameters(found: &Found, mut members: Map<String, Value>) -> Result<Paramete
     if files.is_some_and(|files| !files.is_empty()) {
         return Err(Block::unsupported(FILES));
     }
+    check_place(found, parameters.values())?;
     Ok(parameters)
+}
+
+/// Blocks a request in which a parameter does not name the target, because the tool could follow
+/// either of them. K11 always sets what it derives, so a request without it is not from there.
+fn check_place(found: &Found, values: &Map<String, Value>) -> Result<(), Block> {
+    let (target, action) = (&found.target, &found.action);
+    let place = found.place.iter().map(|name| (name, &target.resource));
+    let names = action.named_like_target.iter();
+    for (name, expected) in place.chain(names.map(|name| (name, &target.name))) {
+        let said = values.get(name.as_str()).and_then(Value::as_str);
+        if said != Some(expected.as_str()) {
+            let reason = format!("{name} does not name the target");
+            return Err(Block::unsupported("place").because(&reason));
+        }
+    }
+    Ok(())
 }
 
 /// Blocks a number that not every reader keeps.

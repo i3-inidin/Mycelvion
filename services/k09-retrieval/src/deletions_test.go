@@ -45,6 +45,7 @@ type deletionEntry struct {
 	Original wire.ID          `json:"original"`
 	Reason   knowledge.Reason `json:"reason"`
 	Request  wire.ID          `json:"request"`
+	Decision string           `json:"decision"`
 	Sequence int64            `json:"deletion_sequence"`
 }
 
@@ -55,11 +56,11 @@ type deletedEvent struct {
 	Evidence wire.EvidenceRef `json:"evidence"`
 }
 
-// erasing asks for objects to be erased.
+// erasing asks for objects to be erased. The decision is proven somewhere.
 func erasing(request wire.ID, objects ...wire.ID) client.Input {
 	return client.Input{
 		Header: http.Header{"Idempotency-Key": {string(wire.NewID())}},
-		Body:   map[string]any{"request": request, "objects": objects},
+		Body:   map[string]any{"request": request, "decision": somewhere, "objects": objects},
 	}
 }
 
@@ -78,8 +79,8 @@ func (s *stage) checkErased(request wire.ID, erased []gone) {
 	}
 	for index, each := range erased {
 		fields := decode[deletionEntry](s.t, entries[index].Fields)
-		if fields != (deletionEntry{each.Object, knowledge.Erasure, request, each.Sequence}) ||
-			entries[index].Principal != administrator {
+		wanted := deletionEntry{each.Object, knowledge.Erasure, request, somewhere.Form(), each.Sequence}
+		if fields != wanted || entries[index].Principal != administrator {
 			s.t.Errorf("proven is %+v, %+v", entries[index], fields)
 		}
 		var event deletedEvent
@@ -129,6 +130,49 @@ func TestAnErasureIsDoneOnce(t *testing.T) {
 	other.Header = asked.Header
 	officer.refuses(audit, "erase", other, "k09.conflict.idempotency")
 	stage.Chain.Only(t, "w.deletion")
+}
+
+// K17 asks whose data an erasure takes before it decides, because only K17 knows the legal holds.
+func TestK17LearnsWhoseDataAnErasureTakes(t *testing.T) {
+	stage := deskWith(t, func(*stage) {})
+	object, passage := stage.put("Trips are free.", func(item *knowledge.Object, rights *knowledge.Rights) {
+		shared(item, rights)
+		rights.Owner = administrator
+	})
+	nobodys, _ := stage.put("Trips are long.", nil)
+	elsewhere, _ := stage.put("Trips are few.", func(item *knowledge.Object, _ *knowledge.Rights) {
+		item.Area = "legal"
+	})
+	var made retrieval.Statement
+	stage.writer(employee).must(learning, "createStatement", saying("Nobody pays.", nil, passage), &made)
+	review := reviewing(made.ID, knowledge.Reviewed, "I have asked.")
+	stage.writer(colleague).must(learning, "reviewStatement", review, nil)
+	officer, unknown := stage.officer(), wire.NewID()
+	about := func(objects ...wire.ID) client.Input { return client.Input{Body: map[string]any{"objects": objects}} }
+	check := func(wanted map[wire.ID][]wire.Pseudonym, wantedGone ...wire.ID) {
+		t.Helper()
+		var answer struct {
+			Affected []struct {
+				Object  wire.ID          `json:"object"`
+				Persons []wire.Pseudonym `json:"persons"`
+			} `json:"affected"`
+			Gone []wire.ID `json:"gone"`
+		}
+		officer.must(audit, "listAffected", about(object, nobodys, unknown), &answer)
+		found := map[wire.ID][]wire.Pseudonym{}
+		for _, each := range answer.Affected {
+			found[each.Object] = each.Persons
+		}
+		if !maps.EqualFunc(found, wanted, slices.Equal[[]wire.Pseudonym]) || !slices.Equal(answer.Gone, wantedGone) {
+			t.Errorf("answered is %+v", answer)
+		}
+	}
+	concerned := []wire.Pseudonym{administrator, employee, colleague}
+	check(map[wire.ID][]wire.Pseudonym{object: concerned, nobodys: {}}, unknown)
+	officer.must(audit, "erase", erasing(wire.NewID(), object), nil)
+	check(map[wire.ID][]wire.Pseudonym{nobodys: {}}, object, unknown)
+	officer.refuses(audit, "listAffected", about(nobodys, elsewhere), "k09.forbidden.denied")
+	stage.from("k05", officer.token).refuses(audit, "listAffected", about(nobodys), "k09.forbidden.edge")
 }
 
 func TestAnErasureIsCompleteOrNothing(t *testing.T) {

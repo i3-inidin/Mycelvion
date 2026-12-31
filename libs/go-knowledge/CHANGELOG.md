@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.
 - The replay deletes nothing when somebody other than the two units of K09 has written a deletion into the evidence chain.
+- `records.Concerned`: to whom something belongs that goes with an object. A deletion names the decision of K17 (`Cause`), also when it is proven again.
 
 ### Changed
 
@@ -43,6 +44,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A deletion of an object that a restored database does not know orders its removal from all indexes.
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
+- `deletion.Service.Delete` takes a `Cause` instead of a reason and a request.
 
 ### Fixed
 

@@ -69,8 +69,7 @@ func (s *stage) decided(person wire.Pseudonym, id wire.ID, decision, state strin
 func (s *stage) kept(component string, person wire.Pseudonym) string {
 	s.t.Helper()
 	var found []map[string]any
-	query := client.Input{Query: url.Values{"pseudonym": {string(person)}}}
-	if code := s.ask(component, "checkLegalHolds", query, &found); code != "" {
+	if code := s.ask(component, "checkLegalHolds", about(person), &found); code != "" {
 		s.t.Fatalf("legal holds of %s: %q", person, code)
 	}
 	lines := make([]string, len(found))

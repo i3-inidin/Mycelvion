@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.65.0
+version: 0.67.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -95,6 +95,8 @@ types:
       result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed and repeated" }
       missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
       reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
+      objects_count: { type: number, note: "for settled: how many objects of the holder are to be erased. The entry comes before the erasure; if that fails, K17 keeps no decision, and a repeated one gets an entry of its own. K09 can still erase what it had proven until then" }
+      objects_hash: { type: hash, note: "for settled with objects: over their IDs as a sorted JSON array without spaces" }
       proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }
     persons:
       on_behalf: { type: boolean, personal: true, note: "somebody else opened it for this person" }
@@ -110,6 +112,19 @@ types:
       holders: { type: ref_list }
       persons_count: { type: number }
       reason_hash: { type: hash, note: "what the person said and the case stay in K17" }
+  # After a restore K17 counts what its database lacks (K17 LLD 3.6). One entry for each request and each legal
+  # hold that an administrator has dealt with by the setting LOSSES_HANDLED_UNTIL, before it counts as that. For a
+  # legal hold in force this ends its protection, and the setting is one person and not two. The entry comes a
+  # second time when the setting still stands after another restore, or when K17 could not keep the change.
+  k17.loss:
+    version: 1
+    writers: [k17]
+    exact: true
+    fields:
+      loss: { type: id, note: "the request in k17.request, or the hold in k17.legal-hold" }
+      kind: { type: code, values: [access, erasure, rectification, objection, legal_hold, proposed_hold] }
+      change: { type: code, values: [handled] }
+      until: { type: timestamp, note: "the setting: everything that K17 had found missing by then" }
   k17.configuration:
     version: 1
     writers: [k17]

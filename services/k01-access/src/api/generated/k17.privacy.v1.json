@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.9.0",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k02",
@@ -1361,6 +1361,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "justification": {
+      "description": "Empty when K17 knows the decision only from the evidence chain, which never has the words",
       "type": "string"
      },
      "at": {
@@ -2131,6 +2132,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "justification": {
+      "description": "Missing for a proposal, and for a step that K17 knows only from the evidence chain",
       "type": "string"
      }
     }
