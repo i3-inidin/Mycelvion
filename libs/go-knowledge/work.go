@@ -63,6 +63,23 @@ type Choice struct {
 	Settled bool
 }
 
+// WorkSelection chooses some of the work that was given up: all that has what is named here.
+type WorkSelection struct {
+	Work   Work    `json:"kind"`
+	Source wire.ID `json:"source"`
+	Reason string  `json:"reason"`
+}
+
+// GivenUp is work that nobody tries again until somebody orders it, as far as it has all this in common.
+type GivenUp struct {
+	Work Work `json:"kind"`
+	// Source is that of the items, and Space that of the statements.
+	Source wire.ID `json:"source,omitzero"`
+	Space  string  `json:"space,omitzero"`
+	Reason string  `json:"reason"`
+	Count  int     `json:"count"`
+}
+
 // Pending says how much work of a kind is left.
 type Pending struct {
 	Waiting int
