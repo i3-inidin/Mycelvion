@@ -114,6 +114,8 @@ type Chain struct {
 	past []confirmed
 	// waits says that two people have not confirmed the epoch yet.
 	waits bool
+	// foreign is the last release that somebody else than K14 has written while the epoch waits, or nil.
+	foreign error
 	// halt is why no entries are taken, or nil, since is when that began; stopped is closed when it
 	// begins.
 	halt    *Halt

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -151,15 +152,25 @@ func TestNobodyElseConfirmsAnEpochForK14(t *testing.T) {
 				foreign.Entry.Source = source
 				write(t, running, foreign)
 				waits(t, running, "a", true)
+				names(t, running, source)
 				stop()
 				running, stop = start(t, next)
 				defer stop()
 				waits(t, running, "b", true)
+				names(t, running, source)
 				time.Sleep(time.Second)
 				write(t, running, released(t, "b", nil))
 				waits(t, running, "c", false)
 			})
 		})
+	}
+}
+
+// names checks whether the health report of a chain that waits says who has written a release that does not count.
+func names(t *testing.T, running *chain.Chain, source string) {
+	t.Helper()
+	if notice := running.Confirmed(); notice == nil || !strings.Contains(notice.Error(), source) {
+		t.Errorf("an administrator reads %v, which does not name %s", notice, source)
 	}
 }
 
