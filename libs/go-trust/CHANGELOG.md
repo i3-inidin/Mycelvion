@@ -61,6 +61,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
 - After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
 - A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.
 - A key set without a key to sign with is read again, and as long as there is none the component halts. Before, it called the answer of K18 unusable, for up to a minute.

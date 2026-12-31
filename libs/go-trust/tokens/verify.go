@@ -20,7 +20,10 @@ import (
 )
 
 const (
-	pollPause = 10 * time.Second
+	// pollPause is the time between two questions while there is a current list, firstPause while there is none:
+	// until then no token can be verified, and whoever needs this component waits as well.
+	pollPause  = 10 * time.Second
+	firstPause = 2 * time.Second
 	// maxAge is six missed polls: after that nobody can say any more what was revoked.
 	maxAge = time.Minute
 	// tokenLife is the longest life of a token with the clock skew; older cut-offs change nothing.
@@ -50,7 +53,7 @@ func NewRevocations(calls *client.Client, log *slog.Logger) *Revocations {
 	return &Revocations{calls: calls, log: log, now: time.Now, cutoffs: map[subject]time.Time{}}
 }
 
-// Run reads the list every ten seconds until the context ends.
+// Run reads the list every ten seconds until the context ends, and every two seconds while there is none.
 func (r *Revocations) Run(ctx context.Context) error {
 	failing := false
 	for ctx.Err() == nil {
@@ -61,10 +64,18 @@ func (r *Revocations) Run(ctx context.Context) error {
 		failing = err != nil
 		select {
 		case <-ctx.Done():
-		case <-time.After(pollPause):
+		case <-time.After(r.pause()):
 		}
 	}
 	return nil
+}
+
+// pause returns the time until the next question.
+func (r *Revocations) pause() time.Duration {
+	if r.Current() != nil {
+		return firstPause
+	}
+	return pollPause
 }
 
 // RevokedBefore implements callctx.Cutoffs.

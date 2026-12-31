@@ -18,4 +18,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- A component without a current list of revocations asks K02 every two seconds for one, and not only every ten.
 - Nobody whose keys still count waits for K18 while somebody else asks it.
