@@ -116,6 +116,7 @@ func TestExactTypesNameTheirUnits(t *testing.T) {
 		"w.deletion":       {"k09-ingest", "k09-connector-files"},
 		"k18.feature":      {"k18-features", "k18"},
 		"k05.conversation": {"k05", "k05-other"},
+		"f.answer":         {"k05", "k05-other"},
 	} {
 		kind, known := catalogue.EvidenceType(name)
 		if !known || !kind.Exact || !kind.AllowsWriter(writers[0]) || kind.AllowsWriter(writers[1]) {

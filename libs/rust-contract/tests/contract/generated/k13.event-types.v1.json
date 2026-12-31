@@ -15,7 +15,7 @@
    "writers": [
     "k05"
    ],
-   "exact": false,
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.question",
    "persons": ""
@@ -92,7 +92,7 @@
    "writers": [
     "k05"
    ],
-   "exact": false,
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.answer",
    "persons": ""
@@ -258,7 +258,7 @@
    "writers": [
     "k02"
    ],
-   "exact": true,
+   "exact": false,
    "retention": "standard",
    "fields": "type.k02.person",
    "persons": ""
