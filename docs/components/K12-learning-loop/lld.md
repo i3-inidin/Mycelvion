@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Version** | 31 Dec 2026, draft 0.7 (a store whose ring is destroyed 2.3; K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -71,6 +71,7 @@ Content read is stored only as a reference: a part of kind `passage` with the ID
 - The person can list, change and delete every entry (K01 "My data"). A store holds at most 100 entries, because all of them can go into one question.
 - **Ring creation:** on the person's first write K12 creates the ring `k12.user/<pseudonym>` in K18 with the person's token (K18 LLD 4.5); until then the person has no personal store and recall returns nothing.
 - Erasure of the person: the rows are deleted (3.6), and K18 destroys the ring (destruction certificate), so that no backup can be read either.
+- **After the destruction of a ring:** what a person adds between the erasure of their rows and the destruction of their ring by K17, or what a restore of K12 brings back, can never be opened again. When K18 says that the ring is destroyed (`k18.forbidden.destroyed`), and not only locked, K12 deletes this store: a list is empty, and the next entry begins a new store with a new ring. Every other refusal of K18 leaves the store as it is. The log has a warning without the person.
 - The personal store has no area: it belongs to the person and moves with them (K02 LLD 3).
 
 ---
@@ -172,6 +173,8 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 | Anything that is not clear: K02 does not know the person, gives another state, or does not say since when | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
 | An error, a refusal or no answer | Destroys nothing and asks again every ten minutes |
 
+Somebody can come back between the answer of K02 and the end of their store. Their ring is destroyed then, but the note is gone and the store stays, closed for good; it goes with their next request (2.3). For that deletion K12 writes no entry of its own: the entry `k18.key.destroyed` of K18 is the proof, because with the ring everything in the store was lost already.
+
 The 30 days count from the later of two times: when K12 has last heard that the person left, and `revoked_before`. Only when both are long enough ago does the store end, so a K02 that knows only of an earlier time after a restore shortens nothing.
 
 In the last two cases the log says why at once, and after two days the health of the unit says that the end of retention was not reached.
@@ -219,7 +222,7 @@ No row stands for fewer than five people, as in K16 (K16 LLD 4). Rows with too f
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not answer), no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a store whose ring is destroyed or only locked, a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not answer), no per-person data in shared tables or reports.
 
 ---
 
@@ -232,7 +235,6 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 | L12-3 | Skill format in K04 | Defined in the K04 LLD |
 | L12-4 | K09 names only the standard of a source in its answers, so the use of sources is counted per standard | K09 adds the name of the source to the evidence it returns; K05 passes it on |
 | L12-5 | The person's own metrics per task type (2.3) | What they hold and who shows them is decided with the first use in K01 |
-| L12-6 | What a person adds between the erasure of their store and the destruction of their ring by K17 can never be opened again | K18 says in its refusal that a ring is destroyed, not only locked; K12 then deletes the store and begins a new one |
 
 ---
 

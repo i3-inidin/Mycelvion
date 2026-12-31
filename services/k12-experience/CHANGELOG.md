@@ -28,3 +28,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - An old event of K02 that somebody has left, which came again after their return, ended their personal store 30 days
   later. K02 is asked now right before a store is destroyed. Setting `FACTS_ADDRESS`.
+- Whoever had kept something between the erasure of their store and the destruction of their ring could never use a
+  personal store again. A store whose ring is destroyed goes now, and the next entry begins a new one.

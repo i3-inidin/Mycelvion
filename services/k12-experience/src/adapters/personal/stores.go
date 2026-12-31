@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -19,8 +20,12 @@ import (
 // purpose has a ring for each person in K18.
 const purpose = "k12.user"
 
-// errDeleted is returned when somebody deletes an entry in the moment in which it is added twice.
-var errDeleted = errors.New("the entry was deleted while it was added")
+var (
+	// errDeleted is returned when somebody deletes an entry in the moment in which it is added twice.
+	errDeleted = errors.New("the entry was deleted while it was added")
+	// errLost is returned for a store that nobody can ever open again. It is deleted then.
+	errLost = errors.New("the ring of the store is destroyed")
+)
 
 // Keys creates and destroys rings, and wraps and unwraps data keys; keys.Service does.
 type Keys interface {
@@ -38,18 +43,20 @@ type Rows interface {
 	ChangeEntry(ctx context.Context, person wire.Pseudonym, id wire.ID, sealed []byte) (bool, error)
 	DeleteEntry(ctx context.Context, person wire.Pseudonym, id wire.ID) (bool, error)
 	DeletePersonal(ctx context.Context, person wire.Pseudonym, process wire.ID) error
+	DeleteLost(ctx context.Context, person wire.Pseudonym, key wire.KeyRef) error
 }
 
 // Stores opens personal stores. The person of every method but End is the subject of the request's token.
 type Stores struct {
 	keys Keys
 	rows Rows
+	log  *slog.Logger
 	now  func() time.Time
 }
 
-// New returns the personal stores of an installation.
-func New(keys Keys, rows Rows, now func() time.Time) *Stores {
-	return &Stores{keys, rows, now}
+// New returns the personal stores of an installation. The log never names a person.
+func New(keys Keys, rows Rows, log *slog.Logger, now func() time.Time) *Stores {
+	return &Stores{keys, rows, log, now}
 }
 
 // content is what is sealed of an entry. The hash is that of the instruction in the request, which a
@@ -60,7 +67,7 @@ type content struct {
 }
 
 // Entries returns everything in the store of a person, the newest first. Who has never written has no
-// store, and nothing is remembered then.
+// store, and nothing is remembered then. That is also so after the ring of the person was destroyed.
 func (s *Stores) Entries(ctx context.Context, person wire.Pseudonym) ([]entries.Entry, error) {
 	store, _, err := s.rows.Personal(ctx, person)
 	if err != nil {
@@ -70,7 +77,10 @@ func (s *Stores) Entries(ctx context.Context, person wire.Pseudonym) ([]entries.
 	if len(store.Entries) == 0 {
 		return list, nil
 	}
-	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	key, err := s.unlock(ctx, person, store)
+	if errors.Is(err, errLost) {
+		return list, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +132,17 @@ func (s *Stores) Add(
 	return repeated(key, person, before, added.Request)
 }
 
-// enter returns the store of a person with its key, and creates both for the first entry.
+// enter returns the store of a person with its key, and creates both for the first entry. After a store
+// that is lost the person begins a new one.
 func (s *Stores) enter(ctx context.Context, person wire.Pseudonym) (entries.Store, *keys.DataKey, error) {
+	store, key, err := s.entered(ctx, person)
+	if errors.Is(err, errLost) {
+		return s.entered(ctx, person)
+	}
+	return store, key, err
+}
+
+func (s *Stores) entered(ctx context.Context, person wire.Pseudonym) (entries.Store, *keys.DataKey, error) {
 	store, found, err := s.rows.Personal(ctx, person)
 	if err == nil && !found {
 		store, err = s.create(ctx, person)
@@ -131,8 +150,22 @@ func (s *Stores) enter(ctx context.Context, person wire.Pseudonym) (entries.Stor
 	if err != nil {
 		return store, nil, err
 	}
-	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	key, err := s.unlock(ctx, person, store)
 	return store, key, err
+}
+
+// unlock returns the key of a store. When K18 says that the ring is destroyed, and not only locked, nobody
+// can open the store any more, and it is deleted. One that the person has begun since has another key.
+func (s *Stores) unlock(ctx context.Context, person wire.Pseudonym, store entries.Store) (*keys.DataKey, error) {
+	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	if refused, known := client.Received(err); !known || !refused.HasReason("forbidden.destroyed") {
+		return key, err
+	}
+	if err := s.rows.DeleteLost(ctx, person, store.Key); err != nil {
+		return nil, err
+	}
+	s.log.WarnContext(ctx, "a personal store was deleted, because its ring is destroyed")
+	return nil, errLost
 }
 
 // create makes the ring and the data key of a person. When two first entries come at the same time, the
@@ -165,7 +198,10 @@ func (s *Stores) Change(
 	if place < 0 {
 		return entries.Entry{}, entries.ErrUnknown
 	}
-	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	key, err := s.unlock(ctx, person, store)
+	if errors.Is(err, errLost) {
+		err = entries.ErrUnknown
+	}
 	if err != nil {
 		return entries.Entry{}, err
 	}

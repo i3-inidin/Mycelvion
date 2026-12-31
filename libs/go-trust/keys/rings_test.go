@@ -68,8 +68,9 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := own.OpenDataKey(ctx, key.Key, key.Wrapped, "1"); err == nil {
-		t.Error("the data key still opens")
+	_, err = own.OpenDataKey(ctx, key.Key, key.Wrapped, "1")
+	if received, answered := client.Received(err); !answered || !received.HasReason("forbidden.destroyed") {
+		t.Errorf("the data key gives %v", err)
 	}
 	if first.State != keys.Executed || !strings.Contains(first.Text, string(first.ID)) {
 		t.Errorf("certificate %+v", first)
@@ -82,6 +83,12 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	if received, answered := client.Received(err); !answered || !received.HasReason("invalid.not_found") {
 		t.Errorf("a ring that is gone gives %v", err)
 	}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1"); err != nil || next.Key == key.Key {
+		t.Errorf("a ring that is created again has %+v, %v", next, err)
+	}
 }
 
 // A legal hold that K18 knows of keeps a ring. Without one the certificate says how far the destruction is.
@@ -92,9 +99,13 @@ func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
+	key, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	order := keys.Destruction{Reason: "retention_end", Request: wire.NewID(), Checked: time.Now()}
 	kernel.Vault.Hold(ring, true)
-	_, err := own.DestroyRing(ctx, ring, order)
+	_, err = own.DestroyRing(ctx, ring, order)
 	if received, answered := client.Received(err); !answered || !received.HasReason("conflict.legal_hold") {
 		t.Errorf("a ring that a legal hold keeps gives %v", err)
 	}
@@ -103,6 +114,10 @@ func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 	made, err := own.DestroyRing(ctx, ring, order)
 	if err != nil || made.State != keys.Requested || !made.Executed.IsZero() {
 		t.Errorf("before the key store has answered: %+v, %v", made, err)
+	}
+	_, err = own.OpenDataKey(ctx, key.Key, key.Wrapped, "1")
+	if received, answered := client.Received(err); !answered || !received.HasReason("forbidden.state") {
+		t.Errorf("a key that is only locked gives %v", err)
 	}
 	kernel.Vault.Delay(false)
 	done, err := own.DestroyRing(ctx, ring, order)

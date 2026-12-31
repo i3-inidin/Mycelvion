@@ -134,7 +134,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	stores := personal.New(made.keys, made.store, made.now)
+	stores := personal.New(made.keys, made.store, base.Log, made.now)
 	if err := retain(base, made, stores, settings); err != nil {
 		return nil, err
 	}
