@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
+| **Version** | 31 Dec 2026, draft 0.4 (which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |
@@ -83,7 +83,7 @@ The first check that fails gives the answer:
 
 Every change has its entry in the evidence chain before it is stored (I-03). The database can fail in between, or lose what it had in a restore. K18 therefore compares the two after its start and once a minute (`UPKEEP_INTERVAL`), one hour back before the newest entry that it knows:
 
-- **Destroyed is what the chain calls destroyed.** A version for which it has `destroyed` or `overlap_ended` loses its value here too. A restore brings no destroyed credential back into use, and a destruction whose answer was an error is completed.
+- **Destroyed is what the chain calls destroyed.** A version for which it has `destroyed` or `overlap_ended` loses its value here too. Such an entry counts only for a version that was created before it, because after a restore a number can come a second time. A restore brings no destroyed credential back into use, and a destruction whose answer was an error is completed.
 - **Which value there is, only the database can say.** An entry `created` or `rotated` whose version was never stored, or got lost in a restore, changes nothing. No version names such an entry as its proof, and the next value can get the same number.
 
 Until the first comparison has succeeded, the unit is not ready and answers `k18.halted.provider`.
@@ -95,7 +95,7 @@ The same round ends the overlaps that are over, and looks for credentials that e
 | Case | Behaviour |
 |---|---|
 | K13 unavailable | No read, no change (I-03): `k18.halted.evidence` |
-| Key service unavailable, or its key halted | No read, no change: `k18.halted.keys` |
+| Key service unavailable, or its key halted | No read, no change: `k18.halted.keys`. The unit keeps a data key that it has used for at most five minutes (part 1, 4.1), so what is sealed with it is readable for that long |
 | Database unavailable | `k18.unavailable.provider`; the unit is not ready |
 | K03 unavailable | No administration: `k18.halted.provider`. Holders go on reading |
 | Event transport unavailable | The change is in effect and its event waits. The holder learns of it after `cache_max_s`, or when the system outside refuses the old credential |

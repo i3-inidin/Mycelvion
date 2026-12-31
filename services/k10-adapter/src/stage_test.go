@@ -68,7 +68,7 @@ func prepare(t *testing.T) *stage {
 func (s *stage) begin(more map[string]string) {
 	s.t.Helper()
 	settings := map[string]string{
-		"EVENTS_ADDRESS": "127.0.0.1:1", "K18_ADDRESS": s.vault.address, "TELEMETRY_INTERVAL": "1s",
+		"EVENTS_ADDRESS": "127.0.0.1:1", "K18_SECRETS_ADDRESS": s.vault.address, "TELEMETRY_INTERVAL": "1s",
 	}
 	maps.Copy(settings, allowing(s.t, map[string][]byte{s.site.Host: s.site.Anchor}))
 	maps.Copy(settings, more)
@@ -204,7 +204,7 @@ type vault struct {
 func startVault(t *testing.T, kernel *trusttest.Kernel) *vault {
 	t.Helper()
 	made := &vault{catalogue: servicetest.Catalogue(t, "k18"), values: map[string]string{"main": "first"}}
-	made.address = kernel.Serve("k18", server.Settings{
+	made.address = kernel.Serve("k18-secrets", server.Settings{
 		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k18"),
 		Provided: []server.Provided{{
 			Contract: secrets.Contract, Handlers: server.Handlers{"readSecretValue": made.read},

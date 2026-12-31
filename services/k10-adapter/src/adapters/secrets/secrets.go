@@ -21,7 +21,7 @@ import (
 const (
 	// holder is this unit; K18 gives a value only to its owner.
 	holder  = "k10-adapter"
-	keeper  = "k18"
+	keeper  = "k18-secrets"
 	reading = "readSecretValue"
 	purpose = "system.secret-read"
 	subject = "mycelvion.k18.secrets"
