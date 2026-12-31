@@ -110,6 +110,9 @@ func TestWhatDoesNotFitTheCatalogueIsRefused(t *testing.T) {
 			s.Fields = jsontext.Value(`{"channel":"web","text":"x"}`)
 		}), intake.ErrField},
 		"foreign type": {"k09", question(), intake.ErrDenied},
+		"exact type of another unit": {"k09-connector-files", change(func(s *intake.Submission) {
+			s.Type = "w.deletion"
+		}), intake.ErrDenied},
 		"too large": {"k05", intake.Submission{Key: "1", Type: "f.answer", Version: 3, Fields: fullLists()},
 			entry.ErrTooLarge},
 		"personal part of a type without any": {"k05", change(func(s *intake.Submission) {
