@@ -187,6 +187,17 @@
    "persons": ""
   },
   {
+   "type": "k09.index",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "exact": false,
+   "retention": "standard",
+   "fields": "type.k09.index",
+   "persons": ""
+  },
+  {
    "type": "l.recorded",
    "version": 1,
    "writers": [
@@ -1758,6 +1769,41 @@
      },
      "groups_hash": {
       "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k09.index": {
+    "type": "object",
+    "properties": {
+     "area": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "repeated"
+      ]
+     },
+     "work": {
+      "type": "string",
+      "enum": [
+       "derive",
+       "embed",
+       "publish",
+       "remove"
+      ]
+     },
+     "source": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "count": {
+      "type": "number"
      }
     },
     "additionalProperties": false
