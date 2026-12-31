@@ -5,11 +5,10 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_identity::local_ca::LocalAuthority;
-use mycelvion_service::local_installation::{Collector, Reserved};
+use mycelvion_service::local_installation::{Collector, Reserved, run_while};
 use mycelvion_service::{Settings, run};
 use mycelvion_trust::local_kernel::LocalKernel;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::join;
 use tokio::net::TcpStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
@@ -127,12 +126,7 @@ pub async fn watch_with(
         address: format!("https://{}", server.address),
         health: health.address.clone(),
     };
-    let stop = CancellationToken::new();
-    let looking = async {
-        look(&running).await;
-        stop.cancel();
-    };
-    let (ended, ()) = join!(unit(authority, values, stop.clone()), looking);
+    let ended = run_while(|stop| unit(authority, values, stop), look(&running)).await;
     ended.unwrap();
 }
 

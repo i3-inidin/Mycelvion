@@ -6,15 +6,13 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_events::{Outbox, TABLE};
-use mycelvion_service::local_installation::{Reserved, generated_catalogue};
+use mycelvion_service::local_installation::{Reserved, generated_catalogue, run_while};
 use mycelvion_service::{Base, Component, Parts, Server, Settings, run};
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_store::{Database, SignIn, Step};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::join;
 use tokio::net::TcpStream;
 use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
 
 /// The events of the unit.
 pub const EVENTS: &[u8] = include_bytes!("generated/k18.events.v1.json");
@@ -66,13 +64,8 @@ pub async fn watch(
         let authority = Arc::clone(&authority);
         Box::pin(async move { authority.identity(name.component()).await })
     });
-    let stop = CancellationToken::new();
-    let looking = async {
-        look(Report(health.address.clone())).await;
-        stop.cancel();
-    };
-    let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
-    ended
+    let looking = look(Report(health.address.clone()));
+    run_while(|stop| run(unit, settings, stop), looking).await
 }
 
 /// The health report of a running unit.

@@ -7,7 +7,7 @@ use std::time::Duration;
 use http::StatusCode;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Cause, with_causes};
-use mycelvion_service::local_installation::{Reserved, generated_catalogue};
+use mycelvion_service::local_installation::{Reserved, generated_catalogue, run_while};
 use mycelvion_service::{
     Answer, Base, Client, Component, Input, Outcome, Parts, Provided, Provider, Request, Server,
     Settings, run,
@@ -16,10 +16,8 @@ use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_store::{Database, SignIn, Step};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::join;
 use tokio::net::TcpStream;
 use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
 
 /// A contract with one operation, which counts its requests.
 const CONTRACT: &str = r#"{"contract": "k09.test.v1", "version": "0.1.0", "consumers": ["all"],
@@ -91,13 +89,7 @@ async fn watch(
         let authority = Arc::clone(&authority);
         Box::pin(async move { authority.identity(name.component()).await })
     });
-    let stop = CancellationToken::new();
-    let looking = async {
-        look().await;
-        stop.cancel();
-    };
-    let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
-    ended
+    run_while(|stop| run(unit, settings, stop), look()).await
 }
 
 /// Waits until the health of the unit shows a text.

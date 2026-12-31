@@ -5,6 +5,7 @@
 
 mod collector;
 mod reserved;
+mod running;
 
 use std::convert::Infallible;
 use std::future::ready;
@@ -31,6 +32,7 @@ use crate::{Acceptors, Client, Provider, Server, listen};
 
 pub use collector::Collector;
 pub use reserved::Reserved;
+pub use running::run_while;
 
 /// The error codes that all components share.
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");

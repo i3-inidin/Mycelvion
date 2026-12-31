@@ -16,7 +16,7 @@ use mycelvion_callctx::Call;
 use mycelvion_contract::Cause;
 use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_service::local_installation::{Collector, Installation, Reserved};
+use mycelvion_service::local_installation::{Collector, Installation, Reserved, run_while};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
 use mycelvion_store::Database;
 use mycelvion_store::local_database::LocalDatabase;
@@ -25,9 +25,7 @@ use mycelvion_wire::Id;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::select;
 use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
 
 use super::neighbours::{Neighbour, prohibition};
 use super::target::{Proof, Target};
@@ -153,17 +151,7 @@ impl Around {
             stranger: Sender::new(installation, "k06", &tool.address).await?,
             health: health.address.clone(),
         };
-        let stop = CancellationToken::new();
-        let mut running = Box::pin(run(unit, settings, stop.clone()));
-        select! {
-            biased;
-            ended = &mut running => {
-                ended?;
-                return Err("the unit ended before the test did".into());
-            }
-            () = look(seen) => stop.cancel(),
-        }
-        running.await
+        run_while(|stop| run(unit, settings, stop), look(seen)).await
     }
 }
 
