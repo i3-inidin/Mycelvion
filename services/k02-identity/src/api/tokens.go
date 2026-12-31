@@ -140,28 +140,35 @@ func denied(err error) error {
 
 // OAuth gives the errors of the operations for clients the form of RFC 6749, 5.2, with the problem as a
 // further field. An error inside K02 has no such form and stays a problem.
-func OAuth(failure *problem.Problem) *server.Answer {
+func OAuth(failure *problem.Problem) *server.Answer { return inOAuth(failure, failure) }
+
+// Stranger is OAuth for a caller without a certificate, who gets no problem: it would tell them what K02
+// expects, and how busy it is.
+func Stranger(failure *problem.Problem) *server.Answer { return inOAuth(failure, nil) }
+
+// inOAuth returns the error of OAuth for a failure, with the problem that the caller may see.
+func inOAuth(failure, shown *problem.Problem) *server.Answer {
 	var refusal *tokens.Refusal
 	var fault *signin.Fault
 	switch {
 	case errors.As(failure, &refusal):
-		return oauthError(http.StatusBadRequest, refusal.Answer, failure)
+		return oauthError(http.StatusBadRequest, refusal.Answer, shown)
 	case errors.As(failure, &fault) && fault.Answer == signin.InvalidClient:
-		return oauthError(http.StatusUnauthorized, fault.Answer, failure)
+		return oauthError(http.StatusUnauthorized, fault.Answer, shown)
 	case errors.As(failure, &fault):
-		return oauthError(http.StatusBadRequest, fault.Answer, failure)
+		return oauthError(http.StatusBadRequest, fault.Answer, shown)
 	case failure.Class == problem.Invalid:
-		return oauthError(http.StatusBadRequest, "invalid_request", failure)
+		return oauthError(http.StatusBadRequest, "invalid_request", shown)
 	case failure.Class == problem.Halted, failure.Class == problem.Unavailable:
-		return oauthError(http.StatusServiceUnavailable, "temporarily_unavailable", failure)
+		return oauthError(http.StatusServiceUnavailable, "temporarily_unavailable", shown)
 	}
 	return nil
 }
 
 // oauthError is OAuthError in the contract. It does not say what exactly was wrong.
-func oauthError(status int, name string, failure *problem.Problem) *server.Answer {
+func oauthError(status int, name string, shown *problem.Problem) *server.Answer {
 	return server.JSON(status, struct {
 		Name    string           `json:"error"`
 		Problem *problem.Problem `json:"problem,omitzero"`
-	}{name, failure})
+	}{name, shown})
 }

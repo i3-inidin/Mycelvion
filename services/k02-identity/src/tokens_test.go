@@ -273,6 +273,10 @@ func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
 		reason    string
 	}{
 		{"no certificate", stranger, ownAccount, "", http.StatusUnauthorized, "invalid_client", ""},
+		{"no certificate, unknown grant", stranger, "grant_type=password&audience=k10", "",
+			http.StatusBadRequest, "invalid_request", ""},
+		{"no certificate, no audience", stranger, "grant_type=client_credentials", "",
+			http.StatusBadRequest, "invalid_request", ""},
 		{"unknown grant", k12, "grant_type=password&audience=k10", "", http.StatusBadRequest, "invalid_request", ""},
 		{"no audience", k12, "grant_type=client_credentials", "", http.StatusBadRequest, "invalid_request", ""},
 		{"bad proof", k12, ownAccount, "a.b.c", http.StatusBadRequest, "invalid_dpop_proof",
