@@ -104,7 +104,7 @@ func TestOnlyHostsOfTheOperatorAreCalled(t *testing.T) {
 	if got.code() != "k10.forbidden.provider_host" || got.refusal.Evidence == nil {
 		t.Errorf("refused with %+v", got.refusal)
 	}
-	if len(s.provider.Questions()) != 0 || s.vault.asked() != 0 {
+	if len(s.provider.Questions()) != 0 || s.vault.Reads() != 0 {
 		t.Error("the provider was called, or the credential was read")
 	}
 }
@@ -131,8 +131,8 @@ func TestModelServersOfTheInstallation(t *testing.T) {
 	}
 	call := s.question("some-model", "Hello")
 	call["target"] = target
-	if got := s.ask(s.run(), call, nil); got.text != "You said: Hello" || s.vault.asked() != 0 {
-		t.Errorf("answer %+v, credentials read %d times", got, s.vault.asked())
+	if got := s.ask(s.run(), call, nil); got.text != "You said: Hello" || s.vault.Reads() != 0 {
+		t.Errorf("answer %+v, credentials read %d times", got, s.vault.Reads())
 	}
 	model.Close()
 	got := s.ask(s.run(), call, nil)
