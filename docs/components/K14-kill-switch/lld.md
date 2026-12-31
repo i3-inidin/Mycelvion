@@ -179,7 +179,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.9 What has to work during a halt
 
-A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3). A halt of the key `k02.data` is an exception (L14-8).
+A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens and to open the sessions of K01 (`k01.data`), K13 to take entries, and K19 to revoke (L14-3). A halt of the key `k02.data` is an exception (L14-8).
 
 ---
 
