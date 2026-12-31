@@ -155,8 +155,8 @@ func (o *officers) gates(ctx context.Context) ([]gate, error) {
 // has for strangers is off in the stand, and it says so before it looks at halts. Its own tests switch it on
 // and halt it.
 func (o *officers) isOnlyOutside(unit installation.Unit) bool {
-	inside := (&round{stand: o.stand, units: o.units}).edges(unit)
-	return unit.Door != "" && !slices.ContainsFunc(inside, func(each edge) bool { return !asksForHealth(each.operation) })
+	hasWork := func(each edge) bool { return !asksForHealth(each.operation) }
+	return unit.Door != "" && !slices.ContainsFunc((&round{stand: o.stand, units: o.units}).edges(unit), hasWork)
 }
 
 // gate returns the first call that a unit refuses because of the halt in force, or nil. Every unit says how

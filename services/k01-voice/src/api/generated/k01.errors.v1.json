@@ -57,7 +57,7 @@
    "title": "Not offered",
    "reaction": "abort",
    "person_message": "not_available_yet",
-   "admin_message": "Somebody from outside the organisation asked for something that the operator has switched off, or whose state K18 does not tell, which counts as off: front.agents, or a way to verify a customer. The log line of the same run names the feature. Nothing has to be done if it is off on purpose.",
+   "admin_message": "Somebody from outside the organisation asked for something that the operator has switched off, or whose state K18 does not tell, which counts as off: front.agents, or a way to verify a customer. The log line of the call names the feature. Nothing has to be done if it is off on purpose.",
    "alert": "none"
   },
   {
