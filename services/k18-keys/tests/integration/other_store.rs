@@ -56,7 +56,9 @@ async fn nothing_counts_as_destroyed_in_a_store_without_the_keys() {
     }
     let k17 = call("k17");
     let known = bench.facade.certificate(&k17, &begun.content.id).await;
-    assert_eq!(known.unwrap(), begun);
+    let known = known.unwrap();
+    assert_eq!(known.content.state(Timestamp::now()), "requested");
+    assert_eq!((known.signature, known.evidence), (None, None));
     let locked = code(bench.open(&wrapped).await);
     assert_eq!(locked.as_deref(), Some("forbidden.state"));
 
