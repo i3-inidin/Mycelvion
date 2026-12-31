@@ -126,9 +126,21 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},
+		Remaining: remaining(base),
 	}
 	made.facts, err = sheet(kernel, chosen, records)
 	return made, err
+}
+
+// remaining returns what measures the time that is left for the requests that are due first.
+func remaining(base *unit.Base) func(map[requests.Kind]time.Duration) {
+	level := base.Telemetry.Gauge("data-requests.remaining", "s", telemetry.Kind)
+	return func(left map[requests.Kind]time.Duration) {
+		level.Forget()
+		for kind, each := range left {
+			level.Set(each.Seconds(), string(kind))
+		}
+	}
 }
 
 // sheet returns the fact sheet, which is made from the catalogues of K03 and K10.

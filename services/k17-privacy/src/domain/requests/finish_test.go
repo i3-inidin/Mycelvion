@@ -55,3 +55,27 @@ func TestARequestThatNobodyProves(t *testing.T) {
 		t.Error("not told after an hour")
 	}
 }
+
+// The deadline goes on as long as anybody but a legal hold keeps the person waiting, also the controller.
+func TestWhatThePersonIsStillOwed(t *testing.T) {
+	request := opened(Erasure)
+	request.asks(noon)
+	if !request.Owed() {
+		t.Error("nothing is owed while a holder is missing")
+	}
+	request.says(t, "k02", Done, noon)
+	request.asks(noon.Add(time.Hour))
+	request.says(t, "k12", Partial, noon.Add(time.Hour))
+	request.says(t, "k16", RefusedHold, noon.Add(time.Hour))
+	if request.State() != WaitingForDecision || !request.Owed() {
+		t.Errorf("nothing is owed while the controller has to decide: %s", request.State())
+	}
+	request.Part("k12").State = PartDone
+	if request.State() != KeptByLegalHold || request.Owed() {
+		t.Errorf("something is owed although only a legal hold keeps the rest: %s", request.State())
+	}
+	request.Refused = true
+	if request.Owed() {
+		t.Error("something is owed after a refusal")
+	}
+}

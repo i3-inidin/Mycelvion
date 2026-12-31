@@ -110,6 +110,16 @@ func (r *Request) Missing() []string {
 	return missing
 }
 
+// Owed says whether the person still waits for something that the deadline demands. What a legal hold keeps
+// is not part of it: everything else has been answered, and the person has been told that this is kept.
+func (r *Request) Owed() bool {
+	switch r.State() {
+	case Rejected, Complete, KeptByLegalHold:
+		return false
+	}
+	return true
+}
+
 // Delay returns who is missing for too long. It does so once for each request.
 func (r *Request) Delay(now time.Time) []string {
 	if !r.Delayed.IsZero() || now.Before(r.Opened.Add(late)) {

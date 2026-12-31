@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -67,6 +68,9 @@ type Requests struct {
 	Sources Sources
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
+	// Remaining reports how much time is left for the request of each kind that is due first, less than
+	// nothing after its day. A kind without a request that is owed is not there.
+	Remaining func(left map[requests.Kind]time.Duration)
 }
 
 // Told marks in a transaction that the event of an opening is out.

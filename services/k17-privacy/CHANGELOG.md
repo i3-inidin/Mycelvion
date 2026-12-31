@@ -18,3 +18,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Data of an access request: for seven days the person concerned gets what every holder has about them, page by page and straight from the holder. A holder without an export in the registry can no longer name one in a partial result.
 - K09 hands over what it has about a person.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).
+- A measurement of the time that is left for the request that is due first, for an alert before the legal deadline passes, also when only a decision is missing.

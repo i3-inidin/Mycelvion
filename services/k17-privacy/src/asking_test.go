@@ -121,7 +121,7 @@ func TestAHolderThatDoesNotAnswer(t *testing.T) {
 	s.expect(made.asked(1, everybody...), again, again,
 		fmt.Sprintf(`k17.request.delayed {"due":%q,"kind":"access","missing":["k09"],"request":%q}`, made.Due, made.ID))
 	s.notice("requests of people: delayed: 1, waiting for k09", true)
-	s.Collector.Await(t, "k17", "mycelvion.k17.data-requests.delayed")
+	s.Collector.Await(t, "k17", "mycelvion.k17.data-requests.delayed", "mycelvion.k17.data-requests.remaining")
 	if found := s.sees(mia, made.ID); !found.Delayed || found.State != "waiting_for_holders" {
 		t.Errorf("after 14 days: %+v", found)
 	}
