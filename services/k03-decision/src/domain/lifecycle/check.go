@@ -110,6 +110,7 @@ func (c *Checker) Check(version Version, others []Version) (*policy.Sets, error)
 	flaws.add(err)
 	if err == nil {
 		flaws.add(c.enforced(set, version.Tests))
+		flaws.add(useless(set))
 	}
 	if len(flaws) > 0 {
 		return nil, flaws
@@ -145,11 +146,27 @@ func (c *Checker) misnamed(version Version) Flaws {
 		flaws = append(flaws, "the name "+first+" belongs to the shipped sets")
 	}
 	for _, id := range version.Disabled {
-		if !slices.ContainsFunc(c.shipped.Default.Rules, func(rule policy.Rule) bool { return rule.ID == id }) {
+		index := slices.IndexFunc(c.shipped.Default.Rules, func(rule policy.Rule) bool { return rule.ID == id })
+		if index < 0 {
 			flaws = append(flaws, id+" is no rule of the default tier")
+		} else if _, isFixed := c.shipped.Default.Rules[index].Fixed(); isFixed {
+			flaws = append(flaws, id+" holds in every area")
 		}
 	}
 	return flaws
+}
+
+// useless returns an error about every rule of a set for actions that only the shipped rules decide. It would
+// never count, and whoever has written it would not notice.
+func useless(set *policy.Set) error {
+	var faults []error
+	for _, rule := range set.Rules {
+		if actions, _ := rule.Fixed(); len(actions) > 0 {
+			faults = append(faults,
+				fmt.Errorf("%s is about %s, which only the shipped rules decide", rule.ID, strings.Join(actions, ", ")))
+		}
+	}
+	return errors.Join(faults...)
 }
 
 // enforced returns an error about every feature that a rule belongs to, or that a test needs, although K03

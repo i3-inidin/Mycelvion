@@ -1,6 +1,8 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
-// disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 10. Licence: AGPL-3.0-only
+// disable single rules per area, but not change the baseline. Only the shipped rules decide
+// about policy sets and halts, so rules about nothing else than these hold in every area.
+// K03 LLD, section 5.1.
+// Version: 12. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")

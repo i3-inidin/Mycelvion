@@ -44,7 +44,7 @@ type news struct {
 	Area          wire.Area        `json:"area"`
 	Version       int              `json:"version"`
 	State         lifecycle.State  `json:"state"`
-	PolicyVersion string           `json:"policy_version"`
+	PolicyVersion string           `json:"policy_version,omitzero"`
 	Evidence      wire.EvidenceRef `json:"evidence"`
 }
 

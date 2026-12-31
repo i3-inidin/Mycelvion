@@ -95,6 +95,11 @@ func (l *line) holds(version lifecycle.Version) error {
 	return contradiction("version %d of %s is in force, not version %d", l.inForce, version.Set, version.Number)
 }
 
+// dispute says what the chain has instead of the version in force in the store; that is zero when there is none.
+func (l *line) dispute(stored int, why error) lifecycle.Dispute {
+	return lifecycle.Dispute{Why: why, Stored: stored, Proven: l.inForce, Hash: l.versions[l.inForce].hash}
+}
+
 // contradiction returns an error about the store.
 func contradiction(format string, arguments ...any) error {
 	return fmt.Errorf("%w: %s", lifecycle.ErrUnproven, fmt.Sprintf(format, arguments...))

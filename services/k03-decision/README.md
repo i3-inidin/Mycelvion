@@ -10,11 +10,11 @@ It answers questions about one or many resources, also which models may get cont
 
 | Contract | Version | Role |
 |---|---|---|
-| `k03.decision.v1` | 0.16 | provided |
-| `k03.events.v1` | 0.2 | published: steps of policy sets |
-| `k03.policy-schema.v1` | 0.19 | built in, with the policy sets of `contracts/k03-policies/` |
-| `k03.catalogues.v1` | 0.23 | built in |
-| `k13.event-types.v1` | 0.51 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first, the steps of policy sets from the last |
+| `k03.decision.v1` | 0.18 | provided |
+| `k03.events.v1` | 0.3 | published: steps of policy sets |
+| `k03.policy-schema.v1` | 0.21 | built in, with the policy sets of `contracts/k03-policies/` |
+| `k03.catalogues.v1` | 0.24 | built in |
+| `k13.event-types.v1` | 0.57 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first, the steps of policy sets from the last |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 about principals, agents, delegations and steps of plans directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.4 | watched: people and revocations, also of agents, their instances and delegations |
 | `k04.registry.v1` | 0.10 | called: is an agent or a model admitted in an area, and with which limits |
@@ -48,8 +48,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The notice `features` in the health report means that the unit does not know which operator features are on. All of them are off then, so rules that belong to one do not apply.
 - The unit waits for its database and for K13 at the start. Later it goes on without the database for 4.5 minutes, with the notice `database` in the health report: decisions need only what is in memory, but policy sets can neither be read nor changed. Then it halts (`k03.halted.policy_version`), because another instance could have changed the rules (LLD 5.3).
 - An activation waits up to ten seconds until every instance has loaded the version, and answers when none decides by the old rules any more. An instance that ends signs off. One that was killed counts as running for five minutes, and until then an activation answers `k03.halted.policy_version`; the cause in the log names the instance by the `id` it logs at its start (`follows the rules in force`).
-- `the rules in force are not confirmed` in the log says why an instance cannot follow the others. The notice `rules of areas` names an area that halts because its rules in the database are damaged or not signed by K03. Nobody can repair that through the unit; restore the database.
-- `policy sets are not those of the evidence chain` in the log, and `k03.halted.consistency` in the answers, mean that somebody has changed the database, or that an older copy was restored (LLD 5.4). The log and the notice `rules of areas` name the area and what the chain says instead. Only this area halts. Keep a copy of the database, find out who had access, and restore it to what the chain says. The area goes on by itself a minute later at most.
+- `the rules in force are not confirmed` in the log says why an instance cannot follow the others. The notice `rules of areas` names an area that halts because its rules in the database are damaged or not signed by K03. The policy administrators of the area put another version into force, or you restore the database.
+- `policy sets are not those of the evidence chain` in the log, and `k03.halted.consistency` in the answers, mean that somebody has changed the database, or that an older copy was restored (LLD 5.4). The log and the notice `rules of areas` name the area and what the chain says instead. Only this area halts. Keep a copy of the database and find out who had access. Then the policy administrators of the area put it right through K01, where the list of policy sets tells them what is wrong. Or you restore the database to what the chain says; the area goes on by itself a minute later at most.
 - The notice `comparison with the evidence chain` means that K13 does not answer when the unit looks for its own entries. Decisions go on by the rules of the last comparison, but until the notice is gone nobody would see that the database was changed, and no instance takes over other rules.
 - The report about a policy set in shadow mode is up to ten seconds behind. If it counts many skipped decisions, the instances have too much to do to compare them; the answers do not suffer. The notice `versions in shadow mode` says why a version is not compared or its numbers cannot be written down.
 - `a rule cannot be evaluated and denies` in the log is a defect of the named rule. It denies until the rule is changed.
@@ -62,6 +62,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - A rule that cannot be evaluated denies. Cedar itself skips it, which could turn a denial into an allow.
 - What a caller says about a resource either fits the entity model completely, or K03 refuses the question. It never overlooks an attribute.
 - Facts of K02 are used for ten seconds, counted from the question. Without current facts there is no decision.
+- Who administers policy sets, and who stops and releases, is decided by the shipped rules alone (LLD 5.1). No set of an area can lock these people out or let others in, and they get an answer also while the area halts.
 - An agent gets what the person may do, and of that what the delegation, the token of the step, the signed step and the admission of the version that runs all cover. These limits are code, and no policy set can change them.
 - The token only names delegation, instance, step and requester. What they allow comes from K02 and K04, and a name that does not belong to the principal is a denial.
 - A model is denied unless K04 has admitted it in the area of the question for the class of its content. No policy set can change that.

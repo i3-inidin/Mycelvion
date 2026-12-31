@@ -4,11 +4,16 @@
 package main
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -75,14 +80,88 @@ func TestAnOlderVersionInTheDatabaseDecidesNothing(t *testing.T) {
 			t.Errorf("another area halts as well: %v", err)
 		}
 	}
-	if _, refused := second.activate(2, "rollback"); refused.Code != contradiction {
-		t.Errorf("somebody changes the rules in the area: %q", refused.Code)
-	}
-
 	first.sql("UPDATE policy_version SET state = 'superseded' WHERE number = 1",
 		"UPDATE policy_version SET state = 'active' WHERE number = 2")
 	first.hears("deny")
 	second.hears("deny")
+}
+
+// wrong returns what the unit says to Bob about the sets of the area that are not as the evidence chain says.
+func (s *stage) wrong() string {
+	s.t.Helper()
+	var listed []policySet
+	if refused := s.manage(bob, "listPolicySets", client.Input{}, &listed); refused.Code != "" {
+		s.t.Fatal(refused.Code)
+	}
+	var found []string
+	for _, each := range listed {
+		if each.Disputed != "" {
+			found = append(found,
+				fmt.Sprintf("version %d of %s is %s: %s", each.Version, each.Set, each.State, each.Disputed))
+		}
+	}
+	return strings.Join(found, "\n")
+}
+
+// releases checks that Bob may end the halt of an agent, as K14 asks.
+func (s *stage) releases() {
+	s.t.Helper()
+	calls := s.calls("k14", callctx.Token{Subject: bob, Area: "sales"})
+	decided, err := decision.NewClient(calls, servicetest.Catalogue(s.t, "k14")).Decide(under(s.t, "operations"),
+		decision.Question{Action: "halt.release", Resource: decision.Resource{
+			Type: "HaltScope", ID: "agent/a-01h2xcejqtf2nbrexx3vqjhp44", Attributes: map[string]any{"scope": "agent"},
+		}})
+	if err != nil || !decided.Allowed() {
+		s.t.Errorf("Bob cannot end a halt: %+v, %v", decided, err)
+	}
+}
+
+// Who administers policy sets and who stops does not depend on the rules of the area. So its people can still end
+// a halt, see what is wrong, and put the area right: with the version that the chain has in force, or with a new
+// one when the database has lost everything.
+func TestPeoplePutTheirAreaRight(t *testing.T) {
+	stage := salespeople(t, trusttest.New(t), nil)
+	stage.directory.change(bob, "groups", []string{"policy-admins", "halt-operators"})
+	for index, content := range []map[string]any{proposal(), closed()} {
+		stage.approve(content)
+		if _, refused := stage.activate(index+1, "active"); refused.Code != "" {
+			t.Fatal(refused.Code)
+		}
+	}
+	if found := stage.wrong(); found != "" {
+		t.Errorf("wrong are %s", found)
+	}
+
+	stage.sql("UPDATE policy_version SET state = 'superseded' WHERE number = 2",
+		"UPDATE policy_version SET state = 'active' WHERE number = 1")
+	stage.hears(contradiction)
+	stage.releases()
+	if found := stage.wrong(); !strings.HasPrefix(found, "version 1 of sales is active: ") ||
+		!strings.HasSuffix(found, "version 2 of sales is in force, not version 1") {
+		t.Errorf("wrong is %s", found)
+	}
+	if _, refused := stage.activate(2, "rollback"); refused.Code != "" {
+		t.Fatal(refused.Code)
+	}
+	stage.hears("deny")
+
+	stage.sql("DELETE FROM policy_version")
+	stage.hears(contradiction)
+	stage.releases()
+	if found := stage.wrong(); !strings.HasPrefix(found, "version 2 of sales is active: ") ||
+		!strings.HasSuffix(found, "but the area does not have it") {
+		t.Errorf("wrong is %s", found)
+	}
+	if steps := stage.approve(proposal()); steps[0].Version != 3 {
+		t.Errorf("the new version is %d", steps[0].Version)
+	}
+	if _, refused := stage.activate(3, "active"); refused.Code != "" {
+		t.Fatal(refused.Code)
+	}
+	stage.hears("allow")
+	if found := stage.wrong(); found != "" {
+		t.Errorf("wrong are still %s", found)
+	}
 }
 
 // That two people stand behind a version says the evidence chain. It also knows the numbers of versions that

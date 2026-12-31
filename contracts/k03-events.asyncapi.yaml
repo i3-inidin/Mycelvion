@@ -8,7 +8,7 @@ info:
   tags:
   - name: k03
     description: "K03 Access decision"
-  version: 0.2.0
+  version: 0.3.0
   description: >
     K03 events (K03 LLD, sections 5 and 6), as CloudEvents 1.0. Crossings and K01 use
     them to drop cached decisions and to reload catalogues; K08 tests proposed policy
@@ -70,7 +70,7 @@ components:
           - properties:
               data:
                 type: object
-                required: [set, tier, version, state, policy_version, evidence]
+                required: [set, tier, version, state, evidence]
                 properties:
                   set: { type: string }
                   tier: { type: string, enum: [baseline, default, area] }
@@ -78,7 +78,9 @@ components:
                   version: { type: integer }
                   state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
                   policy_version:
-                    description: Combined policy version now in effect in the area of the set
+                    description: >
+                      Combined policy version now in effect in the area of the set. Absent while the
+                      area halts, because its sets are not those of the evidence chain.
                     type: string
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     CatalogueChanged:

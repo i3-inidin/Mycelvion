@@ -405,11 +405,15 @@ $defs:
           Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and
           @reason. A permit may carry @feature with an operator feature that K03 enforces
           (k18.feature-catalogue.v1): it applies only while that is on in the area (ADR-0028). Any
-          other annotation is refused. An empty text ends the rules of the set.
+          other annotation is refused. No rule may name policy.read, policy.manage, policy.approve,
+          halt.order or halt.release in its scope: only the shipped rules decide about these (K03
+          LLD 5.1). An empty text ends the rules of the set.
         type: string
         maxLength: 262144
       disabled_defaults:
-        description: Rules of the default tier that do not apply in this area while the set is active
+        description: >
+          Rules of the default tier that do not apply in this area while the set is active. Those that
+          are only about policy sets or halts cannot be left out.
         type: array
         maxItems: 100
         uniqueItems: true
@@ -501,6 +505,12 @@ $defs:
       evidence:
         description: Entry of the last change of state
         $ref: "common.yaml#/$defs/EvidenceRef"
+      disputed:
+        description: >
+          What the evidence chain has instead, when the database of K03 contradicts it about the
+          version of this set that is in force. The area halts until its policy administrators have
+          put the right version or a new one into force (K03 LLD 5.4). Only in answers to people.
+        type: string
   PolicySetContent:
     description: A version with everything a second person needs to decide about it
     type: object

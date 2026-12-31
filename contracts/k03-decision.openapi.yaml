@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.16.0
+  version: 0.18.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
@@ -179,7 +179,10 @@ paths:
       summary: Versions of the policy sets of an area (permission policy.read)
       description: >
         The sets of the area of the token, or of the given area, newest version first, together with
-        the shipped sets baseline and default, which apply everywhere.
+        the shipped sets baseline and default, which apply everywhere. When the database of K03
+        contradicts the evidence chain, the area halts (k03.halted.consistency), and the member
+        disputed says which sets are wrong and what the chain has instead. A version in force that the
+        database has lost is in the list, too; only its content is gone.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

@@ -2,7 +2,7 @@
 # Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: k03.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the access decision; the reasons of every component are in error-reasons.yaml. A denial is
   no error: it is an answer with the result deny.
@@ -62,7 +62,9 @@ errors:
     person_message: paused
     admin_message: >
       The policy sets in the database of K03 are not those of the evidence chain: somebody has changed
-      the database, or an older copy was restored. The health report names the area and what differs.
-      Nothing is decided there, the other areas go on. Find out who had access, and restore the
+      the database, or an older copy was restored. The health report and the list of policy sets say
+      what differs. In this area K03 decides only who administers policy sets and who stops and
+      releases; the other areas go on. Find out who had access. Then the policy administrators of the
+      area bring the right version back or put a new one into force, or the operator restores the
       database (K03 LLD 5.4).
     alert: page

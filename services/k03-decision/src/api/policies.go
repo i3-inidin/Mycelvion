@@ -54,6 +54,7 @@ type policySet struct {
 	ApprovedBy      wire.Pseudonym   `json:"approved_by,omitzero"`
 	Changed         wire.Timestamp   `json:"changed,omitzero"`
 	Evidence        wire.EvidenceRef `json:"evidence,omitzero"`
+	Disputed        string           `json:"disputed,omitzero"`
 }
 
 // policySetContent is PolicySetContent of the contract.
@@ -85,7 +86,7 @@ func describe(version lifecycle.Version) policySet {
 		Set: version.Set, Tier: version.Tier, Area: version.Area, Version: version.Number, BasedOn: version.BasedOn,
 		State: version.State, Hash: version.Hash, Signature: version.Signature,
 		CoDetermination: version.CoDetermination, ProposedBy: version.ProposedBy, ApprovedBy: version.ApprovedBy,
-		Changed: version.Changed, Evidence: version.Evidence,
+		Changed: version.Changed, Evidence: version.Evidence, Disputed: version.Disputed,
 	}
 }
 

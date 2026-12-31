@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Who administers policy sets, and who stops and releases, is decided by the shipped rules alone, in every area and also while the area halts. A proposal with rules about these actions is refused. So the administrators of an area whose policy sets are not those of the evidence chain put it right themselves; the list of policy sets tells them what is wrong.
 - The unit compares its policy sets with the evidence chain: at the start, with every change of the rules, and once a minute. An area whose sets in the database are not those that two people have put into force halts (`k03.halted.consistency`); the others go on. After every switch the chain says which version is in force. A version that nobody has approved there cannot be activated, and its number is never given again.
 - K02 can ask whether a version of a policy set is in force, and in which area, before it lets a service account act by its rules.
 - Rights of the review role: the group `reviewers` reads policy sets, rule documents, registry entries and how data is processed, and nothing about people. The group `feature-admins` can switch the pilot mode.

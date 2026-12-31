@@ -3,7 +3,10 @@
 package lifecycle
 
 import (
+	"cmp"
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -11,17 +14,22 @@ import (
 )
 
 // List returns the shipped sets and the versions of an area that the person may read, without their
-// content. Without an area it is that of the token.
+// content. Without an area it is that of the token. Where the evidence chain says something else, the version
+// is Disputed: whoever reads this has to put it right.
 func (a *Administration) List(ctx context.Context, call callctx.Call, area wire.Area) ([]Version, error) {
 	if area == "" {
 		area = call.Token.Area
+	}
+	_, disputed, err := a.Proofs.Proven(ctx, area, a.Store.Active)
+	if err != nil {
+		return nil, err
 	}
 	own, err := a.Store.InArea(ctx, area)
 	if err != nil {
 		return nil, err
 	}
 	var names []string
-	all := append(a.shipped(), own...)
+	all := append(a.shipped(), mark(own, area, disputed)...)
 	for index, version := range all {
 		if index == 0 || version.Set != all[index-1].Set {
 			names = append(names, version.Set)
@@ -43,6 +51,28 @@ func (a *Administration) List(ctx context.Context, call callctx.Call, area wire.
 	return found, nil
 }
 
+// mark notes on the versions of an area what the evidence chain says instead. A version in force of which only
+// the chain knows is added, so nobody overlooks that the store has lost it.
+func mark(versions []Version, area wire.Area, disputed map[string]Dispute) []Version {
+	for set, dispute := range disputed {
+		index := slices.IndexFunc(versions, func(version Version) bool {
+			return version.Set == set && version.Number == dispute.about()
+		})
+		if index < 0 {
+			index = len(versions)
+			versions = append(versions, Version{
+				Content: Content{Set: set, Area: area}, Tier: policy.Area, Number: dispute.about(), State: Active,
+				Hash: dispute.Hash,
+			})
+		}
+		versions[index].Disputed = dispute.Why.Error()
+	}
+	slices.SortFunc(versions, func(a, b Version) int {
+		return cmp.Or(strings.Compare(a.Set, b.Set), b.Number-a.Number)
+	})
+	return versions
+}
+
 // Get returns a version with its content: a shipped one, or one of the person's area. Whether it exists is
 // only said to somebody who may read it.
 func (a *Administration) Get(ctx context.Context, call callctx.Call, set string, number int) (*Version, error) {
@@ -59,6 +89,13 @@ func (a *Administration) Get(ctx context.Context, call callctx.Call, set string,
 	}
 	if found == nil || found.Area != area {
 		return nil, ErrUnknown
+	}
+	_, disputed, err := a.Proofs.Proven(ctx, area, a.Store.Active)
+	if err != nil {
+		return nil, err
+	}
+	if dispute, is := disputed[set]; is && dispute.about() == number {
+		found.Disputed = dispute.Why.Error()
 	}
 	return found, nil
 }

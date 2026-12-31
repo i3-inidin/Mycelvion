@@ -4,6 +4,7 @@
 package lifecycle
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -86,6 +87,25 @@ type Version struct {
 	Evidence wire.EvidenceRef
 	// Signature is that of K03 over the Statement, from the activation of the version on.
 	Signature jsontext.Value
+	// Disputed says what the evidence chain has instead, when the store contradicts it about the version in
+	// force. Only those who read policy sets get it.
+	Disputed string
+}
+
+// Dispute says that the store and the evidence chain do not agree about the version of a set that is in force.
+type Dispute struct {
+	// Why is ErrUnproven with the difference.
+	Why error
+	// Stored is the number of the version in force in the store, and Proven that of the one in the chain, whose
+	// rules have this Hash. Zero means that there is none.
+	Stored int
+	Proven int
+	Hash   wire.Hash
+}
+
+// about returns the number of the version to look at: the one in force in the store, if there is any.
+func (d Dispute) about() int {
+	return cmp.Or(d.Stored, d.Proven)
 }
 
 // Statement is what K03 signs when a version comes into force (PolicySet.signature of the contract).
@@ -129,7 +149,7 @@ type Step struct {
 	Change Change
 	// Version is the version after the step.
 	Version Version
-	// PolicyVersion names the rules in force in the area after the step.
+	// PolicyVersion names the rules in force in the area after the step; empty when the area halts.
 	PolicyVersion string
 }
 

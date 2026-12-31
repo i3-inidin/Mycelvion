@@ -20,9 +20,12 @@ const active = "active"
 // ErrOutdated is a halt: this instance does not have the rules in force, or cannot be sure of it.
 var ErrOutdated = errors.New("this instance may not have the rules in force")
 
-// Rules knows the rules in force. The error is ErrOutdated.
+// Rules knows the rules in force.
 type Rules interface {
+	// InForce returns those of an area. The error is ErrOutdated.
 	InForce(area wire.Area) (*policy.Combination, error)
+	// Shipped returns those of an area without any set of its own, as far as they belong to no feature.
+	Shipped() (*policy.Combination, error)
 }
 
 // Facts knows people and services. An error is a halt.
@@ -71,7 +74,7 @@ type Engine struct {
 // its subject is the principal. An error is a halt, or a Misunderstood for a question that K03 does
 // not understand; it is never a denial.
 func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Question) (Decision, error) {
-	rules, err := e.Rules.InForce(call.Token.Area)
+	rules, err := e.rulesAbout(question.Action, call.Token.Area)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -99,8 +102,20 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 	if err != nil {
 		return Decision{}, err
 	}
-	e.Comparer.take(t)
+	if !policy.IsFixed(question.Action) {
+		e.Comparer.take(t)
+	}
 	return decision, nil
+}
+
+// rulesAbout returns the rules that decide about an action in an area. About a fixed one these are the
+// shipped rules everywhere and at any time, so whoever has to put an area right can do it while its own rules
+// are not known (LLD 5.1).
+func (e *Engine) rulesAbout(action string, area wire.Area) (*policy.Combination, error) {
+	if policy.IsFixed(action) {
+		return e.Rules.Shipped()
+	}
+	return e.Rules.InForce(area)
 }
 
 // checkContext is step 1: purpose and action are known, the action exists for this kind of principal

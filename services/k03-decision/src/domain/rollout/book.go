@@ -68,6 +68,11 @@ func (b *Book) InForce(area wire.Area) (*policy.Combination, error) {
 	return sets.Apply(b.switches.On(area))
 }
 
+// Shipped implements decision.Rules. They are part of the program, so an instance always has them.
+func (b *Book) Shipped() (*policy.Combination, error) {
+	return b.shipped.Apply(nil)
+}
+
 // Current returns why the instance must not decide anything, or nil. It is a condition for readiness.
 func (b *Book) Current() error {
 	b.mu.RLock()
