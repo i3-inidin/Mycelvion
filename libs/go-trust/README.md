@@ -52,7 +52,8 @@ Not a program.
 - A unit is ready only with a current halt state and a current list of revocations. Its health names K14, K02 and K03 as the components it waits for. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations or catalogues that cannot be read is logged once.
 - A unit that uses the catalogues of K03 is ready once it has read them. It asks every minute; those it has read stay in use while K03 does not answer.
-- Verification keys are read again after a minute and used for at most five.
+- Verification keys are read again after a minute and used for at most five. While K18 does not answer, one call waits for it, and the next attempt comes two seconds after the last one has ended.
+- A signature by an unknown key is not wrong yet: after an emergency rotation K18 signs at once with a key that the set in memory does not have. `keys.Service.KeySetSince` gives a set that is new enough to tell. So far only K03 asks for it, about its policy sets.
 
 ## Security notes
 
