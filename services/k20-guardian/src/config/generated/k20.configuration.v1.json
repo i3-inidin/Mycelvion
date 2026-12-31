@@ -194,12 +194,17 @@
      "target": {
       "description": "The target of this route, one of targets; needed exactly when its path names none",
       "$ref": "#/$defs/k20-configuration.TargetName"
+     },
+     "place": {
+      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well. Leave it out only when the parameter names a place inside the target; the health report then says that nobody compares it.\n",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
      }
     }
    },
    "document": {
     "title": "K20 configuration of a guardian (contract k20.configuration.v1)",
-    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.4.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.5.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k20.configuration.v1",
     "x-mycelvion-consumers": [
      "k20"

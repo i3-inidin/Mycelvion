@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.1 (question about the routes 2.3, one route per action type and target 5.1, a wrong route 8; draft 1.0: state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, event about a block 2.8, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.2 (parameters that name the target 2.1; draft 1.1: question about the routes 2.3, one route per action type and target 5.1, a wrong route 8; draft 1.0: state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, event about a block 2.8, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-routes.schema.yaml`](../../../contracts/k20-routes.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml), [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -58,6 +58,7 @@ A guardian and its target must never read the same request differently (parser d
 |---|---|
 | Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash, a percent sign, a semicolon or a control character, and `.` and `..`, cannot be in a path. Some servers cut off what follows a semicolon, so `..;` would lead them one level up |
 | Query | None |
+| Parameter that names the target once more | The same as the target, else the request is blocked (`place`): the tool could follow either of them. `place` of a route says which parameter has to be what the tool calls the target, e.g. `location` of `file.write`. What K11 derives from the target (`derived` in the catalogue, `from` of `mail.send`) has to be its name, without any setting |
 | Body | One JSON object, `application/json` in UTF-8, with all other parameters as members, at most 1 MB. `DELETE` has none |
 | Credential | In the configured header, `Authorization` by default. Forwarded unchanged, never stored or logged |
 | Idempotency key, correlation value | In the configured headers, forwarded unchanged; the correlation value has to be the `jti` of the token, else the request is blocked (`header`) |
@@ -113,7 +114,7 @@ The entry `h.guardian` has the reason and the exact check behind it; so has the 
 | `content_mismatch` | `params`, `content` |
 | `prohibited_content` | The rules that have spoken, in `rules` |
 | `limit` | `external_domain`, `internal_address` |
-| `unsupported_request` | `framing`, `route`, `query`, `header`, `media_type`, `body`, `schema`, `size`, `attachments` |
+| `unsupported_request` | `framing`, `route`, `query`, `header`, `media_type`, `body`, `schema`, `size`, `attachments`, `place` |
 | `template_mismatch` | `sender`, `recipient`, `text`, `limit` (2.2) |
 | `internal` | An error of the guardian itself |
 
@@ -225,7 +226,9 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 }
 ```
 
-The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; a target whose resource cannot be in a path (2.1); two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself.
+The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; a target whose resource cannot be in a path (2.1); a `place` that is not a text which every request has, or for a target whose resource is not in Unicode NFC, because no parameter could be the same; two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself.
+
+**Place.** K11 and the guardian compare the parameter with the resource that each has in its own configuration. The texts are compared character by character, without any conversion. K11 has brought the parameter into Unicode NFC at the declaration (K11 LLD 2.2), and nothing changes it after that. An action type of the product says which parameter names a place (`place` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml)). If a route for such a type does not compare it, the guardian works, but the log says so at the start, and the health report has the notice `places` all the time. That is right for a tool with places inside a target; for these K11 and the rules of the area decide alone. Action types from packages do not say whether they have such a parameter, so for them there is no notice.
 
 The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
 
@@ -275,6 +278,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | Somebody replaces the key of the counts, or deletes it, so that the limits begin at zero | One key for all counts (2.7) | Key replaced and key deleted while sends count |
 | Somebody who can read the database of the guardian learns who writes to whom | Indexes made with a key that only K18 opens (2.7) | Search for agent and recipient in the table |
 | Somebody changes the prohibitions on their way from K11 | Hash and both signatures of every document, and no list without a shipped prohibition (2.6) | Every signed member changed, foreign and missing signature, empty list |
+| K11 is faulty and permits an action for one place while a parameter names another one | The guardian compares both with its own configuration (2.1, 5.1) | Other place, other spelling, name instead of resource |
 | A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
 | A route in the configuration belongs to another action than it says. K11 has no second list, so both use it, and no comparison shows it | The document has approvers of its own (5), who check each route against the documentation of the tool; types from packages are compared with their package. Target, parameters and hashes are still compared with what K11 and K19 have decided | Two routes for one action type and target; a route whose path does not fit the parameters of its type |
 | Somebody learns from the guardian how to reach the tool | Only senders get the routes, and nobody the address of the tool. A target is named only where a route is for it alone (2.3) | Foreign sender; answer compared with the configuration |

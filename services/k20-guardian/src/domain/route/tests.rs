@@ -113,6 +113,16 @@ fn a_description_that_contradicts_itself_is_refused() {
             "twice",
             json!([route(leave, "/{$target}/{$target}", none.clone())]),
         ),
+        (
+            "its place note is no text",
+            json!([{"action": leave, "method": "PUT", "path": "/a", "target": own,
+                "place": "note"}]),
+        ),
+        (
+            "its place year is no text",
+            json!([{"action": leave, "method": "PUT", "path": "/a", "target": own,
+                "place": "year"}]),
+        ),
         // One is no text and no whole number, one can be missing, and nobody knows the last one.
         (
             "days is no parameter",
@@ -188,6 +198,52 @@ fn a_target_whose_resource_cannot_be_in_a_path_is_refused() {
         let reason = reason.unwrap().to_string();
         assert!(reason.starts_with("target hr:one: its"), "{reason}");
     }
+}
+
+#[test]
+fn a_resource_that_no_parameter_can_say_is_refused() {
+    // The second one is an o with a sign of its own for the two dots.
+    let targets = json!([
+        {"name": "files:one", "resource": "K\u{f6}ln"},
+        {"name": "files:two", "resource": "Ko\u{308}ln"},
+    ]);
+    let routes = |route: Value| {
+        let described = serde_json::from_value(json!([route])).unwrap();
+        let described: Vec<Description> = described;
+        let targets = serde_json::from_value(targets.clone()).unwrap();
+        let routes = Routes::new(&described, &types(), targets);
+        routes.err().map(|error| error.to_string())
+    };
+    let mut route = json!({
+        "action": "file.write", "method": "POST", "path": "/files", "target": "files:one",
+        "place": "location",
+    });
+    assert_eq!(routes(route.clone()), None);
+    route["target"] = json!("files:two");
+    let reason = routes(route.clone()).unwrap();
+    assert!(reason.contains("files:two is not in Unicode NFC"), "{reason}");
+    route.as_object_mut().unwrap().remove("place");
+    assert_eq!(routes(route), None);
+}
+
+#[test]
+fn it_is_known_which_places_nobody_compares() {
+    let route = |action: &str, place: Value| {
+        json!({"action": action, "method": "PUT", "path": format!("/{action}"),
+            "target": "hr:leave/self", "place": place})
+    };
+    let described = json!([
+        route("file.write", Value::Null),
+        route("ticket.create", json!("system")),
+        // A place in the calendar is where people meet, not where the entry is.
+        route("calendar.write", Value::Null),
+        route("hr.leave-request", json!("person")),
+    ]);
+    let unchecked_of = |described: Value| routes(described).unwrap().unchecked_places();
+    let unchecked: Vec<_> = unchecked_of(described).into_iter().collect();
+    assert_eq!(unchecked, ["location of file.write"]);
+    let other = json!([route("file.write", json!("name"))]);
+    assert_eq!(unchecked_of(other).len(), 1);
 }
 
 #[test]

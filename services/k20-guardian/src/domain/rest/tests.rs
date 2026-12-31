@@ -171,6 +171,45 @@ fn a_request_that_names_files_is_blocked() {
 }
 
 #[test]
+fn a_file_for_another_place_than_the_target_is_blocked() {
+    let sent = |folder: &str, location: &str| {
+        let file = json!({"location": location, "name": "note.txt", "content": "At ten."});
+        let sent = payment().to(Method::POST, &format!("/folders/{folder}/files"));
+        sent.saying(file.to_string()).arrive()
+    };
+    let asked = sent("team-notes", "team-notes").unwrap();
+    assert_eq!(asked.target.name, "files:team-notes");
+    for location in [
+        "company-01",
+        "files:team-notes",
+        "Team-notes",
+        "team-notes/",
+        "team-notes ",
+        "",
+    ] {
+        let blocked = sent("team-notes", location).err();
+        assert_eq!(blocked.as_deref(), Some("place"), "{location}");
+    }
+    let blocked = sent("company-01", "team-notes").err();
+    assert_eq!(blocked.as_deref(), Some("place"));
+}
+
+#[test]
+fn a_mail_leaves_only_from_the_mailbox_that_is_the_target() {
+    let mut document = Document::read(CONFIGURATION).unwrap();
+    let route = json!({"action": "mail.send", "method": "POST", "path": "/mails",
+        "target": "erp:company-01"});
+    document.rest.routes = vec![serde_json::from_value(route).unwrap()];
+    let translator = document.translator().unwrap();
+    for (from, expected) in [("erp:company-01", None), ("erp:company-02", Some("place"))] {
+        let mail = json!({"from": from, "to": ["ada@example.org"], "subject": "Plan", "body": "-"});
+        let sent = payment().to(Method::POST, "/mails");
+        let asked = translator.read(sent.saying(mail.to_string()).arrived());
+        assert_eq!(asked.err().map(|block| block.check), expected);
+    }
+}
+
+#[test]
 fn a_header_that_stands_for_two_things_is_refused() {
     for name in [
         "Host",

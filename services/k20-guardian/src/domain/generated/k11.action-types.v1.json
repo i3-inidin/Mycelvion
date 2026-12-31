@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k11-action-types.yaml by tools/contracts/generate.py",
  "contract": "k11.action-types.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k03",
   "k06",
@@ -10,7 +10,7 @@
  ],
  "content": {
   "contract": "k11.action-types.v1",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "addresses": {
    "type": "string",
    "maxLength": 254,
@@ -120,6 +120,7 @@
      "name",
      "content"
     ],
+    "place": "location",
     "limits": {
      "file.writes-per-agent-day": 1
     },
@@ -225,6 +226,7 @@
      "title",
      "description"
     ],
+    "place": "system",
     "limits": {
      "ticket.per-agent-day": 1
     },

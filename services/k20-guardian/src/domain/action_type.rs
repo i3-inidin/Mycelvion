@@ -30,6 +30,11 @@ pub struct Description {
     /// them.
     #[serde(default)]
     pub recipients: Vec<String>,
+    /// The parameter that names a place at the tool. Only types of the product say so.
+    pub place: Option<String>,
+    /// The parameters that K11 takes from something else. Only types of the product have them.
+    #[serde(default)]
+    pub derived: BTreeMap<String, String>,
 }
 
 /// How an action changes its target, by the word that rules use.
@@ -59,6 +64,10 @@ pub struct ActionType {
     pub name: String,
     /// How an action changes its target.
     pub mode: Access,
+    /// The parameter that names a place at the tool, which could be another one than the target.
+    pub place: Option<String>,
+    /// The parameters that have the name of the target.
+    pub named_like_target: Vec<String>,
     content: Vec<String>,
     recipients: Vec<String>,
     /// The JSON Schema of the parameters.
@@ -86,6 +95,15 @@ impl ActionType {
                 return Err(wrong(format!("there is no parameter {member}")));
             }
         }
+        let mut sources = description.derived.values();
+        if let Some(source) = sources.find(|source| *source != "target") {
+            return Err(wrong(format!("nobody can derive a parameter from {source}")));
+        }
+        let in_path = members.in_path();
+        let place = description.place;
+        if let Some(name) = place.as_ref().filter(|name| !is_text(&in_path, name)) {
+            return Err(wrong(format!("{name} is no text that is always there")));
+        }
         // A contract with one document reads and checks parameters like everything else that reaches
         // a component.
         let contract = json!({"contract": name, "version": "", "schema": "parameters", "schemas":
@@ -93,9 +111,11 @@ impl ActionType {
         let schema = Contract::load(contract.to_string().as_bytes());
         Ok(Self {
             schema: schema.map_err(|error| wrong(error.to_string()))?,
-            in_path: members.in_path(),
+            in_path,
             name: name.to_owned(),
             mode: description.mode,
+            place,
+            named_like_target: description.derived.into_keys().collect(),
             content: description.content,
             recipients: description.recipients,
             form: description.parameters,
@@ -107,6 +127,12 @@ impl ActionType {
     #[must_use]
     pub fn in_path(&self, parameter: &str) -> Option<Form> {
         self.in_path.get(parameter).copied()
+    }
+
+    /// Reports whether every request has this parameter, and as a text.
+    #[must_use]
+    pub fn always_has_text(&self, parameter: &str) -> bool {
+        is_text(&self.in_path, parameter)
     }
 
     /// Checks the text of parameters against their schema.
@@ -147,6 +173,10 @@ impl ActionType {
         let addresses = lists.flatten().filter_map(Value::as_str);
         addresses.map(str::to_ascii_lowercase).collect()
     }
+}
+
+fn is_text(forms: &BTreeMap<String, Form>, parameter: &str) -> bool {
+    forms.get(parameter) == Some(&Form::Text)
 }
 
 /// Collects the texts of a value in the order of its canonical form (RFC 8785). A member that the

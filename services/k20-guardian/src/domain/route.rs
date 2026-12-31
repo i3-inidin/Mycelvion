@@ -1,6 +1,6 @@
 //! The only requests that can reach a tool with a REST interface (K20 LLD 2.1 and 5.1).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use http::Method;
@@ -8,6 +8,7 @@ use mycelvion_contract::percent::{decode, encode};
 use mycelvion_wire::Area;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use unicode_normalization::is_nfc;
 
 use super::Contradiction;
 use super::action_type::{ActionType, ActionTypes, Form};
@@ -41,6 +42,9 @@ pub struct Description {
     /// The name of the target, when the path does not name one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The parameter that has to say the same as the resource of the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
 }
 
 /// All routes to a tool.
@@ -56,6 +60,7 @@ struct Route {
     segments: Vec<Segment>,
     /// The target of a path that does not name one.
     target: Option<Arc<Target>>,
+    place: Option<String>,
 }
 
 enum Segment {
@@ -70,6 +75,8 @@ pub struct Found {
     pub action: Arc<ActionType>,
     /// The target.
     pub target: Arc<Target>,
+    /// The parameter that has to say the same as the resource of the target.
+    pub place: Option<String>,
     /// The parameters in the path.
     pub values: Map<String, Value>,
 }
@@ -121,6 +128,18 @@ impl Routes {
         let mut routes = self.routes.iter().filter(|route| route.method == *method);
         routes.find_map(|route| route.read(&segments, &self.resources))
     }
+
+    /// Returns the parameters that name a place and that no route compares with the target, each
+    /// with its action type.
+    #[must_use]
+    pub fn unchecked_places(&self) -> BTreeSet<String> {
+        let unchecked = self.routes.iter().filter_map(|route| {
+            let place = route.action.place.as_ref();
+            let place = place.filter(|name| route.place.as_ref() != Some(*name))?;
+            Some(format!("{place} of {}", route.action.name))
+        });
+        unchecked.collect()
+    }
 }
 
 impl Route {
@@ -146,11 +165,17 @@ impl Route {
             }
             _ => return Err("either its path or its target has to name the target".to_owned()),
         };
+        if let Some(name) = &described.place {
+            let own = target.as_ref().map(|own| &own.name);
+            let is_meant = |one: &&Arc<Target>| own.is_none_or(|name| *name == one.name);
+            check_place(name, action, targets.values().filter(is_meant))?;
+        }
         Ok(Self {
             method: described.method.parse().map_err(|_| "no method")?,
             action: Arc::clone(action),
             segments,
             target,
+            place: described.place.clone(),
         })
     }
 
@@ -203,6 +228,7 @@ impl Route {
         Some(Found {
             action: Arc::clone(&self.action),
             target: target?,
+            place: self.place.clone(),
             values,
         })
     }
@@ -234,8 +260,27 @@ impl Segment {
     }
 }
 
-/// Reads a text in a path. Each has one spelling only, and none could lead a reader to another path,
-/// also one that decodes it twice or cuts off what follows a semicolon (RFC 3986, 3.3).
+/// Checks that a parameter can say the same as the resources of these targets.
+fn check_place<'a>(
+    name: &str,
+    action: &ActionType,
+    mut targets: impl Iterator<Item = &'a Arc<Target>>,
+) -> Result<(), String> {
+    if !action.always_has_text(name) {
+        return Err(format!("its place {name} is no text that is always there"));
+    }
+    // K11 brings every parameter into this form, so another one would never be the same.
+    match targets.find(|target| !is_nfc(&target.resource)) {
+        Some(target) => Err(format!(
+            "the resource of {} is not in Unicode NFC",
+            target.name
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Reads a text in a path. Each has one spelling only, and none could lead a reader to another
+/// path, also one that decodes it twice or cuts off what follows a semicolon (RFC 3986, 3.3).
 fn value(text: &str) -> Option<String> {
     let value = decode(text)?;
     let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%' | ';') || letter.is_control();

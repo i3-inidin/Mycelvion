@@ -176,8 +176,16 @@ fn proxy(
     evidence: Arc<Writer>,
 ) -> Result<Proxy, Cause> {
     let senders = Senders::new(&document)?;
+    let translator = document.translator()?;
+    let places: Vec<_> = translator.unchecked_places().into_iter().collect();
+    if !places.is_empty() {
+        let notice = format!("not compared with the target: {}", places.join(", "));
+        warn!("{notice}");
+        base.health
+            .add_notice("places", move || Some(notice.clone()));
+    }
     let own = Knowledge {
-        translator: document.translator()?,
+        translator,
         tokens: Tokens::new()?,
         receipts: Receipts::new()?,
         allowance: Allowance::new(document.limits, Domains::new(document.domains)),
