@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.18 (roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 31 Dec 2026, draft 0.19 (facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
@@ -136,11 +136,29 @@ The rules of K03 know people by the groups in their facts, and some of these gro
 - `roles`: every role of the person with its area, as far as the person belongs to that area;
 - `groups`: the identifiers of their groups, and the names of the roles that hold in **every** area of the person. With one area, the normal case, these are all their roles, and a rule needs nothing else.
 
-With several areas, K03 adds the roles that hold in the area of the token. As long as it does not, somebody with two areas has less than they should, never more.
+With several areas, K03 adds the roles that hold in the area of the token.
 
 A role that the configuration gives comes from nowhere else: a group that is only called like it does not count any more, because at some IDMs people may name groups. Without such an entry, a group whose identifier is the name of the role has it.
 
 **Moving between areas.** When the group-to-area mapping removes a person from an area (a mover), K02 treats it like a cut-off for that area only: delegations, standing orders and inbound orders of the person in the left area are revoked (`revoked_before` for the area, reason `area_change`), running sessions there end within the token lifetime, and K01 tells the person what ended. Conversations stay readable for the person only as long as K17's retention for the area allows; personal memory (K12) belongs to the person and moves with them. Agents the person owns or is responsible for in the left area go through 6.5.
+
+### 3.5 Facts for decisions
+
+A token says who asks and what they name. `getFacts` says whether all of it still holds, so that K03 decides from facts and not from claims (K03 LLD 3.1). The answer has pseudonyms, groups and states, but no names, no reasons in words and no proof of a sign-in. K10, K16 and K17 ask about people; what is about agents is for K03 alone.
+
+| K03 asks about | Naming | Gets besides state, areas and groups |
+|---|---|---|
+| A person | | Roles (3.4), manager |
+| A service account ([part 3](lld-service-accounts.md)) | | `account`: owner, deputy, the group of its users, whether its agent talks to outsiders |
+| An agent | Its instance (`act.rt`) | `agent`: autonomy ceiling, what blocks it, its entry in the registry, its service account. `runtime`: hash of the manifest it runs with, environment, the person of a personal instance |
+| What an agent does for the principal | Delegation (`del`) and step (`stp`) | `delegation`: agent, area, scopes, mode, autonomy, state. `step`: the step as it was planned, and whether it is open |
+| An outside requester (ADR-0027) | Requester (`req`) | `requester`: level, channel, reference, domain |
+
+- **What does not belong together is missing.** The delegation of somebody else, a step under another delegation, the instance of another agent and what does not exist look the same: they are not in the answer.
+- **Blocked** is an agent that check 4 of 5.3 stops: `responsible_inactive` when the grace period of 6.5 is over, `review_overdue` for one of its two reviews. Its state stays `active`, because it goes on as soon as the cause is gone.
+- **Open** is a step whose plan is neither closed nor past its deadline, for which a token was issued, and whose end K02 does not know yet. Before K02 signs a plan it asks K03 about every step ([part 2](lld-task-plans.md), 4). No step exists then, so K03 does not ask back for one.
+- The group of the users of a service account stands among the groups of these people, so that a rule can compare the two.
+- An answer may be used for ten seconds. An event about a person or a cut-off ends that sooner.
 
 ---
 
@@ -316,7 +334,7 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 
 Contract [`k02.scim.v1`](../../../contracts/k02-scim.openapi.yaml): `/scim/v2/Users`, `/Groups`, `/ServiceProviderConfig`, `/Schemas`, `/ResourceTypes`; PATCH; filter `eq` on `userName` and `externalId` of people, `externalId` and `displayName` of groups; no bulk in stage 1.
 
-- **Authentication:** one bearer token per IDM connection, valid for at most 90 days. An administrator makes it from at least 256 random bits and gives it to the IDM; K02 has only its SHA-256, in the configuration (7.3), so nobody but the IDM holds it. Two may be valid at once while one takes the place of the other, and the health report says when the last one ends. The IDM reaches K02 over the edge of the installation (12); an IP allowlist belongs there.
+- **Authentication:** one bearer token per IDM connection, valid for at most 90 days. An administrator makes it from at least 256 random bits and gives it to the IDM; K02 has only its SHA-256, in the configuration (7.3), so nobody but the IDM holds it. Two may be valid at once while one takes the place of the other, and the health report says when the last one ends. The IDM reaches K02 through the outer door of K01 ([K01 LLD part 4](../K01-access/lld-edge.md), 5); an IP allowlist belongs in front of it.
 - **People:** `externalId` → `idm_subject`, mandatory and never changed, because a changed subject is another person (3.1). `userName`, `displayName` and the primary address → names. `active=false` → `suspended`; DELETE → `deprovisioned`, and their groups end. K02 ignores and does not keep any other attribute; its answer shows what it has kept. The SCIM `id` of a person is the pseudonym.
 - **Search:** names are in the database only in sealed form. A keyed index, under a data key of its own, finds a `userName`.
 - **Known already:** somebody who came in with a sign-in is taken over. Somebody who has left comes back under the same pseudonym, without the groups they had. For somebody whom SCIM keeps already a second POST is refused (409): two people with the same `externalId` must never become one.
@@ -471,7 +489,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 
 | Difference to the design | Why | Until |
 |---|---|---|
-| Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
+| Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built`, and so does `getFacts` about everything that belongs to agents (3.5) | One piece after the other | The stage of the operation (ADR-0032) |
 | `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
 | SCIM answers for people only; the operations for groups do not exist yet | One piece after the other | They are built |
 | The reconciler reads SCIM only: not Microsoft Graph, not the Admin SDK of Google, and no manager | K02 cannot prove itself there yet ([part 4](lld-sign-in.md), 5) | Decided, and built with K18 |

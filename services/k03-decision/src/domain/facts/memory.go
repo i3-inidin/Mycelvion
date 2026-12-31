@@ -4,6 +4,7 @@ package facts
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"time"
 )
@@ -78,6 +79,13 @@ func (m *memory[K, V]) forget(about K) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.entries, about)
+}
+
+// forgetIf drops the answers about all things that match.
+func (m *memory[K, V]) forgetIf(matches func(about K) bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	maps.DeleteFunc(m.entries, func(about K, _ *entry[V]) bool { return matches(about) })
 }
 
 // forgetAll drops all answers.

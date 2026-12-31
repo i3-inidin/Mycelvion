@@ -46,9 +46,17 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type directory struct {
 	catalogue *problem.Catalogue
 
-	mu      sync.Mutex
-	people  map[wire.Pseudonym]map[string]any
+	mu     sync.Mutex
+	people map[wire.Pseudonym]map[string]any
+	// named is what K02 says only when somebody asks for it by its name.
+	named   map[reference]any
 	failure string
+}
+
+// reference names something that belongs to a principal or an agent, e.g. a delegation.
+type reference struct {
+	principal   wire.Pseudonym
+	kind, value string
 }
 
 // newDirectory serves what K02 knows about three people and returns it with its address. Anna belongs to
@@ -57,6 +65,7 @@ func newDirectory(t *testing.T, kernel *trusttest.Kernel) (*directory, string) {
 	t.Helper()
 	made := &directory{
 		catalogue: servicetest.Catalogue(t, "k02"),
+		named:     map[reference]any{},
 		people: map[wire.Pseudonym]map[string]any{
 			anna: {"state": "active", "areas": []string{"default"}, "groups": []string{"g-team", "halt-operators"}},
 			bob:  {"state": "active", "areas": []string{"default"}, "groups": []string{}},
@@ -83,8 +92,13 @@ func (d *directory) getFacts(_ context.Context, request *server.Request) (*serve
 	if !known {
 		return nil, d.catalogue.New("invalid.not_found")
 	}
-	answer := maps.Clone(found)
-	answer["principal"], answer["kind"], answer["as_of"] = id, "person", wire.Now()
+	answer := map[string]any{"principal": id, "kind": "person", "as_of": wire.Now()}
+	maps.Copy(answer, found)
+	for kind := range request.Query {
+		if known := d.named[reference{wire.Pseudonym(id), kind, request.Query.Get(kind)}]; known != nil {
+			answer[kind] = known
+		}
+	}
 	return server.JSON(http.StatusOK, answer), nil
 }
 
@@ -95,11 +109,25 @@ func (d *directory) fail(reason string) {
 	d.failure = reason
 }
 
+// add makes somebody known.
+func (d *directory) add(id wire.Pseudonym, known map[string]any) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.people[id] = known
+}
+
 // change sets one member of the facts about a person.
 func (d *directory) change(id wire.Pseudonym, name string, value any) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.people[id][name] = value
+}
+
+// give sets what K02 says about something that belongs to a principal or an agent.
+func (d *directory) give(id wire.Pseudonym, kind, value string, known map[string]any) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.named[reference{id, kind, value}] = known
 }
 
 // stage is the running unit with everything around it.
@@ -175,9 +203,15 @@ func (s *stage) halted() string {
 // entry returns the fields of the only entry of a type.
 func (s *stage) entry(kind string) map[string]any {
 	s.t.Helper()
+	return fieldsOf(s.t, s.Chain.Only(s.t, kind))
+}
+
+// fieldsOf returns the fields of an entry.
+func fieldsOf(t *testing.T, entry trusttest.Entry) map[string]any {
+	t.Helper()
 	var fields map[string]any
-	if err := json.Unmarshal(s.Chain.Only(s.t, kind).Fields, &fields); err != nil {
-		s.t.Fatal(err)
+	if err := json.Unmarshal(entry.Fields, &fields); err != nil {
+		t.Fatal(err)
 	}
 	return fields
 }

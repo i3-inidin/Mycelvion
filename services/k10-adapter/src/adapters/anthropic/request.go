@@ -25,13 +25,10 @@ const (
 // callID is the form of the names of tool calls.
 var callID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-var (
-	errTemperature = errors.New("the interface takes no temperature")
-	errNoVectors   = errors.New("the interface has no vectors")
-)
+var errTemperature = errors.New("the interface takes no temperature")
 
 // Family is the interface.
-type Family struct{}
+type Family struct{ calls.OnlyText }
 
 // question is the body of a call for text.
 type question struct {
@@ -132,6 +129,3 @@ func blocksOf(from calls.Message) []block {
 	}
 	return blocks
 }
-
-// Embed implements calls.Family.
-func (Family) Embed(calls.Embedding) (calls.Request, error) { return calls.Request{}, errNoVectors }

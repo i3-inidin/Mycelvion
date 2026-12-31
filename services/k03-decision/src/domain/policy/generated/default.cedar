@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 6. Licence: AGPL-3.0-only
+// Version: 7. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -166,7 +166,7 @@ when { resource has owner && resource.owner == principal };
 @id("default.agent.request-listed")
 @reason("agent directory: listed agents may be asked by active people of the installation")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::Agent)
-when { resource.listed && resource.state == "active" && principal.state == "active" };
+when { resource has listed && resource.listed && resource.state == "active" && principal.state == "active" };
 
 @id("default.agent.request-external")
 @reason("ADR-0027: agents on the area's external allow-list may be asked by active people of that area")

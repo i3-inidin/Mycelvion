@@ -9,6 +9,7 @@ use http::header::{
     ACCEPT, ACCEPT_ENCODING, CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, HOST, HeaderName, TE,
     TRANSFER_ENCODING, USER_AGENT,
 };
+use http::uri::PathAndQuery;
 use http::{HeaderMap, HeaderValue, Method, Uri};
 use mycelvion_wire::{Hash, canonical, read};
 use serde_json::{Map, Value};
@@ -98,7 +99,7 @@ pub struct Onward {
     /// The method.
     pub method: Method,
     /// The path at the tool.
-    pub path: String,
+    pub path: PathAndQuery,
     /// The headers of the sender that the tool gets.
     pub headers: HeaderMap,
     /// The JSON text; a request without a body has none.
@@ -153,6 +154,7 @@ impl Translator {
         };
         let parameters = parameters(&found, members.unwrap_or_default())?;
         let correlation = self.passing.correlation.as_ref();
+        let onward = PathAndQuery::try_from(format!("{}{path}", self.base));
         Ok(Asked {
             correlation: correlation.and_then(|name| headers.get(name).cloned()),
             action: found.action,
@@ -161,7 +163,7 @@ impl Translator {
             bodies: Vec::new(),
             onward: Onward {
                 method: arrived.method.clone(),
-                path: format!("{}{path}", self.base),
+                path: onward.map_err(|error| Block::unsupported("route").because(&error))?,
                 headers,
                 body,
             },

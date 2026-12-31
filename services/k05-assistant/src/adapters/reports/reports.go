@@ -36,8 +36,8 @@ type Reports struct {
 	catalogue *problem.Catalogue
 	log       *slog.Logger
 
-	answers, firstClaims, steps                  telemetry.Timer
-	late, dropped, abstained, impossible, unread telemetry.Counter
+	answers, firstClaims, steps                              telemetry.Timer
+	late, dropped, abstained, impossible, unread, remembered telemetry.Counter
 }
 
 // New returns reports that go to the collector and to the log of a unit.
@@ -52,6 +52,7 @@ func New(to *telemetry.Reporter, log *slog.Logger, catalogue *problem.Catalogue)
 		abstained:   to.Counter("answers.abstained", "{answer}", telemetry.Kind),
 		impossible:  to.Counter("answers.impossible", "{answer}", telemetry.Kind, telemetry.Code),
 		unread:      to.Counter("preferences.unread", "{answer}", telemetry.Code),
+		remembered:  to.Counter("instructions.handled", "{instruction}", telemetry.Kind),
 	}
 }
 
@@ -72,14 +73,26 @@ func (r *Reports) Ended(result *asking.Result) {
 	if result.Answer.Outcome == answers.Abstained {
 		r.abstained.Add(1, string(result.Answer.Abstention))
 	}
+	r.memory(result)
+	if result.Cause != nil {
+		r.failed(result)
+	}
+}
+
+// memory counts what the personal memory did not do, and what came of the wishes of the person.
+func (r *Reports) memory(result *asking.Result) {
 	if result.Unread != nil {
 		code := failures.Code(r.catalogue, result.Unread)
 		r.unread.Add(1, code)
 		r.log.Warn("an answer does without the preferences of the person", "run", result.Run, "code", code,
 			"error", result.Unread)
 	}
-	if result.Cause != nil {
-		r.failed(result)
+	for _, each := range result.Answer.Remembered {
+		r.remembered.Add(1, string(each.State))
+	}
+	for _, err := range result.Unstored {
+		r.log.Warn("K12 has not stored what a person wants to be remembered", "run", result.Run,
+			"code", failures.Code(r.catalogue, err), "error", err)
 	}
 }
 

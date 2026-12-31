@@ -21,12 +21,11 @@ This is a program that is not ours: the [Presidio](https://github.com/data-priva
 | Addresses | Streets in English, German and Estonian, and any street with number, postcode and city |
 | Numbers of identity documents | With their name before them, in English or German. A number alone says nobody whose it is, and the program cannot tell it from an order number |
 
-Cities, companies and dates alone count as no personal data.
+Cities, companies and dates alone count as no personal data. Numbers that only one installation has, e.g. those of its customers, are not looked for here but by the gateway, which has their patterns from the operator (`masking.patterns` in `k10.configuration.v1`).
 
 ## Not built yet
 
-- **German.** The published image has no language model for it, and the network of the program leads nowhere, so a model has to come with the installation: in an image of our own, or as files beside the program (`model_name` can be a path). Until then the gateway refuses calls that need a mask, unless the operator says that all texts are English (`masking.languages` in the configuration `k10.configuration.v1`).
-- Patterns of single areas, e.g. for customer numbers.
+**German.** The published image has no language model for it, and the network of the program leads nowhere, so a model has to come with the installation: in an image of our own, or as files beside the program (`model_name` can be a path). Until then the gateway refuses calls that need a mask, unless the operator says that all texts are English (`masking.languages` in the configuration `k10.configuration.v1`).
 
 Which model, was measured in CI on 31 Dec 2026 with the test sets for English (35 names) and German (37 names). All models are those of spaCy 3.8, licence MIT:
 

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -383,6 +383,12 @@
     "200": {
      "application/json": "op.search.200"
     },
+    "400": {
+     "application/problem+json": "op.search.400"
+    },
+    "403": {
+     "application/problem+json": "op.search.403"
+    },
     "503": {
      "application/problem+json": "op.search.503"
     }
@@ -414,8 +420,14 @@
     "200": {
      "application/json": "op.cite.200"
     },
+    "403": {
+     "application/problem+json": "op.cite.403"
+    },
     "404": {
      "application/problem+json": "op.cite.404"
+    },
+    "503": {
+     "application/problem+json": "op.cite.503"
     }
    }
   },
@@ -1435,8 +1447,10 @@
       "description": "Only with claims"
      },
      "abstention": {
+      "description": "The reasons of K05 LLD 2.5. no_question: the person asks nothing, for example because they only say what is to be remembered\n",
       "type": "string",
       "enum": [
+       "no_question",
        "no_evidence",
        "insufficient",
        "contradictory",
@@ -1491,6 +1505,15 @@
        "none",
        "unavailable"
       ]
+     },
+     "remembered": {
+      "description": "What the person wants to be remembered from now on, as they say in the question. Whoever shows the answer shows this too, because nobody else tells the person whether it was stored.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Remembered"
+      }
      },
      "removed_claims": {
       "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
@@ -1589,6 +1612,36 @@
      "proven",
      "proposal"
     ]
+   },
+   "k05-assistant.Remembered": {
+    "description": "Something that the person wants to be remembered, and what came of it (K05 LLD 4)",
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "text": {
+      "description": "The words of the person, quoted from the question; missing with unclear",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "state": {
+      "description": "stored: the person's own memory (K12) has it, and it applies from now on; full: the memory takes no more entries until the person deletes some; failed: K12 has not confirmed that it has it; not_here: it came through a channel in which programs can write for the person (mcp, rest), so nothing was stored; unclear: the person wants something to be remembered, but K05 cannot tell their exact words, so nothing was stored\n",
+      "type": "string",
+      "enum": [
+       "stored",
+       "full",
+       "failed",
+       "not_here",
+       "unclear"
+      ]
+     },
+     "entry": {
+      "description": "Only with stored; the entry, which the person can change and delete (K12)",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
    },
    "op.getConversation.200": {
     "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
@@ -1733,8 +1786,7 @@
      "correction": {
       "type": "string",
       "maxLength": 4000,
-      "description": "What would have been right",
-      "in the words of the person": null
+      "description": "What would have been right, in the person's words"
      }
     }
    },
@@ -2104,13 +2156,25 @@
    "op.search.200": {
     "$ref": "#/$defs/k09-retrieval.RetrievalResult"
    },
+   "op.search.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.search.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.200": {
     "$ref": "#/$defs/k09-retrieval.Evidence"
    },
+   "op.cite.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.cite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.parameter.passage": {

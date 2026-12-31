@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.8 (scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -59,11 +59,11 @@ A family is one form of interface. It only writes requests and reads answers. Wh
 
 | Family | For |
 |---|---|
-| `openai-compatible` | OpenAI, Azure OpenAI (its interface `v1`), vLLM, Ollama and others with `/chat/completions` and `/embeddings` |
-| `mistral` | Mistral, whose interface differs from the one before in a few names |
-| `anthropic` | Anthropic Messages, version `2026-10-21`. It has no vectors and takes no temperature, so the catalogue must not promise either for its models |
+| `openai-compatible` | OpenAI, Azure OpenAI (its interface `v1`), vLLM, Ollama and others with `/chat/completions` and `/embeddings`. Scores come from `/rerank`, which vLLM has in the form of Jina and Cohere, and OpenAI does not have |
+| `mistral` | Mistral, whose interface differs from the one before in a few names and has no scores |
+| `anthropic` | Anthropic Messages, version `2026-10-21`. It has neither vectors nor scores and takes no temperature, so the catalogue must promise none of them for its models |
 | `gemini` | Google Gemini |
-| `bedrock` | AWS Bedrock: its interface Converse, which is the same for all models there, with an API key of Bedrock. For vectors every model has a form of its own, so the catalogue must not promise them |
+| `bedrock` | AWS Bedrock: its interface Converse, which is the same for all models there, with an API key of Bedrock. Vectors and scores are no part of it, so the catalogue must not promise them |
 
 - **Where to.** The host of the endpoint, with its port if that is not 443, has to be on the operator's list, or the endpoint is that of a companion (1.1). TLS 1.3; a redirect is not followed. Only the authorities count that the operator names for this host, not those of another one and not those of the operating system. The list is the configuration of K10 in an installation: one JSON document (contract `k10.configuration.v1`) in the file that `MYCELVION_K10_CONFIGURATION_FILE` names. `k10-adapter` does not start with a document that breaks the contract, that names a host twice, or whose trust anchor is not the certificate of an authority.
 - **What goes out.** The text and the settings of the call, and nothing that says who asks: no pseudonym, no run, no trace.
@@ -93,7 +93,7 @@ The log names status, kind and field of a refusal if they have the form of a nam
 |---|---|
 | `POST /v1/generations` | Text and multimodal generation, optional tool definitions, optional streaming (Server-Sent Events) |
 | `POST /v1/embeddings` | Embeddings for K09 |
-| `POST /v1/rerankings` | Reranking for K09 |
+| `POST /v1/rerankings` | Reranking for K09: how well each document answers a query, in the order of the documents. A higher score is a better answer; scores of different calls or models cannot be compared |
 | `POST /v1/transcriptions` | Speech to text for one caller turn (2.1) |
 | `POST /v1/speech` | Text to speech for one sentence, streamed (2.1) |
 | `GET /v1/models` | Models the caller may use for a data class (filtered view) |
@@ -150,7 +150,7 @@ K10 checks what costs nothing first (3 and 5) and asks K04 and K03 only about th
 
 **Rules.** A rule applies if its area and task type are those of the call and it names no group and no user, a group the person belongs to (facts of K02, asked only if the area has rules for groups, cached ≤ 10 s), or the person. Lists add up: a model has to be in the allow-list of every rule that applies and has one, and in no deny-list. The mode comes from the most specific rule that has one (user, then group, then area; within a level the first in the list), the quality floor is the highest of all.
 
-**Estimate.** K10 knows no tokenizer of any provider. It counts one token per three bytes of text plus eight per message, which is more than usual for English and about right for German. The estimate serves the context window, the reservation, and the usage if a provider gives no numbers (`estimated`).
+**Estimate.** K10 knows no tokenizer of any provider. It counts one token per three bytes of text plus eight per message, which is more than usual for English and about right for German. For `embed` every text counts by itself, for `rerank` every document together with the query, because the model reads them so; then only the longest one has to fit into the context window. The estimate serves the context window, the reservation, and the usage if a provider gives no numbers or leaves one of them out (`estimated`).
 
 ### 3.2 Phase 2: score
 
@@ -239,13 +239,14 @@ Speech (`transcribe`, `speak`) is never masked: only models cleared for the call
 
 **Masking lowers the risk and proves nothing.** What looks for personal data can overlook some. So masking never widens anything: the model must be allowed for the data class of the call in any case (3.1), and what must not leave the installation has a data class that keeps it inside. What a provider is allowed for are the data classes that catalogue and admission leave its model.
 
-Masking replaces each detected value with a stable placeholder per call (`<PERSON_1>`), keeps the mapping only in memory for the call, and restores placeholders in the answer, also in the arguments of a tool call. Numbers start above any placeholder that the text itself contains. Vectors and scores have nothing to restore, so `embed` and `rerank` use placeholders without numbers (`<PERSON>`): the same text then has the same vector in every call. Detection: Presidio recognisers for German and English plus area-specific patterns (customer numbers). Measured on a labelled test set; recall target ≥ 95 % for names and IDs. If masking is required and the masking service is down, the call is refused (no unmasked fallback) with `k10.unavailable.masking`; models that need no masking can still be used.
+Masking replaces each detected value with a stable placeholder per call (`<PERSON_1>`), keeps the mapping only in memory for the call, and restores placeholders in the answer, also in the arguments of a tool call. Numbers start above any placeholder that the text itself contains. Vectors and scores have nothing to restore. For `embed` the placeholders have no numbers (`<PERSON>`), so that the same text has the same vector in every call. For `rerank` they have: query and documents come in one call, and only so can the model tell whether a document is about the person in the query. Detection: Presidio recognisers for German and English plus area-specific patterns, e.g. for customer numbers (4.1). Measured on a labelled test set; recall target ≥ 95 % for names and IDs. If masking is required and the masking service is down, the call is refused (no unmasked fallback) with `k10.unavailable.masking`; models that need no masking can still be used.
 
 ### 4.1 How it works
 
 - **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay.
 - **Once for a call.** The gateway asks the program when the first model needs the mask, and every later model gets the same masked version. For a model that needs none it asks nobody.
 - **In every language of the installation.** A text can have several, so the program looks at each text once for every language that the configuration of the installation names (`masking.languages` in `k10.configuration.v1`; without it German and English). All findings count together, and those that overlap are one value. Whatever the program finds besides the five kinds with a name (`PERSON`, `EMAIL`, `PHONE`, `IBAN`, `ADDRESS`) becomes an `ID`. Cities, companies and dates alone stay, because an answer needs them.
+- **What only the installation knows.** Customer, contract or case numbers have a form that only the operator can tell. It is a regular expression in `masking.patterns` of `k10.configuration.v1`, for one area or for all. The gateway looks for it itself, in the same texts and in addition to the program, and what fits becomes an `ID`. The expressions are those of RE2, so no text can make the search slow. With one that cannot be read the gateway does not start: a pattern left out would let personal data go. Patterns alone are no mask; without the program nothing is masked.
 - **The program has to be able to.** Without a model for a language, or without its configuration, the program would find little and report nothing. So K10 asks it every 15 seconds what it can find. If one of the five kinds is missing in one language, that counts as down, and the health report of the gateway says so (`masking`).
 - **One request after the other.** The program reads about 35,000 bytes per second and language, and nothing else meanwhile. So the gateway sends at most 50,000 bytes at a time, and an answer may take up to 30 seconds before it counts as missing.
 - **How well it finds names** is measured by the tests with invented sentences: all 35 names in English ones. The makers of the language model found 93 % of the persons in texts of their own (L10-7).
@@ -365,11 +366,10 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health`, `POST /v1/generations` for text and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| Speech and images (2) | `POST /v1/transcriptions`, `POST /v1/speech`, the task type `image` and messages with images are answered with `k10.unavailable.not_built` | Speech belongs to stage 4 (2.1); for images see L10-5 |
 | Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
 | Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
-| Patterns of an area, e.g. for customer numbers (4) | None; the patterns are the same for the whole installation | One piece after the other. They need a place in the administration of the catalogue (5.1) |
 | At most 150 ms more with masking (6) | Holds for calls with up to about 5,000 bytes of text in one language | The program reads about 35,000 bytes per second and language (4.1). More workers help when many calls come at once, but not a single long one |
 | Test sets per task type (5) | One for each of the seven task types of models for text (5.2) | Vectors, orders of passages, images and speech need other ways to tell right from wrong |
 | Five families (1.2) | A call for `gemini` is answered with `k10.unavailable.not_built`, the other four are built | Gemini wants a proposed tool call back with a signature that came with it, and a `ToolCall` of `k10.model.v1` has no place for one |

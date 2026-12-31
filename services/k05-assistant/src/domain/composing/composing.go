@@ -29,7 +29,8 @@ The last message is a JSON document:
 - "question": what a person wants to know.
 - "language": the language of the person's surface, if known.
 - "today": today's date.
-- "preferences": how the person likes answers to be written, if known. They concern the form only.
+- "preferences": how the person likes answers to be written, if known, the most important first. They concern
+  the form only.
 
 The material in front of it has the earlier questions and answers of this conversation, the oldest first, and
 passages from sources. The first line of a passage, in square brackets, says what it is: an original of a
@@ -103,7 +104,7 @@ type Brief struct {
 	Question string
 	Language string
 	Today    time.Time
-	// Preferences are wishes for the form that the person has recorded (K12).
+	// Preferences are wishes of the person for the form: those in the question first, then what K12 has.
 	Preferences []string
 	Earlier     []conversations.Turn
 	Evidence    []passages.Passage

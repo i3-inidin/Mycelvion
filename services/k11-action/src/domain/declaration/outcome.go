@@ -84,6 +84,8 @@ func (q *inquiry) allow(ctx context.Context) error {
 		Question: q.question, Access: q.access,
 	})
 	if errors.Is(err, ErrDenied) {
+		// Which rule of K03 says no by now is only in the entry of K03.
+		q.declaration.Decision.Rules = nil
 		return q.deny(ctx, StepAccess)
 	}
 	if err != nil {

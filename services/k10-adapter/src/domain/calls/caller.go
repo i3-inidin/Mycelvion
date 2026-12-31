@@ -16,7 +16,7 @@ const (
 	// Longest is how long a call may take, however late the deadline of the caller is.
 	Longest = 180 * time.Second
 
-	generation, embedding = "generateAt", "embedAt"
+	generation, embedding, reranking = "generateAt", "embedAt", "rerankAt"
 )
 
 // errTooLong ends a call that has taken the longest time.
@@ -73,19 +73,46 @@ func (a *Answer) Read(ctx context.Context, send func(Part) error) (End, error) {
 
 // Embed carries out a call for vectors.
 func (c *Caller) Embed(ctx context.Context, call Embedding) (Vectors, error) {
+	return exchange[Vectors]{
+		operation: embedding, target: call.Target,
+		write: func(family Family) (Request, error) { return family.Embed(call) },
+		read: func(family Family, answer io.Reader) (Vectors, error) {
+			return family.ReadVectors(answer, len(call.Inputs))
+		},
+	}.with(ctx, c)
+}
+
+// Rerank carries out a call for scores.
+func (c *Caller) Rerank(ctx context.Context, call Reranking) (Scores, error) {
+	return exchange[Scores]{
+		operation: reranking, target: call.Target,
+		write: func(family Family) (Request, error) { return family.Rerank(call) },
+		read: func(family Family, answer io.Reader) (Scores, error) {
+			return family.ReadScores(answer, len(call.Documents))
+		},
+	}.with(ctx, c)
+}
+
+// exchange is a call whose answer comes in one piece.
+type exchange[Read any] struct {
+	operation string
+	target    Target
+	write     func(Family) (Request, error)
+	read      func(Family, io.Reader) (Read, error)
+}
+
+// with lets a caller carry out the call.
+func (e exchange[Read]) with(ctx context.Context, c *Caller) (Read, error) {
 	started := time.Now()
-	answer, family, err := c.send(ctx, call.Target, func(family Family) (Request, error) {
-		return family.Embed(call)
-	})
-	if err != nil {
-		return Vectors{}, c.observed(call.Target.Provider, embedding, started, err)
+	var read Read
+	answer, family, err := c.send(ctx, e.target, e.write)
+	if err == nil {
+		defer func() { _ = answer.Close() }()
+		if read, err = e.read(family, answer); err != nil {
+			err = c.failed(ctx, err)
+		}
 	}
-	defer func() { _ = answer.Close() }()
-	vectors, err := family.ReadVectors(answer, len(call.Inputs))
-	if err != nil {
-		err = c.failed(ctx, err)
-	}
-	return vectors, c.observed(call.Target.Provider, embedding, started, err)
+	return read, c.observed(e.target.Provider, e.operation, started, err)
 }
 
 // send finds the way to a target, then the credential, and sends the request. A host that is not

@@ -141,7 +141,7 @@ func StartModels(t *testing.T, kernel *trusttest.Kernel) *Models {
 			order.Document(t, &asked)
 			return JSON(map[string]any{
 				"question": asked.Question, "queries": []string{asked.Question}, "task": "answer",
-				"data_class": "internal", "earlier_sources": false,
+				"data_class": "internal", "earlier_sources": false, "remember": []string{},
 			})
 		},
 		Draft:     func(order Order) Reply { return Claims(order.Repeat(1)...) },

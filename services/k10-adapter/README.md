@@ -8,17 +8,18 @@ The gateway `k10-gateway` has decided everything before: which model gets the ca
 
 | Family | State |
 |---|---|
-| `openai-compatible`, `mistral` | Text as a stream, tool calls, answers by schema, embeddings |
-| `anthropic` | Text as a stream, tool calls, answers by schema. A call with a temperature or for embeddings is refused, because the interface has neither |
-| `bedrock` | Text as a stream, tool calls, answers by schema, over the interface Converse and with an API key of Bedrock. A call for embeddings is refused, because there every model has a form of its own for them. The endpoint is that of the region, e.g. `https://bedrock-runtime.eu-central-1.amazonaws.com` |
+| `openai-compatible` | Text as a stream, tool calls, answers by schema, vectors, and scores over `/rerank` where the server has it |
+| `mistral` | Text as a stream, tool calls, answers by schema, vectors. A call for scores is refused, because the interface has none |
+| `anthropic` | Text as a stream, tool calls, answers by schema. A call with a temperature, for vectors or for scores is refused, because the interface has none of them |
+| `bedrock` | Text as a stream, tool calls, answers by schema, over the interface Converse and with an API key of Bedrock. A call for vectors or scores is refused, because Converse has neither. The endpoint is that of the region, e.g. `https://bedrock-runtime.eu-central-1.amazonaws.com` |
 | `gemini` | `k10.unavailable.not_built` |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.provider.v1` | 0.2 | provided, for `k10` only |
-| `k10.configuration.v1` | 0.2 | read at the start |
+| `k10.provider.v1` | 0.3 | provided, for `k10` only |
+| `k10.configuration.v1` | 0.3 | read at the start |
 | `k18.secrets.v1` | 0.2 | called: credentials of the providers |
 | `k18.events.v1` | 0.5 | watched: a credential has changed |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |

@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -194,5 +195,14 @@ func (s *Server) stream(
 	if _, declared := answer.operation.Events[problem.Event]; !declared {
 		return failure, nil
 	}
-	return failure, events.Send(problem.Event, failure)
+	return failure, events.Send(problem.Event, s.lastWord(*record, failure))
+}
+
+// lastWord returns the message of the event error: the problem, or as much of it as the form of the
+// operation tells its callers.
+func (s *Server) lastWord(record Record, failure *problem.Problem) any {
+	if own := s.inOwnForm(record, failure); own != nil && own.MediaType == problem.ContentType {
+		return jsontext.Value(own.encoded)
+	}
+	return failure
 }

@@ -218,6 +218,8 @@ func TestInstancesKnowEachOther(t *testing.T) {
 		"MYCELVION_K14_INSTANCE":  "2",
 		"MYCELVION_K14_INSTANCES": "k14-1:8443,k14-2:8443,k14-3:8443",
 		"MYCELVION_K14_LOG_DIR":   "/data/log_dir",
+
+		"MYCELVION_K14_OBSERVATION_MINUTES": "1",
 	})
 	for _, each := range second.Volumes {
 		if !strings.Contains(each.Source, "/k14-2") {

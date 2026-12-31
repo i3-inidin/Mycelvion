@@ -73,6 +73,11 @@ type Request struct {
 	Ended   time.Time
 	Refused bool
 	Parts   []Part
+	// Keys are the orders to K18 of an erasure, and Erased is the entry that all of them are carried out.
+	Keys   []Key
+	Erased wire.EvidenceRef
+	// Decisions are those of the controller, in their order.
+	Decisions []Decision
 }
 
 // Holder is a component that a new request asks.
@@ -82,6 +87,8 @@ type Holder struct {
 	First bool
 	// Exports says that it can hand over the data of a person.
 	Exports bool
+	// Rings are the keys of a person that K17 has destroyed after an erasure.
+	Rings []Rings
 }
 
 // Open returns the request as it begins: with a part for every holder in the order of their names, due in
@@ -95,6 +102,9 @@ func (r Request) Open(holders []Holder, now time.Time) Request {
 		}
 	}
 	slices.SortFunc(r.Parts, func(a, b Part) int { return cmp.Compare(a.Component, b.Component) })
+	if r.Kind == Erasure {
+		r.addKeys(holders, now)
+	}
 	return r
 }
 
@@ -114,7 +124,7 @@ func (r *Request) State() State {
 		return WaitingForHolders
 	case has(PartPartial):
 		return WaitingForDecision
-	case has(PartRefused):
+	case has(PartRefused) || r.keepsKeys():
 		return KeptByLegalHold
 	}
 	return Closing
@@ -132,15 +142,19 @@ const (
 	WasConfirmed Change = "confirmed"
 	WasResumed   Change = "resumed"
 	WasDelayed   Change = "delayed"
+	WasSettled   Change = "settled"
+	WasRejected  Change = "rejected"
 )
 
 // Step is a change of a request with what belongs to it.
 type Step struct {
 	Change Change
-	// Holder and Result are those of a confirmation.
+	// Holder is the one that has confirmed, or whose part is settled; Result is what it has confirmed.
 	Holder string
 	Result Result
-	// Missing are the holders without a confirmation when the request is delayed.
+	// Reason is the justification of a decision. Only its hash leaves K17.
+	Reason string
+	// Missing are those that a delayed request waits for.
 	Missing []string
 }
 

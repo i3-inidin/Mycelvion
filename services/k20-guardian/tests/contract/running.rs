@@ -1,6 +1,8 @@
 //! The unit as it runs in an installation, with stand-ins for the components around it.
 
+use std::fs;
 use std::future::ready;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -17,16 +19,19 @@ use mycelvion_service::local_installation::{Installation, catalogue};
 use mycelvion_service::{
     Answer, Client, Input, Outcome, Provided, Provider, Request, Server, Settings, run,
 };
+use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_trust::local_kernel::{KeyService, LocalKernel, parts};
-use mycelvion_wire::Timestamp;
+use mycelvion_wire::{Id, Timestamp};
 use serde_json::{Value, json};
 use tokio::join;
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+use super::target::{Proof, Target};
+
 /// The document of the test installation.
-pub const CONFIGURATION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/configuration.json");
+const CONFIGURATION: &str = include_str!("../configuration.json");
 
 /// The pause between two attempts, and how many there are before a test gives up.
 const PAUSE: Duration = Duration::from_millis(20);
@@ -40,6 +45,12 @@ pub struct Around {
     pub keys: KeyService,
     /// Plays K19.
     pub ledger: Ledger,
+    /// Plays the tool.
+    pub tool: Target,
+    /// The database of the unit.
+    pub database: LocalDatabase,
+    /// The file with the document of the guardian before this tool.
+    pub configuration: String,
 }
 
 /// The running unit, as others see it.
@@ -55,16 +66,23 @@ pub struct Unit {
 impl Around {
     /// Starts all of them. There are no halts, and K11 has consumed the token of the payment.
     pub async fn start() -> Self {
-        let kernel = LocalKernel::start().await.unwrap();
+        let database = LocalDatabase::new("k20").await.unwrap();
+        let kernel = LocalKernel::start_in(database.installation()).await;
+        let kernel = kernel.unwrap();
         let keys = KeyService::start(&kernel.installation).await.unwrap();
         let classical = Some(Algorithm::Es256);
         keys.keys.renew("k19.action-token", None).unwrap();
         keys.keys.renew("k11.receipt", classical).unwrap();
         let ledger = Ledger::start(&kernel.installation).await.unwrap();
+        let tool = Target::start(Proof::default()).await;
+        let configuration = document(&tool);
         Self {
             kernel,
             keys,
             ledger,
+            tool,
+            database,
+            configuration,
         }
     }
 
@@ -75,7 +93,7 @@ impl Around {
         look: impl AsyncFnOnce(Unit),
     ) -> Result<(), Cause> {
         let [contracts, tool] = free().await?;
-        let values = [
+        let own = [
             ("INSTALLATION", "test"),
             ("PROFILE", "development"),
             ("LISTEN", &contracts),
@@ -86,10 +104,13 @@ impl Around {
             ("K14_ADDRESS", self.kernel.halts.address()),
             ("K18_ADDRESS", self.keys.address()),
             ("K19_ADDRESS", &self.ledger.address),
-        ]
-        .map(|(name, value)| (format!("MYCELVION_K20_{name}"), value.to_owned()));
+        ];
+        let directory = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        let mut values = self.database.settings(directory)?;
+        values.extend(own.map(|(name, value)| (name, value.to_owned())));
         let settings = Settings::new("k20", move |name| {
-            let found = values.iter().find(|(other, _)| other == name);
+            let name = name.strip_prefix("MYCELVION_K20_")?;
+            let found = values.iter().find(|(other, _)| *other == name);
             found.map(|(_, value)| value.into())
         });
         let installation = &self.kernel.installation;
@@ -112,6 +133,17 @@ impl Around {
         let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
         ended
     }
+}
+
+/// Writes the document of a guardian before the tool, and returns the name of the file.
+fn document(tool: &Target) -> String {
+    let mut document: Value = serde_json::from_str(CONFIGURATION).unwrap();
+    document["rest"]["address"] = json!(format!("https://{}/api/v2", tool.address));
+    document["rest"]["trust_anchor"] = json!(tool.anchor);
+    let name = format!("{}.json", Id::generate());
+    let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    fs::write(&file, document.to_string()).unwrap();
+    file.to_str().unwrap().to_owned()
 }
 
 /// Returns two addresses where nobody listens yet.

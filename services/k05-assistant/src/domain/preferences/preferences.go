@@ -4,6 +4,7 @@ package preferences
 
 import (
 	"context"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -14,6 +15,9 @@ const (
 	most    = 20
 	longest = 4000
 )
+
+// ErrFull says that the memory of a person takes no more entries until they delete some.
+var ErrFull = errors.New("the personal memory is full")
 
 // Preference is a wish in the words of the person.
 type Preference struct {
@@ -26,6 +30,9 @@ type Preference struct {
 // nobody knows them.
 type Memory interface {
 	Preferences(ctx context.Context) ([]Preference, error)
+	// Remember keeps a wish from now on and returns its entry. The same key stands for the same wish. The
+	// error is ErrFull when the memory has no room for it.
+	Remember(ctx context.Context, key, text string) (wire.ID, error)
 }
 
 // Fitting returns as many preferences as an answer follows, the first ones.

@@ -12,6 +12,7 @@ import (
 	"crypto/elliptic"
 	"crypto/mldsa"
 	"crypto/rand"
+	_ "embed"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -21,10 +22,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+//go:embed generated/k18.errors.v1.json
+var errorsOfK18 []byte
 
 // The purposes with a classical signature (K18 LLD 3); all others sign with ML-DSA only.
 var (
@@ -46,9 +49,12 @@ type Vault struct {
 	mu        sync.Mutex
 	signing   map[string]*signingKeys
 	wrapping  map[string]cipher.AEAD
-	destroyed map[destruction]wire.ID
-	journal   []string
-	failure   string
+	destroyed map[destruction]map[string]any
+	// held are the rings that a legal hold keeps, and late says that the key store does not answer.
+	held    map[string]bool
+	late    bool
+	journal []string
+	failure string
 }
 
 // signingKeys are the keys of one purpose. One of the classical keys is set for dual purposes.
@@ -76,9 +82,9 @@ type signOrder struct {
 func startVault(kernel *Kernel) *Vault {
 	kernel.t.Helper()
 	vault := &Vault{
-		catalogue: servicetest.Catalogue(kernel.t, "k18"),
+		catalogue: problem.MustLoad("k18", errorsOfK18),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
-		destroyed: map[destruction]wire.ID{},
+		destroyed: map[destruction]map[string]any{}, held: map[string]bool{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,

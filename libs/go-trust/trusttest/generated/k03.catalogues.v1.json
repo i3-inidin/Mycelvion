@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.18.0",
+ "version": "0.20.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.18.0",
+  "version": "0.20.0",
   "data_classes": [
    {
     "id": "public",
@@ -308,10 +308,12 @@
     "pattern": "space/<id>",
     "covers": {
      "entity": [
+      "Document",
       "KnowledgeSpace"
      ],
      "id": "<id>"
-    }
+    },
+    "note": "The space itself, and the documents whose source belongs to it"
    },
    {
     "pattern": "model",

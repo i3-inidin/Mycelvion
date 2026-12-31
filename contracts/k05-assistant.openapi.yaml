@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.6.0
+  version: 0.7.0
   description: >
     Conversations, questions and answers with verified citations and status, and feedback (K05 LLD).
     Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly with a step
@@ -140,7 +140,8 @@ paths:
         the whole answer. A claim before it is verified, but the answer is only what done has: it can
         leave out a claim that was sent, and after error, or if the stream ends without either, the
         caller discards what it received (I-03). A comment line comes at least every 5 seconds, so a
-        caller that has heard nothing for longer knows that the stream is dead.
+        caller that has heard nothing for longer knows that the stream is dead. A question can also say
+        what is to be remembered about the person; the answer then says what came of that (remembered).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

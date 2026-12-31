@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
 )
 
@@ -63,17 +64,25 @@ func (r *Registry) Check(
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
 	var found struct {
-		Admitted bool `json:"admitted"`
-		Limits   struct {
+		Admitted  bool      `json:"admitted"`
+		Manifest  wire.Hash `json:"manifest_hash"`
+		RiskClass string    `json:"risk_class"`
+		Limits    struct {
 			DataClasses []string `json:"data_classes"`
+			Models      []string `json:"models"`
+			ActionTypes []string `json:"action_types"`
+			Ceiling     string   `json:"autonomy_ceiling"`
 		} `json:"limits"`
 		MaxAge int `json:"max_age"`
 	}
 	if _, err := r.calls.Call(ctx, operation, client.Input{Query: query}, &found); err != nil {
 		return facts.Admission{}, 0, err
 	}
-	admission := facts.Admission{Admitted: found.Admitted, DataClasses: found.Limits.DataClasses}
-	return admission, time.Duration(found.MaxAge) * time.Second, nil
+	limits := found.Limits
+	return facts.Admission{
+		Admitted: found.Admitted, DataClasses: limits.DataClasses, Manifest: found.Manifest,
+		RiskClass: found.RiskClass, Models: limits.Models, ActionTypes: limits.ActionTypes, Ceiling: limits.Ceiling,
+	}, time.Duration(found.MaxAge) * time.Second, nil
 }
 
 // isName reports whether something can be registered under the subject of a question. What a crossing
