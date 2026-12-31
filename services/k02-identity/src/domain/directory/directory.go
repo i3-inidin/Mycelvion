@@ -122,7 +122,8 @@ func (d *Directory) leave(before *Person) (*Person, error) {
 
 // change lets decide what a person is from now on, and saves it. Decide returns the same person
 // when nothing changes. When somebody else was faster, it decides again about the new state, so that
-// no change overwrites another one.
+// no change overwrites another one. With ErrNamesHalted it can return as much of the change as needs no
+// names: that is saved, and the caller gets the error as well, because the rest is still to come.
 func (d *Directory) change(
 	ctx context.Context, subject Subject, source Source, decide func(before *Person) (*Person, error),
 ) (*Person, error) {
@@ -131,11 +132,14 @@ func (d *Directory) change(
 		if err != nil {
 			return nil, err
 		}
-		after, err := decide(before)
-		if err != nil || after == before {
-			return after, err
+		after, halted := decide(before)
+		if after == nil || after == before || halted != nil && !errors.Is(halted, ErrNamesHalted) {
+			return after, halted
 		}
 		saved, err := d.people.Save(ctx, Change{Before: before, After: *after, Source: source})
+		if err == nil {
+			return saved, halted
+		}
 		if attempt == attempts || !errors.Is(err, ErrMeanwhile) {
 			return saved, err
 		}
@@ -147,9 +151,11 @@ func (d *Directory) create(ctx context.Context, seen Observation) (*Person, erro
 	made := &Person{Pseudonym: NewPseudonym("p"), Subject: seen.Subject, Source: seen.Source}
 	made.setActive(seen.Active)
 	d.join(made, seen.Groups)
-	names, err := d.vault.Seal(ctx, made, seen.Names)
-	made.Names = names
-	return made, err
+	var err error
+	if made.Names, err = d.vault.Seal(ctx, made, seen.Names); err != nil {
+		return nil, err
+	}
+	return made, nil
 }
 
 // update returns a known person after an observation. A sign-in never brings back who was suspended or
