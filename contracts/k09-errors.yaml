@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k09.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.1
+version: 0.2.2
 description: >
   Errors of the knowledge layer. Sources that did not answer and an index that is missing are part of
   the result of a retrieval, not errors (K09 LLD 4.2). Codes that every component has are in
@@ -82,8 +82,9 @@ errors:
     reaction: person
     person_message: changed_meanwhile
     admin_message: >
-      The statement is a proposal of a model, already decided, or invalid because one of its sources was
-      deleted. A person takes over a proposal by a statement of their own that replaces it.
+      The statement comes from a model, has this status or a higher one already, or is not in force any
+      more: rejected, invalid because one of its sources was deleted, or replaced by another one. A person
+      takes over a proposal of a model by a statement of their own that replaces it.
     alert: none
   - code: conflict.erased
     status: 409
