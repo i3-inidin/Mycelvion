@@ -192,3 +192,40 @@ func TestWithoutTheSessionsNothingIsDecided(t *testing.T) {
 		t.Errorf("recorded %+v", b.decisions)
 	}
 }
+
+// After an emergency rotation another instance signs at once with a key that this one has not read yet. Nobody may
+// lose their session because of that.
+func TestASessionOutlivesAnEmergencyRotation(t *testing.T) {
+	away := errors.New("K18 does not answer")
+	for name, each := range map[string]struct {
+		world   func(*bench)
+		reason  tokens.Reason
+		failure error
+	}{
+		"the key is new":     {world: func(*bench) {}},
+		"nobody has the key": {world: func(b *bench) { b.newer = jose.KeySet{} }, reason: tokens.BadSubject},
+		"K18 does not say":   {world: func(b *bench) { b.noKeys = away }, failure: away},
+	} {
+		for _, ofSession := range []bool{true, false} {
+			b := newBench(t)
+			request := b.fromK05(given())
+			if ofSession {
+				request = tokens.Request{
+					Grant: tokens.Exchange, OfSession: true, Subject: b.begin(), Holder: k01, Audience: "k09",
+				}
+			}
+			b.decisions, b.keys = nil, jose.KeySet{}
+			each.world(b)
+			_, err := b.issue(request)
+			var refusal *tokens.Refusal
+			switch refused := errors.As(err, &refusal); {
+			case refused != (each.reason != "") || refused && refusal.Reason != each.reason:
+				t.Errorf("%s, of a session %t: %v", name, ofSession, err)
+			case !errors.Is(err, each.failure) && !refused:
+				t.Errorf("%s, of a session %t: %v instead of %v", name, ofSession, err, each.failure)
+			case each.failure != nil && len(b.decisions) != 0:
+				t.Errorf("%s, of a session %t: recorded %+v", name, ofSession, b.decisions)
+			}
+		}
+	}
+}
