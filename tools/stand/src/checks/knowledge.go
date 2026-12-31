@@ -8,12 +8,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -35,32 +33,13 @@ const (
 
 // reader is a person at K01 who works with the knowledge of the area.
 type reader struct {
-	*person
-	calls *client.Client
+	*user
 }
 
 // reader lets a person sign in.
 func (c callers) reader(ctx context.Context, name string) (*reader, error) {
-	ctx, end := callctx.With(ctx, callctx.NewCall("operations"))
-	defer end()
-	who, err := c.signIn(ctx, name)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	calls, err := c.client(ctx, entrance, knowledgeContract, who)
-	return &reader{who, calls}, err
-}
-
-// call asks K09 for the person, in a run of its own.
-func (r *reader) call(ctx context.Context, purpose, operation string, input client.Input, answer any) error {
-	ctx, end := callctx.With(ctx, callctx.NewCall(purpose))
-	defer end()
-	ctx, end = r.behind(ctx)
-	defer end()
-	if _, err := r.calls.Call(ctx, operation, input, answer); err != nil {
-		return fmt.Errorf("%s: %w", operation, err)
-	}
-	return nil
+	who, err := c.user(ctx, name, knowledgeContract)
+	return &reader{who}, err
 }
 
 // evidence is what the check needs of a piece of evidence.
@@ -116,11 +95,6 @@ func (r *reader) writes(ctx context.Context, passage wire.ID, groups ...string) 
 	}
 	err := r.call(ctx, "learn", "createStatement", single(body), &made)
 	return made.ID, err
-}
-
-// single is a request that K09 carries out only one time.
-func single(body any) client.Input {
-	return client.Input{Header: http.Header{"Idempotency-Key": {string(wire.NewID())}}, Body: body}
 }
 
 // knowledge checks the whole way.

@@ -60,11 +60,15 @@ def event_types(collector: SchemaCollector, path: Path) -> dict:
         raise SystemExit(f"{path.name} and {OPERATIONS} have different versions")
     types = []
     for name, node in [*document["types"].items(), *operations["types"].items()]:
+        exact = node.get("exact", False)
+        if exact and "all" in node["writers"]:
+            raise SystemExit(f"{name}: with exact the writers are units, not all")
         types.append(
             {
                 "type": name,
                 "version": node["version"],
                 "writers": node["writers"],
+                "exact": exact,
                 "retention": node.get("retention", "standard"),
                 "fields": fields(collector, path, f"type.{name}", node["fields"]),
                 "persons": fields(collector, path, f"persons.{name}", node["persons"])

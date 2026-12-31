@@ -15,6 +15,7 @@
       "gone": "Alles in dieser Anwendung gehört jetzt zum Bereich {area}. Wenn Sie wechseln, verschwindet es in jedem Tab, auch was Sie geschrieben und nicht gesendet haben.",
       "go_to": "Zu {area} wechseln",
       "moving": "Die Plattform wechselt zum Bereich {area}.",
+      "unknown": "Es ist noch nicht bekannt, ob Sie im Bereich {area} oder in {other} sind. Die Anwendung fragt die Plattform danach.",
       "still_here": "Sie sind noch im Bereich {area} und nicht in {other}.",
       "paused": "Wenn nur der Bereich {area} angehalten ist, können Sie in einem anderen weitermachen."
     },

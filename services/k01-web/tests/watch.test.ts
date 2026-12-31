@@ -175,6 +175,34 @@ test("a device that has no connection yet after a sleep has five seconds for it"
   }
 });
 
+test("as long as nobody knows what K01 has done, the watch looks often", async (t) => {
+  for (const area of ["estonia", "latvia"]) {
+    const { heard, k01, watch } = begin(t, 30 * MINUTE);
+    k01.failing = { text: "no_connection" };
+    watch.lookAfter(troubleOf("no_connection"));
+    await pass(t, 20 * SECOND);
+    assert.deepEqual([k01.calls.length, watch.unsure.now()], [3, true]);
+    k01.failing = undefined;
+    k01.area = area;
+    await pass(t, 10 * SECOND);
+    const isSame = area === "estonia";
+    assert.deepEqual(heard, isSame ? [] : ["changed"]);
+    await pass(t, 50 * SECOND);
+    assert.deepEqual([k01.calls.length, watch.unsure.now()], [4, !isSame]);
+    t.mock.timers.reset();
+  }
+});
+
+test("an answer that says no leaves nothing open, and the watch still looks", async (t) => {
+  const { k01, watch } = begin(t, 30 * MINUTE);
+  watch.lookAfter(troubleOf("paused"));
+  assert.deepEqual([k01.calls, watch.unsure.now()], [["glance"], false]);
+  watch.lookAfter(troubleOf("reload"));
+  assert.equal(watch.unsure.now(), true);
+  await setImmediate();
+  assert.equal(watch.unsure.now(), false);
+});
+
 test("a session of somebody else is no session that goes on", async (t) => {
   const { heard, k01, watch } = begin(t, 5 * MINUTE);
   k01.person = "p-2";

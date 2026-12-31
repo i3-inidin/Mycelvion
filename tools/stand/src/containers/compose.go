@@ -179,17 +179,18 @@ func inside(volume installation.Volume) string {
 	return "/data/" + strings.ToLower(volume.Setting)
 }
 
-// sooner has the settings that shorten, by workload, what people would wait for in a real installation:
-// after a halt K14 watches for a while before everything goes on (K14 LLD 3.4).
-var sooner = map[string]map[string]string{
+// chosen has, by workload, what whoever runs an installation decides: K04 also registers workflows, because
+// K07 runs here, and after a halt K14 watches as shortly as it can (K14 LLD 3.4), because the checks wait.
+var chosen = map[string]map[string]string{
+	"k04": {"KINDS": "agent,model,workflow"},
 	"k14": {"OBSERVATION_MINUTES": "1", "OBSERVATION_INSTALLATION_MINUTES": "1"},
 }
 
-// settings returns the settings of an instance of a unit without the prefix of its component. Except for
-// those that make a run shorter, all of them follow from its description.
+// settings returns the settings of an instance of a unit without the prefix of its component. Except
+// for the chosen ones, all follow from its description.
 func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
-	maps.Copy(settings, sooner[unit.Workload])
+	maps.Copy(settings, chosen[unit.Workload])
 	for _, program := range s.installation.Programs(unit) {
 		settings[addressSetting(program)] = addressOf(program)
 	}

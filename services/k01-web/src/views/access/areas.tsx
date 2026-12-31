@@ -4,9 +4,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Access, Session } from "../../domain/access/access.ts";
 import type { Trouble } from "../../domain/trouble.ts";
-import { filled } from "../../languages/languages.ts";
+import { filled, type Texts } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
 import { TroubleNote } from "../trouble-note.tsx";
+import { useChanging } from "../use-changing.ts";
 import { AreaWay, type Opening } from "./area-way.tsx";
 
 /** What the areas need. */
@@ -30,6 +31,7 @@ export function Areas({ access, opening, session }: AreasProps) {
   const { timesOpened, onOpen } = opening;
   const isOpen = timesOpened > 0;
   const isMoving = wish !== undefined && wish.trouble === undefined;
+  const isUnsure = useChanging(access.watch.unsure);
 
   async function goTo(to: string): Promise<void> {
     setWish({ to });
@@ -76,18 +78,30 @@ export function Areas({ access, opening, session }: AreasProps) {
                 </li>
               ))}
           </ul>
-          <p role="status">{isMoving && filled(texts.moving, { area: wish.to })}</p>
           {wish?.trouble !== undefined && (
             // Whoever is here already needs no way to this place.
             <AreaWay value={undefined}>
               <TroubleNote trouble={wish.trouble} />
-              <p>{filled(texts.still_here, { area, other: wish.to })}</p>
             </AreaWay>
           )}
+          <p role="status">{wish !== undefined && sayingOf(wish, area, isUnsure, texts)}</p>
         </Choice>
       )}
     </>
   );
+}
+
+/** Returns what there is to say to a person who wanted another area. */
+function sayingOf(
+  { to, trouble }: Wish,
+  area: string,
+  isUnsure: boolean,
+  texts: Texts["access"]["areas"],
+): string {
+  if (trouble === undefined) {
+    return filled(texts.moving, { area: to });
+  }
+  return filled(isUnsure ? texts.unknown : texts.still_here, { area, other: to });
 }
 
 /** The choice itself. Whoever asks for it goes on at its heading, wherever they were before. */

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,5 +140,47 @@ func TestAnEntryThatWasNotTakenComesAgain(t *testing.T) {
 	}
 	if err != nil || !slices.Equal(follower.found, follower.known) {
 		t.Errorf("found %v instead of %v, %v", follower.found, follower.known, err)
+	}
+}
+
+// Another unit of the component can have written an entry that this one would act upon, for example before K13 has
+// refused that.
+func TestAnEntryOfSomebodyElseEndsTheReading(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	calls := kernel.Client("k09", evidence.Provider(kernel.Chain.Address), nil)
+	deletion := evidence.Entry{Type: "w.deletion", Fields: map[string]any{
+		"original": wire.NewID(), "reason": "erasure", "deletion_sequence": 1,
+	}}
+	if _, err := evidence.NewWriter("k09", calls, servicetest.Catalogue(t, "k09")).Write(ctx, deletion); err != nil {
+		t.Fatal(err)
+	}
+	reader, count := evidence.NewReader(calls), 0
+	take := func(entry evidence.Stored) error {
+		if count++; entry.Source != "spiffe://test/k09" {
+			t.Errorf("an entry by %q was taken", entry.Source)
+		}
+		return nil
+	}
+	own := kernel.Chain.Only(t, "w.deletion")
+	if err := reader.Since(ctx, "w.deletion", time.Unix(0, 0), take); err != nil || count != 1 {
+		t.Fatalf("%d entries before, %v", count, err)
+	}
+	forged := own
+	forged.Source = "k09-connector-files"
+	kernel.Chain.Forge(t, forged)
+	for name, read := range map[string]func() error{
+		"since": func() error { return reader.Since(ctx, "w.deletion", time.Unix(0, 0), take) },
+		"each":  func() error { return reader.Each(ctx, "w.deletion", time.Unix(0, 0), take) },
+		"after": func() error {
+			_, err := reader.After(ctx, "w.deletion", evidence.Mark{}, take)
+			return err
+		},
+		"of a run": func() error { return reader.OfRun(ctx, own.Run, "w.deletion", 0, take) },
+	} {
+		err := read()
+		const place = `entry 1 of epoch 1, type w.deletion, by "spiffe://test/k09-connector-files"`
+		if !errors.Is(err, evidence.ErrWriter) || !strings.Contains(err.Error(), place) || count != 1 {
+			t.Errorf("%s: %d entries were taken, %v", name, count, err)
+		}
 	}
 }
