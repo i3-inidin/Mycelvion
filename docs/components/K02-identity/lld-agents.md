@@ -48,9 +48,9 @@ A delegation ends after 90 days at the latest; an area can allow less (4).
 | `expired`, `closed` | Its time is over; the one grant of a `once` delegation has ended |
 | `revoked` | Somebody has ended it, or K02 has |
 
-**Review.** At `review_due` the person confirms a standing delegation, again with a fresh sign-in: every 30 days, or every 7 days if the IDM does not tell K02 who has left (class B, [part 1](lld.md), 6.3). Without the confirmation it stops working; it is never extended silently. All delegations of a person that are due within the next 7 days are reviewed together in one fresh sign-in (`POST /api/v1/me/delegations/reviews`); each is confirmed or ended individually and evidenced on its own.
+**Review.** At `review_due` the person confirms a standing delegation, again with a fresh sign-in: every 30 days, or every 7 days if the IDM does not tell K02 who has left (class B, [part 6](lld-provisioning.md), 6.3). Without the confirmation it stops working; it is never extended silently. All delegations of a person that are due within the next 7 days are reviewed together in one fresh sign-in (`POST /api/v1/me/delegations/reviews`); each is confirmed or ended individually and evidenced on its own.
 
-**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 1, 6.4).
+**Revoke.** The person who has given it, the owner or the responsible person of the agent, an administrator of the area, or K02: when the person is deprovisioned or erased (K17), leaves the area (`area_change`), or the agent is retired. No new token exists from then on, its grants and plans end, and what is on its way ends over the revocation list (part 6, 6.4).
 
 ---
 

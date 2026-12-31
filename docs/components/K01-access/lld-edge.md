@@ -260,7 +260,7 @@ For the first three:
 
 For what the IDM pushes, which goes to another unit of K02, `k02-directory`:
 
-- K02 gets the path, the body, the parameters that the contract names, and the token of the IDM. Only K02 can check this token (K02 LLD part 1, 6.1). K01 only wants to see that there is one, and it logs no value of it.
+- K02 gets the path, the body, the parameters that the contract names, and the token of the IDM. Only K02 can check this token (K02 LLD part 6, 6.1). K01 only wants to see that there is one, and it logs no value of it.
 - The IDM gets the answer of K02 as it is, also a refusal, because K02 writes it for the administrator of the IDM. What K01 itself has to say has the form of RFC 7644 as well. Where the contract has no such answer, it is a problem as in section 4.
 - **It also works during a halt,** as K02 does (K02 LLD part 1, 7.4): whoever has left must lose their rights at once.
 - Who wants to let in only the addresses of the IDM does so in front of K01, because K01 keeps no addresses of callers.

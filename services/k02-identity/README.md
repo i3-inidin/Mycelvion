@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knows who somebody is and issues the access tokens of the platform. The customer's IDM is the only source: K02 has no accounts of its own. Design: [HLD](../../docs/components/K02-identity/hld.md), [LLD](../../docs/components/K02-identity/lld.md), sign-in of people in its [part 4](../../docs/components/K02-identity/lld-sign-in.md).
+Knows who somebody is and issues the access tokens of the platform. The customer's IDM is the only source: K02 has no accounts of its own. Design: [HLD](../../docs/components/K02-identity/hld.md), [LLD](../../docs/components/K02-identity/lld.md), sign-in of people in its [part 4](../../docs/components/K02-identity/lld-sign-in.md), how the IDM's people come in and lose the platform in its [part 6](../../docs/components/K02-identity/lld-provisioning.md).
 
 Built so far:
 
