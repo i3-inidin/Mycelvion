@@ -2,12 +2,17 @@ package main
 
 import (
 	"bytes"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // nowhere is a path at which no file can be made.
@@ -15,18 +20,18 @@ const nowhere = "/dev/null/state"
 
 func TestTheReportNamesEveryItem(t *testing.T) {
 	s := newStage(t)
-	s.units["k14-halt"] = []string{s.unit("k14-halt"), s.unit("k14-halt")}
+	s.units["k14-halt"] = []string{s.unit("k14-halt", works), s.unit("k14-halt", works)}
 	report := s.check(unknown)
-	report.says("R-01", "pass", "3 of 3 units have proved their names.")
-	report.says("R-01", "unknown", "Whether each of them is ready now cannot be seen yet")
+	report.says("R-01", "pass", "k22: It has proved its name, and the check has a certificate from it.")
+	report.says("R-01", "pass", "Other units that have proved their names and are ready: 2.")
 	report.says("R-05", "unknown", "This version of the program does not look at it.")
 	report.says("R-12", "unknown", "nobody has confirmed it")
 	if report.Result != "unknown" || len(report.Items) != 19 {
 		t.Errorf("%d items with the result %s", len(report.Items), report.Result)
 	}
 	for _, item := range report.Items {
-		if item.Result == "pass" {
-			t.Errorf("%s has passed", item.ID)
+		if passed := item.Result == "pass"; passed != (item.ID == "R-01") {
+			t.Errorf("%s has the result %s", item.ID, item.Result)
 		}
 	}
 	if !strings.Contains(report.text, "\nResult: unknown. Nothing wrong was seen") {
@@ -50,19 +55,56 @@ func TestAUnitHasToProveItsName(t *testing.T) {
 	}
 	right := s.units["k05-assistant"][0]
 	for sentence, addresses := range map[string][]string{
-		"k05-assistant: Another component of the installation answers":     {s.unit("k09-retrieval")},
-		"k05-assistant: Its certificate is revoked.":                       {s.stranger(revoked)},
-		"k05-assistant: What answers at its address has no valid":          {s.stranger(stranger)},
-		"k05-assistant: It could not be reached, or it did not prove":      {s.nobody()},
-		"k05-assistant: It could not be reached, or it did not prove its ": {right, s.nobody()},
+		"k05-assistant: Another component of the installation answers": {s.unit("k09-retrieval", works)},
+		"k05-assistant: Its certificate is revoked.":                   {s.stranger(revoked)},
+		"k05-assistant: What answers at its address has no valid":      {s.stranger(stranger)},
+		"k05-assistant: It did not answer, or it did not prove its":    {s.nobody()},
+		"k05-assistant: It did not answer, or it did not prove":        {right, s.nobody()},
 	} {
-		s.credential = s.file("credential", []byte(once))
-		s.units = map[string][]string{"k22": {s.authority(s.Authority)}, "k05-assistant": addresses}
-		report := s.check(fail)
+		report := s.with(addresses...).check(fail)
 		report.says("R-01", "fail", sentence)
 		report.says("R-01", "fail", addresses[len(addresses)-1]+": ")
-		report.says("R-01", "pass", "1 of 2 units have proved their names.")
+		report.says("R-01", "pass", "k22: It has proved its name")
 	}
+}
+
+func TestAUnitThatIsNotReadyFails(t *testing.T) {
+	s := newStage(t)
+	since, err := wire.ParseTimestamp("2026-12-31T08:00:00.000Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone := s.unit("k05-assistant", unit.State{Since: since})
+	waiting := s.unit("k05-assistant", unit.State{Since: since, WaitsFor: []unit.Missing{
+		{Component: "k13", Code: "k05.halted.evidence"},
+		{Component: "k18-database", Code: "k05.unavailable.provider"},
+		{Component: "k13", Code: "k05.unavailable.provider"},
+	}})
+	right := s.units["k05-assistant"][0]
+	for sentence, addresses := range map[string][]string{
+		"k05-assistant: It is not ready, because it waits for k13, k18-database.":          {waiting},
+		waiting + ": not ready since 2026-12-31T08:00:00.000Z, waits for k13 (k05.halted.": {right, waiting},
+		"k05-assistant: It is not ready, and it waits for no other component.":             {right, alone},
+	} {
+		s.with(addresses...).check(fail).says("R-01", "fail", sentence)
+	}
+}
+
+func TestAUnitThatDoesNotSayHowItIsStaysUnknown(t *testing.T) {
+	const sentence = "k05-assistant: It has proved its name, but it did not say whether it is ready."
+	s := newStage(t)
+	strange := s.Listen("k05-assistant", true, http.NotFoundHandler())
+	older := s.Serve("k05-assistant", server.Settings{Catalogue: servicetest.Catalogue(t, "k05")})
+	for cause, address := range map[string]string{
+		"k18.internal.bad_response": strange, "k05.invalid.not_found": older,
+	} {
+		report := s.with(address).check(unknown)
+		report.says("R-01", "unknown", sentence)
+		report.says("R-01", "unknown", cause)
+	}
+	report := s.with(older, s.nobody()).check(fail)
+	report.says("R-01", "fail", "k05-assistant: It did not answer, or it did not prove its name.")
+	report.says("R-01", "fail", "k05.invalid.not_found")
 }
 
 func TestWithoutACertificateLittleCanBeSeen(t *testing.T) {
@@ -91,8 +133,8 @@ func TestWithoutACertificateLittleCanBeSeen(t *testing.T) {
 func TestTheNextCheckNeedsNoNewCredential(t *testing.T) {
 	s := newStage(t)
 	state := filepath.Join(t.TempDir(), "identity.pem")
-	s.check(unknown, "-state", state).says("R-01", "pass", "2 of 2 units")
-	s.check(unknown, "-state", state).says("R-01", "pass", "2 of 2 units")
+	s.check(unknown, "-state", state).says("R-01", "pass", "and are ready: 1.")
+	s.check(unknown, "-state", state).says("R-01", "pass", "and are ready: 1.")
 	s.check(unknown).says("R-01", "unknown", "no certificate is kept over a restart")
 }
 

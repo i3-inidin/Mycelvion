@@ -464,5 +464,4 @@ Every unit answers one question of other components itself: can you do your work
 
 | Design | Code | Reason |
 |---|---|---|
-| R-01 shows whether every unit is ready (5.5) | `k18-installer` sees that a unit proves its name. Whether it is ready is `unknown` | The check does not ask the units yet (5.6) |
 | The other items of the readiness check (5.5) | Only what people confirm (R-12 to R-14); everything else is `unknown` | Not built yet |
