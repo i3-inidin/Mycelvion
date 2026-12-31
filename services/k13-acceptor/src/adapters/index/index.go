@@ -4,7 +4,6 @@ package index
 import (
 	"context"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"time"
@@ -13,9 +12,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
 // failure is the reason callers get when the database does not answer.
@@ -144,22 +141,6 @@ func (i *Index) Size(ctx context.Context) (uint64, error) {
 		return 0, fmt.Errorf("size of the index: %w", err)
 	}
 	return size, nil
-}
-
-// Leaf returns the leaf of an entry.
-func (i *Index) Leaf(ctx context.Context, sequence uint64) (wire.Hash, error) {
-	var raw []byte
-	err := i.store.Read(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "SELECT leaf FROM entries WHERE epoch = $1 AND sequence = $2", i.epoch, sequence).
-			Scan(&raw)
-	})
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return "", fmt.Errorf("the index lacks entry %d: %w", sequence, chain.ErrContradiction)
-	case err != nil:
-		return "", fmt.Errorf("leaf of entry %d: %w", sequence, err)
-	}
-	return entry.Hash(raw), nil
 }
 
 // Probe returns an error when the database takes no writes.

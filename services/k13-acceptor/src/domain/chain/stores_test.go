@@ -33,20 +33,32 @@ type state struct {
 	calls []string
 	// people has the keys of personal parts.
 	people *personaltest.Keys
+	// last answers for the last checkpoint. Without it there is none.
+	last func() (chain.Signed, error)
+	// suspect is what the index remembers.
+	suspect *chain.Spot
 
 	log      [][]byte
 	leaves   []wire.Hash
 	keys     map[chain.Key]uint64
 	contents map[uint64][]byte
-	// changed holds entries that no longer match their leaf in the tree.
-	changed map[uint64]bool
+	// changed holds entries that no longer match their leaf in the tree, unreadable those behind an error
+	// of the volume.
+	changed, unreadable map[uint64]bool
 }
 
 func newState(seed uint64) *state {
 	return &state{
 		random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
-		keys:   map[chain.Key]uint64{}, contents: map[uint64][]byte{}, changed: map[uint64]bool{},
-		people: personaltest.New(),
+		keys:   map[chain.Key]uint64{}, contents: map[uint64][]byte{},
+		changed: map[uint64]bool{}, unreadable: map[uint64]bool{}, people: personaltest.New(),
+	}
+}
+
+// ports returns everything the chain works with.
+func (s *state) ports() chain.Ports {
+	return chain.Ports{
+		Index: memoryIndex{s}, Tree: memoryTree{s}, Keys: s.people, Checkpoints: memoryCheckpoints{s},
 	}
 }
 
@@ -159,15 +171,46 @@ func (i memoryIndex) Size(context.Context) (uint64, error) {
 	return uint64(len(i.leaves)), nil
 }
 
-func (i memoryIndex) Leaf(_ context.Context, sequence uint64) (wire.Hash, error) {
+// Differs compares leaves only; the other columns are tested with the database.
+func (i memoryIndex) Differs(_ context.Context, placed []chain.Placed) (uint64, bool, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return i.leaves[sequence], nil
+	if failed, _ := i.fails(); failed {
+		return 0, false, errStore
+	}
+	for _, each := range placed {
+		if each.Sequence >= uint64(len(i.leaves)) {
+			return 0, false, fmt.Errorf("row %d of %d: %w", each.Sequence, len(i.leaves), chain.ErrIncomplete)
+		}
+		if i.leaves[each.Sequence] != each.Leaf {
+			return each.Sequence, true, nil
+		}
+	}
+	return 0, false, nil
 }
 
-// Search returns the places from the first one on; what else a query can name is tested with the
+func (i memoryIndex) Remember(_ context.Context, at *chain.Spot) error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if failed, _ := i.fails(); failed {
+		return errStore
+	}
+	i.suspect = at
+	return nil
+}
+
+func (i memoryIndex) Remembered(context.Context) (*chain.Spot, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if failed, _ := i.fails(); failed {
+		return nil, errStore
+	}
+	return i.suspect, nil
+}
+
+// Search returns the entries from the first one on; what else a query can name is tested with the
 // database.
-func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) ([]chain.Place, error) {
+func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) ([]uint64, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if failed, _ := i.fails(); failed {
@@ -176,9 +219,9 @@ func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) (
 	if uint64(len(i.leaves)) < size {
 		return nil, fmt.Errorf("%d rows of %d: %w", len(i.leaves), size, chain.ErrIncomplete)
 	}
-	var found []chain.Place
+	var found []uint64
 	for sequence := query.First; sequence < size && uint64(len(found)) < query.Limit; sequence++ {
-		found = append(found, chain.Place{Sequence: sequence, Leaf: i.leaves[sequence]})
+		found = append(found, sequence)
 	}
 	return found, nil
 }
@@ -231,6 +274,9 @@ func (t memoryTree) Read(_ context.Context, part chain.Section) ([][]byte, error
 		return nil, fmt.Errorf("entries up to %d of %d: %w", end, len(t.log), chain.ErrContradiction)
 	}
 	for sequence := part.First; sequence < end; sequence++ {
+		if t.unreadable[sequence] {
+			return nil, errStore
+		}
 		if t.changed[sequence] {
 			return nil, fmt.Errorf("entry %d: %w", sequence, chain.ErrContradiction)
 		}
@@ -248,7 +294,12 @@ func (t memoryTree) Root(_ context.Context, of uint64) (wire.Hash, error) {
 	if of > uint64(len(t.log)) || len(t.changed) > 0 {
 		return "", fmt.Errorf("tree of %d entries: %w", of, chain.ErrContradiction)
 	}
-	return wire.SHA256(bytes.Join(t.log[:of], nil)), nil
+	return rootOf(t.log[:of]), nil
+}
+
+// rootOf returns what stands for the root of a tree here.
+func rootOf(contents [][]byte) wire.Hash {
+	return wire.SHA256(bytes.Join(contents, nil))
 }
 
 func (t memoryTree) Inclusion(ctx context.Context, _, of uint64) ([]wire.Hash, error) {

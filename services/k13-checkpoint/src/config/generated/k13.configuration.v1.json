@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/k13-configuration.schema.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k13-checkpoints.openapi.yaml contracts/k13-configuration.schema.yaml by tools/contracts/generate.py",
  "contract": "k13.configuration.v1",
  "version": "",
  "consumers": [
@@ -81,9 +81,77 @@
     "pattern": "^-----BEGIN CERTIFICATE-----",
     "maxLength": 65536
    },
+   "k13-configuration.KnownCheckpoint": {
+    "description": "What latestCheckpoint of k13.checkpoints.v1 has answered, as it was. Its note counts only with both signatures by keys that K18 publishes, its time stamp only with the certificates of this document.\n",
+    "$ref": "#/$defs/k13-checkpoints.Checkpoint",
+    "dependentRequired": {
+     "timestamp_token": [
+      "timestamp_provider"
+     ],
+     "timestamp_provider": [
+      "timestamp_token"
+     ]
+    }
+   },
+   "k13-checkpoints.Checkpoint": {
+    "type": "object",
+    "required": [
+     "note",
+     "epoch",
+     "size",
+     "root",
+     "created"
+    ],
+    "properties": {
+     "note": {
+      "description": "Signed note per C2SP tlog-checkpoint, unchanged. Only what it says and what both its signatures cover counts; the other fields are for finding it.\n",
+      "type": "string"
+     },
+     "epoch": {
+      "description": "Epoch of the tree",
+      "type": "integer",
+      "minimum": 1
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "root": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "created": {
+      "description": "When K13 signed it, by its own clock. Only a time stamp proves a time.",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "timestamp_token": {
+      "description": "Time stamp per RFC 3161 over the note (DER, base64), if this checkpoint has one",
+      "type": "string",
+      "contentEncoding": "base64"
+     },
+     "timestamp_provider": {
+      "description": "Host name of the authority that gave the time stamp",
+      "type": "string"
+     },
+     "witnessed_by": {
+      "description": "Size of the next checkpoint with a time stamp, if this one has none. That time stamp counts for this one too: a consistency proof shows that its tree contains this one. Absent as long as no later checkpoint of the epoch has one.\n",
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
    "document": {
     "title": "K13 configuration of an installation (contract k13.configuration.v1)",
-    "description": "What the operator decides for K13: who says from outside when the evidence chain existed (K13 LLD 4.2). One JSON document per installation, kept in version control and read when k13-checkpoint starts. {} is a configuration: an installation without time stamps, which says so in its evidence chain. The document never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K13: who says from outside when the evidence chain existed (K13 LLD 4.2), and what is known outside about how long it was (6.1). One JSON document per installation, kept in version control and read when k13-checkpoint starts. {} is a configuration: an installation without time stamps, which says so in its evidence chain. The document never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k13.configuration.v1",
     "x-mycelvion-consumers": [
      "k13"
@@ -93,6 +161,15 @@
      "time_stamps": {
       "description": "Where time stamps come from (RFC 3161). Without it nobody is asked: checkpoints are signed all the same, the readiness report of the unit names what is missing, and the evidence chain gets a system.timestamp.gap.\n",
       "$ref": "#/$defs/k13-configuration.TimeStamps"
+     },
+     "known_checkpoints": {
+      "description": "Checkpoints that were kept outside of the installation, for the start after a restore: the last one, and the last one with a time stamp if that is another one. K13 takes no entry and signs nothing unless its evidence chain contains them, because otherwise entries are lost (K13 LLD 6.1). After a restore of log and checkpoints from the same backup nothing else shows that. They may stay here: one that K13 knows already changes nothing.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "$ref": "#/$defs/k13-configuration.KnownCheckpoint"
+      }
      }
     },
     "additionalProperties": false

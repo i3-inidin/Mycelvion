@@ -4,6 +4,7 @@
 package checkpoints_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json/v2"
@@ -41,6 +42,8 @@ type stage struct {
 	epoch uint64
 	tree  *testonly.Tree
 	kept  []checkpoints.Signed
+	// known is what somebody has kept outside of the installation.
+	known []checkpoints.Known
 	// keys signs, and published are the keys of all versions.
 	keys      *checkpointtest.Signer
 	published []jose.PublicKey
@@ -153,6 +156,23 @@ func (s *stage) Add(_ context.Context, after checkpoints.Tree, next checkpoints.
 	return nil
 }
 
+func (s *stage) Keep(_ context.Context, known checkpoints.Known) error {
+	defer s.mu.Unlock()
+	if err := s.use("keep"); err != nil {
+		return err
+	}
+	place, found := slices.BinarySearchFunc(s.kept, known.Size, func(each checkpoints.Signed, size uint64) int {
+		return cmp.Compare(each.Size, size)
+	})
+	switch {
+	case !found:
+		s.kept = slices.Insert(s.kept, place, known.Signed)
+	case s.kept[place].Root != known.Root:
+		return checkpoints.ErrContradiction
+	}
+	return nil
+}
+
 func (s *stage) SigningKeys(ctx context.Context) (classical, postQuantum jose.KeyInfo, err error) {
 	defer s.mu.Unlock()
 	if err := s.use("keys"); err != nil {
@@ -193,7 +213,7 @@ func (s *stage) start(t *testing.T) (running *checkpoints.Signer, end func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	ports := checkpoints.Ports{Log: s, Register: s, Keys: s, Publish: s.publish}
-	running = checkpoints.New(installation, ports, slog.New(slog.DiscardHandler))
+	running = checkpoints.New(installation, ports, s.known, slog.New(slog.DiscardHandler))
 	ended := make(chan error, 1)
 	go func() { ended <- running.Run(ctx) }()
 	return running, func() {

@@ -19,11 +19,18 @@ type chosen = map[string]any
 // parse reads a configuration in which an operator has chosen something about time stamps.
 func parse(t *testing.T, timeStamps chosen) (Stamps, error) {
 	t.Helper()
-	text, err := json.Marshal(chosen{"time_stamps": timeStamps})
+	made, err := Parse(written(t, chosen{"time_stamps": timeStamps}))
+	return made.Stamps, err
+}
+
+// written returns a document as text.
+func written(t *testing.T, document chosen) []byte {
+	t.Helper()
+	text, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Parse(text)
+	return text
 }
 
 // plain is a list of authorities without TLS.
@@ -37,7 +44,8 @@ func plain(addresses ...string) []chosen {
 
 func TestAnInstallationCanBeWithoutTimeStamps(t *testing.T) {
 	made, err := Parse([]byte("{}"))
-	if err != nil || len(made.Authorities) != 0 || made.Trusted != nil || made.Interval != 15*time.Minute {
+	if err != nil || len(made.Stamps.Authorities) != 0 || made.Stamps.Trusted != nil ||
+		made.Stamps.Interval != 15*time.Minute || len(made.Known) != 0 {
 		t.Errorf("%+v, %v", made, err)
 	}
 }
@@ -107,8 +115,8 @@ func TestTheConfigurationOfTheTestInstallation(t *testing.T) {
 		t.Fatal(errBefore, errAfter)
 	}
 	made, err := Parse(bytes.ReplaceAll(text, before, after))
-	if err != nil || len(made.Authorities) != 1 || made.Authorities[0].Anchor == nil ||
-		made.Authorities[0].Address.String() != "https://tsa.example.org/" {
+	if err != nil || len(made.Stamps.Authorities) != 1 || made.Stamps.Authorities[0].Anchor == nil ||
+		made.Stamps.Authorities[0].Address.String() != "https://tsa.example.org/" {
 		t.Errorf("%+v, %v", made, err)
 	}
 }

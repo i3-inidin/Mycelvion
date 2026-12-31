@@ -6,22 +6,19 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
-// Search returns the places of the entries that a query selects among the first ones, up to a size,
-// in order.
-func (i *Index) Search(ctx context.Context, size uint64, query chain.Query) ([]chain.Place, error) {
+// Search returns the sequence numbers of the entries that a query selects among the first ones, up to a
+// size, in order.
+func (i *Index) Search(ctx context.Context, size uint64, query chain.Query) ([]uint64, error) {
 	where := i.conditions(size, query)
-	statement := "SELECT sequence, leaf, accepted FROM entries WHERE " + strings.Join(where.texts, " AND ") +
+	statement := "SELECT sequence FROM entries WHERE " + strings.Join(where.texts, " AND ") +
 		" ORDER BY sequence LIMIT " + where.value(query.Limit)
-	var found []chain.Place
+	var found []uint64
 	err := i.store.Read(ctx, func(tx pgx.Tx) error {
 		if err := i.complete(ctx, tx, size); err != nil {
 			return err
@@ -30,13 +27,7 @@ func (i *Index) Search(ctx context.Context, size uint64, query chain.Query) ([]c
 		if err != nil {
 			return err
 		}
-		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (chain.Place, error) {
-			var sequence uint64
-			var leaf []byte
-			var accepted time.Time
-			err := row.Scan(&sequence, &leaf, &accepted)
-			return chain.Place{Sequence: sequence, Leaf: entry.Hash(leaf), Time: wire.At(accepted)}, err
-		})
+		found, err = pgx.CollectRows(rows, pgx.RowTo[uint64])
 		return err
 	})
 	if err != nil {

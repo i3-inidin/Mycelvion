@@ -135,3 +135,47 @@ func TestAKeyIsKeptOnce(t *testing.T) {
 		t.Errorf("%d keys, %v", count, err)
 	}
 }
+
+func TestWhatWasKeptOutsideGetsItsPlace(t *testing.T) {
+	register, keys := open(t), checkpointtest.New(t, "1")
+	first, last := signed(t, keys, 1, 8), signed(t, keys, 1, 12)
+	register.add(t, checkpoints.Tree{}, first, last)
+	stamp := over(1, 10)
+	known := checkpoints.Known{
+		Signed: signed(t, keys, 1, 10), Provider: stamp.Provider, Token: stamp.Token, Stamped: stamp.Time,
+	}
+	for range 2 {
+		if err := register.Keep(t.Context(), known); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := register.Find(t.Context(), 1, 10)
+	same(t, known.Signed, found, err)
+	found, err = register.Latest(t.Context())
+	same(t, last, found, err)
+	covering, err := register.Stamps().Covering(t.Context(), first.Tree)
+	if err != nil || covering.Size != 10 || !covering.Time.Equal(stamp.Time.Time) ||
+		string(covering.Token) != string(stamp.Token) {
+		t.Errorf("the first checkpoint is covered by %+v, %v", covering, err)
+	}
+	known.Root = first.Root
+	if err := register.Keep(t.Context(), known); !errors.Is(err, checkpoints.ErrContradiction) {
+		t.Errorf("another tree of the same size: %v", err)
+	}
+}
+
+func TestATimeStampStaysWithItsNote(t *testing.T) {
+	register, keys := open(t), checkpointtest.New(t, "1")
+	first, stamp := signed(t, keys, 1, 8), over(1, 8)
+	register.add(t, checkpoints.Tree{}, first)
+	again := checkpoints.Known{
+		Signed: signed(t, checkpointtest.New(t, "2"), 1, 8), Provider: stamp.Provider, Token: stamp.Token,
+		Stamped: stamp.Time,
+	}
+	if err := register.Keep(t.Context(), again); err != nil {
+		t.Fatal(err)
+	}
+	found, err := register.Latest(t.Context())
+	same(t, first, found, err)
+	register.Stamps().uncovered(t, 1, 8)
+}

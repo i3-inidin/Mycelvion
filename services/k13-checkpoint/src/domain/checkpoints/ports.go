@@ -56,6 +56,10 @@ type Register interface {
 	// Add adds a checkpoint if the last one is still the one it was compared with, and returns
 	// ErrOvertaken otherwise. It was compared with a tree of size zero if there was none.
 	Add(ctx context.Context, after Tree, next Signed) error
+	// Keep adds a checkpoint that was kept outside in its place among the others, together with its time
+	// stamp. One that is there already stays as it is. If that one is about another tree, the error is
+	// ErrContradiction.
+	Keep(ctx context.Context, known Known) error
 }
 
 // Keys are the keys for checkpoints in K18.

@@ -8,7 +8,7 @@ Every 15 minutes it gets a time stamp for the last checkpoint from an authority 
 
 | Package | Task |
 |---|---|
-| `src/domain/checkpoints` | When a tree is signed, what it is compared with before, and what a contradiction leads to |
+| `src/domain/checkpoints` | When a tree is signed, what it is compared with before, what is known about it from outside, and what a contradiction leads to |
 | `src/domain/stamps` | When a time stamp is asked for, and what is a gap |
 | `src/adapters/acceptor` | Tree and proofs from `k13-acceptor`, and entries for it |
 | `src/adapters/authorities` | Asks the time-stamping authorities (RFC 3161 over HTTP) |
@@ -22,8 +22,8 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.checkpoints.v1` | 0.2 | provided |
-| `k13.configuration.v1` | 0.1 | read at the start |
+| `k13.checkpoints.v1` | 0.3 | provided |
+| `k13.configuration.v1` | 0.2 | read at the start |
 | `k13.evidence.v1` | 0.6 | called: `treeHead`, `consistencyProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
 | `k13.events.v1` | 0.3 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
 | `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint` |
@@ -47,7 +47,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K13_K18_ADDRESS` | – | Address of K18 |
 | `MYCELVION_K13_CONFIGURATION_FILE` | – | File with the configuration of the installation |
 
-The configuration is a JSON document of the contract [`k13.configuration.v1`](../../contracts/k13-configuration.schema.yaml). It says where time stamps come from and holds no secret. `{}` is an installation without them:
+The configuration is a JSON document of the contract [`k13.configuration.v1`](../../contracts/k13-configuration.schema.yaml). It says where time stamps come from and, after a restore, what is known from outside. It holds no secret. `{}` is an installation without time stamps:
 
 ```json
 {
@@ -65,6 +65,8 @@ The configuration is a JSON document of the contract [`k13.configuration.v1`](..
 | `certificates` | The certificates that count for time stamps, from the EU trusted list: those of the services or of who certifies them |
 | `interval_minutes` | Time between two time stamps, 5 to 60 minutes; without it 15 |
 
+After a restore the document also has `known_checkpoints`, a list with one checkpoint or two that were kept outside (see Operations). Each is the answer of the unit as it was.
+
 Others reach this unit through a setting `K13_CHECKPOINT_ADDRESS` of their own; the name in its certificate is `k13-checkpoint`.
 
 ## Operations
@@ -76,10 +78,17 @@ How the signing goes is in `health` of the contract, and as a notice in the read
 | State | What happened | What to do |
 |---|---|---|
 | `ready` | Every tree that has grown gets its checkpoint | Nothing |
-| `delayed` | `k13-acceptor`, K18 or the database did not answer, or K18 does not publish the key of the last checkpoint | Look at the one the notice names. Entries are still taken; signing goes on by itself |
+| `delayed` | `k13-acceptor`, K18 or the database did not answer, K18 does not publish the key of the last checkpoint, or a checkpoint from outside does not count | Look at the one the notice names. Entries are still taken; signing goes on by itself |
 | `halted` | The tree does not contain the last checkpoint, or that checkpoint was changed | An incident. K14 has stopped the installation. Keep volume, databases and logs as they are and find out what was changed; after a restore follow LLD 6.1 |
 
 A halt ends by itself only when the comparison is right again, for example after the right volume was put back. Nobody can acknowledge it away.
+
+**Keep checkpoints outside of the installation.** After log and register came back from the same backup, they fit together, and nothing inside shows which entries are lost. So fetch these two answers regularly, for example every hour, and keep the last ones where neither the administrators nor the backup of the installation can change them. No certificate is needed for that:
+
+- `GET /v1/checkpoints/latest`
+- `GET /v1/checkpoints/latest?stamped=true`, the last checkpoint with a time stamp, which others believe too
+
+After a restore write them into `known_checkpoints` of the configuration before the unit starts. It checks their signatures with the keys of K18 and adds them to its register. Until that is done it answers questions for checkpoints with `k13.halted.provider`, so `k13-acceptor` waits. If the log does not contain them, K13 halts, and LLD 6.1 says how to go on. If it does, nothing is lost and everything goes on by itself. Afterwards the two may stay in the document or be taken out.
 
 An event that could not be sent is not sent later. K14 hears of a halt again every 5 seconds.
 
@@ -96,10 +105,11 @@ The register has one row for each checkpoint, at most half a million a year with
 
 ## Security notes
 
+- A checkpoint from the configuration counts only with both signatures by keys that K18 publishes. Whoever can change the configuration can hide a loss by leaving it out, but cannot make one up.
 - Checkpoints hold only hashes, so everybody may read them without a certificate.
 - The private keys never leave K18. The unit checks both signatures against the keys K18 publishes before it keeps a note.
 - Whoever can change the log and this database, but has no key of K18, is found at the next checkpoint at the latest. Whoever can use the keys as well is found only from outside, through time stamps and the witness.
-- With an empty register the unit signs the tree as it is, and writes a warning to its log if the tree has 10,000 entries or more. A lost register looks like a new installation from inside.
+- With an empty register the unit signs the tree as it is, and writes a warning to its log if the tree has 10,000 entries or more. A lost register looks like a new installation from inside; only checkpoints that were kept outside show the difference.
 - What leaves the installation is a SHA-256 of a checkpoint and a random number. Authorities are asked over HTTP without TLS, because theirs is classical where they have one (LLD 11); with `https` only those answer whose TLS is post-quantum and leads to the trust anchor of the configuration. Whom the system trusts does not count. Somebody on the way can keep time stamps away, but cannot make one.
 - A time stamp counts only with a certificate from the configuration, or one that was certified by such a certificate. Whether it was revoked is not asked, so take a provider out of the configuration when it leaves the EU trusted list.
 - Refused calls are recorded as `system.refused` through the acceptor. If that fails, the caller gets a halt instead of the refusal.
