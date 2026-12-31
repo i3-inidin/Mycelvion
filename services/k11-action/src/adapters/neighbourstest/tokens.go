@@ -61,9 +61,12 @@ type Order struct {
 	Decided Decided `json:"-"`
 	// Key names the request.
 	Key string `json:"-"`
-	// Token is the one K19 has given for it, and State what has become of that.
-	Token wire.ID `json:"-"`
-	State string  `json:"-"`
+	// Token is the one K19 has given for it at the time Issued, and State what has become of that.
+	Token  wire.ID   `json:"-"`
+	Issued time.Time `json:"-"`
+	State  string    `json:"-"`
+	// actor acts for the person.
+	actor *callctx.Actor
 }
 
 // Tokens is K19.
@@ -79,7 +82,9 @@ func NewTokens(t *testing.T, kernel *trusttest.Kernel) *Tokens {
 	t.Helper()
 	made := &Tokens{neighbour: newNeighbour(t, problem.MustLoad("k19", tokenErrors))}
 	made.keys = keys.NewService(kernel.Client("k19", keys.Provider(kernel.Vault.Address), nil), made.catalogue)
-	made.serve(kernel, tokens.Contract, server.Handlers{"issue": made.issue, "revoke": made.revoke})
+	made.serve(kernel, tokens.Contract, server.Handlers{
+		"issue": made.issue, "consume": made.consume, "revoke": made.revoke,
+	})
 	return made
 }
 
@@ -118,7 +123,9 @@ func (s *Tokens) find(matches func(*Order) bool) *Order {
 
 // issue answers the operation of the same name.
 func (s *Tokens) issue(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	wanted := &Order{Key: request.Header.Get("Idempotency-Key"), Token: wire.NewID(), State: "reserved"}
+	wanted := &Order{
+		Key: request.Header.Get("Idempotency-Key"), Token: wire.NewID(), Issued: time.Now(), State: "reserved",
+	}
 	if err := request.Decode(wanted); err != nil {
 		return nil, err
 	}
@@ -126,6 +133,7 @@ func (s *Tokens) issue(ctx context.Context, request *server.Request) (*server.An
 		return nil, s.catalogue.New("forbidden.decision", problem.WithCause(err))
 	}
 	step := wanted.Decided.Step
+	wanted.actor = request.Call.Token.Actor
 	if (step.Attempt > 1) != (wanted.RetryOf != nil) {
 		return nil, s.catalogue.New("invalid.request")
 	}
@@ -139,17 +147,12 @@ func (s *Tokens) issue(ctx context.Context, request *server.Request) (*server.An
 	default:
 		wanted = known
 	}
-	payload, err := json.Marshal(map[string]any{"jti": wanted.Token})
+	signed, err := s.sign(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
-	signed, err := jose.SignCompact(ctx, s.keys.Signer(tokenPurpose), jose.Header{Type: tokenType}, payload)
-	if err != nil {
-		return nil, err
-	}
-	end := time.Now().Add(time.Duration(wanted.Decided.Lifetime) * time.Second)
 	return server.JSON(http.StatusCreated, map[string]any{
-		"token": signed, "jti": wanted.Token, "expires": wire.At(end), "evidence": proof,
+		"token": signed, "jti": wanted.Token, "expires": wire.At(wanted.ends()), "evidence": proof,
 	}), nil
 }
 
@@ -185,20 +188,4 @@ func (s *Tokens) check(ctx context.Context, call callctx.Call, wanted *Order) er
 		return fmt.Errorf("K03 was asked about %s", wanted.Question.Action)
 	}
 	return nil
-}
-
-// revoke answers the operation of the same name.
-func (s *Tokens) revoke(_ context.Context, request *server.Request) (*server.Answer, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	found := s.find(func(each *Order) bool { return string(each.Token) == request.Path["jti"] })
-	if found == nil {
-		return nil, s.catalogue.New("invalid.not_found")
-	}
-	state := map[string]any{"jti": found.Token, "epoch": 1, "expires": wire.Now()}
-	if found.State != "consumed" {
-		found.State, state["reason"] = "invalid", "withdrawn"
-	}
-	state["state"] = found.State
-	return server.JSON(http.StatusOK, state), nil
 }

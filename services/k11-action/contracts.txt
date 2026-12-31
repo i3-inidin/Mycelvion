@@ -12,4 +12,7 @@ contracts/k16-budget.openapi.yaml -> src/adapters/budget/generated/k16.budget.v1
 contracts/k16-errors.yaml -> src/adapters/neighbourstest/generated/k16.errors.v1.json
 contracts/k11-decision.schema.yaml -> src/adapters/tokens/generated/k11.decision.v1.json
 contracts/k19-action-token.openapi.yaml -> src/adapters/tokens/generated/k19.action-token.v1.json
+contracts/k19-action-token.schema.yaml -> src/adapters/tokens/generated/k19.action-token-claims.v1.json
+contracts/k11-receipt.schema.yaml -> src/adapters/receipts/generated/k11.receipt.v1.json
+contracts/k11-tool.openapi.yaml -> src/adapters/tools/generated/k11.tool.v1.json
 contracts/k19-errors.yaml -> src/adapters/neighbourstest/generated/k19.errors.v1.json
