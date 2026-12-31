@@ -2,7 +2,7 @@
 //! stops a request.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use http::Response;
@@ -52,6 +52,14 @@ pub trait Halts: Send + Sync {
 pub trait KeySource: Send + Sync {
     /// Returns the keys of a purpose, or `halted.keys`.
     fn of<'a>(&'a self, purpose: &'a str) -> Pending<'a, Result<Arc<KeySet>, Problem>>;
+
+    /// Returns the keys of a purpose as they were at a time or later, or `halted.keys`. It is for a
+    /// block that needs newer keys.
+    fn since<'a>(
+        &'a self,
+        purpose: &'a str,
+        time: Instant,
+    ) -> Pending<'a, Result<Arc<KeySet>, Problem>>;
 }
 
 /// Knows the state of action tokens: K19.

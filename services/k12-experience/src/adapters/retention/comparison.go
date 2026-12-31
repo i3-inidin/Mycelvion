@@ -17,18 +17,19 @@ const rhythm = 7
 
 // compare asks K02 about everybody with a personal store and notes who has left. An event can be missing:
 // after a restore, after a long outage, or because the store was written just after its person had left.
-// Nothing is destroyed here, and somebody of whom K02 knows nothing, or nothing clear, is only counted.
+// A note from the future would wait for its time, so it counts as none and gets the time of now. Nothing is
+// destroyed here, and somebody of whom K02 knows nothing, or nothing clear, is only counted.
 func (k *Keeper) compare(ctx context.Context, now time.Time) error {
 	if !k.due(now) {
 		return nil
 	}
-	owners, err := k.Store.Owners(ctx)
+	owners, err := k.Store.Owners(ctx, now)
 	if err != nil {
 		return err
 	}
 	strangers := 0
 	for _, each := range owners {
-		standing, err := k.People.Standing(ctx, each.Person, now)
+		standing, err := k.People.Standing(ctx, each.Person, now, 0)
 		switch {
 		case errors.Is(err, identity.ErrUnknown), errors.Is(err, identity.ErrUnclear):
 			strangers++
@@ -37,7 +38,7 @@ func (k *Keeper) compare(ctx context.Context, now time.Time) error {
 		case standing != identity.Present && !each.Noted:
 			// The 30 days begin now, not when K02 says: after a restore it can be wrong about somebody who
 			// is there, and then there is time until it knows better.
-			if err := k.Store.Leave(ctx, each.Person, now); err != nil {
+			if err := k.Store.Miss(ctx, each.Person, now); err != nil {
 				return err
 			}
 		}

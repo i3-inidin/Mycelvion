@@ -4,7 +4,8 @@
   "senders": ["k11-adapter-rest"],
   "targets": [
     { "name": "erp:company-01", "resource": "company-01", "area": "default" },
-    { "name": "erp:company-02", "resource": "company-02", "area": "default" }
+    { "name": "erp:company-02", "resource": "company-02", "area": "default" },
+    { "name": "files:team-notes", "resource": "team-notes", "area": "default" }
   ],
   "rest": {
     "address": "https://erp.example.org/api/v2",
@@ -12,7 +13,8 @@
     "correlation_header": "X-Request-Reference",
     "routes": [
       { "action": "payment.create", "method": "POST", "path": "/companies/{$target}/payments" },
-      { "action": "payment.approve", "method": "PUT", "path": "/companies/{$target}/payments/{payment}/approval" }
+      { "action": "payment.approve", "method": "PUT", "path": "/companies/{$target}/payments/{payment}/approval" },
+      { "action": "file.write", "method": "POST", "path": "/folders/{$target}/files" }
     ]
   }
 }

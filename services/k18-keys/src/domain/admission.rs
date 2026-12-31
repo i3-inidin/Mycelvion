@@ -1,6 +1,6 @@
 //! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts, the
-//! evidence and the rate, in this order. Whether the key itself exists and can be used comes only
-//! after that.
+//! evidence, the destruction list and the rate, in this order. Whether the key itself exists and
+//! can be used comes only after that.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -10,6 +10,7 @@ use mycelvion_contract::Problem;
 use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
+use super::comparison::Comparison;
 use super::evidence::Backlog;
 use super::keys::Kind;
 use super::rate::Rates;
@@ -86,6 +87,7 @@ pub struct Admission {
     rates: Rates,
     halts: Arc<dyn Halts>,
     backlog: Backlog,
+    comparison: Comparison,
 }
 
 impl Admission {
@@ -97,7 +99,14 @@ impl Admission {
             rates: Rates::default(),
             halts,
             backlog: Backlog::default(),
+            comparison: Comparison::default(),
         }
+    }
+
+    /// Returns what is known about keys that the evidence chain calls destroyed.
+    #[must_use]
+    pub fn comparison(&self) -> &Comparison {
+        &self.comparison
     }
 
     /// Returns what is known about the entries that K13 has not taken over.
@@ -162,6 +171,7 @@ impl Admission {
         if !goes_on(Stop::Evidence) {
             self.backlog.check()?;
         }
+        self.comparison.check(rule)?;
         let caller = call.caller.as_deref().unwrap_or_default();
         let (purpose, most) = (rule.purpose.as_str(), rule.max_per_second);
         if self.rates.take(caller, purpose, most, Instant::now()) {

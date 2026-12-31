@@ -106,7 +106,15 @@ type told struct {
 // call sends a request of the agent. It returns why there is no answer, or nil.
 func (s *stage) call(by *attempt, operation string, input client.Input, into any) *problem.Problem {
 	s.t.Helper()
-	calls := s.Client("k06-proxy", client.Provider{Workload: "k11", Address: s.address, Contract: api.Action}, by)
+	return s.callFrom("k06-proxy", by, operation, input, into)
+}
+
+// callFrom does the same for a component that acts for the agent.
+func (s *stage) callFrom(
+	component string, by *attempt, operation string, input client.Input, into any,
+) *problem.Problem {
+	s.t.Helper()
+	calls := s.Client(component, client.Provider{Workload: "k11", Address: s.address, Contract: api.Action}, by)
 	call := callctx.NewCall(neighbourstest.Purpose)
 	call.Run, call.Deadline = by.run, by.deadline
 	ctx, cancel := callctx.With(s.t.Context(), call)

@@ -19,6 +19,10 @@
     "de": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
     "en": "This part of the platform is not included in this version yet."
   },
+  "not_supported": {
+    "de": "Dieser Browser oder das Netz dazwischen wird nicht unterstützt. Bitte wenden Sie sich an Ihre Administration.",
+    "en": "This browser or the network in between is not supported. Please ask your administrator."
+  },
   "paused": {
     "de": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
     "en": "The platform is paused. Please try again later."

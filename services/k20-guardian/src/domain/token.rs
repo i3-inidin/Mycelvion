@@ -151,7 +151,8 @@ impl Tokens {
         let message = verify(text, KIND, &[Algorithm::MlDsa65], |header| {
             keys.find_for(PURPOSE, header.key_id.as_deref()?).cloned()
         });
-        let message = message.map_err(|refusal| invalid(check_of(&refusal)).because(&refusal))?;
+        let refused = |refusal| of_signature(Reason::TokenInvalid, &refusal, keys, PURPOSE);
+        let message = message.map_err(refused)?;
         let malformed = |error: String| invalid("malformed").because(&error);
         let checked = self.claims.check_document(&message.payload);
         checked.map_err(|fault| malformed(fault.to_string()))?;
@@ -268,11 +269,21 @@ pub(super) fn only<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Result<&'a 
     }
 }
 
-/// Returns the check for a message that was refused.
-pub(super) fn check_of(refusal: &Refusal) -> &'static str {
-    match refusal {
+/// Returns the block for a message whose signature was refused with the keys of a purpose.
+pub(super) fn of_signature(
+    reason: Reason,
+    refusal: &Refusal,
+    keys: &KeySet,
+    purpose: &str,
+) -> Block {
+    let check = match refusal {
         Refusal::Malformed(_) => "malformed",
         _ => "signature",
+    };
+    let is_newer = |name: &str| keys.may_lack(purpose, name);
+    Block {
+        needs_keys: matches!(refusal, Refusal::UnknownKey(name) if is_newer(name)),
+        ..Block::new(reason, check).because(refusal)
     }
 }
 

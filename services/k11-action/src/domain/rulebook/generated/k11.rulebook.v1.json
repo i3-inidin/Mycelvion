@@ -327,6 +327,7 @@
       "maxLength": 64
      },
      "data_class": {
+      "description": "Class of the data, that of the target if it is higher. In a dry run that does not know it, no rule that looks at it is asked, and none with data_classes\n",
       "type": "string",
       "maxLength": 64
      },
@@ -341,12 +342,12 @@
       "description": "Pseudonym"
      },
      "autonomy": {
+      "description": "Effective autonomy of the run, e.g. supervised; missing in a dry run that does not know it, and then no rule that looks at it is asked either\n",
       "type": "string",
-      "maxLength": 32,
-      "description": "Effective autonomy of the run, e.g. supervised"
+      "maxLength": 32
      },
      "access": {
-      "description": "What K03 decided about the same declaration",
+      "description": "What K03 decided about the same declaration; missing in a dry run, which does not ask it, and then no rule that looks at it is asked either\n",
       "type": "object",
       "required": [
        "policy_version",
@@ -656,7 +657,7 @@
    },
    "document": {
     "title": "K11 rulebook (contract k11.rulebook.v1)",
-    "description": "Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them with its own evaluator on its own facts (K20 LLD 2). Version 0.3.0.\n",
+    "description": "Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them with its own evaluator on its own facts (K20 LLD 2). Version 0.3.1.\n",
     "x-mycelvion-contract": "k11.rulebook.v1",
     "x-mycelvion-consumers": [
      "k01",

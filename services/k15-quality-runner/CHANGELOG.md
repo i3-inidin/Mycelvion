@@ -15,3 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Runs take place. The unit has a database of its own, which keeps them for 13 months, and ends runs that were interrupted. What has got worse goes out as `k15.quality.regression`. As long as K02 has no tokens for test people, every run fails.
 - The operations of `k15.quality.v1`: the runs of an area, one run with what went wrong, a run started by hand, and the pilot targets with their last values.
 - Measurements of how the last completed run of every test set went, for alerts and a dashboard.
+
+### Fixed
+
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now the runner reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
