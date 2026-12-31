@@ -194,6 +194,14 @@ $defs:
           has to carry it out again. The same time means the same repetition; its result can still change, from
           refused_legal_hold to another one
         $ref: "common.yaml#/$defs/Timestamp"
+  RequestCheck:
+    type: object
+    required: [wanted]
+    properties:
+      wanted:
+        type: boolean
+        description: >
+          false when the controller has refused the request: the holder drops it and touches nothing of the person
   ErasureList:
     type: object
     required: [erasures]

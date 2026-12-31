@@ -113,6 +113,40 @@ func TestWhatAHolderHasToEraseAgain(t *testing.T) {
 	}
 }
 
+// A holder whose database came back from a backup learns that a request was refused, and only about requests for
+// which K17 has asked it.
+func TestAHolderLearnsWhetherItMayStillAct(t *testing.T) {
+	s := start(t)
+	made := s.opens(mia, "erasure")
+	s.done(made.ID, 1, "refused_legal_hold", "k02")
+	s.wait("K12 is asked", func() bool { return s.round(made.ID, "k12") == 1 })
+	may := func(component string, request wire.ID) (wanted bool, code string) {
+		var said struct {
+			Wanted bool `json:"wanted"`
+		}
+		path := client.Input{Path: map[string]string{"request": string(request)}}
+		code = s.ask(component, "checkRequest", path, &said)
+		return said.Wanted, code
+	}
+	if wanted, code := may("k12", made.ID); !wanted || code != "" {
+		t.Errorf("before the refusal K12 learns %t, %q", wanted, code)
+	}
+	reject := verdict(made.ID, map[string]any{"decision": "reject"})
+	if code := s.call(dora, "decideRequest", reject, nil); code != "" {
+		t.Fatalf("Dora refuses it: %q", code)
+	}
+	if wanted, code := may("k12", made.ID); wanted || code != "" {
+		t.Errorf("after the refusal K12 learns %t, %q", wanted, code)
+	}
+	if _, code := may("k12", wire.NewID()); code != "invalid.not_found" {
+		t.Errorf("about a request that nobody has opened K12 learns %q", code)
+	}
+	early := s.opens(mats, "erasure")
+	if _, code := may("k12", early.ID); code != "forbidden.holder" {
+		t.Errorf("about a request that it does not have yet K12 learns %q", code)
+	}
+}
+
 // round returns how often K17 has asked a holder for something new.
 func (s *stage) round(request wire.ID, component string) int {
 	s.t.Helper()

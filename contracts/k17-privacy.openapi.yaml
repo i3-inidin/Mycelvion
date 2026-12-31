@@ -247,6 +247,34 @@ paths:
         "404": { $ref: "#/components/responses/Invalid" }
         "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
+  "/v1/requests/{request}/check":
+    parameters:
+      - $ref: "#/components/parameters/Request"
+    get:
+      tags: [Requests]
+      operationId: checkRequest
+      x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k21]
+      summary: Whether a holder may still act on a request
+      description: >
+        A holder asks before every step in which it acts on a request. Its database can have come back from a
+        backup, and with it a request that the controller has refused since: the event about the refusal does
+        not come a second time. The purpose is system.data-requests. A component that was not asked for the
+        request gets k17.forbidden.holder.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The answer for this moment; the holder keeps it for no other step
+          content:
+            application/json:
+              schema: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestCheck" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/erasures:
     get:
       tags: [Requests]

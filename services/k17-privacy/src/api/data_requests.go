@@ -33,6 +33,8 @@ type Docket interface {
 	Erasures(
 		ctx context.Context, component string, since time.Time, after wire.ID,
 	) ([]requests.Erased, wire.ID, error)
+	// Wanted says whether a holder may still act on a request that K17 has sent it.
+	Wanted(ctx context.Context, id wire.ID, component string) (bool, error)
 	Decide(
 		ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
 	) (requests.Request, error)
@@ -57,6 +59,7 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
 		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export, "listErasures": d.erasures,
+		"checkRequest": d.check,
 	}
 }
 
