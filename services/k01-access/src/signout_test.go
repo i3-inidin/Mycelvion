@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
 
@@ -80,6 +82,31 @@ func TestAPersonSignsOutDuringAHalt(t *testing.T) {
 	entrance.signIn()
 	entrance.halt()
 	entrance.signOut()
+}
+
+// A page that has told a person of the end signs out. K02 may have given a token meanwhile, so it has to hear
+// of the end although nobody has signed out in time.
+func TestK02HearsOfAnEndByTime(t *testing.T) {
+	hearing := hear(t)
+	hearing.signIn()
+	_, own := hearing.ask(http.MethodGet, "/web/v1/session", "")
+	err := hearing.database.Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE session SET used = used - interval '1 hour'")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, over := hearing.ask(http.MethodDelete, "/web/v1/session", "", "Mycelvion-CSRF", own.Proof)
+	if status != http.StatusUnauthorized || over.Code != "k01.forbidden.signed_out" {
+		t.Errorf("status %d, %+v", status, over)
+	}
+	if last := hearing.changes(2)[1]; string(last.Fields) != `{"channel":"web","change":"expired","client":"s-k01"}` {
+		t.Errorf("the entry about the end is %+v", last)
+	}
+	if !awaited(func() bool { return hearing.kernel.Issuer.Sessions(person) == 0 }) {
+		t.Error("K02 keeps the session")
+	}
 }
 
 func TestABrowserHasOneSessionAtATime(t *testing.T) {

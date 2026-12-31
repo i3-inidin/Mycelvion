@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.1.1"
   description: >
     What K01 does for other components of the installation. It is at the inner door only, so nobody outside
     can reach any of it. K01 has one queue for everything that people are to be told (K01 LLD 5.1): K07
@@ -279,7 +279,9 @@ components:
           type: array
           items: { $ref: "common.yaml#/$defs/Area" }
         used:
-          description: "session: the last request"
+          description: >
+            session: when K01 asked K02 for its last token. That is usually with the last request, or up to a tenth of
+            the time before it for which the session may rest (at most three minutes)
           allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
         until:
           description: "session: when it ends at the latest. message: nobody gets it after that"

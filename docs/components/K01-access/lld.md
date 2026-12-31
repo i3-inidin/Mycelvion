@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.14 (what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.15 (what the application does, also with questions and messages, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -46,7 +46,7 @@ All Go parts are one program, the unit `k01-access`. The web frontend is a unit 
 
 1. The browser opens the app. Without a session the app leads to K01 `/sign-in`, and K01 to K02 `/v1/authorize` (code flow, pushed request, PKCE, `dpop_jkt`).
 2. K02 federates to the customer's IDM; the BFF receives the code and exchanges it (K02 LLD part 4).
-3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min, absolute 8 h) and stores K02's id_token sealed. [Part 4](lld-edge.md), 2 and 3, has the details.
+3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min or what the operator has chosen in K02, absolute 8 h) and stores K02's id_token sealed. [Part 4](lld-edge.md), 2 and 3, has the details.
 4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
 

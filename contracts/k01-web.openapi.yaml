@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.0"
+  version: "0.6.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -190,6 +190,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
         "401": { $ref: "#/components/responses/SignedOut" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
     delete:
       tags: [Session]
@@ -197,10 +198,53 @@ paths:
       summary: Sign out
       description: >
         The session has ended when the answer comes: K01 has forgotten its tokens, and the cookie opens
-        nothing any more. K01 tells K02 as soon as it can. The person stays signed in at the IDM.
+        nothing any more. K01 tells K02 as soon as it can. The person stays signed in at the IDM. A session
+        whose time is over is gone after this as well, with k01.forbidden.signed_out as the answer, so that
+        no request that is still under way lets it go on.
       responses:
         "204":
           description: Signed out
+        "401": { $ref: "#/components/responses/SignedOut" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /web/v1/session/glance:
+    get:
+      tags: [Session]
+      operationId: glanceAtSession
+      security:
+        - session: []
+      summary: Look at the session in between without using it
+      description: >
+        For the application while the person does nothing: whether the session goes on and until when, and
+        how many messages wait. K01 answers from its own store, asks no other component and changes
+        nothing, so the session does not live longer because of it, however often somebody calls this. K01
+        knows such a look by this operation alone: no other one can say that it does not count, and this
+        one cannot say that it does. It needs the cookie of the session like every other operation, and
+        without it says nothing. Only a token that K02 gives lets a session wait anew.
+      responses:
+        "200":
+          description: The session goes on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Glance" }
+        "401": { $ref: "#/components/responses/SignedOut" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /web/v1/session/continue:
+    post:
+      tags: [Session]
+      operationId: continueSession
+      summary: Go on with the session
+      description: >
+        For a person who says that they want to go on. K01 gets a new token from K02 for it every time, so
+        the session waits for the whole time again at both. The application calls this only when the
+        person has asked for it. The end of the session in any case (ends) stays where it is.
+      responses:
+        "200":
+          description: The session goes on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -275,7 +319,7 @@ components:
   schemas:
     Session:
       type: object
-      required: [person, area, areas, signed_in, unused_until, ends, csrf]
+      required: [person, area, areas, signed_in, unused_until, ends, now, csrf]
       properties:
         person:
           description: Pseudonym of the person, so that the application can tell what is their own
@@ -291,12 +335,46 @@ components:
           description: When the person signed in at the IDM
           $ref: "common.yaml#/$defs/Timestamp"
         unused_until:
-          description: When the session ends if nobody uses it before
+          description: >
+            When the session ends if nobody uses it before. K02 says how long it waits, and counts from
+            the last token that K01 has asked for. K01 asks for a new one when somebody uses the session
+            and more than a tenth of that time has gone, so a use can leave this as it is. It is the same
+            as ends when the session cannot go on for longer.
           $ref: "common.yaml#/$defs/Timestamp"
         ends:
           description: When the session ends in any case
+          $ref: "common.yaml#/$defs/Timestamp"
+        now:
+          description: >
+            The time of this answer by the clock of K01, to which the other times belong. The clock of the
+            browser can be wrong.
           $ref: "common.yaml#/$defs/Timestamp"
         csrf:
           description: Value for the header Mycelvion-CSRF
           type: string
           pattern: "^[A-Za-z0-9_-]{43}$"
+    Glance:
+      type: object
+      required: [session, messages]
+      properties:
+        session: { $ref: "#/components/schemas/Session" }
+        messages:
+          description: >
+            How many messages the person has not seen, counted as in myMessages of k01.api.v1. Nothing here
+            says what they are, and none of them counts as delivered.
+          type: object
+          required: [unseen]
+          properties:
+            unseen:
+              description: In the area in which the person works, and in none
+              type: integer
+              minimum: 0
+            elsewhere:
+              description: In other areas of the person; only those in which something waits
+              type: array
+              items:
+                type: object
+                required: [area, unseen]
+                properties:
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  unseen: { type: integer, minimum: 1 }
