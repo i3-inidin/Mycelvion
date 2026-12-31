@@ -1015,6 +1015,11 @@ export interface Evidence {
     readonly valid_from?: Timestamp;
     readonly valid_until?: Timestamp;
     readonly relations?: Relations;
+    /** Who as the second person decided about it last, and when; missing when nobody has */
+    readonly second_review?: {
+      readonly by: K02IdentityPseudonym;
+      readonly at: Timestamp;
+    };
   };
   readonly score?: number;
   readonly evidence: EvidenceRef;
@@ -1659,7 +1664,11 @@ export interface RetrievalRequest {
   /** Restrict to knowledge spaces (must be within the token's scope) */
   readonly spaces?: ReadonlyArray<SpaceId>;
   readonly statements_only?: boolean;
-  /** Statements only from this status on: proposal, proven, reviewed, authoritative */
+  /**
+   * Statements only from this status on: proposal, proven, reviewed, authoritative. Passages of
+   * sources have no status and are found all the same. No question finds a statement that is not in
+   * force, so invalid and rejected are refused as invalid.request.
+   */
   readonly min_status?: StatementStatus;
   /** Only passages in these languages; passages of an unknown language are left out */
   readonly languages?: ReadonlyArray<string>;
