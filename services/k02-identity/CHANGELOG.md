@@ -36,6 +36,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- While the key `k02.data` is halted, a suspension that an IDM pushes counts at once, and a comparison with a listing goes on without the names. Before, whoever was suspended at the IDM or lost their groups there kept the platform until the halt ended.
+- A push without `active`, for example with a new name, leaves the suspension of a listing to the listing. Before, somebody who came back into an allowed group stayed suspended until the IDM pushed `active=true`.
 - K02 gives out the keys for tokens as K18 publishes them now. Before, they could be a minute old, and after an emergency rotation the other components refused good tokens with them.
 - After an emergency rotation of the key for tokens, an instance of K02 refused what another one had just signed with the new key, and K01 ended the session. It asks K18 again now before it refuses anybody.
 - K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.
