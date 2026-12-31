@@ -81,7 +81,7 @@ func (a *answers) judge(operation *contract.Operation, allowed bool, refusal *pr
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.unbuilt[operation.Contract().Component()+" "+operation.ID] = true
-	case allowed && disturbed(refusal):
+	case allowed && disturbed(refusal) && !namesNoClient(operation, refusal):
 		return errors.New("the unit answers with " + known(refusal))
 	}
 	if operation != nil && operation.Contract().Name == keyContract {
@@ -98,6 +98,12 @@ func disturbed(refusal *problem.Problem) bool {
 	}
 	return refusal.HasReason("forbidden.edge") || refusal.HasReason("forbidden.identity") ||
 		refusal.HasReason("invalid.context")
+}
+
+// namesNoClient reports whether K02 has recognised the component and says only that the shortest request to begin
+// a sign-in names a client that this component is not.
+func namesNoClient(operation *contract.Operation, refusal *problem.Problem) bool {
+	return operation != nil && operation.ID == "pushAuthorization" && refusal.HasReason("forbidden.identity")
 }
 
 // recorded checks that a refusal names its entry in the evidence chain if it must have one.
