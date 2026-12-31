@@ -37,12 +37,30 @@ type Input struct {
 	// Agent is empty when the person acts without one.
 	Agent    wire.Pseudonym `json:"agent,omitzero"`
 	Autonomy string         `json:"autonomy,omitzero"`
-	Access   Access         `json:"access"`
+	// Access is missing in a dry run, which does not ask K03.
+	Access Access `json:"access,omitzero"`
 	// Record is what the target says about the object of the action, missing when it cannot be read.
 	Record jsontext.Value `json:"record,omitzero"`
 	// History are the earlier declarations of the run that came to nothing, oldest first.
 	History []Past `json:"history"`
+	// Missing are the members above that nobody knows yet, whatever they say here. Only a dry run has any.
+	Missing []Member `json:"-"`
 }
+
+// Member is a member of the input that can be missing in a dry run.
+type Member string
+
+// The members: what K03 decides, how far the agent goes alone, the class of the data that goes into the action,
+// and when it is declared.
+const (
+	MemberAccess    Member = "access"
+	MemberAutonomy  Member = "autonomy"
+	MemberDataClass Member = "data_class"
+	MemberTime      Member = "time"
+)
+
+// members are all of them.
+var members = []Member{MemberAccess, MemberAutonomy, MemberDataClass, MemberTime}
 
 // Access is what K03 has decided about the same declaration.
 type Access struct {

@@ -136,6 +136,7 @@ func serve(base *unit.Base, kernel *trust.Kernel, made *parts) (unit.Handler, er
 	halts := kernel.Halts(true)
 	handlers := api.Declarations(made.desk, halts)
 	maps.Copy(handlers, api.Rules(made.library))
+	maps.Copy(handlers, api.Previews(made.desk, made.library, halts))
 	settings := kernel.Guarded(halts, server.Provided{Contract: api.Action, Handlers: handlers})
 	settings.BodyLimit = bodyLimit
 	return base.Serve(settings)

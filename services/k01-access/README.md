@@ -35,7 +35,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 | `k04.registry.v1` | 0.10 | called: `listDirectory` |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
-| `k11.action.v1` | 0.11 | called: approvals and executions |
+| `k11.action.v1` | 0.12 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
 | `k17.privacy.v1` | 0.9 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
