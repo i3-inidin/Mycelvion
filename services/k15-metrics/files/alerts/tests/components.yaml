@@ -84,3 +84,31 @@ tests:
         exp_alerts:
           - exp_labels: { service_name: k09, level: warning }
             exp_annotations: { summary: 20% of all searches take longer than 2.5 seconds }
+
+  - name: how long answers take
+    input_series:
+      # From minute 30 on, two in ten simple questions get their answer late, declined ones included, and one in
+      # ten complex questions its first claim.
+      - series: 'mycelvion_k05_answers_duration_seconds_count{question_class="simple", outcome="answered"}'
+        values: 0+6x60
+      - series: 'mycelvion_k05_answers_duration_seconds_count{question_class="simple", outcome="abstained"}'
+        values: 0+4x60
+      - { series: 'mycelvion_k05_answers_late_total{question_class="simple", kind="complete"}', values: 0x30 2+2x29 }
+      - { series: 'mycelvion_k05_answers_first_claim_seconds_count{question_class="complex"}', values: 0+10x60 }
+      - { series: 'mycelvion_k05_answers_late_total{question_class="complex", kind="first_claim"}', values: 0x30 1+1x29 }
+      # One whole answer in 25 may be late.
+      - series: 'mycelvion_k05_answers_duration_seconds_count{question_class="complex", outcome="answered"}'
+        values: 0+25x60
+      - { series: 'mycelvion_k05_answers_late_total{question_class="complex", kind="complete"}', values: 0+1x60 }
+      # Fifteen questions in 15 minutes say nothing yet.
+      - { series: 'mycelvion_k05_answers_first_claim_seconds_count{question_class="simple"}', values: 0+1x60 }
+      - { series: 'mycelvion_k05_answers_late_total{question_class="simple", kind="first_claim"}', values: 0+1x60 }
+    alert_rule_test:
+      - { eval_time: 30m, alertname: AnswersLate }
+      - eval_time: 50m
+        alertname: AnswersLate
+        exp_alerts:
+          - exp_labels: { question_class: simple, kind: complete, level: warning }
+            exp_annotations: { summary: 20% of all simple questions wait too long for the answer }
+          - exp_labels: { question_class: complex, kind: first_claim, level: warning }
+            exp_annotations: { summary: 10% of all complex questions wait too long for the first claim }

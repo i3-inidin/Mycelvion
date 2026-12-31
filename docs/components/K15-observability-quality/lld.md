@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 31 Dec 2026, draft 0.14 (an alert for late answers, 3; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -101,10 +101,10 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 
 | Alert | Condition | Rule |
 |---|---|---|
-| Evidence gap | K13 heartbeat missing or `system.timestamp.gap` | `EvidenceHeartbeatMissing` |
+| Evidence gap | K13 heartbeat missing, or no time stamps from outside (`system.timestamp.gap`), of which `k13-checkpoint` has a notice in its health report | `EvidenceHeartbeatMissing`, `UnitNeedsAdministrator` |
 | Halt active | Any K14 halt, with scope: `mycelvion.k14.halts.in-force` > 0 in any instance; how long it lasts says `halts.age` | `HaltActive` |
 | Second person | A halt of the installation, or its release, waits for a second person, who has ten minutes: `mycelvion.k14.confirmations.waiting` > 0 in any instance | `SecondPersonNeeded` |
-| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s | `SearchSlow` |
+| Crossing latency | K05 p95 above its target per question class (K05 LLD 6), for the first claim or for the whole answer; K09 p95 > 2.5 s. Both in 15 min with at least 20 questions | `AnswersLate`, `SearchSlow` |
 | Error budget | 5xx rate > 1 % for 10 min per component. Halts and what is not built yet do not count | `ErrorBudgetUsedUp` |
 | Single errors | An error code has the level `page`, or `warning` and comes five times in 15 min | `SeriousError`, `RepeatedError` |
 | Clock skew | > 1 s against NTP on any node | `ClockUncertain` |
@@ -166,7 +166,7 @@ What the code does differently from the sections above, and what it does not do 
 | 1 | No dashboard for the pilot targets and for the costs yet: nobody measures them. Nobody can open the dashboards, because K01 has no way to them (L15-4) |
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
-| 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
+| 3 | No rule for what nobody measures yet: keys and external certificates that end |
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
 | 5 | Tools and types of actions have no numbers yet: the crossings that know them (K11, K20) do not count their refusals (2.1) |
 | 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |
