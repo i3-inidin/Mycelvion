@@ -1,7 +1,7 @@
 //! What an instance does when a restore has brought keys back that it may not simply destroy, and
 //! when the evidence chain says something that it cannot use (K18 LLD 4.8 and 6.2).
 
-use k18_keys::domain::destruction::Reason;
+use k18_keys::domain::destruction::{Reason, Subject};
 use mycelvion_wire::Id;
 use serde_json::json;
 
@@ -53,6 +53,8 @@ async fn a_key_that_opens_data_waits_for_a_person() {
     finish(&bench).await;
     assert_eq!(bench.evidence.destroyed.lock().unwrap().len(), 1);
     assert_eq!(wrap(&bench).await.unwrap().key.as_str(), SECOND);
+    // The chain hears of locks only when a halt was the reason.
+    assert!(bench.evidence.locked.lock().unwrap().is_empty());
     let bench = bench.restart().await;
     assert!(bench.facade.undecided().is_some());
 
@@ -197,6 +199,24 @@ async fn an_answer_that_cannot_be_used_is_not_silence() {
     set_away(&bench, false);
     bench.evidence.nameless.lock().unwrap().clear();
     bench.facade.compare().await.unwrap();
+    bench.sign("k02", TOKEN).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_entry_that_cannot_be_used_is_not_kept() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    let mut wrong = destroy(&bench, compromised(FIRST)).await.unwrap();
+    wrong.content.id = Id::generate();
+    wrong.content.subject = Subject::parse(TOKEN).unwrap();
+    bench.evidence.destroyed.lock().unwrap().push(wrong);
+    let refused = code(bench.facade.compare().await);
+    assert_eq!(refused.as_deref(), Some("halted.evidence"));
+
+    // A new version of the program that knows the entry goes on.
+    bench.evidence.destroyed.lock().unwrap().pop();
+    bench.facade.compare().await.unwrap();
+    let bench = bench.restart().await;
     bench.sign("k02", TOKEN).await.unwrap();
 }
 

@@ -5,11 +5,12 @@ use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
 use mycelvion_callctx::Pending;
-use mycelvion_wire::{EvidenceRef, Timestamp};
+use mycelvion_wire::{EvidenceRef, Hash, Timestamp};
 
 use super::Refusal;
 use super::destruction::Destruction;
 use super::destruction_list::Found;
+use super::lock_list::Lock;
 use super::sections::Section;
 
 /// How long an entry of the journal waits for K13 at most. After that no key is used, because
@@ -30,6 +31,13 @@ pub trait Evidence: Send + Sync {
     /// Finds everything that was destroyed since a time or, without one, ever. Nothing is left out
     /// silently.
     fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>>;
+
+    /// Writes that a version is locked for good and returns the place in the chain. A repeat is a
+    /// second entry that says the same.
+    fn locked<'a>(&'a self, lock: &'a Lock) -> Pending<'a, Result<EvidenceRef, Refusal>>;
+
+    /// Finds the hashes of all versions that were locked since a time or, without one, ever.
+    fn locks(&self, since: Option<Timestamp>) -> Pending<'_, Result<Vec<Hash>, Refusal>>;
 }
 
 /// What an instance knows about the entries that K13 has not taken over.

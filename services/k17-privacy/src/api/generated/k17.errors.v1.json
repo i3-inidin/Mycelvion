@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k17-errors.yaml by tools/contracts/generate.py",
  "contract": "k17.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -88,6 +88,16 @@
    "person_message": "changed_meanwhile",
    "admin_message": "The data of an access request can be fetched for seven days after its completion. The person can open a new request.",
    "alert": "none"
+  },
+  {
+   "code": "halted.comparison",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "K17 does not know everything that decides whether data may be erased, so nothing was. Its health report says why. Either it has not compared its database with the evidence chain since a start or a restore; it goes on by itself when K13 answers. Or the database lacks legal holds that are in force by the chain; people have to set them again (K17 LLD 3.6).",
+   "alert": "warning"
   },
   {
    "code": "invalid.context",
