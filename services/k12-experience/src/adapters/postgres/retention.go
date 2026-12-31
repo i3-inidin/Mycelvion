@@ -38,7 +38,7 @@ ON CONFLICT (person) DO UPDATE SET heard = EXCLUDED.heard, since = `
 	dropLeaver   = "DELETE FROM personal.leaver WHERE person = $1 AND since = $2"
 	findLeavers  = `SELECT person, since, process::text FROM personal.leaver
 WHERE greatest(since, heard) < $1 ORDER BY person`
-	findOwners   = `SELECT person, EXISTS (
+	findOwners = `SELECT person, EXISTS (
   SELECT FROM personal.leaver WHERE leaver.person = store.person AND greatest(since, heard) <= $1)
 FROM personal.store ORDER BY person`
 
