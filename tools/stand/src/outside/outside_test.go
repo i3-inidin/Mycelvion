@@ -124,15 +124,20 @@ func TestSomeGroupsHaveMorePeople(t *testing.T) {
 	}
 }
 
+func TestKeycloakGetsItsAdministrator(t *testing.T) {
+	directory := created(t)
+	own, err := secretsOf(directory)
+	if err != nil || own.Password == "" ||
+		!strings.Contains(string(read(t, directory, AdministratorFile)), "ADMIN_PASSWORD="+own.Password+"\n") {
+		t.Errorf("Keycloak does not get the password of its administrator, %v", err)
+	}
+}
+
 func TestTheAdministratorChangesAccounts(t *testing.T) {
 	directory := created(t)
 	own, err := secretsOf(directory)
 	if err != nil {
 		t.Fatal(err)
-	}
-	settings := string(read(t, directory, AdministratorFile))
-	if own.Password == "" || !strings.Contains(settings, "ADMIN_PASSWORD="+own.Password+"\n") {
-		t.Error("Keycloak does not get the password of its administrator")
 	}
 	var said []string
 	answers := map[string]string{
