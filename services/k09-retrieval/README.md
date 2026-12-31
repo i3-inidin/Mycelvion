@@ -4,23 +4,24 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), and statements that people write and review (LLD 2.2). Not built yet: finding statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), statements that people write and review (LLD 2.2), and requests of people about their data (LLD 3.7). Not built yet: finding statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.15 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase` |
+| `k09.retrieval.v1` | 0.16 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase`, `exportRecords` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
 | `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions, and to seal and open the texts of statements |
+| `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.8, 0.4, 0.7 | requests of people and legal holds, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K10, K13, K14, K18, the PostgreSQL database that it shares with `k09-ingest`, the event transport, and three programs that are not ours: the indexes [k09-search](../k09-search/README.md) and [k09-vectors](../k09-vectors/README.md) and the store [k09-originals](../k09-originals/README.md).
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K10, K13, K14, K17, K18, the PostgreSQL database that it shares with `k09-ingest`, the event transport, and three programs that are not ours: the indexes [k09-search](../k09-search/README.md) and [k09-vectors](../k09-vectors/README.md) and the store [k09-originals](../k09-originals/README.md).
 
 ## Test
 
@@ -28,7 +29,7 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)), and of the database, the store and the indexes ([go-knowledge](../../libs/go-knowledge/README.md)), and `MYCELVION_K09_K10_ADDRESS`, the address of the model gateway. Database, store and indexes are the same as those of `k09-ingest`.
+Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)), and of the database, the store and the indexes ([go-knowledge](../../libs/go-knowledge/README.md)), `MYCELVION_K09_K10_ADDRESS`, the address of the model gateway, and `MYCELVION_K09_K17_ADDRESS`, the address of K17. Database, store and indexes are the same as those of `k09-ingest`.
 
 Sources and knowledge spaces are not settings. A person with the right `knowledge.manage` sets them up through K01.
 
@@ -37,6 +38,7 @@ Sources and knowledge spaces are not settings. A person with the right `knowledg
 Health as in every unit. One log line per request, without content. The unit is not ready without the database and without the catalogues of K03. The notice `events of changes` in the health report says since when events wait because the event transport does not take them; the change itself is in effect.
 
 - Health reason `deletions`: the unit compares its deletions with the evidence chain at every start, and answers `k09.halted.deletions` until none is missing. If it does not end, look whether K13 answers and whether `k09-ingest` runs: after a restore of the database each of the two units brings back its own deletions. The log line `deletions are not compared` has the reason in `code`; with `k09.halted.deletions` numbers are missing that only the other unit can bring back.
+- Health notice `data requests`: requests of people cannot be carried out or confirmed; it has the last reason. They go on by themselves once it is gone.
 - Health notice `k09-search`: the full-text index does not answer. Questions are then answered by meaning only (`mode: vector`, `completeness: partial`), or with `completeness: unavailable` when there are no vectors either. Single passages are refused as `k09.unavailable.provider`.
 - Health notice `k09-vectors`: the index of the vectors does not answer. Questions are then answered by words only (`mode: fulltext`), and the answer is complete.
 - Log line `full-text index does not answer` or `nothing is looked for by its meaning`: a part of a search is missing; `code` names the reason. With `forbidden.denied` or `forbidden.no_model` no model may be used for questions: look at the rules of K10 for the area.
@@ -56,6 +58,7 @@ Health as in every unit. One log line per request, without content. The unit is 
 - Originals are given out only under the purposes `answer-question`, `act-on-behalf` and `audit`.
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.
 - K03 decides about every operation of the administration. A list has only what the person may set up; a source of another area is answered like one that does not exist.
-- Only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
+- What belongs to a person goes only to K17, and only for a request for access that K17 has sent. An erasure asks K17 for legal holds first. Every confirmation says that K09 has not looked for the person in objects of others.
+- Otherwise only K17 can have objects erased, and only in the area of the token. K03 is not asked again. Who follows the deletions gets IDs, numbers and references, no names and no content.
 - A change takes effect only with its entry in the evidence chain (I-03). If the transaction fails after the entry was written, the entry stands for a change without effect.
 - `trust` cannot be set: it follows from who can write into the source (ADR-0037), and a wish for another value is refused.

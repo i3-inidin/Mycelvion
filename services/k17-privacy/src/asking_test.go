@@ -146,7 +146,7 @@ func TestWhatAHolderCanConfirm(t *testing.T) {
 	}{
 		{"k16", map[string]any{"result": "done"}, "invalid.request"},
 		{"k16", map[string]any{"result": "refused_legal_hold"}, "invalid.request"},
-		{"k09", export, "invalid.request"},
+		{"k13", export, "invalid.request"},
 		{"k16", export, ""},
 		{"k16", export, ""},
 		{"k16", open, "conflict.confirmed"},

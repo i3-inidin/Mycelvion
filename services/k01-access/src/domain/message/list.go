@@ -22,6 +22,8 @@ type Page struct {
 
 // Shown is a message as its person gets it (Message of k01.api.v1).
 type Shown struct {
+	Notice
+
 	ID       wire.ID        `json:"id"`
 	Kind     Kind           `json:"kind"`
 	Area     wire.Area      `json:"area,omitzero"`
