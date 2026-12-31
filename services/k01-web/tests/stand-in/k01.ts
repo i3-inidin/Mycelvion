@@ -14,6 +14,7 @@ import { Contract, type Operation } from "@mycelvion/contract";
 import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
 import { lead, linkOfOthers, PROTECTION, refuse, say } from "./answers.ts";
+import { Brake } from "./brake.ts";
 import { Desk } from "./desk.ts";
 import { Letterbox } from "./letterbox.ts";
 
@@ -49,6 +50,8 @@ export class K01 {
   readonly desk = new Desk();
   /** The messages for the person. */
   readonly letterbox = new Letterbox();
+  /** The halts, and who may do what with them. */
+  readonly brake = new Brake();
   /** Operations that fail, with the code of their error; without one there is no answer at all. */
   readonly failing = new Map<string, string | undefined>();
   /** Operations whose answer gets lost after K01 has done what the person wanted. */
@@ -130,7 +133,9 @@ export class K01 {
       refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
-      if (operation.request === null) {
+      if (this.brake.knows(operation.id)) {
+        this.brake.answer(operation.id, searchParams, response);
+      } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";
         await this.#serve(operation, response, pathname, searchParams, isLink);
       } else {
@@ -218,6 +223,7 @@ export class K01 {
       case "openApplication":
       case "openConversation":
       case "openMessages":
+      case "openHalts":
         await this.#give(response, "index.html");
         return;
       case "getAsset":

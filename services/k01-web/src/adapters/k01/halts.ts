@@ -1,0 +1,98 @@
+// The halts as K01 has them from K14 (contract k01.api.v1).
+
+import type { Halt, Release, Rights } from "../../domain/halts/halt.ts";
+import type { Halts, Page } from "../../domain/halts/halts.ts";
+import { Trouble } from "../../domain/trouble.ts";
+import type { Api } from "./api.ts";
+import { answered, isMissing } from "./failures.ts";
+import type { Halt as Sent } from "./generated/k01.api.v1.ts";
+
+/** How many halts come at once: as many as the contract allows. */
+const LIMIT = 200;
+
+/** Returns a time of K01 by the clock of this device. */
+type Clock = (time: string) => Date;
+
+/** The halts as K01 has them from K14. */
+export class K01Halts implements Halts {
+  readonly #api: Api;
+
+  constructor(api: Api) {
+    this.#api = api;
+  }
+
+  /** Returns what the person may do. */
+  async rights(): Promise<Rights> {
+    const { body } = await answered(this.#api.call("listHaltScopes", {}));
+    const { decided, order, release } = body.scopes;
+    return { isDecided: decided, order, release };
+  }
+
+  /**
+   * Returns the newest halts that the person may see, or those that follow one of them. If that one
+   * is gone, there is no page.
+   */
+  async list(before?: string): Promise<Page | undefined> {
+    const asked = Date.now();
+    const input = { limit: LIMIT, ...(before !== undefined && { before }) };
+    try {
+      const { body } = await answered(this.#api.call("listHalts", input));
+      const clock = clockOf(body.now, asked);
+      return {
+        halts: body.halts.map((halt) => haltOf(halt, clock)),
+        isLast: body.halts.length < LIMIT,
+      };
+    } catch (thrown) {
+      if (before !== undefined && thrown instanceof Trouble && isMissing(thrown)) {
+        return undefined;
+      }
+      throw thrown;
+    }
+  }
+}
+
+/**
+ * Returns what makes times of K01 into times of this device. Its clock can be wrong, and then a
+ * person would see that ten minutes are over that are not. A time that is still to come never
+ * looks later than it is, because the answer needed a moment.
+ */
+export function clockOf(now: string, asked: number): Clock {
+  const shift = asked - Date.parse(now);
+  return (time) => new Date(Date.parse(time) + shift);
+}
+
+/** Returns a halt as the domain knows it. */
+export function haltOf(sent: Sent, clock: Clock): Halt {
+  const { id, scope, target, effect, reason, state, authors, release, follow_ups = [] } = sent;
+  const at = (time: string | undefined) => (time === undefined ? undefined : clock(time));
+  return {
+    id,
+    scope,
+    target,
+    effect,
+    reason: reason.code,
+    text: reason.text,
+    review: sent.review_ref,
+    state,
+    authors,
+    created: clock(sent.created),
+    confirmUntil: at(sent.confirm_until),
+    observationUntil: at(sent.observation_until),
+    ended: at(sent.released),
+    release: release && releaseOf(release, clock),
+    followUps: follow_ups.map(({ component, done }) => ({ component, done: at(done) })),
+  };
+}
+
+function releaseOf(sent: NonNullable<Sent["release"]>, clock: Clock): Release {
+  const { approvals, confirm_until, observation_minutes } = sent;
+  return {
+    approvals: approvals.map(({ author, justification, approved }) => ({
+      author,
+      justification,
+      time: clock(approved),
+    })),
+    until: confirm_until === undefined ? undefined : clock(confirm_until),
+    minutes: observation_minutes,
+  };
+}

@@ -7,6 +7,7 @@ import { placesOfTab } from "./adapters/browser/places.ts";
 import { tab, whenBack, whenTold } from "./adapters/browser/tab.ts";
 import { apiAt } from "./adapters/k01/api.ts";
 import { K01Assistant } from "./adapters/k01/assistant.ts";
+import { K01Halts } from "./adapters/k01/halts.ts";
 import { K01Post } from "./adapters/k01/post.ts";
 import { K01Sessions } from "./adapters/k01/sessions.ts";
 import { Access } from "./domain/access/access.ts";
@@ -36,6 +37,7 @@ root.render(
       about={aboutThis()}
       access={access}
       assistant={new K01Assistant(api, ownLanguage)}
+      halts={new K01Halts(api)}
       places={placesOfTab()}
       post={new K01Post(api, ownLanguage)}
     />

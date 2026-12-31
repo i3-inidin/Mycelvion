@@ -5,11 +5,12 @@ import type { PersonMessage } from "@mycelvion/problem";
 
 /**
  * Names the text that the person reads. The platform names one for every error it has (ADR-0042).
- * Three belong to this application: no_connection when no answer came, other_session when somebody
- * has signed in anew since this page was opened, and reload when this page and the platform do not
- * understand each other.
+ * The others belong to this application: no_connection when no answer came, other_session when
+ * somebody has signed in anew since this page was opened, and reload when this page and the
+ * platform do not understand each other. With halts_unknown nobody knows what is halted.
  */
-export type TroubleText = PersonMessage | "no_connection" | "other_session" | "reload";
+export type TroubleText =
+  PersonMessage | "no_connection" | "other_session" | "reload" | "halts_unknown";
 
 /** Something that a person wanted did not work. */
 export class Trouble extends Error {
