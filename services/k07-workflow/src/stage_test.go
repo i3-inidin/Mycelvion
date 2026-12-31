@@ -104,6 +104,15 @@ func (s *stage) register(wanted order) (made library.Info, code, detail string) 
 	return made, code, detail
 }
 
+// admitted registers the workflow invoice-intake for the author and lets somebody admit it.
+func (s *stage) admitted() {
+	s.t.Helper()
+	if _, code, detail := s.register(order{by: author, text: text(s.t, "invoice-intake")}); code != "" {
+		s.t.Fatalf("%s: %s", code, detail)
+	}
+	s.directory.admit(s.t, "invoice-intake", "1.2.0")
+}
+
 // offered returns the names and versions that somebody may start, in their order.
 func (s *stage) offered(by wire.Pseudonym) string {
 	s.t.Helper()

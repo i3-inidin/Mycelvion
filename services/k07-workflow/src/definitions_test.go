@@ -28,30 +28,43 @@ func TestAWorkflowCanBeStartedOnceSomebodyHasAdmittedIt(t *testing.T) {
 	if found := stage.offered(author); found != "invoice-intake 1.2.0" {
 		t.Errorf("the owner may start %q", found)
 	}
+	stage.directory.retire("invoice-intake")
+	if found := stage.offered(author); found != "" {
+		t.Errorf("after the end of the workflow there is %q", found)
+	}
+}
+
+func TestK03DecidesWhoIsOfferedAWorkflow(t *testing.T) {
+	stage := begin(t)
+	stage.admitted()
 	if found := stage.offered(colleague) + stage.offered(outsider); found != "" {
 		t.Errorf("others may start %q", found)
 	}
 	asked := stage.Rules.Asked()
-	if last := asked[len(asked)-1]; last.Resource.ID != "workflow:invoice-intake" || last.Subject != colleague {
-		t.Errorf("K03 was asked %+v", last)
+	if len(asked) != 1 || asked[0].Resource.ID != "workflow:invoice-intake" || asked[0].Subject != colleague {
+		t.Errorf("K03 was asked %+v", asked)
 	}
+}
 
-	// A newer version waits, and the one before it goes on.
+func TestWhileANewVersionWaitsTheOneBeforeItGoesOn(t *testing.T) {
+	stage := begin(t)
+	stage.admitted()
 	next := text(t, "invoice-intake", "version: 1.2.0", "version: 1.3.0")
-	if made, code, detail = stage.register(order{by: author, text: next, late: true}); code != "" ||
-		made.State != library.Proposed {
+	made, code, detail := stage.register(order{by: author, text: next, late: true})
+	if code != "" || made.State != library.Proposed {
 		t.Errorf("the next version is %+v: %s, %s", made, code, detail)
 	}
-	if found := stage.offered(author); found != "invoice-intake 1.2.0" {
-		t.Errorf("while the next version waits the owner may start %q", found)
+	for range 2 {
+		if found := stage.offered(author); found != "invoice-intake 1.2.0" {
+			t.Errorf("the owner may start %q", found)
+		}
 	}
 	if calls := stage.directory.calls("getVersion"); calls != 1 {
 		t.Errorf("the definition was read %d times", calls)
 	}
-
-	stage.directory.retire("invoice-intake")
-	if found := stage.offered(author); found != "" {
-		t.Errorf("after the end of the workflow there is %q", found)
+	stage.directory.admit(t, "invoice-intake", "1.3.0")
+	if found := stage.offered(author); found != "invoice-intake 1.3.0" {
+		t.Errorf("after the admission of the next version the owner may start %q", found)
 	}
 }
 

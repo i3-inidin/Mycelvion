@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 
@@ -195,20 +196,21 @@ func (d *directory) find(entry wire.ID, number string) *kept {
 	return nil
 }
 
-// admit lets a second person admit a version of a workflow.
+// admit lets a second person admit a version of a workflow. It takes the place of the one in force.
 func (d *directory) admit(t *testing.T, name, number string) {
 	t.Helper()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for _, entry := range d.entries {
-		if entry.Subject == name {
-			if found := d.find(entry.ID, number); found != nil {
-				found.state = "admitted"
-				return
-			}
+	at := slices.IndexFunc(d.entries, func(entry *listed) bool { return entry.Subject == name })
+	if at < 0 || d.find(d.entries[at].ID, number) == nil {
+		t.Fatalf("K04 does not have %s in version %s", name, number)
+	}
+	for _, each := range d.versions {
+		if each.Entry == d.entries[at].ID && each.state == "admitted" {
+			each.state = "superseded"
 		}
 	}
-	t.Fatalf("K04 does not have %s in version %s", name, number)
+	d.find(d.entries[at].ID, number).state = "admitted"
 }
 
 // add puts an admitted workflow into K04 past K07.
