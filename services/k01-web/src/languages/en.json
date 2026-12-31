@@ -38,6 +38,10 @@
       "heading": "You are not signed in",
       "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
     },
+    "link": {
+      "text": "A link has chosen over which organisation you sign in. If it is not yours, sign in another way.",
+      "another_way": "Sign in another way"
+    },
     "ending": {
       "label": "End of your session",
       "text": "Your session ends at {time}.",

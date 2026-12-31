@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef } from "react";
 
-import { canBeOpened } from "../../domain/address.ts";
 import { canBeSeen, type Content, type Message } from "../../domain/messages/message.ts";
 import type { Trouble } from "../../domain/trouble.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
 import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
+import { isLink } from "../links.ts";
 import { TroubleNote } from "../trouble-note.tsx";
 
 /** What a message needs. */
@@ -69,7 +69,7 @@ function Words({ content, id }: { readonly content: Content; readonly id: string
             {content.text}
           </p>
           {content.address !== undefined && <Address address={content.address} />}
-          {content.address !== undefined && canBeOpened(content.address) && (
+          {content.address !== undefined && isLink(content.address) && (
             <p className="quiet">{source.new_tab}</p>
           )}
           {content.hasTask && <p>{texts.has_task}</p>}
@@ -113,7 +113,7 @@ function Words({ content, id }: { readonly content: Content; readonly id: string
 function Address({ address }: { readonly address: string }) {
   return (
     <p className="written">
-      {canBeOpened(address) ? (
+      {isLink(address) ? (
         <a href={address} rel="noreferrer" target="_blank">
           {address}
         </a>
