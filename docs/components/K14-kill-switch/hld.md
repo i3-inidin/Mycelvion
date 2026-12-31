@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (interfaces as built; who acts on a halt by itself) |
+| **Version** | 31 Dec 2026, draft 0.3 (what K02 does on a halt; interfaces as built; who acts on a halt by itself) |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K14, I-03; analysis 3 (Actarius: halting is not denying); [K13 LLD](../K13-evidence-chain/lld.md) 3.2, [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -17,7 +17,7 @@ K14 stops things, fast and independently: an agent, a tool, an action type, a ta
 - **Fail-closed signal:** crossings poll or stream K14's state; without an answer for 30 s they halt.
 - Watch K13's heartbeat (every 5 s) and publish "evidence chain missing" so crossings halt (I-03).
 - **Installation halt** needs two people or a documented review; **release** starts an observation phase.
-- Follow-ups: tell once what happened, so that K02 revokes runtimes and tokens and K18 locks keys; have open action tokens revoked at K19.
+- Follow-ups: tell once what happened, so that K02 ends the runtimes of halted agents and K18 locks keys; have open action tokens revoked at K19.
 - Own journal of halts and releases, forwarded to K13 when it is available.
 
 ## 3. Boundaries
@@ -38,7 +38,7 @@ K14 stops things, fast and independently: an agent, a tool, an action type, a ta
 | Used | Revocation of action tokens (stage 2) | `k19.action-token.v1` |
 | Used | Evidence (asynchronous), health of K13 | `k13.evidence.v1` |
 
-K02 revokes and K18 locks by themselves: K02 on the event `k14.halted`, K18 because it follows the state (LLD 3.6).
+K02 ends runtimes and K18 locks keys by themselves: K02 on the event `k14.halted`, K18 because it follows the state (LLD 3.6).
 
 ## 5. Key design decisions
 

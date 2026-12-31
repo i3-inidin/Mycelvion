@@ -49,6 +49,7 @@ const (
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k10.providers"},
 	{Provider: api.Events, Subject: "mycelvion.k10.models"},
+	{Provider: api.Events, Subject: "mycelvion.k10.rules"},
 }
 
 // watches are the events that K10 itself looks at.

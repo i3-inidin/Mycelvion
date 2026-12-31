@@ -12,10 +12,10 @@ Built so far are the catalogue (providers, models with their quality results, an
 |---|---|---|
 | `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
 | `k10.configuration.v1` | 0.3 | read at the start |
-| `k10.events.v1` | 0.3 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality`; `k10.step.refused` not yet |
+| `k10.events.v1` | 0.4 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality`, `k10.rules.changed`; `k10.step.refused` not yet |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1` | 0.10 | called: `checkAdmission` for models |
-| `k04.events.v1` | 0.2 | watched: changes of admissions and entries, which end kept answers early |
+| `k04.events.v1` | 0.3 | watched: changes of admissions and entries, which end kept answers early |
 | `k02.identity.v1` | 0.22 | called: `getFacts` for the groups of a person, if an area has rules for groups |
 | `k10.provider.v1` | 0.3 | called: `generateAt`, `embedAt` and `rerankAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
 | `k16.budget.v1` | 0.3 | called: `reserve`, `commit`, `release` |

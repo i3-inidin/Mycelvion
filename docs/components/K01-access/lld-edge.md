@@ -179,6 +179,7 @@ There is no name, no address and no description of the browser, and no access to
 | When | How |
 |---|---|
 | The person signs out | The session is gone when the answer comes. K01 tells K02 at once and, if K02 does not answer, again until it does or its session has run out by itself. This also holds for a session whose time is over already: K01 takes it away and answers `forbidden.signed_out`, so that no token that is still under way can bring it back |
+| A page has found the time over and signs out to be sure (`signOut` with `only_if_over`) | Only if the time is over when K01 ends the session: one statement finds that out and ends it. If a token comes at the same time, one of the two waits for the other. If the token was first, the session goes on, nothing changes, and the answer is `conflict.goes_on`. If the end was first, the answer is `forbidden.signed_out` and the token counts no more |
 | The person signs in anew in the same browser | The new session replaces the one before. It goes on in the same area if the person still belongs to it, so nobody finds themselves in another one after a fresh sign-in |
 | Nobody has used it for the time that the operator has chosen in K02, 30 min at most | Both count from the last token ("Rest" above) |
 | 8 h after its begin | However much it is used |
