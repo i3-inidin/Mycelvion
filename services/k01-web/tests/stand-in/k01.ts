@@ -131,7 +131,7 @@ export class K01 {
     } else {
       this.#checkProof(operation, request);
       if (operation.request === null) {
-        const isLink = request.headers["sec-fetch-site"] === "cross-site";
+        const isLink = request.headers["sec-fetch-site"] !== "same-origin";
         await this.#serve(operation, response, pathname, searchParams, isLink);
       } else {
         await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
@@ -256,7 +256,7 @@ export class K01 {
     }
   }
 
-  /** Leads to the IDM of a connection. A link of another site only leads to the application. */
+  /** Leads to the IDM of a connection. Only the application itself can begin a sign-in. */
   #signIn(response: ServerResponse, query: URLSearchParams, isLink: boolean): void {
     const connection = query.get("connection");
     const named = connection === null ? "" : `?connection=${connection}`;
