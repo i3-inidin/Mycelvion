@@ -98,14 +98,19 @@ func TestAWorkflowShowsAnActionBeforeItIsDeclared(t *testing.T) {
 	if declared := s.fields("h.declaration", "params_hash"); len(declared) != 1 || declared[0] != string(made.Params) {
 		t.Errorf("declared is %v instead of %s", declared, made.Params)
 	}
-	if made, refused = s.try("k07", nil, preview(abroad)); refused != "" || made.Result != "deny" ||
-		made.Step != "rulebook" || len(made.Rules) != 1 {
-		t.Errorf("%q, %+v", refused, made)
+}
+
+func TestAWorkflowSeesWhatWouldBeDenied(t *testing.T) {
+	s := start(t)
+	made, refused := s.try("k07", nil, preview(abroad))
+	if refused != "" || made.Result != "deny" || made.Step != "rulebook" || len(made.Rules) != 1 {
+		t.Errorf("by a rule: %q, %+v", refused, made)
 	}
 	nowhere := with(preview(lunch), "target", "smtp:mailbox/nobody")
-	if made, refused = s.try("k07", nil, nowhere); refused != "" || made.Result != "deny" || made.Complete ||
-		made.Step != "validation" || made.Reason != "unknown_target" || made.Params != "" {
-		t.Errorf("%q, %+v", refused, made)
+	made, refused = s.try("k07", nil, nowhere)
+	if refused != "" || made.Result != "deny" || made.Step != "validation" || made.Reason != "unknown_target" ||
+		made.Complete || made.Params != "" {
+		t.Errorf("by the validation: %q, %+v", refused, made)
 	}
 }
 
