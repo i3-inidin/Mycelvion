@@ -36,8 +36,19 @@ func reach(name, address string, transport http.RoundTripper) program {
 	}}
 }
 
-// answered sends a request and returns the text of the answer.
-func (p program) answered(request *http.Request) ([]byte, error) {
+// answered puts a question to a path of the store, as a form, and returns the text of the answer.
+func (p program) answered(ctx context.Context, method, path string, question url.Values) ([]byte, error) {
+	target, body := p.address+path, question.Encode()
+	if method == http.MethodGet {
+		target, body = target+"?"+body, ""
+	}
+	request, err := http.NewRequestWithContext(ctx, method, target, strings.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("ask %s: %w", p.name, err)
+	}
+	if body != "" {
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
 	response, err := p.calls.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("ask %s: %w", p.name, err)
@@ -55,14 +66,8 @@ func (p program) answered(request *http.Request) ([]byte, error) {
 
 // count asks at a path for the numbers of a moment.
 func (p program) count(ctx context.Context, path string, at time.Time, question string) ([]sample, error) {
-	form := url.Values{"query": {question}, "time": {strconv.FormatInt(at.Unix(), 10)}}
-	request, err := http.NewRequestWithContext(
-		ctx, http.MethodPost, p.address+path, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, fmt.Errorf("ask %s: %w", p.name, err)
-	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	text, err := p.answered(request)
+	text, err := p.answered(ctx, http.MethodPost, path,
+		url.Values{"query": {question}, "time": {strconv.FormatInt(at.Unix(), 10)}})
 	if err != nil {
 		return nil, err
 	}

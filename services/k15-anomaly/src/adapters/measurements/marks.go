@@ -65,16 +65,10 @@ type counted struct {
 
 // steps asks k15-traces. That store leaves the last half minute out, because steps may still be on their way.
 func (m *Marks) steps(ctx context.Context, until time.Time, length time.Duration) ([]drops.Drop, error) {
-	question := url.Values{
+	text, err := m.traces.answered(ctx, http.MethodGet, "/api/metrics/query", url.Values{
 		"q": {markedSteps}, "start": {strconv.FormatInt(until.Add(-length).Unix(), 10)},
 		"end": {strconv.FormatInt(until.Unix(), 10)},
-	}
-	request, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, m.traces.address+"/api/metrics/query?"+question.Encode(), nil)
-	if err != nil {
-		return nil, fmt.Errorf("ask k15-traces: %w", err)
-	}
-	text, err := m.traces.answered(request)
+	})
 	if err != nil {
 		return nil, err
 	}
