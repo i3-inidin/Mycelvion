@@ -9,6 +9,8 @@ type Config struct {
 	FactsAddress string
 	// ObjectsAddress is where K09 erases objects that the controller has chosen.
 	ObjectsAddress string
+	// CheckpointsAddress is where K13 gives its signed checkpoints.
+	CheckpointsAddress string
 }
 
 // Read reads the settings. The frame of the unit reports the faults that the reader finds.
@@ -18,5 +20,8 @@ func Read(settings *config.Reader) Config {
 		// One unit of K02 answers everything unless the installation runs its directory apart.
 		facts = "K02_ADDRESS"
 	}
-	return Config{FactsAddress: settings.Address(facts), ObjectsAddress: settings.Address("K09_ADDRESS")}
+	return Config{
+		FactsAddress: settings.Address(facts), ObjectsAddress: settings.Address("K09_ADDRESS"),
+		CheckpointsAddress: settings.Address("K13_CHECKPOINT_ADDRESS"),
+	}
 }

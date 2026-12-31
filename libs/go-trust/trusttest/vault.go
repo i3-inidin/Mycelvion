@@ -126,7 +126,7 @@ func (v *Vault) use(operation, purpose string) (map[string]any, error) {
 	}
 	v.journal = append(v.journal, operation+" "+purpose)
 	place := len(v.journal)
-	return map[string]any{"instance": "test", "sequence": place, "hash": leaf(place)}, nil
+	return map[string]any{"instance": "test", "sequence": place, "hash": some(place)}, nil
 }
 
 // usable returns the keys of a purpose for a caller that wants to use them. The caller of this function

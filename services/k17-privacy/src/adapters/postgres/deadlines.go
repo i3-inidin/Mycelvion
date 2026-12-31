@@ -33,6 +33,8 @@ WHERE person = $1 AND ` + inForce
 // late counts the requests that wait for too long a time.
 type late struct {
 	requests int
+	// unproven has the number of those that wait only for their proof package.
+	unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 }
@@ -54,22 +56,28 @@ func (l *late) add(request *requests.Request) {
 
 // notice says how many there are and who is missing; it is empty if there are none.
 func (l *late) notice() string {
-	if l.requests == 0 {
-		return ""
+	var said []string
+	if l.requests > 0 {
+		said = append(said, fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
+			strings.Join(slices.Sorted(maps.Keys(l.parts)), ", ")))
 	}
-	return fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
-		strings.Join(slices.Sorted(maps.Keys(l.parts)), ", "))
+	if l.unproven > 0 {
+		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
+	}
+	return strings.Join(said, "; ")
 }
 
-// Proceed looks at every request that has not ended. The notice names the delayed ones. An error in one
-// request does not hold up the others, but without the evidence chain all of them wait. If K18 does not
-// answer, it gets no more orders in this round, and everything else is done.
+// Proceed looks at every request that has not ended, and ends those for which nothing is left to do. The
+// notice names the delayed ones. An error in one request does not hold up the others, but without the
+// evidence chain all of them wait. If K18 does not answer, it gets no more orders in this round, and
+// everything else is done.
 func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	open, err := r.unfinished(ctx)
 	if err != nil {
 		return "", err
 	}
 	found, orders := late{parts: map[string]map[requests.Kind]int{}}, true
+	var finished []*requests.Request
 	for _, id := range open {
 		request, failure := r.proceed(ctx, id, orders)
 		stopped, known := problem.As(failure)
@@ -83,9 +91,14 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 		if request != nil {
 			found.add(request)
 		}
+		if request != nil && request.Finished() {
+			finished = append(finished, request)
+		}
 	}
 	r.measure(found)
-	return found.notice(), err
+	unproven, failure := r.finish(ctx, finished)
+	found.unproven = unproven
+	return found.notice(), errors.Join(err, failure)
 }
 
 // measure reports for each component how many requests wait for it, also that there are none.
@@ -171,8 +184,11 @@ func (r *Requests) erased(ctx context.Context, request *requests.Request) (done 
 	if !request.Destroyed() || request.Erased != (wire.EvidenceRef{}) {
 		return false, nil
 	}
-	request.Erased, err = r.Journal.Erased(ctx, *request)
-	return err == nil, err
+	if request.Erased, err = r.Journal.Erased(ctx, *request); err != nil {
+		return false, err
+	}
+	request.Entries = append(request.Entries, request.Erased)
+	return true, nil
 }
 
 // delay tells once that somebody is missing for too long. It says whether it has.
@@ -181,7 +197,7 @@ func (r *Requests) delay(ctx context.Context, tx pgx.Tx, request *requests.Reque
 	if len(missing) == 0 {
 		return false, nil
 	}
-	entry, err := r.Journal.Changed(ctx, *request, requests.Step{Change: requests.WasDelayed, Missing: missing})
+	entry, err := r.prove(ctx, request, requests.Step{Change: requests.WasDelayed, Missing: missing})
 	if err != nil {
 		return false, err
 	}

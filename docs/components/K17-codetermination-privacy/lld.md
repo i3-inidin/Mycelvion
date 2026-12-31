@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.16 (who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 31 Dec 2026, draft 0.17 (what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -128,18 +128,22 @@ Who has decided is in the evidence chain; the request shows the decision and its
 - **Legal holds.** K17 orders nothing for the rings of a component whose data a hold keeps; they are ordered when it ends. K18 asks K17 itself before it destroys. If it sees a hold that K17 has not seen, K17 asks again after an hour. Until then the request is `kept_by_legal_hold`.
 - **End.** A certificate names the time from which no backup has the key any more (`backup_free_from`); K17 shows both times, and an erasure can be complete when the keys are destroyed in the store. Then K17 writes `k17.erasure` with the certificates to K13, once.
 
-**Proof package.** A ZIP archive that K17 makes once and keeps with the request:
+**Proof package.** When nothing else is left to do, K17 makes the package, and with it the request is `complete`. It is a ZIP archive that K17 makes once and keeps with the request:
 
 | File | Content |
 |---|---|
-| `request.json` | Request with the parts of all holders and the decisions of the controller |
-| `certificates.json` | Destruction certificates of K18 |
-| `evidence.json` | K17's entries about the request with their inclusion proofs, and the references that holders gave |
-| `checkpoint.json` | Checkpoint of K13 to which the proofs lead |
-| `manifest.json` | Request, installation, time and the SHA-256 of every other file |
-| `signature.json` | `SignatureSet` with `k17.proof` (Ed25519 and ML-DSA-65) over a statement with the hash of the manifest |
+| `request.json` | The request: what every holder has confirmed, with the references and certificates that it has named; how far each key is; what the controller has decided, without the words; the components that are not asked, with the reason (2); all entries of K17 about it |
+| `certificates.json` | Destruction certificates of K18, as K18 has sent them; only if there are any |
+| `package.jsonl` | K17's entries about the request with their inclusion proofs, and the checkpoint of K13 to which these lead. It has the form of the audit packages of K13 (K13 LLD 5.2), so the verifier of K13 checks it |
+| `manifest.json` | Request, installation, time and the SHA-256 of every file above |
+| `signature.json` | `SignatureSet` with `k17.proof` (Ed25519 and ML-DSA-65) over a statement with the request, the installation and the hash of the manifest |
 
-The package names no content and no person beyond the pseudonym. Whoever verifies it needs only the public keys of K17, K18 and K13.
+- **Checkpoint.** The proofs need a checkpoint over the last entry. K13 signs one every minute (K13 LLD 4.1); until then the request stays `closing`. If there is none after an hour, the health report says so.
+- **Check before use.** K17 checks both signatures of the checkpoint, every proof, and that the content of each entry leads to its leaf. If something does not hold, the request does not end.
+- **What the package does not prove is named in it.** K13 gives nobody the personal part of an entry, and the leaf covers it too: the opening of a request for somebody else is `withheld` in part. After a restore the tree of K13 begins anew (K13 LLD 6.1): entries of an earlier epoch stand under `without_proof`.
+- **End.** The entry about the end has the hash of the manifest (`proof_hash`). So it is no part of the package, and nobody can replace a package later.
+
+The package has nobody's words, no content and no objects of others. It names people only by their pseudonym: the person concerned, and in an entry whoever has acted. Whoever verifies it needs only the public keys of K17, K18 and K13.
 
 ### 3.5 Evidence, events and errors
 
