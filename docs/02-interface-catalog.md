@@ -87,7 +87,7 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 - A breaking change without the version of section 2 fails. Every pull request is compared with its base: OpenAPI by `oasdiff`, Protobuf by `buf breaking`, everything else by `tools/contracts/compatibility.py`. The summary of the job lists what breaks in which contract. What cannot be judged, such as another pattern, counts as breaking.
 - Every contract names its identifier, its version and its consumers, and every operation names its callers in one of the forms of section 3 (`tools/contracts/declarations.py`).
 - **Streams** (`text/event-stream`) list their events with `x-mycelvion-events` at the media type: name and schema of the data. Provider and caller check every event against it. A stream that can fail after it has begun has the event `error` with a `Problem`; it is the last one, and its reason goes into the evidence chain like that of any error answer. A halt ends a running stream too.
-- Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). One contract test per consumer runs against the providing component.
+- Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). The name of a component, such as `k09`, stands for all of its units. It never stands for the units that people and systems outside the organisation reach: `k01-front`, `k01-voice` and the voice adapters `k01-voice-<family>` (together `k01-voices`). A list of consumers, or of writers of an evidence type, has to name each of these itself, so nothing that is meant for the entry of the organisation's people opens for strangers by mistake. One contract test per consumer runs against the providing component.
 
 ---
 
@@ -103,14 +103,14 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.key-service.v1` | K18 | K01, K02, K03, K04, K05, K06, K07, K09, K11, K12, K13, K14, K17, K18, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
 | `k18.key-rules.v1` (purposes, who may use them, life of their keys) | K18 | K18, all users of keys | YAML catalogue | draft, [file](../contracts/k18-key-rules.yaml) |
-| `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K10, K11, K13, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
+| `k18.events.v1` | K18 | K01, `k01-front`, `k01-voice`, K02, K03, K04, K06, K09, K10, K11, K13, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.unit.v1` (what a unit provides and needs, ADR-0043) | each service, in its `unit.json` | K18 package | JSON Schema | draft, [file](../contracts/k18-unit.schema.yaml) |
 | `k18.installation.v1` (where the units of an installation answer) | whoever runs the units | K18 (`mycelvion-installer`) | JSON Schema | draft, [file](../contracts/k18-installation.schema.yaml) |
 | `k18.readiness.v1` (report of the readiness check) | K18 (`mycelvion-installer`) | people of the operator, K18 | JSON Schema | draft, [file](../contracts/k18-readiness.schema.yaml) |
 | `k18.unit-health.v1` (whether a unit can do its work, since when, and which components it waits for) | each unit, not K22 | K15, K18 (`mycelvion-installer`) | OpenAPI | draft, [file](../contracts/k18-unit-health.openapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
 | `k18.secrets.v1` (credentials held by components, ADR-0038) | K18 | K01 (`k01-front`, voice adapters, administration view), K09 connector workers, K10, K11 adapters | OpenAPI | draft, [file](../contracts/k18-secrets.openapi.yaml) |
-| `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01 (also administration), K03, K04, K06, K09, K11, K20 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
+| `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01 (also administration), `k01-front`, `k01-voice`, K03, K04, K06, K09, K11, K20 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
 | `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K01 admin views, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
 | `k13.evidence.v1` | K13 | all (writers per `k13.event-types.v1`) | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
@@ -137,7 +137,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16, K21 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
 | `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K17, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
-| `k14.halt.v1` | K14 | all crossings, K01, K03, K05, K06, K07, K15, K18, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
+| `k14.halt.v1` | K14 | all crossings, K01, `k01-front`, `k01-voice`, K03, K05, K06, K07, K15, K18, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
 | `k14.events.v1` | K14 | K02, K06, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
 | `k15.telemetry.v1` (names, senders and standard measurements in telemetry) | K15 | all | YAML catalogue; the telemetry itself is OTLP over HTTP | draft, [file](../contracts/k15-telemetry.yaml) |
 | `k15.quality.v1` (quality runs, pilot targets) | K15 | K01, K17 (targets), K21 (runs) | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml) |
@@ -152,18 +152,18 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k01.internal.v1` (messages to people, data requests) | K01 | K07 (messages of workflows), K17 (what K01 has about the person of an access request) | OpenAPI | draft, [file](../contracts/k01-internal.openapi.yaml) |
 | `k01.web.v1` (files, sign-in and session of the web application) | K01 | web application | OpenAPI | draft, [file](../contracts/k01-web.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
-| `k01.external.v1` | K01 | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
-| `k01.verification.v1` (E1 verification methods and credential bindings, ADR-0031) | K01 | Website widget, external agents | OpenAPI | draft (stage 3), [file](../contracts/k01-verification.openapi.yaml) |
+| `k01.external.v1` | K01 (`k01-front`) | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
+| `k01.verification.v1` (E1 verification methods and credential bindings, ADR-0031) | K01 (`k01-front`) | Website widget, external agents | OpenAPI | draft (stage 3), [file](../contracts/k01-verification.openapi.yaml) |
 | `k01.app-confirm.v1` (implemented by the operator's customer app backend) | Operator | K01 (`k01-front`) | OpenAPI | draft (stage 3), [file](../contracts/k01-app-confirm.openapi.yaml) |
-| `k01.voice.v1` (voice adapter protocol, one WebSocket per call) | K01 | Voice adapters per telephony provider family | AsyncAPI | draft (stage 4), [file](../contracts/k01-voice.asyncapi.yaml) |
-| `k01.voice-lines.v1` (voice line administration) | K01 | K01 web BFF (administration views) | OpenAPI | draft (stage 4), [file](../contracts/k01-voice-lines.openapi.yaml) |
+| `k01.voice.v1` (voice adapter protocol, one WebSocket per call) | K01 (`k01-voice`) | Voice adapters, one per telephony provider family (`k01-voices`) | AsyncAPI | draft (stage 4), [file](../contracts/k01-voice.asyncapi.yaml) |
+| `k01.voice-lines.v1` (voice line administration) | K01 (`k01-voice`) | K01, only its unit for the organisation's people (administration views) | OpenAPI | draft (stage 4), [file](../contracts/k01-voice-lines.openapi.yaml) |
 | `k01.events.v1` (`k01.handover` to the K07 hook intake) | K01 | K07 | AsyncAPI | draft (stage 3), [file](../contracts/k01-events.asyncapi.yaml) |
 | `k12.experience.v1` (run records, feedback, recall, personal memory, reports, data requests) | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
-| `k06.runtime.v1` | K06 | K01, K07, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |
+| `k06.runtime.v1` | K06 | K01 (`k01-front` and `k01-voice` for conversations with front agents), K07, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |
 | `k06.session.v1` (the only way of an agent in its sandbox to the platform) | K06 (`k06-proxy`) | K06 (agent program) | OpenAPI | draft (stage 2), [file](../contracts/k06-session.openapi.yaml) |
 | `k06.events.v1` | K06 | K01, K07, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k06-events.asyncapi.yaml) |
-| `k07.workflow.v1` | K07 | K01, K08, apps (hooks) | OpenAPI | draft (stage 2), [file](../contracts/k07-workflow.openapi.yaml) |
+| `k07.workflow.v1` | K07 | K01, K08; hooks: apps, `k01-front` (hand-over) | OpenAPI | draft (stage 2), [file](../contracts/k07-workflow.openapi.yaml) |
 | `k07.definition.v1` | K07 | K04, K07, K08 | JSON Schema | draft (stage 2), [file](../contracts/k07-definition.schema.yaml) |
 | `k07.events.v1` | K07 | K01, K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k07-events.asyncapi.yaml) |
 | `k08.builder.v1` | K08 | K01, K04, K06 | OpenAPI | draft (stage 2), [file](../contracts/k08-builder.openapi.yaml) |

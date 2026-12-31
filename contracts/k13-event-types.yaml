@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.57.0
+version: 0.58.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -461,7 +461,7 @@ types:
       maximum: { type: number, note: "after the change" }
   k01.external:
     version: 2
-    writers: [k01]
+    writers: [k01-front]
     fields:
       conversation: { type: id }
       front: { type: short_text }
@@ -475,7 +475,7 @@ types:
       requester: { type: short_text, personal: true, note: "x- pseudonym of the external party" }
   k01.call:
     version: 1
-    writers: [k01]
+    writers: [k01-voice]
     fields:
       call: { type: id }
       conversation: { type: id }

@@ -8,14 +8,14 @@ info:
   tags:
   - name: k18
     description: "K18 Keys package operations"
-  version: 0.5.0
+  version: 0.6.0
   description: >
     K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches; part 3, secrets), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k18.events.v1
-  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11, k20]
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k01-front, k01-voice, k03, k04, k06, k09, k10, k11, k20]
 defaultContentType: application/cloudevents+json
 servers:
   nats:

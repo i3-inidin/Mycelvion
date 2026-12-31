@@ -1,0 +1,3 @@
+contracts/k01-external.openapi.yaml -> src/api/generated/k01.external.v1.json
+contracts/k01-verification.openapi.yaml -> src/api/generated/k01.verification.v1.json
+contracts/k01-errors.yaml -> src/api/generated/k01.errors.v1.json

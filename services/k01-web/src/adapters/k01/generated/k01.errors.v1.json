@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -49,6 +49,15 @@
    "reaction": "person",
    "person_message": "changed_meanwhile",
    "admin_message": "Another component has refused the request because of the state of what it is about, e.g. a conversation that is full, or something that somebody else has changed. The detail has the title of its error, so the person sees what is in the way. The log line of the same run names the component and its code.",
+   "alert": "none"
+  },
+  {
+   "code": "unavailable.not_offered",
+   "status": 503,
+   "title": "Not offered",
+   "reaction": "abort",
+   "person_message": "not_available_yet",
+   "admin_message": "Somebody from outside the organisation asked for something that the operator has switched off, or whose state K18 does not tell, which counts as off: front.agents, or a way to verify a customer. The log line of the call names the feature. Nothing has to be done if it is off on purpose.",
    "alert": "none"
   },
   {

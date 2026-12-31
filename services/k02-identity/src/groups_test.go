@@ -80,7 +80,7 @@ func TestOnlyTwoUnitsLearnWhoBelongsToAGroup(t *testing.T) {
 		{"k01", "system.messages", ""},
 		{"k07", "system.group-members", ""},
 		{"k01", "system.group-members", "k02.forbidden.denied"},
-		{"k01-front", "system.messages", "k02.forbidden.denied"},
+		{"k01-front", "system.messages", "k02.forbidden.edge"},
 		{"k05", "system.messages", "k02.forbidden.edge"},
 	} {
 		if _, code := stage.members(test.component, test.purpose, "g-works", "works", ""); code != test.expected {

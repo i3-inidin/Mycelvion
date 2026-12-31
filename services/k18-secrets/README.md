@@ -10,8 +10,8 @@ It is no part of the key service: that one starts before K13 and K02 and never s
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.secrets.v1` | 0.3 | provided |
-| `k18.events.v1` | 0.5 | published: `k18.secret.changed`, which tells the holder to read again |
+| `k18.secrets.v1` | 0.4 | provided |
+| `k18.events.v1` | 0.6 | published: `k18.secret.changed`, which tells the holder to read again |
 | `k13.evidence.v1` | 0.6 | called: writes the entries `k18.secret` and finds them again |
 | `k03.decision.v1` | 0.6 | called: `secret.manage` on `<owner>/<name>` for everything that people do |
 | `k18.key-service.v1` | 0.6 | called: seals the values and the reasons people write, with `k18.secret` |

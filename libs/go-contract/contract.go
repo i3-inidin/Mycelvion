@@ -142,10 +142,20 @@ func (c *Contract) Component() string {
 	return component
 }
 
+// isOutward reports whether people and systems outside the organisation reach a workload: k01-front,
+// k01-voice and the adapters k01-voice-<family>.
+func isOutward(workload string) bool {
+	return workload == "k01-front" || workload == "k01-voice" || strings.HasPrefix(workload, "k01-voice-")
+}
+
 // includes reports whether a list of components contains a workload. A workload such as
-// k09-connector-graph is in the list when the list names its component or its group.
+// k09-connector-graph is in the list when the list names its component or its group. The name of a
+// component never means its outward units, which a list has to name themselves (interface catalogue 6).
 func includes(list []string, workload string) bool {
 	component, _, _ := strings.Cut(workload, "-")
+	if isOutward(workload) {
+		component = workload
+	}
 	return slices.ContainsFunc(list, func(consumer string) bool {
 		group := strings.TrimSuffix(consumer, "s")
 		return consumer == everyone || consumer == component || consumer == workload ||
