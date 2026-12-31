@@ -1,5 +1,5 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k20.configuration:0.1"
+$id: "urn:mycelvion:contracts:k20.configuration:0.2"
 title: "K20 configuration of a guardian (contract k20.configuration.v1)"
 description: >
   What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to
@@ -7,11 +7,11 @@ description: >
   guardian, kept in version control with approvers of its own and read when the unit starts. The
   guardian does not start with a document that contradicts itself. It never contains a secret: the
   credential of the tool comes with each request (ADR-0033).
-  Version 0.1.1. Licence AGPL-3.0-only.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.configuration.v1
 x-mycelvion-consumers: [k20]
 type: object
-required: [tool, senders, rest]
+required: [tool, domains, senders, rest]
 additionalProperties: false
 properties:
   tool:
@@ -33,6 +33,15 @@ properties:
         maxItems: 10
         uniqueItems: true
         items: { type: string, pattern: "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$" }
+  domains:
+    description: >
+      Mail domains of the organisation, in lower case and ASCII form. Recipients in them are internal,
+      all others external; a subdomain counts only when it is listed. The guardian does not ask K11 for
+      them, so nobody becomes internal because of a mistake there.
+    type: array
+    maxItems: 1000
+    uniqueItems: true
+    items: { $ref: "#/$defs/Domain" }
   senders:
     description: >
       Units that may send to the guardian, by the name in their certificate, e.g. k11-adapter-rest. The
@@ -61,6 +70,10 @@ $defs:
   ActionType:
     type: string
     pattern: "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+  Domain:
+    type: string
+    maxLength: 253
+    pattern: "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$"
   TargetName:
     description: Target as a task plan and an action token name it, e.g. erp:company-01
     type: string
@@ -90,9 +103,13 @@ $defs:
         $ref: "common.yaml#/$defs/Area"
   PackageType:
     type: object
-    required: [parameters]
+    required: [mode, parameters]
     additionalProperties: false
     properties:
+      mode:
+        description: How an action of the type changes its target; a prohibition can ask for it
+        type: string
+        enum: [write, change, delete]
       parameters:
         description: JSON Schema of the parameters, without references; it sets additionalProperties to false
         type: object

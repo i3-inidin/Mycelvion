@@ -52,6 +52,8 @@ impl Config {
 pub struct Document {
     /// The tool behind the guardian.
     pub tool: Tool,
+    /// The mail domains of the organisation.
+    pub domains: Vec<String>,
     /// The units that may send to it, by the names in their certificates.
     pub senders: Vec<String>,
     /// What the tool calls its targets.
@@ -168,6 +170,8 @@ mod tests {
     #[test]
     fn a_document_that_does_not_match_its_contract_is_refused() {
         let cases = [
+            ("/domains/0", json!("Example.org")),
+            ("/domains/0", json!("example")),
             ("/senders", json!([])),
             ("/senders/0", json!("k06-controller")),
             ("/targets/0/resource", json!("../company-02")),
