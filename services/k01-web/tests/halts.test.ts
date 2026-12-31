@@ -13,7 +13,8 @@ import {
   hasSpoken,
   type Rights,
 } from "../src/domain/halts/halt.ts";
-import type { Halts, Page } from "../src/domain/halts/halts.ts";
+import type { Halts, Ordered, Page } from "../src/domain/halts/halts.ts";
+import type { Order } from "../src/domain/halts/order.ts";
 import { consentOf } from "../src/domain/halts/release.ts";
 import type { TroubleText } from "../src/domain/trouble.ts";
 import { troubleOf } from "./stand-in/sessions.ts";
@@ -24,10 +25,20 @@ const RIGHTS: Rights = { isDecided: true, order: ["installation"], release: ["in
 const CONSENT = { justification: "The cause is gone.", minutes: undefined };
 const TEN_MINUTES = 600_000;
 const RETURN = { cause: "halt", halt: "2", dimension: undefined, subject: undefined } as const;
+const ORDER: Order = {
+  scope: "installation",
+  target: undefined,
+  effect: "stop",
+  reason: "incident",
+  text: undefined,
+  review: undefined,
+};
 
 /** A K01 with the halts that a test wants. It gives two at once. */
 class FakeHalts implements Halts {
   readonly calls: string[] = [];
+  /** The keys of all orders. */
+  readonly keys: string[] = [];
   /** Calls that fail, by their name. */
   readonly failing = new Map<string, TroubleText>();
   /** What happens when somebody confirms a halt or agrees to its end, also if the call fails. */
@@ -58,6 +69,12 @@ class FakeHalts implements Halts {
 
   read(halt: string): Promise<Halt> {
     return this.#answer("read", () => this.#find(halt));
+  }
+
+  order({ scope, effect }: Order, key: string): Promise<Ordered> {
+    this.keys.push(key);
+    const halt = haltWith("new", { scope, effect, authors: [ME] });
+    return this.#answer("order", () => ({ halt, check: "found" }));
   }
 
   confirm({ id, revision }: Halt): Promise<Halt> {
@@ -254,6 +271,44 @@ test("the page looks again by itself only when the time for a second person is o
   assert.equal(k01.calls.length, 2);
 });
 
+test("the same order goes out again with the same key until it has an answer", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  const { ordering } = book;
+  k01.failing.set("order", "no_connection");
+  await ordering.send(ORDER);
+  assert.deepEqual(stateOf(book), ["failed", true]);
+  k01.failing.set("order", "undecided");
+  await ordering.send({ ...ORDER });
+  assert.deepEqual(stateOf(book), ["failed", false]);
+  await ordering.send({ ...ORDER, effect: "read_only" });
+  k01.failing.clear();
+  await ordering.send({ ...ORDER, effect: "read_only" });
+  assert.deepEqual(stateOf(book), ["done", undefined]);
+  await ordering.send({ ...ORDER, effect: "read_only" });
+  const [first, second, third, fourth, fifth] = k01.keys;
+  assert.equal(first, second);
+  assert.equal(third, fourth);
+  assert.equal(new Set([first, third, fifth]).size, 3);
+  assert.deepEqual(
+    book.state.now().found?.halts.map(({ id }) => id),
+    ["new", "1"],
+  );
+  ordering.forget();
+  assert.deepEqual(stateOf(book), ["none", undefined]);
+});
+
+test("a halt can be ordered when nobody can say what is halted", async () => {
+  const { book, k01 } = bookWith([]);
+  k01.failing.set("rights", "halts_unknown").set("list", "halts_unknown");
+  await book.look();
+  await Promise.all([book.ordering.send(ORDER), book.ordering.send(ORDER)]);
+  assert.equal(k01.keys.length, 1);
+  const { found, missed } = book.state.now();
+  assert.deepEqual([found?.halts.length, found?.isComplete], [1, false]);
+  assert.equal(missed?.text, "halts_unknown");
+});
+
 test("a page that nobody sees does not look", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
   const { book, k01 } = bookWith([pending("1", OTHER)]);
@@ -303,6 +358,12 @@ test("a consent needs a justification and a time that can be", () => {
     assert.deepEqual(consentOf(why, minutes), { faults: { minutes: "no_minutes" } });
   }
 });
+
+/** Returns how it stands with the order of a person, and whether nobody knows it. */
+function stateOf({ ordering }: HaltBook): [string, boolean | undefined] {
+  const state = ordering.state.now();
+  return [state.kind, state.kind === "failed" ? state.isUncertain : undefined];
+}
 
 /** Returns the book of a person over a K01 with some halts. */
 function bookWith(halts: Halt[]): { readonly book: HaltBook; readonly k01: FakeHalts } {

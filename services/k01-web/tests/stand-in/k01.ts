@@ -135,7 +135,8 @@ export class K01 {
       this.#checkProof(operation, request);
       if (this.brake.knows(operation.id)) {
         const body = operation.request && (await this.#bodyOf(operation, request));
-        const wish = { path: pathname, searchParams, body };
+        const key = request.headers["idempotency-key"]?.toString();
+        const wish = { path: pathname, searchParams, body, key };
         this.brake.answer(operation.id, wish, this.person, response);
       } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";

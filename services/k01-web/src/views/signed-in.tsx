@@ -87,7 +87,7 @@ export function SignedIn({ access, assistant, halts, places, post, state }: Sign
           whereabouts={watch.area}
         />
         {page === MESSAGES && <MessagesPage inbox={inbox} session={state.session} />}
-        {page === HALTS && <HaltsPage book={book} />}
+        {page === HALTS && <HaltsPage area={state.session.area} book={book} />}
         {!PAGES.has(page) && (
           <>
             <Headline>{application.name}</Headline>

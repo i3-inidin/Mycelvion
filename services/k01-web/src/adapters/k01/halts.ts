@@ -1,12 +1,13 @@
 // The halts as K01 has them from K14 (contract k01.api.v1).
 
 import type { Halt, Release, Return, Rights } from "../../domain/halts/halt.ts";
-import type { Halts, Page } from "../../domain/halts/halts.ts";
+import type { Halts, Ordered, Page } from "../../domain/halts/halts.ts";
+import type { Order } from "../../domain/halts/order.ts";
 import type { Consent } from "../../domain/halts/release.ts";
 import { Trouble } from "../../domain/trouble.ts";
 import type { Api } from "./api.ts";
 import { answered, isMissing } from "./failures.ts";
-import type { Halt as Sent, HaltView } from "./generated/k01.api.v1.ts";
+import type { Halt as Sent, HaltOrder, HaltView } from "./generated/k01.api.v1.ts";
 
 /** How many halts come at once: as many as the contract allows. */
 const LIMIT = 200;
@@ -58,6 +59,14 @@ export class K01Halts implements Halts {
     return viewed(body, asked);
   }
 
+  /** Halts something. The same order with the same key is taken only once. */
+  async order(order: Order, key: string): Promise<Ordered> {
+    const asked = Date.now();
+    const input = { "Idempotency-Key": key, body: sentOf(order) };
+    const { body } = await answered(this.#api.call("orderHalt", input));
+    return { halt: viewed(body, asked), check: body.target_check ?? "not_checked" };
+  }
+
   /** Confirms a halt of the installation as the second person, as they have seen it. */
   async confirm({ id: halt, revision }: Halt): Promise<Halt> {
     const asked = Date.now();
@@ -77,6 +86,17 @@ export class K01Halts implements Halts {
     const { body } = await answered(this.#api.call("releaseHalt", { halt, body: sent }));
     return viewed(body, asked);
   }
+}
+
+/** Returns an order as K01 takes it. Which scope has a target, the domain has made sure of. */
+export function sentOf({ scope, target, effect, reason, text, review }: Order): HaltOrder {
+  return {
+    scope,
+    ...(target !== undefined && { target }),
+    effect,
+    reason: { code: reason, ...(text !== undefined && { text }) },
+    ...(review !== undefined && { review_ref: review }),
+  } as HaltOrder;
 }
 
 /** Returns the halt of an answer. */

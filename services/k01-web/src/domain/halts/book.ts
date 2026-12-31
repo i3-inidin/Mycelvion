@@ -4,6 +4,7 @@ import { Changing } from "../changing.ts";
 import { Trouble, troubleIn, type TroubleText } from "../trouble.ts";
 import { groupOf, type Halt, hasSpoken, waitsUntil } from "./halt.ts";
 import type { Act, BookState, Failure, Found, Halts } from "./halts.ts";
+import { Ordering } from "./ordering.ts";
 import type { Consent } from "./release.ts";
 
 /** Milliseconds after which the book looks when a time is over. K14 may need a moment for it. */
@@ -40,6 +41,8 @@ const EMPTY: BookState = {
 export class HaltBook {
   /** What there is to show now. */
   readonly state = new Changing<BookState>(EMPTY);
+  /** What the person wants to halt. */
+  readonly ordering: Ordering;
   /** The pseudonym of the person. */
   readonly person: string;
   readonly #halts: Halts;
@@ -51,6 +54,13 @@ export class HaltBook {
   constructor(halts: Halts, person: string) {
     this.#halts = halts;
     this.person = person;
+    this.ordering = new Ordering({
+      send: (order, key) => halts.order(order, key),
+      take: (halt) => {
+        this.#take(halt);
+        this.#wait();
+      },
+    });
   }
 
   /** Begins to show the halts. */

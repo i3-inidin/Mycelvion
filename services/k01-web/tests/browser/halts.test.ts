@@ -118,7 +118,7 @@ test("a consent that has arrived counts although its answer was lost", async (t)
   const { k01, page } = await open(t, (k01) => {
     k01.brake.halts = [haltWith(1)];
   });
-  k01.brake.losesNext = true;
+  k01.brake.losesAnswers = true;
   await agree(page);
   await page.getByText("The halt has been lifted and is now under observation.").waitFor();
   assert.equal(await page.getByRole("alert").count(), 0);
