@@ -202,8 +202,9 @@ func TestPeopleReadTheRulesOfTheirArea(t *testing.T) {
 	if err != nil || names(found) != "default.a@1 sales.own@3" {
 		t.Errorf("%s, %v", names(found), err)
 	}
-	asked := fmt.Sprintf("%s on %s %s", here.asked.Action, here.asked.Resource.Type, here.asked.Resource.ID)
-	if asked != "rule.read on RuleSet sales" {
+	about := here.asked.Resource
+	asked := fmt.Sprintf("%s on %s %s of %s", here.asked.Action, about.Type, about.ID, about.Attributes["area"])
+	if asked != "rule.read on RuleSet sales of sales" {
 		t.Errorf("K03 is asked about %s", asked)
 	}
 	if found, err := library.Version(t.Context(), "sales", "sales.own", 3); err != nil || found.Area != "sales" {

@@ -173,7 +173,9 @@ func (l *Library) InForce(ctx context.Context) ([]Document, error) {
 // Read returns every version of the documents of an area and of the product, for the person behind the call.
 func (l *Library) Read(ctx context.Context, area wire.Area) ([]Document, error) {
 	decided, err := l.Rights.Decide(ctx, decision.Question{
-		Action: "rule.read", Resource: decision.Resource{Type: "RuleSet", ID: string(area)},
+		Action: "rule.read", Resource: decision.Resource{
+			Type: "RuleSet", ID: string(area), Attributes: map[string]any{"area": area},
+		},
 	})
 	if err != nil {
 		return nil, err
