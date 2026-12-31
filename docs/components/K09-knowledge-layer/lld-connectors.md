@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (syncs of sources without tokens and long syncs 3, what is tried again and what is not 4, health 5, the library is built 8) |
+| **Version** | 31 Dec 2026, draft 0.3 (the adapter for a directory of files 2.1; before: syncs of sources without tokens and long syncs 3, what is tried again and what is not 4, health 5) |
 | **Part 1** | [lld.md](lld.md), above all 2.4 (setting up a source), 3.1 (ingest), 3.2 (rights per standard) and 3.4 (deletion) |
 | **Contracts** | [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), which every worker answers; [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), which it calls |
 | **Decisions** | [ADR-0003](../../decisions/ADR-0003.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0035](../../decisions/ADR-0035.md), [ADR-0037](../../decisions/ADR-0037.md), [ADR-0044](../../decisions/ADR-0044.md) |
@@ -47,6 +47,24 @@ What an adapter has to keep:
 - An adapter that cannot see its source says so. An answer without items means that the source is empty, and then K09 deletes what it has.
 - An item that the worker may no longer read counts as gone, because whoever took this right away wanted that.
 - A token promises that changes of sharing are found with it as well. A source with rights of its own that does not report them gets no token from its adapter, so every sync goes through all of it.
+
+### 2.1 Files in a directory
+
+`k09-connector-files`, standard `files` ([ADR-0044](../../decisions/ADR-0044.md)). The operator gives the container a directory; the worker reads it and nothing else.
+
+| Of an item | Where it comes from |
+|---|---|
+| ID | The path below the directory. A file that is moved is a new one |
+| Version | Its size and the times at which its content and its directory entry changed last |
+| Container | The directory at the top in which it is; the mapping gives it its readers. A file at the top is in none, so only the entry `*` of a mapping covers it |
+| Title, format | The name of the file and its ending. With an unknown ending K09 keeps the file, but nobody finds it by its content |
+| Author | Unknown. Its passages count as external, unless the administrator says that the source is `curated` (part 1, 9) |
+
+- No token: every sync goes through all names and reads the files whose version is another one.
+- A directory without any file counts as a share that is not connected (ADR-0044), also when it loses its files while a sync runs.
+- A link is not there, neither for a file nor for a directory, also when it takes the place of one after the worker has seen it. Otherwise somebody who may write where many read could show them a file from where few read.
+- Names that begin with a dot, and the locks of Office (`~$`), are not there either.
+- A file that changes while the worker reads it is left out until the next sync. Half a file never reaches K09.
 
 ## 3. Syncs
 
@@ -111,6 +129,6 @@ Every worker passes the same tests, with a stand-in for K09 that keeps the contr
 
 | Design | Code | Why |
 |---|---|---|
-| Adapters (2) | The library is there with an adapter for its tests; no worker is | They come next |
+| Adapters (2) | Only the one for files | Microsoft Graph comes next, then the other standards of ADR-0003 |
 | Items left out (4) | After a restart the worker knows only how many there are. It tries them again with the next full sync, within 7 days | K09 keeps their number, not their names |
 | Change notifications (`receiveNotification`) | `k09.unavailable.not_built`; changes are found by delta syncs | A source outside would have to reach into the installation, which needs an entry of its own |
