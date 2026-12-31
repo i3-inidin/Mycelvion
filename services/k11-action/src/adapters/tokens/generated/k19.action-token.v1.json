@@ -513,6 +513,12 @@
       "minLength": 1,
       "maxLength": 256
      },
+     "space": {
+      "description": "Knowledge space to which the source of a document belongs, if it belongs to one",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
      "kind": {
       "type": "string",
       "minLength": 1,

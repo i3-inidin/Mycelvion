@@ -272,8 +272,7 @@
      },
      "expected": {
       "type": "boolean",
-      "description": "Whether the rule speaks (denies",
-      "refers or relaxes) in this case": null
+      "description": "Whether the rule speaks (denies, refers or relaxes) in this case"
      },
      "input": {
       "$ref": "#/$defs/k11-rulebook.RuleInput"
