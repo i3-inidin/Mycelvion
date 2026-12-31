@@ -55,7 +55,7 @@ func TestEveryChangeIsJudged(t *testing.T) {
 		"nobody knows":                 {fault: away, repeated: true, state: "Nobody knows", reason: "no answer"},
 	} {
 		again := 0
-		one := change{name: "something happens", repeated: each.repeated}
+		one := afterBackup{name: "something happens", repeated: each.repeated}
 		one.do = func(context.Context) error { again++; return nil }
 		one.done = func(context.Context) (bool, error) {
 			if each.fault != nil {
@@ -65,8 +65,8 @@ func TestEveryChangeIsJudged(t *testing.T) {
 			each.done = each.done[1:]
 			return found, nil
 		}
-		r := &restoring{changes: []change{one}}
-		err := r.judge(t.Context(), "the databases", func(one change) bool { return one.repeated })
+		r := &restoring{changes: []afterBackup{one}}
+		err := r.judge(t.Context(), "the databases", func(one afterBackup) bool { return one.repeated })
 		switch {
 		case each.reason == "" && err != nil, each.reason != "" && !strings.Contains(errorText(err), each.reason):
 			t.Errorf("%s: %v", name, err)

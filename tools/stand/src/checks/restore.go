@@ -30,7 +30,7 @@ const erasures = "k17"
 type restoring struct {
 	callers
 	// changes happened after the backup.
-	changes []change
+	changes []afterBackup
 	// halt is the one that two people have ordered for the restore.
 	halt  wire.ID
 	table strings.Builder
@@ -123,7 +123,7 @@ func (r *restoring) whole(ctx context.Context) error {
 			return err
 		}},
 		step{"what is left", func(ctx context.Context) error {
-			return r.judge(ctx, "the databases", func(each change) bool { return each.repeated })
+			return r.judge(ctx, "the databases", func(each afterBackup) bool { return each.repeated })
 		}},
 	)
 }
@@ -197,7 +197,7 @@ func (r *restoring) reopen(ctx context.Context) error {
 
 // judge looks at what is left of the changes as soon as every unit is ready. Those that are to be left must be.
 // The others must be gone, because the document says so, and people do them again.
-func (r *restoring) judge(ctx context.Context, back string, stays func(change) bool) error {
+func (r *restoring) judge(ctx context.Context, back string, stays func(afterBackup) bool) error {
 	var faults []error
 	for _, each := range r.changes {
 		var (

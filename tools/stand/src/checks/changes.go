@@ -23,8 +23,8 @@ const (
 	occasion = "The stand looks at what is left after a restore."
 )
 
-// change is something that somebody has done after the backup and that a restore must not undo.
-type change struct {
+// afterBackup is something that somebody has done after the backup and that a restore must not undo.
+type afterBackup struct {
 	name string
 	// do does it, or does it again. done reports whether it is in effect.
 	do   func(ctx context.Context) error
@@ -36,12 +36,12 @@ type change struct {
 }
 
 // changes prepares everything, so that it is in the backup, and returns what then happens to it.
-func (c callers) changes(ctx context.Context) ([]change, error) {
+func (c callers) changes(ctx context.Context) ([]afterBackup, error) {
 	var (
-		made   []change
+		made   []afterBackup
 		faults []error
 	)
-	for _, prepare := range []func(context.Context) (change, error){
+	for _, prepare := range []func(context.Context) (afterBackup, error){
 		c.switchedOff, c.destroyed, c.forgotten, c.removed, c.leftAgain,
 	} {
 		one, err := prepare(ctx)
@@ -69,9 +69,9 @@ func (c callers) visits(name, contract string) asks {
 }
 
 // switchedOff switches a feature on. Later somebody switches it off.
-func (c callers) switchedOff(ctx context.Context) (change, error) {
+func (c callers) switchedOff(ctx context.Context) (afterBackup, error) {
 	about, administrator := map[string]string{"feature": unused}, c.visits("feature-admins-1", featuresContract)
-	one := change{name: "a feature is switched off", repeated: true}
+	one := afterBackup{name: "a feature is switched off", repeated: true}
 	one.do = func(ctx context.Context) error {
 		return administrator(ctx, "deactivateFeature", client.Input{
 			Path: about, Body: map[string]any{"areas": []string{home}, "reason": occasion},
@@ -105,10 +105,10 @@ func (c callers) switchedOff(ctx context.Context) (change, error) {
 }
 
 // destroyed stores a credential for K11. Later somebody destroys it.
-func (c callers) destroyed(ctx context.Context) (change, error) {
+func (c callers) destroyed(ctx context.Context) (afterBackup, error) {
 	about := map[string]string{"owner": "k11", "name": place}
 	administrator := c.visits("secret-admins-1", vaultContract)
-	one := change{name: "a credential is destroyed", repeated: true}
+	one := afterBackup{name: "a credential is destroyed", repeated: true}
 	one.do = func(ctx context.Context) error {
 		body := map[string]any{"reason": occasion}
 		return administrator(ctx, "destroySecretVersions", client.Input{Path: about, Body: body}, nil)
@@ -128,13 +128,13 @@ func (c callers) destroyed(ctx context.Context) (change, error) {
 }
 
 // forgotten begins a conversation with the assistant. Later its person deletes it.
-func (c callers) forgotten(ctx context.Context) (change, error) {
+func (c callers) forgotten(ctx context.Context) (afterBackup, error) {
 	var begun struct {
 		ID string `json:"id"`
 	}
 	person := c.visits("staff-1", assistantContract)
 	about := func() client.Input { return client.Input{Path: map[string]string{"conversation": begun.ID}} }
-	one := change{name: "a conversation is deleted", repeated: true}
+	one := afterBackup{name: "a conversation is deleted", repeated: true}
 	one.do = func(ctx context.Context) error { return person(ctx, "deleteConversation", about(), nil) }
 	one.done = func(ctx context.Context) (bool, error) {
 		err := person(ctx, "getConversation", about(), nil)
@@ -149,7 +149,7 @@ func (c callers) forgotten(ctx context.Context) (change, error) {
 
 // removed puts a second file into the source of the knowledge check and waits until people find it. Later the
 // file is gone, and K09 has to notice that.
-func (c callers) removed(ctx context.Context) (change, error) {
+func (c callers) removed(ctx context.Context) (afterBackup, error) {
 	const name = handbook + "/supper.txt"
 	finds := func(ctx context.Context) ([]wire.ID, error) {
 		who, err := c.reader(ctx, "staff-1")
@@ -159,7 +159,7 @@ func (c callers) removed(ctx context.Context) (change, error) {
 		return who.finds(ctx, false)
 	}
 	var passage wire.ID
-	one := change{name: "a document is deleted at its source", repeated: true, atSource: true}
+	one := afterBackup{name: "a document is deleted at its source", repeated: true, atSource: true}
 	one.done = func(ctx context.Context) (bool, error) {
 		found, err := finds(ctx)
 		return err == nil && !slices.Contains(found, passage), err
@@ -193,8 +193,8 @@ func (c callers) removed(ctx context.Context) (change, error) {
 
 // leftAgain signs somebody in. Later they sign out. K02 does not compare its database with the evidence chain,
 // so a restore undoes that whatever the chain has.
-func (c callers) leftAgain(ctx context.Context) (change, error) {
-	one := change{name: "somebody signs out"}
+func (c callers) leftAgain(ctx context.Context) (afterBackup, error) {
+	one := afterBackup{name: "somebody signs out"}
 	started, end := callctx.With(ctx, callctx.NewCall("operations"))
 	defer end()
 	who, err := c.signIn(started, "staff-2")
