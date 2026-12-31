@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.27.2
+  version: 0.28.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -169,7 +169,8 @@ paths:
         K01 redirects the browser here with the request_uri from pushAuthorization, which is good
         once. K02 sets a cookie by which it recognises the browser when it comes back from the IDM.
         If the IDM cannot be asked, the browser goes back to K01 with the error
-        temporarily_unavailable. K01's outer edge passes this path and that of callback on to K02.
+        temporarily_unavailable, during a halt also with error_class (see callback). K01's outer edge
+        passes this path and that of callback on to K02.
       parameters:
         - { name: client_id, in: query, required: true, schema: { type: string } }
         - { name: request_uri, in: query, required: true, schema: { type: string } }
@@ -190,8 +191,13 @@ paths:
         person is and sends the browser back to the address in the pushed request: with code, state
         and iss (RFC 9207), or with error, state and iss. The errors are access_denied (the person
         may not sign in), login_required (K01 starts again with prompt=login), temporarily_unavailable
-        and server_error. The exact reason is in K13 (entry k02.sign-in) and in K02's log. A code is
-        good once and for 60 seconds.
+        and server_error. The exact reason is in K13 (entry k02.sign-in) and in K02's log.
+        temporarily_unavailable comes with error_class=halted when K02 cannot decide or prove anything
+        because a component it needs has halted or does not answer (class halted of a problem), so that K01
+        can tell the person that the platform is paused. Without error_class the IDM or something else is
+        away for a while. The value goes through a browser, so it only chooses the text and never grants or
+        ends anything; K01 treats any other value as if there were none. A code is good once and for 60
+        seconds.
       parameters:
         - { name: connection, in: path, required: true, schema: { type: string } }
         - { name: state, in: query, required: true, schema: { type: string } }
