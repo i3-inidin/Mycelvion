@@ -70,8 +70,10 @@ func (n *neighbour) told(does server.Handlers) server.Handlers {
 			}
 			answer, err := handler(ctx, request)
 			select {
-			case <-ctx.Done():
 			case <-time.After(delay):
+			case <-ctx.Done():
+				// The caller gives up at the same moment, and an answer could still reach it before that.
+				time.Sleep(min(delay, time.Second))
 			}
 			return answer, err
 		}
