@@ -97,15 +97,15 @@ func (n *Node) newAnswers() *http.Server {
 	routes.HandleFunc("GET "+own+pathStanding, answering(func(*http.Request) (standing, error) {
 		return n.standing(), nil
 	}))
-	routes.HandleFunc("GET "+own+pathProgress, answering(func(*http.Request) (progress, error) {
-		return n.verify()
+	routes.HandleFunc("GET "+own+pathProgress, answering(func(r *http.Request) (progress, error) {
+		return n.verify(r.Context())
 	}))
 	routes.HandleFunc("POST "+own+pathCommands, answering(func(r *http.Request) (applied, error) {
 		var command halts.Command
 		if err := json.UnmarshalRead(r.Body, &command, json.RejectUnknownMembers(true)); err != nil {
 			return applied{}, fmt.Errorf("read the command: %w", err)
 		}
-		return n.write(command)
+		return n.write(r.Context(), command)
 	}))
 	return &http.Server{
 		Handler:           http.MaxBytesHandler(routes, maxMessage),

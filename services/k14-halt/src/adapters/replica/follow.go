@@ -95,7 +95,11 @@ func (n *Node) confirm(ctx context.Context) error {
 	if !n.standing().Data {
 		return errors.Join(errNotFormed, n.form(ctx))
 	}
-	return n.catchUp(ctx)
+	err := n.catchUp(ctx)
+	if trouble := n.files.log.trouble(); err != nil && trouble != nil {
+		return fmt.Errorf("%w (%w)", trouble, err)
+	}
+	return err
 }
 
 // catchUp waits until the book has everything that the leader knows now.
@@ -107,7 +111,7 @@ func (n *Node) catchUp(ctx context.Context) error {
 	if err := n.machine.wait(ctx, reached.Position); err != nil {
 		return err
 	}
-	return n.join(reached.Cluster)
+	return n.join(ctx, reached.Cluster)
 }
 
 // askLeader returns how far the log of the cluster is.
@@ -117,19 +121,20 @@ func (n *Node) askLeader(ctx context.Context) (progress, error) {
 	case err != nil:
 		return reached, err
 	case leader == n.settings.Node:
-		return n.verify()
+		return n.verify(ctx)
 	default:
 		return reached, n.peers.ask(ctx, leader, pathProgress, nil, &reached)
 	}
 }
 
 // join makes the node a member of a cluster whose data it has. From then on it votes.
-func (n *Node) join(cluster string) error {
+func (n *Node) join(ctx context.Context, cluster string) error {
 	switch own := n.name(); own {
 	case cluster:
 		return nil
 	case "":
-		if err := n.files.keepMember(member{n.settings.Node, cluster}); err != nil {
+		owner := member{n.settings.Node, cluster}
+		if err := within(ctx, func() error { return n.files.keepMember(owner) }); err != nil {
 			return err
 		}
 		n.cluster.Store(&cluster)
@@ -168,7 +173,7 @@ func (n *Node) form(ctx context.Context) error {
 	if agree < needed {
 		return fmt.Errorf("%d of %d nodes are ready to form a cluster: %w", agree, needed, missing)
 	}
-	return n.begin()
+	return n.begin(ctx)
 }
 
 // reply is what a node says about itself, or why it says nothing.
@@ -200,8 +205,8 @@ func (n *Node) askAll(ctx context.Context) <-chan reply {
 }
 
 // begin gives raft the nodes of the new cluster. Every node does so with the same list.
-func (n *Node) begin() error {
-	if err := n.join(n.permitted()); err != nil {
+func (n *Node) begin(ctx context.Context) error {
+	if err := n.join(ctx, n.permitted()); err != nil {
 		return err
 	}
 	var cluster raft.Configuration
@@ -209,7 +214,7 @@ func (n *Node) begin() error {
 		server := raft.Server{ID: raft.ServerID(node), Address: raft.ServerAddress(node)}
 		cluster.Servers = append(cluster.Servers, server)
 	}
-	err := n.raft.BootstrapCluster(cluster).Error()
+	err := within(ctx, func() error { return n.raft.BootstrapCluster(cluster).Error() })
 	if err != nil && !errors.Is(err, raft.ErrCantBootstrap) { // another node was faster
 		return fmt.Errorf("form a cluster: %w", err)
 	}

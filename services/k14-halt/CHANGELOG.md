@@ -15,3 +15,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - K14 has K19 revoke the open action tokens of what is halted, and tries until that is done or the halt is over. The halt and the health report show what is open.
 - K15 gets the number and the age of the halts in force by scope, how many halts and releases of the installation wait for a second person, and for how long something waits for K13, the transport or K19.
 - People and K21 order halts; the second person confirms one of the installation; people release halts, signed by K18, and see those that they may order or release. While K03 is away, a remembered role is enough to halt.
+- An instance whose volume hangs or is full counts as lost: the others elect another leader, and the instance says why it does not vouch. It no longer ends its process then, and comes back when the volume does.
