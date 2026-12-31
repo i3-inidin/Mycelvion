@@ -81,14 +81,14 @@ class Messages(Installation):
         self.assertEqual(found, ["document.note: is required now", "document.note: is accepted now"])
 
     def test_writers_of_evidence_keep_their_types_and_fields(self) -> None:
-        def types(fields: dict, writers: list[str]) -> dict:
+        def types(fields: dict, writers: list[str], **more: bool) -> dict:
             head = {"contract": "k13.event-types.v1", "version": "0.1.0", "retention_classes": {}}
-            return {**head, "types": {"f.access": {"version": 1, "writers": writers, "fields": fields}}}
+            return {**head, "types": {"f.access": {"version": 1, "writers": writers, "fields": fields, **more}}}
 
-        def compare(fields: dict, writers: list[str]) -> list[str]:
+        def compare(fields: dict, writers: list[str], **more: bool) -> list[str]:
             second = {"version": "0.1.0", "types": {}}
             old = {"k13-event-types.yaml": types(known, ["k03", "k09"]), "k13-event-types.operations.yaml": second}
-            new = {**old, "k13-event-types.yaml": types(fields, writers)}
+            new = {**old, "k13-event-types.yaml": types(fields, writers, **more)}
             return self.compare(old, new)["k13.event-types.v1"].breaking
 
         known = {"decision": {"type": "code", "values": ["allowed", "denied"]}, "step": {"type": "number"}}
@@ -98,6 +98,9 @@ class Messages(Installation):
         fewer = {**known, "decision": {"type": "code", "values": ["allowed"]}}
         self.assertEqual(compare(fewer, ["k03", "k09"]), ['f.access fields.decision: value "denied" is gone'])
         self.assertEqual(compare(known, ["k09"]), ["k03 may no longer write f.access"])
+        # The units of a component lose what its name allowed them.
+        found = compare(known, ["k03", "k09"], exact=True)
+        self.assertEqual(found, ["f.access: only k03, k09 may write it, and no other unit"])
 
     def test_error_codes_keep_what_they_ask_the_caller_to_do(self) -> None:
         entry = {"code": "invalid.name", "status": 400, "reaction": "abort", "title": "A", "admin_message": "B"}

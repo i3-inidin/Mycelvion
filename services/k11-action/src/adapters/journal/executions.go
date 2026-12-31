@@ -48,21 +48,46 @@ func (j *Journal) Settled(ctx context.Context, tx pgx.Tx, settled execution.Exec
 	return j.leave(ctx, tx, room{declared.Reservation, settled.Counts(), declared.Purpose, declared.Run})
 }
 
+// Resolved says and proves the outcome of an execution that nobody knew at first. The attempt gets a second
+// entry. K16 hears nothing: it has counted the action when its outcome was unknown, and cannot take that back.
+func (j *Journal) Resolved(ctx context.Context, tx pgx.Tx, resolved execution.Execution) error {
+	declared := resolved.Declared
+	outcome := waiting{
+		Type: actionExecuted, Purpose: declared.Purpose, Run: declared.Run, Settles: resolved.ID,
+		Tells: &telling{executionUnresolved, unresolved(resolved)},
+	}
+	if err := j.prove(ctx, tx, outcome, outcomeOf(resolved)); err != nil {
+		return err
+	}
+	return j.end(ctx, tx, declared, endOf(declared, resolved.End()))
+}
+
 // known returns the event about an outcome that is known.
 func known(settled execution.Execution) map[string]any {
 	declared := settled.Declared
-	return map[string]any{
+	said := map[string]any{
 		"execution": settled.ID, "run": declared.Run, "action": declared.Action, "tool": subject(declared.Tool),
 		"state": settled.State,
 	}
+	if settled.BlockReason != "" {
+		said["block_reason"] = settled.BlockReason
+	}
+	return said
 }
 
-// unresolved returns the event about an outcome that nobody knows, without the entry that it cites.
+// unresolved returns the event about an outcome that nobody knows, or did not know at first, without the entry
+// that it cites.
 func unresolved(settled execution.Execution) map[string]any {
 	declared := settled.Declared
 	said := map[string]any{
 		"execution": settled.ID, "token": declared.Token.ID, "run": declared.Run, "action": declared.Action,
 		"tool": subject(declared.Tool), "resolved_as": "pending",
+	}
+	if settled.State != execution.Unresolved {
+		said["resolved_as"] = settled.State
+	}
+	if settled.ResolvedBy != "" {
+		said["resolved_by"] = settled.ResolvedBy
 	}
 	if declared.Acting.IsAgent() {
 		said["agent"] = declared.Acting
@@ -81,6 +106,12 @@ func outcomeOf(settled execution.Execution) map[string]any {
 	}
 	if settled.Reference != "" {
 		said["target_ref"] = wire.SHA256([]byte(settled.Reference))
+	}
+	if settled.ResolvedBy != "" {
+		said["resolved_by"] = settled.ResolvedBy
+	}
+	if settled.BlockReason != "" {
+		said["block_reason"] = settled.BlockReason
 	}
 	return said
 }

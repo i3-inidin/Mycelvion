@@ -8,11 +8,11 @@ info:
   tags:
   - name: k14
     description: "K14 Kill switch"
-  version: "0.2.1"
+  version: "0.2.2"
   description: >
     K14 events (K14 LLD, section 3.6), as CloudEvents 1.0. Crossings do not rely on these events; they
     follow the state endpoint and stream of k14.halt.v1. The events are for components that have to do
-    something once because of a halt, such as K02, which revokes runtimes and tokens. The time of an
+    something once because of a halt, such as K02, which ends the runtimes of halted agents. The time of an
     event is the time of the change, also when K14 could publish it only later.
   license:
     name: AGPL-3.0-only

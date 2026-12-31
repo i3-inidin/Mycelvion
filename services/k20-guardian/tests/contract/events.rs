@@ -84,6 +84,21 @@ async fn a_payment_that_was_sent_is_not_called_blocked_when_it_comes_again() {
     ended.await.unwrap();
 }
 
+#[tokio::test]
+async fn a_broken_connection_is_no_block_and_the_payment_can_still_be_sent() {
+    let around = Around::start().await;
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
+        unit.is_ready().await;
+        let call = Call::start("system.tool-call");
+        let payment = request(&around, &call, &ORDER);
+        unit.sender.send_a_part(payment).await;
+        forwarded(&pay(&around, &unit).await);
+        assert_eq!(waiting(&around).await, [] as [Value; 0]);
+        assert_eq!(around.kernel.chain.entries("h.guardian"), []);
+    });
+    ended.await.unwrap();
+}
+
 /// What somebody has changed in a request.
 type Change = fn(&mut Request<Full<Bytes>>);
 

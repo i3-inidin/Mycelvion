@@ -8,6 +8,7 @@ contracts/k11-detector-corpus.yaml -> src/domain/detect/testdata/generated/k11.d
 contracts/k11-rulebook.schema.yaml -> src/domain/rulebook/generated/k11.rulebook.v1.json
 contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
 contracts/k04-events.asyncapi.yaml -> src/adapters/registry/generated/k04.events.v1.json
+contracts/k20-events.asyncapi.yaml -> src/adapters/guardians/generated/k20.events.v1.json
 contracts/k16-budget.openapi.yaml -> src/adapters/budget/generated/k16.budget.v1.json
 contracts/k16-errors.yaml -> src/adapters/neighbourstest/generated/k16.errors.v1.json
 contracts/k11-decision.schema.yaml -> src/adapters/tokens/generated/k11.decision.v1.json

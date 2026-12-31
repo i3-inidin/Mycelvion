@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: >
     The only way of an agent in its sandbox to the platform (K06 LLD part 2). The unit k06-proxy provides
     it, and only the agent program of K06 calls it. A sandbox has no certificate. It knows the proxy by

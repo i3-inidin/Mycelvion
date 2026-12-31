@@ -66,7 +66,8 @@ func TestWithoutAnAnswerNothingIsDecided(t *testing.T) {
 		reason, origin string
 		lost           int
 	}{
-		{name: "K02 is halted", fail: func() { s.Issuer.Fail("temporarily_unavailable") }},
+		{name: "K02 is halted", fail: func() { s.Issuer.Fail("temporarily_unavailable") },
+			origin: "k02.halted.evidence"},
 		{name: "K13 is halted", fail: func() { s.Chain.Fail("halted.provider") },
 			reason: "halted.evidence", origin: "k13.halted.provider"},
 		{name: "K04 is halted", fail: func() { s.registry.Fail("checkAdmission", "halted.provider") },

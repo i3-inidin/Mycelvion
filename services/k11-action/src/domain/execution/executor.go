@@ -23,6 +23,8 @@ const (
 	lasting = 2 * time.Minute
 	// settling is the part of it that is left for storing. By then nobody waits for the tool any more.
 	settling = 15 * time.Second
+	// Patience is enough for an event of a guardian to come when nothing is wrong.
+	Patience = 5 * time.Second
 )
 
 // Order is what somebody asks to be carried out.
@@ -90,9 +92,12 @@ type Records interface {
 	// Begin stores that an action is about to be sent. Its declaration is executed from then on, and its
 	// attempt waits for the outcome. declaration.ErrState means that the action is not allowed any more.
 	Begin(ctx context.Context, begun Execution) error
+	// Heard reports whether the guardian of an execution has said that it has blocked it (Block).
+	Heard(ctx context.Context, begun Execution) (bool, error)
 	// Settle stores the outcome and the end of the attempt; what K13, K16 and others have to know about it
-	// goes with them. declaration.ErrOvertaken means that somebody else has settled the execution.
-	Settle(ctx context.Context, settled Execution) error
+	// goes with them. It returns what it has stored, which is another outcome when the guardian has said so
+	// (Against). declaration.ErrOvertaken means that somebody else has settled the execution.
+	Settle(ctx context.Context, settled Execution) (Execution, error)
 	// Recant stores that an action is denied after all, with the end of its attempt. declaration.ErrState
 	// means that it was not allowed any more.
 	Recant(ctx context.Context, denied declaration.Declaration) error
@@ -124,6 +129,9 @@ type Executor struct {
 	Log          *slog.Logger
 	// Now is the clock: time.Now outside of tests.
 	Now func() time.Time
+	// Hearing is how long K11 waits for the event of a guardian when the adapter says that it has blocked an
+	// action; Patience when nothing is set.
+	Hearing time.Duration
 }
 
 // Execute carries out an action that was allowed, and returns what became of it. After most errors nothing

@@ -140,8 +140,10 @@ $defs:
         enum: [idempotent, verifiable, unverifiable]
       resolved_by:
         type: string
-        description: "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person"
-        enum: [target, observer, person]
+        description: >
+          Who resolved an unresolved execution: the target's answer, the observer (H5), the guardian that
+          has sent nothing (state blocked) or a person
+        enum: [target, observer, guardian, person]
       block_reason:
         type: string
         description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
@@ -150,7 +152,7 @@ $defs:
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   ExecutionResolution:
     type: object
-    description: "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)"
+    description: "A person's resolution of an unresolved execution (ADR-0034, K11 LLD 4)"
     required: [outcome, checked]
     additionalProperties: false
     properties:

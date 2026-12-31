@@ -45,7 +45,7 @@ type tree struct {
 
 // Entry is an entry as a test finds it in the chain.
 type Entry struct {
-	// Source is the component that wrote the entry, by its certificate.
+	// Source is the workload that wrote the entry, by its certificate. A reader gets the whole name.
 	Source string
 	// Area comes from the forwarded token.
 	Area    wire.Area
@@ -111,6 +111,17 @@ func (c *Chain) Only(t *testing.T, kind string) Entry {
 		t.Fatalf("%d entries of type %s, expected one", len(found), kind)
 	}
 	return found[0]
+}
+
+// Forge keeps an entry that the real K13 would refuse, such as one of a unit that does not write its type. It is
+// for tests of what a reader does with it.
+func (c *Chain) Forge(t *testing.T, entry Entry) {
+	t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.keep(entry); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // health says whether the chain takes entries.

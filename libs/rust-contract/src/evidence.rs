@@ -16,6 +16,8 @@ pub(crate) struct DescribedType {
     name: String,
     version: u32,
     writers: Vec<String>,
+    /// Whether the writers are names of units, and no other unit of a component is meant.
+    exact: bool,
     /// The name of the schema.
     pub(crate) fields: String,
 }
@@ -47,10 +49,21 @@ impl EvidenceType {
         self.described.version
     }
 
-    /// Reports whether a component may write entries of the type.
+    /// Reports whether the writers are names of units, because somebody acts upon the entries.
+    #[must_use]
+    pub fn exact(&self) -> bool {
+        self.described.exact
+    }
+
+    /// Reports whether a workload may write entries of the type. The name of a component stands for
+    /// all of its units, unless the type is exact.
     #[must_use]
     pub fn allows_writer(&self, workload: &str) -> bool {
-        includes(&self.described.writers, workload)
+        let writers = &self.described.writers;
+        if self.described.exact {
+            return writers.iter().any(|writer| writer == workload);
+        }
+        includes(writers, workload)
     }
 
     /// Checks the fields of an entry, given as a JSON object.

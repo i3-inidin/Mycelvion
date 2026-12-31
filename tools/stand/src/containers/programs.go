@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
@@ -74,6 +75,7 @@ func (s *Stand) companion(program installation.Unit) service {
 	}
 	if program.Keeper != "" {
 		settings["PROGRAM_DATABASE_LISTEN"] = companionName + ":" + databasePort
+		settings["DATABASE_CONNECTIONS"] = strconv.Itoa(programConnections)
 	}
 	for name, value := range settings {
 		described.Environment[setting(program, name)] = value

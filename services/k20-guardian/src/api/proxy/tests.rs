@@ -1,19 +1,14 @@
-//! What leaves the guardian towards the sender, and which bodies it does not take.
-
-use std::convert::Infallible;
-use std::future::ready;
+//! What leaves the guardian towards the sender.
 
 use bytes::Bytes;
-use http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
-use http_body_util::{BodyExt, Full};
+use http::{HeaderName, HeaderValue, Response, StatusCode};
+use http_body_util::BodyExt;
 use mycelvion_contract::{Catalogue, Contract};
 use serde_json::{Value, json};
 
-use super::{HEADER, Senders, Told, collect, forwarded, told};
+use super::{HEADER, Senders, Told, forwarded, told};
 use crate::api::ERRORS;
 use crate::config::Document;
-use crate::domain::block::Block;
-use crate::domain::rest::MAX_BODY;
 use crate::domain::sample::{Sample, TOKEN};
 use crate::domain::token::Claims;
 
@@ -92,16 +87,4 @@ async fn senders_learn_routes_and_headers_but_not_where_the_tool_is() {
         "correlation_header": "X-Request-Reference", "routes": described["rest"]["routes"],
     });
     assert_eq!(guide, expected);
-}
-
-#[tokio::test]
-async fn a_body_is_read_within_limits_and_has_nothing_after_it() {
-    let whole = collect(Full::<Bytes>::from(vec![b' '; MAX_BODY])).await;
-    assert_eq!(whole.unwrap().len(), MAX_BODY);
-    let large = collect(Full::<Bytes>::from(vec![b' '; MAX_BODY + 1])).await;
-    assert_eq!(large, Err(Block::unsupported("size")));
-    let late = HeaderMap::from_iter([(HEADER, HeaderValue::from_static("forwarded"))]);
-    let late = ready(Some(Ok::<_, Infallible>(late)));
-    let trailers = collect(Full::<Bytes>::from("{}").with_trailers(late)).await;
-    assert_eq!(trailers, Err(Block::unsupported("header")));
 }

@@ -120,6 +120,62 @@ func TestAFormKnowsTheRun(t *testing.T) {
 	}
 }
 
+// A caller without a certificate is refused by the checks before the handler too, so its form cannot be the
+// work of the handler.
+func TestACallerWithoutACertificateHasAFormOfItsOwn(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	says := func(text string) map[string]server.Form {
+		return map[string]server.Form{"readOpen": func(*problem.Problem) *server.Answer {
+			return server.JSON(http.StatusServiceUnavailable, note{text})
+		}}
+	}
+	running := start(t, func(settings *server.Settings) {
+		settings.InFlight = 1
+		settings.Provided[0].Forms, settings.Provided[0].Strangers = says("too busy"), says("not now")
+		settings.Provided[0].Handlers["readNote"] = func(context.Context, *server.Request) (*server.Answer, error) {
+			close(entered)
+			<-release
+			return server.JSON(http.StatusOK, note{"slow"}), nil
+		}
+	})
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		running.call("k05", "GET", "/v1/notes/1", "", nil)
+	}()
+	<-entered
+	known, stranger := running.installation.Identity("k05").Transport("k09"), running.stranger()
+	defer known.CloseIdleConnections()
+	defer stranger.CloseIdleConnections()
+	for transport, expected := range map[*http.Transport]string{known: "too busy", stranger: "not now"} {
+		if status, body := running.open(transport); status != http.StatusServiceUnavailable ||
+			body != `{"text":"`+expected+`"}` {
+			t.Errorf("status %d, %s instead of %s", status, body, expected)
+		}
+	}
+	close(release)
+	<-ended
+}
+
+// open calls readOpen over a connection and returns the answer as it came.
+func (c *component) open(transport *http.Transport) (int, string) {
+	c.t.Helper()
+	request, err := http.NewRequestWithContext(c.t.Context(), http.MethodGet, c.address+"/v1/open", nil)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	response, err := (&http.Client{Transport: transport}).Do(request)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	read, err := io.ReadAll(response.Body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return response.StatusCode, string(read)
+}
+
 // lastOf returns the end of a run, because a note is short.
 func lastOf(run string) string { return run[max(0, len(run)-12):] }
 
@@ -186,5 +242,9 @@ func TestAFormNeedsAnOperation(t *testing.T) {
 	}}
 	if _, err := server.New(server.Settings{Provided: provided, Verifier: &callctx.Verifier{}}); err == nil {
 		t.Error("a form for an unknown operation is accepted")
+	}
+	provided[0].Strangers, provided[0].Forms = provided[0].Forms, nil
+	if _, err := server.New(server.Settings{Provided: provided, Verifier: &callctx.Verifier{}}); err == nil {
+		t.Error("a form for strangers and an unknown operation is accepted")
 	}
 }

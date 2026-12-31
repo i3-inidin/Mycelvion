@@ -34,6 +34,19 @@ func (s *Service) SignOut(ctx context.Context, value string) error {
 	return s.End(ctx, found.ID, Ended)
 }
 
+// SignOutIfOver ends the session only if its time is over, and returns ErrOver then. If the person has gone on
+// with it meanwhile it changes nothing and returns ErrGoesOn.
+func (s *Service) SignOutIfOver(ctx context.Context, value string) error {
+	goesOn, err := s.store.CloseIfOver(ctx, value)
+	if err != nil {
+		return err
+	}
+	if goesOn {
+		return ErrGoesOn
+	}
+	return ErrOver
+}
+
 // End ends a session. One that has ended already is no error.
 func (s *Service) End(ctx context.Context, id wire.ID, how End) error {
 	if err := s.store.End(ctx, id, how); err != nil {
