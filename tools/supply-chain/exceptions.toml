@@ -35,15 +35,45 @@ reason = "whoever uses them needs a program that has more rights than its caller
 until = 2027-03-30
 
 [[vulnerability]]
-target = "grafana/"
-names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+target = "grafana/loki:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"]
 reason = "only units of K15 reach the program, through a companion that limits what a request may hold. The program calls nobody, so it meets no foreign host name and no foreign server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "as for grafana/loki"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/grafana:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "only the plugins for data sources have them. grafana.ini leaves three switched on, which ask only the stores of K15, at the addresses in stores.yaml. A request can come only from K01, through a companion that limits what it may hold, and K01 has no way for people yet"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/grafana:"
+names = ["CVE-2026-21728", "CVE-2026-28377"]
+reason = "a false alarm: the plugin for Tempo uses the library as it was in September 2026, with both corrections (of February and March), but with the number 1.5.1. Both are faults of the server, which the plugin is not"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/alertmanager:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "only the metrics store reaches the program, through a companion that limits what a request may hold. The program can send messages, but its only receiver in alertmanager.yaml has no address, so it calls nobody. The first real receiver ends this reason"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/alertmanager:"
+names = ["CVE-2026-78661", "GO-2026-5932"]
+reason = "only the receiver for Telegram reads HTML, and alertmanager.yaml has none. Of the library for cryptography the program does not contain the part for OpenPGP"
 until = 2027-03-30
 
 [[vulnerability]]
 target = "prom/prometheus:"
 names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"]
-reason = "as for the programs of grafana: a companion before it, and no calls of its own"
+reason = "only units of K15 reach the program, through a companion that limits what a request may hold. It calls only the alert manager of K15, through the same companion, so it meets no foreign host name and no foreign server"
 until = 2027-03-30
 
 [[vulnerability]]
@@ -149,12 +179,6 @@ reason = "as for apache/tika: apt installs packages; the running container has n
 until = 2027-03-30
 
 [[unread]]
-target = "prom/prometheus:"
-path = "/bin/*"
-reason = "the names of BusyBox, all of them links to /bin/busybox, which the scanner knows. Nothing here starts a shell"
-until = 2027-03-30
-
-[[unread]]
 target = "opensearchproject/opensearch:"
 path = "/usr/share/opensearch/plugins/opensearch-knn/lib/*"
 reason = "libraries for the search with vectors, which K09 does in another program; no index here has a vector"
@@ -203,6 +227,19 @@ package = "github.com/cedar-policy/cedar-go"
 text = "sha256:1655edcbb2f7a4304842eab37a9c4df680835aa7b3f1c1da7823601a868f16ac"
 licence = "Apache-2.0"
 reason = "NOTICE of 1.9.5: only the line with the copyright, which belongs to the licence"
+
+[[licence]]
+target = ""
+package = "github.com/open-policy-agent/opa"
+text = "sha256:d64678da511cc3c76e1b20cd7074c102a62de0685d486eba144e3ff7b3ee60f3"
+licence = "Apache-2.0"
+reason = "internal/providers/aws/NOTICE.txt of 1.23.3: only the lines with the copyright of the AWS SDK for Go, from which this part of the module comes. They belong to its licence"
+
+[[licence]]
+target = ""
+package = "github.com/segmentio/asm"
+licence = "MIT-0"
+reason = "the licence MIT without its only condition (ADR-0041, point 5). OPA needs the package for its functions about tokens"
 
 [[licence]]
 target = "repository"

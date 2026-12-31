@@ -20,7 +20,8 @@ S3 knows no request without a signature, so the store needs an access key. The o
 
 1. Read the release notes of Garage for changes to `--single-node`, `--default-bucket`, their environment variables, and the format of the metadata.
 2. Set version and digest in `unit.json` and in `knowledgetest` of [go-knowledge](../../libs/go-knowledge/README.md), whose tests then run against the new version.
-3. The platform run in CI starts the store as it is described here.
+3. Name the lock file of its source in [`sources.toml`](../../tools/supply-chain/sources.toml). The program does not say what it is made of, so the scan in CI reads this file instead.
+4. The platform run in CI starts the store as it is described here.
 
 ## Security notes
 

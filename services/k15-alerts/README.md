@@ -4,7 +4,7 @@
 
 Collects the alerts of the metrics store ([k15-metrics](../k15-metrics/README.md)), makes one message of those that belong together, and passes it on to whoever has to know ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1 and 3). The store decides what an alert is, this unit who hears of it, how soon and how often.
 
-This is a program that is not ours: [Alertmanager](https://github.com/prometheus/alertmanager), licence Apache-2.0. `unit.json` says how it runs, `files/alertmanager.yaml` what it does. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-alerts`.
+This is a program that is not ours: [Alertmanager](https://github.com/prometheus/alertmanager), licence Apache-2.0. `unit.json` says how it runs, `files/alertmanager.yaml` what it does. The image without a shell (`distroless`) is used: in it is the program and nothing that could start another. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-alerts`.
 
 **Nobody gets a message yet.** K15 has no way outside, and how an alert reaches a person is open (K15 LLD 7, L15-3). Until then the unit only holds the alerts.
 

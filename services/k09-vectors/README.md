@@ -20,7 +20,8 @@ The start command names the program itself instead of the script around it, whic
 
 1. Read the release notes of Qdrant for changes to its settings and to the interfaces for collections, their indexes, and points (`points`, `points/scroll`, `points/query`, `points/delete`).
 2. Set version and digest in `unit.json` and in `knowledgetest` of [go-knowledge](../../libs/go-knowledge/README.md), whose tests then run against the new version.
-3. The platform run in CI starts the index as it is described here.
+3. Name the lock file of its source in [`sources.toml`](../../tools/supply-chain/sources.toml). The program does not say what it is made of, so the scan in CI reads this file instead.
+4. The platform run in CI starts the index as it is described here.
 
 ## Security notes
 
