@@ -8,6 +8,7 @@ import { Inbox, type Post } from "../domain/messages/inbox.ts";
 import { MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
 import { filled } from "../languages/languages.ts";
 import { EndingNote } from "./access/ending-note.tsx";
+import { usePlace } from "./access/place.ts";
 import { SessionBar } from "./access/session-bar.tsx";
 import { ConversationPage } from "./conversation/conversation-page.tsx";
 import { Headline } from "./headline.tsx";
@@ -37,6 +38,7 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
   const { watch } = access;
   const ending = useChanging(watch.state);
   const isHidden = ending.kind === "checking";
+  const keepPlace = usePlace(watch, ending.kind);
   useEffect(() => {
     void inbox.look();
     return watch.glimpse.follow(() => {
@@ -59,7 +61,9 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
         <SessionBar access={access} state={state} />
         <Navigation inbox={inbox} page={page} places={places} />
       </header>
-      {ending.kind === "ending" && <EndingNote state={ending} watch={watch} />}
+      {ending.kind === "ending" && (
+        <EndingNote state={ending} watch={watch} onArrival={keepPlace} />
+      )}
       {isHidden && (
         <main>
           <p role="status">{accessTexts.starting}</p>

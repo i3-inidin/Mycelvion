@@ -38,8 +38,11 @@ test("a person learns that their session ends and goes on with it", async (t) =>
   await note.getByText("This is not possible at the moment.").waitFor();
   await assertAccessible(page);
   k01.failing.clear();
+  k01.slow.set("continueSession", 3_000);
   await field.focus();
   await goOn.press("Enter");
+  await note.getByText("The platform is extending your session.").waitFor();
+  await assertAccessible(page);
   await note.waitFor({ state: "detached" });
   await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
   assert.equal(await field.inputValue(), DRAFT);
@@ -61,18 +64,58 @@ test("whoever goes on in the last moment keeps everything, however long it takes
   await field.waitFor();
   assert.equal(await field.inputValue(), DRAFT);
   assert.ok(!k01.called.includes("signOut"));
+  // Nobody has to look for the place at which they were before everything was hidden.
+  await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
 });
 
-test("a page that cannot end the session at K01 says so", async (t) => {
+test("whoever goes on in one tab in the last moment does so in every other one", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await page.getByLabel("Your question").fill(DRAFT);
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await heading(other, HOME).waitFor();
+  k01.slow.set("continueSession", 6_000);
+  k01.unusedUntil = Date.now() + 4_000;
+  await look(page);
+  await look(other);
+  await other.getByRole("button", { name: "Stay signed in" }).click();
+  for (const each of [page, other]) {
+    await each.getByText("One moment, please.").waitFor();
+  }
+  // Both ask K01 meanwhile, and it says that it knows of no session.
+  for (const each of [page, other]) {
+    await each.getByLabel("Your question").waitFor();
+  }
+  assert.equal(await page.getByLabel("Your question").inputValue(), DRAFT);
+  await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+  assert.ok(!k01.called.includes("signOut"));
+  await other.close();
+});
+
+test("a page that cannot end the session at K01 says so and tries again", async (t) => {
   const { k01, page } = await visitSignedIn(t);
   await page.getByLabel("Your question").fill(DRAFT);
   k01.failing.set("signOut", "unavailable.provider");
   k01.unusedUntil = 0;
   await look(page);
-  await heading(page, "Please close your browser").waitFor();
+  await heading(page, "Your session may still be open").waitFor();
   assert.match(await alert(page), /This is not possible at the moment/);
   assert.equal(await page.getByRole("textbox").count(), 0);
   await assertAccessible(page);
+  k01.failing.clear();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await heading(page, "Your session has ended").waitFor();
+  assert.equal(await inFocus(page), "Your session has ended");
+});
+
+test("whoever comes back finds nothing of a session that has ended", async (t) => {
+  for (const event of ["focus", "online", "pageshow"]) {
+    const { k01, page } = await visitSignedIn(t);
+    await page.getByLabel("Your question").fill(DRAFT);
+    k01.unusedUntil = 0;
+    await page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+    await heading(page, "Your session has ended").waitFor();
+  }
 });
 
 test("nobody can go on with a session that has reached its longest time", async (t) => {
@@ -112,6 +155,8 @@ test("after the end nothing personal is left in any tab", async (t) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await goOnAtIdm(page);
   await page.getByText("Check the invoice of the printer").waitFor();
+  // The other tab hears of the sign-in, and nothing of before comes back with it.
+  assert.equal(await other.getByLabel("Your question").inputValue(), "");
   await other.close();
 });
 

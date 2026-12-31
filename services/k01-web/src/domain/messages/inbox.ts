@@ -131,11 +131,17 @@ export class Inbox {
       let now = part;
       for (let start = 0; start < wanted.length; start += MOST_SEEN) {
         const some = wanted.slice(start, start + MOST_SEEN);
+        const asked = new Date();
         await this.#post.noteSeen(some);
         now = withSeen(now, some);
         this.#show(now, wish);
         const known = this.count.now();
-        this.#counted(without(known.kind === "there" ? known.count : part, some.length));
+        if (known.kind !== "there") {
+          this.#counted(without(part, some.length));
+        } else if (known.asOf <= asked) {
+          this.#counted(without(known.count, some.length));
+        }
+        // K01 has counted later than that, so these messages are not among the new ones any more.
       }
       this.#show(now);
     });

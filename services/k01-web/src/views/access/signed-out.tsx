@@ -1,6 +1,7 @@
 // The page for somebody who is not signed in and whom the application does not lead to the sign-in.
 
 import type { Access, AccessState } from "../../domain/access/access.ts";
+import { AgainButton } from "../again-button.tsx";
 import { Headline } from "../headline.tsx";
 import { useTexts } from "../language.ts";
 import { TroubleNote } from "../trouble-note.tsx";
@@ -18,9 +19,19 @@ export function SignedOut({ access, state: { why, trouble } }: SignedOutProps) {
     <>
       <Headline>{texts[why].heading}</Headline>
       <p>{texts[why].text}</p>
-      {trouble !== undefined && <TroubleNote trouble={trouble} />}
+      {trouble !== undefined && (
+        <>
+          <TroubleNote trouble={trouble} />
+          <AgainButton
+            trouble={trouble}
+            onAgain={() => {
+              void access.endAgain();
+            }}
+          />
+        </>
+      )}
       <button
-        className="first"
+        className={trouble === undefined ? "first" : undefined}
         type="button"
         onClick={() => {
           access.signIn();

@@ -21,8 +21,8 @@
       "text": "Nothing of it is left on this page, also not what you had written and not sent. Please sign in again to go on."
     },
     "unconfirmed": {
-      "heading": "Please close your browser",
-      "text": "Nothing of your session is left on this page, but the platform has not confirmed that it has ended. Until then, whoever uses this browser may be able to go on with it. Please close all windows of the browser."
+      "heading": "Your session may still be open",
+      "text": "Nothing of it is left on this page, but the platform has not confirmed that it has ended. Until then, whoever uses this browser may be able to go on with it. This page asks again when the connection is back or when you come back to it. If you cannot wait for that, please close all windows of the browser. This is not enough if your browser opens the last pages again when it starts."
     },
     "no_session": {
       "heading": "You are not signed in",
@@ -34,7 +34,8 @@
       "unused": "The platform has not heard from you for a while. What you read and write here does not reach it before you send something.",
       "final": "It cannot go on for longer. After that you can sign in again.",
       "gone": "Everything on this page goes with it, also what you have written and not sent.",
-      "go_on": "Stay signed in"
+      "go_on": "Stay signed in",
+      "going_on": "The platform is extending your session."
     }
   },
   "navigation": {
@@ -210,6 +211,7 @@
       "no_connection": "The platform does not answer. Please check your connection and try again.",
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
+      "other_session": "This page belongs to an earlier sign-in. Please load it again.",
       "paused": "The platform is paused. Please try again later.",
       "queued": "Your request is waiting for its turn. You do not have to do anything.",
       "reload": "This page and the platform do not fit together any more. Please load the page again.",

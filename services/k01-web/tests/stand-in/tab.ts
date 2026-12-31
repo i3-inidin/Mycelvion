@@ -1,0 +1,84 @@
+// A stand-in for a tab of the browser, and for a K01 that refuses what a test wants.
+
+import type { TestContext } from "node:test";
+
+import { Access, type Session, type Sessions, type Tab } from "../../src/domain/access/access.ts";
+import type { News } from "../../src/domain/access/watch.ts";
+import { Trouble, type TroubleText } from "../../src/domain/trouble.ts";
+
+/** The session of everybody here. */
+export const SESSION: Session = {
+  person: "p-1",
+  area: "estonia",
+  areas: ["estonia", "latvia"],
+  end: { at: new Date(Date.now() + 1_800_000), isFinal: false },
+};
+/** Where the sign-in begins from the page that is open. */
+export const SIGN_IN = "/sign-in?return_to=/conversations/1";
+
+/** What K01 refuses at the moment, by the text that the person reads. */
+export interface Refusals {
+  current?: TroubleText;
+  glance?: TroubleText;
+  end?: TroubleText;
+}
+
+/** A tab that only keeps what the application does with it. */
+export class FakeTab implements Tab {
+  readonly visited: string[] = [];
+  readonly told: News[] = [];
+  #begun = false;
+
+  page(): string {
+    return "/conversations/1";
+  }
+
+  leaveFor(address: string): void {
+    this.visited.push(address);
+  }
+
+  hasBegunSignIn(): boolean {
+    return this.#begun;
+  }
+
+  keepSignIn(begun: boolean): void {
+    this.#begun = begun;
+  }
+
+  tellOthers(news: News): void {
+    this.told.push(news);
+  }
+}
+
+/** What a test has of an open application. */
+export interface Opened {
+  readonly access: Access;
+  readonly sessions: Sessions;
+  readonly tab: FakeTab;
+}
+
+/** Opens the application in a tab of its own. */
+export function open(t: TestContext, refusals: Refusals): Opened {
+  const tab = new FakeTab();
+  const sessions: Sessions = {
+    current: () => outcome(refusals.current, SESSION),
+    glance: () =>
+      outcome(refusals.glance, { session: SESSION, count: { unseen: 0, elsewhere: [] } }),
+    goOn: () => outcome(undefined, SESSION),
+    end: () => outcome(refusals.end, undefined),
+    forget: () => undefined,
+    signInAddress: (page: string) => `/sign-in?return_to=${page}`,
+  };
+  const access = new Access(sessions, tab);
+  t.after(() => {
+    access.watch.stop();
+  });
+  return { access, sessions, tab };
+}
+
+/** Returns a result, or the trouble that K01 makes instead. */
+function outcome<T>(refusal: TroubleText | undefined, result: T): Promise<T> {
+  return refusal === undefined
+    ? Promise.resolve(result)
+    : Promise.reject(new Trouble(refusal, "run-1", new Error("refused")));
+}

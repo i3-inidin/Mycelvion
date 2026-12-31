@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 
 import { aboutThis } from "./adapters/browser/page.ts";
 import { placesOfTab } from "./adapters/browser/places.ts";
-import { tab, whenBack } from "./adapters/browser/tab.ts";
+import { tab, whenBack, whenTold } from "./adapters/browser/tab.ts";
 import { apiAt } from "./adapters/k01/api.ts";
 import { K01Assistant } from "./adapters/k01/assistant.ts";
 import { K01Post } from "./adapters/k01/post.ts";
@@ -75,6 +75,9 @@ window.addEventListener("pageshow", (event) => {
 });
 // Timers stand still while a device sleeps, and slow down while nobody sees the tab.
 whenBack(() => {
-  access.watch.wake();
+  access.comeBack();
+});
+whenTold((news) => {
+  access.hear(news);
 });
 void access.enter();

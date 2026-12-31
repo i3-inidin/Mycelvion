@@ -1,8 +1,11 @@
 // The tab of the browser in which the application is open.
 
 import type { Tab } from "../../domain/access/access.ts";
+import type { News } from "../../domain/access/watch.ts";
 
 const SIGN_IN = "sign-in";
+
+const GOING_ON: News = "going_on";
 
 /** Leads to the other tabs of the application. Only pages of this address can use it. */
 const others = new BroadcastChannel("session");
@@ -36,18 +39,30 @@ export const tab: Tab = {
     }
   },
 
-  tellOthers() {
-    // The others ask K01 themselves how it stands, so nobody has to believe this.
-    others.postMessage("changed");
+  tellOthers(news) {
+    others.postMessage(news);
   },
 };
 
-/** Calls a function when the person is back at this tab, and when another tab has news. */
+/** Calls a function with the news of other tabs. */
+export function whenTold(work: (news: News) => void): void {
+  others.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+    // A tab with another version may say more than this one knows. Something has changed then.
+    work(data === GOING_ON ? GOING_ON : "changed");
+  });
+}
+
+/**
+ * Calls a function when the person or the connection is back. A device that wakes up does not say
+ * so by itself: the page may have been visible all the time.
+ */
 export function whenBack(work: () => void): void {
-  others.addEventListener("message", work);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       work();
     }
   });
+  for (const event of ["focus", "online", "pageshow"]) {
+    window.addEventListener(event, work);
+  }
 }

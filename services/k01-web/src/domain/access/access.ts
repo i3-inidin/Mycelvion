@@ -3,7 +3,7 @@
 import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
-import { Watch } from "./watch.ts";
+import { type News, Watch } from "./watch.ts";
 
 /** When a session ends if nobody does anything. */
 export interface End {
@@ -66,7 +66,7 @@ export interface Sessions {
   goOn(): Promise<Session>;
   /** Ends the session. */
   end(): Promise<void>;
-  /** Forgets what is left of a session that has ended by itself. */
+  /** Forgets what is left of a session that has ended, also if an answer about it still comes. */
   forget(): void;
   /** Returns the address at which a sign-in begins that ends at a page of this application. */
   signInAddress(page: string): string;
@@ -82,8 +82,8 @@ export interface Tab {
   hasBegunSignIn(): boolean;
   /** Keeps whether a sign-in has begun, also while the application is not open. */
   keepSignIn(begun: boolean): void;
-  /** Tells the other tabs of the application that something about the session has changed. */
-  tellOthers(): void;
+  /** Tells the other tabs of the application what has happened to the session. */
+  tellOthers(news: News): void;
 }
 
 /** Leads people into the application and out of it. */
@@ -105,8 +105,8 @@ export class Access {
       changed: () => {
         void this.enter();
       },
-      goesOn: () => {
-        tab.tellOthers();
+      tell: (news) => {
+        tab.tellOthers(news);
       },
     });
   }
@@ -121,11 +121,9 @@ export class Access {
     try {
       const session = await this.#sessions.current();
       const isNew = this.#tab.hasBegunSignIn();
-      this.#tab.keepSignIn(false);
-      this.state.set({ kind: "signed_in", session });
-      this.watch.begin(session);
+      this.#open(session);
       if (isNew) {
-        this.#tab.tellOthers();
+        this.#tab.tellOthers("changed");
       }
     } catch (thrown) {
       const trouble = troubleIn(thrown);
@@ -152,17 +150,43 @@ export class Access {
     if (before.kind !== "signed_in") {
       return;
     }
-    try {
-      await this.#sessions.end();
-    } catch (thrown) {
-      const trouble = troubleIn(thrown);
-      // Whoever has no session any more has what they wanted.
-      if (trouble.text !== "sign_in") {
-        this.state.set({ ...before, stillIn: trouble });
-        return;
-      }
+    const trouble = await this.#end();
+    const state = this.state.now();
+    if (state.kind !== "signed_in" || state.session !== before.session) {
+      // The end of the session has come first, and says more than this answer.
+      return;
     }
-    this.#leave("left");
+    if (trouble === undefined) {
+      this.#leave("left");
+    } else {
+      this.state.set({ ...state, stillIn: trouble });
+    }
+  }
+
+  /** Finds out what has changed while nobody was at this tab or the device had no connection. */
+  comeBack(): void {
+    this.watch.wake();
+    void this.endAgain();
+  }
+
+  /** Goes by what another tab has told. */
+  hear(news: News): void {
+    this.watch.hear(news);
+    if (news === "changed") {
+      void this.endAgain();
+      void this.#lookForSession();
+    }
+  }
+
+  /** Tries again to end a session at K01 of which nobody has confirmed the end. */
+  async endAgain(): Promise<void> {
+    if (!this.#isUnconfirmed()) {
+      return;
+    }
+    const trouble = await this.#end();
+    if (this.#isUnconfirmed()) {
+      await this.#conclude(trouble);
+    }
   }
 
   /**
@@ -171,30 +195,72 @@ export class Access {
    */
   async #close(): Promise<void> {
     this.state.set({ kind: "leaving" });
-    let trouble: Trouble | undefined;
-    try {
-      await this.#sessions.end();
-    } catch (thrown) {
-      trouble = troubleIn(thrown);
+    const trouble = await this.#end();
+    if (this.state.now().kind === "leaving") {
+      await this.#conclude(trouble);
     }
-    if (this.state.now().kind !== "leaving") {
-      return;
-    }
-    if (trouble === undefined || trouble.text === "sign_in") {
+  }
+
+  /** Goes by what K01 has said about the end of a session whose time is over. */
+  async #conclude(trouble: Trouble | undefined): Promise<void> {
+    if (trouble === undefined) {
       this.#leave("ended");
-    } else if (trouble.text === "reload") {
-      // K01 does not take the proof of this session: somebody has signed in anew.
+    } else if (trouble.text === "other_session") {
       await this.enter();
+    } else if (this.#isUnconfirmed()) {
+      this.state.set({ kind: "signed_out", why: "unconfirmed", trouble });
     } else {
       this.#leave("unconfirmed", trouble);
     }
   }
 
+  /** Ends the session at K01. Whoever has none any more has what they wanted. */
+  async #end(): Promise<Trouble | undefined> {
+    try {
+      await this.#sessions.end();
+      return undefined;
+    } catch (thrown) {
+      const trouble = troubleIn(thrown);
+      return trouble.text === "sign_in" ? undefined : trouble;
+    }
+  }
+
+  /** Opens the application if somebody has signed in at another tab. */
+  async #lookForSession(): Promise<void> {
+    const before = this.state.now();
+    if (before.kind !== "signed_out" || before.why === "unconfirmed") {
+      return;
+    }
+    try {
+      const session = await this.#sessions.current();
+      if (this.state.now() === before) {
+        this.#open(session);
+      }
+    } catch (thrown) {
+      // Without an answer the page stays as it is, and what it says stays true.
+      troubleIn(thrown);
+    }
+  }
+
+  #open(session: Session): void {
+    this.#tab.keepSignIn(false);
+    this.state.set({ kind: "signed_in", session });
+    this.watch.begin(session);
+  }
+
+  #isUnconfirmed(): boolean {
+    const state = this.state.now();
+    return state.kind === "signed_out" && state.why === "unconfirmed";
+  }
+
   /** Takes everything away that belongs to the session, here and in every other tab. */
   #leave(why: SignedOut, trouble?: Trouble): void {
     this.watch.stop();
-    this.#sessions.forget();
+    if (why !== "unconfirmed") {
+      // Until then the application needs the proof of the session to end it.
+      this.#sessions.forget();
+    }
     this.state.set({ kind: "signed_out", why, ...(trouble !== undefined && { trouble }) });
-    this.#tab.tellOthers();
+    this.#tab.tellOthers("changed");
   }
 }

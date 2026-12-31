@@ -18,8 +18,17 @@ const LOOK_OFTEN = 10_000;
 /** Milliseconds for which K01 can still say after the end that the session goes on. */
 const GRACE = 5_000;
 
+/** Milliseconds for which another tab waits at most for K01 when it goes on with the session. */
+const OTHERS = 30_000;
+
 /** Milliseconds by which a timer can be early or late against the clock. */
 const MARGIN = 1_000;
+
+/**
+ * What tabs tell each other: that K01 is asked to go on with the session, or that something has
+ * changed. How it stands with the session, every tab asks K01 itself.
+ */
+export type News = "going_on" | "changed";
 
 /** What there is to show about the end of the session. */
 export type WatchState =
@@ -50,8 +59,8 @@ export interface Guard {
   over(): void;
   /** The session belongs to somebody else now, or has gone on in another area. */
   changed(): void;
-  /** The person has gone on with the session. */
-  goesOn(): void;
+  /** The other tabs have to know something. */
+  tell(news: News): void;
 }
 
 /** One session under watch. An answer that belongs to an earlier one counts no more. */
@@ -63,6 +72,8 @@ interface Round {
   /** Whether something has happened since the look began, so that its answer can be out of date. */
   hasNews: boolean;
   isGoingOn: boolean;
+  /** Until when another tab may wait for the answer to the same wish. */
+  othersUntil: number;
   /** Why the person could not go on the last time. */
   trouble?: Trouble | undefined;
 }
@@ -86,7 +97,7 @@ export class Watch {
   /** Begins to watch over a session that K01 has just described. */
   begin(session: Session): void {
     this.stop();
-    const round = { session, isLooking: false, hasNews: false, isGoingOn: false };
+    const round = { session, isLooking: false, hasNews: false, isGoingOn: false, othersUntil: 0 };
     this.#round = round;
     this.#show(round);
     this.#wait(round);
@@ -100,15 +111,26 @@ export class Watch {
     this.glimpse.set(undefined);
   }
 
-  /** Looks at once: the person is back, or another tab has changed something. */
+  /** Looks at once, because the person or the connection is back, or something has changed. */
   wake(): void {
     const round = this.#round;
     if (round === undefined) {
       return;
     }
     round.hasNews = round.isLooking;
-    if (this.state.now().kind !== "checking") {
+    if (this.state.now().kind === "checking") {
+      void this.#look(round);
+    } else {
       this.#act(round);
+    }
+  }
+
+  /** Goes by what another tab has told. While it goes on with the session, nothing ends it here. */
+  hear(news: News): void {
+    const round = this.#round;
+    if (round !== undefined) {
+      round.othersUntil = news === "going_on" ? Date.now() + OTHERS : 0;
+      this.wake();
     }
   }
 
@@ -124,19 +146,20 @@ export class Watch {
     round.isGoingOn = true;
     round.trouble = undefined;
     this.#show(round);
+    this.#guard.tell("going_on");
     try {
       const session = await this.#sessions.goOn();
       round.isGoingOn = false;
       round.hasNews = round.isLooking;
-      if (this.#take(round, session)) {
-        this.#guard.goesOn();
-      }
+      this.#take(round, session);
     } catch (thrown) {
       const trouble = troubleIn(thrown);
       round.isGoingOn = false;
       round.trouble = trouble;
       this.#miss(round, trouble);
     }
+    // The others wait for this, whatever has come of it.
+    this.#guard.tell("changed");
   }
 
   /** Does what is due now. */
@@ -148,7 +171,7 @@ export class Watch {
       }
     } else if (this.state.now().kind !== "checking") {
       this.state.set({ kind: "checking" });
-    } else if (!round.isGoingOn) {
+    } else if (!isAwaited(round)) {
       this.#end(round);
       return;
     }
@@ -194,19 +217,23 @@ export class Watch {
       this.#guard.changed();
       return false;
     }
+    if (session.end.at.getTime() > round.session.end.at.getTime() + MARGIN) {
+      // Somebody has gone on with the session, so nothing stands in the way any more.
+      round.trouble = undefined;
+    }
     round.session = session;
     this.#show(round);
     this.#wait(round);
     return true;
   }
 
-  /** Goes on without an answer of K01, as long as the session can still be there. */
+  /**
+   * Goes on without an answer of K01. When the time is over, the end waits a little for one: a
+   * device that has just woken up has no connection yet.
+   */
   #miss(round: Round, trouble: Trouble): void {
-    if (round.isGoingOn) {
-      // The answer to the wish of the person decides.
-      return;
-    }
-    if (trouble.text === "sign_in" || leftOf(round) <= 0) {
+    // While somebody goes on with the session, the answer to that wish decides.
+    if (trouble.text === "sign_in" && !isAwaited(round)) {
       this.#end(round);
     } else if (this.#round === round) {
       this.#show(round);
@@ -242,7 +269,8 @@ export class Watch {
   /** Waits until something is due again. */
   #wait(round: Round): void {
     const left = leftOf(round);
-    let wait = GRACE;
+    const others = round.othersUntil - Date.now();
+    let wait = others > 0 ? Math.min(GRACE, others) : GRACE;
     if (left > WARNING) {
       wait = Math.min(LOOK_EVERY, left - WARNING + MARGIN);
     } else if (left > 0) {
@@ -258,4 +286,9 @@ export class Watch {
 /** Returns for how many milliseconds a session goes on if nobody does anything. */
 function leftOf({ session }: Round): number {
   return session.end.at.getTime() - Date.now();
+}
+
+/** Tells whether K01 still has to answer the wish to go on, in this tab or in another one. */
+function isAwaited({ isGoingOn, othersUntil }: Round): boolean {
+  return isGoingOn || Date.now() < othersUntil;
 }

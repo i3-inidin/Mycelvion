@@ -11,10 +11,20 @@ import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
 
 const PROOF = "Mycelvion-CSRF";
 
+/** A question for the session: which one it was, and when. */
+interface Question {
+  readonly number: number;
+  readonly time: number;
+}
+
 /** The session of this browser at K01. */
 export class K01Sessions implements Sessions {
   readonly #client: Client<Operations>;
   #proof: string | undefined;
+  /** How many times the application has asked for a session so far. */
+  #questions = 0;
+  /** The question that has brought the proof, or the last one before the proof was forgotten. */
+  #proven = 0;
 
   constructor(base: string) {
     this.#client = new Client<Operations>(Contract.load("k01.web.v1", contract), {
@@ -27,14 +37,14 @@ export class K01Sessions implements Sessions {
 
   /** Returns the session of this browser. */
   async current(): Promise<Session> {
-    const asked = Date.now();
+    const asked = this.#ask();
     const { body } = await answered(this.#client.call("getSession", {}));
     return this.#take(body, asked);
   }
 
   /** Looks at the session in between. It does not live longer because of that. */
   async glance(): Promise<Glance> {
-    const asked = Date.now();
+    const asked = this.#ask();
     const { body } = await answered(this.#client.call("glanceAtSession", {}));
     const { unseen, elsewhere = [] } = body.messages;
     return { session: this.#take(body.session, asked), count: { unseen, elsewhere } };
@@ -42,7 +52,7 @@ export class K01Sessions implements Sessions {
 
   /** Goes on with the session, because the person wants to. */
   async goOn(): Promise<Session> {
-    const asked = Date.now();
+    const asked = this.#ask();
     const { body } = await answered(this.#client.call("continueSession", {}));
     return this.#take(body, asked);
   }
@@ -55,6 +65,7 @@ export class K01Sessions implements Sessions {
   /** Forgets what is left of a session that has ended. */
   forget(): void {
     this.#proof = undefined;
+    this.#proven = this.#questions;
   }
 
   /** Returns the address at which a sign-in begins that ends at a page of this application. */
@@ -73,11 +84,22 @@ export class K01Sessions implements Sessions {
     return { [PROOF]: this.#proof };
   };
 
-  /** Keeps the proof of a session, and returns the session as the domain knows it. */
-  #take(sent: Sent, asked: number): Session {
-    this.#proof = sent.csrf;
+  #ask(): Question {
+    this.#questions += 1;
+    return { number: this.#questions, time: Date.now() };
+  }
+
+  /**
+   * Keeps the proof of a session, and returns the session as the domain knows it. An answer that
+   * comes after that to a later question, or after the end, brings no proof back.
+   */
+  #take(sent: Sent, { number, time }: Question): Session {
+    if (number > this.#proven) {
+      this.#proof = sent.csrf;
+      this.#proven = number;
+    }
     const { person, area, areas } = sent;
-    return { person, area, areas, end: endOf(sent, asked) };
+    return { person, area, areas, end: endOf(sent, time) };
   }
 }
 

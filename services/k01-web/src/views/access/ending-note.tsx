@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 
 import type { Watch, WatchState } from "../../domain/access/watch.ts";
 import { filled } from "../../languages/languages.ts";
-import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
 import { timeOf } from "../times.ts";
 import { TroubleNote } from "../trouble-note.tsx";
@@ -13,23 +12,18 @@ import { TroubleNote } from "../trouble-note.tsx";
 export interface EndingNoteProps {
   readonly state: Extract<WatchState, { readonly kind: "ending" }>;
   readonly watch: Watch;
+  /** Learns where somebody comes from who goes to this note. */
+  readonly onArrival: (from: Element | null) => void;
 }
 
 /** Says when the session ends and what goes with it. The person decides whether it goes on. */
-export function EndingNote({ state, watch }: EndingNoteProps) {
+export function EndingNote({ state, watch, onArrival }: EndingNoteProps) {
   const { code, access } = useTexts();
   const texts = access.ending;
   const note = useRef<HTMLElement>(null);
-  const former = useRef<Element | null>(null);
   useEffect(() => {
     // In a small window the note stands above everything else, and may be out of sight.
     note.current?.scrollIntoView({ block: "nearest" });
-    return () => {
-      // The button is gone, so the person goes on where they were before.
-      if (former.current instanceof HTMLElement) {
-        takeOver(former.current, { preventScroll: true });
-      }
-    };
   }, []);
   const { at, isFinal, isGoingOn, trouble } = state;
   const time = timeOf(at, code);
@@ -42,6 +36,7 @@ export function EndingNote({ state, watch }: EndingNoteProps) {
         <p>{texts.gone}</p>
       </div>
       {trouble !== undefined && <TroubleNote trouble={trouble} />}
+      <p role="status">{isGoingOn && texts.going_on}</p>
       {!isFinal && (
         <button
           aria-disabled={isGoingOn}
@@ -51,7 +46,7 @@ export function EndingNote({ state, watch }: EndingNoteProps) {
             void watch.goOn();
           }}
           onFocus={(event) => {
-            former.current = event.relatedTarget;
+            onArrival(event.relatedTarget);
           }}
         >
           {texts.go_on}

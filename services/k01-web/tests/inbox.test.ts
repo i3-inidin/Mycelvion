@@ -175,6 +175,20 @@ test("what the person has just seen is not new again because of an earlier look"
   assert.equal(countOf(inbox).count.unseen, 1);
 });
 
+test("messages that a look has counted as seen already are not taken off twice", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  const post = new FakePost([message(1), message(2), message(3)]);
+  const inbox = new Inbox(post);
+  await inbox.look();
+  t.mock.timers.tick(1);
+  const work = inbox.see([message(1)]);
+  t.mock.timers.tick(1);
+  // K01 has noted the message, and this answer comes before the one that says so.
+  inbox.hear({ unseen: 2, elsewhere: [] }, new Date());
+  await work;
+  assert.equal(countOf(inbox).count.unseen, 2);
+});
+
 test("a fault of the program is none of the texts for people", async () => {
   const fault = new TypeError("no such thing");
   const post = new FakePost([]);

@@ -1,53 +1,11 @@
 // Tests how people come into the application and out of it.
 
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
+import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
-import { Access, type Session, type Sessions, type Tab } from "../src/domain/access/access.ts";
-import { Trouble, type TroubleText } from "../src/domain/trouble.ts";
-
-const SESSION: Session = {
-  person: "p-1",
-  area: "estonia",
-  areas: ["estonia", "latvia"],
-  end: { at: new Date(Date.now() + 1_800_000), isFinal: false },
-};
-const SIGN_IN = "/sign-in?return_to=/conversations/1";
-
-/** What K01 refuses at the moment, by the text that the person reads. */
-interface Refusals {
-  current?: TroubleText;
-  glance?: TroubleText;
-  end?: TroubleText;
-}
-
-/** A tab that only keeps what the application does with it. */
-class FakeTab implements Tab {
-  readonly visited: string[] = [];
-  told = 0;
-  #begun = false;
-
-  page(): string {
-    return "/conversations/1";
-  }
-
-  leaveFor(address: string): void {
-    this.visited.push(address);
-  }
-
-  hasBegunSignIn(): boolean {
-    return this.#begun;
-  }
-
-  keepSignIn(begun: boolean): void {
-    this.#begun = begun;
-  }
-
-  tellOthers(): void {
-    this.told += 1;
-  }
-}
+import { Trouble } from "../src/domain/trouble.ts";
+import { open, type Refusals, SESSION, SIGN_IN } from "./stand-in/tab.ts";
 
 test("whoever has a session is in", async (t) => {
   const { access, tab } = open(t, {});
@@ -100,7 +58,7 @@ test("whoever signs out is out, also when the session has ended before", async (
     await access.enter();
     await access.signOut();
     assert.deepEqual(access.state.now(), { kind: "signed_out", why: "left" });
-    assert.deepEqual([tab.visited, tab.told], [[], 1]);
+    assert.deepEqual([tab.visited, tab.told], [[], ["changed"]]);
   }
 });
 
@@ -140,7 +98,7 @@ test("a session that ends by itself leaves nothing, here and in the other tabs",
   await setImmediate();
   // K01 may still wait for a token that lets the session go on, so it has to end it.
   assert.deepEqual(access.state.now(), { kind: "signed_out", why: "ended" });
-  assert.deepEqual([ended, tab.visited, tab.told], [["end", "forget"], [], 1]);
+  assert.deepEqual([ended, tab.visited, tab.told], [["end", "forget"], [], ["changed"]]);
 });
 
 test("a page says that a session is over only when K01 has confirmed it", async (t) => {
@@ -155,26 +113,108 @@ test("a page says that a session is over only when K01 has confirmed it", async 
   assert.deepEqual(seen, ["leaving", "signed_out"]);
   const state = access.state.now();
   assert.ok(state.kind === "signed_out" && state.why === "unconfirmed");
-  assert.deepEqual([state.trouble?.text, tab.told], ["no_connection", 1]);
+  assert.deepEqual([state.trouble?.text, tab.told], ["no_connection", ["changed"]]);
 });
 
 test("a session that K01 does not end for this page is another one", async (t) => {
   const refusals: Refusals = {};
   const { access } = open(t, refusals);
   await access.enter();
-  Object.assign(refusals, { glance: "sign_in", end: "reload" });
+  Object.assign(refusals, { glance: "sign_in", end: "other_session" });
   access.watch.wake();
   await setImmediate();
   assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION });
+});
+
+test("an answer that nobody understands does not confirm the end", async (t) => {
+  const refusals: Refusals = {};
+  const { access, tab } = open(t, refusals);
+  await access.enter();
+  Object.assign(refusals, { current: "sign_in", glance: "sign_in", end: "reload" });
+  access.watch.wake();
+  await setImmediate();
+  const state = access.state.now();
+  assert.equal(state.kind === "signed_out" && state.why, "unconfirmed");
+  assert.deepEqual(tab.visited, []);
+});
+
+test("an end that K01 has not confirmed is tried again when the connection is back", async (t) => {
+  const refusals: Refusals = {};
+  const { access, sessions, tab } = open(t, refusals);
+  let forgotten = 0;
+  sessions.forget = () => {
+    forgotten += 1;
+  };
+  await access.enter();
+  Object.assign(refusals, { glance: "sign_in", end: "no_connection" });
+  access.watch.wake();
+  await setImmediate();
+  // Without the proof of the session nobody could end it any more.
+  assert.equal(forgotten, 0);
+  refusals.end = "try_again_later";
+  access.comeBack();
+  await setImmediate();
+  const state = access.state.now();
+  assert.ok(state.kind === "signed_out" && state.why === "unconfirmed");
+  assert.deepEqual([state.trouble?.text, tab.told], ["try_again_later", ["changed"]]);
+  delete refusals.end;
+  access.comeBack();
+  await setImmediate();
+  assert.deepEqual(access.state.now(), { kind: "signed_out", why: "ended" });
+  assert.deepEqual([forgotten, tab.told], [1, ["changed", "changed"]]);
+});
+
+test("whoever signs out while the session ends does not come back", async (t) => {
+  for (const late of ["failure", "success"] as const) {
+    const refusals: Refusals = {};
+    const { access, sessions, tab } = open(t, refusals);
+    await access.enter();
+    const settle = Promise.withResolvers<undefined>();
+    sessions.end = () => settle.promise;
+    const work = access.signOut();
+    sessions.end = () => Promise.resolve();
+    refusals.glance = "sign_in";
+    access.watch.wake();
+    await setImmediate();
+    const over = { kind: "signed_out", why: "ended" };
+    assert.deepEqual(access.state.now(), over);
+    if (late === "failure") {
+      settle.reject(new Trouble("no_connection", undefined, new Error("no answer")));
+    } else {
+      settle.resolve(undefined);
+    }
+    await work;
+    assert.deepEqual([access.state.now(), tab.told], [over, ["changed"]], late);
+  }
+});
+
+test("a page without a session finds the one of a sign-in in another tab", async (t) => {
+  const refusals: Refusals = {};
+  const { access, tab } = open(t, refusals);
+  await access.enter();
+  await access.signOut();
+  refusals.current = "sign_in";
+  access.hear("changed");
+  await setImmediate();
+  // Other tabs may tell anything: nobody is led to a sign-in because of that.
+  assert.deepEqual(access.state.now(), { kind: "signed_out", why: "left" });
+  delete refusals.current;
+  access.hear("going_on");
+  await setImmediate();
+  assert.equal(access.state.now().kind, "signed_out");
+  access.hear("changed");
+  await setImmediate();
+  assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION });
+  assert.deepEqual([tab.visited, tab.told], [[], ["changed"]]);
 });
 
 test("the other tabs hear of a sign-in", async (t) => {
   const { access, tab } = open(t, {});
   access.signIn();
   await access.enter();
-  assert.equal(tab.told, 1);
+  assert.deepEqual(tab.told, ["changed"]);
   await access.enter();
-  assert.equal(tab.told, 1);
+  assert.deepEqual(tab.told, ["changed"]);
 });
 
 test("a session that belongs to somebody else now is another one", async (t) => {
@@ -189,38 +229,5 @@ test("a session that belongs to somebody else now is another one", async (t) => 
   await setImmediate();
   // Between the two, nothing of the first one is there.
   assert.deepEqual(seen, ["starting", "signed_in"]);
-  assert.deepEqual([access.state.now(), tab.told], [{ kind: "signed_in", session }, 0]);
+  assert.deepEqual([access.state.now(), tab.told], [{ kind: "signed_in", session }, []]);
 });
-
-/** What a test has of an open application. */
-interface Opened {
-  readonly access: Access;
-  readonly sessions: Sessions;
-  readonly tab: FakeTab;
-}
-
-/** Opens the application in a tab of its own. */
-function open(t: TestContext, refusals: Refusals): Opened {
-  const tab = new FakeTab();
-  const sessions: Sessions = {
-    current: () => outcome(refusals.current, SESSION),
-    glance: () =>
-      outcome(refusals.glance, { session: SESSION, count: { unseen: 0, elsewhere: [] } }),
-    goOn: () => outcome(undefined, SESSION),
-    end: () => outcome(refusals.end, undefined),
-    forget: () => undefined,
-    signInAddress: (page: string) => `/sign-in?return_to=${page}`,
-  };
-  const access = new Access(sessions, tab);
-  t.after(() => {
-    access.watch.stop();
-  });
-  return { access, sessions, tab };
-}
-
-/** Returns a result, or the trouble that K01 makes instead. */
-function outcome<T>(refusal: TroubleText | undefined, result: T): Promise<T> {
-  return refusal === undefined
-    ? Promise.resolve(result)
-    : Promise.reject(new Trouble(refusal, "run-1", new Error("refused")));
-}

@@ -45,10 +45,10 @@ None of its own. The page says which version it is. A person who asks for help h
 - The files hold nothing about anybody and are the same for everybody. What people see comes from K01, with their session.
 - No script can read the cookie of the session. The application never has a token.
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
-- An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself.
+- An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself, except the end of a session that nobody has confirmed.
 - Questions, answers, sources and messages are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source or a workflow could name anything there. The address in a message is shown in full.
 - Questions, answers and messages are only in the memory of the page. They are gone when the session ends, in every tab, and when the person closes the page. What somebody has written and not sent goes with them.
 - Nothing that the application does by itself keeps a session alive. Only what a person does counts, and `continueSession` belongs to one button.
-- When the time of a session is over and K01 does not say within five seconds that it goes on, the application treats it as over. Meanwhile nothing personal can be seen. It ends the session at K01 too before it says so; if K01 does not confirm that, it asks the person to close the browser.
-- Tabs tell each other only that something has changed, and ask K01 themselves.
+- When the time of a session is over and K01 does not say within five seconds that it goes on, the application treats it as over, unless the person is just going on with it in this tab or in another one. Meanwhile nothing personal can be seen. It ends the session at K01 too before it says so. If K01 does not confirm that, the page says so, keeps the proof of the session in memory for this alone, and tries again when the connection or the person is back.
+- Tabs tell each other only that something has changed or that K01 is asked to go on with the session, and ask K01 themselves. The worst that another page of this address can do with it is to hold the end on the page back for 30 seconds at a time, with nothing to be seen.
 - After a fault of its own the application stops and says so.
