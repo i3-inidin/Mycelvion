@@ -17,6 +17,8 @@ import (
 const (
 	// release is the type of the entry about a halt that ends.
 	release = "k14.release"
+	// releaser is the name in the certificate of the only unit that writes it.
+	releaser = "k14"
 	// observation is the change with which K14 has let a halt go.
 	observation = "observation"
 	// releases is how many entries of this type are looked at together.
@@ -38,9 +40,14 @@ func (c *Chain) Confirmed() error {
 	return nil
 }
 
-// unconfirmed returns the halt of an epoch that nobody has confirmed.
+// unconfirmed returns the halt of an epoch that nobody has confirmed. It names a release by somebody else than K14,
+// so that whoever wonders why the epoch still waits reads that, too.
 func (c *Chain) unconfirmed() *Halt {
-	return &Halt{Unconfirmed, fmt.Errorf("two people have not confirmed epoch %d yet", c.number)}
+	err := fmt.Errorf("two people have not confirmed epoch %d yet", c.number)
+	if c.foreign != nil {
+		err = fmt.Errorf("%w, and a release does not count: %w", err, c.foreign)
+	}
+	return &Halt{Unconfirmed, err}
 }
 
 // admits returns nil when the entries of a submission may be taken. Only the writer asks, so nothing gets past the
@@ -79,7 +86,23 @@ func (c *Chain) confirms(placed Placed) bool {
 		Second bool `json:"second_person"`
 	}
 	err := json.Unmarshal(placed.Entry.Fields, &said)
-	return err == nil && said.Change == observation && said.Second && said.At.After(c.began.at.Time)
+	if err != nil || said.Change != observation || !said.Second || !said.At.After(c.began.at.Time) {
+		return false
+	}
+	if writer := c.nameOf(releaser); placed.Entry.Source != writer {
+		c.refuse(fmt.Errorf("entry %d is by %q, and only %q may write it",
+			placed.Sequence, placed.Entry.Source, writer))
+		return false
+	}
+	return true
+}
+
+// refuse remembers a release that somebody else than K14 has written.
+func (c *Chain) refuse(foreign error) {
+	c.log.Error("a release by somebody else than K14 does not confirm the epoch", "error", foreign)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.foreign = foreign
 }
 
 // seek opens the gate after a start when the epoch has the entry that confirms it.

@@ -5,6 +5,7 @@ package lost
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -45,13 +46,32 @@ type Finder struct {
 
 	store Store
 	chain Chain
+
+	mu    sync.Mutex
+	fault error
 }
 
 // New returns a finder.
-func New(store Store, chain Chain) *Finder { return &Finder{time.Now, store, chain} }
+func New(store Store, chain Chain) *Finder { return &Finder{Now: time.Now, store: store, chain: chain} }
 
 // Round ends every question that is lost, and returns how many there were.
 func (f *Finder) Round(ctx context.Context) (int, error) {
+	ended, err := f.round(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fault = err
+	return ended, err
+}
+
+// Fault returns why the last round has not ended every lost question, or nil.
+func (f *Finder) Fault() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.fault
+}
+
+// round is Round without its note.
+func (f *Finder) round(ctx context.Context) (int, error) {
 	since, err := f.store.Settled(ctx)
 	if err != nil {
 		return 0, err

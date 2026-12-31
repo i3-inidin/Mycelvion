@@ -27,6 +27,9 @@ var ErrUnsigned = errors.New("there is no such checkpoint")
 
 // Ports are what a chain works with. Index and Tree are those of the epoch that takes entries.
 type Ports struct {
+	// Installation is part of the name of every writer.
+	Installation string
+
 	Index       Index
 	Tree        Tree
 	Archive     Archive

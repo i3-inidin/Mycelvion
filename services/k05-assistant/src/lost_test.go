@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -71,5 +72,21 @@ func TestAQuestionOfADeadInstanceGetsItsEnd(t *testing.T) {
 	})
 	if received, _ := client.Received(err); received == nil || !received.HasReason("conflict.idempotency") {
 		t.Errorf("a second end of the question gets %v", err)
+	}
+}
+
+// Nobody but the assistant itself says what was asked. The unit says which entry it has stopped at.
+func TestAQuestionBySomebodyElseStopsTheSearch(t *testing.T) {
+	stage := start(t)
+	stage.knowledge.Release(standin.Original("Take the train."))
+	stage.ask("", question)
+	forged := stage.Chain.Only(t, "f.question")
+	forged.Source = "k05-another"
+	stage.Chain.Forge(t, forged)
+	finder := lost.New(postgres.New(stage.database, nil, nil, 1), stage.journal())
+	finder.Now = func() time.Time { return time.Now().Add(lost.Patience + time.Minute) }
+	ended, err := finder.Round(servicetest.Run(t))
+	if ended != 0 || !errors.Is(err, evidence.ErrWriter) || !errors.Is(finder.Fault(), evidence.ErrWriter) {
+		t.Errorf("%d questions are lost, %v, and the notice is %v", ended, err, finder.Fault())
 	}
 }
