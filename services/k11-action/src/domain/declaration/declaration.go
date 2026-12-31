@@ -64,7 +64,8 @@ const (
 	StepRules      Step = "rulebook"
 )
 
-// Reason says what is wrong with a declaration by itself. The agent never learns it.
+// Reason says what is wrong with a declaration by itself (DenialReason in k11.action.v1). The agent never learns
+// it.
 type Reason string
 
 // The reasons of a denial at StepValidation.

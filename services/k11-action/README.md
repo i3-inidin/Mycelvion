@@ -4,7 +4,7 @@
 
 Takes every action from its declaration through decision and approval to its receipt. Design: [HLD](../../docs/components/K11-action-gateway/hld.md), [LLD](../../docs/components/K11-action-gateway/lld.md).
 
-An agent, a workflow or K12 declares an action and gets an action token, a denial, or the information that a person has to look at it first. Whoever has declared can read what has become of it and take it back. Guardians get the rules in force, and people can read them. Every other operation still answers `k11.unavailable.not_built`: the execution, the decision of a person, and the administration of rules (LLD 10).
+An agent, a workflow or K12 declares an action and gets an action token, a denial, or the information that a person has to look at it first. Whoever has declared can read what has become of it and take it back. Whoever plans, tests or shows an action first can ask what K11 would say about it. Guardians get the rules in force, and people can read them. Every other operation still answers `k11.unavailable.not_built`: the execution, the decision of a person, and the administration of rules (LLD 10).
 
 `src/main.go` connects the parts, `src/api` answers the contract, and `src/config` reads the configuration. The rest:
 
@@ -13,7 +13,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `installation` | What is connected: targets, tools and the domains of the organisation (LLD 2.5) |
 | `execution` | How an allowed action is carried out once at the most, and what its outcome is (LLD 4). No operation uses it yet |
-| `declaration` | What K11 decides about an action, in which order it asks whom, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5) |
+| `declaration` | What K11 decides about an action, in which order it asks whom, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5); what it would decide (LLD 3.6) |
 | `referral` | Actions that wait for a person: what a confirmation is bound to and how long it counts (LLD 3.4) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped`, which are the only ones in force so far. The library signs them for the installation and says who may read them (LLD 3.2) |
@@ -33,7 +33,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 
 | Contract | Version | Role |
 |---|---|---|
-| `k11.action.v1` | 0.11 | provided |
+| `k11.action.v1` | 0.12 | provided |
 | `k11.events.v1` | 0.9 | published; `k11.step.refused` not yet |
 | `k11.action-types.v1` | 0.6 | embedded; the types of actions of the product |
 | `k11.configuration.v1` | 0.2 | read; what the operator connects with K11 |

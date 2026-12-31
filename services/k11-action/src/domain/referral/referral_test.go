@@ -13,7 +13,7 @@ var noon = time.Date(2027, 1, 4, 12, 0, 0, 0, time.UTC)
 
 // paid is an action that a person decides about.
 var paid = Bound{
-	Params: wire.SHA256([]byte("paid")), Action: "payment.create", Tool: "erp@2.0.0", Target: "erp:company-01",
+	Params: wire.SHA256([]byte("paid")), Action: "payment.create", Tool: "erp-payments@3.2.0", Target: "erp:company-01",
 	Area: "finance", Purpose: "invoice.pay", Principal: "p-anna", Agent: "a-clerk",
 }
 
@@ -26,7 +26,7 @@ func TestAConfirmationIsBoundToEveryValue(t *testing.T) {
 	changes := map[string]func(bound *Bound){
 		"parameters": func(bound *Bound) { bound.Params = wire.SHA256([]byte("more")) },
 		"action":     func(bound *Bound) { bound.Action = "payment.approve" },
-		"tool":       func(bound *Bound) { bound.Tool = "erp@2.0.1" },
+		"tool":       func(bound *Bound) { bound.Tool = "erp-payments@3.2.1" },
 		"target":     func(bound *Bound) { bound.Target = "erp:company-02" },
 		"area":       func(bound *Bound) { bound.Area = "sales" },
 		"purpose":    func(bound *Bound) { bound.Purpose = "invoice.check" },
