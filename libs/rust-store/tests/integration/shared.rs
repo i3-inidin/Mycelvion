@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use mycelvion_contract::with_causes;
 use mycelvion_store::local_database::LocalDatabase;
-use mycelvion_store::{Database, Fault, Type};
+use mycelvion_store::{Database, Fault, Parameter, Type};
 use tokio::join;
 use tokio::time::sleep;
 
@@ -50,9 +50,9 @@ async fn a_mistake_in_a_statement_changes_nothing_for_others() {
 async fn nobody_waits_for_ever() {
     let local = LocalDatabase::new("k09").await.unwrap();
     let database = open(&local).await;
-    let long: f64 = 20.0;
-    let answer = database.query("SELECT pg_sleep($1)", &[(&long, Type::FLOAT8)]);
-    let fault = answer.await.unwrap_err();
+    let long: [Parameter<'_>; 1] = [(&20.0_f64, Type::FLOAT8)];
+    let answer = database.query("SELECT pg_sleep($1)", &long).await;
+    let fault = answer.unwrap_err();
     assert!(matches!(fault, Fault::Away(_)), "{fault:?}");
     assert!(with_causes(&fault).ends_with("no answer in time"));
 }

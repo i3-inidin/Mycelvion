@@ -46,9 +46,9 @@ struct Counter {
 
 /// Counts a request.
 async fn count(counter: Arc<Counter>, _: Request) -> Outcome {
-    let counted = counter.database.query(COUNT, &[]).await;
-    let counted = counted.map_err(|fault| fault.into_problem(&counter.catalogue, AWAY))?;
-    let number: i64 = counted[0].get(0);
+    let rows = counter.database.query(COUNT, &[]).await;
+    let rows = rows.map_err(|fault| fault.into_problem(&counter.catalogue, AWAY))?;
+    let number: i64 = rows[0].get(0);
     Ok(Answer::json(StatusCode::OK, &json!({"number": number})))
 }
 
