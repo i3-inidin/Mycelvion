@@ -12,7 +12,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | Handing over the data of an access request (LLD 3) | built |
 | Destruction of keys, proof package (LLD 3.4) | built |
 | Fact sheet and records of processing (LLD 4.2); as PDF not yet | built |
-| Pilot mode (LLD 5) | `k17.unavailable.not_built` |
+| Pilot mode of an area (LLD 5) | built |
 
 ## Contracts
 
@@ -55,6 +55,19 @@ Everybody who is signed in can read what the installation is set up to do (`getF
 
 `getRecords` gives the data protection officer and the review role one record per purpose for the records of processing (GDPR Art. 30). What target systems of actions receive is not in them.
 
+## Pilot mode
+
+Somebody with the right `pilot.manage` sets a start, an end and the groups that take part, for their area. K01 shows a banner while the pilot runs. The setting itself keeps nobody out. For that the policy set of the area needs a rule of its own (K03 LLD 5.1), for example in a set named `sales`:
+
+```
+@id("sales.pilot-only")
+@reason("pilot mode: only the pilot group works with models")
+forbid (principal is Mycelvion::Person, action == Mycelvion::Action::"model.use", resource)
+unless { principal in Mycelvion::Group::"<object ID of the group in the IDM>" };
+```
+
+Without models neither the assistant nor an agent works for anybody else in the area. When the pilot has been ended, two people take the rule out again.
+
 ## Proof package
 
 The person concerned and the data protection officer get a ZIP archive about a complete request (LLD 3.4). To verify it:
@@ -78,6 +91,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
 | `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
 | `comparisons of the fact sheet: they wait: <reason>` | K03, K10 or K13 has not answered. The sheet stays as it is and says when it was last compared; the next comparison follows after a minute |
+| `pilots: over, and nobody has ended them: <n>` | The end of so many pilots has passed. Somebody ends the pilot or sets another end; until then K01 is told that it is over |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.

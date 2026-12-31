@@ -66,6 +66,7 @@ type parts struct {
 	holds    *postgres.Holds
 	requests *postgres.Requests
 	facts    *postgres.Facts
+	pilots   *postgres.Pilots
 	// pause and comparison are the constants above, except in tests.
 	pause      time.Duration
 	comparison time.Duration
@@ -109,7 +110,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Database: database, Catalogue: api.Catalogue, Texts: service.Box(texts), Journal: made.journal,
 		Now: time.Now,
 	}
-	made.holds = &postgres.Holds{Records: records}
+	made.holds, made.pilots = &postgres.Holds{Records: records}, &postgres.Pilots{Records: records}
 	sources, err := exports.New(holders.All(), chosen.HolderAddresses, kernel.Client)
 	if err != nil {
 		return nil, err
@@ -172,8 +173,10 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	rounds.Start(base, "reviews of legal holds", made.pause, made.holds.Review)
 	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
 	rounds.Start(base, "comparisons of the fact sheet", made.comparison, made.facts.Compare)
+	rounds.Start(base, "pilots", made.pause, made.pilots.Look)
 	handlers := api.Holds(made.holds, made.rights, made.people)
 	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
 	maps.Copy(handlers, api.Transparency(made.facts, made.rights))
+	maps.Copy(handlers, api.PilotMode(made.pilots, made.rights))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Privacy, Handlers: handlers}))
 }

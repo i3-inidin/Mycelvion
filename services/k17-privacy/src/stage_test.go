@@ -53,7 +53,7 @@ var rights = map[wire.Pseudonym][]string{
 	lena: {"legal-hold.read", "legal-hold.manage"},
 	lars: {"legal-hold.read", "legal-hold.manage"},
 	olga: {"legal-hold.read", "legal-hold.manage", "privacy.manage"},
-	dora: {"legal-hold.read", "privacy.manage", "privacy.read"},
+	dora: {"legal-hold.read", "privacy.manage", "privacy.read", "pilot.manage"},
 }
 
 // stage is the running unit with everything around it.
@@ -116,6 +116,7 @@ func start(t *testing.T) *stage {
 			return nil, err
 		}
 		connected.holds.Now, connected.requests.Now, connected.facts.Now = made.now, made.now, made.now
+		connected.pilots.Now = made.now
 		connected.pause, connected.comparison = 100*time.Millisecond, 100*time.Millisecond
 		return serve(base, connected)
 	}
