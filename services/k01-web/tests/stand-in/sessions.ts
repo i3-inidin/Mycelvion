@@ -68,6 +68,11 @@ export class FakeSessions implements Sessions {
     return this.session;
   }
 
+  /** Goes to another area. */
+  choose(): Promise<Session> {
+    return this.#answer("choose", () => this.session);
+  }
+
   /** Signs out. */
   end(): Promise<void> {
     return this.#answer("end", () => undefined);

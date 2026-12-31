@@ -67,6 +67,8 @@ export interface Sessions {
   glance(): Promise<Glance>;
   /** Goes on with the session, because the person wants to. */
   goOn(): Promise<Session>;
+  /** Goes on with the session in another area of the person. */
+  choose(area: string): Promise<Session>;
   /** Ends the session. */
   end(): Promise<void>;
   /** Keeps to the session as it is now: an answer that still comes may be about another one. */
@@ -168,6 +170,14 @@ export class Access {
     } else {
       this.state.set({ ...state, stillIn: trouble });
     }
+  }
+
+  /**
+   * Goes on in another area. The application begins anew then, because everything in it belongs to
+   * the area before (I-15). Returns why the person has to stay where they are, if they have to.
+   */
+  chooseArea(area: string): Promise<Trouble | undefined> {
+    return this.watch.waitFor(() => this.#sessions.choose(area));
   }
 
   /** Finds out what has changed while nobody was at this tab or the device had no connection. */

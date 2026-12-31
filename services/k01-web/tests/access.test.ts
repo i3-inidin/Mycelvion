@@ -244,6 +244,32 @@ test("a page without a session finds the one of a sign-in in another tab", async
   assert.deepEqual([tab.visited, tab.told], [[], ["changed"]]);
 });
 
+test("the application begins anew in another area, and the other tabs hear of it", async (t) => {
+  const { access, sessions, tab } = open(t, {});
+  await access.enter();
+  const session = { ...SESSION, area: "latvia" };
+  sessions.current = () => Promise.resolve(session);
+  const seen: string[] = [];
+  access.state.follow(() => seen.push(access.state.now().kind));
+  assert.equal(await access.chooseArea("latvia"), undefined);
+  await setImmediate();
+  assert.deepEqual(seen, ["starting", "signed_in"]);
+  assert.deepEqual(access.state.now(), { kind: "signed_in", session });
+  assert.deepEqual(tab.told, ["going_on", "changed"]);
+});
+
+test("whoever cannot go to another area stays, unless the session is over", async (t) => {
+  const { access } = open(t, { choose: "paused" });
+  await access.enter();
+  assert.equal((await access.chooseArea("latvia"))?.text, "paused");
+  assert.deepEqual(access.state.now(), { kind: "signed_in", session: SESSION });
+  const gone = open(t, { choose: "sign_in" });
+  await gone.access.enter();
+  await gone.access.chooseArea("latvia");
+  await setImmediate();
+  assert.deepEqual(gone.access.state.now(), { kind: "signed_out", why: "ended" });
+});
+
 test("the other tabs hear of a sign-in", async (t) => {
   const { access, tab } = open(t, {});
   access.signIn();
