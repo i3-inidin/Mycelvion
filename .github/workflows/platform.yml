@@ -26,7 +26,8 @@ jobs:
   stand:
     name: all units together
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.all && 75 || 20 }}
+    # Building all images alone takes between six and ten minutes, depending on the runner.
+    timeout-minutes: ${{ inputs.all && 75 || 30 }}
     env:
       IMAGE_TAG: ${{ github.sha }}
       UNITS: ${{ join(fromJSON(inputs.images), ' ') }}
