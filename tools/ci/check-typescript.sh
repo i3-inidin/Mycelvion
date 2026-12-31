@@ -33,6 +33,16 @@ installed() {
   return 1
 }
 
+# pnpm only makes links to our own libraries. What they need themselves has to be there as well.
+with_libraries() {
+  local library result=0
+  installed "$1" || result=1
+  while read -r library; do
+    with_libraries "$1/$library" || result=1
+  done < <(jq -r '.dependencies // {} | .[] | select(startswith("link:")) | .[5:]' "$1/package.json")
+  return "$result"
+}
+
 formatted() {
   local files=('**/*.{ts,tsx,js,json,css,html}' '!**/generated/**')
   "$tools/node_modules/.bin/prettier" --check "${files[@]}" && return 0
@@ -61,7 +71,7 @@ typed() {
 
 run "generated files are current" "$root/tools/ci/check-generated.sh" "$unit"
 run "lock file of the tools is current" installed "$tools"
-run "lock file is current" installed .
+run "lock file is current" with_libraries .
 run "formatting" formatted
 run "types" typed
 run "lint" linted
