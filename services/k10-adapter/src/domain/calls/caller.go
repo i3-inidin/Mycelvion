@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -132,22 +133,41 @@ func (c *Caller) send(
 	if err != nil {
 		return nil, nil, c.Catalogue.New("invalid.model_input", problem.WithCause(err))
 	}
-	if target.CredentialRef != "" {
-		value, err := c.Credentials.Value(ctx, target.CredentialRef)
-		if err != nil {
-			return nil, nil, c.failed(ctx, err)
-		}
-		name, content := family.Credential(value)
-		if request.Header == nil {
-			request.Header = map[string]string{}
-		}
-		request.Header[name] = content
+	request, err = c.signedIn(ctx, family, target, request)
+	if err != nil {
+		return nil, nil, err
 	}
 	answer, err := way.Send(ctx, request)
 	if err != nil {
 		return nil, nil, c.refused(target, c.failed(ctx, err))
 	}
 	return answer, family, nil
+}
+
+// signedIn returns the request with the credential for the provider in its header, if there is one.
+func (c *Caller) signedIn(ctx context.Context, family Family, target Target, request Request) (Request, error) {
+	if target.CredentialRef == "" {
+		return request, nil
+	}
+	value, err := c.Credentials.Value(ctx, target.CredentialRef)
+	if err != nil {
+		return Request{}, c.failed(ctx, err)
+	}
+	if strings.ContainsFunc(value, unfit) {
+		return Request{}, c.Catalogue.New("unavailable.credential", problem.WithCause(
+			fmt.Errorf("%s has characters that no header carries", target.CredentialRef)))
+	}
+	name, content := family.Credential(value)
+	if request.Header == nil {
+		request.Header = map[string]string{}
+	}
+	request.Header[name] = content
+	return request, nil
+}
+
+// unfit reports a character that a value in a header cannot have, e.g. the end of a line.
+func unfit(character rune) bool {
+	return character <= ' ' || character > '~'
 }
 
 // refused tells the keeper of the credentials when a provider did not take one.

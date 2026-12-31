@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.4 (which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
+| **Version** | 31 Dec 2026, draft 0.5 (one library for the holders, 3; draft 0.4: which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |
@@ -44,7 +44,7 @@ It is written in Go like the feature switches (part 2), because it consists of t
 2. K18 takes the owner from the certificate's workload name. Owner and path must match exactly; otherwise it answers `404`, the same as for an unknown secret, and evidences `refused` with `not_owner`. It does not look for the secret before.
 3. A version that does not exist, is destroyed or whose overlap is over is `404` as well. Without a version, the current one is meant.
 4. K18 opens the value, writes `k18.secret` with `read` to K13, and only then returns it with `Cache-Control: no-store` and `cache_max_s` (default 3600, for a version in overlap never longer than it is readable). Without K13 it halts (`503`, I-03). An entry can stand for a read whose answer got lost on its way.
-5. The holder keeps the value in memory only, never on disk, and reads again after `cache_max_s`, on `k18.secret.changed` for its own subject, or when the external system refuses the credential (at most once per minute).
+5. The holder keeps the value in memory only, never on disk, and reads again after `cache_max_s`, on `k18.secret.changed` for its own subject, or when the external system refuses the credential (at most once per minute). Without an answer of K18 it asks again after two seconds. In Go it is the library [`libs/go-secrets`](../../../libs/go-secrets/README.md) for all holders.
 
 During a halt of the installation, or of the holder, nobody gets a value: no component that holds a credential works then (K14 LLD 3.9).
 
