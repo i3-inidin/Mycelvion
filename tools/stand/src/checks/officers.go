@@ -78,6 +78,23 @@ func order(review string) map[string]any {
 	return body
 }
 
+// halt lets both officers halt the installation. One of them alone cannot.
+func (o *officers) halt(ctx context.Context) (wire.ID, error) {
+	id, state, err := o.call(ctx, o.first, "orderHalt", "", order(""))
+	if err := inState(state, "pending", err); err != nil {
+		return "", fmt.Errorf("a halt of the installation by one person: %w", err)
+	}
+	_, _, err = o.call(ctx, o.first, "confirmHalt", id, nil)
+	if err := expected(err, "k14.conflict.same_person"); err != nil {
+		return "", fmt.Errorf("the same person confirms the halt: %w", err)
+	}
+	_, state, err = o.call(ctx, o.second, "confirmHalt", id, nil)
+	if err := inState(state, "active", err); err != nil {
+		return "", fmt.Errorf("a halt that a second person has confirmed: %w", err)
+	}
+	return id, nil
+}
+
 // release ends a halt with both officers and waits until every unit works again.
 func (o *officers) release(ctx context.Context, id wire.ID, gates []gate) error {
 	body := map[string]any{"justification": justice, "observation_minutes": 1}

@@ -349,4 +349,5 @@ Moved to [part 4](lld-operations.md), with the numbers 6.1 to 6.5.
 
 | Design | Code | Reason |
 |---|---|---|
+| The restore as a run that K18 leads, and its announcement `k18.restore` (6.2) | People go through [Restore from a backup](../../operations/restore.md) by hand. Nobody sends the event, so K19 compares its ledger only when it starts | Not built yet. Such a run has to ask K18, K02, K13 and K17 whether each has done its part, and not all of them can say so |
 | The other items of the readiness check (5.5) | Only what people confirm (R-12 to R-14, R-17, R-18), and for every item what to do; everything else is `unknown` | Not built yet |

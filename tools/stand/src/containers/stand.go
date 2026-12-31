@@ -117,19 +117,35 @@ func (s *Stand) path(parts ...string) string {
 // Give puts a file into a directory that a unit keeps, named by its setting, as an operator does with the
 // files of a source. The name has slashes.
 func (s *Stand) Give(workload, setting, name string, content []byte) error {
+	file, err := s.given(workload, setting, name)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(file, content, 0o600)
+}
+
+// Take removes a file that the unit was given.
+func (s *Stand) Take(workload, setting, name string) error {
+	file, err := s.given(workload, setting, name)
+	if err != nil {
+		return err
+	}
+	return os.Remove(file)
+}
+
+// given returns the place of a file in a directory that a unit keeps.
+func (s *Stand) given(workload, setting, name string) (string, error) {
 	for _, unit := range s.installation.Units {
 		for _, each := range unit.Volumes {
-			if unit.Workload != workload || each.Setting != setting {
-				continue
+			if unit.Workload == workload && each.Setting == setting {
+				return s.path(kept(unit.Places()[0], each), filepath.FromSlash(name)), nil
 			}
-			file := s.path(kept(unit.Places()[0], each), filepath.FromSlash(name))
-			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-				return err
-			}
-			return os.WriteFile(file, content, 0o600)
 		}
 	}
-	return fmt.Errorf("%s has no directory %s", workload, setting)
+	return "", fmt.Errorf("%s has no directory %s", workload, setting)
 }
 
 // Address returns the address at which this machine reaches a unit.

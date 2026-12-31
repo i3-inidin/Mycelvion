@@ -480,6 +480,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-15 | Nobody is told that a review of an agent becomes due; K02 only stops the agent when it is overdue | A finding two weeks before, which K21 turns into a task of the responsible person |
 | L02-17 | Nobody can take the platform from a person at K02 itself. It learns of it from a push or with the next comparison, and a halt covers an agent or an area, not a person (K14 LLD 2). An IDM that does not push leaves up to the interval in between | The IDM stays the only place where a person is disabled. Whoever looks after the connection can ask K02 for a comparison at once |
 | L02-18 | How long a comparison itself may take. 6.4 counts it but names no number, so only the interval bounds it | The stand allows one second with some fifty people. A number for large directories needs a measurement with one |
+| L02-19 | After a restore of its database K02 does not compare it with the evidence chain. Sessions that people have ended and suspensions count again as they were in the backup, also when the chain has their end; the comparison with the directory (6.4) finds only people who are disabled there. The same will hold for delegations and standing orders | At its start K02 looks for its own entries since the backup, as K05, K09, K18 and K19 do, and ends again what they ended. Until then people do it ([Restore from a backup](../../operations/restore.md), 3) |
 
 ---
 
