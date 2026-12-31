@@ -40,9 +40,11 @@ type Settings struct {
 	Sessions  Sessions
 	Records   Records
 	// Signer signs with the key for access tokens; Keys and Cutoffs check the tokens K02 gets back.
-	Signer  jose.Signer
-	Keys    func(ctx context.Context) (jose.KeySet, error)
-	Cutoffs callctx.Cutoffs
+	Signer jose.Signer
+	Keys   func(ctx context.Context) (jose.KeySet, error)
+	// KeysSince returns the keys as they were at a time or later. It is asked about a key that Keys does not have.
+	KeysSince func(ctx context.Context, since time.Time) (jose.KeySet, error)
+	Cutoffs   callctx.Cutoffs
 }
 
 // Issuer issues access tokens.
@@ -164,11 +166,15 @@ func (i *Issuer) exchange(ctx context.Context, request Request) (callctx.Token, 
 // read returns the token to be exchanged. It must be made out to the holder, whose certificate says
 // who it is; so nobody can use a token they have found.
 func (i *Issuer) read(ctx context.Context, request Request) (callctx.Token, error) {
-	verifier := callctx.Verifier{
-		Issuer: i.settings.Address, Audience: request.Holder.Component(),
-		Keys: i.settings.Keys, Cutoffs: i.settings.Cutoffs,
-	}
-	given, err := verifier.VerifyText(ctx, request.Subject)
+	var given *callctx.Token
+	err := i.withKeys(func(keys readKeys) (err error) {
+		verifier := callctx.Verifier{
+			Issuer: i.settings.Address, Audience: request.Holder.Component(),
+			Keys: keys, Cutoffs: i.settings.Cutoffs,
+		}
+		given, err = verifier.VerifyText(ctx, request.Subject)
+		return err
+	})
 	switch {
 	case errors.Is(err, callctx.ErrRevoked):
 		return *given, refuse(invalidGrant, Revoked, err)
@@ -181,6 +187,21 @@ func (i *Issuer) read(ctx context.Context, request Request) (callctx.Token, erro
 		return *given, refuse(invalidGrant, AgentSubject, nil)
 	}
 	return *given, nil
+}
+
+// readKeys returns the keys that verify what K02 has signed.
+type readKeys func(ctx context.Context) (jose.KeySet, error)
+
+// withKeys lets check verify something that K02 has signed. After an emergency rotation another instance signs at
+// once with a key that this one does not know yet (K18 LLD 4.7). So when the key is unknown, check gets the keys as
+// they are now, before anybody is refused.
+func (i *Issuer) withKeys(check func(keys readKeys) error) error {
+	begun := time.Now()
+	err := check(i.settings.Keys)
+	if errors.Is(err, jose.ErrKey) {
+		err = check(func(ctx context.Context) (jose.KeySet, error) { return i.settings.KeysSince(ctx, begun) })
+	}
+	return err
 }
 
 // standing checks that the subject of a token may still use the platform in the token's area, and
