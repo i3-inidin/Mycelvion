@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -73,6 +74,26 @@ func TestAChangeIsKeptWithWhoMadeItAndWhy(t *testing.T) {
 	}
 }
 
+// It was over when it came to light, so it is known, but nobody hears of it.
+func TestAnActivationWithoutAnAreaIsOnlyKnown(t *testing.T) {
+	kept, announced := open(t)
+	late := switches.Change{
+		Entry:    switches.Entry{Feature: voice, Kind: switches.Activated, StateVersion: 1},
+		Evidence: wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256([]byte("late"))}, Time: wire.Now(),
+	}
+	change(t, kept, func(book switches.Book) error { return book.Keep(t.Context(), late) })
+	change(t, kept, func(book switches.Book) error {
+		if known, err := book.Has(t.Context(), late.Evidence.Hash); err != nil || !known {
+			t.Errorf("known %t, %v", known, err)
+		}
+		return nil
+	})
+	state, err := kept.States(t.Context(), []string{voice})
+	if err != nil || state.Version != 1 || len(state.Switches) > 0 || len(*announced) > 0 {
+		t.Errorf("state %+v, %d events, %v", state, len(*announced), err)
+	}
+}
+
 func TestTheNewestChangeIsTheState(t *testing.T) {
 	kept, _ := open(t)
 	var last wire.Hash
@@ -102,6 +123,28 @@ func TestTheNewestChangeIsTheState(t *testing.T) {
 		known, _ := book.Has(t.Context(), last)
 		if other, _ := book.Has(t.Context(), wire.SHA256([]byte("another"))); len(areas) != 1 || !known || other {
 			t.Errorf("on in %v, known %t, another one %t", areas, known, other)
+		}
+		return err
+	})
+}
+
+func TestTheChangesFromAVersionOnAreFound(t *testing.T) {
+	kept, _ := open(t)
+	for index, kind := range []switches.Kind{switches.Activated, switches.Deactivated} {
+		change(t, kept, func(book switches.Book) error {
+			return book.Keep(t.Context(), switches.Change{
+				Entry: switches.Entry{
+					Feature: voice, Areas: []wire.Area{"works"}, Kind: kind, StateVersion: int64(index) + 1,
+				},
+				Evidence: wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256([]byte(kind))}, Time: wire.Now(),
+			})
+		})
+	}
+	change(t, kept, func(book switches.Book) error {
+		later, err := book.Later(t.Context(), voice, 2)
+		if len(later) != 1 || later[0].Kind != switches.Deactivated ||
+			!slices.Equal(later[0].Areas, []wire.Area{"works"}) {
+			t.Errorf("from the second change on %+v", later)
 		}
 		return err
 	})

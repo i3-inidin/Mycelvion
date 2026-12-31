@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.4.0",
+ "version": "0.4.1",
  "consumers": [
   "all"
  ],
@@ -12,7 +12,7 @@
    "title": "Not signed in",
    "reaction": "person",
    "person_message": "sign_in",
-   "admin_message": "The request has no session and no access token, or the session has ended: nobody used it for 30 minutes, eight hours are over, the person signed out, or K02 gives no token for it any more. The person signs in again.",
+   "admin_message": "The request has no session and no access token, or the session has ended: nobody used it for as long as K02 lets it rest (30 minutes at most), eight hours are over, the person signed out, or K02 gives no token for it any more. The person signs in again.",
    "alert": "none"
   },
   {

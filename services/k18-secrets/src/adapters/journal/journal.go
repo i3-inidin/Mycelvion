@@ -71,9 +71,9 @@ func (j *Journal) WriteAll(ctx context.Context, entries []secrets.Entry) error {
 	return nil
 }
 
-// Since implements secrets.Chain.
+// Since implements secrets.Chain. It reads all epochs of the chain.
 func (j *Journal) Since(ctx context.Context, since time.Time, take func(found secrets.Proven) error) error {
-	return j.written.Each(ctx, proof, since, func(stored evidence.Stored) error {
+	return j.written.Since(ctx, proof, since, func(stored evidence.Stored) error {
 		found := secrets.Proven{Person: stored.Principal, Time: stored.Time, Evidence: stored.Reference()}
 		if err := json.Unmarshal(stored.Fields, &found.Entry); err != nil {
 			return fmt.Errorf("entry %d of the evidence chain: %w", stored.Sequence, err)

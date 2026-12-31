@@ -69,6 +69,9 @@ jobs:
       - name: Check how long a halt takes to stop every unit
         if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check halts'
+      - name: Check how long somebody goes on who has lost the platform
+        if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check revocations'
       - name: Check what happens while a part of the platform is away
         if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check outages'

@@ -152,7 +152,7 @@ Tokens outlive a loss of the ledger for up to 180 s. Without a countermeasure a 
 
 - An epoch is the time of its start in seconds since 1970, and always higher than every epoch the ledger or K13 knows. So a restored ledger cannot fall back to a number that was used already. The first epoch begins at the first start of the installation.
 - **After every restore:** K18 announces `k18.restore`; K19 begins a new epoch before the crossings open again (K18 LLD 6.2), even if nothing seems to be missing.
-- **At every start:** each instance compares the ledger with K19's own entries of the last 70 minutes in K13. An entry `h.token.issued` without a token, `h.token.consumed` for a token that is still open, or `h.token.revoked` with a higher number or a later epoch than the ledger's shows that data was lost, whatever the reason. Then K19 begins a new epoch. Until the comparison has succeeded, every operation answers `k19.halted.evidence`, and the instance is not ready.
+- **At every start:** each instance compares the ledger with K19's own entries of the last 70 minutes in K13, over all epochs of the evidence chain (K13 LLD 5.1). An entry `h.token.issued` without a token, `h.token.consumed` for a token that is still open, or `h.token.revoked` with a higher number or a later epoch than the ledger's shows that data was lost, whatever the reason. Then K19 begins a new epoch. Until the comparison has succeeded, every operation answers `k19.halted.evidence`, and the instance is not ready.
 - The ledger changes before K13 hears of it, never the other way round. An instance that starts beside others therefore never finds a difference that is none. If several start at once, one of them begins the epoch.
 
 What a new epoch does, in one transaction:

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (K18 secrets, ADR-0038; stage 0 and build order in 9, dependency matrix in 5.2, ADR-0032; consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
+| **Version** | 31 Dec 2026, draft 0.9 (dependency matrix of the trust kernel in 5.2; K18 secrets, ADR-0038; stage 0 and build order in 9, ADR-0032; consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
 | **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0040](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
@@ -312,13 +312,27 @@ At the personal level, an explicit instruction from the user applies immediately
 
 ### 5.2 Component dependencies [Assumption, derived]
 
-Stage 0 turns this table into a dependency matrix that states, per component, what it needs at start-up, per request and only asynchronously, and how it behaves when each dependency fails (ADR-0032, E0-4).
+**Trust kernel (stage 0, ADR-0032, E0-4).** What each component needs to start, during a call, and only afterwards. "Halts" means that the call is refused with a `halted` code and nothing takes effect (I-03). The failure chapters of the LLDs have every case and number; `stand check outages` takes the parts away one by one and compares ([tools/stand](../tools/stand/README.md)).
+
+| Component | To start | During a call | Only afterwards | When it is missing |
+|---|---|---|---|---|
+| K22 Certificate authority | Installation root, key store | Key store | K13 | Key store: no certificate is issued. K13: entries wait, K22 goes on |
+| K18 Keys (`k18-keys`) | K22, its database, key store | K14 (state), K02 (keys of a person), K17 (legal hold before a destruction) | K13 (takes the journal) | Database or key store: halts. K14: as during a halt. K13: after 15 minutes only the keys for checkpoints work. K02, K17: only what needs them halts |
+| K18 Features and secrets | K22, `k18-keys`, K13, K14, their database | K13 and K03 for a change, K13 for reading a secret, `k18-keys` for sealed values | Event transport | K13: no change, no secret. K03: no change. Feature state unknown for 60 seconds: switched off |
+| K13 Evidence chain | K22, K18 (signature of the last checkpoint), its log and database | K18 for personal parts; K02 and K03 for a person who reads | K18 (new checkpoints), time-stamping service, event transport | Log or database: halts, and K14 stops the installation. K18: only entries with personal parts halt, after a start all. Time stamps: added later, the gap is recorded |
+| K14 Kill switch | K22, its volume, a majority of its nodes | K02 and K03 for the order of a person, K18 to release | K13, K19, K15, event transport | Majority: no orders, crossings halt after 30 seconds. K13 or K18: K14 itself halts the installation. K02 or K03: remembered roles can halt for a while, never release |
+| K02 Identity | K22, its database | K18 and K13 for every token and sign-in, external IDM for a sign-in, K03 for administrators, K04 for agents | IDM (comparison), K17, event transport | Database, K18 or K13: halts. IDM: no new sign-in, sessions go on. K03, K04: only what needs them halts |
+| K03 Access decision | K22, K02, K13, K14, its database; K18 if an area has rules of its own | K13; K02 (facts, 10 seconds old at most), K04 (admissions, 60 seconds), K14 (state, 30 seconds) | K18 (signatures, features), database (rules in memory for 4.5 minutes) | K13, or facts, admissions or state older than that: halts. K18: decisions go on, no new rules |
+
+- **Nobody waits in a circle (I-23).** K22, K18, K13 and K14 are ready without K02, and K02 without K03, K04 and K17. "To start" says when a unit is ready; the processes can start in any order and wait (K18 LLD 5.6).
+- **K22 is missing:** everybody goes on for at least 8 hours with the certificate they have. A unit that starts gets none and waits. After 1 hour without a revocation list a unit takes no certificate that it has not checked before (K22 LLD 5).
+- **Telemetry to K15** never holds up a call.
+
+**All components.** The later stages extend the matrix for their components before they are built; until then this table says what they need.
 
 | Component | needs |
 |---|---|
 | K01 Access | K02, K03, K13, K14; for agent functions K04 (directory), K06 (sessions), K11 (referrals); K05, K09, K16, K17 for the self-service views; K07 for hand-overs from front agents; K10 for speech (phone agent, stage 4) |
-| K02 Identity | external IDM, K22, K18, K13 |
-| K03 Access decision | K02, K13 |
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
 | K04 Registry | K02, K03, K13 |
 | K05 Assistant | K01, K03, K09, K10, K13, K14 |
@@ -330,14 +344,10 @@ Stage 0 turns this table into a dependency matrix that states, per component, wh
 | K11 Action gateway | K03, K04, K13, K14, K16, K18, K19, K21 |
 | K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K14, K21 |
 | K12 Learning loop | Stage 1 (L1, personal memory): K05, K09, K13, K18. Later: K04, K03, K11 (H5 signal; L5 publishing as actions), K15, K17 |
-| K13 Evidence chain | K22, K18, eIDAS time-stamping service |
-| K14 Kill switch | K13 |
 | K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
 | K15 Observability | K13 |
 | K16 Costs | K02 (groups), K03 (administration, reports), K13; K17 for data requests |
 | K17 Co-determination, data protection | K09, K12, K13 |
-| K18 Keys, package, operations | K22 (certificates of its callers) |
-| K22 Certificate authority | (base: installation root, key store) |
 
 Every component that serves or calls over mTLS also needs K22.
 

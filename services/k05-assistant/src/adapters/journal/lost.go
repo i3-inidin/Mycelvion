@@ -14,7 +14,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/lost"
 )
 
-// Questions implements lost.Chain.
+// Questions implements lost.Chain. Like Ends it reads only the current epoch of the chain, because a question counts
+// as lost when its end is missing, and before a loss of the chain the end can be what was lost.
 func (j *Journal) Questions(ctx context.Context, since time.Time, take func(lost.Question)) error {
 	return j.written.Each(ctx, questionType, since, func(entry evidence.Stored) error {
 		take(lost.Question{Entry: entry.Reference().Form(), Run: entry.Run, Asked: entry.Time.Time})

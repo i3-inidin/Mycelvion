@@ -49,7 +49,9 @@ func (p *Provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 	var given struct {
 		Access   string `json:"access_token"`
 		Identity string `json:"id_token"`
+		Idle     int    `json:"session_idle"`
 	}
+	asked := time.Now()
 	err = p.endpoint.Ask(ctx, key, url.Values{
 		"grant_type": {"authorization_code"}, "client_id": {self}, "redirect_uri": {p.address + back},
 		"code": {code}, "code_verifier": {proof.Verifier},
@@ -65,6 +67,10 @@ func (p *Provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		return nil, fmt.Errorf("%w: %w", signin.ErrRefused, err)
 	}
 	if err != nil {
+		return nil, p.unverified(err)
+	}
+	arrival.Session.Used = asked
+	if arrival.Session.Idle, err = waiting(given.Idle); err != nil {
 		return nil, p.unverified(err)
 	}
 	return arrival, nil

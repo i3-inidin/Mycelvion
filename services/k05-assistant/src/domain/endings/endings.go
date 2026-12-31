@@ -51,11 +51,13 @@ type Store interface {
 	Record(ctx context.Context, conversation wire.ID) error
 	// Destroy deletes a conversation with its key, and reports whether it was there.
 	Destroy(ctx context.Context, conversation wire.ID) (bool, error)
-	// Repeat ends a conversation that is open although the chain knows of its ending, and reports
-	// whether there was one.
-	Repeat(ctx context.Context, ending Ending) (bool, error)
-	// Known returns when the store has last noted an ending that is in the chain.
+	// Repeat does again what the chain says: it deletes a conversation, or ends one that is open, and reports
+	// whether there was one. Known stays as it is, because entries that are older may not be repeated yet.
+	Repeat(ctx context.Context, ending Ending, destroyed bool) (bool, error)
+	// Known returns the time up to which the store has everything that the chain says about endings.
 	Known(ctx context.Context) (time.Time, error)
+	// KnowUntil moves this time, and never back.
+	KnowUntil(ctx context.Context, until time.Time) error
 }
 
 // Holds knows whether a legal hold keeps what the assistant has about a person (K17).
@@ -200,27 +202,26 @@ func (f *Finisher) Repeated() error {
 	return f.missing
 }
 
-// repeat is Repeat without its note.
+// repeat is Repeat without its note. The store knows what it has repeated only when all of it is done: whoever
+// begins again after a failure, and another instance that starts meanwhile, find the same entries.
 func (f *Finisher) repeat(ctx context.Context) (int, error) {
+	begun := f.Now()
 	known, err := f.store.Known(ctx)
 	if err != nil {
 		return 0, err
 	}
 	repeated := 0
 	err = f.chain.Endings(ctx, known.Add(-overlap), func(ending Ending, destroyed bool) error {
-		var found bool
-		var err error
-		if destroyed {
-			found, err = f.store.Destroy(ctx, ending.Conversation)
-		} else {
-			found, err = f.store.Repeat(ctx, ending)
-		}
+		found, err := f.store.Repeat(ctx, ending, destroyed)
 		if found {
 			repeated++
 		}
 		return err
 	})
-	return repeated, err
+	if err != nil {
+		return repeated, err
+	}
+	return repeated, f.store.KnowUntil(ctx, begun)
 }
 
 // inquiry asks K17 once for every person, and not at all any more after it has failed.

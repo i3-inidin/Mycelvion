@@ -4,6 +4,7 @@ package session
 
 import (
 	"context"
+	"errors"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -18,9 +19,15 @@ const (
 	Expired End = "expired"
 )
 
-// SignOut ends the session that a value opens, or returns ErrOver. It needs nobody but K01.
+// SignOut ends the session that a value opens, or returns ErrOver. It needs nobody but K01. After both,
+// nothing brings the session back.
 func (s *Service) SignOut(ctx context.Context, value string) error {
 	found, err := s.Look(ctx, value)
+	if errors.Is(err, ErrOver) {
+		if failure := s.store.Close(ctx, value); failure != nil {
+			return failure
+		}
+	}
 	if err != nil {
 		return err
 	}

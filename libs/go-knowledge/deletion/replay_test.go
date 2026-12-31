@@ -188,6 +188,26 @@ func TestALostDeletionGetsItsNumberBack(t *testing.T) {
 	}
 }
 
+// After a loss the chain goes on in a new epoch. The database is older than both deletions, and their numbers are
+// its own, so the second one has got the number of the first.
+func TestADeletionBeforeALossOfTheChainIsNotForgotten(t *testing.T) {
+	around := prepare(t)
+	first := around.prove(1, around.put(time.Now()), knowledge.Erasure)
+	around.Chain.Lose(len(around.Chain.Entries("")))
+	second := around.prove(1, around.put(time.Now()), knowledge.Erasure)
+	gate, _ := around.run()
+	knowledgetest.Await(t, "the end of the replay", func() bool { return gate.Check(callctx.Call{}) == nil })
+	for _, each := range []knowledge.Deletion{first, second} {
+		if object, err := around.database.Item(t.Context(), each.Object); err != nil || object != nil {
+			t.Errorf("the object is still there: %+v, %v", object, err)
+		}
+	}
+	found, err := around.database.Deletions(t.Context(), 0, 10)
+	if err != nil || len(found) != 2 || found[0].Object != second.Object || found[1].Object != first.Object {
+		t.Errorf("the log has %+v, %v", found, err)
+	}
+}
+
 func TestALostErasureEndsTheStatementsOnItsObject(t *testing.T) {
 	around := prepare(t)
 	object := around.put(time.Now())
@@ -240,6 +260,29 @@ func TestAProofWithoutEffectLeadsToADeletion(t *testing.T) {
 	// Its source has confirmed the other one since.
 	if object, err := around.database.Item(t.Context(), back); err != nil || object == nil {
 		t.Errorf("what the source still has is gone, %v", err)
+	}
+}
+
+// A unit has brought a deletion back and broken off before it came to one that was only proven. The time of the
+// first is later here than the overlap reaches back.
+func TestAReplayThatBrokeOffGoesOnWhereItBegan(t *testing.T) {
+	around := prepare(t)
+	if _, err := around.database.BeginReplay(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	left := around.prove(1, around.put(time.Now()), knowledge.Erasure).Object
+	back := around.prove(1, wire.NewID(), knowledge.Erasure)
+	back.Time = time.Now().Add(48 * time.Hour)
+	if err := around.database.Delete(t.Context(), back); err != nil {
+		t.Fatal(err)
+	}
+	gate, _ := around.run()
+	knowledgetest.Await(t, "the end of the replay", func() bool { return gate.Check(callctx.Call{}) == nil })
+	if object, err := around.database.Item(t.Context(), left); err != nil || object != nil {
+		t.Errorf("the object is still there: %+v, %v", object, err)
+	}
+	if since, err := around.database.BeginReplay(t.Context()); err != nil || since.Year() < 2000 {
+		t.Errorf("the next start begins at %s, %v", since, err)
 	}
 }
 
