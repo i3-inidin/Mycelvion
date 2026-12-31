@@ -27,7 +27,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 |---|---|---|
 | `k01.api.v1` | 0.12 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.1 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.3 | provided at the outer door. The application behind `openApplication`, `openConversation` and `getAsset` is in the image |
+| `k01.web.v1` | 0.5 | provided at the outer door. The application behind `openApplication`, `openConversation` and `getAsset` is in the image |
 | `k02.identity.v1` | 0.25 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
@@ -46,7 +46,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 
 ## Image
 
-The unit has its own `Dockerfile`, because the shared one of the Go services has only a program, and this image also has the web application. The `Dockerfile` builds the application with the build of `k01-web` and gives the program its digest. `/packages` in the image names the packages of others that are in the script, for the bill of materials; nothing reads it when the unit runs. `tools/containers/build.sh` checks that the base images, Node.js and pnpm are the ones that all other units and checks have.
+The unit has its own `Dockerfile`, because the shared one of the Go services has only a program, and this image also has the web application. The `Dockerfile` builds the application with the build of `k01-web` and gives the program its digest. Its last step runs `/unit -check-application`, the check that the program also makes at its start: files that it refuses stop the build. `/packages` in the image names the packages of others that are in the script, for the bill of materials; nothing reads it when the unit runs. `tools/containers/build.sh` checks that the base images, Node.js and pnpm are the ones that all other units and checks have, and that nothing comes from another image.
 
 ## Run locally
 

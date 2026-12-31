@@ -82,6 +82,8 @@ func TestABuildThatNobodyCanUseIsNoApplication(t *testing.T) {
 		"an empty page":         {"index.html": "", "assets/app-B2.js": "let a;"},
 		"a file beside":         {"index.html": "page", "notes.txt": "note"},
 		"a type without a name": {"index.html": "page", "assets/app.wasm": "code"},
+		"a font":                {"index.html": "page", "assets/text-a1.woff2": "font"},
+		"a picture":             {"index.html": "page", "assets/logo-b2.png": "picture"},
 	} {
 		content := map[string][]byte{}
 		for name, text := range files {

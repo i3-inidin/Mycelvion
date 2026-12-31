@@ -127,11 +127,11 @@ sequenceDiagram
 
 The build of `k01-access` makes the files of the application from the unit `k01-web` and puts them into the same image. So a version of K01 always has the application that belongs to it, and the bill of materials and the provenance of the image (K18 LLD 5) cover both.
 
-- **The files belong to the program.** The program has the digest over all files and their names. At its start it reads them, compares, and keeps them in memory. If one is missing, damaged, changed or too many, K01 does not start and says which digest it found. Nobody ever gets an empty page or a page without its script.
+- **The files belong to the program.** The program has the digest over all files and their names. At its start it reads them, compares, and keeps them in memory. If one is missing, damaged, changed or too many, K01 does not start and says which digest it found. The build of the image lets the program do the same check, so an image with files that the program refuses is never made. Nobody ever gets an empty page or a page without its script.
 - **No browser keeps the page** (`Cache-Control: no-store`), so after an update everybody gets the new one. It is the same at each of its addresses.
 - **A browser keeps the files that the page names for a year** (`public, max-age=31536000, immutable`). The name of a file has a digest of its content, so a file with another content has another name.
 - **During an update** the page of one version can ask an instance with another one for its files. It gets 404, which no browser keeps, and the page asks the person to load it again.
-- **Where nothing is,** somebody who opens the address in a browser gets the page for errors with status 404 and a link to the application (section 4). Everybody else, also a script, gets the problem `invalid.not_found`. K01 never answers with the application there: it would look as if there were something.
+- **Where nothing is,** somebody who opens the address in a browser gets the page for errors with status 404 and a link to the application (section 4). Every other request, such as that of a script or one that is no `GET`, gets the problem `invalid.not_found`. A file that is not there, under `/assets/`, is always answered with the page, whatever the request accepts: the operation has no other form of errors. Each of these answers has a run as the reference for support, but none an entry in the evidence chain. K01 never answers with the application there: it would look as if there were something.
 - **During a halt** the application still opens, because it has to say what is going on.
 
 ### 3.2 What a session is

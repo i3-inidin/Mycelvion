@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.3.0",
+ "version": "0.5.0",
  "consumers": [
   "web application"
  ],
@@ -18,6 +18,12 @@
    "responses": {
     "200": {
      "text/html": "op.openApplication.200"
+    },
+    "400": {
+     "text/html": "op.openApplication.400"
+    },
+    "429": {
+     "text/html": "op.openApplication.429"
     },
     "500": {
      "text/html": "op.openApplication.500"
@@ -49,6 +55,9 @@
     },
     "400": {
      "text/html": "op.openConversation.400"
+    },
+    "429": {
+     "text/html": "op.openConversation.429"
     },
     "500": {
      "text/html": "op.openConversation.500"
@@ -86,6 +95,9 @@
     },
     "404": {
      "text/html": "op.getAsset.404"
+    },
+    "429": {
+     "text/html": "op.getAsset.429"
     },
     "500": {
      "text/html": "op.getAsset.500"
@@ -286,6 +298,12 @@
    "op.openApplication.200": {
     "type": "string"
    },
+   "op.openApplication.400": {
+    "type": "string"
+   },
+   "op.openApplication.429": {
+    "type": "string"
+   },
    "op.openApplication.500": {
     "type": "string"
    },
@@ -296,6 +314,9 @@
     "type": "string"
    },
    "op.openConversation.400": {
+    "type": "string"
+   },
+   "op.openConversation.429": {
     "type": "string"
    },
    "op.openConversation.500": {
@@ -328,6 +349,9 @@
     "type": "string"
    },
    "op.getAsset.404": {
+    "type": "string"
+   },
+   "op.getAsset.429": {
     "type": "string"
    },
    "op.getAsset.500": {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/application"
 )
@@ -93,6 +94,8 @@ func TestWhereNothingIsSomebodyFindsTheWayBack(t *testing.T) {
 		"/assets/app-B2.js":  http.StatusNotFound,
 		"/assets/index.html": http.StatusNotFound,
 		"/conversations/one": http.StatusBadRequest,
+		"/?a=%zz":            http.StatusBadRequest,
+		"/?x=1;y=2":          http.StatusBadRequest,
 		"/nowhere":           http.StatusNotFound,
 		"/index.html":        http.StatusNotFound,
 	} {
@@ -102,13 +105,39 @@ func TestWhereNothingIsSomebodyFindsTheWayBack(t *testing.T) {
 			header.Get("Cache-Control") != "no-store" || header.Get("Content-Security-Policy") == "" {
 			t.Errorf("%s: status %d, %v", path, response.StatusCode, header)
 		}
-		if !strings.Contains(text, "This address is incomplete or wrong.") || !strings.Contains(text, `<a href="/">`) {
-			t.Errorf("%s says\n%s", path, text)
+		run := header.Get(callctx.HeaderRun)
+		for _, expected := range []string{"This address is incomplete or wrong.", `<a href="/">`, "<code>" + run + "</code>"} {
+			if run == "" || !strings.Contains(text, expected) {
+				t.Errorf("%s in the run %q does not say %s:\n%s", path, run, expected, text)
+			}
 		}
 	}
-	response, text := entrance.open(http.MethodGet, "/nowhere")
-	if response.StatusCode != http.StatusNotFound || !strings.Contains(text, `"k01.invalid.not_found"`) {
-		t.Errorf("a program gets status %d, %s", response.StatusCode, text)
+	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {
+		t.Errorf("strangers have filled the evidence chain with %d entries", len(written))
+	}
+}
+
+func TestWhereNothingIsAProgramGetsAProblem(t *testing.T) {
+	entrance := enter(t, nil)
+	for _, each := range [][2]string{{http.MethodGet, "application/json"}, {http.MethodPost, "text/html"}} {
+		response, text := entrance.send(each[0], "/nowhere", "", "Accept", each[1])
+		if response.StatusCode != http.StatusNotFound || !strings.Contains(text, `"k01.invalid.not_found"`) ||
+			response.Header.Get("Content-Type") != problem.ContentType || response.Header.Get(callctx.HeaderRun) == "" {
+			t.Errorf("%s for %s: status %d, %v, %s", each[0], each[1], response.StatusCode, response.Header, text)
+		}
+	}
+}
+
+func TestTheBuildOfTheImageStopsWhereTheUnitWould(t *testing.T) {
+	var report strings.Builder
+	if code := examined(&report); code != 0 || report.Len() != 0 {
+		t.Errorf("the right application: code %d, %s", code, report.String())
+	}
+	built := applicationDigest
+	defer func() { applicationDigest = built }()
+	applicationDigest = strings.Repeat("0", 64)
+	if code := examined(&report); code == 0 || !strings.Contains(report.String(), "is damaged") {
+		t.Errorf("another application: code %d, %s", code, report.String())
 	}
 }
 
