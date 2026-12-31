@@ -76,12 +76,13 @@ func Create(directory string, groups []string) error {
 	}
 	access := []byte("Bearer " + rand.Text())
 	files := map[string][]byte{
-		anchorFile: authority.anchor(), peopleFile: list, accessFile: access,
+		anchorFile: authority.anchor(), peopleFile: list,
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		SupplierFiles + "/" + identityFile: supplier,
 		SupplierFiles + "/" + stampsFile:   stamps,
 		SupplierFiles + "/" + accessFile:   access,
+		accessFile:                         access,
 	}
 	for door, host := range Doors {
 		shown, err := authority.certify(host)
