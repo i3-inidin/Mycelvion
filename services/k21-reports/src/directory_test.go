@@ -151,7 +151,7 @@ func (r *register) checkAdmission(_ context.Context, request *server.Request) (*
 // entry returns an entry of a tool in the area of its owner.
 func entry(name, state string, by, deputy wire.Pseudonym) map[string]any {
 	return map[string]any{
-		"id": wire.NewID(), "kind": "tool", "name": name, "subject": name, "state": state, "area": areas[by],
+		"id": wire.NewID(), "kind": "tool", "name": name, "subject": name, "state": state, "area": areaOf(by),
 		"owner": by, "responsible": deputy, "purpose": "operations", "risk_class": "limited",
 		"created": "2026-01-14T12:00:00Z",
 	}
