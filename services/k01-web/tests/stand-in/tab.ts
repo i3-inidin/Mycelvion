@@ -27,10 +27,13 @@ export interface Refusals {
 
 /** A tab that only keeps what the application does with it. */
 export class FakeTab implements Tab {
+  /** The addresses for which the application has left the page. */
   readonly visited: string[] = [];
+  /** What the other tabs were told. */
   readonly told: News[] = [];
   /** What the tab keeps, also when another page is open in it. */
   readonly kept: Map<string, string>;
+  /** What the application uses to keep it. */
   readonly memory: Memory;
   readonly #link: string | undefined;
 
@@ -49,18 +52,22 @@ export class FakeTab implements Tab {
     };
   }
 
+  /** Returns the page that is open. */
   page(): string {
     return "/conversations/1";
   }
 
+  /** Notes the address and stays. */
   leaveFor(address: string): void {
     this.visited.push(address);
   }
 
+  /** Returns the connection that a link has named. */
   takeConnection(): string | undefined {
     return this.#link;
   }
 
+  /** Notes the news. */
   tellOthers(news: News): void {
     this.told.push(news);
   }
