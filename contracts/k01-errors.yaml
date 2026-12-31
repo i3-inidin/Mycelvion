@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -47,6 +47,17 @@ errors:
       A browser came back from K02 with a sign-in that it had not begun here, that is older than ten
       minutes, or that was completed already. The person begins again. If this happens to everybody,
       compare the redirect address in the configuration of K02 with the address of the outer edge.
+    alert: none
+  - code: conflict.state
+    status: 409
+    title: Not possible as things are
+    reaction: person
+    person_message: changed_meanwhile
+    admin_message: >
+      Another component has refused the request because of the state of what it is about, e.g. a
+      conversation that is full, or something that somebody else has changed. The detail has the title of
+      its error, so the person sees what is in the way. The log line of the same run names the component
+      and its code.
     alert: none
   - code: unavailable.too_many
     status: 429
