@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -20,8 +21,9 @@ import (
 const (
 	// webCaller is what the log and the evidence chain call the web application as a caller.
 	webCaller = "outside-web"
-	// goingOn is the operation that gets a new token for a session itself.
-	goingOn = "continueSession"
+	// goingOn and choosing are the operations that get a token for a session themselves.
+	goingOn  = "continueSession"
+	choosing = "chooseArea"
 	// proofHeader has the proof that a request comes from the web application itself.
 	proofHeader = "Mycelvion-CSRF"
 )
@@ -54,7 +56,7 @@ var purposes = purposesOf(map[string][]string{
 		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
 		"decideInboundRequest", "myAgentActivity", "myMessages", "seenMessages",
 	},
-	"system.sessions": {"getSession", "glanceAtSession", goingOn, "signOut", "chooseArea"},
+	"system.sessions": {"getSession", "glanceAtSession", goingOn, "signOut", choosing},
 })
 
 // purposesOf turns the list around.
@@ -123,8 +125,8 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	}
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
-	if operation.ID == goingOn {
-		return call, a.goesOn(ctx, call, value)
+	if operation.ID == goingOn || operation.ID == choosing {
+		return call, a.withoutToken(ctx, call, value, operation.ID)
 	}
 	token, err := a.sessions.Open(ctx, value)
 	if err != nil {
@@ -134,18 +136,28 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
 }
 
-// goesOn lets in who wants to go on with a session. There is no token yet that would say in which area that
-// is, so K01 itself looks whether this one is halted.
-func (a *admission) goesOn(ctx context.Context, call callctx.Call, value string) error {
+// withoutToken lets in who wants to go on with a session, in the same area or in another one. There is no token
+// yet that would say in which area that is, so K01 itself looks whether this one is halted. For another one the
+// handler does so, which knows it. That the area is halted in which somebody works does not keep them there.
+func (a *admission) withoutToken(ctx context.Context, call callctx.Call, value, operation string) error {
 	found, err := a.sessions.Look(ctx, value)
 	if err != nil {
 		return notOpen(err)
 	}
-	area := halt.Use{Scope: halt.Area, Target: string(found.Area)}
-	if halted := a.halts.CheckUse(call, area); halted != nil {
+	if operation == goingOn {
+		if err := haltOf(a.halts, call, found.Area); err != nil {
+			return err
+		}
+	}
+	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation)
+}
+
+// haltOf returns the problem of a halt that stops a call in an area, or nil.
+func haltOf(halts Halts, call callctx.Call, area wire.Area) error {
+	if halted := halts.CheckUse(call, halt.Use{Scope: halt.Area, Target: string(area)}); halted != nil {
 		return halted
 	}
-	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, goingOn)
+	return nil
 }
 
 // count refuses the request of a person who has used up this minute.
@@ -186,11 +198,8 @@ func changes(operation *contract.Operation) bool {
 
 // notOpen returns the problem of a session that does not go on.
 func notOpen(err error) error {
-	switch {
-	case errors.Is(err, session.ErrOver):
+	if errors.Is(err, session.ErrOver) {
 		return Catalogue.New("forbidden.signed_out", problem.WithCause(err))
-	case errors.Is(err, session.ErrForeignArea):
-		return Catalogue.New("forbidden.denied", problem.WithCause(err))
 	}
 	return err
 }

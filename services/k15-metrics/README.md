@@ -34,7 +34,7 @@ The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.
 | `MessagesWait` | warning | Whoever has to take the messages: the event transport, or K13 for evidence |
 | `EventsNotHandled` | warning | The log of the unit named first: an event that does not fit its contract, or the cause of the failure |
 | `TelemetryLost` | warning | The health report of the unit for the collector and its stores. The kind `measurement` can also be a mistake in the code of the unit |
-| `TelemetryDropped` | warning | The code of the unit: it sends a name or a text for which [`k15.telemetry.v1`](../../contracts/k15-telemetry.yaml) has no place |
+| `TelemetryDropped` | warning | The code of the unit: it sends a name or a text for which [`k15.telemetry.v1`](../../contracts/k15-telemetry.yaml) has no place. After an update also the collector, which may still have the list of the version before. For lines and steps the alert lasts ten minutes; the stores show them with `{service_name="<unit>"} \| dropped!=""` and `{ span.dropped > 0 }`. A line keeps the names that the unit itself has left out in `left_out` |
 | `SeriousError` | page | The code in the [error catalogue](../../contracts/) of the component: it says what the administrator does. The steps of the run show the first cause |
 | `RepeatedError` | warning | The same for codes that can wait, from five times in 15 minutes. Often the caller is at fault |
 | `ErrorBudgetUsedUp` | page | The codes that the unit answers with. Halts, full queues and what is not built yet do not count |

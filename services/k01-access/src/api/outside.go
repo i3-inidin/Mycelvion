@@ -37,8 +37,10 @@ type Services struct {
 	SignIns  *signin.Service
 	Sessions *session.Service
 	Limits   *limit.Service
-	// Halts says whether the area is halted in which somebody wants to go on with their session.
-	Halts Halts
+	// Halts says whether the area is halted in which somebody wants to go on with their session. Refusals writes
+	// into the evidence chain who has wanted an area that is not theirs.
+	Halts    Halts
+	Refusals server.Recorder
 	// Messages is what people are to be told.
 	Messages Messages
 	// Application is the web application.
@@ -52,7 +54,8 @@ func Outside(services Services) []server.Provided {
 	handlers, own := givenOut(services.Application)
 	maps.Copy(forms, own)
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits, halts: services.Halts}
-	signIn, sessions := &signInWay{services.SignIns}, &sessionWay{services.Sessions, services.Messages}
+	signIn := &signInWay{services.SignIns}
+	sessions := &sessionWay{services.Sessions, services.Messages, services.Halts, services.Refusals}
 	maps.Copy(handlers, server.Handlers{
 		"signIn": signIn.begin, "signedIn": signIn.finish,
 		"getSession": sessions.show, "glanceAtSession": sessions.glance, "continueSession": sessions.goOn,
