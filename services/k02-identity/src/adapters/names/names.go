@@ -6,9 +6,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -28,9 +30,27 @@ func New(service *keys.Service, stored IndexKey) *Vault {
 	return &Vault{keys: service, index: &index{keys: service, stored: stored}}
 }
 
-// Seal implements directory.Vault. A fingerprint tells whether the names are the same: a listing of an
-// IDM asks this for everybody, and must not need the key of every person for it.
+// Seal implements directory.Vault.
 func (v *Vault) Seal(
+	ctx context.Context, person *directory.Person, names directory.Names,
+) (*directory.SealedNames, error) {
+	made, err := v.seal(ctx, person, names)
+	return made, halted(err)
+}
+
+// halted adds ErrNamesHalted to the error of K18 that says that the key itself is halted. The names wait for the
+// end of that. No other failure of K18 counts as this.
+func halted(err error) error {
+	received, answered := client.Received(err)
+	if answered && received.Code == "k18.halted.halt" && !errors.Is(err, directory.ErrNamesHalted) {
+		return fmt.Errorf("%w: %w", directory.ErrNamesHalted, err)
+	}
+	return err
+}
+
+// seal does the work of Seal. A fingerprint tells whether the names are the same: a listing of an IDM asks
+// this for everybody, and must not need the key of every person for it.
+func (v *Vault) seal(
 	ctx context.Context, person *directory.Person, names directory.Names,
 ) (*directory.SealedNames, error) {
 	text, err := json.Marshal(names)
@@ -61,7 +81,7 @@ func (v *Vault) Seal(
 // Open implements directory.Vault.
 func (v *Vault) Open(ctx context.Context, person *directory.Person) (directory.Names, error) {
 	_, names, err := v.open(ctx, person)
-	return names, err
+	return names, halted(err)
 }
 
 // Index implements directory.Vault. Without a user name there is nothing to find.

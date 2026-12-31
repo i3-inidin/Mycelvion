@@ -38,7 +38,8 @@ func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile)
 }
 
 // Revise lets an IDM change one of its people. The function gets what the directory knows and returns
-// what holds from now on. It is asked again when somebody else changed the person meanwhile.
+// what holds from now on. It is asked again when somebody else changed the person meanwhile, and it gets no
+// names while their key is halted.
 func (d *Directory) Revise(
 	ctx context.Context, subject Subject, revise func(Profile) (Profile, error),
 ) (*Person, error) {
@@ -47,15 +48,30 @@ func (d *Directory) Revise(
 			return nil, ErrUnknown
 		}
 		names, err := d.vault.Open(ctx, before)
-		if err != nil {
+		if err != nil && !errors.Is(err, ErrNamesHalted) {
 			return nil, err
 		}
-		profile, err := revise(Profile{Active: before.State == Active, Names: names, Manager: before.Manager})
-		if err != nil {
-			return nil, err
+		profile, refused := revise(Profile{Active: before.State == Active, Names: names, Manager: before.Manager})
+		switch {
+		case refused != nil:
+			return nil, refused
+		case err != nil:
+			return before.suspended(profile), err
 		}
 		return d.describe(ctx, before, profile)
 	})
+}
+
+// suspended returns what a push changes at once while the key of the names is halted: it takes the platform from
+// somebody who has it. Everything else comes when the IDM pushes again, also who keeps the person current. It
+// returns nil when there is nothing to take away.
+func (p *Person) suspended(profile Profile) *Person {
+	if p.State != Active || profile.Active {
+		return nil
+	}
+	after := *p
+	after.State = Suspended
+	return &after
 }
 
 // describe returns a person after a push. From now on SCIM keeps them current. If only the IDM tells the
@@ -76,7 +92,11 @@ func (d *Directory) describe(ctx context.Context, before *Person, profile Profil
 	if after.Manager, err = d.managerOf(ctx, before, profile.Manager); err != nil {
 		return nil, err
 	}
-	if after.Names, err = d.vault.Seal(ctx, before, profile.Names); err != nil {
+	after.Names, err = d.vault.Seal(ctx, before, profile.Names)
+	switch {
+	case errors.Is(err, ErrNamesHalted):
+		return before.suspended(profile), err
+	case err != nil:
 		return nil, err
 	}
 	return after.or(before), nil

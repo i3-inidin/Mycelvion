@@ -32,7 +32,7 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.4 | published |
-| `k02.scim.v1` | 0.2 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
+| `k02.scim.v1` | 0.3 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.9 | read at the start |
 | `k04.registry.v1` | 0.10 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
@@ -139,6 +139,7 @@ With SCIM, a change at the IDM has its effect at once: somebody who is disabled 
 3. **`externalId` must be the identifier that a sign-in brings** as `subject_claim`, and it must never change: at Microsoft Entra ID that is `objectId`, whose claim is `oid`. Entra ID maps another attribute to `externalId` by itself, so this mapping has to be changed before the first push.
 4. `groups` says whether the IDM pushes its groups as well. If it does not, every sign-in brings the groups of a person up to date.
 5. Somebody who is pushed may use the platform and needs no allowed group. What the IDM pushes is decided there, by assigning people to the application.
+6. After an answer 503 the IDM pushes the same again until it gets another one. If the key `k02.data` is halted in K14, a suspension counts at once all the same; names and new people wait for the end of the halt ([LLD part 4](../../docs/components/K02-identity/lld-sign-in.md), 2).
 
 ### Noticing who has left
 
