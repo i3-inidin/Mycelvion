@@ -22,7 +22,7 @@ Not here, because no Rust component needs it: messages that belong to a change (
 
 | Contract | Version | Role |
 |---|---|---|
-| `errors.reasons.v1` | 0.4 | `internal.unexpected` for a defect; the unit names the reason for an outage |
+| `errors.reasons.v1` | 0.5 | `internal.unexpected` for a defect; the unit names the reason for an outage |
 
 ## Run locally
 
@@ -48,7 +48,7 @@ The server has the settings that [`go-store`](../go-store/README.md) names.
 
 ## Operations
 
-- Health condition `database`: the server has answered within the last seconds, or why not. Each change stands in the log.
+- Health condition `database`: the server has answered within the last seconds, or why not. While it does not, the unit says that it waits for the server, by the name in its certificate. Each change stands in the log.
 - A statement that takes longer than 5 seconds counts as lost. After a failed attempt to connect, nobody tries again for a second.
 - Connections are replaced after an hour. The server ends a connection whose unit is gone within a minute, because it can hold a lock.
 - Each program instance changes the schema alone; others wait for it. The table `schema_version` says which steps ran; it is the same as in Go.
