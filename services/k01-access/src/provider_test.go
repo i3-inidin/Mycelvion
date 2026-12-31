@@ -5,10 +5,12 @@ package main
 import (
 	"context"
 	"encoding/json/jsontext"
+	"net/http"
 	"slices"
 	"sync"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -28,19 +30,21 @@ type provider struct {
 	requests []*server.Request
 }
 
-// play runs a provider with the certificate of its component.
-func play(t *testing.T, kernel *trusttest.Kernel, component string, provided *contract.Contract) *provider {
+// play runs a provider with the certificate of its unit. It lets in every caller from outside, so that the
+// test sees what they bring.
+func play(t *testing.T, kernel *trusttest.Kernel, unit string, provided *contract.Contract) *provider {
 	t.Helper()
 	played := &provider{
-		t: t, contract: provided, catalogue: problem.Shared(component), handlers: server.Handlers{},
+		t: t, contract: provided, catalogue: problem.Shared(provided.Component()), handlers: server.Handlers{},
 	}
 	all := server.Handlers{}
 	for _, operation := range provided.Operations() {
 		all[operation.ID] = played.answer
 	}
-	played.address = kernel.Serve(component, server.Settings{
-		Catalogue: played.catalogue, Verifier: kernel.Issuer.Verifier(component),
-		Provided: []server.Provided{{Contract: provided, Handlers: all}},
+	everybody := func(*http.Request) (callctx.Call, error) { return callctx.NewCall("system.anonymous"), nil }
+	played.address = kernel.Serve(unit, server.Settings{
+		Catalogue: played.catalogue, Verifier: kernel.Issuer.Verifier(unit),
+		Provided: []server.Provided{{Contract: provided, Handlers: all, Outside: everybody}},
 	})
 	return played
 }

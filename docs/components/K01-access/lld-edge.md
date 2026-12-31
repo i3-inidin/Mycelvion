@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 |
+| **Version** | 31 Dec 2026, draft 0.7 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -18,6 +18,7 @@ People reach only K01. Whoever calls from outside has no certificate of the inst
 | The web application in a browser | Cookie of its session (section 3). A request that changes something also has the value `csrf` of the session in the header `Mycelvion-CSRF` | `k01.web.v1`, `k01.api.v1` |
 | A person's own program | Access token from K02 with a proof of its key in the header `DPoP` (RFC 9449) | `k01.api.v1` |
 | A person's MCP client | The same | `/mcp` (part 1, 2.3) |
+| The customer's IDM | Bearer token of its connection, which only K02 can check | `k02.scim.v1` (section 5) |
 | An agent of the platform with a `disclose` step (ADR-0022) | Certificate and step token, as in every call between components | `requestAgent` and `getAgentRequest`, inside the installation only |
 
 External customers and callers never come this way; they have their own entries with their own addresses (parts [2](lld-external.md) and [3](lld-voice.md)).
@@ -28,7 +29,7 @@ External customers and callers never come this way; they have their own entries 
 
 The operation says what somebody wants, so it has the purpose:
 
-| Purpose | Operations of `k01.api.v1` and `k01.web.v1` |
+| Purpose | Operations |
 |---|---|
 | `answer-question` | Conversations, questions, search, passages |
 | `learn` | What a person thinks of an answer (`giveFeedback`) |
@@ -36,6 +37,7 @@ The operation says what somebody wants, so it has the purpose:
 | `personal-memory` | What belongs to the person: delegations, budgets, assistant, referrals, standing orders, inbox, activity, and the directory of agents |
 | `audit` | Requests about the person's own data (`privacyRequest`) |
 | `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
+| `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 
 **Limits.** A person can make 600 calls in a minute with each of their clients, and ask the assistant 60 questions among them (part 1, 5). The web application is one of the clients. K01 counts in its database, so that all instances count together, and refuses everything beyond with 429 `unavailable.too_many` and `Retry-After` until the next minute. When it cannot count, it refuses. A count is removed as soon as its minute is over, so nobody can see in it when somebody was at work.
 
@@ -173,17 +175,27 @@ K01 is one process with two listeners. What comes in at one never gets what the 
 
 **Addresses of devices** are personal data. K01 needs them for the connection and for nothing else: they are neither in its log nor in the telemetry nor in the evidence chain, and K01 passes none on.
 
-**The way to K02.** K02 has no address outside, but a sign-in needs three of its paths. K01 passes them on:
+**The way to K02.** K02 has no address outside, but browsers and the customer's IDM need some of its paths. K01 passes them on:
 
 | Path | Who calls it |
 |---|---|
 | `/v1/authorize` | The browser, after `/sign-in` |
 | `/v1/callback/{connection}` | The browser, when it comes from the customer's IDM |
 | `/v1/client-keys` | The customer's IDM, to verify the signature of K02 |
+| `/scim/v2/…` | The customer's IDM, when it pushes its people and groups (contract `k02.scim.v1`) |
+
+For the first three:
 
 - K02 gets the path, the query and its own cookie `__Host-k02-sign-in`. It gets no other header and no cookie of K01.
 - The browser gets the answer of K02 as it is: status, text, `Location`, `Set-Cookie` and `Cache-Control`. K01 decides nothing here.
 - When K02 does not answer, the browser gets a page of K01 that says so.
+
+For what the IDM pushes, which goes to another unit of K02, `k02-directory`:
+
+- K02 gets the path, the body, the parameters that the contract names, and the token of the IDM. Only K02 can check this token (K02 LLD part 1, 6.1). K01 only wants to see that there is one, and it logs no value of it.
+- The IDM gets the answer of K02 as it is, also a refusal, because K02 writes it for the administrator of the IDM. What K01 itself has to say has the form of RFC 7644 as well. Where the contract has no such answer, it is a problem as in section 4.
+- **It also works during a halt,** as K02 does (K02 LLD part 1, 7.4): whoever has left must lose their rights at once.
+- Who wants to let in only the addresses of the IDM does so in front of K01, because K01 keeps no addresses of callers.
 
 For browsers and the IDM, K02 therefore has the address of K01. Both read it from the same setting `ISSUER`, so the address for the redirect after a sign-in, `<ISSUER>/signed-in`, needs no setting of its own.
 
@@ -193,5 +205,5 @@ What the design foresees and K01 cannot do yet:
 
 | Difference | Why | Until |
 |---|---|---|
-| The outer door shows only a certificate that is signed with ML-DSA. Browsers do not accept one yet | Go 1.27 decides for a whole process whether classical signatures are allowed. PostgreSQL accepts the connection of a process only when they are not, and K01 keeps its sessions there. Whatever shows browsers an ES256 certificate must therefore be **another process, one without a database**: today a TLS proxy of the operator in front of the outer door. It has the certificate for the host name and reaches the door with TLS 1.3 and X25519MLKEM768; the certificate of the door is then from an authority of the operator, which the proxy trusts. The proxy sees cookies and tokens, so it needs the same protection as K01. It adds no address of a device, neither in a header nor in a log that leaves it | Go 1.28. Then K01 shows an ES256 certificate itself, as a registered exception for this one listener (guideline 7.6) |
+| The outer door shows only a certificate that is signed with ML-DSA. Browsers do not accept one yet; whether an IDM that pushes its people does has to be asked before it is connected | Go 1.27 decides for a whole process whether classical signatures are allowed. PostgreSQL accepts the connection of a process only when they are not, and K01 keeps its sessions there. Whatever shows them an ES256 certificate must therefore be **another process, one without a database**: today a TLS proxy of the operator in front of the outer door. It has the certificate for the host name and reaches the door with TLS 1.3 and X25519MLKEM768; the certificate of the door is then from an authority of the operator, which the proxy trusts. The proxy sees cookies and tokens, so it needs the same protection as K01. It adds no address of a device, neither in a header nor in a log that leaves it | Go 1.28. Then K01 shows an ES256 certificate itself, as a registered exception for this one listener (guideline 7.6) |
 | The key of this certificate is in a file and not in K18 (`k01.edge-tls`) | K18 signs with this key, but nothing obtains a certificate for it yet | K01 signs its handshakes with K18 |
