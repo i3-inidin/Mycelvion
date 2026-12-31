@@ -131,8 +131,9 @@ func (r row) after(answer Answer, export *contract.Operation) (row, error) {
 	if err != nil {
 		return r, err
 	}
-	// After its first look K17 can have learned of a legal hold.
-	found := r.begun || r.looked || said.Result == resultDone
+	// A proof says that this step has erased something, also when it leaves the rest open. After its first look K17
+	// can have learned of a legal hold.
+	found := r.begun || r.looked || said.Result == resultDone || len(said.Evidence)+len(said.Certificates) > 0
 	r.said, r.begun = said, true
 	switch {
 	case answer.goesOn:

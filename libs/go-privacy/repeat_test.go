@@ -56,6 +56,16 @@ func (s *stage) restarted(t *testing.T) *stage {
 	return again
 }
 
+// forgets waits until the component has nothing to do any more for a request that was refused.
+func (s *stage) forgets(t *testing.T, request wire.ID) {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); s.Knows(t, request); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the component still has to erase for a request that was refused")
+		}
+	}
+}
+
 // refusal returns the code with which the component refuses K17, or an empty one.
 func (s *stage) refusal(t *testing.T, operation *contract.Operation, request wire.ID) string {
 	t.Helper()
@@ -185,13 +195,51 @@ func TestARefusalEndsARepetition(t *testing.T) {
 	again := made.restored(t, person)
 	made.k17.Repeated(t, request)
 	made.k17.Reject(t, request)
-	for end := time.Now().Add(30 * time.Second); again.Knows(t, request); time.Sleep(50 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("the component still has to erase for a request that was refused")
-		}
-	}
+	again.forgets(t, request)
 	if !again.Has(t, person) {
 		t.Error("the component has erased for a request that was refused")
+	}
+}
+
+// A request can be open in the backup and refused since. The event does not come again, so the component asks before
+// it erases anything.
+func TestAnOpenRequestOfABackupCanBeRefused(t *testing.T) {
+	made, person := start(t), privacytest.Somebody()
+	made.Give(t, person)
+	made.k17.Hold(person)
+	request := made.k17.Open(t, privacy.Erasure, person)
+	made.k17.Confirmed(t, request, 1)
+	made.k17.RejectUnheard(request)
+	made.k17.Release(t, person)
+	made.Reopen(t, request)
+	made.forgets(t, request)
+	if !made.Has(t, person) {
+		t.Error("the component erases for a request that was refused")
+	}
+}
+
+// When K17 asks for a new round before it has said what the database lacks, the new round erases what came back,
+// and the component does not answer before.
+func TestANewRoundBeforeTheComparison(t *testing.T) {
+	made, person := start(t), privacytest.Somebody()
+	request := made.erased(t, person)
+	made.k17.Fail(true)
+	made.Give(t, person)
+	made.Restore(t)
+	made.k17.Resume(t, request)
+	for end := time.Now().Add(30 * time.Second); !made.Knows(t, request); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the component does not keep the new round")
+		}
+	}
+	again := made.restarted(t)
+	again.k17.Fail(false)
+	again.unit.Address()
+	if again.Has(t, person) {
+		t.Error("the component is ready, but somebody was not erased again")
+	}
+	if said := again.k17.Confirmed(t, request, 2); said.Result != "done" || said.Round != 2 {
+		t.Errorf("K17 learns %+v", said)
 	}
 }
 

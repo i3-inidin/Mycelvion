@@ -1,4 +1,5 @@
-// What the stand-in answers: it takes confirmations, names those that it has, and is asked for legal holds.
+// What the stand-in answers: it takes confirmations, names those that it has, and is asked for legal holds and
+// whether a request still counts.
 
 package privacytest
 
@@ -121,6 +122,20 @@ func (k *K17) list(_ context.Context, asked *server.Request) (*server.Answer, er
 		}
 	}
 	return server.JSON(http.StatusOK, page), nil
+}
+
+// still says whether the component may act on a request.
+func (k *K17) still(_ context.Context, asked *server.Request) (*server.Answer, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if err := k.admit(asked); err != nil {
+		return nil, err
+	}
+	found, known := k.requests[wire.ID(asked.Path["request"])]
+	if !known {
+		return nil, k.catalogue.New("invalid.not_found")
+	}
+	return server.JSON(http.StatusOK, map[string]any{"wanted": !found.rejected}), nil
 }
 
 // check answers which legal holds there are for a person.

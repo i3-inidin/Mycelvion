@@ -26,10 +26,12 @@ func (m mark) since() time.Time {
 	return m.until
 }
 
-// comparison is what this instance knows. Only compare uses the first two fields.
+// comparison is what this instance knows. Only compare uses the first three fields.
 type comparison struct {
 	// last is the time that this instance has seen last. One before it means that the database was put back.
 	last time.Time
+	// asked is the time of the database when K17 has answered last.
+	asked time.Time
 	// failures counts how often K17 could not be asked since the last answer.
 	failures int
 
@@ -68,9 +70,18 @@ func (c *comparison) restart() {
 	c.compared, c.state = false, errNotCompared
 }
 
-// reached notes that the database is complete until a time, and returns true if it was not compared before.
-func (c *comparison) reached(until time.Time) bool {
-	c.last, c.failures = until, 0
+// due says whether K17 has to be asked now: at the start, after the database was put back, and regularly.
+func (c *comparison) due(found mark) bool {
+	return !c.answered() || found.until.Sub(c.asked) >= often
+}
+
+// reached notes that the database is complete until a time, and whether K17 was asked for that. It returns true if
+// the database was not compared before.
+func (c *comparison) reached(until time.Time, asked bool) bool {
+	c.last = until
+	if asked {
+		c.asked, c.failures = until, 0
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	first := !c.compared

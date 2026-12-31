@@ -90,6 +90,7 @@ func Start(
 		Catalogue: made.catalogue, Verifier: &callctx.Verifier{},
 		Provided: []server.Provided{{Contract: privacy.Contract, Handlers: server.Handlers{
 			"confirm": made.confirm, "checkLegalHolds": made.check, "listErasures": made.list,
+			"checkRequest": made.still,
 		}}},
 	})
 	return made
@@ -137,7 +138,8 @@ func (k *K17) Release(t *testing.T, person wire.Pseudonym) {
 	delete(k.holds, person)
 	var waiting []wire.ID
 	for id, each := range k.requests {
-		if each.Subject == person && len(each.said) > 0 && each.said[len(each.said)-1].Result == refused {
+		held := len(each.said) > 0 && each.said[len(each.said)-1].Result == refused
+		if each.Subject == person && !each.rejected && held {
 			waiting = append(waiting, id)
 		}
 	}
@@ -173,10 +175,16 @@ func (k *K17) Complete(t *testing.T, request wire.ID) { k.end(t, "k17.request.co
 // Reject says that the controller refuses a request.
 func (k *K17) Reject(t *testing.T, request wire.ID) {
 	t.Helper()
-	k.mu.Lock()
-	k.requests[request].rejected = true
-	k.mu.Unlock()
+	k.RejectUnheard(request)
 	k.end(t, "k17.request.rejected", request)
+}
+
+// RejectUnheard refuses a request without an event: the component had it before its database was put back, and it
+// does not come again.
+func (k *K17) RejectUnheard(request wire.ID) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.requests[request].rejected = true
 }
 
 // end publishes the end of a request.

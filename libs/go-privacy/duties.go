@@ -54,7 +54,8 @@ type Task struct {
 // together with its answer; what it does elsewhere can happen again after a failure. After an error the
 // same step comes again. A step has 25 seconds: a duty with more to do returns GoesOn. An erasure can come
 // a second time after it was done, for what the component has learned about the person since, or for what came
-// back with a backup.
+// back with a backup. A step that erases something and ends with LeavesOpen has a proof of it; without one K17 does
+// not learn that something had come back.
 type Duty func(ctx context.Context, tx pgx.Tx, task Task) (Answer, error)
 
 // Duties has what the component does for each kind of request. All of them are there: K17 waits for an

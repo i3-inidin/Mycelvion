@@ -85,6 +85,14 @@ func (h *Holder) goOn(ctx context.Context, found row) (bool, error) {
 	if found.state == answered || found.state == repeated {
 		return true, h.confirm(ctx, found, found.said, confirmed)
 	}
+	wanted, err := h.wanted(ctx, found.Request)
+	if err != nil {
+		return false, err
+	}
+	if !wanted {
+		h.base.Log.Warn("a request that was refused is dropped", "id", string(found.Request))
+		return true, h.exec(ctx, drop, string(found.Request))
+	}
 	if found.Kind == Erasure {
 		kept, err := h.holds.Keep(ctx, found.Subject)
 		if err != nil {
@@ -102,6 +110,17 @@ func (h *Holder) goOn(ctx context.Context, found row) (bool, error) {
 		return mine, err
 	}
 	return true, h.confirm(ctx, stepped, stepped.said, confirmed)
+}
+
+// wanted asks K17 whether the component may still act on a request. The database can have come back from a backup
+// with a request that the controller has refused since, and the event of the refusal does not come again.
+func (h *Holder) wanted(ctx context.Context, request wire.ID) (bool, error) {
+	var found struct {
+		Wanted bool `json:"wanted"`
+	}
+	path := map[string]string{"request": string(request)}
+	_, err := h.parts.Calls.Call(ctx, "checkRequest", client.Input{Path: path}, &found)
+	return found.Wanted, err
 }
 
 // step has the component do its part, or some of it, in one transaction with what becomes of the

@@ -26,6 +26,9 @@ const (
 	overlap = 24 * time.Hour
 	// watch is the time between two looks whether the database was put back while the unit runs.
 	watch = time.Minute
+	// often is the time after which a running unit asks K17 again. A database can be put back to a moment so shortly
+	// ago that its time is still the one that the unit knows. It is much shorter than overlap.
+	often = time.Hour
 	// soon is the time between two looks as long as something is missing. When K17 does not answer, each pause is
 	// twice the one before, but never longer than most.
 	soon = time.Second
@@ -52,15 +55,22 @@ SET until = CASE WHEN until <= clock_timestamp() + interval '1 minute' THEN grea
 WHERE until >= $1 RETURNING until`
 
 	// again takes erasures up once more, unless the database knows that they were carried out: that is noted in the
-	// transaction in which the data goes. One that is being repeated already goes on where it is.
+	// transaction in which the data goes. One that is being repeated already goes on where it is. When a new round
+	// is here already and the database knows no result of the one before, the new round erases again what came back.
 	again = `INSERT INTO privacy_request (request, kind, subject, due, round, state, repeats, ended)
 SELECT request::uuid, 'erasure', subject, due, round, 'repeating', now(), now()
 FROM unnest($1::text[], $2::text[], $3::timestamptz[], $4::integer[]) AS erased (request, subject, due, round)
-ON CONFLICT (request) DO UPDATE SET state = 'repeating', next = now(), asked = privacy_request.asked + 1,
-  round = excluded.round, begun = false, looked = false, confirmation = '{}', failed = NULL, repeats = now(),
-  ended = coalesce(privacy_request.ended, now())
+ON CONFLICT (request) DO UPDATE SET next = now(), asked = privacy_request.asked + 1,
+  state = CASE WHEN privacy_request.round > excluded.round THEN 'waiting' ELSE 'repeating' END,
+  round = greatest(privacy_request.round, excluded.round),
+  begun = false, looked = false, confirmation = '{}', failed = NULL, repeats = now(),
+  ended = CASE WHEN privacy_request.round > excluded.round THEN privacy_request.ended
+    ELSE coalesce(privacy_request.ended, now()) END
 WHERE privacy_request.round < excluded.round
-  OR privacy_request.round = excluded.round AND privacy_request.state IN ('waiting', 'held')`
+  OR privacy_request.round = excluded.round AND privacy_request.state IN ('waiting', 'held')
+  OR privacy_request.round > excluded.round AND privacy_request.state IN ('waiting', 'held')
+    AND privacy_request.repeats IS NULL AND NOT privacy_request.begun
+    AND privacy_request.confirmation->>'result' IS NULL`
 	// left also counts what K17 has asked for in a new round before the component had repeated it. It does not count
 	// what a legal hold keeps, or what the component looks at once more later.
 	left = `SELECT count(*) FROM privacy_request
@@ -99,8 +109,8 @@ func (h *Holder) compare(ctx context.Context) error {
 	}
 }
 
-// complete compares the database with K17 at the start, and when it is older than this instance has seen it
-// before. An error says what is missing or not known.
+// complete compares the database with K17 at the start, when it is older than this instance has seen it before, and
+// regularly. An error says what is missing or not known.
 func (h *Holder) complete(ctx context.Context) error {
 	found, err := h.marked(ctx)
 	if err != nil {
@@ -109,14 +119,27 @@ func (h *Holder) complete(ctx context.Context) error {
 	if found.until.Before(h.lost.last) {
 		h.lost.restart()
 	}
-	var named []erased
-	if !h.lost.answered() {
-		if named, err = h.named(ctx, found.since()); err != nil {
-			h.lost.failures++
-			return fmt.Errorf("%w: %w", errNotCompared, err)
-		}
+	if !h.lost.due(found) {
+		return h.move(ctx, found, nil, false)
 	}
-	return h.move(ctx, found, named)
+	named, err := h.named(ctx, found.since())
+	if err != nil {
+		return h.unanswered(err)
+	}
+	return h.move(ctx, found, named, true)
+}
+
+// unanswered returns the state when K17 cannot be asked. A unit that was compared before goes on with what it knows.
+// The time stays where it is until K17 answers, so nothing is left out then.
+func (h *Holder) unanswered(reason error) error {
+	h.lost.failures++
+	if !h.lost.answered() {
+		return fmt.Errorf("%w: %w", errNotCompared, reason)
+	}
+	if h.lost.failures == 1 {
+		h.base.Log.Warn("K17 does not say which erasures the component has confirmed", "error", reason)
+	}
+	return h.lost.missing()
 }
 
 // marked returns until when the database is complete.
@@ -134,7 +157,7 @@ func (h *Holder) marked(ctx context.Context) (found mark, err error) {
 // now, and returns what is still to be done. All of that is one transaction: a database that is put back before it
 // is compared again, and one that is put back after it shows an earlier time. Another instance can have asked K17,
 // so every instance counts for itself.
-func (h *Holder) move(ctx context.Context, found mark, named []erased) error {
+func (h *Holder) move(ctx context.Context, found mark, named []erased, asked bool) error {
 	var made time.Time
 	var lacks int64
 	var number int
@@ -157,7 +180,7 @@ func (h *Holder) move(ctx context.Context, found mark, named []erased) error {
 	if lacks > 0 {
 		h.base.Log.Warn("the database does not know erasures that were confirmed; they are repeated", "count", lacks)
 	}
-	if h.lost.reached(made) {
+	if h.lost.reached(made, asked) || lacks > 0 {
 		h.hurry()
 	}
 	if number > 0 {
