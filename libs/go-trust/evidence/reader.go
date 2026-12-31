@@ -63,6 +63,12 @@ type Mark struct {
 	next uint64
 }
 
+// Epoch returns the epoch that took entries when the reading began, or zero when nothing was read yet. Entries of
+// earlier ones are from before a loss.
+func (m Mark) Epoch() uint64 {
+	return m.current
+}
+
 // pass gives take the entries of an answer and moves the mark behind each one, and behind what K13 has looked at.
 func (m *Mark) pass(found answer, take func(entry Stored) error) error {
 	for _, entry := range found.Entries {
