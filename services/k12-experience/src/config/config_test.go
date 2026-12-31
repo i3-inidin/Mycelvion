@@ -18,14 +18,18 @@ func read(values map[string]string) (config.Config, error) {
 }
 
 func TestSettings(t *testing.T) {
-	made, err := read(map[string]string{"K09_ADDRESS": "https://k09", "K17_ADDRESS": "https://k17"})
-	if err != nil || made.Knowledge != "https://k09" || made.Privacy != "https://k17" || made.Least != 5 {
+	made, err := read(map[string]string{
+		"K02_ADDRESS": "https://k02", "K09_ADDRESS": "https://k09", "K17_ADDRESS": "https://k17",
+	})
+	if err != nil || made.Knowledge != "https://k09" || made.Privacy != "https://k17" ||
+		made.Facts != "https://k02" || made.Least != 5 {
 		t.Errorf("standard settings: %+v, %v", made, err)
 	}
 	made, err = read(map[string]string{
-		"K09_ADDRESS": "https://k09", "K17_ADDRESS": "https://k17", "REPORT_PEOPLE": "10",
+		"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory", "K09_ADDRESS": "https://k09",
+		"K17_ADDRESS": "https://k17", "REPORT_PEOPLE": "10",
 	})
-	if err != nil || made.Least != 10 {
+	if err != nil || made.Facts != "https://directory" || made.Least != 10 {
 		t.Errorf("own settings: %+v, %v", made, err)
 	}
 }
@@ -33,9 +37,11 @@ func TestSettings(t *testing.T) {
 // A wrong setting ends the start: the unit does not choose another value by itself.
 func TestWrongSettings(t *testing.T) {
 	for name, value := range map[string]string{
-		"K09_ADDRESS": "k09", "K17_ADDRESS": "", "REPORT_PEOPLE": "4",
+		"K02_ADDRESS": "", "FACTS_ADDRESS": "k02", "K09_ADDRESS": "k09", "K17_ADDRESS": "", "REPORT_PEOPLE": "4",
 	} {
-		values := map[string]string{"K09_ADDRESS": "https://k09", "K17_ADDRESS": "https://k17"}
+		values := map[string]string{
+			"K02_ADDRESS": "https://k02", "K09_ADDRESS": "https://k09", "K17_ADDRESS": "https://k17",
+		}
 		values[name] = value
 		if _, err := read(values); err == nil {
 			t.Errorf("%s=%q is accepted", name, value)
