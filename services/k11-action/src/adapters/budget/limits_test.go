@@ -8,6 +8,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/neighbourstest"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
@@ -83,6 +84,42 @@ func TestWithoutAnAnswerThereIsNoRoom(t *testing.T) {
 			failure.First().Code != "k16."+reason || room.Reservation != "" {
 			t.Errorf("%s: %+v, %v", reason, room, err)
 		}
+	}
+}
+
+func TestK16HearsWhatBecameOfAnAction(t *testing.T) {
+	k16, limits, log := open(t)
+	ctx := neighbourstest.Within(t, neighbourstest.StepToken(1))
+	var rooms []wire.ID
+	for range 2 {
+		room, err := limits.Reserve(ctx, mail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rooms = append(rooms, room.Reservation)
+	}
+	k16.Fail("commit", "halted.evidence")
+	if err := limits.Close(ctx, rooms[0], true); err == nil || len(k16.Counted()) != 0 {
+		t.Errorf("K16 has not answered: %v, %v", err, k16.Counted())
+	}
+	k16.Fail("commit", "")
+	for range 2 {
+		if err := limits.Close(ctx, rooms[0], true); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := limits.Close(ctx, rooms[1], false); err != nil {
+		t.Error(err)
+	}
+	if !slices.Equal(k16.Counted(), rooms[:1]) || len(k16.Held()) != 0 || len(log.Messages()) != 0 {
+		t.Errorf("%v count, %v are held, log %q", k16.Counted(), k16.Held(), log.Messages())
+	}
+	// A reservation that K16 does not know stays unknown however often it is asked.
+	if err := limits.Close(ctx, wire.NewID(), true); err != nil {
+		t.Error(err)
+	}
+	if messages := log.Messages(); !slices.Equal(messages, []string{"k16 does not take what became of an action"}) {
+		t.Errorf("log %q", messages)
 	}
 }
 

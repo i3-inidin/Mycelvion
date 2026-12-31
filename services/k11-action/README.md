@@ -18,12 +18,12 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped`, which are the only ones in force so far (LLD 3.2) |
 | `adapters/registry` | Asks K04 which tools are admitted, and reads their manifests (LLD 2.5) |
-| `adapters/budget` | Reserves room in the limits of K16 for an action, and gives it back (LLD 3.1) |
+| `adapters/budget` | Reserves room in the limits of K16 for an action, and says whether the action has used it (LLD 3.1 and 4) |
 | `adapters/tokens` | Signs the decision, and gets the action token for it from K19 (LLD 3.3) |
 | `adapters/proofs` | Writes declarations and decisions into the evidence chain before they take effect |
 | `adapters/neighbourstest` | Plays K04, K16 and K19 in the tests, each with its real contract; not in the program |
-| `adapters/postgres` | Attempts, declarations and referrals in the unit's own database (LLD 6.2) |
-| `adapters/journal` | The events about them and the entries about what ends without a call, sent after the change they belong to |
+| `adapters/postgres` | Attempts, declarations, referrals and executions in the unit's own database (LLD 6.2) |
+| `adapters/journal` | What others hear of a change, sent after it: the events, the entries about what ends without a call and about outcomes, and what K16 has to count |
 | `adapters/upkeep` | Ends attempts and referrals whose time is over (LLD 3.5), and deletes what is older than 30 days (6.2) |
 
 ## Contracts
@@ -63,7 +63,7 @@ An action is only allowed when K03 has a policy for it, K04 has admitted the too
 
 ## Operations
 
-Health as in every unit. The report says when `events of actions` or `evidence of actions` wait because the event transport or K13 does not take them; they are sent later. One log line per request, without content. A request can have 8 MiB, because a file is declared with its content.
+Health as in every unit. The report says when `events of actions`, `evidence of actions` or `limits of actions` wait because the event transport, K13 or K16 does not take them; they are sent later. One log line per request, without content. A request can have 8 MiB, because a file is declared with its content.
 
 K11 waits 2 seconds for K04 and K16 and 10 seconds for K19. A decision ends after 30 seconds at the latest. Every two seconds the unit looks for attempts and referrals whose time is over.
 
@@ -72,6 +72,7 @@ K11 waits 2 seconds for K04 and K16 and 10 seconds for K19. A decision ends afte
 | `rules without an answer deny an action` | A rule has an error or takes longer than 250 ms. Its actions are denied until it is corrected |
 | `an undecided declaration is blocked until its time is over` | K11 could not store that it has given up; the agent can declare again after 30 seconds at the latest |
 | `an action token that nobody has got lives until its end` | K19 could not withdraw it. Nobody has it, and it ends after three minutes at the latest |
+| `k16 does not take what became of an action` | K16 has refused it, with the reason in the same line. With `commit` an action is missing in its limits; with `release` its room comes back when the reservation ends |
 | `upkeep fails and is tried again` | Attempts and referrals end later, or nothing is deleted, as long as the cause lasts |
 
 ## Security notes
@@ -79,5 +80,5 @@ K11 waits 2 seconds for K04 and K16 and 10 seconds for K19. A decision ends afte
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - An agent never learns who or what has denied its action. The evidence chain has it, for those who may read it there.
 - Only the principal and the agent of a declaration can read it or take it back; for everybody else it does not exist.
-- The unit keeps attempts, declarations and referrals for 30 days: people and agents as pseudonyms, parameters as a hash. Action tokens, and what a person has to see of an action, are encrypted with `k11.data` (LLD 6.2).
+- The unit keeps attempts, declarations, referrals and executions for 30 days: people and agents as pseudonyms, parameters as a hash. Action tokens, and what a person has to see of an action, are encrypted with `k11.data` (LLD 6.2).
 - Rules are programs that people of the organisation write. They run in the evaluator of OPA with the functions the contract lists; it has no others for them, and none of these reaches out of the program. Each rule has 250 ms.

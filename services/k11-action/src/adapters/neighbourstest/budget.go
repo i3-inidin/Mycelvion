@@ -41,6 +41,7 @@ type Budget struct {
 	exhausted []string
 	checks    []Check
 	held      []wire.ID
+	counted   []wire.ID
 }
 
 // NewBudget starts K16.
@@ -48,7 +49,7 @@ func NewBudget(t *testing.T, kernel *trusttest.Kernel) *Budget {
 	t.Helper()
 	made := &Budget{neighbour: newNeighbour(t, problem.MustLoad("k16", budgetErrors))}
 	made.serve(kernel, budget.Contract, server.Handlers{
-		"checkLimits": made.checkLimits, "release": made.release,
+		"checkLimits": made.checkLimits, "commit": made.commit, "release": made.release,
 	})
 	return made
 }
@@ -67,11 +68,18 @@ func (b *Budget) Checks() []Check {
 	return slices.Clone(b.checks)
 }
 
-// Held returns the reservations that nobody has released.
+// Held returns the reservations of actions that nobody has said anything about.
 func (b *Budget) Held() []wire.ID {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return slices.Clone(b.held)
+}
+
+// Counted returns the reservations of actions that count.
+func (b *Budget) Counted() []wire.ID {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.counted)
 }
 
 // checkLimits answers the operation of the same name.
@@ -97,6 +105,20 @@ func (b *Budget) checkLimits(_ context.Context, request *server.Request) (*serve
 	return server.JSON(http.StatusOK, map[string]any{
 		"result": "allow", "evidence": proof, "reservation": reservation(made, "open"),
 	}), nil
+}
+
+// commit answers the operation of the same name. The same commit again gets the same answer.
+func (b *Budget) commit(_ context.Context, request *server.Request) (*server.Answer, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	id := wire.ID(request.Path["reservation"])
+	if place := slices.Index(b.held, id); place >= 0 {
+		b.held, b.counted = slices.Delete(b.held, place, place+1), append(b.counted, id)
+	}
+	if !slices.Contains(b.counted, id) {
+		return nil, b.catalogue.New("forbidden.reservation")
+	}
+	return server.JSON(http.StatusOK, reservation(id, "committed")), nil
 }
 
 // release answers the operation of the same name.
