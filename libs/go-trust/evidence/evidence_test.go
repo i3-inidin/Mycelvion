@@ -67,7 +67,7 @@ func TestWrittenEntryNamesItsSourceAndRun(t *testing.T) {
 func TestPersonalPartsStayApart(t *testing.T) {
 	kernel := trusttest.New(t)
 	person := wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
-	_, err := writer(t, kernel, "k18").Write(servicetest.Run(t), evidence.Entry{
+	_, err := writer(t, kernel, "k18-features").Write(servicetest.Run(t), evidence.Entry{
 		Type: "k18.feature", Fields: map[string]any{"feature": "web-search", "change": "activated"},
 		Persons: []evidence.Person{{person, map[string]any{"actor": "Any Name"}}},
 	})
@@ -84,13 +84,13 @@ func TestEveryUnitOfK02NamesPeople(t *testing.T) {
 	calls := kernel.Client("k02-directory", evidence.Provider(kernel.Chain.Address), nil)
 	_, err := evidence.NewWriter("k02-directory", calls, servicetest.Catalogue(t, "k02")).Write(
 		servicetest.Run(t), evidence.Entry{
-			Type: "k02.person", Principal: person,
-			Fields: map[string]any{"change": "suspended", "source": "scim"},
+			Type: "k02.sign-in", Principal: person,
+			Fields: map[string]any{"method": "oidc", "result": "success"},
 		})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entry := kernel.Chain.Only(t, "k02.person"); entry.Principal != person || entry.Source != "k02-directory" {
+	if entry := kernel.Chain.Only(t, "k02.sign-in"); entry.Principal != person || entry.Source != "k02-directory" {
 		t.Errorf("entry of %s about %q", entry.Source, entry.Principal)
 	}
 	for _, workload := range []string{"k03", "k020", "k03-k02"} {

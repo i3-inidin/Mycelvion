@@ -3,11 +3,16 @@
 
 package contract
 
+import "slices"
+
 // EvidenceType is one type of entry in the evidence chain.
 type EvidenceType struct {
 	Name    string   `json:"type"`
 	Version int      `json:"version"`
 	Writers []string `json:"writers"`
+	// Exact says that Writers are names of units and that no other unit of the component may write the type,
+	// because somebody acts upon its entries.
+	Exact bool `json:"exact"`
 	// Retention is the retention class of the personal parts.
 	Retention string `json:"retention"`
 	// Fields and Persons are schema names; Persons is empty when the type has no personal fields.
@@ -23,8 +28,12 @@ func (c *Contract) EvidenceType(name string) (*EvidenceType, bool) {
 	return found, known
 }
 
-// AllowsWriter reports whether a component may write entries of the type.
+// AllowsWriter reports whether a workload may write entries of the type. The name of a component stands for
+// all of its units, unless the type is exact.
 func (t *EvidenceType) AllowsWriter(workload string) bool {
+	if t.Exact {
+		return slices.Contains(t.Writers, workload)
+	}
 	return includes(t.Writers, workload)
 }
 
