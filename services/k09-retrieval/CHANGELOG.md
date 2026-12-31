@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Statements: people write what the passages of a knowledge space say, a second person reviews or rejects it, and a new one takes the place of an old one.
 - An erasure ends the statements that rest on the erased objects, and takes their texts away.
 - A piece of evidence names its source, not only the standard of it.
+- Requests of people from K17: a person gets a list of what belongs to them and the statements they had a part in; an erasure deletes their objects in every area with proof. K09 says every time that it cannot look for them in objects of others.
 
 ### Changed
 

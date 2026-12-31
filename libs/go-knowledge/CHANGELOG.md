@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` returns the deletions after a number and those of given objects, with the statements that became invalid, and the number of the last one without waiting for a change.
 - Statements with their sources, relations and reviews, their table in `records`, and package `statement`, which changes them with proof and event.
 - `records.HoldItems` makes a change the only one of several items.
+- `records` finds what belongs to a person and the proofs of what was erased for a request, and takes part in a transaction that a library has begun (`Within`).
 - Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
 
 ### Changed
