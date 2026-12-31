@@ -46,7 +46,8 @@ Not a program.
 
 - A unit is ready only with a current halt state and a current list of revocations. Its health names K14 and K02 as the components it waits for. For K13, K14, K18 and K22 their absence is only a notice in the health report, because K02 or K14 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations and a key set that cannot be read are logged once.
-- Verification keys are read when somebody needs them and again after one minute. After a failure nobody asks K18 for two seconds.
+- Verification keys are read when somebody needs them and again after one minute. After a failure nobody asks K18 for two seconds. While somebody asks, the others go on with the keys they have.
+- A signature by an unknown key is not wrong yet: after an emergency rotation K18 signs at once with a key that the set in memory does not have. When `KeySet::may_lack` says so, get newer keys with `Keys::since` before you refuse. An error there is a halt and no refusal.
 - K18 is asked for a data key each time a component wants one. The component keeps the open key, at most five minutes, and asks again by itself; the key says whether it still works.
 
 ## Security notes
@@ -60,6 +61,7 @@ Not a program.
 - A halt names its scope and identifier only in the log. The caller learns that it is halted, not why.
 - A list of revocations older than one minute decides nothing: tokens can then not be checked, and the call halts.
 - A key set counts for at most five minutes after it was asked for; then the call halts with `halted.keys`, because a key in it could be locked meanwhile.
+- Anybody can invent the name of a key. All calls together cause ten looks for newer keys in a second at most for each purpose, one after the other, and a version that is older than one in the set was locked and is no reason to look.
 - A data key does nothing any more five minutes after K18 was asked for it, or earlier when K18 says so, and its memory is cleared when it ends. The answer of K18 passes through the buffers of the connection, which are not cleared.
 - Sealed data opens only at the place it was sealed for, and a wrapped key only with its binding. An index needs a data key of its own, because whoever has the key can try texts.
 - When K18 is silent or the key is halted, there is no data key and the call halts with `halted.keys`.

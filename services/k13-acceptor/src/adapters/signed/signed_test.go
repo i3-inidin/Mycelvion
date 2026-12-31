@@ -110,6 +110,22 @@ func TestANoteThatThisInstallationDidNotSignIsAContradiction(t *testing.T) {
 	}
 }
 
+// A new key signs at once when the old one is locked. The acceptor must not take that for another log.
+func TestACheckpointByANewKeyIsNoContradiction(t *testing.T) {
+	checkpoints, register, kernel := open(t)
+	register.Sign(tree)
+	if _, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil {
+		t.Fatal(err)
+	}
+	kernel.Vault.Lock("k13.checkpoint", "halted.halt")
+	kernel.Vault.Renew("k13.checkpoint")
+	next := chain.Signed{Epoch: tree.Epoch, Size: 9, Root: wire.SHA256([]byte("grown"))}
+	register.Put(next, signedtest.New(t, kernel).Sign(next))
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil || last != next {
+		t.Errorf("%+v, %v", last, err)
+	}
+}
+
 func TestWithoutAnAnswerNothingIsKnown(t *testing.T) {
 	checkpoints, register, kernel := open(t)
 	register.Sign(tree)

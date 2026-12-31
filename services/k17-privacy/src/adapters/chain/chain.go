@@ -45,7 +45,7 @@ func Provider(address string) client.Provider {
 
 // Keys publishes verification keys; keys.Service does.
 type Keys interface {
-	KeySet(ctx context.Context, purpose string) (jose.KeySet, error)
+	Published(purpose string) jose.Keys
 }
 
 // Chain reads the evidence chain. It implements proof.Chain.
@@ -105,12 +105,11 @@ func (c *Chain) last(ctx context.Context) (head, error) {
 	if err != nil {
 		return head{}, err
 	}
-	trusted, err := c.Keys.KeySet(ctx, signs)
-	if err != nil {
+	origin := checkpoint.Origin(c.Installation, said.Epoch)
+	signed, by, err := checkpoint.OpenWith(ctx, c.Keys.Published(signs), []byte(said.Note), origin)
+	if errors.Is(err, jose.ErrNoKeys) {
 		return head{}, err
 	}
-	origin := checkpoint.Origin(c.Installation, said.Epoch)
-	signed, by, err := checkpoint.OpenBy([]byte(said.Note), origin, trusted.All()...)
 	if err != nil {
 		return head{}, c.unusable(err)
 	}

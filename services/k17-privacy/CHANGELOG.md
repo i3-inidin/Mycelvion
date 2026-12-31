@@ -26,3 +26,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - The entry about a decision, with the number and the hash of the chosen objects, is written before K09 erases them. Before, the objects could be gone without any proof of who had decided it, if K13 failed in between.
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).

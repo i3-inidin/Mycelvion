@@ -114,7 +114,6 @@ func answering(t *testing.T, token server.Handler) session.Provider {
 	})
 	k02 := tokens.Provider(address)
 	k02.Timeout = 2 * time.Second
-	keys := func(context.Context) (jose.KeySet, error) { return jose.KeySet{}, nil }
-	verifier := &callctx.Verifier{Issuer: home, Audience: "k01", Keys: keys}
+	verifier := &callctx.Verifier{Issuer: home, Audience: "k01", Keys: jose.KeySet{}.Check}
 	return connect(t, installation.Client("k01", k02, nil), address, verifier)
 }
