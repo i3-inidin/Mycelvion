@@ -8,7 +8,7 @@ info:
   tags:
   - name: k20
     description: "K20 Guardians"
-  version: "0.3.0"
+  version: "0.4.0"
   description: >
     K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0. A halt is no block and has no event here;
     K14 has told everybody.
@@ -76,6 +76,15 @@ components:
           $ref: "common.yaml#/$defs/Timestamp"
         data:
           type: object
+    Agent:
+      description: The agent that acts, by its pseudonym
+      allOf:
+      - $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+      - pattern: "^a-"
+    Tool:
+      description: The tool under the name that K04 has registered, without its version
+      allOf:
+      - $ref: "k04-registry.schemas.yaml#/$defs/Subject"
   messages:
     Blocked:
       name: k20.blocked
@@ -103,9 +112,9 @@ components:
                 reason:
                   $ref: "k20-guardian.openapi.yaml#/components/schemas/Reason"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 agent:
-                  type: string
+                  $ref: "#/components/schemas/Agent"
                 token:
                   $ref: "common.yaml#/$defs/Id"
                 rules:
@@ -139,9 +148,9 @@ components:
                 probe:
                   type: string
                 tool:
-                  type: string
+                  $ref: "#/components/schemas/Tool"
                 action:
-                  type: string
+                  $ref: "k11-action.schemas.yaml#/$defs/ActionType"
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
                 result:

@@ -143,5 +143,6 @@ fn proxy(
         document.senders,
         Arc::clone(&base.catalogue),
         base.accounts(Some(evidence)),
+        base.telemetry.clone(),
     ))
 }
