@@ -21,12 +21,22 @@ var errLost = errors.New("the answer got lost")
 type chain struct {
 	entries []secrets.Proven
 	silent  bool
+	// epoch counts the losses.
+	epoch int
+	// meanwhile is what happens while somebody reads, after the last entry was found.
+	meanwhile func()
+}
+
+// lose begins a new epoch: numbers begin again, and a reader finds only what comes from now on.
+func (c *chain) lose() {
+	c.entries = nil
+	c.epoch++
 }
 
 // Write implements secrets.Chain. Everything that people do is done by dora.
 func (c *chain) Write(_ context.Context, entry secrets.Entry) (wire.EvidenceRef, error) {
 	place := wire.EvidenceRef{Sequence: uint64(len(c.entries)) + 1}
-	place.Hash = wire.SHA256([]byte(place.Form()))
+	place.Hash = wire.SHA256(fmt.Appendf(nil, "%d/%s", c.epoch, place.Form()))
 	added := secrets.Proven{Entry: entry, Time: wire.Now(), Evidence: place}
 	if entry.ReasonHash != "" {
 		added.Person = dora
@@ -57,6 +67,9 @@ func (c *chain) Since(_ context.Context, since time.Time, take func(found secret
 		if err := take(entry); err != nil {
 			return err
 		}
+	}
+	if c.meanwhile != nil {
+		c.meanwhile()
 	}
 	return nil
 }

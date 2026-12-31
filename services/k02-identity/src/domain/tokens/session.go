@@ -47,6 +47,8 @@ type Session struct {
 	// SignedIn is when the person proved to the IDM who they are, Ends when the session is over at the
 	// latest.
 	SignedIn, Ends time.Time
+	// Idle is how long the session goes on from now without another token.
+	Idle time.Duration
 }
 
 // Opened is a session that has just begun, with what only its id_token says.
@@ -82,41 +84,48 @@ type identity struct {
 	Expires  int64          `json:"exp"`
 }
 
+// ofSession is what an answer says about a session besides its token.
+type ofSession struct {
+	idle time.Duration
+	// begun has the claims of the id_token when the session has just begun.
+	begun *identity
+}
+
 // redeem decides about the first token of a session, and returns the claims of its id_token as well.
-func (i *Issuer) redeem(ctx context.Context, request Request) (callctx.Token, *identity, error) {
+func (i *Issuer) redeem(ctx context.Context, request Request) (callctx.Token, ofSession, error) {
 	begun, err := i.settings.Sessions.Open(ctx, request.Holder, request.Code)
 	switch {
 	case errors.Is(err, ErrNoSession):
-		return callctx.Token{}, nil, refuse(invalidGrant, BadCode, err)
+		return callctx.Token{}, ofSession{}, refuse(invalidGrant, BadCode, err)
 	case err != nil:
-		return callctx.Token{}, nil, err
+		return callctx.Token{}, ofSession{}, err
 	}
 	claims, areas, err := i.inSession(ctx, request, begun.Session)
 	if err != nil {
-		return claims, nil, err
+		return claims, ofSession{}, err
 	}
-	return claims, &identity{
+	return claims, ofSession{idle: begun.Idle, begun: &identity{
 		Issuer: i.settings.Address, Person: begun.Person, Client: begun.Client, Session: begun.ID,
 		Nonce: begun.Nonce, Areas: areas, SignedIn: begun.SignedIn.Unix(), Class: begun.Class,
 		Methods: begun.Methods, IssuedAt: claims.IssuedAt, Expires: begun.Ends.Unix(),
-	}, nil
+	}}, nil
 }
 
 // resume decides about a further token of a session, whose id_token the holder shows.
-func (i *Issuer) resume(ctx context.Context, request Request) (callctx.Token, error) {
+func (i *Issuer) resume(ctx context.Context, request Request) (callctx.Token, ofSession, error) {
 	shown, err := i.readIdentity(ctx, request)
 	if err != nil {
-		return callctx.Token{}, err
+		return callctx.Token{}, ofSession{}, err
 	}
 	session, err := i.settings.Sessions.Use(ctx, shown.Session)
 	switch {
 	case errors.Is(err, ErrNoSession):
-		return callctx.Token{Subject: shown.Person}, refuse(invalidGrant, Ended, err)
+		return callctx.Token{Subject: shown.Person}, ofSession{}, refuse(invalidGrant, Ended, err)
 	case err != nil:
-		return callctx.Token{}, err
+		return callctx.Token{}, ofSession{}, err
 	}
 	claims, _, err := i.inSession(ctx, request, *session)
-	return claims, err
+	return claims, ofSession{idle: session.Idle}, err
 }
 
 // readIdentity returns the claims of the id_token in a request. It must be made out to the holder,

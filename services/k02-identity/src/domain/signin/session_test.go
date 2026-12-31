@@ -115,6 +115,19 @@ func TestACodeIsWorthOneSession(t *testing.T) {
 	}
 }
 
+func TestASessionSaysHowLongItRests(t *testing.T) {
+	bench := newBench(t)
+	sessions, _ := bench.sessions()
+	holder, code := bench.code()
+	begun, err := sessions.Open(t.Context(), holder, code)
+	if err != nil || begun.Idle != time.Minute {
+		t.Fatalf("a new session: %+v, %v", begun, err)
+	}
+	if found, err := sessions.Use(t.Context(), begun.ID); err != nil || found.Idle != time.Minute {
+		t.Errorf("the session later: %+v, %v", found, err)
+	}
+}
+
 func TestACodeIsOnlyForWhoAskedForIt(t *testing.T) {
 	for name, change := range map[string]func(holder *tokens.Holder, code *tokens.Code){
 		"another unit":     func(h *tokens.Holder, _ *tokens.Code) { h.Name = "k01-front" },

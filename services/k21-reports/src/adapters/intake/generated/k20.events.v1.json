@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
  "contract": "k20.events.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k11",
   "k14",
@@ -170,6 +170,10 @@
          },
          "token": {
           "$ref": "#/$defs/common.Id"
+         },
+         "nothing_sent": {
+          "description": "This guardian has used up the token with this block and has sent no request with it to its tool before, so it never will. That says nothing about other guardians. False when the token was used up before, by a request that went to the tool or by an earlier block, when it is for the tool of another guardian, or when the guardian cannot know\n",
+          "type": "boolean"
          },
          "rules": {
           "type": "array",

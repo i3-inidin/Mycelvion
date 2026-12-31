@@ -76,6 +76,10 @@ type Settings struct {
 	// Unknown is the reason of the refusal when no contract has the operation; empty means
 	// invalid.not_found. A unit has another one as long as its component is not there yet.
 	Unknown string
+	// UnknownForm returns the form of that refusal for a request, or nil when it is sent as a problem. It
+	// is for a unit that people open in a browser. Every such request then has a run as the reference for
+	// support, but never an entry in the evidence chain, which strangers must not be able to fill.
+	UnknownForm func(request *http.Request) Form
 	// BodyLimit, InFlight and Streams bound the size of a request, the requests at a time and the
 	// open streams; zero means the standard value.
 	BodyLimit int64
@@ -219,6 +223,9 @@ func (s *Server) process(
 ) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
+		if s.settings.UnknownForm != nil {
+			s.follow(r, record)
+		}
 		return nil, s.settings.Catalogue.New(s.settings.Unknown)
 	}
 	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]
@@ -259,6 +266,15 @@ func (s *Server) process(
 	}
 	answer.call, answer.gate = call, s.gate(provided, operation)
 	return answer, nil
+}
+
+// follow gives a request for something unknown its form and its run. The record keeps no call, without
+// which no refusal gets an entry.
+func (s *Server) follow(r *http.Request, record *Record) {
+	peer, known := identity.Peer(r.TLS)
+	call := anonymous(r.Header, peer.Component, known)
+	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace
+	record.form = s.settings.UnknownForm(r)
 }
 
 // answer runs a handler and checks what it returns.

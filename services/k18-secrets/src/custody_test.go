@@ -107,6 +107,33 @@ func TestWhatTheChainCallsDestroyedIsDestroyed(t *testing.T) {
 	}
 }
 
+// Numbers begin again in a new epoch of the evidence chain, so the entry has a lower one than the version.
+func TestADestructionAfterALossOfTheChainCounts(t *testing.T) {
+	stage := start(t)
+	stage.put(models, "first", nil)
+	stage.put(models, "second", nil)
+	stage.Chain.Lose(len(stage.Chain.Entries("")))
+	stage.write(secrets.Entry{
+		Secret: models, Version: 2, Change: secrets.Destruction, ReasonHash: wire.SHA256([]byte(because)),
+	})
+	stage.hear("created 1", "rotated 2", "destroyed 2")
+	if value, code := stage.read(holder, models, 2); code != unknown {
+		t.Errorf("the holder gets %+v, %s", value, code)
+	}
+}
+
+// The entry has the number of one that is stored already.
+func TestAfterALossOfTheChainANewValueCanBeStored(t *testing.T) {
+	stage := start(t)
+	stage.put(models, "first", nil)
+	stage.Chain.Lose(len(stage.Chain.Entries("")))
+	stage.put(models, "second", nil)
+	stage.hear("created 1", "rotated 2")
+	if value, code := stage.read(holder, models, 0); code != "" || value.Value != "second" {
+		t.Errorf("the holder gets %+v, %s", value, code)
+	}
+}
+
 func TestWithoutTheChainNobodyGetsAValue(t *testing.T) {
 	kernel := trusttest.New(t)
 	kernel.Chain.Fail("halted.provider")

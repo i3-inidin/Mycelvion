@@ -106,6 +106,28 @@ func expectOff(t *testing.T, records []switches.Record, number int64) {
 	})
 }
 
+// Numbers begin again in a new epoch of the evidence chain, so the entry has one that is taken.
+func TestAfterALossOfTheChainAFeatureCanBeSwitchedOff(t *testing.T) {
+	stage := start(t, shipped(t))
+	stage.allow()
+	added := int64(len(shipped(t).Features))
+	stage.write(switches.Entry{
+		Feature: booking, Areas: []wire.Area{"works"}, Kind: switches.Activated, StateVersion: added + 1,
+	})
+	stage.hear(added + 1)
+	stage.Chain.Lose(len(stage.Chain.Entries("")))
+	var made []switches.Record
+	if code := stage.call(in(administrator), "deactivateFeature", off(booking, reason, "works"), &made); code != "" {
+		t.Fatal(code)
+	}
+	expectOff(t, made, added+2)
+	stage.hear(added + 2)
+	expected := []switches.Switch{{Feature: booking, Area: "works", State: switches.Off}}
+	if got, code := stage.read("k11", "k11"); code != "" || !slices.Equal(got.States, expected) {
+		t.Errorf("K11 gets %+v, %s", got, code)
+	}
+}
+
 func TestAnAdministratorSwitchesAFeatureOff(t *testing.T) {
 	stage := start(t, shipped(t))
 	stage.allow()

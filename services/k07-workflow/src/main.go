@@ -9,8 +9,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/adapters/access"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/adapters/engine"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/library"
 )
 
 // version is set when the image is built.
@@ -38,7 +41,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if _, err := engine.Connect(ctx, base); err != nil {
 		return nil, err
 	}
+	definitions := library.New(
+		registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS")))),
+		access.New(kernel.Decisions()), kernel.Catalogues(), base.Log,
+	)
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Workflow},
+		server.Provided{Contract: api.Workflow, Handlers: api.New(definitions).Handlers()},
 	))
 }

@@ -68,6 +68,46 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 	}
 }
 
+func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
+	kept := &recorder{}
+	running := start(t, func(settings *server.Settings) {
+		// This reason asks for an entry, which a stranger must not get.
+		settings.Recorder, settings.Unknown = kept, "forbidden.edge"
+		settings.UnknownForm = func(request *http.Request) server.Form {
+			if request.URL.Path != "/page" {
+				return nil
+			}
+			return func(failure *problem.Problem) *server.Answer {
+				return &server.Answer{Status: failure.Status, MediaType: "text/html", Raw: []byte("<p>nothing</p>")}
+			}
+		}
+	})
+	transport := running.installation.Identity("k05").Transport("k09")
+	defer transport.CloseIdleConnections()
+	for path, expected := range map[string]string{"/page": "text/html", "/other": problem.ContentType} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, running.address+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := (&http.Client{Transport: transport}).Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusForbidden || response.Header.Get("Content-Type") != expected {
+			t.Errorf("%s: status %d, %s", path, response.StatusCode, response.Header.Get("Content-Type"))
+		}
+		record := <-running.records
+		if record.Code != "k09.forbidden.edge" || record.Run == "" ||
+			response.Header.Get(callctx.HeaderRun) != record.Run {
+			t.Errorf("%s: the record says %q in the run %q", path, record.Code, record.Run)
+		}
+	}
+	if len(kept.refusals) != 0 {
+		t.Errorf("recorded %v", kept.refusals)
+	}
+}
+
 func TestAFormKnowsTheRun(t *testing.T) {
 	running := start(t, func(settings *server.Settings) {
 		settings.Provided[0].Forms = map[string]server.Form{"writeNote": func(failure *problem.Problem) *server.Answer {

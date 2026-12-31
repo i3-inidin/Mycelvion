@@ -11,6 +11,7 @@
     "k18.key-service.v1",
     "k19.action-token.v1"
   ],
+  "publishes": "k20.events.v1",
   "database": true,
   "outside": "The one tool that its configuration names",
   "configuration": "k20.configuration.v1"

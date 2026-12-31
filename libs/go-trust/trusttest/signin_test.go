@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -93,6 +94,7 @@ func (a *access) signIn() url.Values {
 type given struct {
 	Access   string `json:"access_token"`
 	Identity string `json:"id_token"`
+	Idle     int    `json:"session_idle"`
 }
 
 // ask sends a form to the token endpoint.
@@ -135,15 +137,16 @@ func TestAVisitorSignsInAndOut(t *testing.T) {
 	access.kernel.Issuer.Visit(trusttest.Visitor{Person: person, Areas: []wire.Area{"default", "works"}})
 	code := access.signIn().Get("code")
 	first, err := access.redeem(code)
-	if err != nil || first.Identity == "" {
-		t.Fatalf("the code gives %v", err)
+	if err != nil || first.Identity == "" || first.Idle != 1800 {
+		t.Fatalf("the code gives a session for %d s, %v", first.Idle, err)
 	}
 	if _, err := access.redeem(code); err == nil {
 		t.Error("the code is good twice")
 	}
+	access.kernel.Issuer.Idle(5 * time.Minute)
 	next, err := access.goOn(first.Identity, "works")
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || next.Idle != 300 {
+		t.Fatalf("a further token leaves %d s, %v", next.Idle, err)
 	}
 	claims, err := access.kernel.Issuer.Verifier("k01").VerifyText(t.Context(), next.Access)
 	if err != nil || claims.Subject != person || claims.Area != "works" {

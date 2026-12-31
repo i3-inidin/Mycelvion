@@ -23,7 +23,7 @@ const (
 	lockPosition  = "SELECT catalogue_version, known_features, compared FROM switchboard FOR UPDATE"
 	movePosition  = "UPDATE switchboard SET catalogue_version = $1, known_features = $2, compared = $3"
 	newestVersion = "SELECT coalesce(max(version), 0) FROM switch_change"
-	isStored      = "SELECT EXISTS (SELECT FROM switch_change WHERE evidence_sequence = $1)"
+	isStored      = "SELECT EXISTS (SELECT FROM switch_change WHERE evidence_hash = $1)"
 	insertChange  = `INSERT INTO switch_change
 (version, evidence_sequence, evidence_hash, kind, feature, changed, warning_hash, jurisdictions,
  changed_by, confirmed_by, reason_hash, reason)
@@ -115,9 +115,9 @@ func (b *book) Move(ctx context.Context, to switches.Position) error {
 }
 
 // Has implements switches.Book.
-func (b *book) Has(ctx context.Context, sequence uint64) (bool, error) {
+func (b *book) Has(ctx context.Context, entry wire.Hash) (bool, error) {
 	var stored bool
-	err := b.tx.QueryRow(ctx, isStored, sequence).Scan(&stored)
+	err := b.tx.QueryRow(ctx, isStored, string(entry)).Scan(&stored)
 	return stored, err
 }
 

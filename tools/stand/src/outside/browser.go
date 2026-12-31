@@ -4,6 +4,7 @@
 package outside
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -70,8 +71,9 @@ type Fault struct {
 // Error implements error.
 func (f *Fault) Error() string { return fmt.Sprintf("a page with status %d:\n%s", f.Status, f.Page) }
 
-// NewBrowser returns a browser without any cookies. Its way ends at Home, which K01 reads.
-func NewBrowser(way http.RoundTripper) (*Browser, error) {
+// NewBrowser returns a browser without any cookies. It does not go to addresses that begin with end, such
+// as Home, where somebody else reads what it brings; without an end it goes everywhere.
+func NewBrowser(way http.RoundTripper, end string) (*Browser, error) {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, err
@@ -79,7 +81,7 @@ func NewBrowser(way http.RoundTripper) (*Browser, error) {
 	return &Browser{client: &http.Client{
 		Jar: jar, Transport: way, Timeout: pageWait,
 		CheckRedirect: func(next *http.Request, before []*http.Request) error {
-			if strings.HasPrefix(next.URL.String(), Home) {
+			if end != "" && strings.HasPrefix(next.URL.String(), end) {
 				return http.ErrUseLastResponse
 			}
 			if len(before) >= maxRedirects {
@@ -90,13 +92,14 @@ func NewBrowser(way http.RoundTripper) (*Browser, error) {
 	}}, nil
 }
 
-// Open goes to an address. It returns the address at Home at which the way ends, or nil when a page
-// wants something from the person first.
+// Open goes to an address. It returns the address at which the way of the browser ends, or nil when it
+// shows a page.
 func (b *Browser) Open(ctx context.Context, address string) (*url.URL, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
+	request.Header.Set("Accept", "text/html,*/*;q=0.8")
 	return b.send(request)
 }
 
@@ -114,6 +117,21 @@ func (b *Browser) Login(ctx context.Context, name, password string) (*url.URL, e
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return b.send(request)
+}
+
+// Fetch sends a request as the script of a page does, with the cookies of the browser. Only the context
+// bounds its time, because an answer can be a stream. The caller closes the body.
+func (b *Browser) Fetch(
+	ctx context.Context, method, address string, header http.Header, body []byte,
+) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	request.Header = header
+	unbounded := *b.client
+	unbounded.Timeout = 0
+	return unbounded.Do(request)
 }
 
 // Page returns what the person sees.
