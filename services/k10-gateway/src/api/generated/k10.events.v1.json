@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k10-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k10.events.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k05",
   "k09",
@@ -30,6 +30,11 @@
    "message": "k10.model.quality",
    "subject": "mycelvion.k10.models",
    "schema": "event.models.quality"
+  },
+  {
+   "message": "k10.rules.changed",
+   "subject": "mycelvion.k10.rules",
+   "schema": "event.rules.changed"
   },
   {
    "message": "k10.step.refused",
@@ -240,6 +245,43 @@
      }
     ]
    },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.rules.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "area",
+         "revision",
+         "evidence"
+        ],
+        "properties": {
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "revision": {
+          "description": "That of the rules of the area",
+          "type": "integer",
+          "minimum": 1
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
    "k02-identity.StepRefusal": {
     "description": "Data of the event <crossing>.step.refused (K02 LLD part 2, 4): somebody has shown the step token of an agent a second time, or for something that its step does not name. A crossing does not tell it about a token that K05 has derived (4.1), because the agent has never had that one.\n",
     "type": "object",
@@ -300,11 +342,6 @@
     "description": "One step of a task plan, form <plan id>/<step number>.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
-   },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
    },
    "event.findings.stepRefused": {
     "allOf": [

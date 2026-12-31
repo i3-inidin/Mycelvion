@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/choice"
 )
 
 // near waits until these texts have vectors and nothing else of the source of this test has.
@@ -125,6 +126,27 @@ func TestAClassWithoutAModelIsFoundByItsWords(t *testing.T) {
 	}
 	knowledgetest.Await(t, "the work that was refused", func() bool {
 		left, err := stage.records.Pending(t.Context())
-		return err == nil && left[knowledge.Embed] == knowledge.Pending{Waiting: 3}
+		return err == nil && left[knowledge.Embed] == knowledge.Pending{Refused: 3}
 	})
+}
+
+func TestAModelThatComesLaterGivesTheVectors(t *testing.T) {
+	stage := derive(t)
+	stage.models.Refuse("internal")
+	stage.must("Buses are free.", map[string]any{"sensitivity_label": "General"})
+	refused := func() bool {
+		left, err := stage.records.Pending(t.Context())
+		return err == nil && left[knowledge.Embed] == knowledge.Pending{Refused: 1}
+	}
+	knowledgetest.Await(t, "the work that was refused", refused)
+	stage.models.Refuse()
+	stage.finds("buses", "Buses are free.")
+	if !refused() {
+		t.Error("K09 has asked again without a reason")
+	}
+	stage.events.Tell(t, choice.Gateway, "k10.rules.changed", map[string]any{
+		"area": area, "revision": 1, "evidence": stage.source.Evidence,
+	})
+	stage.near("buses", "Buses are free.")
+	stage.idle(0)
 }
