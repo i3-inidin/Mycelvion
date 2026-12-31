@@ -38,6 +38,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
 - `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.
 - The stand-ins also take the tokens of the real K02 when that is the unit under test.
+- `keys.Service.KeySetSince`: a key set that is new enough to tell whether a signature by an unknown key counts.
 
 ### Changed
 
@@ -50,6 +51,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- While K18 drops every call, only one attempt in seven seconds waits five seconds for it. Before, every caller did, one after the other, because the pause between two attempts began with the attempt.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - A component finds its own entries also during the call of a person.
 - Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.

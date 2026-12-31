@@ -179,6 +179,44 @@ func (s *stage) replaces(last int) {
 	}
 }
 
+// The evidence chain agrees with the version, but the database does not have the signature with which K03 has put
+// it into force. When no instance runs any more, a new one still says who may end a halt, decides in the other
+// areas, and lets people put this one right.
+func TestAWrongSignatureHaltsOnlyItsArea(t *testing.T) {
+	last := salespeople(t, trusttest.New(t), nil)
+	last.directory.change(bob, "groups", []string{"policy-admins", "halt-operators"})
+	last.approve(proposal())
+	if _, refused := last.activate(1, "active"); refused.Code != "" {
+		t.Fatal(refused.Code)
+	}
+	elsewhere := decision.Question{Action: "read", Resource: document("doc-1", "g-team")}
+	for number, signature := range []string{"", `{"signatures":[]}`, "changed"} {
+		last.sql("UPDATE policy_version SET signature = '" + signature + "' WHERE state = 'active'")
+		last.hears(contradiction)
+		if err := last.unit.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		last = last.another()
+		last.hears(contradiction)
+		if _, err := last.asks(dora).Decide(under(t, answering), elsewhere); err != nil {
+			t.Errorf("another area halts as well: %v", err)
+		}
+		last.releases()
+		if report := last.unit.Report(); !strings.Contains(fmt.Sprint(report.Notices), "area sales: ") {
+			t.Errorf("the health report has %+v", report)
+		}
+		wrong := fmt.Sprintf("version %d of sales is active: ", number+1)
+		if found := last.wrong(); !strings.HasPrefix(found, wrong) || !strings.Contains(found, "no valid signature") {
+			t.Errorf("wrong is %s", found)
+		}
+		last.replaces(number + 1)
+		last.hears("allow")
+		if found := last.wrong(); found != "" {
+			t.Errorf("wrong are still %s", found)
+		}
+	}
+}
+
 // After a restore the database can have an older version in force and not know the one after it.
 func TestPeopleReplaceAVersionThatTheDatabaseHasLost(t *testing.T) {
 	stage := salespeople(t, trusttest.New(t), nil)

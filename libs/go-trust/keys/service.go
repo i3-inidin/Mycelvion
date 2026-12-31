@@ -53,14 +53,25 @@ func NewService(calls *client.Client, catalogue *problem.Catalogue) *Service {
 
 // KeySet returns the verification keys of a purpose, at most five minutes old.
 func (s *Service) KeySet(ctx context.Context, purpose string) (jose.KeySet, error) {
+	return s.cache(purpose).KeySet(ctx)
+}
+
+// KeySetSince returns the verification keys of a purpose as they were at a time or later. Only a key that is
+// missing there does not count; one that KeySet does not have can be new (K18 LLD 4.7).
+func (s *Service) KeySetSince(ctx context.Context, purpose string, since time.Time) (jose.KeySet, error) {
+	return s.cache(purpose).KeySetSince(ctx, since)
+}
+
+// cache returns the cache for a purpose.
+func (s *Service) cache(purpose string) *Cache {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	cache, known := s.sets[purpose]
 	if !known {
 		cache = NewCache(func(ctx context.Context) (jose.KeySet, error) { return s.read(ctx, purpose) })
 		s.sets[purpose] = cache
 	}
-	s.mu.Unlock()
-	return cache.KeySet(ctx)
+	return cache
 }
 
 // read gets the key set of a purpose from K18.
