@@ -16,7 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/message"
+	queued "github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/message"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
@@ -29,16 +29,16 @@ var channels = []string{"", "any", "web"}
 // Messages is the queue; postgres.Messages is one.
 type Messages interface {
 	// Send puts a message into the queue and answers with reply. The same message again changes nothing,
-	// another one with its ID is message.ErrOther.
-	Send(ctx context.Context, request *server.Request, given *message.Message,
-		reply func(state message.State) *server.Answer) (*server.Answer, error)
-	// State says where a message of a component is, or returns message.ErrUnknown.
-	State(ctx context.Context, sender string, id wire.ID) (message.State, error)
+	// another one with its ID is queued.ErrOther.
+	Send(ctx context.Context, request *server.Request, given *queued.Message,
+		reply func(state queued.State) *server.Answer) (*server.Answer, error)
+	// State says where a message of a component is, or returns queued.ErrUnknown.
+	State(ctx context.Context, sender string, id wire.ID) (queued.State, error)
 	// Withdraw takes a message of a component back from everybody who does not have it yet.
 	Withdraw(ctx context.Context, sender string, id wire.ID) error
 	// List returns a page of what a person finds, and notes that they have it. When the message before the
-	// page is none of theirs, the error is message.ErrUnknown.
-	List(ctx context.Context, reader message.Reader, page message.Page) (*message.List, error)
+	// page is none of theirs, the error is queued.ErrUnknown.
+	List(ctx context.Context, reader queued.Reader, page queued.Page) (*queued.List, error)
 	// See notes which of their messages a person has seen.
 	See(ctx context.Context, person wire.Pseudonym, seen []wire.ID) error
 }
@@ -55,7 +55,7 @@ type queueWay struct{ messages Messages }
 // take answers sendMessages.
 func (w *queueWay) take(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var given struct {
-		message.Message
+		queued.Message
 
 		Channel string `json:"channel"`
 	}
@@ -74,7 +74,7 @@ func (w *queueWay) take(ctx context.Context, request *server.Request) (*server.A
 		return nil, fmt.Errorf("compare the message %s with an earlier one: %w", given.ID, err)
 	}
 	given.Sender, given.Fingerprint = componentOf(request), wire.SHA256(content)
-	answer, err := w.messages.Send(ctx, request, &given.Message, func(state message.State) *server.Answer {
+	answer, err := w.messages.Send(ctx, request, &given.Message, func(state queued.State) *server.Answer {
 		return server.JSON(http.StatusAccepted, state)
 	})
 	if err != nil {
@@ -111,11 +111,11 @@ func componentOf(request *server.Request) string {
 func notTaken(err error) error {
 	reason := ""
 	switch {
-	case errors.Is(err, message.ErrUntil), errors.Is(err, message.ErrLanguage):
+	case errors.Is(err, queued.ErrUntil), errors.Is(err, queued.ErrLanguage):
 		reason = "invalid.request"
-	case errors.Is(err, message.ErrOther):
+	case errors.Is(err, queued.ErrOther):
 		reason = "conflict.idempotency"
-	case errors.Is(err, message.ErrUnknown):
+	case errors.Is(err, queued.ErrUnknown):
 		reason = "invalid.not_found"
 	default:
 		return err
@@ -141,7 +141,7 @@ func (w *readerWay) list(ctx context.Context, request *server.Request) (*server.
 	if err != nil {
 		return nil, notOpen(err)
 	}
-	page := message.Page{
+	page := queued.Page{
 		Language: request.Query.Get("language"), Before: wire.ID(request.Query.Get("before")), Limit: defaultLimit,
 	}
 	if given := request.Query.Get("limit"); given != "" {
@@ -150,8 +150,8 @@ func (w *readerWay) list(ctx context.Context, request *server.Request) (*server.
 		}
 	}
 	token := request.Call.Token
-	found, err := w.messages.List(ctx, message.Reader{Person: token.Subject, Area: token.Area, Areas: open.Areas}, page)
-	if errors.Is(err, message.ErrUnknown) {
+	found, err := w.messages.List(ctx, queued.Reader{Person: token.Subject, Area: token.Area, Areas: open.Areas}, page)
+	if errors.Is(err, queued.ErrUnknown) {
 		return nil, Catalogue.New("invalid.request", problem.WithDetail("before is none of your messages"))
 	}
 	if err != nil {
