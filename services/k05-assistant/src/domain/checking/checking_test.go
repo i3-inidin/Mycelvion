@@ -191,7 +191,7 @@ func TestClaimsWithoutSupportAreDropped(t *testing.T) {
 		"none at all": {claims("null"), nil, nil, answers.Insufficient, map[checking.Drop]int{}},
 		"the model has nothing": {
 			strings.Replace(claims("null", "One is so.|a"), "false", "true", 1), nil, nil, answers.Insufficient,
-			map[checking.Drop]int{},
+			map[checking.Drop]int{checking.Disclaimed: 1},
 		},
 	} {
 		from := &bench{draft: each.draft, judgements: each.judgements}

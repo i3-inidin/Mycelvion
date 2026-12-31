@@ -83,7 +83,7 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | `answers.duration` (`question_class`, `outcome`), `answers.first_claim` (`question_class`) | Time until the answer, and until its first checked claim; the class is `unknown` for a question that did not get a plan |
 | `answers.steps` (`kind`, `question_class`) | Time of `planning`, `retrieval`, `composition` and `verification`; the last one is the time that the checks take after the draft is complete |
 | `answers.late` (`kind`, `question_class`) | Answers that took longer than the targets of ADR-0040, `first_claim` or `complete` |
-| `claims.dropped` (`kind`) | Claims of a draft that do not count: `invented`, `unsupported`, `partial`, `outranked` |
+| `claims.dropped` (`kind`) | Claims of a draft that do not count: `invented`, `unsupported`, `partial`, `outranked`, `disclaimed` (the draft says itself that the passages do not answer the question) |
 | `answers.abstained` (`kind`) | Abstentions by their reason |
 | `answers.impossible` (`kind`, `code`) | Questions without an answer because something did not work: what was missing, and the error code of its cause |
 | `preferences.unread` (`code`) | Answers without the preferences of their person, by the error code of the cause |

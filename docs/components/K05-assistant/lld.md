@@ -116,7 +116,7 @@ K05 gives K10 no tools, so there is nothing an injected instruction could call. 
    3. Status: `authoritative` and `reviewed` (same rank) beat `proven`, which beats `proposal`.
 
    If one side ranks higher, the claims from the lower side are dropped, the answer is built from the higher side and lists the lower side under `differing` with status and date. If both sides rank the same, the answer abstains with reason `contradictory` and shows both sources under `conflicting`. Two originals that contradict each other always rank the same: the assistant never decides between source systems. A side ranks as high as its best evidence.
-4. **Coverage:** if more than half of the claims are dropped in steps 1 and 2, or nothing remains, the answer abstains with reason `insufficient`. Claims of a lower side do not count here, because the answer names that side.
+4. **Coverage:** if more than half of the claims are dropped in steps 1 and 2, or nothing remains, the answer abstains with reason `insufficient`. Claims of a lower side do not count here, because the answer names that side. If the draft itself says that the passages do not answer the question, all its claims are dropped without a check and count in `dropped_claims`.
 
 The checks of different claims run at the same time. A claim that a contradiction could still take back waits until the composer is done; every other one goes out as soon as it and those before it are verified.
 
