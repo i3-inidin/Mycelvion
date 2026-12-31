@@ -1,17 +1,21 @@
-// How long a decision of K03 and an entry of K13 take at a known load, and how many of them there are in a
-// second (ADR-0032, E0-9).
+// How long a decision of K03, an entry of K13 and a question for an admission at K04 take at a known load, and
+// how many of them there are in a second (ADR-0032, E0-9; K04 LLD 1).
 
 package checks
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -25,6 +29,8 @@ const (
 	// and writes an entry about each.
 	searcher = "k09"
 	decider  = "k03"
+	// searching is the purpose of a question that somebody asks.
+	searching = "answer-question"
 	// hits is how many documents a decision for a whole search is about (K03 LLD 8).
 	hits = 200
 
@@ -43,12 +49,12 @@ const (
 
 // task is an operation whose speed is measured.
 type task struct {
-	contract, operation string
+	contract, operation, purpose string
 	// share of the calls has an answer in time if the design keeps its target, which stands in a document.
 	share  float64
 	target time.Duration
 	source string
-	// proof is what an entry of the decider says about every call.
+	// proof is what an entry of the decider says about every call. Without it a call leaves no entry.
 	proof string
 	// prepare returns the call. All calls of a round belong to the run of the context.
 	prepare func(ctx context.Context) (func(ctx context.Context) error, error)
@@ -62,16 +68,20 @@ func (t task) String() string { return t.contract + "/" + t.operation }
 func (c callers) tasks() []task {
 	return []task{
 		{
-			contract: decisionContract, operation: "decide", proof: "f.access read allowed",
+			contract: decisionContract, operation: "decide", purpose: searching, proof: "f.access read allowed",
 			share: 0.99, target: 15 * time.Millisecond, source: "K03 LLD 8", prepare: c.deciding,
 		},
 		{
-			contract: decisionContract, operation: "decideBatch", proof: "k03.decision.batch",
+			contract: decisionContract, operation: "decideBatch", purpose: searching, proof: "k03.decision.batch",
 			share: 0.99, target: 20 * time.Millisecond, source: "K03 LLD 8", prepare: c.decidingMany,
 		},
 		{
-			contract: evidenceContract, operation: "writeEntry", proof: "f.access read allowed",
+			contract: evidenceContract, operation: "writeEntry", purpose: searching, proof: "f.access read allowed",
 			share: 0.95, target: 50 * time.Millisecond, source: "K13 LLD 3.1", prepare: c.recording,
+		},
+		{
+			contract: registryContract, operation: "checkAdmission", purpose: "system.admissions",
+			share: 0.99, target: 5 * time.Millisecond, source: "K04 LLD 1", prepare: c.checking,
 		},
 	}
 }
@@ -118,7 +128,7 @@ func Speed(ctx context.Context, stand *containers.Stand, units *installation.Ins
 
 // attempt measures an operation once. The series has all calls, also those before the measurement.
 func attempt(ctx context.Context, of task) (reading, *series, error) {
-	call := callctx.NewCall("answer-question")
+	call := callctx.NewCall(of.purpose)
 	ctx, end := callctx.With(ctx, call)
 	defer end()
 	ask, err := of.prepare(ctx)
@@ -138,13 +148,15 @@ func attempt(ctx context.Context, of task) (reading, *series, error) {
 	}
 	fmt.Printf("%s: 95 of 100 calls within %s, then %.0f in a second\n", of,
 		percentile(got.paced, 0.95).Round(100*time.Microsecond), got.perSecond)
-	return got, &series{
-		probe: probe{name: of.String(), writer: decider, proof: of.proof}, run: call.Run, outcomes: all,
-	}, nil
+	kept := probe{name: of.String(), proof: of.proof}
+	if of.proof != "" {
+		kept.writer = decider
+	}
+	return got, &series{probe: kept, run: call.Run, outcomes: all}, nil
 }
 
 // undisturbed checks that nothing is halted after the measurements, and that the evidence chain has an entry
-// for every call: a fast answer without its proof is worth nothing (I-03).
+// for every call that has to leave one: a fast answer without its proof is worth nothing (I-03).
 func (c callers) undisturbed(ctx context.Context, made []*series) error {
 	halted, err := c.halts(ctx)
 	faults := []error{err}
@@ -235,4 +247,33 @@ func (c callers) recording(ctx context.Context) (func(context.Context) error, er
 		}})
 		return err
 	}, nil
+}
+
+// checking asks K04 as K03 does whether something is admitted: a new workflow that somebody has registered and
+// somebody else has admitted, so that K04 has to look at all that it knows about an admission.
+func (c callers) checking(ctx context.Context) (func(context.Context) error, error) {
+	author, authorErr := c.user(ctx, "registry-admins-1", workflowContract)
+	other, otherErr := c.user(ctx, "registry-admins-2", workflowContract)
+	if err := errors.Join(authorErr, otherErr); err != nil {
+		return nil, err
+	}
+	made, err := author.registers(ctx, "stand-"+strings.ToLower(rand.Text()))
+	if err != nil {
+		return nil, err
+	}
+	if err := c.admitted(ctx, author, other, made.Entry); err != nil {
+		return nil, err
+	}
+	calls, err := c.client(ctx, decider, registryContract, nil)
+	question := client.Input{Query: url.Values{"kind": {"workflow"}, "subject": {made.Name}, "area": {"default"}}}
+	return func(ctx context.Context) error {
+		var found struct {
+			Admitted bool `json:"admitted"`
+		}
+		_, err := calls.Call(ctx, "checkAdmission", question, &found)
+		if err == nil && !found.Admitted {
+			err = errors.New("what is admitted is not admitted")
+		}
+		return err
+	}, err
 }
