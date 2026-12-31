@@ -54,16 +54,8 @@ func TestASearchFindsWhatAQuerySelects(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var sequences []uint64
-			for _, place := range found {
-				sequences = append(sequences, place.Sequence)
-				wanted := entries[place.Sequence]
-				if place.Leaf != wanted.Leaf || !place.Time.Equal(wanted.Entry.Time.Time) {
-					t.Errorf("place %+v", place)
-				}
-			}
-			if !slices.Equal(sequences, test.expected) {
-				t.Errorf("found %v, expected %v", sequences, test.expected)
+			if !slices.Equal(found, test.expected) {
+				t.Errorf("found %v, expected %v", found, test.expected)
 			}
 		})
 	}

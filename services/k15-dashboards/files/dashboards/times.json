@@ -1,0 +1,89 @@
+{
+  "uid": "times", "title": "Times and targets", "tags": ["k15"],
+  "description": "How long the platform takes, with the targets of the designs as lines",
+  "schemaVersion": 41, "editable": false, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-24h", "to": "now"},
+  "links": [{"type": "dashboards", "title": "Dashboards", "tags": ["k15"], "keepTime": true}],
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "K05 answers",
+      "description": "95 of 100 answers are complete in this time. Targets: 6 s for a simple question, 15 s for a complex one (ADR-0040)",
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k05_requests_duration_seconds_bucket{service_name='k05', operation=~'ask|askNew'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 6}, {"color": "red", "value": 15}]}}}
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "K09 searches",
+      "description": "95 of 100 searches. Targets: 0.8 s with the index alone, 2.5 s with connected systems",
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k09_requests_duration_seconds_bucket{service_name='k09', operation=~'retrieve'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.8}, {"color": "red", "value": 2.5}]}}}
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "K10 models",
+      "description": "95 of 100 answers of the model gateway, by operation. The time is that of the models",
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k10_requests_duration_seconds_bucket{service_name='k10', operation=~'generate|embed|rerank|transcribe|speak'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "K03 decisions",
+      "description": "99 of 100 decisions. Targets: 15 ms for one, 20 ms for a batch",
+      "gridPos": {"x": 0, "y": 8, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.99, sum by (operation, le) (rate(mycelvion_k03_requests_duration_seconds_bucket{service_name='k03', operation=~'decide|decideBatch'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.015}, {"color": "red", "value": 0.02}]}}}
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "K16 reservations",
+      "description": "99 of 100 reservations. Target: 10 ms",
+      "gridPos": {"x": 8, "y": 8, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.99, sum by (operation, le) (rate(mycelvion_k16_requests_duration_seconds_bucket{service_name='k16', operation=~'reserve'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.01}]}}}
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "K18 keys",
+      "description": "95 of 100 uses of a key. Target: 20 ms",
+      "gridPos": {"x": 16, "y": 8, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k18_requests_duration_seconds_bucket{service_name='k18', operation=~'sign|wrap|unwrap'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.02}]}}}
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "K11 declarations",
+      "description": "95 of 100 declared actions. Target: 0.3 s without an approval",
+      "gridPos": {"x": 0, "y": 16, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k11_requests_duration_seconds_bucket{service_name='k11', operation=~'declare'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.3}]}}}
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "K19 action tokens",
+      "description": "95 of 100 tokens. Targets: 10 ms to use one, 50 ms to issue one",
+      "gridPos": {"x": 8, "y": 16, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(mycelvion_k19_requests_duration_seconds_bucket{service_name='k19', operation=~'issue|consume'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.01}, {"color": "red", "value": 0.05}]}}}
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Delay of events",
+      "description": "95 of 100 events are handled by the unit that follows them in this time",
+      "gridPos": {"x": 16, "y": 16, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (subject, le) (rate({__name__=~'mycelvion_k.._events_delay_seconds_bucket'}[$__rate_interval])))", "legendFormat": "{{subject}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    }
+  ]
+}

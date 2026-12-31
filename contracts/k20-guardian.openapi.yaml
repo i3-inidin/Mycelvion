@@ -5,126 +5,92 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
-  description: "Check API, detection profile and probe results of a guardian (K20 LLD). The protocol translators\
-    \ (Microsoft Graph proxy, SMTP relay, REST proxy) and the Envoy ext_authz service follow their own\
-    \ standards; every request through them carries the headers Mycelvion-Action-Token and Mycelvion-Receipt.\n"
+  version: "0.5.0"
+  description: >
+    Check of typed actions, detection profile and probe results of a guardian (K20 LLD). The proxies
+    (REST, SMTP, Microsoft Graph) and the Envoy ext_authz service follow their own standards and are
+    reached at an address of their own. Every request through them carries the headers
+    Mycelvion-Action-Token and Mycelvion-Receipt, and what the sender gets back is k20.stop.v1.
+    Errors: k20-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k20.guardian.v1
-  x-mycelvion-consumers:
-  - k11
-  - k15
-  - k17
-  - k21
+  x-mycelvion-consumers: [k04, k07, k11, k15, k17, k21]
 servers:
-- url: "https://k20-guardian.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k20-guardian.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
 tags:
-- name: Check
-- name: Profile
+  - name: Check
+  - name: Profile
 paths:
   /v1/checks:
     post:
-      tags:
-      - Check
+      tags: [Check]
       operationId: check
-      summary: Check a typed action (for targets that integrate the guardian as a library or service)
-      description: "Check a typed action (for targets that integrate the guardian as a library or service)."
+      x-mycelvion-consumers: [k04, k07]
+      summary: Check a typed action before a target of class A carries it out
+      description: >
+        Check a typed action before a target of class A carries it out: the check core for a component
+        that is a target itself (K04 for skill.publish, K07 for workflow.start) and has no proxy in front
+        of it. The checks are those of the proxies (K20 LLD 2). A token that has passed is used up, so
+        the target acts at most once for each answer pass. Only the answer 200 with the result pass
+        permits the action.
       parameters:
-      - name: Mycelvion-Action-Token
-        in: header
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Signature"
-      - name: Mycelvion-Receipt
-        in: header
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/SignatureSetHeader"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: Mycelvion-Action-Token
+          in: header
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Signature" }
+        - name: Mycelvion-Receipt
+          in: header
+          required: true
+          schema: { $ref: "common.yaml#/$defs/SignatureSetHeader" }
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - action
-              - target
-              - parameters
-              properties:
-                action:
-                  type: string
-                target:
-                  type: string
-                parameters:
-                  type: object
-                content:
-                  description: Content bodies as they will reach the target (base64 for binary)
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      name:
-                        type: string
-                      media_type:
-                        type: string
-                      data:
-                        type: string
-                        contentEncoding: base64
+            schema: { $ref: "#/components/schemas/TypedAction" }
       responses:
         "200":
           description: Verdict; a guardian can only pass or block
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Verdict"
+              schema: { $ref: "#/components/schemas/Verdict" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotBuilt" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/profile:
     get:
-      tags:
-      - Profile
+      tags: [Profile]
       operationId: getProfile
       security: []
-      summary: Published detection profile of this guardian version
-      description: "Published detection profile of this guardian version."
+      summary: Published detection profile of this version of the guardian
+      description: Published detection profile of this version of the guardian (K20 LLD 3).
       responses:
         "200":
           description: Profile
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  version:
-                    type: string
-                  categories:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        name:
-                          type: string
-                        detected:
-                          type: array
-                          items:
-                            type: string
-                        not_detected:
-                          type: array
-                          items:
-                            type: string
+              schema: { $ref: "#/components/schemas/Profile" }
+        "501": { $ref: "#/components/responses/NotBuilt" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/probes:
     get:
-      tags:
-      - Profile
+      tags: [Profile]
       operationId: listProbes
-      summary: Recent probe results
-      description: "Recent probe results."
+      x-mycelvion-consumers: [k11, k15, k17, k21]
+      summary: Results of the probes of the last 24 hours, newest first
+      description: Results of the probes of the last 24 hours, newest first (K20 LLD 4).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Probe results
@@ -132,62 +98,128 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    time:
-                      $ref: "common.yaml#/$defs/Timestamp"
-                    protocol:
-                      type: string
-                      enum:
-                      - graph
-                      - smtp
-                      - rest
-                      - ext_authz
-                    probe:
-                      type: string
-                    result:
-                      type: string
-                      enum:
-                      - blocked
-                      - passed
-                      - error
+                maxItems: 1000
+                items: { $ref: "#/components/schemas/ProbeResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotBuilt" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
       type: mutualTLS
-      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
-    accessToken:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+      description: >
+        TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID);
+        required on every call that is not anonymous (ADR-0038)
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+  responses:
+    Invalid:
+      description: Invalid request
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    NotBuilt:
+      description: This version of the guardian does not contain the operation yet
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    Halted:
+      description: >
+        Halted, or something the check needs is missing (K11, K13, K14, K18, K19 or the database of the
+        guardian). The target must not act.
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
   schemas:
+    Protocol:
+      description: Form of the guardian; library stands for the check of typed actions (K20-D3)
+      type: string
+      enum: [graph, smtp, rest, ext_authz, library]
+    Reason:
+      description: >
+        Why a request was stopped. The entry h.guardian and the event k20.blocked use the same words;
+        what each one covers is in K20 LLD 2.4.
+      type: string
+      enum:
+        - halted
+        - token_invalid
+        - token_mismatch
+        - receipt_invalid
+        - content_mismatch
+        - prohibited_content
+        - limit
+        - unsupported_request
+        - template_mismatch
+        - internal
+    TypedAction:
+      type: object
+      required: [action, target, parameters]
+      additionalProperties: false
+      properties:
+        action: { type: string, maxLength: 64, description: "Action type, e.g. skill.publish" }
+        target: { type: string, maxLength: 256, description: "Target as the action token names it" }
+        parameters:
+          description: Normalised parameters as they reached the target (K11 LLD 2.2)
+          type: object
+        bodies:
+          description: Contents as they reached the target, in the order in which content_hash names them
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [media_type, data]
+            additionalProperties: false
+            properties:
+              name: { type: string, maxLength: 255 }
+              media_type: { type: string, maxLength: 128 }
+              data: { type: string, contentEncoding: base64 }
     Verdict:
       type: object
-      required:
-      - result
+      required: [result]
       properties:
-        result:
-          type: string
-          enum:
-          - pass
-          - block
+        result: { type: string, enum: [pass, block] }
         reason:
-          type: string
-          enum:
-          - halted
-          - token_invalid
-          - token_mismatch
-          - receipt_invalid
-          - content_mismatch
-          - prohibited_content
-          - limit
-          - unsupported_request
-          - internal
+          description: Only for a block
+          $ref: "#/components/schemas/Reason"
         rules:
+          description: The prohibitions that have spoken, for the reason prohibited_content
+          type: array
+          items: { type: string, maxLength: 64 }
+        evidence:
+          description: The entry h.guardian of a block
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    Profile:
+      type: object
+      required: [version, categories]
+      properties:
+        version: { type: string, description: Version of the guardian }
+        categories:
           type: array
           items:
-            type: string
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
+            type: object
+            required: [name, detected, not_detected]
+            properties:
+              name: { type: string }
+              detected: { type: array, items: { type: string } }
+              not_detected: { type: array, items: { type: string } }
+    ProbeResult:
+      type: object
+      required: [time, protocol, probe, result]
+      properties:
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        protocol: { $ref: "#/components/schemas/Protocol" }
+        probe:
+          description: Name of the forbidden content that was sent, e.g. iban-base64
+          type: string
+          maxLength: 64
+        result:
+          description: "blocked is the expected result; the others are a failed probe (K20 LLD 4)"
+          type: string
+          enum: [blocked, passed, error, timeout]

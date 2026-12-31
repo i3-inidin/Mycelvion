@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -55,7 +56,9 @@ func (w *way) refused(response *http.Response) error {
 	}
 	// An answer that cannot be read has no words; then its status is all there is to say.
 	text, _ := io.ReadAll(io.LimitReader(response.Body, maxRefusal))
-	cause := fmt.Errorf("%s answered with status %d%s", w.host, response.StatusCode, calls.Reason(text))
+	// AWS names the kind of the error in a header, before the address of its description.
+	kind, _, _ := strings.Cut(response.Header.Get("X-Amzn-Errortype"), ":")
+	cause := fmt.Errorf("%s answered with status %d%s", w.host, response.StatusCode, calls.Reason(text, kind))
 	wait := waitOf(response.Header.Get("Retry-After"), time.Now())
 	return w.catalogue.New(meaningOf(response.StatusCode), problem.WithCause(cause), problem.WithRetryAfter(wait))
 }

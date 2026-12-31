@@ -139,6 +139,42 @@ func TestAPreparationWaitsForEveryInstance(t *testing.T) {
 	})
 }
 
+// Whoever has changed the rules can rely on them as soon as the answer is there, whichever instance
+// decides next.
+func TestASwitchIsOverWhenNobodyDecidesByTheOldRules(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		first, second := store.join(t), store.join(t)
+		settles := func(number int, before func()) time.Duration {
+			t.Helper()
+			next := approved(t, "sales", number)
+			store.know(next)
+			if _, err := first.Prepare(t.Context(), "sales", number); err != nil {
+				t.Fatal(err)
+			}
+			before()
+			store.enforce(next)
+			switched := time.Now()
+			first.Settle(t.Context())
+			return time.Since(switched)
+		}
+		if took := settles(1, func() {}); took > 2*rush {
+			t.Errorf("two instances need %s", took)
+		}
+		first.has("sales", approved(t, "sales", 1))
+		second.has("sales", approved(t, "sales", 1))
+
+		vanish := func() {
+			second.stop()
+			pass(0)
+		}
+		if took := settles(2, vanish); took != brief {
+			t.Errorf("without a word from the other one it takes %s", took)
+		}
+		first.has("sales", approved(t, "sales", 2))
+		second.halts("sales")
+	})
+}
+
 func TestAnInstanceDoesNotConfirmWhatItCannotRead(t *testing.T) {
 	inTime(t, func(t *testing.T, store *meeting) {
 		member := store.join(t)

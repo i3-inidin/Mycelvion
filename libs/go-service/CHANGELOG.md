@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `eventstream`: the reader of Server-Sent Events, which only the client had so far, also for streams from outside.
 - `Events.StayAlive`: signs of life in a stream without news.
+- `Request.TakeStream`: a place for the stream before the handler does what cannot be undone.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
 - `telemetry`: a run is no attribute of a measurement any more, only of steps and log lines (`k15.telemetry.v1` 0.4). The store would keep a series for each run.
@@ -29,6 +30,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `answers`: answers of other components, kept for as long as those allow and asked for once.
 - `companion` passes calls of gRPC on over HTTP/2, with the outcome that follows the answer.
 - `telemetry`: requests carry what K15 does with their error code, and every unit reports the largest error of its clock (`k15.telemetry.v1` 0.6). Times have three more limits, 3, 6 and 15 seconds. A measurement that is not what the contract says about its name is left out and counted as lost.
+- `telemetry`: every request of an agent that ends with an error counts in `refusals`, by agent and code (`k15.telemetry.v1` 0.13). `Refused` counts a refusal inside an answer.
+- `servicetest.Outside`: a host of the outside world and its browsers, for tests of units with an outer door.
+- `door`: the outer door of a unit that people reach, with a certificate of its own and a log without the addresses of their devices.
+- A unit can tell a caller from outside with a code of its own what they have to do, such as signing in.
+- An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.
+- A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
 
 ### Changed
 
@@ -43,3 +50,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
 - A caller that leaves while the handler works is no error of the component: there is neither an entry of a refusal nor an alarm.
 - An answer without a body no longer leaves the warning `answer not sent` in the log.
+- `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.
+- The error of a provider that does not answer no longer has the query of the request.

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-retrieval.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.retrieval.v1",
- "version": "0.12.0",
+ "version": "0.13.0",
  "consumers": [
   "k01",
   "k05",
@@ -1065,6 +1065,7 @@
          "odata",
          "rest",
          "mcp",
+         "files",
          "statement"
         ]
        },
@@ -1712,6 +1713,11 @@
        "last_sync": {
         "$ref": "#/$defs/common.Timestamp"
        },
+       "left_out": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "How many items of the source K09 does not have as they are now, because the connector could not read them or K09 refused them since the last full sync began. The log of the connector says why\n"
+       },
        "evidence": {
         "$ref": "#/$defs/common.EvidenceRef"
        }
@@ -1809,7 +1815,7 @@
      "live": {
       "type": "boolean",
       "default": true,
-      "description": "Whether the source is asked live where its connector can do so"
+      "description": "Whether the source is asked live where its connector can do so. Nobody can ask a source with the standard imap, git, s3 or files in the name of a person\n"
      },
      "mapping": {
       "description": "For rights_mode mapped; container (site, bucket, prefix, repository, entity set) as its connector names it to group ids. The container * stands for every one that is not named.\n",
@@ -1855,7 +1861,7 @@
     }
    },
    "k09-retrieval.Standard": {
-    "description": "Standard of a source (ADR-0003)",
+    "description": "Standard of a source (ADR-0003); files is a directory that the operator gives to the connector (ADR-0044)\n",
     "type": "string",
     "enum": [
      "graph",
@@ -1865,7 +1871,8 @@
      "s3",
      "odata",
      "rest",
-     "mcp"
+     "mcp",
+     "files"
     ]
    },
    "op.listSources.200": {

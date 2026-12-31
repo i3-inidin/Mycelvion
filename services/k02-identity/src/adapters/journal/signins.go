@@ -11,7 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
-// catchUp bounds how long a sign-in waits for the entries of earlier changes.
+// catchUp bounds how long somebody waits for the entries of earlier changes.
 const catchUp = 10 * time.Second
 
 // signIn has the fields of k02.sign-in (contract k13.event-types.v1).
@@ -30,10 +30,15 @@ func (j *Journal) SignedIn(ctx context.Context, outcome signin.Outcome) (wire.Ev
 	if outcome.Reason != "" {
 		fields.Result = "refused"
 	}
-	waiting, cancel := context.WithTimeout(ctx, catchUp)
-	defer cancel()
-	if err := j.entries.Flush(waiting); err != nil {
+	if err := j.CatchUp(ctx); err != nil {
 		return wire.EvidenceRef{}, err
 	}
 	return j.chain.Write(ctx, evidence.Entry{Type: "k02.sign-in", Principal: outcome.Principal, Fields: fields})
+}
+
+// CatchUp waits until every change so far is in the evidence chain.
+func (j *Journal) CatchUp(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, catchUp)
+	defer cancel()
+	return j.entries.Flush(ctx)
 }

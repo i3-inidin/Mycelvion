@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
@@ -28,8 +29,6 @@ const (
 	// callbackPath leads people back from an IDM. Every connection has an address of its own, so that
 	// the answer of one IDM cannot pass for that of another.
 	callbackPath = "/v1/callback/"
-	// followPurpose is the purpose of what K02 does on its own account for the connection to an IDM.
-	followPurpose = "system.provisioning"
 	// keyPause is how long K02 waits before it asks K18 for the key again.
 	keyPause = 10 * time.Second
 )
@@ -38,9 +37,7 @@ const (
 // IDM that does not answer keeps nothing else from working, so it is a notice in the health report.
 func openIDMs(base *unit.Base, made *parts) error {
 	if slices.ContainsFunc(made.connections, func(each config.Connection) bool { return each.SignIn != nil }) {
-		key := &clientKey{create: made.keys.CreateKey, fault: errNoKeyYet}
-		base.Health.AddNotice("key for IDMs", key.State)
-		base.Go("key for IDMs", key.Run)
+		askForKey(base, made)
 	}
 	for _, each := range made.connections {
 		if each.SignIn == nil {
@@ -117,29 +114,53 @@ var errNoKeyYet = errors.New("K18 has not made the key by which IDMs recognise K
 // clientKey is the key by which IDMs recognise K02. K18 makes it only when K02 asks for it (K18 LLD 3).
 type clientKey struct {
 	create func(ctx context.Context, purpose string) error
+	// made is closed as soon as the key is there.
+	made chan struct{}
 
 	mu    sync.Mutex
 	fault error
 }
 
+// newClientKey returns the key before anybody has asked for it.
+func newClientKey(create func(ctx context.Context, purpose string) error) *clientKey {
+	return &clientKey{create: create, made: make(chan struct{}), fault: errNoKeyYet}
+}
+
+// askForKey lets the unit ask K18 for the key.
+func askForKey(base *unit.Base, made *parts) *clientKey {
+	key := newClientKey(made.keys.CreateKey)
+	base.Health.AddNotice("key for IDMs", key.State)
+	base.Go("key for IDMs", key.Run)
+	return key
+}
+
 // Run asks K18 for the key until it is there. One that exists already is as good.
 func (k *clientKey) Run(ctx context.Context) error {
 	for {
-		asking, end := callctx.With(ctx, callctx.NewCall(followPurpose))
+		asking, end := callctx.With(ctx, callctx.NewCall(directory.Purpose))
 		err := k.create(asking, clientPurpose)
 		end()
 		k.mu.Lock()
 		k.fault = err
 		k.mu.Unlock()
-		var again <-chan time.Time
-		if err != nil {
-			again = time.After(keyPause)
+		if err == nil {
+			close(k.made)
+			<-ctx.Done()
+			return nil
 		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-again:
+		case <-time.After(keyPause):
 		}
+	}
+}
+
+// wait returns as soon as the key is there or the unit ends.
+func (k *clientKey) wait(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-k.made:
 	}
 }
 

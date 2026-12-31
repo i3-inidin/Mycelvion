@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 )
 
@@ -33,19 +34,9 @@ type Configuration struct {
 	Grouping time.Duration
 	// Revalidation is the time in which K04 has to block an agent.
 	Revalidation time.Duration
-	Deadlines    Deadlines
-}
-
-// Deadlines says until when something has to be done.
-type Deadlines struct {
-	// Acknowledge has no entry for a severity whose incidents nobody has to acknowledge.
-	Acknowledge map[rules.Severity]time.Duration
-	// ResolveExecution begins with an execution without a certain outcome.
-	ResolveExecution time.Duration
+	Deadlines    obligations.Deadlines
 	// RenewAdmission is the time before the last day of an admission.
 	RenewAdmission time.Duration
-	// ConfirmRevalidation begins with a passed revalidation.
-	ConfirmRevalidation time.Duration
 }
 
 // document is the form in which product and installation write a configuration.
@@ -113,11 +104,11 @@ func (d *document) configuration(merged []rules.Setting) Configuration {
 	return Configuration{
 		Rules: merged, Grouping: hours(d.GroupingHours),
 		Revalidation: time.Duration(d.RevalidationMinutes) * time.Minute,
-		Deadlines: Deadlines{
+		Deadlines: obligations.Deadlines{
 			Acknowledge: acknowledge, ResolveExecution: hours(set.ResolveExecutionHours),
-			RenewAdmission:      hours(24 * set.RenewAdmissionDays),
 			ConfirmRevalidation: hours(set.ConfirmRevalidationHours),
 		},
+		RenewAdmission: hours(24 * set.RenewAdmissionDays),
 	}
 }
 

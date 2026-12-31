@@ -243,6 +243,11 @@ func TestQualityResultsDecideTheState(t *testing.T) {
 	}
 	stage.expect("k10.provider.changed", "k10.model.changed",
 		"k10.model.quality", "k10.model.changed", "k10.model.quality")
+	var models []catalogue.Model
+	if _, code := runner.call("listModels", client.Input{}, &models); code != "" || len(models) != 1 ||
+		len(models[0].Results) != 1 || models[0].Results[0].Score != 0.7 {
+		t.Errorf("the runner reads %+v (%s)", models, code)
+	}
 
 	first.Version = "2027-01"
 	var after catalogue.Model

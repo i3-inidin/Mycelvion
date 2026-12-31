@@ -90,11 +90,15 @@ type Node struct {
 
 // Open starts a node with the data on its volume. Run has to follow.
 func Open(own Own, settings Settings) (*Node, error) {
-	logger := raftLog(own.Log)
-	opened, err := openFiles(settings.Directory, logger)
+	opened, err := openFiles(settings.Directory, raftLog(own.Log))
 	if err != nil {
 		return nil, err
 	}
+	return start(own, settings, opened)
+}
+
+// start starts a node with its files.
+func start(own Own, settings Settings, opened *files) (*Node, error) {
 	n := &Node{
 		settings: settings, log: own.Log, machine: newMachine(), files: opened,
 		peers: newPeers(own, settings.Nodes), fault: errNoLeader, warned: time.Now(),
@@ -102,13 +106,15 @@ func Open(own Own, settings Settings) (*Node, error) {
 	if err := n.recall(); err != nil {
 		return nil, errors.Join(err, opened.close())
 	}
-	n.port, err = openPort(own, settings.Listen, n.self)
+	opening, err := openPort(own, settings.Listen, n.self)
 	if err != nil {
 		return nil, errors.Join(err, opened.close())
 	}
+	n.port = opening
+	logger := raftLog(own.Log)
 	transport := newElectorate(&raft.NetworkTransportConfig{
 		Logger: logger, Stream: newStream(own, n.port, settings.Nodes), MaxPool: 3, Timeout: askTime,
-	}, func() bool { return n.name() != "" })
+	}, office{vote: n.mayVote, lead: opened.log.stuck})
 	options := raft.DefaultConfig()
 	options.LocalID, options.Logger = raft.ServerID(settings.Node), logger
 	// A snapshot at least every two hours, with nothing left in the log: what K14 has deleted, such as
@@ -138,8 +144,25 @@ func (n *Node) Run(ctx context.Context) error {
 	return n.close()
 }
 
-// close hands over the leadership, so that the others need no election, and releases everything.
+// close ends raft and releases everything. Raft does not end as long as its volume takes nothing; then
+// the end of the process has to do.
 func (n *Node) close() error {
+	ended := make(chan error, 1)
+	go func() { ended <- n.end() }()
+	for {
+		select {
+		case err := <-ended:
+			return err
+		case <-time.After(stuckPause):
+			if stuck := n.files.log.stuck(); stuck != nil {
+				return stuck
+			}
+		}
+	}
+}
+
+// end hands over the leadership, so that the others need no election, and releases everything.
+func (n *Node) end() error {
 	if len(n.settings.Nodes) > 1 && n.raft.State() == raft.Leader {
 		if err := n.raft.LeadershipTransfer().Error(); err != nil {
 			n.log.Info("leadership not handed over", "error", err)
@@ -152,6 +175,14 @@ func (n *Node) close() error {
 // name returns the name of the cluster to which this node belongs, or nothing.
 func (n *Node) name() string {
 	return *n.cluster.Load()
+}
+
+// mayVote returns why this node must stay out of elections, or nothing.
+func (n *Node) mayVote() error {
+	if n.name() == "" {
+		return errNoVote
+	}
+	return n.files.log.stuck()
 }
 
 // self returns which node of which cluster this is.
@@ -182,6 +213,16 @@ func (n *Node) State() (halts.State, error) {
 	var state halts.State
 	n.machine.read(func(book *halts.Book) { state = book.State(wire.At(confirmed)) })
 	return state, nil
+}
+
+// Look gives the book of this node to a function, which must neither keep nor change it, if the node can
+// vouch for it. It asks nobody.
+func (n *Node) Look(read func(book *halts.Book)) error {
+	_, err := n.vouched()
+	if err == nil {
+		n.machine.read(read)
+	}
+	return err
 }
 
 // Read gives the book to a function, which must neither keep nor change it. The book has everything
@@ -240,7 +281,7 @@ func (n *Node) submit(ctx context.Context, command halts.Command) (applied, erro
 	case err != nil:
 		return result, err
 	case leader == n.settings.Node:
-		return n.write(command)
+		return n.write(ctx, command)
 	default:
 		return result, n.peers.ask(ctx, leader, pathCommands, &command, &result)
 	}

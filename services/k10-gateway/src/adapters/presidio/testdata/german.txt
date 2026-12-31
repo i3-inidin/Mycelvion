@@ -1,0 +1,60 @@
+# Texts in German for the masking (K10 LLD 4). [KIND:value] marks what the program has to find.
+# Persons are invented; numbers and addresses are invented or published as examples.
+
+[PERSON:Anna Schmidt] hat den Vertrag mit dem Lieferanten unterschrieben.
+Bitte schicken Sie das Protokoll bis Freitag an [PERSON:Thomas Becker] und [PERSON:Maria Rossi].
+[PERSON:Peter Hansen] hat [PERSON:Laura Krüger] gesagt, dass die Lieferung später kommt.
+Die Beschwerde von [PERSON:Michael Braun] hat [PERSON:Sarah Wolff] am Montag beantwortet.
+Laut [PERSON:Emma Lehmann] ist das Budget für das nächste Jahr noch nicht freigegeben.
+[PERSON:Jürgen Müller] arbeitet in unserem Büro in Hamburg und berichtet an [PERSON:Claudia Weber].
+Wir haben [PERSON:Pierre Dubois] und [PERSON:Sophie Martin] auf der Messe in Lyon getroffen.
+[PERSON:Carlos García] wünscht sich ein neues Notebook, weil das alte defekt ist.
+Die neue Vertriebsleiterin heißt [PERSON:Elena Petrova] und kommt von einem Mitbewerber.
+[PERSON:Kristjan Tamm] und [PERSON:Liis Kask] bereiten die Schulung in Tallinn vor.
+Sehr geehrter Herr [PERSON:Anders], vielen Dank für Ihr Schreiben.
+Sehr geehrte Frau [PERSON:Nowak], Ihre Bestellung ist unterwegs.
+Der Arzt, Dr. [PERSON:Hoffmann], hat den Termin bestätigt.
+[PERSON:David Schäfer] hat sein Abonnement gekündigt und möchte sein Geld zurück.
+Kannst du [PERSON:Julia Fischer] fragen, ob sie das unterschriebene Angebot hat?
+[PERSON:Robert Schneider] ist bis Mittwoch krank; [PERSON:Karin Weiß] übernimmt seine Kunden.
+Das Gespräch mit [PERSON:Ahmed Hassan] ist auf Donnerstag verschoben.
+[PERSON:Olivia Hartmann] hat sich beschwert, dass niemand zurückgerufen hat.
+Unser Ansprechpartner bei der Bank ist [PERSON:Stefan Wagner], seine Assistentin ist [PERSON:Nina Koch].
+Hallo [PERSON:Daniel], kannst du dir die Rechnung im Anhang ansehen?
+[PERSON:Isabella Conti] ist seit 2019 bei uns angestellt.
+Den Unfall haben [PERSON:Jonas Richter] und [PERSON:Markus Keller] gemeldet.
+[PERSON:Hannah Lorenz] möchte ab März ihre Arbeitszeit ändern.
+[PERSON:Wilhelm Krause] hat die Reisekosten von [PERSON:Alice Berger] genehmigt.
+Viele Grüße, [PERSON:Martin Schulz]
+Die Kollegin [PERSON:Ayşe Yılmaz] vertritt [PERSON:Zeynep Kaya] während der Elternzeit.
+
+Sie erreichen mich unter [EMAIL:anna.schmidt@example.org] oder [EMAIL:a.schmidt+bestellung@mail.example.com].
+Ihre Nummer ist [PHONE:+49 30 23125 014], aber sie ist in einer Besprechung.
+Rufen Sie uns in der Geschäftszeit an: Telefon [PHONE:030 23125 099].
+Mein Handy ist [PHONE:+372 5555 0100], ich bin in Tallinn.
+Fax: [PHONE:0043 1 234567890]
+
+Bitte überweisen Sie den Betrag auf [IBAN:DE89 3704 0044 0532 0130 00] innerhalb von zehn Tagen.
+IBAN: [IBAN:AT61 1904 3002 3457 3201]
+
+Er wohnt in der [ADDRESS:Hauptstraße 5, 10115 Berlin] mit seiner Familie.
+Das Paket geht an [ADDRESS:Unter den Linden 77, 10117 Berlin].
+Die Werkstatt in der [ADDRESS:Goethestr. 12a] ist geschlossen.
+Unser Kunde ist in die [ADDRESS:Bahnhofstraße 12] umgezogen.
+
+Seine Reisepassnummer ist [ID:C01X00T47] und läuft nächstes Jahr ab.
+Die Steuer-ID [ID:12 345 678 901] fehlt im Formular.
+Personalausweis Nr. [ID:L01X00T471] wurde in Berlin ausgestellt.
+Sozialversicherungsnummer: [ID:65 170839 J 003]
+Versicherungsnummer: [ID:A123456780]
+
+Der Quartalsbericht ist am Freitag fällig.
+Die Lieferung dauert 14 Tage und kostet 250 Euro.
+Der Frühling 2026 war in Berlin sehr warm.
+Version 4.3.0 braucht 2.048 MB Arbeitsspeicher.
+Sehr geehrte Kundin, das Geschäft ist am Montag geschlossen.
+Die Steuer für 2025 betrug 12.400 Euro, drei Prozent mehr als im Vorjahr.
+Bitte senden Sie uns die unterschriebenen Unterlagen bis Ende des Monats zurück.
+Der Vertrag verlängert sich um ein Jahr, wenn er nicht gekündigt wird.
+Wie viele Urlaubstage habe ich noch?
+Die Server werden am Wochenende gewartet, danach ist eine neue Anmeldung nötig.

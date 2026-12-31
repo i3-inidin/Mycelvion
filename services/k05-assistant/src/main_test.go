@@ -19,6 +19,9 @@ const nobody = "https://127.0.0.1:1"
 // components that it asks are not there, which must not stop the unit.
 func TestContracts(t *testing.T) {
 	settings := storetest.Settings(t, servicetest.New(t))
-	maps.Copy(settings, map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "K17_ADDRESS": nobody})
+	maps.Copy(settings, map[string]string{
+		"EVENTS_ADDRESS": "127.0.0.1:1", "K09_ADDRESS": nobody, "K10_ADDRESS": nobody, "K12_ADDRESS": nobody,
+		"K17_ADDRESS": nobody,
+	})
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings})
 }

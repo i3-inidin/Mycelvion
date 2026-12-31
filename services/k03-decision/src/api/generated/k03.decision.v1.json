@@ -1,13 +1,14 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml contracts/k18-features.openapi.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.9.0",
+ "version": "0.12.0",
  "consumers": [
   "k01",
   "k02",
   "k04",
   "k05",
   "k07",
+  "k08",
   "k09",
   "k10",
   "k11",
@@ -54,12 +55,27 @@
      "in": "query",
      "required": true,
      "schema": "op.listDecisions.parameter.run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDecisions.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listDecisions.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listDecisions.200"
+    },
+    "400": {
+     "application/problem+json": "op.listDecisions.400"
     },
     "403": {
      "application/problem+json": "op.listDecisions.403"
@@ -188,12 +204,21 @@
      "in": "header",
      "required": true,
      "schema": "op.explainDecision.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "run",
+     "in": "query",
+     "required": true,
+     "schema": "op.explainDecision.parameter.run"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.explainDecision.200"
+    },
+    "400": {
+     "application/problem+json": "op.explainDecision.400"
     },
     "403": {
      "application/problem+json": "op.explainDecision.403"
@@ -664,10 +689,15 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-   "k03-decision.Decision": {
+   "k03-decision.PastDecision": {
+    "description": "A decision about one resource as its entry in the evidence chain has it (f.access)",
     "type": "object",
     "required": [
      "id",
+     "time",
+     "principal",
+     "action",
+     "resource",
      "result",
      "policy_version",
      "evidence"
@@ -675,6 +705,25 @@
     "properties": {
      "id": {
       "$ref": "#/$defs/common.Id"
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "principal": {
+      "description": "Whose rights were asked for",
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "actor": {
+      "description": "Who acted for the principal, e.g. an agent",
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "resource": {
+      "description": "<type>/<ID>, with %XX for characters that a reference cannot have, or for a long ID <type>@sha256:<hash of the ID>\n",
+      "type": "string",
+      "maxLength": 256
      },
      "result": {
       "type": "string",
@@ -699,10 +748,6 @@
      "policy_version": {
       "$ref": "#/$defs/k03-decision.PolicyVersion"
      },
-     "valid_until": {
-      "description": "The caller may reuse an allow for the same request until then: at most 10 s, never longer than the facts behind it, and only for reads\n",
-      "$ref": "#/$defs/common.Timestamp"
-     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
@@ -712,6 +757,24 @@
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k03-decision.Action": {
+    "description": "Cedar action id from k03.policy-schema.v1, e.g. read, model.use, mail.send",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
    },
    "k03-decision.Step": {
     "description": "Step of the fixed order that ended the decision with a denial (K03 LLD 3.1); absent when the result is allow\n",
@@ -733,11 +796,6 @@
     "description": "Version of the combined policies of the area, <baseline>.<default>.<hash over the rules in force there>. It changes only when the rules of this area change. Callers compare it and do not read it.\n",
     "type": "string",
     "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$"
-   },
-   "common.Timestamp": {
-    "description": "RFC 3339 in UTC with milliseconds.",
-    "type": "string",
-    "format": "date-time"
    },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
@@ -765,7 +823,7 @@
    "op.listDecisions.200": {
     "type": "array",
     "items": {
-     "$ref": "#/$defs/k03-decision.Decision"
+     "$ref": "#/$defs/k03-decision.PastDecision"
     }
    },
    "common.Problem": {
@@ -870,6 +928,9 @@
      }
     }
    },
+   "op.listDecisions.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listDecisions.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -884,6 +945,16 @@
    },
    "op.listDecisions.parameter.run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.listDecisions.parameter.after": {
+    "type": "integer",
+    "minimum": 0
+   },
+   "op.listDecisions.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000,
+    "default": 100
    },
    "k03-decision.DecisionRequest": {
     "description": "A question about one resource. A member that is not listed here is refused: it could be one that restricts, and an older K03 must not overlook it.\n",
@@ -927,11 +998,6 @@
       "$ref": "#/$defs/common.Id"
      }
     }
-   },
-   "k03-decision.Action": {
-    "description": "Cedar action id from k03.policy-schema.v1, e.g. read, model.use, mail.send",
-    "type": "string",
-    "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
    },
    "k03-decision.Resource": {
     "type": "object",
@@ -1090,14 +1156,6 @@
     "type": "string",
     "pattern": "^[a-z][a-z0-9-]{0,62}$"
    },
-   "k02-identity.Pseudonym": {
-    "$ref": "#/$defs/k02-access-token.Pseudonym"
-   },
-   "k02-access-token.Pseudonym": {
-    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
-    "type": "string",
-    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
-   },
    "k03-decision.GroupList": {
     "description": "Groups by the object ID of the IDM (K02 LLD 6.3)",
     "type": "array",
@@ -1148,6 +1206,50 @@
    },
    "op.decide.request": {
     "$ref": "#/$defs/k03-decision.DecisionRequest"
+   },
+   "k03-decision.Decision": {
+    "type": "object",
+    "required": [
+     "id",
+     "result",
+     "policy_version",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny"
+      ]
+     },
+     "step": {
+      "$ref": "#/$defs/k03-decision.Step"
+     },
+     "reason": {
+      "$ref": "#/$defs/k03-decision.Reason"
+     },
+     "rules": {
+      "description": "IDs of the policies that determined the result; empty when none applied",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.RuleId"
+      }
+     },
+     "policy_version": {
+      "$ref": "#/$defs/k03-decision.PolicyVersion"
+     },
+     "valid_until": {
+      "description": "The caller may reuse an allow for the same request until then: at most 10 s, never longer than the facts behind it, and only for reads\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
    },
    "op.decide.200": {
     "$ref": "#/$defs/k03-decision.Decision"
@@ -1273,9 +1375,10 @@
     ],
     "properties": {
      "decision": {
-      "$ref": "#/$defs/k03-decision.Decision"
+      "$ref": "#/$defs/k03-decision.PastDecision"
      },
      "steps": {
+      "description": "Every step of the fixed order (K03 LLD 3.1)",
       "type": "array",
       "items": {
        "type": "object",
@@ -1301,6 +1404,7 @@
          ]
         },
         "outcome": {
+         "description": "skipped: the step does not look at such a question, or an earlier one had denied it\n",
          "type": "string",
          "enum": [
           "passed",
@@ -1309,6 +1413,7 @@
          ]
         },
         "detail": {
+         "description": "Reason of a denial",
          "type": "string",
          "maxLength": 200
         }
@@ -1316,19 +1421,21 @@
       }
      },
      "permits": {
+      "description": "The policies that permitted it; only with the result allow",
       "type": "array",
       "items": {
        "$ref": "#/$defs/k03-decision.RuleId"
       }
      },
      "forbids": {
+      "description": "The policies that forbade it",
       "type": "array",
       "items": {
        "$ref": "#/$defs/k03-decision.RuleId"
       }
      },
      "related": {
-      "description": "Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017)",
+      "description": "Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017). Absent when K03 cannot read them, which does not mean that there are none\n",
       "type": "array",
       "items": {
        "type": "object",
@@ -1351,6 +1458,9 @@
    "op.explainDecision.200": {
     "$ref": "#/$defs/k03-decision.Explanation"
    },
+   "op.explainDecision.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.explainDecision.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -1367,6 +1477,9 @@
     "type": "string"
    },
    "op.explainDecision.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.explainDecision.parameter.run": {
     "$ref": "#/$defs/common.Id"
    },
    "k03-decision.Catalogues": {
@@ -1777,7 +1890,7 @@
       "minimum": 1
      },
      "policies": {
-      "description": "Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and @reason; a permit may carry @feature (ADR-0028). Any other annotation is refused. An empty text ends the rules of the set.\n",
+      "description": "Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and @reason. A permit may carry @feature with an operator feature that K03 enforces (k18.feature-catalogue.v1): it applies only while that is on in the area (ADR-0028). Any other annotation is refused. An empty text ends the rules of the set.\n",
       "type": "string",
       "maxLength": 262144
      },
@@ -1850,6 +1963,15 @@
      },
      "context": {
       "type": "object"
+     },
+     "features": {
+      "description": "Operator features that are on in this case; all others are off. Only features that K03 enforces.\n",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k18-features.FeatureId"
+      }
      }
     }
    },
@@ -1858,6 +1980,12 @@
     "type": "string",
     "maxLength": 300,
     "pattern": "^[A-Z][A-Za-z]{1,40}::\"[^\"\\\\]{1,256}\"$"
+   },
+   "k18-features.FeatureId": {
+    "description": "ID from the feature catalogue, e.g. front.call-recording",
+    "type": "string",
+    "maxLength": 64,
+    "pattern": "^[a-z]+(\\.[a-z0-9-]+)+$"
    },
    "k03-decision.PolicyTestEntity": {
     "type": "object",

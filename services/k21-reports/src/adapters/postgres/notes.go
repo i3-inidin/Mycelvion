@@ -17,14 +17,15 @@ import (
 // The statements for the notes.
 const (
 	noteProof = `INSERT INTO proof (incident, reference) VALUES ($1, $2)
-ON CONFLICT (incident) DO UPDATE SET reference = excluded.reference`
+ON CONFLICT (incident) DO UPDATE SET reference = excluded.reference
+WHERE (proof.reference ->> 'sequence')::bigint < (excluded.reference ->> 'sequence')::bigint`
 	noteTold = `UPDATE consequence SET content = content || $2::jsonb WHERE id = $1 AND state = 'requested'`
 )
 
 // Notes implements journal.Notes.
 type Notes struct{}
 
-// Proven implements journal.Notes.
+// Proven implements journal.Notes. An entry that waited does not take the place of a later one.
 func (Notes) Proven(ctx context.Context, tx pgx.Tx, incident wire.ID, reference wire.EvidenceRef) error {
 	content, err := json.Marshal(reference)
 	if err != nil {

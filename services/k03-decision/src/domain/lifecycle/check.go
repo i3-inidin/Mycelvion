@@ -1,10 +1,12 @@
-// The checks of a policy set (K03 LLD 5.2): its rules fit the entity model and its tier, its own tests
-// give the expected answers, and what the baseline forbids stays forbidden.
+// The checks of a policy set (K03 LLD 5.2): its rules fit the entity model and its tier, they belong only
+// to features that K03 enforces, its own tests give the expected answers, and what the baseline forbids
+// stays forbidden.
 
 package lifecycle
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -43,29 +45,30 @@ func (f *Flaws) add(err error) {
 	}
 }
 
-// Checker checks policy sets against what the product release brings. An operator feature counts as
-// off, because nothing asks K18 for its state yet (ADR-0028).
+// Checker checks policy sets against what the product release brings.
 type Checker struct {
-	shipped   *policy.Shipped
+	shipped *policy.Shipped
+	// features are the operator features that K03 enforces.
+	features  []string
 	forbidden []policy.Example
 }
 
-// NewChecker returns a checker.
-func NewChecker(shipped *policy.Shipped) (*Checker, error) {
+// NewChecker returns a checker that lets rules belong to these operator features (ADR-0028).
+func NewChecker(shipped *policy.Shipped, features []string) (*Checker, error) {
 	forbidden, err := shipped.Forbidden()
 	if err != nil {
 		return nil, fmt.Errorf("examples of the baseline: %w", err)
 	}
-	return &Checker{shipped: shipped, forbidden: forbidden}, nil
+	return &Checker{shipped: shipped, features: features, forbidden: forbidden}, nil
 }
 
-// Combine returns the rules of an area in which these versions are in force.
-func (c *Checker) Combine(versions []Version) (*policy.Combination, error) {
-	sets, err := c.readKept(versions)
+// With returns the sets of an area in which these versions are in force.
+func (c *Checker) With(versions []Version) (*policy.Sets, error) {
+	own, err := c.readKept(versions)
 	if err != nil {
 		return nil, err
 	}
-	return c.shipped.Combine(sets, noFeature)
+	return c.shipped.With(own...)
 }
 
 // readKept reads versions that come from the store. They have passed their checks, so an error is not
@@ -97,9 +100,45 @@ func (c *Checker) read(version Version) (*policy.Set, error) {
 	}, nil
 }
 
-// Check returns the rules of an area with a version in force, or the Flaws the version would bring. The
+// Check returns the sets of an area with a version in force, or the Flaws the version would bring. The
 // others are the versions in force there now.
-func (c *Checker) Check(version Version, others []Version) (*policy.Combination, error) {
+func (c *Checker) Check(version Version, others []Version) (*policy.Sets, error) {
+	flaws := c.misnamed(version)
+	entities, err := c.entities(version.Content)
+	flaws.add(err)
+	set, err := c.read(version)
+	flaws.add(err)
+	if err == nil {
+		flaws.add(c.enforced(set, version.Tests))
+	}
+	if len(flaws) > 0 {
+		return nil, flaws
+	}
+	area, err := c.readKept(without(others, version.Set))
+	if err != nil {
+		return nil, err
+	}
+	sets, err := c.shipped.With(append(area, set)...)
+	if err != nil {
+		return nil, Flaws{err.Error()}
+	}
+	for _, example := range version.Tests {
+		flaws.add(sets.Check(example, entities))
+	}
+	for _, example := range c.forbidden {
+		// With every feature on there are the most rules that could permit it.
+		example.Features = sets.Features
+		flaws.add(sets.Check(example, c.shipped.Entities))
+	}
+	if len(flaws) > 0 {
+		return nil, flaws
+	}
+	return sets, nil
+}
+
+// misnamed returns what is wrong with the names in a proposal: that of the set, and those of the rules it
+// disables.
+func (c *Checker) misnamed(version Version) Flaws {
 	var flaws Flaws
 	first, _, _ := strings.Cut(version.Set, ".")
 	if first == string(policy.Baseline) || first == string(policy.Default) {
@@ -110,31 +149,28 @@ func (c *Checker) Check(version Version, others []Version) (*policy.Combination,
 			flaws = append(flaws, id+" is no rule of the default tier")
 		}
 	}
-	entities, err := c.entities(version.Content)
-	flaws.add(err)
-	set, err := c.read(version)
-	flaws.add(err)
-	if len(flaws) > 0 {
-		return nil, flaws
+	return flaws
+}
+
+// enforced returns an error about every feature that a rule belongs to, or that a test needs, although K03
+// does not enforce it. K18 would never say that it is on.
+func (c *Checker) enforced(set *policy.Set, tests []policy.Example) error {
+	var faults []error
+	for _, rule := range set.Rules {
+		if rule.Feature != "" && !slices.Contains(c.features, rule.Feature) {
+			faults = append(faults,
+				fmt.Errorf("%s belongs to %s, which K03 does not enforce", rule.ID, rule.Feature))
+		}
 	}
-	area, err := c.readKept(without(others, version.Set))
-	if err != nil {
-		return nil, err
+	for _, test := range tests {
+		for _, feature := range test.Features {
+			if !slices.Contains(c.features, feature) {
+				faults = append(faults,
+					fmt.Errorf("example %q needs %s, which K03 does not enforce", test.Name, feature))
+			}
+		}
 	}
-	combined, err := c.shipped.Combine(append(area, set), noFeature)
-	if err != nil {
-		return nil, Flaws{err.Error()}
-	}
-	for _, example := range version.Tests {
-		flaws.add(combined.Check(example, entities))
-	}
-	for _, example := range c.forbidden {
-		flaws.add(combined.Check(example, c.shipped.Entities))
-	}
-	if len(flaws) > 0 {
-		return nil, flaws
-	}
-	return combined, nil
+	return errors.Join(faults...)
 }
 
 // entities returns the entities for the tests of a set: the shipped ones and its own. A set cannot
@@ -162,9 +198,4 @@ func (c *Checker) entities(content Content) (cedar.EntityMap, error) {
 		all[uid] = entity
 	}
 	return all, nil
-}
-
-// noFeature says that every operator feature is off.
-func noFeature(string) bool {
-	return false
 }

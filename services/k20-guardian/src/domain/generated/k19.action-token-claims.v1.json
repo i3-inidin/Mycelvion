@@ -1,0 +1,335 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k19-action-token.schema.yaml by tools/contracts/generate.py",
+ "contract": "k19.action-token-claims.v1",
+ "version": "",
+ "consumers": [
+  "k11",
+  "k20",
+  "targets"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-access-token.Actor": {
+    "description": "Current actor per RFC 8693 section 4.1. The outer act is the current actor; a nested act is the prior actor. At most two levels: an intermediary with the agent nested below it.\n",
+    "type": "object",
+    "required": [
+     "sub"
+    ],
+    "properties": {
+     "sub": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "rt": {
+      "description": "Runtime id, if the actor is an agent.",
+      "$ref": "#/$defs/common.Id"
+     },
+     "act": {
+      "type": "object",
+      "required": [
+       "sub"
+      ],
+      "properties": {
+       "sub": {
+        "$ref": "#/$defs/k02-access-token.Pseudonym"
+       },
+       "rt": {
+        "$ref": "#/$defs/common.Id"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k02-access-token.stp": {
+    "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
+    "type": "object",
+    "required": [
+     "pln",
+     "n",
+     "att"
+    ],
+    "properties": {
+     "pln": {
+      "description": "Task plan id",
+      "$ref": "#/$defs/common.Id"
+     },
+     "n": {
+      "description": "Step number",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+     },
+     "att": {
+      "description": "Attempt; 2 only for the one retry, which cites the failure entry in K13",
+      "type": "integer",
+      "enum": [
+       1,
+       2
+      ]
+     },
+     "tgt": {
+      "description": "The step's target",
+      "type": "string",
+      "maxLength": 256
+     },
+     "drv": {
+      "description": "Number of a derived step token for an assistant step (1 to 16); absent on the agent's own step token. Each derived token is single use; the receiving crossing writes no t.step for it.\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "document": {
+    "title": "K19 action token claims (contract k19.action-token-claims.v1)",
+    "description": "Claims of the action token (K19 LLD 1). JWS with typ mycelvion-action+jwt, ML-DSA-65 (RFC 9964) via K18 key k19.action-token. Writes carry params, reads carry frame. Every token is bound to one step of a signed task plan (stp, ADR-0020). Version 0.4.1. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k19.action-token-claims.v1",
+    "x-mycelvion-consumers": [
+     "k11",
+     "k20",
+     "targets"
+    ],
+    "type": "object",
+    "required": [
+     "iss",
+     "jti",
+     "sub",
+     "cnf",
+     "area",
+     "purpose",
+     "action",
+     "tool",
+     "target",
+     "mode",
+     "stp",
+     "decisions",
+     "versions",
+     "epoch",
+     "iat",
+     "exp"
+    ],
+    "properties": {
+     "iss": {
+      "type": "string",
+      "format": "uri"
+     },
+     "jti": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "sub": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "act": {
+      "$ref": "#/$defs/k02-access-token.Actor"
+     },
+     "cnf": {
+      "description": "Key of the agent's runtime, as K11 has checked it; only K11 compares it again (K19 LLD 1)",
+      "type": "object",
+      "required": [
+       "jkt"
+      ],
+      "properties": {
+       "jkt": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+       }
+      },
+      "additionalProperties": false
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "del": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "stp": {
+      "description": "Plan step this token is for; same form as the step claim of k02.access-token.v1",
+      "$ref": "#/$defs/k02-access-token.stp"
+     },
+     "retry_of": {
+      "description": "Only on the one retry; the K13 entry that records the failed first attempt",
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
+     },
+     "tool": {
+      "type": "string",
+      "description": "Tool id with version, e.g. erp-payments@3.2.0"
+     },
+     "target": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "write",
+       "read"
+      ],
+      "description": "write also for the access modes change and delete"
+     },
+     "params": {
+      "description": "SHA-256 over the RFC 8785 canonical JSON of the declared parameters (writes)",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "frame": {
+      "description": "Read frame with budget (reads); K19 issues none yet (K19 LLD 12)",
+      "type": "object",
+      "required": [
+       "resources"
+      ],
+      "properties": {
+       "resources": {
+        "type": "string"
+       },
+       "max_calls": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "max_items": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "additionalProperties": false
+     },
+     "decisions": {
+      "type": "object",
+      "required": [
+       "k03",
+       "k16",
+       "k11"
+      ],
+      "properties": {
+       "k03": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "k16": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "k11": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "approval": {
+        "oneOf": [
+         {
+          "$ref": "#/$defs/common.Id"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "versions": {
+      "type": "object",
+      "required": [
+       "policy",
+       "rulebook"
+      ],
+      "properties": {
+       "policy": {
+        "type": "string"
+       },
+       "rulebook": {
+        "type": "string"
+       }
+      }
+     },
+     "epoch": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "iat": {
+      "type": "integer"
+     },
+     "exp": {
+      "type": "integer",
+      "description": "At most iat + 180, and never after the step token, which ends before the delegation, task grant, task plan and runtime do"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "mode": {
+        "const": "write"
+       }
+      },
+      "required": [
+       "params"
+      ],
+      "not": {
+       "required": [
+        "frame"
+       ]
+      }
+     },
+     {
+      "properties": {
+       "mode": {
+        "const": "read"
+       }
+      },
+      "required": [
+       "frame"
+      ],
+      "not": {
+       "required": [
+        "params"
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+}

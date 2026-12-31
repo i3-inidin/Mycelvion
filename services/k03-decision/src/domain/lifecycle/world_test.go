@@ -26,6 +26,8 @@ const (
 	readers = `@id("sales.read") @reason("test")
 permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::Document)
 when { principal in Mycelvion::Group::"sales-team" };`
+	// absences is the only operator feature here.
+	absences = "people.manager-absence-read"
 )
 
 // world is a store in memory that also decides, proves, signs, and stands for the other instances.
@@ -38,6 +40,8 @@ type world struct {
 	order []string
 	// report is that about every set.
 	report *Report
+	// on are the operator features that are on in every area.
+	on []string
 	// The failures of each dependency.
 	noStore, noEvidence, noDecision, noInstances, noConfirmation, noSignature error
 }
@@ -49,16 +53,21 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker, err := NewChecker(product)
+	checker, err := NewChecker(product, []string{absences})
 	if err != nil {
 		t.Fatal(err)
 	}
 	made := &world{t: t}
 	made.admin = &Administration{
-		Shipped: product, Checker: checker, Decider: made, Rules: made, Store: made, Evidence: made, Instances: made,
-		Signer: made,
+		Shipped: product, Checker: checker, Decider: made, Rules: made, Switches: made, Store: made, Evidence: made,
+		Instances: made, Signer: made,
 	}
 	return made
+}
+
+// On implements policy.Switches.
+func (w *world) On(wire.Area) []string {
+	return w.on
 }
 
 // InForce implements decision.Rules.
@@ -67,7 +76,11 @@ func (w *world) InForce(area wire.Area) (*policy.Combination, error) {
 	if err != nil {
 		return nil, err
 	}
-	return w.admin.Checker.Combine(versions)
+	sets, err := w.admin.Checker.With(versions)
+	if err != nil {
+		return nil, err
+	}
+	return sets.Apply(w.on)
 }
 
 // Decide implements Decider like the shipped rules: administrators may do everything in the area of
@@ -159,6 +172,11 @@ func (w *world) Confirm(_ context.Context, preparation string) error {
 func (w *world) Release(_ context.Context, preparation string) error {
 	w.order = append(w.order, "release "+preparation)
 	return nil
+}
+
+// Settle implements Instances.
+func (w *world) Settle(context.Context) {
+	w.order = append(w.order, "settle")
 }
 
 // Sign implements Signer. The signature is the statement itself.

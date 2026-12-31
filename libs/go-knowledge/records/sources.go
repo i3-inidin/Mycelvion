@@ -25,7 +25,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (area, id) DO UPDATE SET name = 
   evidence = excluded.evidence, changed = now()`
 
 	sources = `SELECT id, area, name, standard, connector, idm, rights_mode, config_ref, settings, mapping_version,
-  stopped, evidence FROM source `
+  stopped, changed, evidence FROM source `
 	saveSource = `INSERT INTO source (id, area, name, standard, connector, idm, rights_mode, config_ref, settings,
   mapping_version, stopped, evidence) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (id) DO UPDATE SET settings = excluded.settings, mapping_version = excluded.mapping_version,
@@ -180,7 +180,8 @@ func readSource(row pgx.CollectableRow) (source knowledge.Source, err error) {
 	var settings []byte
 	var evidence string
 	err = row.Scan(&source.ID, &source.Area, &source.Name, &source.Standard, &source.Connector, &source.IDM,
-		&source.Mode, &source.ConfigRef, &settings, &source.MappingVersion, &source.Stopped, &evidence)
+		&source.Mode, &source.ConfigRef, &settings, &source.MappingVersion, &source.Stopped, &source.Changed,
+		&evidence)
 	if err != nil {
 		return source, err
 	}

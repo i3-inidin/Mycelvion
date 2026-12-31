@@ -7,3 +7,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Requests of people: K17 asks the holders, K02 first in an erasure, takes their confirmations, asks those again that do not answer, whose data a legal hold has kept, or that have confirmed before K02 has erased the person, and says after 14 days who is missing.
+- Legal holds: two people set and release them, holders and K18 ask for them before they delete, and reviews that are due are announced.

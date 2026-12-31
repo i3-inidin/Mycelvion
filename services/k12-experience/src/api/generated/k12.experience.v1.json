@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k12-experience.openapi.yaml contracts/k12-experience.schemas.yaml by tools/contracts/generate.py",
  "contract": "k12.experience.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k01",
   "k05",
@@ -509,6 +509,9 @@
     },
     "403": {
      "application/problem+json": "op.exportRuns.403"
+    },
+    "404": {
+     "application/problem+json": "op.exportRuns.404"
     },
     "503": {
      "application/problem+json": "op.exportRuns.503"
@@ -1622,6 +1625,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.exportRuns.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportRuns.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.exportRuns.503": {

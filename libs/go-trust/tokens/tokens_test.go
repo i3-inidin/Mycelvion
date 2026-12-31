@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,11 +113,22 @@ func TestAnAgentHasATokenForItsStep(t *testing.T) {
 func TestAComponentGetsATokenOfItsOwn(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	call, _ := callctx.From(ctx)
-	if _, _, err := source(t, kernel, "k09").Token(ctx, call, "k03"); err != nil {
-		t.Fatal(err)
+	own := source(t, kernel, "k09")
+	for _, area := range []wire.Area{"", "sales", "works", "sales", ""} {
+		call.Area = area
+		if _, _, err := own.Token(ctx, call, "k03"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if issued := kernel.Issuer.Issued(); len(issued) != 1 || issued[0].Subject != "s-k09" {
-		t.Errorf("issued %+v", issued)
+	// Each area has a token of its own, which is used again.
+	var areas []wire.Area
+	for _, issued := range kernel.Issuer.Issued() {
+		if areas = append(areas, issued.Area); issued.Subject != "s-k09" {
+			t.Errorf("issued %+v", issued)
+		}
+	}
+	if !slices.Equal(areas, []wire.Area{"", "sales", "works"}) {
+		t.Errorf("tokens for the areas %q", areas)
 	}
 }
 
@@ -130,6 +144,25 @@ func TestRefusalAndHaltOfTheTokenEndpointDiffer(t *testing.T) {
 		if !isProblem || found.Code != expected {
 			t.Errorf("%s gives %v", failure, err)
 		}
+	}
+}
+
+func TestWhoeverAsksK02DirectlyLearnsItsReason(t *testing.T) {
+	kernel := trusttest.New(t)
+	key, err := jose.GenerateLocalSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := tokens.Endpoint{Calls: calls(t, kernel, "k01"), Address: kernel.Issuer.Address}
+	err = endpoint.Ask(servicetest.Run(t), key, url.Values{
+		"grant_type": {"authorization_code"}, "client_id": {"s-k01"}, "code": {"nobody has got it"},
+		"redirect_uri": {"https://mycelvion.example.org/signed-in"}, "code_verifier": {strings.Repeat("v", 43)},
+	}, nil)
+	if reason := tokens.Refusal(err); reason != "invalid_grant" {
+		t.Errorf("the reason is %q, %v", reason, err)
+	}
+	if reason := tokens.Refusal(errors.New("no answer")); reason != "" {
+		t.Errorf("another error has the reason %q", reason)
 	}
 }
 

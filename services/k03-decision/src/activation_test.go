@@ -77,7 +77,8 @@ func closed() map[string]any {
 	return content
 }
 
-// When the others hear that a version is in force, no instance decides by the old rules any more.
+// When somebody has put a version into force, no instance decides by the old rules any more. The others
+// hear of it a moment later.
 func TestEveryInstanceDecidesByTheNewRules(t *testing.T) {
 	kernel := trusttest.New(t)
 	carrier := eventstest.Start(t, kernel.Installation,
@@ -106,12 +107,12 @@ func TestEveryInstanceDecidesByTheNewRules(t *testing.T) {
 		if refused.Code != "" || activated.State != "active" || activated.Version != step.version {
 			t.Fatalf("%s of version %d: %+v, %s", step.mode, step.version, activated, refused.Code)
 		}
-		first.proves(entries, bob, step.mode)
-		entries++
-		hears(t, heard, activated)
 		if first.reads() != step.reads || second.reads() != step.reads {
 			t.Errorf("after the %s of version %d an instance decides by the old rules", step.mode, step.version)
 		}
+		first.proves(entries, bob, step.mode)
+		entries++
+		hears(t, heard, activated)
 	}
 	first.signed(1)
 }

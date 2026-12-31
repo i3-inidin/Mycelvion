@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.7.0
+  version: 0.10.0
   description: >
     Entries, versions, admissions, the admission check, skills, the agent directory and external
     agents (K04 LLD). Admission only restricts (I-16). Whoever owns an entry, wrote the version or
@@ -312,7 +312,8 @@ paths:
       description: >
         Refused for the owner of the entry (K03 baseline), for whoever asked for the admission and for
         whoever registered the version. The reviewer can narrow the limits and shorten the time, never
-        widen them. An admission replaces the one in force for the entry and the area.
+        widen them. An admission replaces the one in force for the entry and the area. An application
+        whose package has the namespace of another admitted one is refused.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -444,10 +445,11 @@ paths:
       operationId: checkAdmission
       security:
         - mtls: []
-      x-mycelvion-consumers: [k02, k03, k06, k07, k10, k11, k12]
+      x-mycelvion-consumers: [k02, k03, k06, k07, k08, k10, k11, k12, k21]
       summary: "Is this admitted in this area, and with which limits"
       description: >
-        Asked by components on their own account (purpose system.admissions) before something runs.
+        Asked by components on their own account (purpose system.admissions) before something runs, and by
+        K08 to find out who can write into a knowledge space that an agent reads (K08 LLD 3).
         Without a version the answer is about the admission in force. Something that is not registered
         gets an answer too: it is not admitted. A model can be registered for the installation and for
         the area; what is suspended for one of them is not admitted, otherwise the entry of the area counts.
@@ -553,8 +555,8 @@ components:
     Conflict:
       description: >
         The state does not allow this, or the idempotency key belongs to another request
-        (k04.conflict.state, k04.conflict.subject_taken, k04.conflict.version_exists,
-        k04.conflict.not_passed, k04.conflict.revalidation_open)
+        (k04.conflict.state, k04.conflict.subject_taken, k04.conflict.namespace_taken,
+        k04.conflict.version_exists, k04.conflict.not_passed, k04.conflict.revalidation_open)
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

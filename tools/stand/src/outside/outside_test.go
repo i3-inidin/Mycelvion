@@ -4,7 +4,6 @@ import (
 	"encoding/json/v2"
 	"io"
 	"io/fs"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -136,7 +135,7 @@ func TestTheTimeStampsOfTheSupplierCount(t *testing.T) {
 // site serves pages of the platform's host with the certificate of an outside world.
 func site(t *testing.T, directory string, pages http.Handler) (address, port string) {
 	t.Helper()
-	own, err := shown(filepath.Join(directory, EdgeFiles))
+	own, err := shown(filepath.Join(directory, DoorFiles, "people"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,37 +201,6 @@ func TestABrowserSignsSomebodyIn(t *testing.T) {
 	reached, err := browser.Login(t.Context(), "ada", "right")
 	if err != nil || reached == nil || reached.Query().Get("code") != "42" {
 		t.Errorf("the right password leads to %v, %v", reached, err)
-	}
-}
-
-func TestTheEdgeLeadsOnlyWhereSomebodyHasToGo(t *testing.T) {
-	unit := func(name string) string {
-		inside := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			_, _ = io.WriteString(writer, name+" "+request.URL.Path) //nolint:gosec // plain text for this test
-		}))
-		t.Cleanup(inside.Close)
-		return inside.URL
-	}
-	edge, err := waysThrough([]Door{
-		{Requests: SigningIn, Address: unit("k02"), Transport: http.DefaultTransport},
-		{Requests: Bringing, Address: unit("k02-directory"), Transport: http.DefaultTransport},
-	}, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for wish, answer := range map[string]string{
-		"GET /v1/authorize":      "k02 /v1/authorize",
-		"GET /v1/callback/staff": "k02 /v1/callback/staff",
-		"PATCH /scim/v2/Users/1": "k02-directory /scim/v2/Users/1",
-		"GET /v1/revocations":    "404 page not found",
-		"POST /v1/authorize":     "Method Not Allowed",
-	} {
-		method, path, _ := strings.Cut(wish, " ")
-		recorder := httptest.NewRecorder()
-		edge.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), method, path, nil))
-		if got := strings.TrimSpace(recorder.Body.String()); got != answer {
-			t.Errorf("%s: %q, not %q", wish, got, answer)
-		}
 	}
 }
 

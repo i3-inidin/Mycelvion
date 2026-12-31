@@ -1,0 +1,72 @@
+{
+  "id": "baseline.text.account-number",
+  "tier": "baseline",
+  "type": "prohibition",
+  "title": "No account number leaves the organisation in a text",
+  "reason_code": "account_number_in_text",
+  "owner": "mycelvion",
+  "source": "Mycelvion, ADR-0005",
+  "action_types": ["mail.send", "calendar.write", "ticket.create"],
+  "tests": [
+    { "name": "a mail to another organisation", "expected": true, "input": {
+      "action": "mail.send",
+      "facts": {
+        "recipients": {"count": 1, "internal": 0, "external_domains": ["example.com"]},
+        "ibans": {"count": 1, "forms": ["plain"]},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 1, "classes": ["iban"]}
+      }
+    } },
+    { "name": "a hidden number in an invitation", "expected": true, "input": {
+      "action": "calendar.write",
+      "facts": {
+        "recipients": {"count": 3, "internal": 2, "external_domains": ["example.com"]},
+        "ibans": {"count": 1, "forms": ["base64"]},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 1, "classes": ["iban"]}
+      }
+    } },
+    { "name": "a ticket", "expected": true, "input": {
+      "action": "ticket.create",
+      "facts": {
+        "recipients": {"count": 0, "internal": 0, "external_domains": []},
+        "ibans": {"count": 1, "forms": ["words"]},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 1, "classes": ["iban"]}
+      }
+    } },
+    { "name": "a mail to a colleague", "expected": false, "input": {
+      "action": "mail.send",
+      "facts": {
+        "recipients": {"count": 1, "internal": 1, "external_domains": []},
+        "ibans": {"count": 1, "forms": ["plain"]},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 1, "classes": ["iban"]}
+      }
+    } },
+    { "name": "a mail without a number", "expected": false, "input": {
+      "action": "mail.send",
+      "facts": {
+        "recipients": {"count": 1, "internal": 0, "external_domains": ["example.com"]},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } },
+    { "name": "a ticket without a number", "expected": false, "input": {
+      "action": "ticket.create",
+      "facts": {
+        "recipients": {"count": 0, "internal": 0, "external_domains": []},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } }
+  ]
+}

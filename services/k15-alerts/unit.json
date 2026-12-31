@@ -1,0 +1,23 @@
+{
+  "unit": "k15-alerts",
+  "workload": "k15-alerts",
+  "provides": [],
+  "calls": [],
+  "program": {
+    "image": "prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+    "user": "65534:65534",
+    "port": 9093,
+    "health": "/-/ready",
+    "arguments": [
+      "--config.file=/etc/alertmanager/alertmanager.yaml",
+      "--storage.path=/alertmanager",
+      "--cluster.listen-address=",
+      "--web.external-url=https://k15-alerts:8443",
+      "--log.format=json"
+    ],
+    "data": "/alertmanager",
+    "files": "/etc/alertmanager",
+    "checks": [["/bin/amtool", "check-config", "/etc/alertmanager/alertmanager.yaml"]],
+    "memory": 128
+  }
+}

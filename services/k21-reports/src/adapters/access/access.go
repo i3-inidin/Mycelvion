@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 )
 
@@ -25,6 +26,29 @@ func New(decisions *decision.Client) *K03 {
 // RequireRules implements desk.Access.
 func (k *K03) RequireRules(ctx context.Context, action desk.Action) error {
 	return k.require(ctx, action, decision.Resource{Type: "IncidentRules", ID: installation})
+}
+
+// Require implements desk.Access.
+func (k *K03) Require(ctx context.Context, action desk.Action, about desk.Matter) error {
+	return k.require(ctx, action, resource(about))
+}
+
+// Readable implements desk.Access.
+func (k *K03) Readable(ctx context.Context, all []desk.Matter) ([]bool, error) {
+	resources := make([]decision.Resource, len(all))
+	for index, each := range all {
+		resources[index] = resource(each)
+	}
+	decided, err := k.decisions.DecideAll(ctx, string(desk.Read), resources)
+	return decided.Results, err
+}
+
+// resource describes an incident as Incident of the policy schema. An empty list of owners says that
+// nobody but operations answers for it.
+func resource(about desk.Matter) decision.Resource {
+	return decision.Resource{Type: "Incident", ID: string(about.ID), Attributes: map[string]any{
+		"area": about.Area, "owners": append([]wire.Pseudonym{}, about.Owners...),
+	}}
 }
 
 // require returns nil when the person behind the call may do something, otherwise a denial.

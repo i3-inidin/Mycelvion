@@ -16,6 +16,7 @@ const (
 	InvalidPurpose  Reason = "invalid.purpose"
 	InvalidLimits   Reason = "invalid.limits"
 	SubjectTaken    Reason = "conflict.subject_taken"
+	NamespaceTaken  Reason = "conflict.namespace_taken"
 	VersionExists   Reason = "conflict.version_exists"
 	WrongState      Reason = "conflict.state"
 	NotPassed       Reason = "conflict.not_passed"

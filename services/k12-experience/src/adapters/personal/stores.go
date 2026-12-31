@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/entries"
@@ -21,9 +22,10 @@ const purpose = "k12.user"
 // errDeleted is returned when somebody deletes an entry in the moment in which it is added twice.
 var errDeleted = errors.New("the entry was deleted while it was added")
 
-// Keys creates rings, and wraps and unwraps data keys; keys.Service does.
+// Keys creates and destroys rings, and wraps and unwraps data keys; keys.Service does.
 type Keys interface {
 	CreateRing(ctx context.Context, ring keys.Ring) error
+	DestroyRing(ctx context.Context, ring keys.Ring, order keys.Destruction) (keys.Certificate, error)
 	NewDataKey(ctx context.Context, purpose, ring, binding string) (*keys.DataKey, error)
 	OpenDataKey(ctx context.Context, key wire.KeyRef, wrapped []byte, binding string) (*keys.DataKey, error)
 }
@@ -35,9 +37,10 @@ type Rows interface {
 	AddEntry(ctx context.Context, person wire.Pseudonym, kept entries.Kept) (bool, error)
 	ChangeEntry(ctx context.Context, person wire.Pseudonym, id wire.ID, sealed []byte) (bool, error)
 	DeleteEntry(ctx context.Context, person wire.Pseudonym, id wire.ID) (bool, error)
+	DeletePersonal(ctx context.Context, person wire.Pseudonym) error
 }
 
-// Stores opens personal stores. The person of every method is the subject of the request's token.
+// Stores opens personal stores. The person of every method but End is the subject of the request's token.
 type Stores struct {
 	keys Keys
 	rows Rows
@@ -189,6 +192,18 @@ func (s *Stores) Delete(ctx context.Context, person wire.Pseudonym, id wire.ID) 
 		return entries.ErrUnknown
 	}
 	return err
+}
+
+// End destroys the ring of a person and deletes their store. No token is needed for that, because
+// nothing is opened. The process stands for it in K18, and asked is when K17 said that no legal hold
+// covers the person; K18 asks once more. A ring that is not there any more is as good as destroyed.
+func (s *Stores) End(ctx context.Context, person wire.Pseudonym, process wire.ID, asked time.Time) error {
+	order := keys.Destruction{Reason: "retention_end", Request: process, Checked: asked}
+	_, err := s.keys.DestroyRing(ctx, keys.Ring{Purpose: purpose, Holder: person}, order)
+	if refused, known := client.Received(err); err != nil && (!known || !refused.HasReason("invalid.not_found")) {
+		return err
+	}
+	return s.rows.DeletePersonal(ctx, person)
 }
 
 // repeated returns the entry that a request has made before, if it has asked for the same.

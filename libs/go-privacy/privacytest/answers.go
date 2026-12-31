@@ -22,7 +22,9 @@ var final = []string{"done", "nothing_held"}
 
 // Confirmation is what a component has confirmed.
 type Confirmation struct {
-	Result       string             `json:"result"`
+	Result string `json:"result"`
+	// Round is the number of the asking that the component has acted on.
+	Round        int                `json:"round"`
 	Export       string             `json:"export_ref"`
 	Evidence     []wire.EvidenceRef `json:"evidence"`
 	Certificates []wire.ID          `json:"destruction_certificates"`
@@ -48,12 +50,24 @@ func (k *K17) confirm(_ context.Context, asked *server.Request) (*server.Answer,
 	if fault := said.fault(found.Kind); fault != "" {
 		return nil, k.catalogue.New("invalid.request", problem.WithDetail(fault))
 	}
-	if last := len(found.said) - 1; last >= 0 && slices.Contains(final, found.said[last].Result) &&
-		!reflect.DeepEqual(found.said[last], said) {
+	if !found.takes(said) {
 		return nil, k.catalogue.New("conflict.confirmed")
 	}
 	found.said = append(found.said, said)
 	return server.JSON(http.StatusCreated, map[string]any{"evidence": reference()}), nil
+}
+
+// takes says whether a confirmation counts: it is the last one again, or one of this round after which
+// another result can follow.
+func (r *request) takes(said Confirmation) bool {
+	if len(r.said) == 0 {
+		return said.Round == r.Round
+	}
+	last := r.said[len(r.said)-1]
+	if reflect.DeepEqual(last, said) {
+		return true
+	}
+	return said.Round == r.Round && (last.Round < r.Round || !slices.Contains(final, last.Result))
 }
 
 // check answers which legal holds there are for a person.

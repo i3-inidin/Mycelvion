@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Setting `MYCELVION_K04_KINDS` for the kinds that can be registered.
 - Versions with their manifests, which are checked for their kind, their entry and the catalogues of K03. A version never changes.
 - Admissions: somebody asks for one, a second person admits or rejects it, and both can only make the limits narrower and the time shorter. One admission of an entry is in force in an area. Retiring an entry revokes its admissions.
+- Applications: only one that is in force has the namespace of a package of action types.
 - Whoever manages or admits an entry can suspend and revoke its admissions; a suspended one comes back only through a second person. A patch version that changes nothing but text takes over the admissions of the version before it.
 - Agents of the platform: K04 asks K08 for the test run that a version names. Only a passed run of exactly this manifest lets somebody propose it, or lets a patch version take over an admission.
 - Revalidation: an incident of K21 blocks an agent of the platform until K08 has passed it with the cases of the incident and the responsible person has confirmed that run.

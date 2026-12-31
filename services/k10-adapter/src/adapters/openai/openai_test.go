@@ -1,6 +1,7 @@
 package openai_test
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"fmt"
 	"regexp"
@@ -74,7 +75,8 @@ func TestAnswers(t *testing.T) {
 	cases := []struct {
 		name   string
 		pieces []string
-		// got is the text, the tool calls and the end; a missing end is a failure.
+		// got is the text, the tool calls and the end; a missing end is a failure. A + is the sign that
+		// a tool call grows.
 		got string
 	}{
 		{"text", []string{begin + `{"content":"a"}` + open, begin + `{"content":"b"}` + open, ended("stop"), "[DONE]"},
@@ -90,19 +92,21 @@ func TestAnswers(t *testing.T) {
 		{"tool calls in pieces", []string{
 			tool(`"index":0,`, `"c1"`, `"f"`, `"{\"x\""`), tool(`"index":1,`, `"c2"`, `"g"`, `""`),
 			tool(`"index":0,`, `null`, `null`, `":1}"`), ended("tool_calls"), "[DONE]"},
-			`c1 f {"x":1}|c2 g {}|tool_calls 3 2`},
+			`+|+|c1 f {"x":1}|c2 g {}|tool_calls 3 2`},
 		{"whole tool calls without numbers", []string{
 			tool(``, `"c1"`, `"f"`, `{"x":1}`), tool(``, `"c2"`, `"f"`, `"{}"`), ended("stop"), "[DONE]"},
-			`c1 f {"x":1}|c2 f {}|tool_calls 3 2`},
+			`+|+|c1 f {"x":1}|c2 f {}|tool_calls 3 2`},
 		{"tool call cut off by the limit", []string{
-			tool(`"index":0,`, `"c1"`, `"f"`, `"{\"x\""`), ended("length"), "[DONE]"}, "length 3 2"},
+			tool(`"index":0,`, `"c1"`, `"f"`, `"{\"x\""`), ended("length"), "[DONE]"}, "+|length 3 2"},
+		{"tool call cut off before its arguments", []string{
+			tool(`"index":0,`, `"c1"`, `"f"`, `""`), ended("length"), "[DONE]"}, "length 3 2"},
 		{"tool call that is no object", []string{
-			tool(`"index":0,`, `"c1"`, `"f"`, `"[1]"`), ended("tool_calls"), "[DONE]"}, ""},
+			tool(`"index":0,`, `"c1"`, `"f"`, `"[1]"`), ended("tool_calls"), "[DONE]"}, "+"},
 		{"tool call without a name", []string{
-			tool(`"index":0,`, `""`, `"f"`, `"{}"`), ended("tool_calls"), "[DONE]"}, ""},
+			tool(`"index":0,`, `""`, `"f"`, `"{}"`), ended("tool_calls"), "[DONE]"}, "+"},
 		{"mixed tool calls", []string{
 			tool(`"index":0,`, `"c1"`, `"f"`, `"{}"`), tool(`"index":0,`, `"c2"`, `"f"`, `""`), ended("stop"),
-			"[DONE]"}, ""},
+			"[DONE]"}, "+"},
 		{"announced tool calls that do not come", []string{ended("tool_calls"), "[DONE]"}, ""},
 		{"no last message", []string{begin + `{"content":"a"}` + open, ended("stop")}, "a"},
 		{"no reason for the end", []string{begin + `{"content":"a"}` + open, "[DONE]"}, "a"},
@@ -139,7 +143,7 @@ func read(pieces []string) (string, error) {
 		if call := part.ToolCall; call != nil {
 			got = append(got, call.ID+" "+call.Name+" "+string(call.Arguments))
 		} else {
-			got = append(got, part.Text)
+			got = append(got, cmp.Or(part.Text, "+"))
 		}
 		return nil
 	})

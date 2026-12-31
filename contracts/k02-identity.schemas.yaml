@@ -17,6 +17,10 @@ $defs:
       scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
     type: string
     pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+  Role:
+    description: Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)
+    type: string
+    pattern: "^[a-z][a-z0-9-]{0,62}$"
   Autonomy:
     type: string
     enum: [assist, supervised, unattended]
@@ -512,9 +516,22 @@ $defs:
         type: array
         items: { $ref: "common.yaml#/$defs/Area" }
       groups:
-        description: Group ids (no display names)
+        description: >
+          Group ids (no display names), and the names of those roles that hold in every area of the
+          person
         type: array
         items: { type: string }
+      roles:
+        description: >
+          The roles that the configuration gives the groups of the person, each with an area in which it
+          holds (K02 LLD 3.4); persons only
+        type: array
+        items:
+          type: object
+          required: [role, area]
+          properties:
+            role: { $ref: "#/$defs/Role" }
+            area: { $ref: "common.yaml#/$defs/Area" }
       manager:
         description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
         allOf: [{ $ref: "#/$defs/Pseudonym" }]

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Finds passages by their words: the full-text index of the knowledge layer, with one index per area and generation ([K09 LLD](../../docs/components/K09-knowledge-layer/lld.md) 1 and 7). Used by `k09-ingest`.
+Finds passages by their words: the full-text index of the knowledge layer, with one index per area and generation ([K09 LLD](../../docs/components/K09-knowledge-layer/lld.md) 1 and 7). Used by `k09-ingest` and `k09-retrieval`.
 
 This is a program that is not ours: [OpenSearch](https://opensearch.org/), licence Apache-2.0. `unit.json` says how it runs, `files/opensearch.yml` what it does. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k09-search`. The fields of an index and how it reads German, English and identifiers are in [go-knowledge](../../libs/go-knowledge/README.md), package `fulltext`.
 

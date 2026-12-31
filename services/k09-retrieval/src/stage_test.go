@@ -31,29 +31,44 @@ func TestMain(m *testing.M) { os.Exit(knowledgetest.Main(m)) }
 type stage struct {
 	*trusttest.Kernel
 
-	t    *testing.T
-	unit *trusttest.Unit
+	t *testing.T
+	// settings are those of the unit.
+	settings map[string]string
+	unit     *trusttest.Unit
 	// events are those that K12 gets.
 	events *knowledgetest.Listener
 }
 
-// start runs the unit. K12 follows the given subjects of its events. K03 lets the administrator manage
-// the knowledge of every area.
+// start runs the unit. K12 follows the given subjects of its events.
 func start(t *testing.T, subjects ...string) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t}
+	made := prepare(t, subjects...)
+	made.run()
+	return made
+}
+
+// prepare sets up everything around the unit. K03 lets the administrator manage the knowledge of every
+// area.
+func prepare(t *testing.T, subjects ...string) *stage {
+	t.Helper()
+	made := &stage{Kernel: trusttest.New(t), t: t, settings: map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}}
 	made.Rules.Allow(func(asked trusttest.Asked) bool {
 		return asked.Subject == administrator && asked.Action == "knowledge.manage"
 	})
-	settings := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}
 	if len(subjects) > 0 {
 		made.events = knowledgetest.Listen(t, made.Installation, "k09", api.Events, subjects...)
-		settings = made.events.Settings
+		made.settings = made.events.Settings
 	}
-	maps.Copy(settings, storetest.Settings(t, made.Installation))
-	made.unit = made.Start(component(), settings)
-	made.unit.Address()
+	maps.Copy(made.settings, storetest.Settings(t, made.Installation))
+	made.settings["K10_ADDRESS"] = "https://127.0.0.1:1"
 	return made
+}
+
+// run starts the unit and waits until it is ready.
+func (s *stage) run() {
+	s.t.Helper()
+	s.unit = s.Start(component(), s.settings)
+	s.unit.Address()
 }
 
 // expect waits for the next event, which must be of a type, and reads its data.
@@ -72,7 +87,12 @@ type caller struct {
 // as returns the calls of a person in an area.
 func (s *stage) as(person wire.Pseudonym, area wire.Area) *caller {
 	s.t.Helper()
-	token := callctx.Token{Subject: person, Area: area, Scope: "read:knowledge"}
+	return s.with(callctx.Token{Subject: person, Area: area, Scope: "read:knowledge"})
+}
+
+// with returns the calls with a token.
+func (s *stage) with(token callctx.Token) *caller {
+	s.t.Helper()
 	provider := client.Provider{Workload: "k09", Address: s.unit.Address(), Contract: api.Retrieval}
 	return &caller{s, s.Client("k01", provider, s.Issuer.Session(token)), token}
 }
@@ -80,19 +100,28 @@ func (s *stage) as(person wire.Pseudonym, area wire.Area) *caller {
 // call calls an operation and returns the refusal, or nil.
 func (c *caller) call(purpose, operation string, input client.Input, answer any) *problem.Problem {
 	c.stage.t.Helper()
+	_, refused := c.fetch(purpose, operation, input, answer)
+	return refused
+}
+
+// fetch calls an operation and returns the whole answer, or the refusal.
+func (c *caller) fetch(
+	purpose, operation string, input client.Input, answer any,
+) (*client.Output, *problem.Problem) {
+	c.stage.t.Helper()
 	call := callctx.NewCall(purpose)
 	call.Token = &c.token
 	ctx, cancel := callctx.With(c.stage.t.Context(), call)
 	defer cancel()
-	_, err := c.calls.Call(ctx, operation, input, answer)
+	output, err := c.calls.Call(ctx, operation, input, answer)
 	if err == nil {
-		return nil
+		return output, nil
 	}
 	received, answered := client.Received(err)
 	if !answered {
 		c.stage.t.Fatalf("%s: %v", operation, err)
 	}
-	return received
+	return nil, received
 }
 
 // must calls an operation that has to succeed.

@@ -1,11 +1,51 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k09-ingest.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k09-ingest.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.ingest.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "k09-connectors"
  ],
  "operations": [
+  {
+   "id": "getOwnSource",
+   "method": "GET",
+   "path": "/v1/source",
+   "summary": "The source that the calling worker delivers for",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getOwnSource.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getOwnSource.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getOwnSource.200"
+    },
+    "403": {
+     "application/problem+json": "op.getOwnSource.403"
+    },
+    "404": {
+     "application/problem+json": "op.getOwnSource.404"
+    },
+    "503": {
+     "application/problem+json": "op.getOwnSource.503"
+    }
+   }
+  },
   {
    "id": "ingestItem",
    "method": "POST",
@@ -66,6 +106,64 @@
     },
     "503": {
      "application/problem+json": "op.ingestItem.503"
+    }
+   }
+  },
+  {
+   "id": "listItems",
+   "method": "GET",
+   "path": "/v1/items/{source}",
+   "summary": "Which items K09 has of a source, and in which version",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "source",
+     "in": "path",
+     "required": true,
+     "schema": "op.listItems.parameter.source"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listItems.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listItems.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listItems.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listItems.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listItems.200"
+    },
+    "403": {
+     "application/problem+json": "op.listItems.403"
+    },
+    "404": {
+     "application/problem+json": "op.listItems.404"
+    },
+    "503": {
+     "application/problem+json": "op.listItems.503"
     }
    }
   },
@@ -289,6 +387,215 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+   "k09-ingest.OwnSource": {
+    "description": "What a worker has to know about its source. Where the source is says its own configuration",
+    "type": "object",
+    "required": [
+     "id",
+     "standard",
+     "rights_mode",
+     "live",
+     "stopped",
+     "changed"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "standard": {
+      "$ref": "#/$defs/k09-retrieval.Standard"
+     },
+     "rights_mode": {
+      "type": "string",
+      "enum": [
+       "taken_over",
+       "mapped",
+       "live_only",
+       "row_owner"
+      ]
+     },
+     "live": {
+      "type": "boolean",
+      "description": "Whether K09 asks the source live"
+     },
+     "stopped": {
+      "type": "boolean",
+      "description": "K09 takes nothing but deletions; the worker waits"
+     },
+     "changed": {
+      "description": "When an administrator last changed the source. When that was after its last full sync a worker begins one, because K09 may take items now that it refused before\n",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k09-retrieval.Standard": {
+    "description": "Standard of a source (ADR-0003); files is a directory that the operator gives to the connector (ADR-0044)\n",
+    "type": "string",
+    "enum": [
+     "graph",
+     "webdav",
+     "imap",
+     "git",
+     "s3",
+     "odata",
+     "rest",
+     "mcp",
+     "files"
+    ]
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.getOwnSource.200": {
+    "$ref": "#/$defs/k09-ingest.OwnSource"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.getOwnSource.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getOwnSource.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getOwnSource.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getOwnSource.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
+   "op.getOwnSource.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
    "k09-ingest.ItemMetadata": {
     "type": "object",
     "required": [
@@ -356,21 +663,6 @@
       "$ref": "#/$defs/k09-ingest.Rights"
      }
     }
-   },
-   "common.Id": {
-    "description": "UUIDv7 per RFC 9562.",
-    "type": "string",
-    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-   },
-   "common.Timestamp": {
-    "description": "RFC 3339 in UTC with milliseconds.",
-    "type": "string",
-    "format": "date-time"
-   },
-   "common.Hash": {
-    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
-    "type": "string",
-    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
    },
    "k09-ingest.Rights": {
     "type": "object",
@@ -480,131 +772,11 @@
      }
     }
    },
-   "common.EvidenceRef": {
-    "description": "Reference to an entry in the evidence chain (K13).",
-    "type": "object",
-    "required": [
-     "sequence",
-     "hash"
-    ],
-    "properties": {
-     "sequence": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "hash": {
-      "$ref": "#/$defs/common.Hash"
-     }
-    },
-    "additionalProperties": false
-   },
    "op.ingestItem.201": {
     "$ref": "#/$defs/k09-ingest.IngestResult"
    },
    "op.ingestItem.200": {
     "$ref": "#/$defs/k09-ingest.IngestResult"
-   },
-   "common.Problem": {
-    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
-    "type": "object",
-    "required": [
-     "type",
-     "title",
-     "status",
-     "code",
-     "retryable"
-    ],
-    "properties": {
-     "type": {
-      "type": "string",
-      "format": "uri-reference"
-     },
-     "title": {
-      "type": "string"
-     },
-     "status": {
-      "type": "integer"
-     },
-     "detail": {
-      "type": "string",
-      "description": "General information only; the exact reason is in the evidence chain."
-     },
-     "code": {
-      "$ref": "#/$defs/common.ProblemCode"
-     },
-     "class": {
-      "type": "string",
-      "enum": [
-       "forbidden",
-       "halted",
-       "invalid",
-       "unavailable",
-       "conflict",
-       "internal"
-      ]
-     },
-     "retryable": {
-      "type": "boolean"
-     },
-     "evidence": {
-      "$ref": "#/$defs/common.EvidenceRef"
-     },
-     "origin": {
-      "$ref": "#/$defs/common.ProblemOrigin"
-     },
-     "hops": {
-      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
-      "type": "array",
-      "maxItems": 16,
-      "items": {
-       "$ref": "#/$defs/common.ProblemHop"
-      }
-     }
-    }
-   },
-   "common.ProblemCode": {
-    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
-    "type": "string",
-    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
-   },
-   "common.ProblemOrigin": {
-    "description": "The first cause of an error that was passed on (ADR-0042).",
-    "type": "object",
-    "required": [
-     "code"
-    ],
-    "properties": {
-     "code": {
-      "$ref": "#/$defs/common.ProblemCode"
-     },
-     "evidence": {
-      "$ref": "#/$defs/common.EvidenceRef"
-     }
-    }
-   },
-   "common.ProblemHop": {
-    "description": "One component that failed on the way back, as its caller saw it.",
-    "type": "object",
-    "required": [
-     "component",
-     "operation",
-     "code"
-    ],
-    "properties": {
-     "component": {
-      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
-      "type": "string",
-      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
-     },
-     "operation": {
-      "description": "The operationId that was called.",
-      "type": "string",
-      "maxLength": 64
-     },
-     "code": {
-      "$ref": "#/$defs/common.ProblemCode"
-     }
-    }
    },
    "op.ingestItem.400": {
     "$ref": "#/$defs/common.Problem"
@@ -633,6 +805,70 @@
    "op.ingestItem.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
+   },
+   "k09-ingest.HeldItem": {
+    "type": "object",
+    "required": [
+     "object",
+     "external_id"
+    ],
+    "properties": {
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "external_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+     },
+     "source_version": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "As the worker named it with the content"
+     }
+    }
+   },
+   "op.listItems.200": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k09-ingest.HeldItem"
+      }
+     }
+    }
+   },
+   "op.listItems.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listItems.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listItems.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listItems.parameter.source": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listItems.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
+   "op.listItems.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listItems.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listItems.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000,
+    "default": 1000
    },
    "op.deleteItem.202": {
     "type": "object",
@@ -693,6 +929,11 @@
       "minimum": 0,
       "description": "As in IngestResult"
      },
+     "source_version": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Version of the content that K09 has; a worker with another one delivers the item"
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
@@ -745,6 +986,11 @@
      "complete_until": {
       "description": "K09 has every change of the source up to this time, sharing included. Rights that the worker did not report as changed count as confirmed then: their age starts anew (ADR-0035). A worker whose source does not report changes of sharing leaves it out, and the rights age from the moment they were read\n",
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "left_out": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many items the worker could not deliver since it began the last full sync, because it could not read them or K09 refused them. Its log says why; the next full sync tries them again\n"
      },
      "open_containers": {
       "description": "Containers in which guests or anonymous links have access; everything in them counts as external (ADR-0037, 3). Every sync names all of them\n",

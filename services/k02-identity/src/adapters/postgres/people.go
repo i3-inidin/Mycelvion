@@ -32,7 +32,7 @@ const saveTime = 10 * time.Second
 const (
 	// A manager who has left is none; the reference stays for the case that they come back.
 	person = `SELECT pseudonym, issuer, coalesce(subject, ''), state, source, areas,
-  coalesce(names_key, ''), names_wrapped, names, user_index,
+  coalesce(names_key, ''), names_wrapped, names, user_index, names_fingerprint,
   coalesce((SELECT m.pseudonym FROM person m
     WHERE m.pseudonym = person.manager AND m.state IN ('active', 'suspended')), ''),
   revoked_before, version, created, updated, clock_timestamp(),
@@ -44,13 +44,14 @@ FROM person `
 	cutOffTime = "date_trunc('milliseconds', clock_timestamp()) + interval '1 second'"
 
 	insertPerson = `INSERT INTO person (pseudonym, issuer, subject, state, source, areas,
-  names_key, names_wrapped, names, user_index, manager, revoked_before, version)
+  names_key, names_wrapped, names, user_index, manager, revoked_before, version, names_fingerprint)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11::text, ''),
-  CASE WHEN $12 THEN ` + cutOffTime + ` END, $13::bigint + 1)
+  CASE WHEN $12 THEN ` + cutOffTime + ` END, $13::bigint + 1, $14)
 RETURNING revoked_before, version, created, updated, clock_timestamp()`
 
 	updatePerson = `UPDATE person SET state = $4, source = $5, areas = $6,
-  names_key = $7, names_wrapped = $8, names = $9, user_index = $10, manager = nullif($11::text, ''),
+  names_key = $7, names_wrapped = $8, names = $9, user_index = $10, names_fingerprint = $14,
+  manager = nullif($11::text, ''),
   revoked_before = CASE WHEN $12 THEN ` + cutOffTime + ` ELSE revoked_before END,
   version = version + 1, updated = now()
 WHERE pseudonym = $1 AND issuer = $2 AND subject = $3 AND version = $13
@@ -123,7 +124,7 @@ func scanPerson(row pgx.Row) (directory.Person, error) {
 	var cutOff *time.Time
 	err := row.Scan(
 		&found.Pseudonym, &found.Subject.Issuer, &found.Subject.ID, &found.State, &found.Source, &found.Areas,
-		&names.Key, &names.Wrapped, &names.Data, &names.Index, &found.Manager,
+		&names.Key, &names.Wrapped, &names.Data, &names.Index, &names.Fingerprint, &found.Manager,
 		&cutOff, &found.Version, &found.Created, &found.Updated, &found.AsOf, &found.Groups)
 	if names.Key != "" {
 		found.Names = &names
@@ -183,7 +184,7 @@ func savePerson(ctx context.Context, tx pgx.Tx, change directory.Change, saved *
 	err := tx.QueryRow(ctx, statement,
 		string(saved.Pseudonym), saved.Subject.Issuer, saved.Subject.ID, string(saved.State), string(saved.Source),
 		list(saved.Areas), string(saved.Names.Key), saved.Names.Wrapped, saved.Names.Data, saved.Names.Index,
-		string(saved.Manager), change.CutsOff(), version,
+		string(saved.Manager), change.CutsOff(), version, saved.Names.Fingerprint,
 	).Scan(&cutOff, &saved.Version, &saved.Created, &saved.Updated, &saved.AsOf)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return directory.ErrMeanwhile

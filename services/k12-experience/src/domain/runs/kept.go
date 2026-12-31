@@ -34,6 +34,13 @@ type Kept struct {
 	Agent    wire.Pseudonym
 }
 
+// Holder is somebody behind run records, a person or a service account. The pseudonym is sealed.
+type Holder struct {
+	Period    people.Period
+	Hash      people.Hash
+	Pseudonym keys.Sealed
+}
+
 // Feedback is what a person says about the result of their run, in the form of the contract.
 type Feedback struct {
 	Class       string    `json:"class"`

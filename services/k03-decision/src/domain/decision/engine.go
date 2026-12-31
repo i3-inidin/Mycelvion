@@ -77,10 +77,18 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 		return Decision{}, err
 	}
 	t := newTrial(call, question, rules)
-	for _, step := range []func(context.Context, *trial) error{
-		e.checkContext, e.checkHalts, e.checkPrincipal, e.checkDelegation, e.checkAdmission, e.askPolicies,
+	isDelegated := call.Token.Actor != nil || call.Token.Subject.IsServiceAccount()
+	for _, step := range []struct {
+		Step
+		check func(context.Context, *trial) error
+	}{
+		{StepContext, e.checkContext}, {StepHalt, e.checkHalts}, {StepPrincipal, e.checkPrincipal},
+		{StepDelegation, e.checkDelegation}, {StepAdmission, e.checkAdmission}, {StepPolicies, e.askPolicies},
 	} {
-		if err := step(ctx, t); err != nil {
+		if !step.Applies(question.Action, isDelegated) {
+			continue
+		}
+		if err := step.check(ctx, t); err != nil {
 			return Decision{}, err
 		}
 		if len(t.open()) == 0 {
@@ -126,12 +134,8 @@ func (e *Engine) checkContext(_ context.Context, t *trial) error {
 	return nil
 }
 
-// checkHalts is step 2. Ordering a halt and ending one need no state: without this exception nobody
-// could end a halt.
+// checkHalts is step 2: no halt covers the call or what it is about.
 func (e *Engine) checkHalts(_ context.Context, t *trial) error {
-	if t.question.Action == "halt.order" || t.question.Action == "halt.release" {
-		return nil
-	}
 	types := []string{t.question.Action}
 	if t.question.ActionType != "" {
 		types = append(types, t.question.ActionType)
@@ -163,21 +167,15 @@ func (e *Engine) checkPrincipal(ctx context.Context, t *trial) error {
 }
 
 // checkDelegation is step 4. K02 does not offer the facts about agents and delegations yet, so
-// everything with somebody between the person and the call is denied. A service account is always
-// behind an agent.
+// everything with somebody between the person and the call is denied.
 func (e *Engine) checkDelegation(_ context.Context, t *trial) error {
-	if t.call.Token.Actor != nil || t.call.Token.Subject.IsServiceAccount() {
-		t.deny(StepDelegation, AgentsClosed)
-	}
+	t.deny(StepDelegation, AgentsClosed)
 	return nil
 }
 
 // checkAdmission is step 5: K04 has admitted the model in the area of the question, for content of its
-// data class. Agents, which need an admission too, do not get past step 4 yet.
+// data class.
 func (e *Engine) checkAdmission(ctx context.Context, t *trial) error {
-	if t.question.Action != modelUse {
-		return nil
-	}
 	places := t.open()
 	models := make([]facts.Registered, len(places))
 	for number, index := range places {

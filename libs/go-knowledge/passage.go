@@ -4,6 +4,7 @@ package knowledge
 
 import (
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -13,6 +14,10 @@ import (
 type Partition struct {
 	Area       wire.Area
 	Generation int
+	// Model is the one that all vectors of the generation come from, and Dimensions says how many numbers
+	// each of them has. Model is empty as long as there are none.
+	Model      string
+	Dimensions int
 }
 
 // Passage is a part of the text of a revision. Its text and its path are only in the indexes; the
@@ -40,6 +45,37 @@ type Entry struct {
 	Passage   Passage
 	Described Description
 	Source    wire.ID
+}
+
+// KnownPassage is what the metadata know about a passage. Its text and its path are missing in it.
+type KnownPassage struct {
+	Passage Passage
+	// Hash is that of its text and path.
+	Hash wire.Hash
+	// Current says that it belongs to what searches find of its object.
+	Current bool
+	// Modified and MediaType are those of its revision.
+	Modified  time.Time
+	MediaType string
+}
+
+// Vectors are what a model makes of texts, one for each. Texts that say something similar have vectors that
+// are near to each other.
+type Vectors struct {
+	Model string
+	Each  [][]float32
+}
+
+// Question is what an index looks for: the full-text index for the words, the other one for what is near to
+// the vector.
+type Question struct {
+	Words  string
+	Vector []float32
+	// Sources and Languages narrow the search; nil means all.
+	Sources   []wire.ID
+	Languages []string
+	// Limit is the largest number of passages that come back.
+	Limit int
 }
 
 // Hash returns the hash of text and path. A passage that comes back from an index with another one is

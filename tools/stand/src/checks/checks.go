@@ -20,9 +20,26 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
+
+// until repeats a look at the stand until it finds nothing wrong, or until the time for that is over. It
+// returns what the last look has found.
+func until(ctx context.Context, wait time.Duration, look func() error) error {
+	for end := time.Now().Add(wait); ; {
+		err := look()
+		if err == nil || time.Now().After(end) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
 
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
@@ -41,10 +58,14 @@ type judge func(operation *contract.Operation, allowed bool, refusal *problem.Pr
 
 // round is one call of every operation as every caller.
 type round struct {
-	stand  *containers.Stand
-	units  *installation.Installation
-	tokens client.Tokens
+	stand *containers.Stand
+	units *installation.Installation
+	// tokens returns the source of tokens for a caller, for the operations that need one.
+	tokens func(caller string) client.Tokens
 	judge  judge
+	// person, unless it is empty, is somebody behind a second call of every operation that takes calls with
+	// and without a token.
+	person wire.Pseudonym
 
 	mu     sync.Mutex
 	calls  int
@@ -81,12 +102,53 @@ func (r *round) done(unit installation.Unit, what string, fault error) {
 	}
 }
 
-// unit calls all operations of one unit as every component that may call them and as one that may
-// not.
+// edge is one operation of a unit with somebody who calls it.
+type edge struct {
+	unit      installation.Unit
+	operation *contract.Operation
+	caller    string
+	// person is somebody behind a call that needs nobody, or empty.
+	person wire.Pseudonym
+}
+
+// String names the call.
+func (e edge) String() string {
+	name := e.operation.ID + " as " + e.caller
+	if e.person != "" {
+		name += " for a person"
+	}
+	return name
+}
+
+// edges returns all calls of a unit inside the installation: every operation as every component that may
+// call it, and as one that may not.
+func (r *round) edges(unit installation.Unit) []edge {
+	var edges []edge
+	for _, name := range unit.Provides {
+		for _, operation := range r.units.Contract(name).Operations() {
+			if operation.Callers() == contract.External || unit.Door != "" && fromOutside(operation) {
+				continue
+			}
+			for _, caller := range r.callers(unit, operation) {
+				edges = append(edges, edge{unit, operation, caller, ""})
+				if r.person != "" && operation.Callers() == contract.ComponentOrPerson {
+					edges = append(edges, edge{unit, operation, caller, r.person})
+				}
+			}
+		}
+	}
+	return edges
+}
+
+// unit makes all calls of one unit, over one connection for each caller. If the unit has an outer door, it
+// also calls there what is meant for callers from outside.
 func (r *round) unit(ctx context.Context, unit installation.Unit) {
 	if unit.Program != nil {
 		r.program(ctx, unit)
 		return
+	}
+	if unit.Door != "" {
+		r.door(ctx, unit)
 	}
 	peers := map[string]*peer{}
 	defer func() {
@@ -94,32 +156,17 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 			each.transport.CloseIdleConnections()
 		}
 	}()
-	for _, name := range unit.Provides {
-		for _, operation := range r.units.Contract(name).Operations() {
-			if operation.Callers() == contract.External {
-				// Callers from outside prove themselves in ways that only K01 knows.
+	for _, each := range r.edges(unit) {
+		if peers[each.caller] == nil {
+			made, err := r.peer(ctx, unit, each.caller)
+			if err != nil {
+				r.done(unit, each.String(), err)
 				continue
 			}
-			for _, caller := range r.callers(unit, operation) {
-				r.done(unit, operation.ID+" as "+caller, r.as(ctx, peers, unit, operation, caller))
-			}
+			peers[each.caller] = made
 		}
+		r.done(unit, each.String(), r.call(ctx, each, peers[each.caller]))
 	}
-}
-
-// as calls one operation as one caller, over the connections the caller already has, if there are any.
-func (r *round) as(
-	ctx context.Context, peers map[string]*peer, unit installation.Unit, operation *contract.Operation,
-	caller string,
-) error {
-	if peers[caller] == nil {
-		made, err := r.peer(ctx, unit, caller)
-		if err != nil {
-			return err
-		}
-		peers[caller] = made
-	}
-	return r.call(ctx, unit, operation, caller, peers[caller])
 }
 
 // program sends a request to a program that is not ours, as a component that does not use it. What
@@ -181,7 +228,8 @@ func allows(operation *contract.Operation, caller string) bool {
 	return operation.Callers() == contract.Anonymous || operation.AllowsCaller(caller)
 }
 
-// callers returns every name that may call an operation, and one that may not.
+// callers returns every name that may call an operation, and one that may not. Of an operation that
+// everybody may call, one is enough.
 func (r *round) callers(unit installation.Unit, operation *contract.Operation) []string {
 	names := Names()
 	for _, each := range r.units.Units {
@@ -193,6 +241,8 @@ func (r *round) callers(unit installation.Unit, operation *contract.Operation) [
 	for _, name := range slices.Compact(names) {
 		switch {
 		case name == unit.Workload || name == containers.Authority:
+		case operation.Callers() == contract.Anonymous:
+			return []string{name}
 		case allows(operation, name):
 			chosen = append(chosen, name)
 		case !stranger:
@@ -212,18 +262,20 @@ func (r *round) peer(ctx context.Context, unit installation.Unit, caller string)
 	return &peer{transport: own.Transport(unit.Workload), catalogue: problem.Shared(component)}, nil
 }
 
-// call calls one operation and judges the answer.
-func (r *round) call(
-	ctx context.Context, unit installation.Unit, operation *contract.Operation, caller string, as *peer,
-) error {
+// call makes one call and judges the answer.
+func (r *round) call(ctx context.Context, each edge, as *peer) error {
 	calls := client.New(client.Provider{
-		Workload: unit.Workload, Address: r.stand.Address(unit.Workload), Contract: operation.Contract(),
-	}, as.transport, as.catalogue, r.tokens)
-	ctx, cancel := callctx.With(ctx, callctx.NewCall("operations"))
+		Workload: each.unit.Workload, Address: r.stand.Address(each.unit.Workload), Contract: each.operation.Contract(),
+	}, as.transport, as.catalogue, r.tokens(each.caller))
+	call := callctx.NewCall("operations")
+	if each.person != "" {
+		call.Token = &callctx.Token{Subject: each.person}
+	}
+	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
-	refusal, err := trial.Call(ctx, calls, operation)
+	refusal, err := trial.Call(ctx, calls, each.operation)
 	if err != nil {
 		return err
 	}
-	return r.judge(operation, allows(operation, caller), refusal)
+	return r.judge(each.operation, allows(each.operation, each.caller), refusal)
 }

@@ -3,9 +3,11 @@
 package names
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
@@ -16,7 +18,8 @@ const purpose = "k02.data"
 
 // Vault seals and opens names. It implements directory.Vault.
 type Vault struct {
-	keys  *keys.Service
+	keys *keys.Service
+	// index makes the values by which people are found and the fingerprints of their names.
 	index *index
 }
 
@@ -25,31 +28,34 @@ func New(service *keys.Service, stored IndexKey) *Vault {
 	return &Vault{keys: service, index: &index{keys: service, stored: stored}}
 }
 
-// Seal implements directory.Vault.
+// Seal implements directory.Vault. A fingerprint tells whether the names are the same: a listing of an
+// IDM asks this for everybody, and must not need the key of every person for it.
 func (v *Vault) Seal(
 	ctx context.Context, person *directory.Person, names directory.Names,
 ) (*directory.SealedNames, error) {
-	before := person.Names
-	key, known, err := v.open(ctx, person)
-	if err != nil {
-		return nil, err
-	}
-	index, err := v.Index(ctx, person.Subject.Issuer, names.User)
-	if err != nil {
-		return nil, err
-	}
-	if before != nil && known == names && (before.Index == nil) == (index == nil) {
-		return before, nil
-	}
 	text, err := json.Marshal(names)
 	if err != nil {
 		return nil, fmt.Errorf("encode names: %w", err)
 	}
-	data, err := key.Seal(text, place(person))
+	made := &directory.SealedNames{}
+	if made.Fingerprint, err = v.index.of(ctx, string(text), place(person)); err != nil {
+		return nil, err
+	}
+	if before := person.Names; before != nil && bytes.Equal(before.Fingerprint, made.Fingerprint) {
+		return before, nil
+	}
+	if made.Index, err = v.Index(ctx, person.Subject.Issuer, names.User); err != nil {
+		return nil, err
+	}
+	key, _, err := v.open(ctx, person)
 	if err != nil {
+		return nil, err
+	}
+	if made.Data, err = key.Seal(text, place(person)); err != nil {
 		return nil, fmt.Errorf("seal names: %w", err)
 	}
-	return &directory.SealedNames{Key: key.Key, Wrapped: key.Wrapped, Data: data, Index: index}, nil
+	made.Key, made.Wrapped = key.Key, key.Wrapped
+	return made, nil
 }
 
 // Open implements directory.Vault.
@@ -63,7 +69,9 @@ func (v *Vault) Index(ctx context.Context, issuer, user string) ([]byte, error) 
 	if user == "" {
 		return nil, nil
 	}
-	return v.index.of(ctx, issuer, user)
+	// The same name at another issuer has another value, so that the index does not say whether two
+	// people have the same name.
+	return v.index.of(ctx, strings.ToLower(user), indexPlace+"/"+issuer)
 }
 
 // open returns the key of a person and the names under it. A person without names gets a new key.

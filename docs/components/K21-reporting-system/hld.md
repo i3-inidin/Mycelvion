@@ -35,7 +35,7 @@ K21 does not decide permissions or block actions itself; it asks K14 to halt and
 | Used | Rights of people | `k03.decision.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 
-K04 and K08 take a revalidation from the events of K21 and K04; K21 calls neither for it. Only K21 publishes under its own subjects (ADR-0036), so other components report with their own events.
+K04 and K08 take a revalidation from the events of K21 and K04; K21 only asks the check of K04 whether there is something to block. Only K21 publishes under its own subjects (ADR-0036), so other components report with their own events.
 
 ## 5. Key design decisions
 

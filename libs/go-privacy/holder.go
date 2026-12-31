@@ -111,6 +111,7 @@ func (h *Holder) take(ctx context.Context, event events.Event) error {
 		Task
 
 		Holders []string `json:"holders"`
+		Round   int      `json:"round"`
 	}
 	if err := event.Decode(&said); err != nil {
 		return err
@@ -121,7 +122,8 @@ func (h *Holder) take(ctx context.Context, event events.Event) error {
 		switch event.Type {
 		case "k17.request.opened", "k17.request.resumed":
 			if slices.Contains(said.Holders, h.own.Component) {
-				_, err = tx.Exec(ctx, accept, request, string(said.Kind), string(said.Subject), said.Due.Time)
+				_, err = tx.Exec(ctx, accept, request, string(said.Kind), string(said.Subject), said.Due.Time,
+					max(said.Round, 1))
 			}
 		case "k17.request.completed":
 			_, err = tx.Exec(ctx, end, request)

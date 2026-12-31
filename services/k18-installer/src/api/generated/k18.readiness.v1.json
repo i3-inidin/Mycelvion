@@ -1,0 +1,196 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k18-readiness.schema.yaml by tools/contracts/generate.py",
+ "contract": "k18.readiness.v1",
+ "version": "",
+ "consumers": [
+  "k18"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "k18-readiness.Result": {
+    "description": "pass: everything that belongs to it was seen and is right. fail: something is wrong or missing. unknown: nothing wrong was seen, but not everything could be looked at. The worst finding is the result of an item and the worst item that of the report: fail before unknown, unknown before pass.\n",
+    "type": "string",
+    "enum": [
+     "pass",
+     "fail",
+     "unknown"
+    ]
+   },
+   "k18-readiness.Item": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "result",
+     "findings"
+    ],
+    "properties": {
+     "id": {
+      "description": "Number of the item in the installation guide, or the name of a check that has none",
+      "type": "string",
+      "pattern": "^(R-[0-9]{2}|chain|events|question-path)$"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "result": {
+      "$ref": "#/$defs/k18-readiness.Result"
+     },
+     "findings": {
+      "description": "What the result rests on; at least the reason why nothing could be found out",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+       "$ref": "#/$defs/k18-readiness.Finding"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k18-readiness.Finding": {
+    "type": "object",
+    "required": [
+     "result",
+     "seen_by",
+     "text"
+    ],
+    "properties": {
+     "result": {
+      "$ref": "#/$defs/k18-readiness.Result"
+     },
+     "seen_by": {
+      "description": "check: the program has seen it. person: a person has confirmed what the program cannot see",
+      "type": "string",
+      "enum": [
+       "check",
+       "person"
+      ]
+     },
+     "text": {
+      "description": "What was found, in plain words",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "subject": {
+      "description": "What it is about, e.g. the name of a unit or an address",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+     },
+     "cause": {
+      "description": "The exact error as the program got it, for whoever has to mend it",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "code": {
+      "description": "Code of the first cause, if a component has answered with an error (ADR-0042)",
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "document": {
+    "title": "K18 report of a readiness check (contract k18.readiness.v1)",
+    "description": "What `mycelvion-installer readiness` found out about an installation (K18 LLD 5.5). People read it to learn what is missing, so there is no result without the list: every item of the installation guide is here, with what was found, where, and the exact cause if something is wrong. What the check could not see is unknown and never counts as passed. The evidence chain keeps the results and the hash of this JSON document. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k18.readiness.v1",
+    "x-mycelvion-consumers": [
+     "k18"
+    ],
+    "type": "object",
+    "required": [
+     "installation",
+     "run",
+     "program",
+     "started",
+     "completed",
+     "result",
+     "items"
+    ],
+    "properties": {
+     "installation": {
+      "description": "Name of the installation in the certificates of its units (K22 LLD 3)",
+      "type": "string",
+      "maxLength": 63
+     },
+     "run": {
+      "description": "Run of the check; its entries k18.readiness in the evidence chain have the same",
+      "$ref": "#/$defs/common.Id"
+     },
+     "program": {
+      "description": "Version of the program that looked",
+      "type": "string",
+      "maxLength": 64
+     },
+     "started": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "completed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "The entry with which this check has begun. It is missing when the evidence chain took none; the item `chain` says why.\n",
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "result": {
+      "$ref": "#/$defs/k18-readiness.Result"
+     },
+     "items": {
+      "description": "Every item of the installation guide, also those that this version of the program does not look at",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k18-readiness.Item"
+      }
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

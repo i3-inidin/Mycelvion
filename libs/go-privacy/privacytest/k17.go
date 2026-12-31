@@ -67,6 +67,7 @@ type task struct {
 	Subject  wire.Pseudonym   `json:"subject"`
 	Holders  []string         `json:"holders"`
 	Due      wire.Timestamp   `json:"due"`
+	Round    int              `json:"round"`
 	Evidence wire.EvidenceRef `json:"evidence"`
 }
 
@@ -103,19 +104,19 @@ func (k *K17) Open(t *testing.T, kind privacy.Kind, person wire.Pseudonym) wire.
 	t.Helper()
 	made := task{
 		Request: wire.NewID(), Kind: kind, Subject: person, Holders: []string{k.component},
-		Due: wire.At(time.Now().AddDate(0, 1, 0)), Evidence: reference(),
+		Due: wire.At(time.Now().AddDate(0, 1, 0)), Round: 1, Evidence: reference(),
 	}
 	k.mu.Lock()
 	k.requests[made.Request] = &request{task: made}
 	k.mu.Unlock()
-	k.publish(t, "k17.request.opened", made)
+	k.ask(t, made)
 	return made.Request
 }
 
 // Repeat sends a request again, as K17 does when it misses the confirmation.
 func (k *K17) Repeat(t *testing.T, request wire.ID) {
 	t.Helper()
-	k.publish(t, "k17.request.opened", k.get(t, request).task)
+	k.ask(t, k.get(t, request).task)
 }
 
 // Hold lets a legal hold keep what the component has about a person.
@@ -130,16 +131,36 @@ func (k *K17) Release(t *testing.T, person wire.Pseudonym) {
 	t.Helper()
 	k.mu.Lock()
 	delete(k.holds, person)
-	var waiting []task
-	for _, each := range k.requests {
+	var waiting []wire.ID
+	for id, each := range k.requests {
 		if each.Subject == person && len(each.said) > 0 && each.said[len(each.said)-1].Result == refused {
-			waiting = append(waiting, each.task)
+			waiting = append(waiting, id)
 		}
 	}
 	k.mu.Unlock()
 	for _, each := range waiting {
-		k.publish(t, "k17.request.resumed", each)
+		k.Resume(t, each)
 	}
+}
+
+// Resume asks for an erasure in a new round, as K17 does when K02 has erased the person after the
+// component has confirmed.
+func (k *K17) Resume(t *testing.T, request wire.ID) {
+	t.Helper()
+	k.mu.Lock()
+	k.requests[request].Round++
+	k.mu.Unlock()
+	k.ask(t, k.get(t, request).task)
+}
+
+// ask publishes the event that asks the component to act.
+func (k *K17) ask(t *testing.T, asked task) {
+	t.Helper()
+	kind := "k17.request.opened"
+	if asked.Round > 1 {
+		kind = "k17.request.resumed"
+	}
+	k.publish(t, kind, asked)
 }
 
 // Complete says that all components have confirmed a request.

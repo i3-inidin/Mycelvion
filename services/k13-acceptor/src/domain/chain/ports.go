@@ -1,5 +1,6 @@
-// What the chain needs from its two stores: the log, which is the truth, and the index, which finds
-// entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1).
+// What the chain needs from others: its two stores, the log, which is the truth, and the index, which
+// finds entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1), the keys of
+// personal parts, and what was signed last.
 
 package chain
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
 // ErrContradiction is wrapped when log, tree and index do not say the same. Nobody but K13 writes
@@ -18,6 +20,17 @@ var ErrContradiction = errors.New("the stores of the evidence chain contradict e
 // ErrIncomplete is wrapped when the index lacks entries that the chain has confirmed, for example after
 // a restore of the database. The writer fills it from the log.
 var ErrIncomplete = errors.New("the index lacks entries")
+
+// ErrUnsigned is returned when no tree of the installation was signed yet.
+var ErrUnsigned = errors.New("there is no checkpoint yet")
+
+// Ports are what a chain works with.
+type Ports struct {
+	Index       Index
+	Tree        Tree
+	Keys        personal.Keys
+	Checkpoints Checkpoints
+}
 
 // Key names an entry for repeats: the component that wrote it and its idempotency key.
 type Key struct {
@@ -54,11 +67,16 @@ type Index interface {
 	Restore(ctx context.Context, placed []Placed) error
 	// Size returns the number of entries in the index.
 	Size(ctx context.Context) (uint64, error)
-	// Leaf returns the leaf of an entry. The error wraps ErrContradiction when the index lacks it.
-	Leaf(ctx context.Context, sequence uint64) (wire.Hash, error)
-	// Search returns the places of the entries that a query selects among the first ones, up to a size,
-	// in order. The error wraps ErrIncomplete when the index lacks any of them.
-	Search(ctx context.Context, size uint64, query Query) ([]Place, error)
+	// Differs compares entries of the log with what the index says about them, except for the
+	// idempotency keys. It returns the first one about which the two do not agree, if there is one. The
+	// error wraps ErrIncomplete when the index ends before it.
+	Differs(ctx context.Context, placed []Placed) (sequence uint64, differs bool, err error)
+	// Search returns the sequence numbers of the entries that a query selects among the first ones, up to
+	// a size, in order. The error wraps ErrIncomplete when the index lacks any of them.
+	Search(ctx context.Context, size uint64, query Query) ([]uint64, error)
+	// Remember keeps what was found wrong over a restart, or nothing any more; Remembered returns it.
+	Remember(ctx context.Context, at *Spot) error
+	Remembered(ctx context.Context) (*Spot, error)
 	// Probe returns an error when the index cannot be written.
 	Probe(ctx context.Context) error
 }
@@ -84,4 +102,19 @@ type Tree interface {
 	Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error)
 	// Probe returns an error when the log cannot be written.
 	Probe(ctx context.Context) error
+}
+
+// Signed is a tree by what a signed checkpoint says about it.
+type Signed struct {
+	Epoch uint64
+	Size  uint64
+	Root  wire.Hash
+}
+
+// Checkpoints knows what was signed. It is kept apart from log and index, so that nobody who can change
+// these can also change what they are compared with (K13 LLD 1.1).
+type Checkpoints interface {
+	// Latest returns the tree that was signed last, or ErrUnsigned. The error wraps ErrContradiction
+	// when the signatures of the checkpoint do not hold.
+	Latest(ctx context.Context) (Signed, error)
 }

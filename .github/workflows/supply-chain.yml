@@ -1,0 +1,85 @@
+# Looks at everything that comes from others: the modules of the lock files, the actions, the base
+# images and the programs that are not ours (guideline 6.4). units.yml calls it when a change
+# touches one of them, and it looks at what is new. Once a week everything on main is built and
+# looked at again, because new findings appear without any change.
+name: supply chain
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: The commit to compare with. Without it everything is looked at.
+        type: string
+        default: ""
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Naming the shell makes GitHub set pipefail: a step fails when any part of a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  others:
+    name: what comes from others
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SYFT_VERSION: 1.58.0
+      SYFT_SHA256: 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8
+      GRYPE_VERSION: 0.124.0
+      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+      PYTHONPATH: tools/supply-chain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Test the rules
+        run: python3 -m unittest discover -s tools/supply-chain/tests
+      - name: List what is new
+        id: plan
+        env:
+          BASE: ${{ inputs.base }}
+        run: tools/supply-chain/targets.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
+      - name: Install the pinned scanners
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/syft.tar.gz" \
+            "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/grype.tar.gz" \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          sha256sum --check --strict <<EOF
+          ${SYFT_SHA256}  $RUNNER_TEMP/syft.tar.gz
+          ${GRYPE_SHA256}  $RUNNER_TEMP/grype.tar.gz
+          EOF
+          mkdir -p "$HOME/bin"
+          tar -xzf "$RUNNER_TEMP/syft.tar.gz" -C "$HOME/bin" syft
+          tar -xzf "$RUNNER_TEMP/grype.tar.gz" -C "$HOME/bin" grype
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Check that the scanners find a known fault
+        run: python3 -m unittest discover -s tools/supply-chain/tests/scanners
+      - name: Build the images
+        if: steps.plan.outputs.services != ''
+        env:
+          BUILD_METADATA: ${{ runner.temp }}/metadata
+          SERVICES: ${{ steps.plan.outputs.services }}
+        run: tools/containers/build.sh $SERVICES
+      - name: Describe and check what comes from others
+        env:
+          TARGETS: ${{ steps.plan.outputs.targets }}
+        run: tools/supply-chain/scan.py --results "$RUNNER_TEMP/supply-chain" $TARGETS
+      - name: Write down where the images come from
+        if: always() && steps.plan.outputs.services != ''
+        run: tools/supply-chain/provenance.py "$RUNNER_TEMP/metadata" "$RUNNER_TEMP/supply-chain"
+      - name: Look for newer builds of the pinned images
+        if: always() && steps.plan.outputs.everything == 'true'
+        run: tools/supply-chain/newer-images.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: supply-chain
+          path: ${{ runner.temp }}/supply-chain
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 90 }}

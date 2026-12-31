@@ -34,19 +34,6 @@ type Resource struct {
 	Attributes map[string]any
 }
 
-// Step is a step of the fixed order.
-type Step int
-
-// The steps that can end a decision with a denial. Step 2, a halt, and step 7, the evidence, end it
-// with an error.
-const (
-	StepContext    Step = 1
-	StepPrincipal  Step = 3
-	StepDelegation Step = 4
-	StepAdmission  Step = 5
-	StepPolicies   Step = 6
-)
-
 // Reason says why a question was denied: a closed list (K03 LLD 3.4).
 type Reason string
 

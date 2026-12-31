@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k02",
@@ -1347,7 +1347,7 @@
       }
      },
      "amounts": {
-      "description": "Amounts of money in the text",
+      "description": "Amounts of money in the text, a number next to the mark of a currency",
       "type": "object",
       "required": [
        "count",
@@ -1357,12 +1357,14 @@
       "properties": {
        "count": {
         "type": "integer",
-        "minimum": 0
+        "minimum": 0,
+        "description": "Different amounts"
        },
        "largest_cents": {
+        "description": "Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything above. Where a number can be read in two ways, the larger one counts.\n",
         "type": "integer",
         "minimum": 0,
-        "description": "Largest one in cents of its currency; 0 without any"
+        "maximum": 9007199254740991
        }
       }
      },
@@ -1858,7 +1860,7 @@
       }
      },
      "data_classes": {
-      "description": "Data classes the rule is evaluated for; without it all",
+      "description": "Data classes the rule is evaluated for; without it all. Not for a prohibition, because a guardian does not know the class.\n",
       "type": "array",
       "maxItems": 20,
       "uniqueItems": true,
@@ -1868,7 +1870,7 @@
       }
      },
      "relaxes": {
-      "description": "For an exception, the one default rule it relaxes",
+      "description": "For an exception, the one condition or referral of the tier default it relaxes",
       "$ref": "#/$defs/k11-rulebook.RuleId"
      },
      "approval_minutes": {
@@ -1879,14 +1881,61 @@
       "default": 15
      },
      "rego": {
-      "description": "One Rego module (OPA 1.x syntax) of the package rule, which defines nothing but the rule its type names and helpers. It can use only the built-in functions that need neither network, clock, chance nor environment (K11 LLD 3.2).\n",
+      "description": "One Rego module (OPA 1.x syntax) of the package rule, which defines nothing but the rule its type names and helpers. It reads nothing but the input, and only members RuleInput has. It can call the functions listed here, besides the operators of the language: they compute with their arguments and need neither network, clock, chance nor environment (K11 LLD 3.2). Another one joins the list when the evaluators of K11 and K20 both have it.\n",
       "type": "string",
       "minLength": 1,
-      "maxLength": 65536
+      "maxLength": 65536,
+      "x-mycelvion-functions": [
+       "abs",
+       "array.concat",
+       "array.slice",
+       "ceil",
+       "concat",
+       "contains",
+       "count",
+       "endswith",
+       "floor",
+       "indexof",
+       "intersection",
+       "is_array",
+       "is_boolean",
+       "is_null",
+       "is_number",
+       "is_object",
+       "is_set",
+       "is_string",
+       "lower",
+       "max",
+       "min",
+       "object.get",
+       "object.keys",
+       "regex.match",
+       "replace",
+       "round",
+       "sort",
+       "split",
+       "startswith",
+       "strings.any_prefix_match",
+       "strings.any_suffix_match",
+       "substring",
+       "sum",
+       "time.clock",
+       "time.date",
+       "time.parse_rfc3339_ns",
+       "time.weekday",
+       "to_number",
+       "trim",
+       "trim_prefix",
+       "trim_space",
+       "trim_suffix",
+       "union",
+       "upper"
+      ]
      },
      "tests": {
-      "description": "Cases that must give the expected result before the version is stored",
+      "description": "Cases that must give the expected result before the version is stored: at least one in which the rule speaks and one in which it does not\n",
       "type": "array",
+      "minItems": 2,
       "maxItems": 200,
       "items": {
        "$ref": "#/$defs/k11-rulebook.RuleTest"
@@ -1910,7 +1959,7 @@
     "maximum": 1000000
    },
    "k11-rulebook.Tier": {
-    "description": "baseline and default are shipped or, for default, set by an area; an exception relaxes one rule of the tier default and never one of the baseline.\n",
+    "description": "baseline and default are shipped or, for default, set by an area; an exception relaxes one condition or referral of the tier default and never a rule of the baseline.\n",
     "type": "string",
     "enum": [
      "baseline",
@@ -1919,7 +1968,7 @@
     ]
    },
    "k11-rulebook.RuleType": {
-    "description": "What the module may define and what it may look at. prohibition defines deny and sees only the action itself (action, mode, target, parameters, facts), so that the executor and the guardians can evaluate it too. condition defines deny, referral defines refer, exception defines relax; these three see the whole input.\n",
+    "description": "What the module may define and what it may look at. prohibition defines deny and sees only the action itself (action, mode, target, parameters, facts), so that the executor and the guardians can evaluate it too; nothing relaxes it, because they would not know. condition defines deny, referral defines refer, exception defines relax; these three see the whole input. The rule is true or false; when it has no value, it does not speak.\n",
     "type": "string",
     "enum": [
      "prohibition",
@@ -2047,7 +2096,7 @@
       }
      },
      "record": {
-      "description": "What the target itself says about the object of the action, read by K11 and never taken from the declaration, e.g. an invoice of a payment. Missing when the tool cannot read it, so a rule that needs it has to deny without it.\n",
+      "description": "What the target itself says about the object of the action, read by K11 and never taken from the declaration. For payment.create it is the invoice: state (open, paid or blocked), creditor, currency and amount_cents, which is what is still to be paid. Missing when the tool cannot read it, so a rule that needs it has to deny without it.\n",
       "type": "object"
      },
      "history": {
@@ -2082,11 +2131,22 @@
       "$ref": "#/$defs/common.Hash"
      },
      "ended": {
+      "description": "denied by a step of the decision, rejected by a person or blocked by a guardian",
       "type": "string",
       "enum": [
        "denied",
        "rejected",
        "blocked"
+      ]
+     },
+     "step": {
+      "description": "For a denial, the step of the decision that ended it",
+      "type": "string",
+      "enum": [
+       "validation",
+       "k03",
+       "k16",
+       "rulebook"
       ]
      }
     }

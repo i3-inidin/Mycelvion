@@ -3,6 +3,7 @@
 package records_test
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 	"slices"
@@ -33,7 +34,7 @@ func save(t *testing.T, database *records.Database, from wire.ID, name string, c
 	t.Helper()
 	outside := true
 	made := saved{object: knowledge.Object{
-		ID: wire.NewID(), Source: from, Area: area, Name: name, Container: "sites/7", DataClass: "internal",
+		ID: wire.NewID(), Source: from, Area: area, Name: name, Container: "sites/7", Label: "General",
 		ExternalAuthor: &outside, Revision: 1, Rights: 1, Described: wire.SHA256([]byte("title")),
 		Confirmed: wire.Now().Time, Evidence: proof(4),
 	}}
@@ -103,7 +104,7 @@ func TestAnItemComesBackAsItWasSaved(t *testing.T) {
 	made := save(t, database, wiki, item, wire.SHA256([]byte("content")))
 	check(t, database, made)
 
-	made.object.ExternalAuthor, made.object.Container, made.object.DataClass = nil, "sites/8", "confidential"
+	made.object.ExternalAuthor, made.object.Container, made.object.Label = nil, "sites/8", ""
 	made.object.Rights, made.object.Evidence = 2, proof(6)
 	made.revision.Description, made.revision.Language, made.revision.Evidence = []byte("other"), "", proof(6)
 	made.rights = knowledge.NewRights(nil, nil, "")
@@ -126,6 +127,38 @@ func TestAnItemComesBackAsItWasSaved(t *testing.T) {
 	}
 	if found, err := database.Object(t.Context(), wire.NewID(), item); err != nil || found != nil {
 		t.Errorf("the item is in another source: %+v, %v", found, err)
+	}
+}
+
+func TestAConnectorSeesWhatK09Has(t *testing.T) {
+	database, wiki := known(t)
+	files := source("files")
+	if err := database.SaveSource(t.Context(), files); err != nil {
+		t.Fatal(err)
+	}
+	var expected []knowledge.Held
+	for _, name := range []string{"c", "a", "b", "gone"} {
+		made := save(t, database, wiki, name, wire.SHA256([]byte(name)))
+		expected = append(expected, knowledge.Held{Object: made.object.ID, Name: name, SourceVersion: `"7"`})
+	}
+	save(t, database, files.ID, "d", wire.SHA256([]byte("d")))
+	if err := remove(t.Context(), database, expected[3].Object, knowledge.DeletedInSource); err != nil {
+		t.Fatal(err)
+	}
+	expected = expected[:3]
+	slices.SortFunc(expected, func(one, other knowledge.Held) int { return cmp.Compare(one.Object, other.Object) })
+	var found []knowledge.Held
+	for after := wire.ID(""); ; after = found[len(found)-1].Object {
+		page, err := database.Held(t.Context(), wiki, after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found = append(found, page...); len(page) < 2 {
+			break
+		}
+	}
+	if !slices.Equal(found, expected) {
+		t.Errorf("found %+v instead of %+v", found, expected)
 	}
 }
 

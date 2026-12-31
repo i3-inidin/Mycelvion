@@ -86,7 +86,7 @@ func (w *world) Repeat(_ context.Context, ending endings.Ending) (bool, error) {
 
 func (w *world) Known(context.Context) (time.Time, error) { return w.known, nil }
 
-func (w *world) Cover(_ context.Context, person wire.Pseudonym) (bool, error) {
+func (w *world) Keep(_ context.Context, person wire.Pseudonym) (bool, error) {
 	w.asked++
 	return w.covered[person], w.holds
 }

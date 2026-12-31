@@ -17,7 +17,9 @@ type Object struct {
 	// Name is the ID of the item in its source. After the deletion of the object only its hash is left.
 	Name      string
 	Container string
-	DataClass string
+	// Label is the sensitivity label of the item in its source, or empty. The data class follows from it
+	// whenever somebody asks, so a change of the source or of the catalogue applies to every item at once.
+	Label string
 	// ExternalAuthor is nil when the connector cannot tell.
 	ExternalAuthor *bool
 	// Revision is the number of the current revision, Rights the version of the current rights. An item of
@@ -31,6 +33,15 @@ type Object struct {
 	Confirmed time.Time
 	// Evidence is the entry about the last ingest that changed something.
 	Evidence wire.EvidenceRef
+}
+
+// Held is an item that K09 has, as its connector compares it with the source. The JSON names are those of
+// k09.ingest.v1.
+type Held struct {
+	Object wire.ID `json:"object"`
+	// Name is the ID of the item in its source.
+	Name          string `json:"external_id"`
+	SourceVersion string `json:"source_version,omitzero"`
 }
 
 // Description is what people see of an item besides its text. The metadata hold it only sealed.

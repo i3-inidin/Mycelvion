@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
 )
 
 // standardPage is the size of a list when the caller names none.
@@ -181,6 +182,13 @@ func refusal(err error) error {
 		return Catalogue.New("invalid.not_found", problem.WithCause(err))
 	case errors.Is(err, conversations.ErrFull):
 		return Catalogue.New("conflict.turns", problem.WithCause(err))
+	case errors.Is(err, line.ErrFull):
+		return Catalogue.New("unavailable.overloaded", problem.WithCause(err))
+	case errors.Is(err, context.Canceled):
+		// Nobody waits for the answer any more. That is no defect of the unit.
+		if _, known := problem.As(err); !known {
+			return Catalogue.New("unavailable.deadline", problem.WithCause(err))
+		}
 	}
 	return err
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/replica/replicatest"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
 )
 
@@ -32,9 +33,17 @@ type cluster struct {
 	special map[string]string
 }
 
-// newCluster starts three instances for the first time, as in a customer's installation: without the
-// operator's permission nothing would happen. The components they call can be taken away.
+// newCluster starts three instances for the first time, as in a customer's installation.
 func newCluster(t *testing.T, special map[string]string) *cluster {
+	t.Helper()
+	c := planCluster(t, special)
+	c.form()
+	return c
+}
+
+// planCluster returns a cluster in which no instance runs yet. The components that the instances call can
+// be taken away.
+func planCluster(t *testing.T, special map[string]string) *cluster {
 	t.Helper()
 	kernel, network := trusttest.New(t), replicatest.New(t, names...)
 	c := &cluster{
@@ -43,24 +52,30 @@ func newCluster(t *testing.T, special map[string]string) *cluster {
 		special: map[string]string{
 			"PROFILE":     "standard",
 			"INSTANCES":   "k14-1:8443,k14-2:8443,k14-3:8443",
+			"K02_ADDRESS": network.Reach(t, "k02", kernel.Issuer.Address),
 			"K03_ADDRESS": network.Reach(t, "k03", kernel.Rules.Address),
 			"K13_ADDRESS": network.Reach(t, "k13", kernel.Chain.Address),
 			"K18_ADDRESS": network.Reach(t, "k18", kernel.Vault.Address),
 		},
 	}
 	maps.Copy(c.special, special)
+	return c
+}
+
+// form starts all instances for the first time. Without the operator's permission nothing would happen.
+func (c *cluster) form() {
+	c.Helper()
 	until := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 	for _, name := range names {
-		c.volumes[name] = t.TempDir()
+		c.volumes[name] = c.TempDir()
 		c.start(name, map[string]string{"FORM": "first-start", "FORM_UNTIL": until})
 	}
-	t.Cleanup(func() { // before the volumes are taken away
+	c.Cleanup(func() { // before the volumes are taken away
 		for name := range c.units {
 			c.stop(name)
 		}
 	})
 	c.ready(names...)
-	return c
 }
 
 // start starts an instance with the volume it has.
@@ -191,6 +206,20 @@ func (c *cluster) reaches(crossings []crossing, tool string) {
 	c.answers(crossings, tool, halted)
 	c.Logf("%s: the order is taken after %.1f s, and every crossing knows it after %.1f s",
 		tool, taken.Seconds(), time.Since(gone).Seconds())
+}
+
+// rule lets K21 halt a tool. There is no person behind it, and so no token.
+func (c *cluster) rule(tool string) {
+	c.Helper()
+	ctx, cancel := callctx.With(c.Context(), callctx.NewCall("system.incidents"))
+	defer cancel()
+	calls := c.kernel.Client("k21", client.Provider{Workload: "k14", Address: c.address, Contract: api.Halt}, nil)
+	order := wish(halts.Tool, tool)
+	input := client.Input{Body: order, Header: http.Header{"Idempotency-Key": {order.Key}}}
+	var found halts.Halt
+	if _, err := calls.Call(ctx, "orderHalt", input, &found); err != nil || found.State != halts.Active {
+		c.Errorf("K21 halts %s: %+v, %v", tool, found, err)
+	}
 }
 
 // insist lets a person order to halt a tool until K14 has taken the order, always with the same key.

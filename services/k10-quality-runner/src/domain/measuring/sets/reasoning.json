@@ -1,0 +1,81 @@
+{
+  "task": "reasoning",
+  "version": 1,
+  "instructions": "Think the task through. End with a line that has only the word RESULT and the result, for example: RESULT 42",
+  "cases": [
+    {
+      "name": "ages-en",
+      "question": "The ferry is twice as old as the tram. In six years their ages add up to 57 years. How many years old is the ferry today?",
+      "says": [
+        [
+          "result 30"
+        ]
+      ]
+    },
+    {
+      "name": "pumps-de",
+      "question": "Drei gleiche Pumpen füllen ein Becken in 8 Stunden. Wie viele Stunden brauchen vier solche Pumpen?",
+      "says": [
+        [
+          "result 6"
+        ]
+      ]
+    },
+    {
+      "name": "labels-en",
+      "question": "One of three boxes has the part. The label of box 1 says: the part is in here. The label of box 2 says: the part is not in here. The label of box 3 says: the part is not in box 1. Exactly one label is true. What is the number of the box with the part?",
+      "says": [
+        [
+          "result 2",
+          "result box 2"
+        ]
+      ]
+    },
+    {
+      "name": "weekday-en",
+      "question": "1 March 2026 is a Sunday. Which day of the week is 1 May 2026?",
+      "says": [
+        [
+          "result Friday"
+        ]
+      ]
+    },
+    {
+      "name": "price-de",
+      "question": "Ein Stift und ein Heft kosten zusammen 1,10 Euro. Das Heft kostet 1 Euro mehr als der Stift. Wie viel Cent kostet der Stift?",
+      "says": [
+        [
+          "result 5"
+        ]
+      ]
+    },
+    {
+      "name": "row-en",
+      "question": "Five cars stand in a row. The blue one stands directly before the green one. The red one stands directly behind the green one. The white one is the last. The black one is not the first. Which colour has the first car?",
+      "says": [
+        [
+          "result blue"
+        ]
+      ]
+    },
+    {
+      "name": "rate-en",
+      "question": "A machine makes 120 parts per hour. After 2 hours it goes on at half the speed. After how many hours in total has it made 330 parts? Write a decimal number.",
+      "says": [
+        [
+          "result 3.5",
+          "result 3.50"
+        ]
+      ]
+    },
+    {
+      "name": "languages-de",
+      "question": "Von 40 Beschäftigten sprechen 25 Englisch und 18 Estnisch; 7 sprechen keine der beiden Sprachen. Wie viele sprechen beide?",
+      "says": [
+        [
+          "result 10"
+        ]
+      ]
+    }
+  ]
+}

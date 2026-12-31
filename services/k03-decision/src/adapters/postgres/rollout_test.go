@@ -156,6 +156,25 @@ func TestOthersHearOfNewRulesWhenEveryInstanceHasThem(t *testing.T) {
 	hears("the other one is silent for too long", active)
 }
 
+func TestAnInstanceIsBehindUntilItSaysOtherwise(t *testing.T) {
+	sets, _ := proposed(t, 1)
+	behind := func(when string, expected bool) {
+		t.Helper()
+		if found, err := sets.Behind(t.Context()); err != nil || found != expected {
+			t.Errorf("%s: %t, %v", when, found, err)
+		}
+	}
+	behind("without an instance", false)
+	meet(t, sets, "first", 0, "")
+	meet(t, sets, "second", 0, "")
+	behind("before a switch", false)
+	enforce(t, sets, 1, lifecycle.ToActivate)
+	meet(t, sets, "first", 1, "")
+	behind("one instance has followed", true)
+	meet(t, sets, "second", 1, "")
+	behind("both have followed", false)
+}
+
 func TestInstancesPrepareOneVersionAtATime(t *testing.T) {
 	sets, others := proposed(t, 1)
 	missing := func(preparation string, expected error, instances ...string) {

@@ -1,0 +1,4 @@
+{
+  "extends": "../../tools/typescript/tsconfig.base.json",
+  "include": ["src"]
+}

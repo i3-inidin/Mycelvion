@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,8 +24,15 @@ type facts struct {
 	State     string         `json:"state"`
 	Areas     []wire.Area    `json:"areas"`
 	Groups    []string       `json:"groups"`
+	Roles     []role         `json:"roles"`
 	Manager   wire.Pseudonym `json:"manager"`
 	Before    wire.Timestamp `json:"revoked_before"`
+}
+
+// role is a role of a person in an area.
+type role struct {
+	Role string `json:"role"`
+	Area string `json:"area"`
 }
 
 // ask calls getFacts as a component and returns the code the caller gets.
@@ -62,6 +70,22 @@ func TestTheFactsAboutAPerson(t *testing.T) {
 	delegation := url.Values{"delegation": {string(wire.NewID())}}
 	if _, code := stage.ask("k03", person.Pseudonym, delegation); code != "k02.unavailable.not_built" {
 		t.Errorf("facts about a delegation give %q", code)
+	}
+}
+
+func TestTheFactsNameTheRolesOfAPerson(t *testing.T) {
+	stage := start(t)
+	for _, test := range []struct{ groups, expected, listed string }{
+		{"g-admins g-works", "[{policy-admins works}]", "[g-admins g-works policy-admins]"},
+		{"g-admins g-audit g-trade g-works", "[{auditors trade} {auditors works} {policy-admins works}]",
+			"[auditors g-admins g-audit g-trade g-works]"},
+		{"auditors g-works", "[]", "[g-works]"},
+	} {
+		person := stage.observe(ada(true, strings.Fields(test.groups)...))
+		found, code := stage.ask("k03", person.Pseudonym, nil)
+		if code != "" || fmt.Sprint(found.Roles) != test.expected || fmt.Sprint(found.Groups) != test.listed {
+			t.Errorf("%s: roles %v, groups %v, %s", test.groups, found.Roles, found.Groups, code)
+		}
 	}
 }
 

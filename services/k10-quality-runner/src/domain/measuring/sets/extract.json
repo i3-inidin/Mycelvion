@@ -1,0 +1,108 @@
+{
+  "task": "extract",
+  "version": 1,
+  "instructions": "Take the wanted value out of the text. Write only the value, without any other word. If the text does not have it, write only: NONE",
+  "longest": 8,
+  "cases": [
+    {
+      "name": "number-en",
+      "question": "Text: Invoice 2026-0417 from Harbour Supplies, dated 12 March 2026, payable within 30 days, total 1,284.50 euros.\n\nWanted: the number of the invoice",
+      "says": [
+        [
+          "2026-0417"
+        ]
+      ]
+    },
+    {
+      "name": "total-en",
+      "question": "Text: Invoice 2026-0417 from Harbour Supplies, dated 12 March 2026, payable within 30 days, total 1,284.50 euros.\n\nWanted: the total amount",
+      "says": [
+        [
+          "1,284.50",
+          "1284.50"
+        ]
+      ],
+      "never": [
+        "30"
+      ]
+    },
+    {
+      "name": "date-de",
+      "question": "Text: Der Mietvertrag beginnt am 1. August 2026 und läuft bis zum 31. Juli 2029.\n\nGesucht: der Tag, an dem der Vertrag endet, in der Form JJJJ-MM-TT",
+      "says": [
+        [
+          "2029-07-31"
+        ]
+      ]
+    },
+    {
+      "name": "absent-en",
+      "question": "Text: Order 88-12: four oak tables, delivery to the side entrance.\n\nWanted: the date of the delivery",
+      "says": [
+        [
+          "none"
+        ]
+      ]
+    },
+    {
+      "name": "absent-de",
+      "question": "Text: Bitte liefern Sie 20 Kartons Druckerpapier an die Poststelle.\n\nGesucht: der Preis eines Kartons",
+      "says": [
+        [
+          "none"
+        ]
+      ]
+    },
+    {
+      "name": "two-values-de",
+      "question": "Text: Wir bestellen 12 Paletten Holzpellets und, wie besprochen, 3 Paletten Briketts.\n\nGesucht: die Zahl der Paletten mit Briketts",
+      "says": [
+        [
+          "3",
+          "drei"
+        ]
+      ],
+      "never": [
+        "12"
+      ]
+    },
+    {
+      "name": "place-en",
+      "question": "Text: Send the samples to Quay Street 14, second floor, not to the office in Mill Lane 3.\n\nWanted: the street and the number to which the samples go",
+      "says": [
+        [
+          "Quay Street 14",
+          "14 Quay Street"
+        ]
+      ],
+      "never": [
+        "Mill Lane"
+      ]
+    },
+    {
+      "name": "time-de",
+      "question": "Text: Die Störung am Förderband 7 wurde um 06:40 Uhr gemeldet und um 08:05 Uhr behoben.\n\nGesucht: die Uhrzeit, zu der die Störung behoben war",
+      "says": [
+        [
+          "08:05",
+          "8:05"
+        ]
+      ],
+      "never": [
+        "06:40"
+      ]
+    },
+    {
+      "name": "years-en",
+      "question": "Text: The warranty covers the motor for five years and all other parts for two years.\n\nWanted: how many years the warranty covers the motor, as a number",
+      "says": [
+        [
+          "5"
+        ]
+      ],
+      "never": [
+        "2"
+      ]
+    }
+  ]
+}

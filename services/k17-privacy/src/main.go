@@ -3,14 +3,32 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/identity"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rounds"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
+
+// texts is the purpose of K18 that seals what people write.
+const texts = "k17.data"
+
+// pause is the time between two looks whether something is due.
+const pause = time.Minute
 
 // version is set when the image is built.
 var version = "development"
@@ -24,16 +42,84 @@ func component() unit.Component {
 	return unit.Component{Workload: "k17", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit. An operation without a handler answers that it is not built yet.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+// parts is what the unit consists of.
+type parts struct {
+	kernel   *trust.Kernel
+	rights   *decision.Client
+	people   *identity.People
+	journal  *journal.Journal
+	holds    *postgres.Holds
+	requests *postgres.Requests
+	// pause is the constant above, except in tests.
+	pause time.Duration
+}
+
+// build connects the unit.
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	made, err := connect(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	return serve(base, made)
+}
+
+// connect builds the parts from the settings of the unit.
+func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	chosen := config.Read(base.Settings)
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(nil,
-		server.Provided{Contract: api.Privacy},
-	))
+	steps, err := postgres.Migrations()
+	if err != nil {
+		return nil, err
+	}
+	database, err := store.Open(ctx, base, steps, "")
+	if err != nil {
+		return nil, err
+	}
+	made := &parts{
+		kernel: kernel, rights: kernel.Decisions(), pause: pause,
+		people:  identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
+		journal: journal.New(database, kernel.Evidence(), bus, postgres.Told, base.Log),
+	}
+	records := postgres.Records{
+		Database: database, Catalogue: api.Catalogue, Texts: kernel.Keys(false).Box(texts), Journal: made.journal,
+		Now: time.Now,
+	}
+	made.holds = &postgres.Holds{Records: records}
+	late := base.Telemetry.Gauge("data-requests.delayed", "{request}", telemetry.Kind, telemetry.Provider)
+	made.requests = &postgres.Requests{
+		Records: records, Holders: registry(),
+		Measure: func(kind requests.Kind, holder string, count int) {
+			late.Set(float64(count), string(kind), holder)
+		},
+	}
+	return made, nil
+}
+
+// registry returns the holders that every request asks (contract k17.holders.v1).
+func registry() []requests.Holder {
+	var found []requests.Holder
+	for _, each := range holders.All() {
+		found = append(found, requests.Holder{
+			Component: each.Component, First: each.First, Exports: each.Export != nil,
+		})
+	}
+	return found
+}
+
+// serve answers the contract with the parts. No halt stops K17 itself; what needs K03 or K18 waits with
+// them (K17 LLD 3.5). An operation without a handler answers that it is not built yet.
+func serve(base *unit.Base, made *parts) (unit.Handler, error) {
+	made.journal.Attach(base)
+	rounds.Start(base, "reviews of legal holds", made.pause, made.holds.Review)
+	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
+	handlers := api.Holds(made.holds, made.rights, made.people)
+	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
+	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Privacy, Handlers: handlers}))
 }

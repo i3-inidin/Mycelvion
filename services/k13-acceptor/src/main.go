@@ -13,11 +13,13 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/index"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/signed"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/vault"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/api"
@@ -58,7 +60,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	verifier, decisions := kernel.Verifier(), kernel.Decisions()
-	keys, settings := vault.New(kernel.Keys(false)), config.Read(base.Settings)
+	keys, settings := kernel.Keys(false), config.Read(base.Settings)
+	provider := signed.Provider(settings.CheckpointAddress)
+	checkpoints := client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -71,9 +75,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	evidence := chain.New(entries, log, keys, base.Log)
+	evidence := chain.New(epoch, chain.Ports{
+		Index: entries, Tree: log, Keys: vault.New(keys),
+		Checkpoints: signed.New(base.Name.Installation, checkpoints, keys),
+	}, base.Log)
 	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
+	base.Go("patrol", evidence.Patrol)
 	base.Health.Add("chain", evidence.Ready)
+	base.Health.AddNotice("patrol", evidence.Fault)
 	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
 	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence, decisions)
 	return base.Serve(server.Settings{

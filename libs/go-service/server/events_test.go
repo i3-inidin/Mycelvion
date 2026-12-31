@@ -232,3 +232,37 @@ func TestLongWorkEndsWhenTheGateCloses(t *testing.T) {
 		t.Errorf("work without a gate ends with %v", cause)
 	}
 }
+
+// A handler that cannot undo its work takes the place of its stream first. When it returns no stream
+// after all, the place is free again.
+func TestAHandlerCanTakeThePlaceOfItsStream(t *testing.T) {
+	var worked atomic.Int32
+	end := make(chan struct{})
+	running := start(t, func(settings *server.Settings) {
+		settings.Streams = 1
+		settings.Provided[0].Handlers["readSlowly"] = func(
+			_ context.Context, request *server.Request,
+		) (*server.Answer, error) {
+			if err := errors.Join(request.TakeStream(), request.TakeStream()); err != nil {
+				return nil, err
+			}
+			if worked.Add(1) == 1 {
+				return nil, errors.New("disk on fire")
+			}
+			return server.Stream(func(events *server.Events) error {
+				err := events.Send("note", note{"first"})
+				<-end
+				return err
+			}), nil
+		}
+	})
+	defer close(end)
+	for index, expected := range []string{"k09.internal.unexpected", "", "k09.unavailable.overloaded"} {
+		if _, code := running.call("k05", "GET", "/v1/slow", "", nil); code != expected {
+			t.Errorf("request %d: %q", index+1, code)
+		}
+	}
+	if worked.Load() != 2 {
+		t.Errorf("the handler has worked %d times", worked.Load())
+	}
+}

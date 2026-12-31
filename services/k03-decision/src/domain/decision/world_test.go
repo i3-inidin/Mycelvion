@@ -53,10 +53,7 @@ func newWorld(t testing.TB, area ...*policy.Set) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules, err := product.Combine(area, func(string) bool { return true })
-	if err != nil {
-		t.Fatal(err)
-	}
+	rules := combine(t, product, area...)
 	catalogues, err := catalogue.ReadShipped()
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +73,20 @@ func newWorld(t testing.TB, area ...*policy.Set) *world {
 		Halts: made, Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
 	}
 	return made
+}
+
+// combine returns the rules of an area with these sets while every operator feature is on.
+func combine(t testing.TB, product *policy.Shipped, area ...*policy.Set) *policy.Combination {
+	t.Helper()
+	sets, err := product.With(area...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := sets.Apply(sets.Features)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rules
 }
 
 // Beside implements Shadows.

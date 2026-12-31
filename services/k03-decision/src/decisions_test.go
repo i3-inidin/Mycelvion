@@ -33,8 +33,9 @@ func TestAllowIsRecordedBeforeItLeaves(t *testing.T) {
 		t.Errorf("may be used again until %s", end)
 	}
 	expected := map[string]any{
-		"decision": "allowed", "action": "read", "resource": "Document/doc%201%402",
-		"rules": []any{"default.read.source-rights-groups"}, "policy_version": decided.PolicyVersion,
+		"decision_id": string(decided.ID), "decision": "allowed", "action": "read",
+		"resource": "Document/doc%201%402", "rules": []any{"default.read.source-rights-groups"},
+		"policy_version": decided.PolicyVersion,
 	}
 	if fields := stage.entry("f.access"); !reflect.DeepEqual(fields, expected) {
 		t.Errorf("entry %v", fields)
@@ -55,8 +56,8 @@ func TestDenialIsAnAnswer(t *testing.T) {
 		t.Errorf("decision %+v", decided)
 	}
 	expected := map[string]any{
-		"decision": "denied", "action": "read", "resource": "Document/doc-1", "step": 6.0, "reason": "no_permit",
-		"policy_version": decided.PolicyVersion,
+		"decision_id": string(decided.ID), "decision": "denied", "action": "read", "resource": "Document/doc-1",
+		"step": 6.0, "reason": "no_permit", "policy_version": decided.PolicyVersion,
 	}
 	if fields := stage.entry("f.access"); !reflect.DeepEqual(fields, expected) {
 		t.Errorf("entry %v", fields)
@@ -109,8 +110,9 @@ func TestBatchHasOneEntryThatCoversEveryResult(t *testing.T) {
 		t.Errorf("rules %v", decided.Rules)
 	}
 	expected := map[string]any{
-		"action": "read", "items": 3.0, "allowed": 2.0, "policy_version": decided.PolicyVersion,
-		"items_hash": string(wire.SHA256([]byte(`[["doc-1",true],["doc-2",false],["doc-3",true]]`))),
+		"decision_id": string(decided.ID), "action": "read", "items": 3.0, "allowed": 2.0,
+		"items_hash":     string(wire.SHA256([]byte(`[["doc-1",true],["doc-2",false],["doc-3",true]]`))),
+		"policy_version": decided.PolicyVersion,
 	}
 	if fields := stage.entry("k03.decision.batch"); !reflect.DeepEqual(fields, expected) {
 		t.Errorf("entry %v", fields)

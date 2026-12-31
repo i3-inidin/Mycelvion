@@ -8,15 +8,16 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/privacy"
 )
 
-// Privacy stands in for K17.
+// Privacy stands in for K17 as far as it knows about legal holds. The requests of people come from the stand-in
+// of libs/go-privacy, which needs an event transport.
 type Privacy struct {
 	// Address is where the stand-in listens.
 	Address string

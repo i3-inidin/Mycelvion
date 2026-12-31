@@ -85,14 +85,13 @@ func (s *Service) prepare(ctx context.Context, connector string, item Item, cont
 	if err != nil {
 		return nil, err
 	}
-	class, err := s.classOf(next.before.source, item.Label)
-	if err != nil {
+	if next.class, err = s.classOf(next.before.source, item.Label); err != nil {
 		return nil, err
 	}
 	if next.readers, err = s.readers(ctx, next.before.source, item.Rights); err != nil {
 		return nil, err
 	}
-	next.object, next.revision = next.before.next(item, class, next.isNew)
+	next.object, next.revision = next.before.next(item, next.isNew)
 	next.revision.Content, next.revision.Size = hash, len(content)
 	if next.object.Described, err = item.Hash(); err != nil {
 		return nil, err

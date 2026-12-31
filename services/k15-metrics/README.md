@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps the measurements of all units for 13 months, answers questions about them, and works out the alerts ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1 to 3). The collector ([k15-collector](../k15-collector/README.md)) brings every sample, as OTLP over HTTP; the program fetches nothing by itself.
+Keeps the measurements of all units for 13 months, answers questions about them, and works out the alerts ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1 to 3). The collector ([k15-collector](../k15-collector/README.md)) brings every sample, as OTLP over HTTP; the program fetches nothing by itself. [k15-dashboards](../k15-dashboards/README.md) shows the measurements, and [k15-anomaly](../k15-anomaly/README.md) compares them with the days before.
 
 This is a program that is not ours: [Prometheus](https://github.com/prometheus/prometheus), licence Apache-2.0. Version 3.13 is its long-term line, with fixes until 31 July 2027. `unit.json` says how it runs, `files/prometheus.yml` what it does, `files/alerts/` when it raises an alert. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-metrics`.
 
@@ -19,7 +19,7 @@ This is a program that is not ours: [Prometheus](https://github.com/prometheus/p
 
 ## Alerts
 
-The level `page` calls the person on duty at once, `warning` waits until somebody looks. The text of an alert says where something is wrong, this table what to look at first. The health report of a unit is at `/readyz` on its health listener.
+The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.md), which passes them on. The level `page` calls the person on duty at once, `warning` waits until somebody looks. The text of an alert says where something is wrong, this table what to look at first. The health report of a unit is at `/readyz` on its health listener.
 
 | Alert | Level | What to look at first |
 |---|---|---|
@@ -41,8 +41,10 @@ The level `page` calls the person on duty at once, `warning` waits until somebod
 | `StepTokensRefused` | warning | Who shows these tokens: a clock that is wrong, a call that is repeated, or somebody who tries |
 | `EvidenceHeartbeatMissing` | page | K13, then the event transport. K14 halts the platform without the heartbeat |
 | `HaltActive` | page | K14: it says who has ordered the halt, and why |
+| `SecondPersonNeeded` | page | The list of halts at K14: it says who wants to halt the installation or to go on, and why. Somebody else who may halt the installation confirms it within ten minutes; otherwise it lapses |
 | `AreaBudgetNearlyUsed` | warning | K16. The owner of the area decides what happens at 100 % |
 | `SearchSlow` | warning | The steps of `retrieve`: the index, or a connected system that answers slowly |
+| `AlertsWork` | none | Nothing: it is always there and shows that alerts arrive |
 
 A new alert is a rule in `files/alerts/` with a level and a summary, a test in `files/alerts/tests/` in which it fires and one in which it stays quiet, and a row in this table. `tools/check_contracts.py` asks for all of it, and lets a rule use only what the contract says is measured. The tests run in the platform job before the store starts, and they alone need the directory `/tmp`.
 

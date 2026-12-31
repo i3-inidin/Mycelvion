@@ -40,9 +40,7 @@ var passing = map[string]health.Outcome{
 
 // try lets a model work on the call and notes what became of it. It reports whether another model may
 // follow.
-func (r *run) try(
-	ctx context.Context, candidate routing.Candidate, attempt *health.Attempt, work work,
-) (again bool) {
+func (r *run) try(ctx context.Context, candidate routing.Candidate, attempt *health.Attempt) (again bool) {
 	bounded, end := context.WithCancelCause(ctx)
 	defer end(nil)
 	waiting := &patience{end: end, problems: r.Problems, part: r.limits.Part, until: r.until}
@@ -56,9 +54,14 @@ func (r *run) try(
 			attempt.Answered()
 		}
 	}
-	used, err := work(bounded, candidate, heard)
+	used, err := r.task.work(bounded, candidate, heard)
+	if err == nil {
+		// A complete answer can be empty, or come as a whole.
+		heard()
+	}
 	entry := r.entry()
 	entry.Model, entry.Provider, entry.Result = candidate.Model.ID, candidate.Provider.ID, complete
+	entry.Masked = !candidate.Unmasked()
 	if err == nil {
 		attempt.End(health.Works, 0)
 	} else {
@@ -67,9 +70,12 @@ func (r *run) try(
 	if begun {
 		usage := r.charge(ctx, candidate, used)
 		entry.TokensIn, entry.TokensOut, entry.Estimated = usage.Input, usage.Output, usage.Estimated
-		entry.Cents = &usage.Cents
+		entry.Cents, entry.Output = &usage.Cents, used.output
 		if err == nil {
-			r.done = &Done{Model: entry.Model, Provider: entry.Provider, Usage: usage, Fallbacks: entry.Fallbacks}
+			r.done = &Done{
+				Model: entry.Model, Provider: entry.Provider, Usage: usage, Masked: entry.Masked,
+				Fallbacks: entry.Fallbacks,
+			}
 		}
 	}
 	r.entries = append(r.entries, entry)

@@ -16,7 +16,8 @@ import (
 
 const issuer = "https://idm.example.org"
 
-// start returns a directory with one area and one allowed group, and its memory. The IDM pushes its groups.
+// start returns a directory with one area and one allowed group, and its memory. The IDM pushes its people
+// and their groups.
 func start(t *testing.T) (*directory.Directory, *directorytest.People) {
 	t.Helper()
 	areas, err := directory.NewAreas([]wire.Area{"default"}, nil)
@@ -24,7 +25,7 @@ func start(t *testing.T) (*directory.Directory, *directorytest.People) {
 		t.Fatal(err)
 	}
 	people := directorytest.NewPeople()
-	rules := directory.Rules{issuer: {Allowed: []string{"g-staff"}, GroupsPushed: true}}
+	rules := directory.Rules{issuer: {Allowed: []string{"g-staff"}, Pushed: true, GroupsPushed: true}}
 	return directory.New(people, directorytest.Vault{}, areas, rules), people
 }
 
@@ -78,7 +79,7 @@ func TestAPseudonymIsRandom(t *testing.T) {
 }
 
 func TestWhatFollowsFromAnObservation(t *testing.T) {
-	scim, signIn, reconcile := directory.SCIM, directory.SignIn, directory.Reconcile
+	scim, signIn := directory.SCIM, directory.SignIn
 	added, changed := directory.PersonProvisioned, directory.PersonChanged
 	suspended := directory.PersonSuspended
 	for name, test := range map[string]struct {
@@ -104,10 +105,6 @@ func TestWhatFollowsFromAnObservation(t *testing.T) {
 			[]directory.Kind{added}, directory.Active, scim, 1},
 		"SCIM takes over": {[]directory.Observation{ada(signIn, true, "a"), ada(scim, true, "a")},
 			[]directory.Kind{added, changed}, directory.Active, scim, 1},
-		"reconciler sees the same as SCIM": {[]directory.Observation{ada(scim, true, "a"), ada(reconcile, true, "a")},
-			[]directory.Kind{added}, directory.Active, scim, 1},
-		"reconciler corrects SCIM": {[]directory.Observation{ada(scim, true, "a"), ada(reconcile, false, "a")},
-			[]directory.Kind{added, suspended}, directory.Suspended, scim, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			own, people := start(t)

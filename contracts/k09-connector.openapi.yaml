@@ -5,12 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.5.0
   description: >
-    API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
-    retrieval service calls it for live search and fetch; the operator calls it to start
-    syncs. One worker serves one configured source. Workers reach their source through
-    their own egress list only.
+    API that every connector worker implements (K09 LLD, sections 3 and 4.1, and part 2). The
+    retrieval service calls it for live search, fetch and checks. A worker keeps its own timetable; a
+    sync can be started besides. One worker serves one configured source. Workers reach their source
+    through their own egress list only. A worker whose source cannot be asked live, or sends no
+    notifications, answers those operations with k09.unavailable.not_built.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -199,7 +200,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from K02, audience k09-connector-<source>; caller is K09 (mTLS).
+      description: >
+        Access token from K02 with the audience k09, because K02 knows components and not their units;
+        the caller is K09 (mTLS).
   parameters:
     Purpose:
       name: Mycelvion-Purpose

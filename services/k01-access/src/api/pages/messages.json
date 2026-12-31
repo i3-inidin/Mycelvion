@@ -1,0 +1,30 @@
+{
+  "being_looked_at": {
+    "de": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
+    "en": "There is an error in the platform. Your administrator can see it."
+  },
+  "check_input": {
+    "de": "Diese Adresse ist unvollständig oder falsch. Bitte gehen Sie zurück und beginnen Sie noch einmal.",
+    "en": "This address is incomplete or wrong. Please go back and start again."
+  },
+  "not_allowed": {
+    "de": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
+    "en": "You are not allowed to do this. If this is a mistake, your administrator can help."
+  },
+  "not_available_yet": {
+    "de": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
+    "en": "This part of the platform is not included in this version yet."
+  },
+  "paused": {
+    "de": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
+    "en": "The platform is paused. Please try again later."
+  },
+  "sign_in": {
+    "de": "Die Anmeldung ist abgelaufen. Bitte melden Sie sich noch einmal an.",
+    "en": "The sign-in has expired. Please sign in again."
+  },
+  "try_again_later": {
+    "de": "Das ist im Moment nicht möglich. Bitte versuchen Sie es in einigen Minuten noch einmal.",
+    "en": "This is not possible at the moment. Please try again in a few minutes."
+  }
+}

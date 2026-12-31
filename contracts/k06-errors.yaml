@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k06.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of the agent runtime (K06 LLD 8). Codes that every component has are in
   error-reasons.yaml.
@@ -15,6 +15,17 @@ errors:
     person_message: not_allowed
     admin_message: >
       The version of the agent is not admitted for the area. See its admission in K04.
+    alert: none
+  - code: forbidden.feature_off
+    status: 403
+    title: Not offered
+    reaction: abort
+    evidence: true
+    person_message: not_available_yet
+    admin_message: >
+      The agent needs an operator feature that is off in this area, or whose state is not known, which
+      counts as off: front.agents for agents that face outward, people.availability-agents for
+      people-related agents (ADR-0028). An administrator of the features switches it on (K18 LLD part 2).
     alert: none
   - code: forbidden.rule_of_two
     status: 403

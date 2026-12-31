@@ -21,6 +21,7 @@ FROM rollout FOR UPDATE`
 ON CONFLICT (id) DO UPDATE SET seen = now(), generation = $2, prepared = $3`
 	leave   = "DELETE FROM instance WHERE id = $1"
 	missing = "SELECT id FROM instance WHERE prepared <> $1 ORDER BY id"
+	behind  = "SELECT EXISTS (SELECT FROM instance JOIN rollout ON instance.generation < rollout.generation)"
 
 	begin = `UPDATE rollout
 SET preparation = $1, set_name = $2, number = $3, until = now() + make_interval(secs => $4)`
@@ -98,6 +99,13 @@ func (p *Policies) Missing(ctx context.Context, preparation string) ([]string, e
 // End implements rollout.Store.
 func (p *Policies) End(ctx context.Context, preparation string) error {
 	return p.change(ctx, end, preparation)
+}
+
+// Behind implements rollout.Store.
+func (p *Policies) Behind(ctx context.Context) (bool, error) {
+	var found bool
+	err := p.store.Read(ctx, func(tx pgx.Tx) error { return tx.QueryRow(ctx, behind).Scan(&found) })
+	return found, err
 }
 
 // InForce implements rollout.Store. Versions and generation are of the same moment.

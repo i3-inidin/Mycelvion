@@ -8,7 +8,7 @@ info:
   tags:
   - name: k08
     description: "K08 Agent builder"
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K08 events (K08 LLD, sections 4 to 6), as CloudEvents 1.0.\n"
   license:
     name: AGPL-3.0-only
@@ -115,6 +115,21 @@ components:
                   enum:
                   - passed
                   - failed
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                should_score:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  description: Share of the tests of should cases that passed
+                cost_cents:
+                  type: number
+                  minimum: 0
+                  description: Of all model calls of the agent and the judge
+                median_ms:
+                  type: integer
+                  minimum: 0
+                  description: Median duration of a test
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     RevalidationPassed:

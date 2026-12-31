@@ -7,6 +7,7 @@
   "calls": [
     "k02.identity.v1",
     "k03.decision.v1",
+    "k04.registry.v1",
     "k13.evidence.v1",
     "k14.halt.v1"
   ],
@@ -29,8 +30,16 @@
       "subject": "mycelvion.k02.findings"
     },
     {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.admissions"
+    },
+    {
       "contract": "k06.events.v1",
       "subject": "mycelvion.k06.triggers"
+    },
+    {
+      "contract": "k08.events.v1",
+      "subject": "mycelvion.k08.revalidations"
     },
     {
       "contract": "k11.events.v1",
@@ -43,6 +52,10 @@
     {
       "contract": "k13.events.v1",
       "subject": "mycelvion.k13.state"
+    },
+    {
+      "contract": "k14.events.v1",
+      "subject": "mycelvion.k14.halts"
     },
     {
       "contract": "k15.events.v1",

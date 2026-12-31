@@ -1,0 +1,11 @@
+{
+  "name": "@mycelvion/pqc-compat-node",
+  "version": "0.1.0",
+  "description": "The Node.js side of the compatibility tests in tools/pqc-compat",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  }
+}

@@ -11,7 +11,7 @@ use mycelvion_wire::{Id, Timestamp};
 const MESSAGE: &[u8] = b"what is signed";
 
 /// Creates a key as the facade does.
-async fn created(store: &dyn KeyStore, key: &str, kind: Kind) -> KeyVersion {
+pub async fn created(store: &dyn KeyStore, key: &str, kind: Kind) -> KeyVersion {
     let reference = reference(key, 1).unwrap();
     let created = store.create(&reference, kind).await.unwrap();
     let now = Timestamp::now();
@@ -30,7 +30,7 @@ async fn created(store: &dyn KeyStore, key: &str, kind: Kind) -> KeyVersion {
 }
 
 /// Every signature verifies with the public key that the store has returned.
-async fn signs(store: &dyn KeyStore) {
+pub async fn signs(store: &dyn KeyStore) {
     for algorithm in [Algorithm::Es256, Algorithm::EdDsa, Algorithm::MlDsa65] {
         let name = format!("k18.journal/{}", algorithm.name().to_lowercase());
         let key = created(store, &name, Kind::Signing(algorithm)).await;
@@ -47,7 +47,7 @@ async fn signs(store: &dyn KeyStore) {
 }
 
 /// A data key opens only with its key, its context and unchanged.
-async fn wraps(store: &dyn KeyStore) {
+pub async fn wraps(store: &dyn KeyStore) {
     let key = created(store, "k02.data/main", Kind::Wrapping).await;
     let other = created(store, "k13.data/main", Kind::Wrapping).await;
     assert_eq!(key.public_key, None);
@@ -74,8 +74,22 @@ async fn wraps(store: &dyn KeyStore) {
     }
 }
 
+/// A destroyed key opens nothing any more, and nobody minds when it is destroyed again.
+pub async fn destroys(store: &dyn KeyStore) {
+    let key = created(store, "k12.user/one", Kind::Wrapping).await;
+    let other = created(store, "k12.user/other", Kind::Wrapping).await;
+    let lost = store.wrap(&key, &[7; 32], b"").await.unwrap();
+    let kept = store.wrap(&other, &[7; 32], b"").await.unwrap();
+    for _ in 0..2 {
+        store.destroy(&key).await.unwrap();
+        let refused = store.open(&key, &lost, b"").await.unwrap_err();
+        assert_eq!(refused.code(), "halted.store");
+    }
+    store.open(&other, &kept, b"").await.unwrap();
+}
+
 /// Returns a file that no other test uses.
-fn file() -> PathBuf {
+pub fn file() -> PathBuf {
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Id::generate().as_str())
 }
 
@@ -84,6 +98,7 @@ async fn the_test_store_serves_every_kind_of_key() {
     let store = TestStore::open(file()).unwrap();
     signs(&store).await;
     wraps(&store).await;
+    destroys(&store).await;
 }
 
 #[tokio::test]
@@ -92,11 +107,12 @@ async fn the_test_store_finds_its_keys_after_a_restart() {
     let store = TestStore::open(file.clone()).unwrap();
     let key = created(&store, "k02.data/main", Kind::Wrapping).await;
     let wrapped = store.wrap(&key, &[7; 32], b"").await.unwrap();
-    let store = TestStore::open(file).unwrap();
+    let store = TestStore::open(file.clone()).unwrap();
     let opened = store.open(&key, &wrapped, b"").await.unwrap();
     assert_eq!(*opened, [7; 32]);
-    let empty = TestStore::open(self::file()).unwrap();
-    let refused = empty.open(&key, &wrapped, b"").await.unwrap_err();
+    store.destroy(&key).await.unwrap();
+    let store = TestStore::open(file).unwrap();
+    let refused = store.open(&key, &wrapped, b"").await.unwrap_err();
     assert_eq!(
         refused.code(),
         "halted.store",

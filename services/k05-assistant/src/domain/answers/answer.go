@@ -158,6 +158,24 @@ func unquoted(citations []Citation) []Citation {
 	return kept
 }
 
+// Without returns the answer without everything that rests on an original or a statement that is gone, and how
+// many claims went. A claim goes also when it has other passages, because they were checked together.
+func (a Answer) Without(gone wire.ID) (Answer, int) {
+	cites := func(each Citation) bool { return each.Original == gone }
+	left := slices.DeleteFunc(slices.Clone(a.Claims), func(claim Claim) bool {
+		return slices.ContainsFunc(claim.Citations, cites)
+	})
+	removed := len(a.Claims) - len(left)
+	a.Claims, a.Status = left, ""
+	for _, claim := range left {
+		a.Status = Weaker(a.Status, claim.Status)
+	}
+	a.Conflicting = slices.DeleteFunc(slices.Clone(a.Conflicting), cites)
+	a.Differing = slices.DeleteFunc(slices.Clone(a.Differing), cites)
+	a.RemovedClaims += removed
+	return a, removed
+}
+
 // Originals returns every original and statement that the answer cites, each once.
 func (a Answer) Originals() []wire.ID {
 	var found []wire.ID

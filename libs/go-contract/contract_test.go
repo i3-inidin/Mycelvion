@@ -67,6 +67,25 @@ func TestConsumers(t *testing.T) {
 	}
 }
 
+func TestAComponentOffersOnlyWhatItPassesOn(t *testing.T) {
+	evidence := load(t, "k13.evidence.v1")
+	derived := evidence.Derive(func(copied *Operation) bool {
+		copied.Path, copied.Security = "/k13"+copied.Path, [][]string{{"session"}}
+		return copied.ID == "writeEntry"
+	})
+	offered, _, found := derived.Match(http.MethodPost, "/k13/v1/entries")
+	if !found || offered.ID != "writeEntry" || offered.Callers() != External || len(derived.Operations()) != 1 {
+		t.Fatalf("offered %+v", offered)
+	}
+	if _, err := offered.CheckRequest(jsonType, []byte(`{"type":1}`)); err == nil {
+		t.Error("the copy takes a request that does not match the contract")
+	}
+	original, _, found := evidence.Match(http.MethodPost, "/v1/entries")
+	if !found || original.Callers() == External || original.Contract() != evidence || offered.Contract() != derived {
+		t.Errorf("the original is now %+v", original)
+	}
+}
+
 func TestStreamCarriesOnlyTheEventsOfTheContract(t *testing.T) {
 	stream, _, ok := load(t, "k14.halt.v1").Match(http.MethodGet, "/v1/state/stream")
 	if !ok {
@@ -169,6 +188,20 @@ func TestResponsesOutsideTheContractAreFaults(t *testing.T) {
 	}
 	if err := operation.CheckResponse(501, "application/problem+json", []byte(`{}`)); err != nil {
 		t.Errorf("a problem is refused: %v", err)
+	}
+}
+
+func TestOnlyAFileCanBeEmpty(t *testing.T) {
+	operation := &Operation{Responses: map[string]map[string]string{
+		"200": {fileType: "File"}, "201": {"application/json": "Thing"}, "204": {},
+	}}
+	for status, valid := range map[int]bool{200: true, 201: false, 204: true} {
+		if err := operation.CheckResponse(status, "", nil); (err == nil) != valid {
+			t.Errorf("an empty answer with status %d: %v", status, err)
+		}
+	}
+	if err := operation.CheckResponse(204, fileType, []byte("x")); err == nil {
+		t.Error("a file is accepted where nothing is expected")
 	}
 }
 

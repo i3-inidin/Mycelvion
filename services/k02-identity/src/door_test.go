@@ -50,11 +50,15 @@ func openDoor(t *testing.T) *door {
 	return openDoorWith(t, nil)
 }
 
-// openDoorWith does the same, with more about the connection.
-func openDoorWith(t *testing.T, more map[string]any) *door {
+// openDoorWith does the same, with more about the connection to the IDM.
+func openDoorWith(t *testing.T, more func(there *idmtest.IDM) map[string]any) *door {
 	t.Helper()
 	there := idmtest.New(t)
-	made := newDoor(t, there, more)
+	var chosen map[string]any
+	if more != nil {
+		chosen = more(there)
+	}
+	made := newDoor(t, there, chosen)
 	made.wait("the connection to the IDM", func() bool { return made.idms[0].State() == nil })
 	there.Register(idmtest.Client{
 		ID: "mycelvion", Redirects: []string{made.address + callbackPath + "staff"}, Keys: made.published(),

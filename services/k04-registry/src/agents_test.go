@@ -72,10 +72,30 @@ func (b *builder) tested(manifest members, state string) wire.ID {
 	id := wire.NewID()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.runs[string(id)] = members{
-		"id": id, "subject": "draft", "reason": "publish", "state": state, "manifest_hash": wire.SHA256(text),
-	}
+	b.runs[string(id)] = testRun(id, state, wire.SHA256(text))
 	return id
+}
+
+// testRun returns a run as K08 answers it.
+func testRun(id wire.ID, state string, manifest wire.Hash) members {
+	hash := wire.SHA256([]byte("anything"))
+	made := members{
+		"id": id, "entry": wire.NewID(), "subject": hash, "reason": "publish", "state": state,
+		"manifest_hash": manifest, "suite_hash": hash, "progress": members{"done": 3, "of": 3}, "started": wire.Now(),
+	}
+	if state == "running" {
+		return made
+	}
+	made["report"] = members{
+		"cases": []members{}, "should_score": 1, "should_threshold": 0.8, "models": []string{"large-3"},
+		"coverage": members{"tools": 1, "action_types": 1, "injection_sources": 1}, "warnings": []members{},
+		"cost_cents": 2,
+	}
+	if state != "review" {
+		made["ended"], made["report_hash"] = wire.Now(), hash
+		made["evidence"] = wire.EvidenceRef{Sequence: 7, Hash: hash}
+	}
+	return made
 }
 
 // fail lets every question fail with a reason. An empty one ends that.

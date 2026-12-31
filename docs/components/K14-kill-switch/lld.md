@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 31 Dec 2026, draft 0.11 (a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -86,7 +86,7 @@ A repeat of an order with the same `Idempotency-Key` returns the halt it created
 
 ### 3.3 Installation halt
 
-Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. A system halt needs neither and ends when its signal returns, after the observation phase.
+Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
 
 ### 3.4 Release and observation
 
@@ -98,7 +98,7 @@ Requires either two different people whom K03 allows to halt the installation (s
 
 ### 3.5 Watchers
 
-These are all things that K14 does by itself. The operator can shorten the times, never lengthen them; what happens then is fixed.
+These are all things that K14 does by itself; its calls and entries for them have the purpose `system.halt`. The operator can shorten the times, never lengthen them; what happens then is fixed.
 
 | What K14 sees | When | What it does | How it ends |
 |---|---|---|---|
@@ -141,6 +141,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 - The nodes talk to each other on a port of their own, over mTLS with `X25519MLKEM768`, and accept only the certificate name `k14` of the same installation. The port carries Raft's messages and three questions between the nodes: what a node knows of a cluster, how far the log is, and a command for the leader. A connection lives at most one hour, so that a revoked certificate loses its place.
 - Every node takes orders and checks them; the leader puts them into the log and sets the time. Every command can be repeated without a second effect, so a node repeats it for up to 5 s when the leader is lost in between.
+- **A node whose volume takes nothing counts as lost.** The volume hangs or is full: when a change has waited for 5 s, the node neither leads nor votes, vouches for nothing that it could not write, and says why. Raft alone would not notice it, because the heartbeats of a leader go on while its writes hang: no order would count, and everything would halt although two nodes are well. Such a leader therefore goes silent, so that the others elect another one. When its volume takes something again, the node comes back without a restart.
 - Before a node shows halts to people or decides about one, it asks the leader how far the log is and waits until it has all of it. So nobody finds less than any node has confirmed before.
 - **Forming a cluster is an explicit step.** A node without data waits for the others; it never forms a new cluster by itself, because an empty state would release everything. The operator allows it on every node until the same time, at most 24 hours ahead, and says why:
 
@@ -166,22 +167,33 @@ A halted installation must be able to come back. During a halt of any scope, als
 
 ## 4. Operations and failure cases
 
-| Item | Value |
-|---|---|
-| Nodes | 3 (Raft), spread over zones where available; 5 are possible, a single one only for development |
-| Latency | Halt effective p99 ≤ 2 s. Measured in CI with three nodes and nine crossings on one machine, from the order of a person until a crossing refuses the call: half within 45 ms, 99 of 100 within 75 ms, the longest 76 ms (50 orders) |
-| One node lost or cut off from the others | Nothing halts. A crossing that was connected to it takes another one, and a halt ordered in the meantime reaches it later: after 12 to 14 s in the same measurement, and in no case does it work longer than 30 s without a current state. An order without an answer is repeated with the same key. Replace the node, also with an empty volume, before another one is taken away |
-| Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert, because most nodes are not ready |
-| K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
-| K03 down | Remembered roles for halting; releases need K03 |
-| K18 down | Halts work; releases wait |
-| K02 or K01 down | People cannot order any more: one minute without K02's list of revocations K14 accepts no token. Watchers and rules go on (L14-1) |
-| K19 down | Follow-ups wait and are shown at the halt and in the health report; K11 and K20 follow the state and stop anyway |
-| Event transport down | State and streams do not use it; events wait; K13 is asked directly |
+**Nodes:** 3 (Raft), spread over zones where available; 5 are possible, a single one only for development.
+
+**Latency:** a halt is effective at every crossing within 2 s (p99), and K19 has revoked as soon. Measured in CI with three nodes and nine crossings on one machine (50 orders), from the order of a person until a crossing refuses the call: half within 75 ms, 99 of 100 within 127 ms, the longest 129 ms; until K19 has revoked: half within 56 ms, the longest 121 ms. Both are checked against the 2 s in every run.
+
+**K14 waits for nobody.** A node needs its certificate and its volume to start, and a majority of the nodes to vouch for the halts. When it is the first of all, components get the state from it all the same, and the watchers halt what cannot work until K13 and K18 are there.
+
+What happens when something is missing:
+
+| Missing | What K14 needs it for | What happens |
+|---|---|---|
+| One node, or it is cut off from the others | – | Nothing halts. A crossing that was connected to it takes another one, and a halt ordered in the meantime reaches it later: after 12 to 14 s in the same measurement, and in no case does it work longer than 30 s without a current state. An order without an answer is repeated with the same key. Replace the node, also with an empty volume, before another one is taken away |
+| The volume of one node: it hangs or is full | Every change of a halt | The same (3.8). An order that meets a leader with such a volume waits until the others have another one: 3 s when the volume is full, 7 s when it hangs, measured with three nodes on one machine. It may have to be repeated with the same key |
+| The majority | Every state and every order | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert, because most nodes are not ready |
+| K22 | At the start of a node its certificate; from then on a new one every 16 h and the revocation lists every 5 min | Nothing halts for at least 8 h. After 1 h without a list a node takes no connection with a certificate that it has not checked before (K22 LLD 5). Restart or replace no node in that time: it would get no certificate |
+| K13 | Afterwards: to take the journal, and its signs of life. During a call: only to refuse it, because the reason comes first | Halts work, and `evidence_missing` stops everything at most 33 s after the last sign of life; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
+| K18 | During a release: two signatures. Otherwise its signs of life | Halts work; releases wait; `keys_unavailable` leaves only reads |
+| K02 | During the call of a person: its keys, and its list of revocations, at most one minute old | For up to one minute people can halt, if need be with a remembered role; then K14 accepts no token any more. Components get the state as before, for that needs only certificates; watchers and rules go on (L14-1) |
+| K01 | Every call of a person | People cannot order any more; everything else goes on (L14-1) |
+| K03 | During the call of a person: the decision | Remembered roles for halting; releases need K03 |
+| K19 | Afterwards: to revoke | Follow-ups wait and are shown at the halt and in the health report; K11 and K20 follow the state and stop anyway |
+| Event transport | Afterwards: heartbeats of K13, findings of K15, the events of K14 | State and streams do not use it; events wait; K13 is asked directly; no finding of K15 brings a halt back from its observation (L14-7) |
+| K15 | Afterwards: its findings during an observation | Observations end after their time although nobody has observed (L14-7) |
 
 **What K15 gets** besides the measurements of every unit (K15 LLD 2.1):
 
 - Every node that can vouch for the halts reports `halts.in-force` and `halts.age` for all scopes, also those with none, so an alert takes the highest number of all nodes. A node that cannot vouch is not ready and says nothing about halts: an old number would look like the current one.
+- They report as well with `confirmations.waiting` how many halts of the installation, and how many releases, wait for a second person.
 - The leader reports with `outbox.age` for how long the oldest entry (`journal`), event (`announcements`) or revocation (`revocations`) waits that its receiver does not take.
 
 ---
@@ -203,7 +215,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 
 ## 6. Tests
 
-Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off.
+Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume that hangs or is full, of the leader and of another node, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K02, K03 and K18 down, K14 started before all others, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off, and so is the time until K19 has revoked.
 
 ---
 
@@ -224,4 +236,5 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 | L14-3 | Settled: K02 (LLD 7.4), K03 (LLD 3.1), K18 (LLD 4.3) and K19 (`k19.action-token.v1`) keep their paths of 3.9 open during a halt, and K19 revokes for the certificate of K14 alone | – |
 | L14-4 | K22 LLD 5 has K14 revoke the certificate of a component or connector that is halted. There is no scope for such a halt, and K22 revokes by the number of a certificate, which K14 does not know | New scope `component` with the name in the certificate, as soon as K22 can revoke by name |
 | L14-5 | Signed releases are kept with their halt for 90 days, then only their hash is left in the evidence chain | Keep the signed statements as long as the entries, as part of the audit package |
-| L14-6 | The second person learns of a waiting installation halt or release only from the list of halts | K01 shows it to everybody with the role; a message over the alert path of K15 |
+| L14-6 | An alert calls the person on duty when a second person is needed (3.3). Those who may confirm are perhaps others, and they see it only in the list of halts | K01 shows it at once to everybody with the role |
+| L14-7 | An observation (3.4) ends after its time also when nobody has observed: K15 is away, its findings do not get to K14, or it cannot compare yet because the installation is new. K14 does not notice it | K15 says regularly that it observes, as K13 says that it takes entries; an observation without that sign ends all the same, but the halt and its entry say `not observed`. Decide together with K15 |

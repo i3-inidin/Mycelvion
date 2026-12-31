@@ -27,6 +27,7 @@ mycelvion-callctx = { path = "../rust-callctx" }
 mycelvion-contract = { path = "../rust-contract" }
 mycelvion-identity = { path = "../rust-identity" }
 mycelvion-wire = { path = "../rust-wire" }
+regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-gencat"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.27"

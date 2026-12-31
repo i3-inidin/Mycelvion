@@ -1,4 +1,5 @@
-// Stand-ins for everything that the work needs. They keep their state in memory and note each step.
+// Stand-ins for what every kind of work needs. They keep their state in memory and note each step. Those
+// that only the vectors need are in embed_stand_ins_test.go.
 
 package derivation_test
 
@@ -17,10 +18,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 )
 
-var problems = problem.Shared("k09")
+var problems = api.Catalogue
 
 // waiting is a piece of work in the queue.
 type waiting struct {
@@ -31,6 +33,8 @@ type waiting struct {
 
 // standIns is what they share.
 type standIns struct {
+	// kind is the work that the worker does.
+	kind     knowledge.Work
 	object   *knowledge.Object
 	revision *knowledge.Revision
 	text     *derivation.Text
@@ -45,6 +49,8 @@ type standIns struct {
 	steps    []string
 	setbacks []knowledge.Setback
 	saved    *knowledge.Derivative
+
+	meaning
 }
 
 type (
@@ -60,6 +66,7 @@ type (
 func newParts() *standIns {
 	object := wire.NewID()
 	return &standIns{
+		kind:     knowledge.Derive,
 		object:   &knowledge.Object{ID: object, Source: wire.NewID(), Area: "sales", Name: "a.txt", Revision: 3},
 		revision: &knowledge.Revision{Object: object, Number: 3, MediaType: "text/plain", Place: "sales/a/1"},
 		text: &derivation.Text{
@@ -76,12 +83,13 @@ func newParts() *standIns {
 func (p *standIns) work(t *testing.T, during time.Duration) {
 	t.Helper()
 	service := &derivation.Service{
-		Records: records{p}, Originals: originals{p}, Texts: reading{p}, Index: index{p}, Chain: chain{p},
-		Gate: gate{p}, Problems: problems, Log: slog.New(slog.DiscardHandler),
+		Records: records{p}, Originals: originals{p}, Texts: reading{p}, Index: index{p}, Vectors: vectors{p},
+		Models: models{p}, Classes: classes{p}, Chain: chain{p}, Gate: gate{p}, Problems: problems,
+		Log: slog.New(slog.DiscardHandler),
 	}
 	ctx, end := context.WithCancel(t.Context())
 	ended := make(chan error)
-	go func() { ended <- service.Work(ctx) }()
+	go func() { ended <- service.Work(ctx, p.kind) }()
 	time.Sleep(during)
 	synctest.Wait()
 	end()
@@ -113,12 +121,16 @@ func (records) Write(ctx context.Context, work func(ctx context.Context) error) 
 
 func (r records) Hold(_ context.Context, _ wire.ID, name string) error { return r.note("hold", name) }
 
-func (r records) Take(_ context.Context, lease time.Duration) (*knowledge.Job, error) {
+func (r records) Order(_ context.Context, work knowledge.Work, _ wire.ID, revision int) error {
+	return r.note("order", work, revision)
+}
+
+func (r records) Take(_ context.Context, kind knowledge.Work, lease time.Duration) (*knowledge.Job, error) {
 	if err := r.faults["take"]; err != nil {
 		return nil, err
 	}
 	for _, each := range r.queue {
-		if !each.final && !time.Now().Before(each.due) {
+		if each.Work == kind && !each.final && !time.Now().Before(each.due) {
 			each.Attempt++
 			each.due = time.Now().Add(lease)
 			job := each.Job
@@ -185,8 +197,10 @@ func (r records) Retire(_ context.Context, _ knowledge.Partition, _ wire.ID, pas
 
 func (r records) Remains(context.Context, wire.ID) (knowledge.Remains, error) {
 	return knowledge.Remains{
-		Partitions: []knowledge.Partition{{Area: "sales", Generation: 1}, {Area: "sales", Generation: 2}},
-		Places:     []string{"sales/a/1", "sales/a/2"},
+		Partitions: []knowledge.Partition{
+			{Area: "sales", Generation: 1}, {Area: "sales", Generation: 2, Model: "words/1", Dimensions: 2},
+		},
+		Places: []string{"sales/a/1", "sales/a/2"},
 	}, nil
 }
 

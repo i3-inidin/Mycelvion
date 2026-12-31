@@ -60,6 +60,7 @@ func Check(
 	t.Run("legal hold", run.legalHold)
 	t.Run("K17 does not answer", run.withoutAnswer)
 	t.Run("asked again", run.again)
+	t.Run("erased in K02 later", run.afterwards)
 	t.Run("rectification and objection", run.others)
 	t.Run("nobody is named", run.silence)
 }
@@ -218,6 +219,18 @@ func (c *cases) again(t *testing.T) {
 		t.Errorf("confirmed %q first and %q then", first.Result, second.Result)
 	}
 	c.k17.Complete(t, request)
+}
+
+// afterwards: what has come about the person since the confirmation goes too when K17 asks once more.
+func (c *cases) afterwards(t *testing.T) {
+	person := c.somebody(t, true)
+	request := c.k17.Open(t, privacy.Erasure, person)
+	c.expect(t, request, "done")
+	c.Give(t, person)
+	c.k17.Resume(t, request)
+	if said := c.k17.Confirmed(t, request, 2); said.Result != "done" || c.Has(t, person) {
+		t.Errorf("asked once more: %q, something left: %t", said.Result, c.Has(t, person))
+	}
 }
 
 // others: requests that a component often cannot carry out itself get an answer all the same.

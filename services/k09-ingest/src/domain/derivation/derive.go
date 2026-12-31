@@ -64,7 +64,8 @@ func (s *Service) derive(ctx context.Context, job knowledge.Job) error {
 	return s.hide(ctx, in, before.object.ID)
 }
 
-// remove takes a deleted object out of the indexes and out of the store for originals.
+// remove takes a deleted object out of the indexes and out of the store for originals. A generation without
+// a model has no vectors.
 func (s *Service) remove(ctx context.Context, object wire.ID) error {
 	left, err := s.Records.Remains(ctx, object)
 	if err != nil {
@@ -72,6 +73,12 @@ func (s *Service) remove(ctx context.Context, object wire.ID) error {
 	}
 	for _, partition := range left.Partitions {
 		if err := s.Index.Remove(ctx, partition, object); err != nil {
+			return err
+		}
+		if partition.Model == "" {
+			continue
+		}
+		if err := s.Vectors.Keep(ctx, partition, object, nil); err != nil {
 			return err
 		}
 	}
@@ -145,25 +152,33 @@ func (s *Service) put(
 }
 
 // save makes passages the current ones of an object, as a part of the current change and with their proof
-// before it (I-03).
+// before it (I-03). Their vectors are work of its own; when there are no passages, it removes the old ones.
 func (s *Service) save(
 	ctx context.Context, in knowledge.Partition, of knowledge.Input, text *Text, passages []knowledge.Passage,
 ) error {
-	if len(passages) == 0 {
-		return s.Records.SaveText(ctx, in, of, nil, nil)
+	var made *knowledge.Derivative
+	if len(passages) > 0 {
+		made = &knowledge.Derivative{
+			ID: wire.NewID(), Kind: knowledge.FulltextIndex, Partition: in, Generator: text.Generator,
+			Inputs: []knowledge.Input{of}, Complete: text.Complete,
+		}
+		if err := s.prove(ctx, made); err != nil {
+			return err
+		}
 	}
-	made := &knowledge.Derivative{
-		ID: wire.NewID(), Kind: knowledge.FulltextIndex, Partition: in, Generator: text.Generator,
-		Inputs: []knowledge.Input{of}, Complete: text.Complete,
-	}
-	proof, err := s.Chain.Write(ctx, evidence.Entry{
-		Type: "w.derivative", Fields: entry{of.Ref(), []string{of.Ref()}, made.ID, made.Kind, made.Generator},
-	})
-	if err != nil {
+	if err := s.Records.SaveText(ctx, in, of, made, passages); err != nil {
 		return err
 	}
-	made.Evidence = proof
-	return s.Records.SaveText(ctx, in, of, made, passages)
+	return s.Records.Order(ctx, knowledge.Embed, of.Object, of.Revision)
+}
+
+// prove writes the entry about a derivative of one revision, and notes its place.
+func (s *Service) prove(ctx context.Context, made *knowledge.Derivative) (err error) {
+	of := made.Inputs[0].Ref()
+	made.Evidence, err = s.Chain.Write(ctx, evidence.Entry{
+		Type: "w.derivative", Fields: entry{of, []string{of}, made.ID, made.Kind, made.Generator},
+	})
+	return err
 }
 
 // hide takes the passages out of the searches that others have replaced. Whoever cites one still gets it.

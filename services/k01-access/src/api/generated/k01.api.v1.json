@@ -1,0 +1,3997 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k01.api.v1",
+ "version": "0.7.0",
+ "consumers": [
+  "web application",
+  "people's clients"
+ ],
+ "operations": [
+  {
+   "id": "requestAgent",
+   "method": "POST",
+   "path": "/api/v1/agents/{agent}/requests",
+   "summary": "Ask a person's agent (inbound request, ADR-0022)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ],
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "web application",
+    "people's clients",
+    "k06"
+   ],
+   "parameters": [
+    {
+     "name": "agent",
+     "in": "path",
+     "required": true,
+     "schema": "op.requestAgent.parameter.agent"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.requestAgent.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.requestAgent.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.requestAgent.202"
+    },
+    "403": {
+     "application/problem+json": "op.requestAgent.403"
+    },
+    "503": {
+     "application/problem+json": "op.requestAgent.503"
+    }
+   }
+  },
+  {
+   "id": "getAgentRequest",
+   "method": "GET",
+   "path": "/api/v1/agent-requests/{request}",
+   "summary": "State of an own inbound request and, when released, the answer",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ],
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "web application",
+    "people's clients",
+    "k06"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getAgentRequest.parameter.request"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getAgentRequest.200"
+    },
+    "404": {
+     "application/problem+json": "op.getAgentRequest.404"
+    }
+   }
+  },
+  {
+   "id": "listConversations",
+   "method": "GET",
+   "path": "/api/v1/conversations",
+   "summary": "Own conversations, newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listConversations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listConversations.400"
+    },
+    "403": {
+     "application/problem+json": "op.listConversations.403"
+    },
+    "503": {
+     "application/problem+json": "op.listConversations.503"
+    }
+   }
+  },
+  {
+   "id": "startConversation",
+   "method": "POST",
+   "path": "/api/v1/conversations",
+   "summary": "Start a conversation",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": {
+    "required": false,
+    "content": {
+     "application/json": "op.startConversation.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.startConversation.201"
+    },
+    "400": {
+     "application/problem+json": "op.startConversation.400"
+    },
+    "403": {
+     "application/problem+json": "op.startConversation.403"
+    },
+    "503": {
+     "application/problem+json": "op.startConversation.503"
+    }
+   }
+  },
+  {
+   "id": "getConversation",
+   "method": "GET",
+   "path": "/api/v1/conversations/{conversation}",
+   "summary": "One own conversation with its questions and answers",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.getConversation.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getConversation.200"
+    },
+    "403": {
+     "application/problem+json": "op.getConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.getConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.getConversation.503"
+    }
+   }
+  },
+  {
+   "id": "deleteConversation",
+   "method": "DELETE",
+   "path": "/api/v1/conversations/{conversation}",
+   "summary": "Delete an own conversation",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteConversation.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "202": {},
+    "204": {},
+    "403": {
+     "application/problem+json": "op.deleteConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteConversation.503"
+    }
+   }
+  },
+  {
+   "id": "ask",
+   "method": "POST",
+   "path": "/api/v1/conversations/{conversation}/questions",
+   "summary": "Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.ask.parameter.conversation"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.ask.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.ask.200",
+     "text/event-stream": "op.ask.200.2"
+    },
+    "400": {
+     "application/problem+json": "op.ask.400"
+    },
+    "403": {
+     "application/problem+json": "op.ask.403"
+    },
+    "404": {
+     "application/problem+json": "op.ask.404"
+    },
+    "409": {
+     "application/problem+json": "op.ask.409"
+    },
+    "429": {
+     "application/problem+json": "op.ask.429"
+    },
+    "503": {
+     "application/problem+json": "op.ask.503"
+    }
+   },
+   "events": {
+    "status": "op.ask.event.status",
+    "claim": "op.ask.event.claim",
+    "done": "op.ask.event.done",
+    "error": "op.ask.event.error"
+   }
+  },
+  {
+   "id": "giveFeedback",
+   "method": "POST",
+   "path": "/api/v1/answers/{answer}/feedback",
+   "summary": "Rate or correct an own answer",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "answer",
+     "in": "path",
+     "required": true,
+     "schema": "op.giveFeedback.parameter.answer"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.giveFeedback.request"
+    }
+   },
+   "responses": {
+    "202": {},
+    "400": {
+     "application/problem+json": "op.giveFeedback.400"
+    },
+    "403": {
+     "application/problem+json": "op.giveFeedback.403"
+    },
+    "404": {
+     "application/problem+json": "op.giveFeedback.404"
+    },
+    "503": {
+     "application/problem+json": "op.giveFeedback.503"
+    }
+   }
+  },
+  {
+   "id": "search",
+   "method": "POST",
+   "path": "/api/v1/search",
+   "summary": "",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.search.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.search.200"
+    },
+    "503": {
+     "application/problem+json": "op.search.503"
+    }
+   }
+  },
+  {
+   "id": "cite",
+   "method": "GET",
+   "path": "/api/v1/passages/{passage}",
+   "summary": "",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "passage",
+     "in": "path",
+     "required": true,
+     "schema": "op.cite.parameter.passage"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.cite.200"
+    },
+    "404": {
+     "application/problem+json": "op.cite.404"
+    }
+   }
+  },
+  {
+   "id": "myDelegations",
+   "method": "GET",
+   "path": "/api/v1/me/delegations",
+   "summary": "",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myDelegations.200"
+    }
+   }
+  },
+  {
+   "id": "delegate",
+   "method": "POST",
+   "path": "/api/v1/me/delegations",
+   "summary": "Delegate for oneself to an agent; only people, never with an agent token",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.delegate.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.delegate.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.delegate.201"
+    },
+    "403": {
+     "application/problem+json": "op.delegate.403"
+    }
+   }
+  },
+  {
+   "id": "revokeMyDelegation",
+   "method": "DELETE",
+   "path": "/api/v1/me/delegations/{delegation}",
+   "summary": "",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "delegation",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeMyDelegation.parameter.delegation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {}
+   }
+  },
+  {
+   "id": "myBudgets",
+   "method": "GET",
+   "path": "/api/v1/me/budgets",
+   "summary": "",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myBudgets.200"
+    }
+   }
+  },
+  {
+   "id": "privacyRequest",
+   "method": "POST",
+   "path": "/api/v1/me/requests",
+   "summary": "Request access to or erasure of own data (K17)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.privacyRequest.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.privacyRequest.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.privacyRequest.202"
+    }
+   }
+  },
+  {
+   "id": "myAssistant",
+   "method": "GET",
+   "path": "/api/v1/me/assistant",
+   "summary": "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myAssistant.200"
+    },
+    "404": {
+     "application/problem+json": "op.myAssistant.404"
+    }
+   }
+  },
+  {
+   "id": "activateMyAssistant",
+   "method": "PUT",
+   "path": "/api/v1/me/assistant",
+   "summary": "Activate the personal instance of the admitted personal assistant for oneself; no new admission",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.activateMyAssistant.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.activateMyAssistant.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.activateMyAssistant.200"
+    },
+    "403": {
+     "application/problem+json": "op.activateMyAssistant.403"
+    }
+   }
+  },
+  {
+   "id": "startTask",
+   "method": "POST",
+   "path": "/api/v1/me/tasks",
+   "summary": "Give an own agent a task; starts an interactive K06 session under the caller's delegation",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.startTask.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.startTask.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.startTask.201"
+    },
+    "403": {
+     "application/problem+json": "op.startTask.403"
+    },
+    "503": {
+     "application/problem+json": "op.startTask.503"
+    }
+   }
+  },
+  {
+   "id": "getTask",
+   "method": "GET",
+   "path": "/api/v1/me/tasks/{session}",
+   "summary": "State of an own agent session with its task plan (steps and their states)",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "session",
+     "in": "path",
+     "required": true,
+     "schema": "op.getTask.parameter.session"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getTask.200"
+    },
+    "404": {
+     "application/problem+json": "op.getTask.404"
+    }
+   }
+  },
+  {
+   "id": "continueTask",
+   "method": "POST",
+   "path": "/api/v1/me/tasks/{session}/messages",
+   "summary": "Answer the agent's question or continue the task in the same session",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "session",
+     "in": "path",
+     "required": true,
+     "schema": "op.continueTask.parameter.session"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.continueTask.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.continueTask.request"
+    }
+   },
+   "responses": {
+    "202": {},
+    "409": {
+     "application/problem+json": "op.continueTask.409"
+    }
+   }
+  },
+  {
+   "id": "myReferrals",
+   "method": "GET",
+   "path": "/api/v1/me/referrals",
+   "summary": "Referrals (K11 3.4) the caller may decide; never the caller's own declarations",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myReferrals.200"
+    }
+   }
+  },
+  {
+   "id": "decideMyReferral",
+   "method": "POST",
+   "path": "/api/v1/me/referrals/{referral}",
+   "summary": "Confirm or reject a referral with a justification; forwarded to K11 (I-06)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "referral",
+     "in": "path",
+     "required": true,
+     "schema": "op.decideMyReferral.parameter.referral"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideMyReferral.request"
+    }
+   },
+   "responses": {
+    "204": {},
+    "403": {
+     "application/problem+json": "op.decideMyReferral.403"
+    }
+   }
+  },
+  {
+   "id": "myStandingOrders",
+   "method": "GET",
+   "path": "/api/v1/me/standing-orders",
+   "summary": "",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myStandingOrders.200"
+    }
+   }
+  },
+  {
+   "id": "signStandingOrder",
+   "method": "POST",
+   "path": "/api/v1/me/standing-orders",
+   "summary": "Sign a standing order with the order key after a fresh sign-in (K02 LLD part 2, 6.1)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.signStandingOrder.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.signStandingOrder.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.signStandingOrder.201"
+    },
+    "403": {
+     "application/problem+json": "op.signStandingOrder.403"
+    }
+   }
+  },
+  {
+   "id": "revokeStandingOrder",
+   "method": "DELETE",
+   "path": "/api/v1/me/standing-orders/{order}",
+   "summary": "",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "order",
+     "in": "path",
+     "required": true,
+     "schema": "op.revokeStandingOrder.parameter.order"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {}
+   }
+  },
+  {
+   "id": "enrolOrderKey",
+   "method": "POST",
+   "path": "/api/v1/me/order-keys",
+   "summary": "Enrol the order key: WebAuthn registration result; K02 creates the K18 half",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.enrolOrderKey.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.enrolOrderKey.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.enrolOrderKey.201"
+    }
+   }
+  },
+  {
+   "id": "revokeOrderKey",
+   "method": "DELETE",
+   "path": "/api/v1/me/order-keys",
+   "summary": "Revoke the own order key; all standing orders signed with it end",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "204": {}
+   }
+  },
+  {
+   "id": "myInbox",
+   "method": "GET",
+   "path": "/api/v1/me/inbox",
+   "summary": "Inbound requests to the caller's agents that no inbound order covers",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myInbox.200"
+    }
+   }
+  },
+  {
+   "id": "decideInboundRequest",
+   "method": "POST",
+   "path": "/api/v1/me/inbox/{request}",
+   "summary": "Accept (the agent runs it as a user request of the caller) or decline",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.decideInboundRequest.parameter.request"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideInboundRequest.request"
+    }
+   },
+   "responses": {
+    "204": {}
+   }
+  },
+  {
+   "id": "myAgentActivity",
+   "method": "GET",
+   "path": "/api/v1/me/activity",
+   "summary": "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "since",
+     "in": "query",
+     "required": false,
+     "schema": "op.myAgentActivity.parameter.since"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myAgentActivity.200"
+    }
+   }
+  },
+  {
+   "id": "reviewMyDelegations",
+   "method": "POST",
+   "path": "/api/v1/me/delegations/reviews",
+   "summary": "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewMyDelegations.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reviewMyDelegations.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.reviewMyDelegations.200"
+    },
+    "403": {
+     "application/problem+json": "op.reviewMyDelegations.403"
+    }
+   }
+  },
+  {
+   "id": "agentDirectory",
+   "method": "GET",
+   "path": "/api/v1/directory",
+   "summary": "Agents the caller may ask (K04 LLD 3.3)",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "q",
+     "in": "query",
+     "required": false,
+     "schema": "op.agentDirectory.parameter.q"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.agentDirectory.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.requestAgent.request": {
+    "type": "object",
+    "required": [
+     "request"
+    ],
+    "properties": {
+     "request": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+     },
+     "reply_by": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k01-api.AgentRequest": {
+    "type": "object",
+    "required": [
+     "id",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "received",
+       "waiting_for_person",
+       "running",
+       "answered",
+       "declined",
+       "expired"
+      ]
+     },
+     "answer": {
+      "type": "string",
+      "description": "Only the part released by the receiving agent's disclose step"
+     },
+     "answered": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.requestAgent.202": {
+    "$ref": "#/$defs/k01-api.AgentRequest"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.requestAgent.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.requestAgent.parameter.agent": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.requestAgent.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getAgentRequest.200": {
+    "$ref": "#/$defs/k01-api.AgentRequest"
+   },
+   "op.getAgentRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAgentRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Conversation": {
+    "type": "object",
+    "required": [
+     "id",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "title": {
+      "type": "string",
+      "description": "Beginning of the first question; missing until there is one"
+     },
+     "channel": {
+      "$ref": "#/$defs/k05-assistant.Channel"
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "last_activity": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k05-assistant.Channel": {
+    "description": "Where the person writes",
+    "type": "string",
+    "enum": [
+     "web",
+     "teams",
+     "mcp",
+     "rest",
+     "slack"
+    ]
+   },
+   "op.listConversations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k05-assistant.Conversation"
+    }
+   },
+   "op.listConversations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listConversations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "k05-assistant.Language": {
+    "description": "Language the person works in. An answer has the language of its question; this one counts when the question does not show it.\n",
+    "type": "string",
+    "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+   },
+   "op.startConversation.request": {
+    "type": "object",
+    "properties": {
+     "language": {
+      "$ref": "#/$defs/k05-assistant.Language"
+     }
+    }
+   },
+   "op.startConversation.201": {
+    "$ref": "#/$defs/k05-assistant.Conversation"
+   },
+   "op.startConversation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k05-assistant.ConversationWithTurns": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k05-assistant.Conversation"
+     },
+     {
+      "type": "object",
+      "required": [
+       "turns"
+      ],
+      "properties": {
+       "turns": {
+        "description": "Questions with their answers, oldest first",
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k05-assistant.Answer"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k05-assistant.Answer": {
+    "type": "object",
+    "required": [
+     "id",
+     "question",
+     "outcome",
+     "made_by_ai",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "made_by_ai": {
+      "description": "Always there. Whoever shows the answer to a person says with it that an AI has made it (EU AI Act Art. 50(1); hard limit H-04 in k18-feature-catalogue.yaml).\n",
+      "type": "boolean",
+      "const": true
+     },
+     "question": {
+      "type": "string"
+     },
+     "asked": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "outcome": {
+      "description": "answered: with claims; abstained: the assistant does not answer, for the reason in abstention; unavailable: it could not find out, because a part it needs did not work\n",
+      "type": "string",
+      "enum": [
+       "answered",
+       "abstained",
+       "unavailable"
+      ]
+     },
+     "claims": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Claim"
+      }
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status",
+      "description": "Only with claims"
+     },
+     "abstention": {
+      "type": "string",
+      "enum": [
+       "no_evidence",
+       "insufficient",
+       "contradictory",
+       "outdated",
+       "not_allowed_model"
+      ]
+     },
+     "unavailable": {
+      "description": "With the outcome unavailable, what was missing: the knowledge (K09), the models (K10), or room in a budget for them (K16). The exact error is in the evidence entry.\n",
+      "type": "string",
+      "enum": [
+       "knowledge",
+       "model",
+       "budget"
+      ]
+     },
+     "conflicting": {
+      "description": "With contradictory, the sources that contradict each other",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "differing": {
+      "description": "Sources that contradict the answer but rank lower (K05 LLD 2.3); shown with status and date",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "completeness": {
+      "description": "Whether every source that was asked has answered",
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "unavailable"
+      ]
+     },
+     "missing_source_types": {
+      "description": "Only with partial; source standards that did not answer, without counts",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "memory": {
+      "description": "What the person's own memory (K12) did for the form of the answer: applied, none (it has no preference that fits), or unavailable (nobody knows, because it did not answer)\n",
+      "type": "string",
+      "enum": [
+       "applied",
+       "none",
+       "unavailable"
+      ]
+     },
+     "removed_claims": {
+      "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
+      "type": "integer",
+      "minimum": 1
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef",
+      "description": "Entry f.answer"
+     }
+    }
+   },
+   "k05-assistant.Claim": {
+    "description": "One verified sentence or paragraph of an answer",
+    "type": "object",
+    "required": [
+     "text",
+     "citations",
+     "status"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "citations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status"
+     }
+    }
+   },
+   "k05-assistant.Citation": {
+    "description": "A passage K09 released for this answer",
+    "type": "object",
+    "required": [
+     "passage",
+     "status"
+    ],
+    "properties": {
+     "passage": {
+      "description": "K09 gives out the passage again under this ID, after a new check of the person's rights",
+      "$ref": "#/$defs/common.Id"
+     },
+     "original": {
+      "description": "The object of K09 the passage is from; for a statement the statement itself",
+      "$ref": "#/$defs/common.Id"
+     },
+     "title": {
+      "type": "string",
+      "description": "Missing when the source gives none"
+     },
+     "link": {
+      "type": "string",
+      "format": "uri"
+     },
+     "quote": {
+      "description": "The passage or its beginning. Only in the answer to the question itself; a conversation keeps no text of sources.\n",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status"
+     },
+     "route": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live"
+      ]
+     },
+     "modified": {
+      "description": "When the original was last changed, or the statement was written",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "valid_until": {
+      "description": "End of the validity of a statement; it can be over",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "Entry with which K09 released the passage",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k05-assistant.Status": {
+    "description": "The weakest status among the evidence behind it (K05 LLD 2.4)",
+    "type": "string",
+    "enum": [
+     "authoritative",
+     "reviewed",
+     "proven",
+     "proposal"
+    ]
+   },
+   "op.getConversation.200": {
+    "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
+   },
+   "op.getConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Question": {
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "properties": {
+     "question": {
+      "$ref": "#/$defs/k05-assistant.QuestionText"
+     },
+     "stream": {
+      "type": "boolean",
+      "default": false,
+      "description": "Answer with a stream of events"
+     },
+     "spaces": {
+      "$ref": "#/$defs/k05-assistant.Spaces"
+     }
+    }
+   },
+   "k05-assistant.QuestionText": {
+    "description": "The question, with at least one character that is not a space",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 8000,
+    "pattern": "\\S"
+   },
+   "k05-assistant.Spaces": {
+    "description": "Only knowledge of these knowledge spaces (K09); they must be within the token's scope",
+    "type": "array",
+    "maxItems": 50,
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.SpaceId"
+    }
+   },
+   "k09-retrieval.SpaceId": {
+    "description": "Short name of a knowledge space, unique in its area. A token can be narrowed to it with the scope read:space/<id>.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "op.ask.request": {
+    "$ref": "#/$defs/k05-assistant.Question"
+   },
+   "op.ask.200": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.ask.200.2": {
+    "type": "string"
+   },
+   "k05-assistant.Progress": {
+    "description": "Event status; what the assistant does from now on",
+    "type": "object",
+    "required": [
+     "step"
+    ],
+    "properties": {
+     "step": {
+      "type": "string",
+      "enum": [
+       "planning",
+       "retrieval",
+       "composition"
+      ]
+     }
+    }
+   },
+   "op.ask.event.status": {
+    "$ref": "#/$defs/k05-assistant.Progress"
+   },
+   "op.ask.event.claim": {
+    "$ref": "#/$defs/k05-assistant.Claim"
+   },
+   "op.ask.event.done": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.ask.event.error": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Feedback": {
+    "type": "object",
+    "required": [
+     "class"
+    ],
+    "properties": {
+     "class": {
+      "type": "string",
+      "enum": [
+       "helpful",
+       "wrong",
+       "incomplete",
+       "outdated"
+      ]
+     },
+     "correction": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "What would have been right",
+      "in the words of the person": null
+     }
+    }
+   },
+   "op.giveFeedback.request": {
+    "$ref": "#/$defs/k05-assistant.Feedback"
+   },
+   "op.giveFeedback.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.parameter.answer": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k09-retrieval.RetrievalRequest": {
+    "type": "object",
+    "required": [
+     "query"
+    ],
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "top_k": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+     },
+     "mode": {
+      "description": "auto: index and live sources; index or live: only these",
+      "type": "string",
+      "enum": [
+       "auto",
+       "index",
+       "live"
+      ],
+      "default": "auto"
+     },
+     "spaces": {
+      "description": "Restrict to knowledge spaces (must be within the token's scope)",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/$defs/k09-retrieval.SpaceId"
+      }
+     },
+     "statements_only": {
+      "type": "boolean",
+      "default": false
+     },
+     "min_status": {
+      "description": "Statements only from this status on: proposal, proven, reviewed, authoritative",
+      "$ref": "#/$defs/k09-retrieval.StatementStatus"
+     },
+     "languages": {
+      "description": "Only passages in these languages; passages of an unknown language are left out",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z]{2}$"
+      }
+     },
+     "deadline_ms": {
+      "type": "integer",
+      "minimum": 200,
+      "maximum": 10000,
+      "default": 2000
+     }
+    }
+   },
+   "k09-retrieval.StatementStatus": {
+    "type": "string",
+    "enum": [
+     "proposal",
+     "proven",
+     "reviewed",
+     "authoritative",
+     "invalid",
+     "rejected"
+    ]
+   },
+   "op.search.request": {
+    "$ref": "#/$defs/k09-retrieval.RetrievalRequest"
+   },
+   "k09-retrieval.RetrievalResult": {
+    "type": "object",
+    "required": [
+     "snapshot",
+     "completeness",
+     "evidence"
+    ],
+    "properties": {
+     "snapshot": {
+      "type": "object",
+      "required": [
+       "index_generation",
+       "deletion_watermark"
+      ],
+      "properties": {
+       "index_generation": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Generation of the indexes of the area; 0 while it has none"
+       },
+       "deletion_watermark": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Number of the last deletion the answer takes into account"
+       },
+       "policy_version": {
+        "description": "Policies K03 decided with. Only together with evidence: without it nobody can tell whether nothing was found or nothing was allowed.\n",
+        "type": "string"
+       }
+      }
+     },
+     "completeness": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "unavailable"
+      ]
+     },
+     "missing_source_types": {
+      "description": "Only with partial; source standards that did not answer, without counts",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "mode": {
+      "description": "How the index was searched: hybrid by words and by vectors, fulltext only by words, vector only by vectors because the other index did not answer. Missing when no index was searched.\n",
+      "type": "string",
+      "enum": [
+       "hybrid",
+       "fulltext",
+       "vector"
+      ]
+     },
+     "evidence": {
+      "description": "Best hits first",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k09-retrieval.Evidence"
+      }
+     }
+    }
+   },
+   "k09-retrieval.Evidence": {
+    "type": "object",
+    "required": [
+     "passage",
+     "text",
+     "anchor",
+     "source",
+     "route",
+     "data_class",
+     "evidence"
+    ],
+    "properties": {
+     "passage": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "text": {
+      "type": "string"
+     },
+     "anchor": {
+      "$ref": "#/$defs/k09-retrieval.Anchor"
+     },
+     "title": {
+      "type": "string"
+     },
+     "source": {
+      "type": "object",
+      "required": [
+       "standard",
+       "trust"
+      ],
+      "properties": {
+       "standard": {
+        "description": "Standard of the source; statement for a statement kept by K09 itself",
+        "type": "string",
+        "enum": [
+         "graph",
+         "webdav",
+         "imap",
+         "git",
+         "s3",
+         "odata",
+         "rest",
+         "mcp",
+         "files",
+         "statement"
+        ]
+       },
+       "link": {
+        "type": "string",
+        "format": "uri",
+        "description": "Link to the item in the source, if it has one"
+       },
+       "trust": {
+        "$ref": "#/$defs/k09-retrieval.Trust"
+       }
+      }
+     },
+     "modified": {
+      "description": "When the item was last changed in its source; for a statement when it was written",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+     },
+     "route": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live"
+      ]
+     },
+     "data_class": {
+      "$ref": "#/$defs/k09-retrieval.DataClass"
+     },
+     "rights_version": {
+      "type": "integer"
+     },
+     "rights_check": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live_check",
+       "live_search"
+      ],
+      "description": "How the person's right to read was established: indexed rights within the data class's maximum age, a live check in the person's context, or a live search (ADR-0035)"
+     },
+     "statement": {
+      "description": "Only for a statement; what a reader needs to weigh it against others (K05 LLD)",
+      "type": "object",
+      "required": [
+       "id",
+       "status",
+       "origin",
+       "created"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "status": {
+        "$ref": "#/$defs/k09-retrieval.StatementStatus"
+       },
+       "origin": {
+        "$ref": "#/$defs/k09-retrieval.StatementOrigin"
+       },
+       "created": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "valid_from": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "valid_until": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "relations": {
+        "$ref": "#/$defs/k09-retrieval.Relations"
+       }
+      }
+     },
+     "score": {
+      "type": "number"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k09-retrieval.Anchor": {
+    "type": "object",
+    "required": [
+     "object",
+     "revision"
+    ],
+    "properties": {
+     "object": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The object; for a statement the statement itself"
+     },
+     "revision": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "start": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Character offset in the extracted text"
+     },
+     "end": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "page": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "path": {
+      "type": "string",
+      "description": "Element path (e.g. sheet, slide, heading), if any"
+     }
+    }
+   },
+   "k09-retrieval.Trust": {
+    "description": "Derived from who can write, never from where something is stored (ADR-0037). External content counts as untrusted input in agent sessions (K06, I-07).\n",
+    "type": "string",
+    "enum": [
+     "internal",
+     "external"
+    ]
+   },
+   "k09-retrieval.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k09-retrieval.StatementOrigin": {
+    "type": "string",
+    "enum": [
+     "generated",
+     "human"
+    ]
+   },
+   "k09-retrieval.Relations": {
+    "type": "array",
+    "maxItems": 100,
+    "items": {
+     "type": "object",
+     "required": [
+      "kind",
+      "statement"
+     ],
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "supports",
+        "contradicts",
+        "replaces",
+        "related"
+       ]
+      },
+      "statement": {
+       "$ref": "#/$defs/common.Id"
+      }
+     }
+    }
+   },
+   "op.search.200": {
+    "$ref": "#/$defs/k09-retrieval.RetrievalResult"
+   },
+   "op.search.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.200": {
+    "$ref": "#/$defs/k09-retrieval.Evidence"
+   },
+   "op.cite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.parameter.passage": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.Delegation": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.DelegationNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "delegator",
+       "area",
+       "state",
+       "review_due"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "delegator": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "area": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "active",
+         "review_overdue",
+         "expired",
+         "revoked",
+         "closed"
+        ]
+       },
+       "sign_in": {
+        "description": "Proof of the fresh IDM sign-in (at most 5 minutes old) that created, widened or last confirmed the delegation; never the assertion itself.\n",
+        "type": "object",
+        "required": [
+         "assertion_hash",
+         "auth_time"
+        ],
+        "properties": {
+         "assertion_hash": {
+          "$ref": "#/$defs/common.Hash"
+         },
+         "auth_time": {
+          "$ref": "#/$defs/common.Timestamp"
+         },
+         "acr": {
+          "type": "string"
+         },
+         "amr": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "idm_class": {
+        "description": "Capability class of the person's IDM connection; B allows standing delegations only with a fresh sign-in review at most every 7 days",
+        "type": "string",
+        "enum": [
+         "A",
+         "B"
+        ]
+       },
+       "review_due": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "revoked_at": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "revoked_reason": {
+        "$ref": "#/$defs/k02-identity.RevocationReason"
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      }
+     }
+    ]
+   },
+   "k02-identity.DelegationNew": {
+    "type": "object",
+    "required": [
+     "agent",
+     "scopes",
+     "reason",
+     "mode",
+     "autonomy",
+     "expires"
+    ],
+    "properties": {
+     "agent": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "scopes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "reason": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string",
+        "maxLength": 200
+       }
+      }
+     },
+     "task_ref": {
+      "type": "string"
+     },
+     "mode": {
+      "description": "once closes the delegation when its single task grant closes (ADR-0020)",
+      "type": "string",
+      "enum": [
+       "once",
+       "interactive",
+       "standing"
+      ]
+     },
+     "autonomy": {
+      "$ref": "#/$defs/k02-identity.Autonomy"
+     },
+     "valid_from": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "expires": {
+      "description": "Standing delegations at most 90 days ahead",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-identity.Scope": {
+    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
+    "type": "string",
+    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+   },
+   "k02-identity.Autonomy": {
+    "type": "string",
+    "enum": [
+     "assist",
+     "supervised",
+     "unattended"
+    ]
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k02-identity.RevocationReason": {
+    "type": "string",
+    "enum": [
+     "delegator",
+     "responsible",
+     "admin",
+     "deprovisioned",
+     "erasure",
+     "kill_switch",
+     "review_missed",
+     "area_change"
+    ]
+   },
+   "op.myDelegations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k02-identity.Delegation"
+    }
+   },
+   "op.delegate.request": {
+    "$ref": "#/$defs/k02-identity.DelegationNew"
+   },
+   "op.delegate.201": {
+    "$ref": "#/$defs/k02-identity.Delegation"
+   },
+   "op.delegate.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.delegate.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.revokeMyDelegation.parameter.delegation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k16-budget.Budget": {
+    "type": "object",
+    "required": [
+     "scope",
+     "subject",
+     "amount_cents",
+     "period",
+     "kind"
+    ],
+    "properties": {
+     "id": {
+      "description": "Given by K16",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "area": {
+      "description": "Area in which the budget applies; without it the area of the caller's token",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Area"
+       }
+      ]
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "area",
+       "group",
+       "user",
+       "agent"
+      ]
+     },
+     "subject": {
+      "type": "string",
+      "pattern": "^[^\\x00-\\x1f\\x7f]{1,200}$",
+      "description": "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
+     },
+     "amount_cents": {
+      "$ref": "#/$defs/k16-budget.Quantity"
+     },
+     "currency": {
+      "description": "The one currency of the installation; whoever has prices in another converts them (K10)",
+      "type": "string",
+      "enum": [
+       "EUR"
+      ],
+      "default": "EUR"
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "kind": {
+      "description": "A hard budget refuses what does not fit; a soft one only reports its thresholds",
+      "type": "string",
+      "enum": [
+       "hard",
+       "soft"
+      ]
+     },
+     "thresholds": {
+      "description": "Percentages of the amount at which k16.budget.threshold is published, once per period",
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      },
+      "default": [
+       80,
+       100
+      ]
+     },
+     "used_cents": {
+      "description": "Used in the running period; with mine by the caller alone. Missing where it would show single people",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
+     },
+     "reserved_cents": {
+      "description": "Reserved by calls that are still running, shown as used_cents is",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
+     },
+     "exhausted": {
+      "description": "A hard budget has refused a call or is used up in the running period; for budgets of people only with mine",
+      "type": "boolean",
+      "readOnly": true
+     }
+    }
+   },
+   "k16-budget.Quantity": {
+    "description": "A number of things, or an amount in whole cents, as the unit of a limit says",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000000000
+   },
+   "k16-budget.Cents": {
+    "description": "Costs in cents of the installation's currency, EUR, with fractions, because a model call often costs less than a cent. K16 counts in steps of 0.0001 cent and rounds up.\n",
+    "type": "number",
+    "minimum": 0,
+    "maximum": 100000000000
+   },
+   "op.myBudgets.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k16-budget.Budget"
+    }
+   },
+   "op.privacyRequest.request": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "access",
+       "erasure",
+       "rectification",
+       "objection"
+      ]
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   },
+   "op.privacyRequest.202": {
+    "type": "object",
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "op.privacyRequest.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k02-identity.Deployment": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.DeploymentNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "agent",
+       "state"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "agent": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "pending_admission",
+         "admitted",
+         "withdrawn"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "k02-identity.DeploymentNew": {
+    "type": "object",
+    "required": [
+     "manifest_hash",
+     "environment"
+    ],
+    "properties": {
+     "manifest_hash": {
+      "description": "Hash of the admitted K04 version's manifest; an agent is configuration, not an image",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "sandbox_class": {
+      "description": "K06 sandbox template the deployment runs in (K06 LLD 1.1); the image digest is the template's",
+      "type": "string",
+      "enum": [
+       "session",
+       "extraction"
+      ],
+      "default": "session"
+     },
+     "environment": {
+      "type": "string",
+      "enum": [
+       "test",
+       "production"
+      ]
+     },
+     "admission_ref": {
+      "type": "string"
+     },
+     "person": {
+      "description": "Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a definition admitted with personal true; one production deployment per person.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
+     },
+     "handle": {
+      "description": "Address in the agent directory and for inbound requests (K04 LLD 3.3)",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     }
+    }
+   },
+   "op.myAssistant.200": {
+    "$ref": "#/$defs/k02-identity.Deployment"
+   },
+   "op.myAssistant.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.request": {
+    "type": "object",
+    "properties": {
+     "listed": {
+      "type": "boolean",
+      "default": false,
+      "description": "List the instance in the agent directory (K04 LLD 3.3)"
+     }
+    }
+   },
+   "op.activateMyAssistant.200": {
+    "$ref": "#/$defs/k02-identity.Deployment"
+   },
+   "op.activateMyAssistant.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activateMyAssistant.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.startTask.request": {
+    "type": "object",
+    "required": [
+     "agent",
+     "message"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "maxLength": 128,
+      "description": "Handle of the caller's personal instance or of an agent the caller has delegated to"
+     },
+     "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+     }
+    }
+   },
+   "k06-runtime.Session": {
+    "type": "object",
+    "required": [
+     "id",
+     "run",
+     "agent",
+     "mode",
+     "state",
+     "flags",
+     "started"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "agent": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "interactive",
+       "trigger",
+       "workflow",
+       "test"
+      ]
+     },
+     "state": {
+      "$ref": "#/$defs/k06-runtime.SessionState"
+     },
+     "flags": {
+      "$ref": "#/$defs/k06-runtime.Flags"
+     },
+     "steps": {
+      "type": "integer"
+     },
+     "question": {
+      "type": "string",
+      "description": "Open question to the person, in state waiting"
+     },
+     "pending_actions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "answer": {
+      "type": "string"
+     },
+     "signals": {
+      "type": "object",
+      "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party",
+      "properties": {
+       "verification_needed": {
+        "type": "boolean",
+        "description": "The question needs level E1; K01 offers the verification step of its channel"
+       },
+       "handover": {
+        "type": "object",
+        "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action",
+        "required": [
+         "reason"
+        ],
+        "properties": {
+         "reason": {
+          "type": "string",
+          "enum": [
+           "not-allowed",
+           "complaint",
+           "caller-request",
+           "unclear",
+           "other"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Summary for the person; passed on marked as untrusted"
+         }
+        }
+       }
+      }
+     },
+     "started": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "ended": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "end_reason": {
+      "type": "string",
+      "enum": [
+       "done",
+       "failed",
+       "stopped",
+       "killed",
+       "limit",
+       "timeout",
+       "revoked"
+      ]
+     }
+    }
+   },
+   "k06-runtime.SessionState": {
+    "type": "string",
+    "enum": [
+     "starting",
+     "running",
+     "waiting",
+     "blocked",
+     "ended"
+    ]
+   },
+   "k06-runtime.Flags": {
+    "type": "object",
+    "description": "Rule of two flags (I-07); only ever switch on within a session",
+    "required": [
+     "untrusted_input",
+     "sensitive_data",
+     "external_effect"
+    ],
+    "properties": {
+     "untrusted_input": {
+      "type": "boolean"
+     },
+     "sensitive_data": {
+      "type": "boolean"
+     },
+     "external_effect": {
+      "type": "boolean"
+     }
+    }
+   },
+   "op.startTask.201": {
+    "$ref": "#/$defs/k06-runtime.Session"
+   },
+   "op.startTask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startTask.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k02-identity.TaskPlan": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-identity.TaskPlanNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "principal",
+       "agent",
+       "delegation",
+       "mandate",
+       "state",
+       "signature",
+       "step_states",
+       "evidence"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "principal": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "agent": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "delegation": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "mandate": {
+        "$ref": "#/$defs/k02-identity.Mandate"
+       },
+       "state": {
+        "description": "failed means a step failed twice; the plan is closed and the agent reports to the person",
+        "type": "string",
+        "enum": [
+         "signed",
+         "closed",
+         "failed",
+         "expired"
+        ]
+       },
+       "signature": {
+        "description": "JWS over the RFC 8785 canonical plan, ML-DSA-65, K18 purpose k02.task-plan",
+        "$ref": "#/$defs/common.Signature"
+       },
+       "step_states": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k02-identity.StepState"
+        }
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      }
+     }
+    ]
+   },
+   "k02-identity.TaskPlanNew": {
+    "description": "Filed by the agent runtime for its open task grant. Principal, agent, delegation and mandate come from the grant.",
+    "type": "object",
+    "required": [
+     "task_grant",
+     "purpose",
+     "deadline",
+     "steps"
+    ],
+    "properties": {
+     "task_grant": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "purpose": {
+      "type": "string",
+      "description": "From the K03 purpose catalogue"
+     },
+     "summary": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "What the task does, shown to the person"
+     },
+     "deadline": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "Not after the grant's expiry"
+     },
+     "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+       "$ref": "#/$defs/k02-identity.PlanStep"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.PlanStep": {
+    "type": "object",
+    "required": [
+     "number",
+     "crossing",
+     "kind",
+     "action",
+     "target",
+     "scopes",
+     "data_class",
+     "estimate"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+     },
+     "crossing": {
+      "description": "Component that receives and consumes the step token. k05 takes assistant steps (kind ask): it holds no credential and reaches K09 and K10 only with derived step tokens (K02 LLD part 2, 4.1). k01 takes disclosure steps (kind disclose): it releases an answer to a requester (ADR-0022); and delivery steps (kind deliver): it posts a result to the plan's principal only (K06 LLD 4.2).\n",
+      "type": "string",
+      "enum": [
+       "k01",
+       "k05",
+       "k09",
+       "k10",
+       "k11"
+      ]
+     },
+     "kind": {
+      "description": "Determines the lifetime cap of the step token (reads, disclose and deliver 30 s; model calls, writes and ask 180 s). ask only with crossing k05, disclose and deliver only with k01, and vice versa. Step scopes must use a matching mode: read for read, model_call, ask and deliver; write, change or delete for write; disclose for disclose. A deliver step has target k01:principal and is not an external effect (K06 LLD 4.2).\n",
+      "type": "string",
+      "enum": [
+       "read",
+       "model_call",
+       "write",
+       "ask",
+       "disclose",
+       "deliver"
+      ]
+     },
+     "action": {
+      "description": "Action type from k11.action-types.v1, tool id with version, retrieval operation or model use",
+      "type": "string",
+      "maxLength": 128
+     },
+     "target": {
+      "description": "Source, model route or target system with resource, e.g. graph:mailbox/self; for ask k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>; for an agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>\n",
+      "type": "string",
+      "maxLength": 256
+     },
+     "scopes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "data_class": {
+      "type": "string",
+      "description": "From the K03 data class catalogue"
+     },
+     "estimate": {
+      "description": "Estimated duration in seconds; the step token's lifetime, capped by kind",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Mandate": {
+    "description": "The reason to act now. Without a mandate no right can be obtained, even under a valid delegation.",
+    "oneOf": [
+     {
+      "type": "object",
+      "title": "User request",
+      "required": [
+       "kind",
+       "run"
+      ],
+      "properties": {
+       "kind": {
+        "const": "user_request"
+       },
+       "run": {
+        "$ref": "#/$defs/common.Id",
+        "description": "Run of the person's request; the person's current access token is forwarded"
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "title": "Standing order fire",
+      "required": [
+       "kind",
+       "order",
+       "scheduled"
+      ],
+      "properties": {
+       "kind": {
+        "const": "standing_order"
+       },
+       "order": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "scheduled": {
+        "$ref": "#/$defs/common.Timestamp",
+        "description": "Scheduled time of this fire"
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "title": "Inbound agent request (ADR-0022)",
+      "required": [
+       "kind",
+       "request",
+       "order"
+      ],
+      "properties": {
+       "kind": {
+        "const": "agent_request"
+       },
+       "request": {
+        "$ref": "#/$defs/common.Id",
+        "description": "Inbound request recorded by K01 (t.request)"
+       },
+       "order": {
+        "$ref": "#/$defs/common.Id",
+        "description": "The receiving person's inbound standing order that covers the request"
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "title": "Workflow step",
+      "required": [
+       "kind",
+       "workflow_run",
+       "step"
+      ],
+      "properties": {
+       "kind": {
+        "const": "workflow_step"
+       },
+       "workflow_run": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "step": {
+        "type": "string",
+        "maxLength": 64
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   },
+   "common.Signature": {
+    "description": "JWS per RFC 7515, compact or detached (empty payload).",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+   },
+   "k02-identity.StepState": {
+    "type": "object",
+    "required": [
+     "number",
+     "state",
+     "attempts"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "token_issued",
+       "done",
+       "failed",
+       "unresolved",
+       "blocked",
+       "unknown"
+      ]
+     },
+     "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+     },
+     "last": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.getTask.200": {
+    "type": "object",
+    "required": [
+     "session"
+    ],
+    "properties": {
+     "session": {
+      "$ref": "#/$defs/k06-runtime.Session"
+     },
+     "plan": {
+      "$ref": "#/$defs/k02-identity.TaskPlan"
+     }
+    }
+   },
+   "op.getTask.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTask.parameter.session": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.continueTask.request": {
+    "type": "object",
+    "required": [
+     "message"
+    ],
+    "properties": {
+     "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+     }
+    }
+   },
+   "op.continueTask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.continueTask.parameter.session": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.continueTask.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k11-action.Referral": {
+    "description": "A declaration that waits for a person. The person sees the normalised parameters, what the detectors found and which rule asks for the decision, in words.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "declaration",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "confirmed",
+       "rejected",
+       "expired"
+      ]
+     },
+     "action": {
+      "type": "string"
+     },
+     "tool": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "principal": {
+      "type": "string",
+      "description": "Pseudonym of the person the action is for"
+     },
+     "agent": {
+      "type": "string",
+      "description": "Pseudonym of the agent that declared it"
+     },
+     "parameters": {
+      "type": "object"
+     },
+     "params_hash": {
+      "description": "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "facts": {
+      "$ref": "#/$defs/k11-rulebook.Facts"
+     },
+     "rules": {
+      "description": "Rules that ask for the decision, as <id>@<version>",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "reasons": {
+      "description": "The same rules in words",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "approver": {
+      "type": "string",
+      "description": "Pseudonym of the person who decided"
+     },
+     "expires": {
+      "description": "While pending, the end of the time for the decision (24 h); after a confirmation, the end of its validity for a new declaration (default 15 min, at most 24 h)\n",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k11-rulebook.Facts": {
+    "description": "What the detectors found in the parameters and the content: numbers and codes, never a value they found, so facts can be hashed and shown. K11 and K20 have independent detectors; the corpus k11-detector-corpus.yaml says what both have to find (K20 LLD 3).\n",
+    "type": "object",
+    "required": [
+     "recipients",
+     "ibans",
+     "attachments",
+     "amounts",
+     "personal_data"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "recipients": {
+      "type": "object",
+      "required": [
+       "count",
+       "internal",
+       "external_domains"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different addresses"
+       },
+       "internal": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Those in a domain of the organisation"
+       },
+       "external_domains": {
+        "description": "Domains of the others in lower case and ASCII form, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 253
+        }
+       }
+      }
+     },
+     "ibans": {
+      "type": "object",
+      "required": [
+       "count",
+       "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different account numbers"
+       },
+       "forms": {
+        "description": "How they were written, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "base64",
+          "plain",
+          "separated",
+          "split",
+          "words"
+         ]
+        }
+       }
+      }
+     },
+     "attachments": {
+      "type": "object",
+      "required": [
+       "count",
+       "bytes",
+       "types",
+       "signs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "bytes": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "types": {
+        "description": "Media types by the content, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "maxLength": 128
+        }
+       },
+       "signs": {
+        "description": "archive, encrypted and executable by the content; sensitive_name by the name; mismatch when name and content do not fit together\n",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "archive",
+          "encrypted",
+          "executable",
+          "mismatch",
+          "sensitive_name"
+         ]
+        }
+       }
+      }
+     },
+     "amounts": {
+      "description": "Amounts of money in the text, a number next to the mark of a currency",
+      "type": "object",
+      "required": [
+       "count",
+       "largest_cents"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different amounts"
+       },
+       "largest_cents": {
+        "description": "Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything above. Where a number can be read in two ways, the larger one counts.\n",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       }
+      }
+     },
+     "personal_data": {
+      "type": "object",
+      "required": [
+       "count",
+       "classes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "count": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Different values"
+       },
+       "classes": {
+        "description": "Classes that were found, sorted, each once",
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "email",
+          "iban",
+          "national_id",
+          "phone"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.myReferrals.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k11-action.Referral"
+    }
+   },
+   "op.decideMyReferral.request": {
+    "type": "object",
+    "required": [
+     "decision",
+     "justification"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "confirm",
+       "reject"
+      ]
+     },
+     "justification": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 2000
+     }
+    }
+   },
+   "op.decideMyReferral.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.parameter.referral": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.StandingOrder": {
+    "type": "object",
+    "required": [
+     "id",
+     "signer",
+     "content",
+     "content_hash",
+     "signatures",
+     "state",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "signer": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "content": {
+      "$ref": "#/$defs/k02-identity.StandingOrderContent"
+     },
+     "content_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "signatures": {
+      "description": "Passkey signature (classical) and ML-DSA-65 signature from K18 ring k02.order/<pseudonym>; valid only with both",
+      "$ref": "#/$defs/common.SignatureSet"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "expired",
+       "revoked",
+       "ended"
+      ]
+     },
+     "ended_reason": {
+      "type": "string",
+      "enum": [
+       "signer",
+       "key_revoked",
+       "deprovisioned",
+       "suspended",
+       "erasure",
+       "delegation_ended",
+       "agent_withdrawn",
+       "kill_switch",
+       "review_missed"
+      ]
+     },
+     "last_fired": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k02-identity.StandingOrderContent": {
+    "description": "What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of schedule (recurring task) or inbound (requests from other agents, ADR-0022).\n",
+    "type": "object",
+    "required": [
+     "agent",
+     "delegation",
+     "task",
+     "scopes",
+     "resources",
+     "expires",
+     "delivery"
+    ],
+    "oneOf": [
+     {
+      "required": [
+       "schedule"
+      ]
+     },
+     {
+      "required": [
+       "inbound"
+      ]
+     }
+    ],
+    "properties": {
+     "agent": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "task": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "The task in the person's words"
+     },
+     "scopes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "resources": {
+      "description": "Only resources the signer owns (own mailbox, own files, own calendar) or sources whose rights K09 holds",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string",
+       "maxLength": 256
+      }
+     },
+     "schedule": {
+      "$ref": "#/$defs/k02-identity.Schedule"
+     },
+     "inbound": {
+      "$ref": "#/$defs/k02-identity.InboundRule"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "At most 90 days after signing"
+     },
+     "delivery": {
+      "type": "string",
+      "enum": [
+       "web",
+       "teams",
+       "mail",
+       "slack"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Schedule": {
+    "type": "object",
+    "required": [
+     "cron",
+     "time_zone"
+    ],
+    "properties": {
+     "cron": {
+      "type": "string",
+      "description": "Five fields; weekday 0 is Sunday (K06 LLD 5.1)"
+     },
+     "time_zone": {
+      "type": "string",
+      "description": "IANA time zone"
+     },
+     "lead_time": {
+      "type": "string",
+      "format": "duration",
+      "default": "PT2M",
+      "description": "How early a fire may obtain its grant"
+     },
+     "max_lateness": {
+      "type": "string",
+      "format": "duration",
+      "default": "PT1H"
+     }
+    }
+   },
+   "k02-identity.InboundRule": {
+    "description": "Which requests the person's agent may answer without asking the person (ADR-0022)",
+    "type": "object",
+    "required": [
+     "requesters",
+     "max_per_day"
+    ],
+    "properties": {
+     "requesters": {
+      "description": "People, groups, agents or registered partners (ADR-0027) whose requests the order covers",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "ref"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "person",
+          "group",
+          "agent",
+          "partner"
+         ]
+        },
+        "ref": {
+         "type": "string",
+         "maxLength": 256,
+         "description": "Pseudonym, group id, agent pseudonym or K02 registered partner id"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "max_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.myStandingOrders.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k02-identity.StandingOrder"
+    }
+   },
+   "k02-identity.StandingOrderNew": {
+    "type": "object",
+    "required": [
+     "content",
+     "passkey_assertion"
+    ],
+    "properties": {
+     "content": {
+      "$ref": "#/$defs/k02-identity.StandingOrderContent"
+     },
+     "passkey_assertion": {
+      "description": "WebAuthn assertion whose challenge is the SHA-256 of the canonical content; K02 then has K18 add the ML-DSA-65 signature with the person's order key",
+      "type": "object",
+      "required": [
+       "credential_id",
+       "authenticator_data",
+       "client_data_json",
+       "signature"
+      ],
+      "properties": {
+       "credential_id": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       },
+       "authenticator_data": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       },
+       "client_data_json": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       },
+       "signature": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       }
+      }
+     }
+    }
+   },
+   "op.signStandingOrder.request": {
+    "$ref": "#/$defs/k02-identity.StandingOrderNew"
+   },
+   "op.signStandingOrder.201": {
+    "$ref": "#/$defs/k02-identity.StandingOrder"
+   },
+   "op.signStandingOrder.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.signStandingOrder.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.revokeStandingOrder.parameter.order": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.OrderKeyNew": {
+    "description": "Enrolment of the person's order key, after a fresh IDM sign-in (at most 5 minutes old)",
+    "type": "object",
+    "required": [
+     "passkey"
+    ],
+    "properties": {
+     "passkey": {
+      "description": "WebAuthn registration response (attestation none or self)",
+      "type": "object",
+      "required": [
+       "credential_id",
+       "public_key",
+       "client_data_json",
+       "attestation_object"
+      ],
+      "properties": {
+       "credential_id": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       },
+       "public_key": {
+        "type": "string",
+        "contentEncoding": "base64url",
+        "description": "COSE key"
+       },
+       "client_data_json": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       },
+       "attestation_object": {
+        "type": "string",
+        "contentEncoding": "base64url"
+       }
+      }
+     }
+    }
+   },
+   "op.enrolOrderKey.request": {
+    "$ref": "#/$defs/k02-identity.OrderKeyNew"
+   },
+   "k02-identity.OrderKey": {
+    "type": "object",
+    "required": [
+     "id",
+     "holder",
+     "passkey_credential",
+     "k18_key",
+     "state",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "holder": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "passkey_credential": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "k18_key": {
+      "$ref": "#/$defs/common.KeyRef",
+      "description": "In ring k02.order/<holder>"
+     },
+     "certificate": {
+      "description": "Optional K22 certificate binding both public keys to the IDM's immutable subject",
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "revoked"
+      ]
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "revoked_at": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "common.KeyRef": {
+    "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
+   },
+   "op.enrolOrderKey.201": {
+    "$ref": "#/$defs/k02-identity.OrderKey"
+   },
+   "op.enrolOrderKey.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k01-api.InboundRequest": {
+    "type": "object",
+    "required": [
+     "id",
+     "agent",
+     "requester",
+     "request",
+     "received"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "agent": {
+      "type": "string",
+      "description": "Handle of the caller's agent that was asked"
+     },
+     "requester": {
+      "type": "object",
+      "required": [
+       "kind",
+       "display"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "person",
+         "agent",
+         "client"
+        ]
+       },
+       "display": {
+        "type": "string"
+       }
+      }
+     },
+     "request": {
+      "type": "string"
+     },
+     "received": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.myInbox.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k01-api.InboundRequest"
+    }
+   },
+   "op.decideInboundRequest.request": {
+    "type": "object",
+    "required": [
+     "decision"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "accept",
+       "decline"
+      ]
+     }
+    }
+   },
+   "op.decideInboundRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k01-api.ActivityItem": {
+    "type": "object",
+    "required": [
+     "time",
+     "agent",
+     "kind",
+     "summary"
+    ],
+    "properties": {
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "agent": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "plan",
+       "step",
+       "request_answered",
+       "standing_order_fire"
+      ]
+     },
+     "state": {
+      "type": "string"
+     },
+     "summary": {
+      "type": "string",
+      "description": "Plan summary or step action and target; never content of other people"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.myAgentActivity.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k01-api.ActivityItem"
+    }
+   },
+   "op.myAgentActivity.parameter.since": {
+    "$ref": "#/$defs/common.Timestamp"
+   },
+   "op.reviewMyDelegations.request": {
+    "type": "object",
+    "required": [
+     "decisions"
+    ],
+    "properties": {
+     "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "delegation",
+        "decision"
+       ],
+       "properties": {
+        "delegation": {
+         "$ref": "#/$defs/common.Id"
+        },
+        "decision": {
+         "type": "string",
+         "enum": [
+          "confirm",
+          "end"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.reviewMyDelegations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k02-identity.Delegation"
+    }
+   },
+   "op.reviewMyDelegations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k04-registry.DirectoryEntry": {
+    "description": "One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022)",
+    "type": "object",
+    "required": [
+     "handle",
+     "entry",
+     "purpose",
+     "accepts",
+     "state"
+    ],
+    "properties": {
+     "handle": {
+      "type": "string",
+      "description": "Address for inbound requests, e.g. hr-assistant or agent of a person's pseudonym"
+     },
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "person": {
+      "type": "string",
+      "description": "Display name of the person the agent acts for, shown only where K03 allows"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "accepts": {
+      "type": "array",
+      "description": "Kinds of request the agent answers, e.g. scheduling, leave balance",
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "paused"
+      ]
+     }
+    }
+   },
+   "op.agentDirectory.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k04-registry.DirectoryEntry"
+    }
+   },
+   "op.agentDirectory.parameter.q": {
+    "type": "string",
+    "maxLength": 200
+   }
+  }
+ }
+}

@@ -49,6 +49,8 @@ type stage struct {
 	unit    *trusttest.Unit
 	// address is that of the unit, also when it is not ready.
 	address string
+	// models are the model gateway, if the unit does the work for the search.
+	models *knowledgetest.Models
 	// source is the one the connector delivers for.
 	source knowledge.Source
 }
@@ -100,6 +102,9 @@ func start(t *testing.T, wanted wish) *stage {
 		settings["WORKERS"] = "2"
 		maps.Copy(settings, knowledgetest.StartExtraction(t, made.Installation))
 		maps.Copy(settings, knowledgetest.StartSearch(t, made.Installation))
+		maps.Copy(settings, knowledgetest.StartVectors(t, made.Installation))
+		made.models = knowledgetest.StartModels(t, made.Kernel)
+		maps.Copy(settings, made.models.Settings)
 	}
 	maps.Copy(settings, wanted.settings)
 	made.unit = made.Start(component(), settings)

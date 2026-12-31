@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/rating"
 )
 
 //go:embed migrations/*.sql
@@ -35,20 +36,28 @@ const (
 	highest = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 )
 
+// Announcer tells other components of an answer, and that somebody has rated one. What it writes into the
+// transaction exists exactly when the answer is kept.
+type Announcer interface {
+	Delivered(ctx context.Context, tx pgx.Tx, turn conversations.Turn, notice conversations.Notice) error
+	Rated(ctx context.Context, tx pgx.Tx, given rating.Rating) error
+}
+
 // Store keeps conversations.
 type Store struct {
 	// Now is the clock: time.Now outside of tests.
 	Now func() time.Time
 
-	database *store.Store
-	keys     Keys
+	database  *store.Store
+	keys      Keys
+	announcer Announcer
 	// questions is how many a conversation takes.
 	questions int
 }
 
 // New returns the store in a database that has the schema of Migrations.
-func New(database *store.Store, keys Keys, questions int) *Store {
-	return &Store{Now: time.Now, database: database, keys: keys, questions: questions}
+func New(database *store.Store, keys Keys, announcer Announcer, questions int) *Store {
+	return &Store{Now: time.Now, database: database, keys: keys, announcer: announcer, questions: questions}
 }
 
 // Start begins a conversation without a question.
@@ -123,15 +132,20 @@ func (s *Store) Read(
 	if err != nil {
 		return conversations.Conversation{}, nil, err
 	}
-	if len(sealed) == 0 {
-		return found.conversation, nil, nil
-	}
-	with, err := s.unlock(ctx, &found)
-	if err != nil {
-		return conversations.Conversation{}, nil, err
-	}
-	turns, err := with.openTurns(sealed)
+	turns, err := s.content(ctx, &found, sealed)
 	return found.conversation, turns, err
+}
+
+// content opens what is said in a conversation: its title and the turns. Without a question there is neither.
+func (s *Store) content(ctx context.Context, found *row, sealed []sealedTurn) ([]conversations.Turn, error) {
+	if len(sealed) == 0 {
+		return nil, nil
+	}
+	with, err := s.unlock(ctx, found)
+	if err != nil {
+		return nil, err
+	}
+	return with.openTurns(sealed)
 }
 
 // unlock opens the key of a conversation and reads its title.

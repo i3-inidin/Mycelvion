@@ -1,5 +1,6 @@
 //! Purpose, run, trace and deadline of a call: reading, writing and passing on.
 
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -41,7 +42,8 @@ impl ContextFault {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trace {
     id: String,
-    parent: String,
+    parent: Option<String>,
+    step: String,
     flags: String,
 }
 
@@ -50,12 +52,13 @@ impl Trace {
     fn start() -> Self {
         Self {
             id: digits(),
-            parent: digits().split_off(16),
+            parent: None,
+            step: new_step(),
             flags: "00".to_owned(),
         }
     }
 
-    /// Reads the header of version 00.
+    /// Reads the header of version 00. The request that carries it is a step of its own.
     fn parse(text: &str) -> Option<Self> {
         let parts: Vec<&str> = text.split('-').collect();
         let ["00", id, parent, flags] = parts[..] else {
@@ -67,7 +70,8 @@ impl Trace {
         let is_whole = is_number(id, 32) && is_number(parent, 16) && is_number(flags, 2);
         (is_whole && is_set(id) && is_set(parent)).then(|| Self {
             id: id.to_owned(),
-            parent: parent.to_owned(),
+            parent: Some(parent.to_owned()),
+            step: new_step(),
             flags: flags.to_owned(),
         })
     }
@@ -78,17 +82,40 @@ impl Trace {
         &self.id
     }
 
-    /// Returns the step of the trace that this call is.
+    /// Returns the step that led to this one. The first step of a trace has none.
     #[must_use]
-    pub fn parent(&self) -> &str {
-        &self.parent
+    pub fn parent(&self) -> Option<&str> {
+        self.parent.as_deref()
     }
 
-    /// Returns the header for the next call, which is a step of its own in the same trace.
-    fn next(&self) -> String {
-        let step = digits().split_off(16);
-        format!("00-{}-{step}-{}", self.id, self.flags)
+    /// Returns this step.
+    #[must_use]
+    pub fn step(&self) -> &str {
+        &self.step
     }
+
+    /// Returns the trace of a step that follows from this one, e.g. a call to another component.
+    #[must_use]
+    pub fn next_step(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            parent: Some(self.step.clone()),
+            step: new_step(),
+            flags: self.flags.clone(),
+        }
+    }
+}
+
+impl fmt::Display for Trace {
+    /// Writes the header that tells the next component which step has led to it.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "00-{}-{}-{}", self.id, self.step, self.flags)
+    }
+}
+
+/// Returns the identifier of a new step.
+fn new_step() -> String {
+    digits().split_off(16)
 }
 
 /// Returns 32 hexadecimal digits that nobody has used before. The last 16 are random.
@@ -106,7 +133,7 @@ pub struct Call {
     pub purpose: String,
     /// The question, action or background job the call belongs to.
     pub run: Id,
-    /// The trace the call is a step of.
+    /// The trace of the call, and which step of it the call is.
     pub trace: Trace,
     /// The time until which the caller can use the answer.
     pub deadline: Option<Timestamp>,
@@ -158,8 +185,8 @@ impl Call {
         })
     }
 
-    /// Sets the headers for a call to the next component. The token is not passed on: it is bound
-    /// to its audience and to the caller's key.
+    /// Sets the headers for a call to the next component, which becomes a step below this one. The
+    /// token is not passed on: it is bound to its audience and to the caller's key.
     ///
     /// # Errors
     ///
@@ -176,7 +203,7 @@ impl Call {
         };
         set(PURPOSE, &self.purpose)?;
         set(RUN, self.run.as_str())?;
-        set(TRACE, &self.trace.next())?;
+        set(TRACE, &self.trace.to_string())?;
         match self.deadline {
             Some(deadline) => set(DEADLINE, &deadline.to_string()),
             None => Ok(()),
@@ -251,10 +278,22 @@ mod tests {
         assert_eq!(second.run, first.run);
         assert_eq!(second.deadline, first.deadline);
         assert_eq!(second.trace.id(), first.trace.id());
-        assert_ne!(second.trace.parent(), first.trace.parent());
+        assert_eq!(second.trace.parent(), Some(first.trace.step()));
+        assert_ne!(second.trace.step(), first.trace.step());
         assert!(second.time_left().unwrap() > Duration::from_secs(50));
         first.deadline = Some(Timestamp::now().before(Duration::from_mins(1)));
         assert_eq!(first.time_left(), Some(Duration::ZERO));
+    }
+
+    #[test]
+    fn steps_follow_one_another_in_one_trace() {
+        let first = Call::start("answer-question").trace;
+        assert_eq!(first.parent(), None);
+        let (second, third) = (first.next_step(), first.next_step());
+        assert_eq!(second.id(), first.id());
+        assert_eq!(second.parent(), Some(first.step()));
+        assert_eq!(third.parent(), Some(first.step()));
+        assert_ne!(second.step(), third.step());
     }
 
     #[test]

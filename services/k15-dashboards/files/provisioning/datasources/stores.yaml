@@ -1,0 +1,23 @@
+# The stores of K15. The companion passes the questions on with the certificate of the dashboards.
+apiVersion: 1
+prune: true
+datasources:
+  - name: Measurements
+    uid: metrics
+    type: prometheus
+    url: http://companion:8480/k15-metrics
+    isDefault: true
+    jsonData:
+      # A unit reports every 10 seconds, at most every minute.
+      timeInterval: 15s
+      prometheusType: Prometheus
+      manageAlerts: false
+  - name: Log lines
+    uid: logs
+    type: loki
+    url: http://companion:8480/k15-logs
+    jsonData: { manageAlerts: false }
+  - name: Steps of runs
+    uid: traces
+    type: tempo
+    url: http://companion:8480/k15-traces

@@ -12,8 +12,16 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/decision"
 )
 
-// maxReference is the length of a reference in an entry (K13 LLD 2.2).
-const maxReference = 256
+const (
+	// accessType is the type of the entry for a decision about one resource, and allowed and denied are the
+	// results in it.
+	accessType = "f.access"
+	allowed    = "allowed"
+	denied     = "denied"
+
+	// maxReference is the length of a reference in an entry (K13 LLD 2.2).
+	maxReference = 256
+)
 
 // Writer writes an entry and returns when it is durable; evidence.Writer does.
 type Writer interface {
@@ -27,6 +35,7 @@ type Journal struct {
 
 // access has the fields of f.access.
 type access struct {
+	ID            wire.ID         `json:"decision_id"`
 	Decision      string          `json:"decision"`
 	Action        string          `json:"action"`
 	Step          decision.Step   `json:"step,omitzero"`
@@ -39,17 +48,20 @@ type access struct {
 
 // batch has the fields of k03.decision.batch.
 type batch struct {
-	Action        string    `json:"action"`
-	Items         int       `json:"items"`
-	Allowed       int       `json:"allowed"`
-	ItemsHash     wire.Hash `json:"items_hash"`
-	PolicyVersion string    `json:"policy_version"`
-	Delegation    wire.ID   `json:"delegation,omitzero"`
+	ID            wire.ID         `json:"decision_id"`
+	Action        string          `json:"action"`
+	Items         int             `json:"items"`
+	Allowed       int             `json:"allowed"`
+	ItemsHash     wire.Hash       `json:"items_hash"`
+	Step          decision.Step   `json:"step,omitzero"`
+	Reason        decision.Reason `json:"reason,omitzero"`
+	PolicyVersion string          `json:"policy_version"`
+	Delegation    wire.ID         `json:"delegation,omitzero"`
 }
 
 // Record writes one entry for a decision, however many resources it is about.
 func (j Journal) Record(ctx context.Context, made decision.Decision) (wire.EvidenceRef, error) {
-	entry := evidence.Entry{Type: "f.access", Key: string(made.ID), Fields: single(made)}
+	entry := evidence.Entry{Type: accessType, Key: string(made.ID), Fields: single(made)}
 	if made.Question.Batch {
 		fields, err := many(made)
 		if err != nil {
@@ -64,12 +76,12 @@ func (j Journal) Record(ctx context.Context, made decision.Decision) (wire.Evide
 func single(made decision.Decision) access {
 	finding := made.Findings[0]
 	fields := access{
-		Decision: "denied", Action: made.Question.Action, Step: finding.Step, Rules: finding.Rules,
+		ID: made.ID, Decision: denied, Action: made.Question.Action, Step: finding.Step, Rules: finding.Rules,
 		PolicyVersion: made.PolicyVersion, Reason: finding.Reason, Resource: reference(made.Question.Resources[0]),
 		Delegation: made.Delegation,
 	}
 	if finding.Allowed {
-		fields.Decision = "allowed"
+		fields.Decision = allowed
 	}
 	return fields
 }
@@ -78,8 +90,11 @@ func single(made decision.Decision) access {
 // allowed, so whoever has the answer can prove what it was (K03 LLD 7).
 func many(made decision.Decision) (batch, error) {
 	fields := batch{
-		Action: made.Question.Action, Items: len(made.Findings), PolicyVersion: made.PolicyVersion,
+		ID: made.ID, Action: made.Question.Action, Items: len(made.Findings), PolicyVersion: made.PolicyVersion,
 		Delegation: made.Delegation,
+	}
+	if common, all := made.Common(); all {
+		fields.Step, fields.Reason = common.Step, common.Reason
 	}
 	results := make([][2]any, len(made.Findings))
 	for index, finding := range made.Findings {

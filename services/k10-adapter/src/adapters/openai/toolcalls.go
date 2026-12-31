@@ -9,8 +9,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-
-	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
 )
 
 // maxArguments bounds the arguments of all tool calls of an answer.
@@ -18,7 +16,6 @@ const maxArguments = 4 << 20
 
 var (
 	errMixed = errors.New("the pieces of two tool calls are mixed")
-	errCall  = errors.New("a tool call has no name, or its arguments are not a JSON object")
 	errSize  = errors.New("the arguments of the tool calls are too large")
 )
 
@@ -85,18 +82,4 @@ func (p callPiece) text() (string, error) {
 		return "", errForm
 	}
 	return text, nil
-}
-
-// whole returns the call if all of it is there. A tool without parameters gets no arguments, which is
-// an empty object.
-func (p *partialCall) whole() (calls.ToolCall, error) {
-	arguments := strings.TrimSpace(p.arguments.String())
-	if arguments == "" {
-		arguments = "{}"
-	}
-	var object map[string]jsontext.Value
-	if err := json.Unmarshal([]byte(arguments), &object); err != nil || object == nil || p.id == "" || p.name == "" {
-		return calls.ToolCall{}, errCall
-	}
-	return calls.ToolCall{ID: p.id, Name: p.name, Arguments: jsontext.Value(arguments)}, nil
 }

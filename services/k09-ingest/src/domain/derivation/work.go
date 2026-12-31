@@ -1,4 +1,4 @@
-// The worker: which work it does next, and what becomes of work that failed.
+// The workers: which work they do next, and what becomes of work that failed.
 
 package derivation
 
@@ -33,12 +33,21 @@ const (
 // pause somebody has to look at it.
 var pauses = []time.Duration{time.Minute, 5 * time.Minute, 25 * time.Minute, 2 * time.Hour}
 
-// Work does one piece of work after the other until the context ends. While a halt covers the work, or
-// something that it needs is away, all of it waits; nothing is left out.
-func (s *Service) Work(ctx context.Context) error {
+// postponed says why a piece of work goes on later. That costs no attempt and holds up nothing else.
+type postponed struct {
+	pause  time.Duration
+	reason error
+}
+
+func (p *postponed) Error() string { return p.reason.Error() }
+func (p *postponed) Unwrap() error { return p.reason }
+
+// Work does one piece of work of a kind after the other until the context ends. While a halt covers the
+// work, or something that it needs is away, all of this kind waits; nothing is left out.
+func (s *Service) Work(ctx context.Context, kind knowledge.Work) error {
 	obstacle := ""
 	for {
-		pause, err := s.next(ctx)
+		pause, err := s.next(ctx, kind)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -49,9 +58,9 @@ func (s *Service) Work(ctx context.Context) error {
 		switch now {
 		case obstacle:
 		case "":
-			s.Log.InfoContext(ctx, "work goes on")
+			s.Log.InfoContext(ctx, "work goes on", "kind", string(kind))
 		default:
-			s.Log.WarnContext(ctx, "work waits", "code", now, "error", err)
+			s.Log.WarnContext(ctx, "work waits", "kind", string(kind), "code", now, "error", err)
 		}
 		obstacle = now
 		select {
@@ -79,9 +88,9 @@ func (s *Service) Count(ctx context.Context) error {
 	}
 }
 
-// next does the work that has waited longest and returns the pause until the next one. An error is
-// something that holds up all work, not only this one.
-func (s *Service) next(ctx context.Context) (time.Duration, error) {
+// next does the work of a kind that has waited longest and returns the pause until the next one. An error
+// is something that holds up all of it, not only this one.
+func (s *Service) next(ctx context.Context, kind knowledge.Work) (time.Duration, error) {
 	call := callctx.NewCall(purpose)
 	call.Deadline = time.Now().Add(limit)
 	if halted := s.Gate.Check(call); halted != nil {
@@ -89,7 +98,7 @@ func (s *Service) next(ctx context.Context) (time.Duration, error) {
 	}
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
-	job, err := s.Records.Take(ctx, lease)
+	job, err := s.Records.Take(ctx, kind, lease)
 	switch {
 	case err != nil:
 		return blocked, err
@@ -120,6 +129,8 @@ func (s *Service) do(ctx context.Context, job knowledge.Job) (err error) {
 		return s.remove(ctx, job.Object)
 	case job.Attempt > len(pauses)+1:
 		return errors.New("the attempts before had no end, perhaps because the unit ended over them")
+	case job.Work == knowledge.Embed:
+		return s.embed(ctx, job)
 	}
 	return s.derive(ctx, job)
 }
@@ -131,6 +142,9 @@ func (s *Service) fail(ctx context.Context, job knowledge.Job, failure error) (t
 	defer cancel()
 	if err := s.Records.PutBack(bounded, job, setback); err != nil {
 		return blocked, err
+	}
+	if _, later := errors.AsType[*postponed](failure); later {
+		return 0, nil
 	}
 	if setback.Excused {
 		return blocked, failure
@@ -149,6 +163,9 @@ func (s *Service) fail(ctx context.Context, job knowledge.Job, failure error) (t
 // more than its time. A removal is never given up, because nothing of a deleted object may stay.
 func (s *Service) setback(ctx context.Context, job knowledge.Job, failure error) knowledge.Setback {
 	found := s.Problems.From(failure)
+	if later, is := errors.AsType[*postponed](failure); is {
+		return knowledge.Setback{Failure: found.Code, Pause: later.pause, Excused: true}
+	}
 	passing := found.Class == problem.Halted || found.Class == problem.Unavailable
 	removal := job.Work == knowledge.Remove
 	switch ended := ctx.Err(); {

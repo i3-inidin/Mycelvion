@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 const (
@@ -34,6 +35,8 @@ type Request struct {
 	// Original is the request as it came in, only for checks that cover method and address, such as a
 	// proof of possession. Its body is already read.
 	Original *http.Request
+
+	place *place
 }
 
 // Decode reads the JSON body into a value.
@@ -56,6 +59,9 @@ type Answer struct {
 	// Stream writes Server-Sent Events until it returns. It returns nil only when the stream is
 	// complete; an error ends it with the event error, if the contract has one.
 	Stream func(events *Events) error
+	// Run is set only when the handler has gone on with an earlier run than that of the request, such
+	// as the run of a sign-in. The log and the answer name it then.
+	Run wire.ID
 
 	encoded   []byte
 	operation *contract.Operation
@@ -85,6 +91,14 @@ func (a *Answer) WithHeader(name, value string) *Answer {
 	}
 	a.Header.Set(name, value)
 	return a
+}
+
+// earlierRun returns the run with which a handler has gone on instead of that of the request, or nothing.
+func earlierRun(answer *Answer, failure *problem.Problem) wire.ID {
+	if failure != nil {
+		return failure.Run
+	}
+	return answer.Run
 }
 
 // prepare encodes the answer and checks it against the contract. A provider that breaks its own

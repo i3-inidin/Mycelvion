@@ -20,11 +20,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-standins/models"
+	"github.com/i3-inidin/Mycelvion/libs/go-standins/site"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/secrets"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
-	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/providertest"
 )
 
 const (
@@ -42,8 +43,8 @@ type stage struct {
 	t        *testing.T
 	unit     *trusttest.Unit
 	vault    *vault
-	provider *providertest.Provider
-	site     *providertest.Site
+	provider *models.Provider
+	site     *site.Site
 	gateway  *client.Client
 }
 
@@ -58,8 +59,8 @@ func start(t *testing.T, more map[string]string) *stage {
 // prepare starts what is around the adapter.
 func prepare(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t, provider: providertest.New("first")}
-	made.site, made.vault = providertest.Start(t, made.provider), startVault(t, made.Kernel)
+	made := &stage{Kernel: trusttest.New(t), t: t, provider: models.New("first")}
+	made.site, made.vault = site.Start(t, made.provider), startVault(t, made.Kernel)
 	return made
 }
 
@@ -68,13 +69,27 @@ func (s *stage) begin(more map[string]string) {
 	s.t.Helper()
 	settings := map[string]string{
 		"EVENTS_ADDRESS": "127.0.0.1:1", "K18_ADDRESS": s.vault.address, "TELEMETRY_INTERVAL": "1s",
-		"PROVIDER_HOSTS": s.site.Host, "PROVIDER_ANCHORS_FILE": file(s.t, s.site.Anchor),
 	}
+	maps.Copy(settings, allowing(s.t, map[string][]byte{s.site.Host: s.site.Anchor}))
 	maps.Copy(settings, more)
 	s.unit = s.Start(component(), settings)
 	s.gateway = s.Client("k10", client.Provider{
 		Workload: "k10-adapter", Address: s.unit.Address(), Contract: api.Provider, Timeout: patience,
 	}, nil)
+}
+
+// allowing is the setting of an operator who allows calls to some hosts, each with its trust anchor.
+func allowing(t *testing.T, hosts map[string][]byte) map[string]string {
+	t.Helper()
+	providers := []map[string]string{}
+	for host, anchor := range hosts {
+		providers = append(providers, map[string]string{"host": host, "trust_anchor": string(anchor)})
+	}
+	text, err := json.Marshal(map[string]any{"providers": providers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{"CONFIGURATION_FILE": file(t, text)}
 }
 
 // file writes a file that lasts as long as the test.
@@ -101,6 +116,14 @@ func (s *stage) question(model, text string) map[string]any {
 		"target": s.target(model), "max_output_tokens": 100,
 		"messages": []map[string]any{{"role": "user", "content": text}},
 	}
+}
+
+// over is a call for text over the interface of a family.
+func (s *stage) over(family, model, text string) map[string]any {
+	call, target := s.question(model, text), s.target(model)
+	target["family"] = family
+	call["target"] = target
+	return call
 }
 
 // answer is what the gateway gets for a call: an end, or a problem instead of it.

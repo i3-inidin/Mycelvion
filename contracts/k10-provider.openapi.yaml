@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.2.0
+  version: 0.2.1
   description: >
     The inner interface between the gateway of K10 and k10-adapter, the only unit that calls model
     providers and holds their credentials (K10 LLD 1.1). The gateway has decided everything before:
@@ -36,7 +36,8 @@ paths:
       description: >
         Call a model for text; the answer comes as Server-Sent Events. It begins only after the
         provider has accepted the call; an error before that is a normal error answer. Then any
-        number of the events delta and tool_call, and exactly one done or error. While the provider
+        number of the events delta and tool_call, and exactly one done or error. A tool call comes
+        as a whole; a delta without text shows that the model is at work on one. While the provider
         is silent, a comment line every 5 seconds shows that the adapter is still there. When the
         caller leaves or its deadline ends, the adapter ends the call to the provider too.
       parameters:

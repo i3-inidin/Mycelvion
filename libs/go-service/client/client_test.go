@@ -6,6 +6,8 @@ package client_test
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -211,6 +213,16 @@ func TestTimeThatRanOutIsNamed(t *testing.T) {
 	_, err := calls.Call(ctx, "read", client.Input{}, nil)
 	if code, _ := codeOf(t, err); code != "k05.unavailable.deadline" {
 		t.Errorf("code %q", code)
+	}
+}
+
+func TestAnErrorDoesNotShowTheQuery(t *testing.T) {
+	calls := servicetest.New(t).Client("k05", client.Provider{
+		Workload: "k09", Address: "https://127.0.0.1:1", Contract: contract.MustLoad([]byte(testContract)),
+	}, nil)
+	_, err := calls.Call(servicetest.Run(t), "read", client.Input{Query: url.Values{"of": {"nobody-else"}}}, nil)
+	if err == nil || strings.Contains(err.Error(), "nobody-else") {
+		t.Errorf("the log gets %v", err)
 	}
 }
 

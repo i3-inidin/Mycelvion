@@ -17,5 +17,9 @@
       "redirects": ["https://mycelvion.example.org/signed-in"],
       "scopes": ["read:knowledge", "read:model"]
     }
+  ],
+  "services": [
+    { "name": "k09-ingest", "scopes": ["read:model"] },
+    { "name": "k10-quality-runner", "scopes": ["read:model"] }
   ]
 }

@@ -42,6 +42,15 @@ func TestSetThatFailsItsChecksIsNotStored(t *testing.T) {
 		"test outside the entity model": {func(content *Content) {
 			content.Tests[0].Resource = `Robot::"r2"`
 		}, []string{`example "a member of the team reads"`}},
+		"rule of a feature that is off in the test": {func(content *Content) {
+			content.Policies = bound(absences)
+		}, []string{"denied, because no rule permits it"}},
+		"rule of a feature that others enforce": {func(content *Content) {
+			content.Policies = bound("front.agents")
+		}, []string{"sales.read belongs to front.agents"}},
+		"test with a feature that others enforce": {func(content *Content) {
+			content.Tests[0].Features = []string{absences, "front.agents"}
+		}, []string{`example "a member of the team reads" needs front.agents`}},
 		"changes a shipped entity": {func(content *Content) {
 			content.Entities = []jsontext.Value{jsontext.Value(
 				`{"uid": {"type": "Mycelvion::Area", "id": "sales"}, "attrs": {}, "parents": []}`)}
@@ -65,6 +74,22 @@ func TestSetThatFailsItsChecksIsNotStored(t *testing.T) {
 			}
 		})
 	}
+}
+
+// bound returns the rule for the readers so that it belongs to a feature.
+func bound(feature string) string {
+	return strings.Replace(readers, "@reason", `@feature("`+feature+`") @reason`, 1)
+}
+
+// A test names the features that are on, so a set can show what its rules do with and without them.
+func TestSetShowsWhatAFeatureOpens(t *testing.T) {
+	world, content := newWorld(t), proposal()
+	content.Policies = bound(absences)
+	with, without := content.Tests[0], content.Tests[0]
+	with.Features = []string{absences}
+	without.Name, without.Expected = "nobody reads without the feature", policy.Deny
+	content.Tests = []policy.Example{with, without}
+	world.propose(content)
 }
 
 func TestSetCanBringItsOwnEntities(t *testing.T) {

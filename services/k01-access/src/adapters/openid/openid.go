@@ -1,0 +1,99 @@
+// Package openid uses K02 as the OpenID provider of K01 (K01 LLD part 4, 2 and 3; K02 LLD part 4, 3 and 4).
+package openid
+
+import (
+	"context"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"net/url"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
+)
+
+const (
+	// self is the name of this unit among the clients of K02.
+	self = "s-k01"
+	// back is the path to which K02 sends browsers. The configuration of K02 has the whole address.
+	back = "/signed-in"
+
+	formType = "application/x-www-form-urlencoded"
+)
+
+// Provider is K02. It implements signin.Provider and session.Provider.
+type Provider struct {
+	endpoint  tokens.Endpoint
+	verifier  *callctx.Verifier
+	catalogue *problem.Catalogue
+	// address is the one that browsers know, which is that of K01 and of K02 at the same time.
+	address string
+	// key is that of this instance. The tokens of all sessions are bound to it, and it is only in memory.
+	key *jose.LocalSigner
+}
+
+// New returns the provider. The verifier is that for the access tokens of the unit.
+func New(
+	endpoint tokens.Endpoint, verifier *callctx.Verifier, catalogue *problem.Catalogue,
+) (*Provider, error) {
+	key, err := jose.GenerateLocalSigner()
+	if err != nil {
+		return nil, fmt.Errorf("key for the tokens of sessions: %w", err)
+	}
+	return &Provider{
+		endpoint: endpoint, verifier: verifier, catalogue: catalogue, address: verifier.Issuer, key: key,
+	}, nil
+}
+
+// Begin implements signin.Provider.
+func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (string, signin.Proof, error) {
+	private, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		return "", signin.Proof{}, fmt.Errorf("key of a sign-in: %w", err)
+	}
+	proof := signin.Proof{Nonce: rand.Text(), Verifier: rand.Text() + rand.Text(), Seed: private.Bytes()}
+	key, err := keyOf(proof.Seed)
+	if err != nil {
+		return "", signin.Proof{}, err
+	}
+	challenge := sha256.Sum256([]byte(proof.Verifier))
+	form := url.Values{
+		"response_type": {"code"}, "client_id": {self}, "redirect_uri": {p.address + back}, "scope": {"openid"},
+		"state": {state}, "nonce": {proof.Nonce}, "dpop_jkt": {key.Public().Thumbprint()},
+		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"},
+	}
+	if wish.Fresh {
+		form.Set("prompt", "login")
+	}
+	if wish.Connection != "" {
+		form.Set("idp_hint", wish.Connection)
+	}
+	var pushed struct {
+		Request string `json:"request_uri"`
+	}
+	_, err = p.endpoint.Calls.Call(ctx, "pushAuthorization",
+		client.Input{Raw: []byte(form.Encode()), MediaType: formType}, &pushed)
+	if err != nil {
+		return "", signin.Proof{}, p.refused(err)
+	}
+	query := url.Values{"client_id": {self}, "request_uri": {pushed.Request}}
+	return p.address + "/v1/authorize?" + query.Encode(), proof, nil
+}
+
+// refused returns the problem of a request that K02 does not carry out. If K02 refuses it, the two
+// configurations do not fit, and the log says what K02 has against it. The person can only try later, and
+// no stranger can fill the evidence chain with it.
+func (p *Provider) refused(err error) error {
+	reason := tokens.Refusal(err)
+	if reason == "" {
+		return err
+	}
+	return p.catalogue.New("unavailable.provider",
+		problem.WithCause(fmt.Errorf("k02 refuses a request of %s: %s", self, reason)))
+}

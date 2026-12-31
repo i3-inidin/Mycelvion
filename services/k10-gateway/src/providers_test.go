@@ -4,11 +4,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/calls"
 )
 
 // carried is a call as k10-adapter got it.
@@ -18,7 +20,10 @@ type carried struct {
 		Program  string `json:"program"`
 		Model    string `json:"model"`
 	} `json:"target"`
-	Inputs []string `json:"inputs"`
+	Inputs      []string        `json:"inputs"`
+	Messages    []calls.Message `json:"messages"`
+	Longest     int             `json:"max_output_tokens"`
+	Temperature *float64        `json:"temperature"`
 
 	purpose string
 	person  bool
@@ -28,8 +33,26 @@ type carried struct {
 type outlet struct {
 	neighbour
 	calls []carried
-	// waits, unless it is nil, gets the reason why the call of a model that says nothing has ended.
+	// waits, unless it is nil, gets the reason why the call of a model that says nothing more has ended.
 	waits chan error
+	// breaks lets an answer end after its first part.
+	breaks bool
+	// repeats lets an answer go on with what the model was asked last.
+	repeats bool
+}
+
+// repeat lets every answer go on with the last message, in small parts.
+func (o *outlet) repeat() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.repeats = true
+}
+
+// breakOff lets every answer end after its first part.
+func (o *outlet) breakOff() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.breaks = true
 }
 
 // silence lets every model wait until its caller has gone.
@@ -45,6 +68,52 @@ func (o *outlet) got() []carried {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return slices.Clone(o.calls)
+}
+
+// words returns what an answer says after its first part.
+func (o *outlet) words() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.repeats {
+		return []string{"", "asked."}
+	}
+	asked := o.calls[len(o.calls)-1].Messages
+	var parts []string
+	for part := range slices.Chunk([]rune(asked[len(asked)-1].Content), 4) {
+		parts = append(parts, string(part))
+	}
+	return parts
+}
+
+// generateAt answers in parts.
+func (o *outlet) generateAt(_ context.Context, request *server.Request) (*server.Answer, error) {
+	waits, err := o.receive(request)
+	if err != nil {
+		return nil, err
+	}
+	o.mu.Lock()
+	breaks := o.breaks
+	o.mu.Unlock()
+	words := o.words()
+	return server.Stream(func(events *server.Events) error {
+		say := func(text string) error { return events.Send("delta", map[string]string{"text": text}) }
+		if err := say("You "); err != nil || breaks {
+			return errors.Join(err, o.catalogue.New("unavailable.provider_failed"))
+		}
+		if waits != nil {
+			<-events.Context().Done()
+			waits <- events.Context().Err()
+			return events.Context().Err()
+		}
+		for _, word := range words {
+			if err := say(word); err != nil {
+				return err
+			}
+		}
+		return events.Send("done", map[string]any{
+			"finish_reason": "stop", "tokens": map[string]int{"input": 1_000, "output": 10},
+		})
+	}), nil
 }
 
 // embedAt answers with the length of each text.

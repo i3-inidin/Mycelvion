@@ -3,6 +3,7 @@
 //! on, and shows the one predefined reaction: at most one repeat, only when the provider says after
 //! which time a repeat can succeed. It never answers in place of the provider.
 
+mod attempt;
 mod events;
 mod failure;
 mod input;
@@ -21,6 +22,8 @@ use mycelvion_identity::{Refusal, Transport};
 use mycelvion_wire::{Timestamp, read};
 use serde::de::DeserializeOwned;
 use tokio::time::{sleep, timeout};
+
+use crate::telemetry::Telemetry;
 
 pub use events::{Event, Events};
 pub use input::Input;
@@ -91,6 +94,7 @@ pub struct Client {
     provider: Provider,
     transport: Transport,
     catalogue: Arc<Catalogue>,
+    telemetry: Telemetry,
 }
 
 impl Client {
@@ -102,7 +106,13 @@ impl Client {
             provider,
             transport,
             catalogue,
+            telemetry: Telemetry::default(),
         }
+    }
+
+    /// Measures every call from now on.
+    pub(crate) fn reporting_to(self, telemetry: Telemetry) -> Self {
+        Self { telemetry, ..self }
     }
 
     /// Sends a request and reads the answer.
@@ -157,6 +167,8 @@ impl Client {
         input: &Input,
     ) -> Result<Bytes, Problem> {
         let end = self.end(call);
+        let attempt = self.attempt(call, operation);
+        let call = attempt.call();
         let exchange = async {
             let answer = self.send(call, operation, input, Some(end)).await?;
             let (head, body) = answer.into_parts();
@@ -170,7 +182,8 @@ impl Client {
             Ok(body)
         };
         let ended = timeout(end.since(Timestamp::now()), exchange).await;
-        ended.unwrap_or_else(|_| Err(self.no_answer(call, "no answer in time")))
+        let ended = ended.unwrap_or_else(|_| Err(self.no_answer(call, "no answer in time")));
+        attempt.end(ended)
     }
 
     /// Returns the time at which one call ends: never later than the caller's own deadline.

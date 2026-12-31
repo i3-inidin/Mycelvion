@@ -1,9 +1,10 @@
-//! Connects a unit with the trust kernel: evidence (K13), halts (K14) and revocations (K02). Every
-//! part is connected by its own method, so that the components of the kernel take only what exists
-//! before them (I-23).
+//! Connects a unit with the trust kernel: evidence (K13), halts (K14), revocations (K02) and
+//! verification keys (K18). Every part is connected by its own method, so that the components of
+//! the kernel take only what exists before them (I-23).
 
 pub mod evidence;
 pub mod halt;
+pub mod keys;
 #[cfg(feature = "local-kernel")]
 pub mod local_kernel;
 pub mod revocations;
@@ -15,6 +16,7 @@ use mycelvion_service::{Base, Client, Provider};
 
 use crate::evidence::Writer;
 use crate::halt::Follower;
+use crate::keys::Keys;
 use crate::revocations::Revocations;
 
 /// The components that are ready without K02 and K14, because these two or the way to halt the
@@ -78,6 +80,18 @@ impl<'a> Kernel<'a> {
         let watched = Arc::clone(&list);
         self.watch("revocations", move || watched.outdated());
         Ok(list)
+    }
+
+    /// Returns the verification keys of K18, which are read when they are needed. The setting is
+    /// `K18_ADDRESS`.
+    ///
+    /// # Errors
+    ///
+    /// Returns why no client for K18 can be made.
+    pub fn keys(&mut self) -> Result<Arc<Keys>, Cause> {
+        let provider = keys::provider(&self.base.settings.address("K18_ADDRESS"))?;
+        let catalogue = Arc::clone(&self.base.catalogue);
+        Ok(Arc::new(Keys::new(self.client(provider)?, catalogue)))
     }
 
     /// Shows in the health of the unit what is missing.

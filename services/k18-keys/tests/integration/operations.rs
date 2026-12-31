@@ -1,7 +1,5 @@
 //! What components do with keys, over real connections.
 
-use std::time::Duration;
-
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use mycelvion_jose_pq::{Algorithm, PublicKey};
@@ -9,11 +7,10 @@ use mycelvion_mldsa_mu::representative;
 use mycelvion_trust::halt::Scope;
 use mycelvion_wire::Hash;
 use serde_json::{Value, json};
-use tokio::time::sleep;
 
 use crate::caller::Caller;
 use crate::postgres::TestDatabase;
-use crate::running::watch;
+use crate::running::{until, watch};
 
 const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
 const OTHER: &str = "p-01h2xcejqtf2nbrexx3vqjhp42";
@@ -83,17 +80,6 @@ async fn journal(database: &TestDatabase, caller: &Caller) -> Vec<String> {
     rows.iter().map(|row| line(row.get(0))).collect()
 }
 
-/// Waits until something has got around.
-async fn until(mut is_so: impl AsyncFnMut() -> bool) {
-    for _ in 0..200 {
-        if is_so().await {
-            return;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
-    panic!("it did not get around");
-}
-
 #[tokio::test]
 async fn signatures_verify_with_the_published_keys() {
     let database = TestDatabase::new().await;
@@ -144,6 +130,10 @@ async fn a_data_key_opens_only_as_it_was_wrapped() {
         let k05 = unit.caller("k05").await;
         let refused = k05.post("/v1/wrap", &order).await.unwrap_err();
         assert_eq!(refused, "k18.forbidden.rule");
+
+        let features = unit.caller("k18-features").await;
+        let texts = json!({"purpose": "k18.data"});
+        features.post("/v1/wrap", &texts).await.unwrap();
     });
     test.await;
 }
@@ -203,6 +193,16 @@ async fn only_its_person_opens_a_ring() {
         }
         let opened = person.post("/v1/unwrap", &unwrap).await.unwrap();
         assert_eq!(opened["plaintext"], wrapped["plaintext"]);
+
+        // K15 learns what happened, and never for whom.
+        let parts = [
+            "mycelvion.k18.requests.duration",
+            "unwrap",
+            "k18.forbidden.rule",
+        ];
+        assert_eq!(unit.collector.missing("k18", &parts).await, [""; 0]);
+        let reported = unit.collector.reported("k18");
+        assert!(!reported.contains(PERSON) && !reported.contains(OTHER));
     });
     test.await;
 }
@@ -226,13 +226,38 @@ async fn a_halt_stops_everything_but_what_ends_it() {
         let release = [Algorithm::EdDsa, Algorithm::MlDsa65];
         signs(&k14, "k14.release", &release).await;
 
+        // A key that is halted itself gets a successor and never signs again.
         halts.set(&[(Scope::Key, "k19.action-token/post-quantum@1")]);
-        let is_hidden = async || keys(&k14, "k19.action-token").await.is_empty();
-        until(is_hidden).await;
-        assert!(is_halted().await);
+        let is_replaced = async || {
+            let keys = keys(&k14, "k19.action-token").await;
+            keys.iter().all(|key| key.key_id().ends_with("@2")) && !keys.is_empty()
+        };
+        until(is_replaced).await;
         halts.set(&[]);
-        until(async || !is_halted().await).await;
         signs(&k19, "k19.action-token", &[Algorithm::MlDsa65]).await;
+        let is_locked = async || {
+            let answer = k19.post("/v1/sign", &order).await;
+            answer.is_err_and(|code| code == "k18.forbidden.state")
+        };
+        until(is_locked).await;
+    });
+    test.await;
+}
+
+#[tokio::test]
+async fn a_component_rotates_its_own_key() {
+    let database = TestDatabase::new().await;
+    let test = watch(&database, async |unit| {
+        unit.is_whole().await;
+        let k01 = unit.caller("k01").await;
+        let create = json!({"purpose": "k01.edge-tls"});
+        let first = k01.post("/v1/keys", &create).await.unwrap();
+        let path = "/v1/keys/k01.edge-tls%2Fclassical@1";
+        let next = k01.start(&format!("{path}/rotate")).await.unwrap();
+        assert_eq!(next["ref"], "k01.edge-tls/classical@2");
+        let states = [first, k01.get(path).await.unwrap(), next];
+        let states = states.map(|key| key["state"].as_str().unwrap().to_owned());
+        assert_eq!(states, ["active", "verify_only", "active"]);
     });
     test.await;
 }

@@ -55,9 +55,28 @@ type Conversation struct {
 type Turn struct {
 	// Run is the run in which the answer was given.
 	Run wire.ID
-	// Class is the highest data class of what went into the answer.
-	Class  string
-	Answer answers.Answer
+	// Class is the highest data class of the question, its conversation and the evidence.
+	Class string
+	// Preferences are the entries of the personal memory (K12) that the answer has followed.
+	Preferences []wire.ID
+	Answer      answers.Answer
+}
+
+// Export is a conversation for a person who wants to know everything about them; without an ID there is none.
+type Export struct {
+	Conversation Conversation
+	Turns        []Turn
+	// More says that there are later ones.
+	More bool
+}
+
+// Notice is what other components get to know of an answer besides its outcome: classes and numbers, never a
+// text.
+type Notice struct {
+	Task, QuestionClass string
+	// Dropped is how many claims of the draft do not count.
+	Dropped int
+	Latency time.Duration
 }
 
 // Dialogue is a conversation while a question in it is being answered.
@@ -66,9 +85,9 @@ type Dialogue interface {
 	Conversation() Conversation
 	// Earlier returns the last turns before the question, at most Recent, the oldest of them first.
 	Earlier() []Turn
-	// Keep adds the answer to the conversation. The error is ErrUnknown when the conversation has
-	// ended in the meantime.
-	Keep(ctx context.Context, turn Turn) error
+	// Keep adds the answer to the conversation and announces it to other components, both or neither. The
+	// error is ErrUnknown when the conversation has ended in the meantime.
+	Keep(ctx context.Context, turn Turn, notice Notice) error
 }
 
 // Title returns the beginning of a question on one line and without half a word at the end.

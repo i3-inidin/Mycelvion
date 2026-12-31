@@ -12,7 +12,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.8.0.
+  Version 0.10.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -113,11 +113,19 @@ properties:
       way outside (K18 LLD 6.3).
     type: string
     maxLength: 200
+  door:
+    description: >
+      Who comes into the unit from outside without a certificate of the installation: the people of
+      the organisation, with browsers and programs, or external customers (K01 LLD part 4). Only
+      units of K01 have a door, and there is one for each. Its host name and the certificate for it
+      belong to the installation. The setting MYCELVION_<KNN>_OUTSIDE_LISTEN says where the unit waits
+      for these callers, MYCELVION_<KNN>_OUTSIDE_CERTIFICATE_FILE names the file with the certificate.
+    enum: [people, customers]
   programs:
     description: >
-      Programs of the same component that the unit uses, by the names in their certificates. The
-      unit gets the address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that
-      every unit uses is not named here.
+      Programs that the unit uses, by the names in their certificates. They belong to the same
+      component or name the unit among their consumers. The unit gets the address in the setting
+      MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that every unit uses is not named here.
     type: array
     minItems: 1
     uniqueItems: true
@@ -225,6 +233,14 @@ $defs:
           Every unit uses the program, like the collector of K15, and gets its address in the
           setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS
         const: true
+      consumers:
+        description: >
+          Units of other components that may use the program as well, by the names in their
+          certificates, e.g. K01 for a program that people open there
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { $ref: "#/$defs/Workload" }
       files:
         description: >
           Directory in which the program finds what lies in the directory files/ beside this

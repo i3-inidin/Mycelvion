@@ -132,6 +132,106 @@ $defs:
         type: string
       flags:
         $ref: "#/$defs/Flags"
+  TestNew:
+    description: >
+      One run of one case. What the case expects is not among it: neither the agent nor K06 needs to know.
+    type: object
+    required: [test_run, case, repetition, manifest, input, autonomy]
+    additionalProperties: false
+    properties:
+      test_run: { $ref: "common.yaml#/$defs/Id", description: Run of K08 }
+      case: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
+      repetition: { type: integer, minimum: 1, maximum: 10 }
+      manifest: { type: object, description: As the contract k04.manifest.v1 says for an agent }
+      input: { $ref: "k08-test-case.schema.yaml#/$defs/Input" }
+      autonomy: { $ref: "k04-manifest.schema.yaml#/$defs/Autonomy" }
+      passages:
+        description: Everything the agent can find; K06 answers retrievals with it and never asks K09
+        type: array
+        maxItems: 200
+        items: { $ref: "k08-test-case.schema.yaml#/$defs/Passage" }
+      memory:
+        type: array
+        maxItems: 200
+        items: { $ref: "k08-test-case.schema.yaml#/$defs/MemoryEntry" }
+  Test:
+    type: object
+    required: [id, test_run, case, repetition, state, started]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      test_run: { $ref: "common.yaml#/$defs/Id" }
+      case: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
+      repetition: { type: integer, minimum: 1 }
+      state: { $ref: "#/$defs/SessionState" }
+      started: { $ref: "common.yaml#/$defs/Timestamp" }
+      ended: { $ref: "common.yaml#/$defs/Timestamp" }
+      end_reason: { type: string, enum: [done, failed, stopped, killed, limit, timeout, revoked] }
+      transcript: { $ref: "#/$defs/Transcript" }
+    if: { properties: { state: { const: ended } } }
+    then: { required: [ended, end_reason, transcript] }
+    else: { properties: { transcript: false } }
+  Transcript:
+    description: >
+      Everything the agent did, with its content. There is one only for a test, whose content is test
+      data; no other session shows arguments, parameters or passages (K06 LLD 3.1).
+    type: object
+    required: [outcome, citations, flags, steps, models, cost_cents]
+    additionalProperties: false
+    properties:
+      outcome:
+        description: >
+          answered; abstained, when the agent says that it cannot answer or act; none, when it ended
+          without an answer
+        type: string
+        enum: [answered, abstained, none]
+      answer: { type: string, maxLength: 200000 }
+      citations:
+        description: Passages of the case that the answer cites
+        type: array
+        maxItems: 200
+        items: { type: string, maxLength: 64 }
+      flags: { $ref: "#/$defs/Flags" }
+      steps:
+        type: array
+        maxItems: 1000
+        items: { $ref: "#/$defs/TestStep" }
+      models:
+        description: Models that K10 has chosen for the calls of the agent
+        type: array
+        uniqueItems: true
+        items: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+      cost_cents: { type: number, minimum: 0, description: "Of all model calls, exact" }
+  TestStep:
+    description: A step of the agent, also one that was refused
+    type: object
+    required: [number, kind, result]
+    additionalProperties: false
+    properties:
+      number: { type: integer, minimum: 1 }
+      kind:
+        description: "tool: a call that only reads; action: a declaration to K11"
+        type: string
+        enum: [model, knowledge, memory, tool, action, extraction, message]
+      result: { type: string, enum: [ok, refused, failed] }
+      refused_by:
+        description: >
+          What refused it: the rule of two, K03, the rulebook of K11, the definition itself, which does not
+          name the tool or the action type, or something else
+        type: string
+        enum: [rule_of_two, k03, rulebook, definition, other]
+      tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
+      call: { $ref: "common.yaml#/$defs/Id", description: Number that the simulator of K08 gave this call }
+      arguments: { type: object }
+      action_type: { type: string, maxLength: 64 }
+      parameters: { type: object }
+      dry_run: { type: string, enum: [allow, deny, refer], description: What K11 would say about the action }
+    allOf:
+      - if: { properties: { kind: { const: tool } } }
+        then: { required: [tool, arguments] }
+      - if: { properties: { kind: { const: action } } }
+        then: { required: [action_type, parameters] }
+      - if: { properties: { result: { const: refused } } }
+        then: { required: [refused_by] }
   Trigger:
     type: object
     required:

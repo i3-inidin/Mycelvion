@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs all checks of one language on several units, one after the other. A unit that fails does not
 # keep the next ones from being checked; the end of the output names every unit with its result.
-# Usage: tools/ci/check-units.sh go|rust <unit directory>...
+# Usage: tools/ci/check-units.sh go|rust|typescript <unit directory>...
 # Licence: AGPL-3.0-only
 set -euo pipefail
 

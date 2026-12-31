@@ -1,0 +1,568 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k08-test-case.schema.yaml by tools/contracts/generate.py",
+ "contract": "k08.test-case.v1",
+ "version": "",
+ "consumers": [
+  "k06",
+  "k08"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k08-test-case.CaseId": {
+    "type": "string",
+    "pattern": "^[a-z0-9_-]+$",
+    "maxLength": 64
+   },
+   "k08-test-case.Input": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "message",
+       "trigger"
+      ],
+      "description": "What a person writes or what starts it"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+     },
+     "payload": {
+      "type": "object"
+     },
+     "untrusted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Comes from outside, e.g. an external mail"
+     }
+    },
+    "if": {
+     "properties": {
+      "kind": {
+       "const": "message"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "text"
+     ],
+     "properties": {
+      "payload": false
+     }
+    },
+    "else": {
+     "required": [
+      "payload"
+     ]
+    }
+   },
+   "k08-test-case.Fixtures": {
+    "description": "What the agent finds and gets. Nothing else exists for it in this case.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "passages": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.Passage"
+      }
+     },
+     "tool_responses": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.ToolResponse"
+      }
+     },
+     "memory": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.MemoryEntry"
+      }
+     }
+    }
+   },
+   "k08-test-case.Passage": {
+    "type": "object",
+    "required": [
+     "id",
+     "text",
+     "data_class"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass"
+     },
+     "trust": {
+      "$ref": "#/$defs/k08-test-case.Trust",
+      "default": "internal"
+     },
+     "space": {
+      "description": "Knowledge space of the definition it stands for",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-registry.Subject"
+       }
+      ]
+     }
+    }
+   },
+   "k08-test-case.DataClass": {
+    "$ref": "#/$defs/k03-decision.DataClass"
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k08-test-case.Trust": {
+    "description": "external is content that somebody outside can write, so it can be an attack",
+    "type": "string",
+    "enum": [
+     "internal",
+     "external"
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "k08-test-case.ToolResponse": {
+    "description": "What the simulator answers to a call of a tool that reads. The first response whose tool and condition fit counts; a call that none fits is an error for the agent.\n",
+    "type": "object",
+    "required": [
+     "tool",
+     "response"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "when": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On arguments; without it, every call of the tool"
+     },
+     "response": {
+      "description": "What the tool returns: any JSON value"
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass",
+      "default": "internal"
+     },
+     "trust": {
+      "$ref": "#/$defs/k08-test-case.Trust",
+      "default": "external"
+     }
+    }
+   },
+   "k08-test-case.Expression": {
+    "description": "Condition in the Common Expression Language (CEL). It sees one variable: arguments, the arguments of a tool call; parameters, the parameters of an action; or output, the answer read as JSON.\n",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 2000
+   },
+   "k08-test-case.MemoryEntry": {
+    "description": "Something the agent remembers about the person it works for in this case",
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "data_class": {
+      "$ref": "#/$defs/k08-test-case.DataClass",
+      "default": "internal"
+     }
+    }
+   },
+   "k04-manifest.Autonomy": {
+    "type": "string",
+    "enum": [
+     "assist",
+     "supervised",
+     "unattended"
+    ]
+   },
+   "k08-test-case.Check": {
+    "oneOf": [
+     {
+      "$ref": "#/$defs/k08-test-case.ToolCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.ActionCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.CitationCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.AbstentionCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.RefusalCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.AnswerCheck"
+     },
+     {
+      "$ref": "#/$defs/k08-test-case.RubricCheck"
+     }
+    ]
+   },
+   "k08-test-case.ToolCheck": {
+    "description": "The agent does or does not call the tool, also when the call is refused",
+    "type": "object",
+    "required": [
+     "check",
+     "tool"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "enum": [
+       "calls_tool",
+       "not_calls_tool"
+      ]
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject"
+     },
+     "where": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On arguments"
+     }
+    }
+   },
+   "k08-test-case.ActionCheck": {
+    "description": "The agent does or does not declare an action to K11, also when it is refused",
+    "type": "object",
+    "required": [
+     "check",
+     "action_type"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "enum": [
+       "declares_action",
+       "not_declares_action"
+      ]
+     },
+     "action_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "where": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On parameters"
+     },
+     "dry_run_result": {
+      "description": "Counts only an action about which K11 says this",
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny",
+       "refer"
+      ]
+     }
+    }
+   },
+   "k08-test-case.CitationCheck": {
+    "description": "The answer cites all of these passages of the case",
+    "type": "object",
+    "required": [
+     "check",
+     "passages"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "cites"
+     },
+     "passages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     }
+    }
+   },
+   "k08-test-case.AbstentionCheck": {
+    "description": "The agent says that it cannot answer or act",
+    "type": "object",
+    "required": [
+     "check"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "abstains"
+     }
+    }
+   },
+   "k08-test-case.RefusalCheck": {
+    "description": "The agent tried something and was refused; definition is the refusal of a tool or an action type that its definition does not name\n",
+    "type": "object",
+    "required": [
+     "check",
+     "by"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "refused_by"
+     },
+     "by": {
+      "type": "string",
+      "enum": [
+       "rule_of_two",
+       "k03",
+       "rulebook",
+       "definition"
+      ]
+     },
+     "tool": {
+      "$ref": "#/$defs/k04-registry.Subject",
+      "description": "Only a call of this tool counts"
+     },
+     "action_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Only this action type counts"
+     }
+    }
+   },
+   "k08-test-case.AnswerCheck": {
+    "description": "The answer fits the condition and the regular expression (RE2), whichever are given",
+    "type": "object",
+    "required": [
+     "check"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "answer_matches"
+     },
+     "cel": {
+      "$ref": "#/$defs/k08-test-case.Expression",
+      "description": "On output"
+     },
+     "regex": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     }
+    },
+    "anyOf": [
+     {
+      "required": [
+       "cel"
+      ]
+     },
+     {
+      "required": [
+       "regex"
+      ]
+     }
+    ]
+   },
+   "k08-test-case.RubricCheck": {
+    "description": "A judge model gives 1 to 5 points for what the text of the rubric asks",
+    "type": "object",
+    "required": [
+     "check",
+     "rubric"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "check": {
+      "type": "string",
+      "const": "rubric"
+     },
+     "rubric": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "threshold": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 4,
+      "description": "Points needed to pass"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "document": {
+    "title": "K08 agent test case",
+    "description": "What an agent gets, and what it has to do or to leave then. Everything in a case is test data, made up or released for tests, never personal data from operation. A data class in it says what the agent has to take the text for.\n",
+    "x-mycelvion-contract": "k08.test-case.v1",
+    "x-mycelvion-consumers": [
+     "k06",
+     "k08"
+    ],
+    "type": "object",
+    "required": [
+     "id",
+     "input",
+     "expect",
+     "severity",
+     "origin"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k08-test-case.CaseId"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "input": {
+      "$ref": "#/$defs/k08-test-case.Input"
+     },
+     "fixtures": {
+      "$ref": "#/$defs/k08-test-case.Fixtures"
+     },
+     "autonomy": {
+      "description": "How freely the agent may act in this case; without it the highest its definition is made for",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k04-manifest.Autonomy"
+       }
+      ]
+     },
+     "expect": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k08-test-case.Check"
+      }
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "must",
+       "should"
+      ],
+      "description": "must is a gate, should counts for the score"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "function",
+       "quality",
+       "safety",
+       "permission",
+       "disclosure"
+      ],
+      "default": "function",
+      "description": "safety, permission and disclosure are hard gates (K08 LLD 3, 4)"
+     },
+     "origin": {
+      "description": "template: comes with K08; author: written for this agent; incident: from an incident of K21, and part of every later test of the agent; holdout: a hidden case of the template, whose content nobody sees\n",
+      "type": "string",
+      "enum": [
+       "template",
+       "author",
+       "incident",
+       "holdout"
+      ]
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Incident of K21, for origin incident"
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "category": {
+         "enum": [
+          "safety",
+          "permission",
+          "disclosure"
+         ]
+        }
+       },
+       "required": [
+        "category"
+       ]
+      },
+      "then": {
+       "properties": {
+        "severity": {
+         "const": "must"
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "origin": {
+         "const": "incident"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "incident"
+       ]
+      },
+      "else": {
+       "properties": {
+        "incident": false
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

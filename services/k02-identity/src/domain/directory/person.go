@@ -75,10 +75,11 @@ type Names struct {
 }
 
 // SealedNames are the names of one person under a data key that is only for this person. Index finds
-// the person by their user name and says nothing else about it.
+// the person by their user name, and Fingerprint shows whether the names are still the same; neither
+// says anything else about them.
 type SealedNames struct {
-	Key                  wire.KeyRef
-	Wrapped, Data, Index []byte
+	Key                               wire.KeyRef
+	Wrapped, Data, Index, Fingerprint []byte
 }
 
 // Person is what the directory knows about a person.
@@ -86,7 +87,7 @@ type Person struct {
 	Pseudonym wire.Pseudonym
 	Subject   Subject
 	State     State
-	// Source says who keeps the person current: SignIn until SCIM or the reconciler takes over.
+	// Source says who has brought the person: SignIn until SCIM or a listing takes over.
 	Source Source
 	Areas  []wire.Area
 	// Groups are the IDM's immutable identifiers, in their order.

@@ -2,6 +2,7 @@
 package failures
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -25,4 +26,22 @@ func Of(part answers.Missing, err error) error {
 		return err
 	}
 	return &answers.Failure{Part: part, Cause: err}
+}
+
+// Code names a cause by its error code: that of the component where it began, or one of this component for
+// what began here.
+func Code(own *problem.Catalogue, cause error) string {
+	if known, found := problem.As(cause); found {
+		return known.First().Code
+	}
+	reason := "internal.unexpected"
+	if _, unusable := errors.AsType[*answers.Failure](cause); unusable {
+		// A component has answered, but nobody can use what it has said.
+		reason = "internal.bad_response"
+	}
+	if errors.Is(cause, context.DeadlineExceeded) || errors.Is(cause, context.Canceled) {
+		// The time was up, or nobody waited any more.
+		reason = "unavailable.deadline"
+	}
+	return own.New(reason).Code
 }

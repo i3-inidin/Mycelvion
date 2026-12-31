@@ -5,6 +5,7 @@ package checking
 
 import (
 	"context"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/composing"
@@ -36,6 +37,8 @@ type Verdict struct {
 	Conflicting, Differing []answers.Citation
 	// Dropped is how many claims were dropped, by the reason.
 	Dropped map[Drop]int
+	// Waited is how long the checks took after the draft was complete.
+	Waited time.Duration
 }
 
 // Checker lets a model write and checks what it writes.
@@ -60,6 +63,7 @@ func (c *Checker) Write(
 	made := newReview(ctx, c.models, brief, send)
 	made.end = end
 	err := c.composer.Compose(ctx, brief, made)
+	drafted := time.Now()
 	made.group.Wait()
 	if stopped := made.failed(); stopped != nil {
 		// The end of the draft is then only a consequence.
@@ -69,6 +73,7 @@ func (c *Checker) Write(
 		return nil, err
 	}
 	verdict := made.conclude()
+	verdict.Waited = time.Since(drafted)
 	if made.waits() {
 		for _, claim := range verdict.Claims {
 			if err := send(claim); err != nil {

@@ -1,0 +1,148 @@
+// Stand-ins of the stage: what K02 knows about people, and a consumer of K17's events.
+
+package main
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
+)
+
+// known is what K02 knows about somebody.
+type known struct {
+	state string
+	areas []wire.Area
+}
+
+// directory answers questions about people as K02 does.
+type directory struct {
+	address   string
+	catalogue *problem.Catalogue
+
+	mu      sync.Mutex
+	people  map[wire.Pseudonym]known
+	failure string
+}
+
+// startDirectory starts a directory with the people of the tests.
+func startDirectory(t *testing.T, kernel *trusttest.Kernel) *directory {
+	t.Helper()
+	made := &directory{catalogue: servicetest.Catalogue(t, "k02"), people: map[wire.Pseudonym]known{}}
+	for _, person := range []wire.Pseudonym{mia, mats, lena, lars, dora} {
+		made.people[person] = known{"active", []wire.Area{"default"}}
+	}
+	made.people[olga] = known{"active", []wire.Area{other}}
+	made.address = kernel.Serve("k02", server.Settings{
+		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k02"),
+		Provided: []server.Provided{{
+			Contract: tokens.Contract, Handlers: server.Handlers{"getFacts": made.getFacts},
+		}},
+	})
+	return made
+}
+
+// getFacts answers the operation of the same name.
+func (d *directory) getFacts(_ context.Context, request *server.Request) (*server.Answer, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.failure != "" {
+		return nil, d.catalogue.New(d.failure)
+	}
+	person := wire.Pseudonym(request.Path["principal"])
+	found, exists := d.people[person]
+	if !exists {
+		return nil, d.catalogue.New("invalid.not_found")
+	}
+	return server.JSON(http.StatusOK, map[string]any{
+		"principal": person, "kind": "person", "state": found.state, "areas": found.areas, "groups": []string{},
+		"as_of": wire.Now(),
+	}), nil
+}
+
+// know changes what the directory knows about a person.
+func (d *directory) know(person wire.Pseudonym, state string, areas ...wire.Area) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.people[person] = known{state, areas}
+}
+
+// fail lets every question fail with a reason; an empty one ends that.
+func (d *directory) fail(reason string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.failure = reason
+}
+
+// followed are the events that the consumer follows.
+var followed = []transport.Follow{
+	{Provider: api.Events, Subject: "mycelvion.k17.requests"},
+	{Provider: api.Events, Subject: "mycelvion.k17.legal-holds"},
+}
+
+// heard keeps the events that the consumer got.
+type heard struct {
+	mu     sync.Mutex
+	events []string
+}
+
+// follow connects the consumer.
+func (h *heard) follow(_ context.Context, base *unit.Base) error {
+	bus, err := events.Connect(base, nil)
+	if err != nil {
+		return err
+	}
+	for _, each := range followed {
+		if err := bus.Follow(each.Provider, each.Subject, h.add); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// add keeps an event as its type and its data, in the order of the names. An entry of the evidence chain
+// has to be there where the contract wants one, but no test knows its number.
+func (h *heard) add(_ context.Context, event events.Event) error {
+	var data map[string]any
+	if err := event.Decode(&data); err != nil {
+		return err
+	}
+	delete(data, "evidence")
+	text, err := json.Marshal(data, json.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.events = append(h.events, fmt.Sprintf("%s %s", event.Type, text))
+	return nil
+}
+
+// expect waits until exactly these events have come.
+func (s *stage) expect(wanted ...string) {
+	s.t.Helper()
+	var got []string
+	s.wait(fmt.Sprintf("the events %q", wanted), func() bool {
+		s.heard.mu.Lock()
+		defer s.heard.mu.Unlock()
+		got = slices.Clone(s.heard.events)
+		return len(got) >= len(wanted)
+	})
+	if !slices.Equal(got, wanted) {
+		s.t.Errorf("events %q instead of %q", got, wanted)
+	}
+}

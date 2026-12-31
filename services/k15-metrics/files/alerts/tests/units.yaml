@@ -14,6 +14,13 @@ tests:
           - exp_labels: { service_name: k05, level: page }
             exp_annotations: { summary: k05 has told K15 nothing for more than five minutes }
 
+  - name: the alert that is always there
+    input_series: []
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AlertsWork
+        exp_alerts: [{ exp_labels: { level: none }, exp_annotations: { summary: Alerts arrive } }]
+
   - name: units with several instances
     input_series:
       - { series: 'mycelvion_k14_ready{service_name="k14", instance="a"}', values: 1x10 0x30 }

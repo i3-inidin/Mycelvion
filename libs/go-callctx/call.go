@@ -56,6 +56,9 @@ type Call struct {
 	Trace   Trace
 	// Deadline is the time until which the caller can use the answer; zero when none was given.
 	Deadline time.Time
+	// Area is the one that a component acts in on its own account, where a token has to say it. Without it
+	// K02 takes the first area that it lists for the component. It is not in the headers of a call.
+	Area wire.Area
 	// Token is set when a person or an agent is behind the call.
 	Token *Token
 }

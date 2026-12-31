@@ -1,4 +1,4 @@
-//! Certificates for one test: an authority and what it issues, in memory and as files for Go.
+//! Certificates for one test: an authority and what it issues, in memory and as files.
 
 use std::fs;
 use std::path::Path;
@@ -68,7 +68,7 @@ impl Authority {
         self.issuer.der().clone()
     }
 
-    /// Writes what the Go side needs for one role into a directory.
+    /// Writes what a program of another stack needs for one role into a directory.
     ///
     /// # Errors
     ///

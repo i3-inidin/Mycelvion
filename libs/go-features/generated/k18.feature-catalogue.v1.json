@@ -1,0 +1,295 @@
+{
+ "$comment": "@generated from contracts/k18-feature-catalogue.yaml by tools/contracts/generate.py",
+ "contract": "k18.feature-catalogue.v1",
+ "version": "0.4.0",
+ "consumers": [
+  "all"
+ ],
+ "content": {
+  "contract": "k18.feature-catalogue.v1",
+  "version": "0.4.0",
+  "licence": "AGPL-3.0-only",
+  "features": [
+   {
+    "id": "people.availability-agents",
+    "title": "People-related agents (leave, shift and resource planning on availability)",
+    "stage": 2,
+    "default": "off",
+    "enforced_by": [
+     "k04",
+     "k06"
+    ],
+    "effect_when_off": "K04 admits no manifest with people_related true; K06 starts no session of an admitted people-related agent and ends running ones at their next step.\n",
+    "legal_points": [
+     "EU AI Act Art. 6 and Annex III no. 4 (classification; Annex III obligations apply later than Art. 5)",
+     "GDPR Art. 6, Art. 88 and national employment and co-determination law",
+     "Information and consultation of employee representatives"
+    ],
+    "sources": [
+     "ADR-0026",
+     "d4-legal-check-hr-boundary"
+    ]
+   },
+   {
+    "id": "people.manager-absence-read",
+    "title": "Managers see the absence state of their direct reports",
+    "stage": 2,
+    "default": "off",
+    "enforced_by": [
+     "k03"
+    ],
+    "effect_when_off": "K03 drops the default rule default.team.absence-read.",
+    "legal_points": [
+     "GDPR Art. 6 and Art. 88; national employment law on access to absence data"
+    ],
+    "sources": [
+     "ADR-0026"
+    ]
+   },
+   {
+    "id": "front.agents",
+    "title": "Outward-facing agents (external entry of K01, area \"public front\")",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k06"
+    ],
+    "effect_when_off": "k01-front answers every channel with 503 and a fixed \"not offered\" text; K06 starts no front session.\n",
+    "legal_points": [
+     "EU AI Act Art. 50 (transparency for chatbots and voice)",
+     "GDPR information duties (Art. 13) for conversations and transcripts",
+     "National consumer protection and e-commerce rules"
+    ],
+    "sources": [
+     "ADR-0027",
+     "d5-outward-facing-agents"
+    ]
+   },
+   {
+    "id": "front.contact-verification",
+    "title": "One-time codes to the contact on file (identity level E1)",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k09",
+     "k20"
+    ],
+    "effect_when_off": "K01 offers no E1 code and K20 refuses code messages; K09 refuses lookupContact unless front.verify-magic-link is on. Without any other method front conversations stay at E0 or E2.\n",
+    "legal_points": [
+     "GDPR Art. 6 legal basis and Art. 13 information duties for sending codes to contacts on file",
+     "ePrivacy rules for unsolicited messages"
+    ],
+    "sources": [
+     "ADR-0027",
+     "G-45"
+    ]
+   },
+   {
+    "id": "front.verify-magic-link",
+    "title": "E1 by a single-use link to the contact on file",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k09",
+     "k20"
+    ],
+    "effect_when_off": "K01 offers no magic link and refuses requestLink with 503; K20 blocks messages that contain a link. The one-time code stays available if front.contact-verification is on. With this feature on, the magic link works on its own: K09 offers the contact lookup and K20 the link template without front.contact-verification (G-49).\n",
+    "legal_points": [
+     "GDPR Art. 6 and Art. 13 for messages to contacts on file",
+     "ePrivacy rules for unsolicited messages"
+    ],
+    "sources": [
+     "ADR-0031"
+    ]
+   },
+   {
+    "id": "front.verify-passkey",
+    "title": "E1 by a passkey bound to a customer reference",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k09"
+    ],
+    "effect_when_off": "K01 offers no passkey and enrols none; existing bindings stay stored but are not accepted until the feature is on again. K09 refuses lookupCredentials unless front.verify-agent-key is on.\n",
+    "legal_points": [
+     "GDPR Art. 6 and Art. 13 for storing a credential binding per customer reference",
+     "Accessibility of the sign-in step (European Accessibility Act)"
+    ],
+    "sources": [
+     "ADR-0031"
+    ]
+   },
+   {
+    "id": "front.verify-app",
+    "title": "E1 by a confirmation in the operator's own customer app",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01"
+    ],
+    "effect_when_off": "K01 sends no confirmation request to the operator's app backend.",
+    "legal_points": [
+     "Processor or controller roles between the operator's app and the installation",
+     "GDPR Art. 13 information in the app"
+    ],
+    "sources": [
+     "ADR-0031"
+    ]
+   },
+   {
+    "id": "front.verify-agent-key",
+    "title": "E1 for external agents by a key bound to a customer reference",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k09"
+    ],
+    "effect_when_off": "K01 gives no agent-key challenge and enrols no agent key; K09 refuses lookupCredentials unless front.verify-passkey is on; external agents stay at E0 or E2.\n",
+    "legal_points": [
+     "GDPR Art. 6 for binding an agent's key to a customer reference",
+     "Civil-law effect of statements made by a customer's agent (EU and national)"
+    ],
+    "sources": [
+     "ADR-0031"
+    ]
+   },
+   {
+    "id": "front.consumer-booking",
+    "title": "Bookings by agents for consumers and external agents (consultation, callback)",
+    "stage": 3,
+    "default": "off",
+    "enforced_by": [
+     "k01",
+     "k11"
+    ],
+    "effect_when_off": "Front agents offer no booking; K11 refuses the booking action types for front sessions; the request is handed to a person.\n",
+    "legal_points": [
+     "Consumer protection for contracts and bookings made through agents (EU and national)",
+     "Double opt-in and information duties"
+    ],
+    "sources": [
+     "ADR-0027",
+     "G-45"
+    ]
+   },
+   {
+    "id": "front.voice",
+    "title": "Phone agent through a connected telephony provider",
+    "stage": 4,
+    "default": "off",
+    "enforced_by": [
+     "k01"
+    ],
+    "effect_when_off": "k01-voice refuses every call (the provider plays its fixed message or forwards to the line's fallback number); running calls hear a fixed message and are handed over to a person.\n",
+    "legal_points": [
+     "EU AI Act Art. 50 for voice (the spoken AI notice itself is hard limit H-04)",
+     "National telecommunications rules (numbers, call transfer, caller identification)",
+     "Processor agreement with the telephony and speech providers; transfers outside the EU"
+    ],
+    "sources": [
+     "ADR-0027",
+     "ADR-0029"
+    ]
+   },
+   {
+    "id": "front.call-recording",
+    "title": "Keeping transcripts and recordings of phone calls",
+    "stage": 4,
+    "default": "off",
+    "enforced_by": [
+     "k01"
+    ],
+    "effect_when_off": "K01 keeps neither audio nor a transcript after a call and asks for no consent; speech is recognised in memory for the live call only. The voice channel still works.\n",
+    "legal_points": [
+     "Consent to call recording under national and EU law (ePrivacy, GDPR Art. 6 and 7)",
+     "Information duties (GDPR Art. 13) before recording",
+     "Retention of recordings and transcripts"
+    ],
+    "sources": [
+     "ADR-0027",
+     "ADR-0029",
+     "G-45"
+    ]
+   }
+  ],
+  "hard_limits": [
+   {
+    "id": "H-01",
+    "kind": "law",
+    "rule": "No emotion or mood inference about people at work or in education, and no other practice prohibited by EU AI Act Art. 5",
+    "enforced_by": [
+     "k08",
+     "k04"
+    ],
+    "sources": [
+     "ADR-0026 C5"
+    ]
+   },
+   {
+    "id": "H-02",
+    "kind": "law",
+    "rule": "A person decides; no decision based solely on automated processing with legal or similarly significant effect (GDPR Art. 22)",
+    "enforced_by": [
+     "k06",
+     "k11"
+    ],
+    "sources": [
+     "ADR-0026 point 3"
+    ]
+   },
+   {
+    "id": "H-03",
+    "kind": "law",
+    "rule": "Health data reaches people-related agents only as \"absent\" (GDPR Art. 9)",
+    "enforced_by": [
+     "k09"
+    ],
+    "sources": [
+     "ADR-0026 C6",
+     "ADR-0023"
+    ]
+   },
+   {
+    "id": "H-04",
+    "kind": "law",
+    "rule": "Every answer to a person carries the AI notice (EU AI Act Art. 50(1)); on a call the notice is the first audio, cannot be talked over, and is repeated after hold\n",
+    "enforced_by": [
+     "k01",
+     "k05"
+    ],
+    "sources": [
+     "ADR-0027 point 9",
+     "ADR-0029 point 5"
+    ]
+   },
+   {
+    "id": "H-05",
+    "kind": "product-boundary",
+    "rule": "No ranking, scoring or assessing of people, no per-person history statistics, no allocation by skill, behaviour or performance",
+    "enforced_by": [
+     "k04",
+     "k08"
+    ],
+    "sources": [
+     "ADR-0026 C2 to C4"
+    ]
+   },
+   {
+    "id": "H-06",
+    "kind": "product-boundary",
+    "rule": "The platform invariants I-01 to I-23",
+    "enforced_by": [
+     "all"
+    ],
+    "sources": [
+     "HLD 6"
+    ]
+   }
+  ]
+ }
+}

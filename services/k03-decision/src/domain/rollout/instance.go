@@ -116,6 +116,21 @@ func (i *Instance) Release(ctx context.Context, preparation string) error {
 	return i.store.End(ctx, preparation)
 }
 
+// Settle implements lifecycle.Instances. All instances had prepared the version, so one that does not
+// say in time that it has taken it over has stopped by itself.
+func (i *Instance) Settle(ctx context.Context) {
+	for end := time.Now().Add(brief); time.Now().Before(end); {
+		if behind, err := i.store.Behind(ctx); err == nil && !behind {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(rush):
+		}
+	}
+}
+
 // wait returns when every instance has loaded a version, or when this takes too long.
 func (i *Instance) wait(ctx context.Context, preparation string) error {
 	for end := time.Now().Add(patience); ; {
@@ -175,7 +190,7 @@ func (i *Instance) load(ctx context.Context, until time.Time) error {
 		i.book.fallBehind(err)
 		return err
 	}
-	err = i.book.fill(versions, func(area []lifecycle.Version) (*policy.Combination, error) {
+	err = i.book.fill(versions, func(area []lifecycle.Version) (*policy.Sets, error) {
 		return i.read(ctx, area)
 	})
 	i.book.confirm(until)
@@ -185,8 +200,8 @@ func (i *Instance) load(ctx context.Context, until time.Time) error {
 	return err
 }
 
-// read returns the rules of an area from the versions in force there. K03 has signed every one of them.
-func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.Combination, error) {
+// read returns the sets of an area with the versions in force there. K03 has signed every one of them.
+func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.Sets, error) {
 	for _, version := range area {
 		statement, err := version.Statement()
 		if err == nil {
@@ -196,7 +211,7 @@ func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.
 			return nil, fmt.Errorf("signature of version %d of %s: %w", version.Number, version.Set, err)
 		}
 	}
-	return i.checker.Combine(area)
+	return i.checker.With(area)
 }
 
 // try loads a version beside the rules in force, only to see that it can.
@@ -212,7 +227,7 @@ func (i *Instance) try(ctx context.Context, wanted Preparation) error {
 	if err != nil {
 		return err
 	}
-	if _, err := i.checker.Combine(lifecycle.Replace(others, *version)); err != nil {
+	if _, err := i.checker.With(lifecycle.Replace(others, *version)); err != nil {
 		return err
 	}
 	i.prepared = wanted.ID

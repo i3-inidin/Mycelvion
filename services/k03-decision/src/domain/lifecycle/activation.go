@@ -26,6 +26,9 @@ type Instances interface {
 	Confirm(ctx context.Context, preparation string) error
 	// Release ends a preparation that no switch has ended.
 	Release(ctx context.Context, preparation string) error
+	// Settle returns when no instance decides by the rules from before the last switch any more: all have
+	// taken over the new ones, or stopped deciding.
+	Settle(ctx context.Context)
 }
 
 // Signer signs with the key of K03 for policies and checks its signatures.
@@ -40,7 +43,8 @@ var sources = map[Change][]State{
 }
 
 // Activate puts an approved version into force, or with ToRollBack one that was in force before. When
-// something fails on the way, the rules stay as they are. With ToShadow they stay in any case.
+// something fails on the way, the rules stay as they are. With ToShadow they stay in any case. When it
+// returns a version in force, that is so for every question from then on.
 func (a *Administration) Activate(
 	ctx context.Context, call callctx.Call, set string, number int, change Change,
 ) (*Version, error) {
@@ -63,6 +67,7 @@ func (a *Administration) Activate(
 	if version, err = a.switchTo(ctx, version, change, preparation); err != nil {
 		return nil, errors.Join(err, a.Instances.Release(ctx, preparation))
 	}
+	a.Instances.Settle(ctx)
 	return version, nil
 }
 
@@ -82,7 +87,11 @@ func (a *Administration) switchTo(
 		if err := a.Instances.Confirm(ctx, preparation); err != nil {
 			return Step{}, err
 		}
-		found, rules, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
+		found, sets, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
+		if err != nil {
+			return Step{}, err
+		}
+		rules, err := sets.Apply(a.Switches.On(version.Area))
 		if err != nil {
 			return Step{}, err
 		}
@@ -93,11 +102,11 @@ func (a *Administration) switchTo(
 	return version, err
 }
 
-// consider returns a version and the rules of its area with it in force, or why the step is not possible.
+// consider returns a version and the sets of its area with it in force, or why the step is not possible.
 // Its checks run again, because the other sets of the area may have changed since the proposal.
 func (a *Administration) consider(
 	ctx context.Context, area wire.Area, set string, number int, change Change,
-) (*Version, *policy.Combination, error) {
+) (*Version, *policy.Sets, error) {
 	version, err := a.Store.Find(ctx, set, number)
 	if err != nil {
 		return nil, nil, err
@@ -121,8 +130,8 @@ func (a *Administration) consider(
 	if err := version.intact(); err != nil {
 		return nil, nil, err
 	}
-	rules, err := a.Checker.Check(*version, others)
-	return version, rules, err
+	sets, err := a.Checker.Check(*version, others)
+	return version, sets, err
 }
 
 // canCome returns an error unless the version can take the place of the one that is in force, or show

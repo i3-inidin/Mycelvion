@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k17-holders.yaml by tools/contracts/generate.py",
  "contract": "k17.holders.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
  "content": {
   "x-mycelvion-contract": "k17.holders.v1",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The components that keep personal data. K17 asks each of them in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change; without that K17 would forget it.\n",
   "holders": [
    {
@@ -21,6 +21,7 @@
     "holds": "Directory entry with the name, delegations, standing orders and the order key",
     "access": "Directory entry, delegations, standing orders and agents of the person",
     "erasure": "The data key of the directory entry is destroyed, delegations and standing orders end; the pseudonym stays without a name so that it is never used again",
+    "first": true,
     "rings": [
      {
       "purpose": "k02.order",
@@ -30,9 +31,13 @@
    },
    {
     "component": "k05",
-    "holds": "Conversations",
-    "access": "Conversations",
-    "erasure": "The keys of the conversations are destroyed"
+    "holds": "Conversations with the assistant",
+    "access": "Conversations with their questions and answers, also ended ones that are still there",
+    "erasure": "All conversations are deleted, and with them the keys that open them",
+    "export": {
+     "contract": "k05.assistant.v1",
+     "operation": "exportConversations"
+    }
    },
    {
     "component": "k09",
@@ -42,9 +47,13 @@
    },
    {
     "component": "k12",
-    "holds": "Personal store and references in run records",
-    "access": "Entries of the personal store",
-    "erasure": "References in run records are removed; the keys of the personal store are destroyed",
+    "holds": "Personal store, run records and feedback",
+    "access": "Run records with the feedback of the person, and the number of entries in their personal store; only the person can open these entries, in K01",
+    "erasure": "The personal store is deleted and its keys are destroyed; run records stay as numbers without the person, the run, the agent and every reference",
+    "export": {
+     "contract": "k12.experience.v1",
+     "operation": "exportRuns"
+    },
     "rings": [
      {
       "purpose": "k12.user",

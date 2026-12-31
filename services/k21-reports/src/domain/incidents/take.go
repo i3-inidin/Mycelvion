@@ -106,6 +106,32 @@ func (i Incident) needs(made Taken, rises bool) bool {
 	return !i.has(func(each Taken) bool { return each.same(made) && each.State != Ended })
 }
 
+// Answered returns the incident after K02 or K04 has said who answers for it. If somebody was to be told
+// of it before, these people hear of it now.
+func (i Incident) Answered(answers Answerable, now time.Time) (Incident, []Change) {
+	fresh := slices.ContainsFunc(answers.People, func(each wire.Pseudonym) bool {
+		return !slices.Contains(i.Owners, each)
+	})
+	i.Owners, i.OwnersUnknown = answers.People, false
+	if answers.Area != "" {
+		i.Area = answers.Area
+	}
+	rule := ""
+	for _, each := range i.Consequences {
+		if each.Consequence == rules.Notify {
+			rule = each.Rule
+		}
+	}
+	if rule == "" || !fresh || i.State == Closed {
+		return i, nil
+	}
+	made := Taken{
+		ID: wire.NewID(), Consequence: rules.Notify, State: Requested, Rule: rule, Created: wire.At(now),
+	}
+	i.Consequences = append(slices.Clone(i.Consequences), made)
+	return i, []Change{{What: HadConsequence, Taken: made}}
+}
+
 // Failure returns the signal that a consequence of the incident could not be carried out. The rules
 // for it only tell people, so nothing can fail again because of it.
 func (i Incident) Failure(taken Taken, now time.Time) signals.Signal {
