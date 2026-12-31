@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -383,6 +383,12 @@
     "200": {
      "application/json": "op.search.200"
     },
+    "400": {
+     "application/problem+json": "op.search.400"
+    },
+    "403": {
+     "application/problem+json": "op.search.403"
+    },
     "503": {
      "application/problem+json": "op.search.503"
     }
@@ -414,8 +420,14 @@
     "200": {
      "application/json": "op.cite.200"
     },
+    "403": {
+     "application/problem+json": "op.cite.403"
+    },
     "404": {
      "application/problem+json": "op.cite.404"
+    },
+    "503": {
+     "application/problem+json": "op.cite.503"
     }
    }
   },
@@ -2104,13 +2116,25 @@
    "op.search.200": {
     "$ref": "#/$defs/k09-retrieval.RetrievalResult"
    },
+   "op.search.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.search.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.200": {
     "$ref": "#/$defs/k09-retrieval.Evidence"
    },
+   "op.cite.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.cite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.parameter.passage": {

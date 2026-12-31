@@ -3,6 +3,10 @@
     "de": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
     "en": "There is an error in the platform. Your administrator can see it."
   },
+  "changed_meanwhile": {
+    "de": "Das ist so nicht mehr möglich. Bitte laden Sie die Seite neu.",
+    "en": "This is no longer possible. Please reload the page."
+  },
   "check_input": {
     "de": "Diese Adresse ist unvollständig oder falsch. Bitte gehen Sie zurück und beginnen Sie noch einmal.",
     "en": "This address is incomplete or wrong. Please go back and start again."

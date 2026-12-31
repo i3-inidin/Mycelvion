@@ -30,9 +30,12 @@ var alone = []string{"getSession", "signOut"}
 // purposes has the purpose of every operation that people call. What somebody calls says what for; the
 // caller cannot choose.
 var purposes = purposesOf(map[string][]string{
-	"answer-question": {"startConversation", "ask", "search", "cite"},
-	"act-on-behalf":   {"requestAgent", "getAgentRequest", "startTask", "getTask", "continueTask"},
-	"audit":           {"privacyRequest"},
+	"answer-question": {
+		"listConversations", "startConversation", "getConversation", "deleteConversation", "ask", "search", "cite",
+	},
+	"learn":         {"giveFeedback"},
+	"act-on-behalf": {"requestAgent", "getAgentRequest", "startTask", "getTask", "continueTask"},
+	"audit":         {"privacyRequest"},
 	"personal-memory": {
 		"myDelegations", "delegate", "revokeMyDelegation", "reviewMyDelegations", "myBudgets", "myAssistant",
 		"activateMyAssistant", "myReferrals", "decideMyReferral", "myStandingOrders", "signStandingOrder",

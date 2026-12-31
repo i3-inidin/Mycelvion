@@ -90,8 +90,10 @@ func connect(
 		return sweep(ctx, report, sessions.Expire, limits.Forget)
 	})
 	return api.Services{
-		Identity: kernel.Client(api.IdentityProvider(k02)),
-		SignIns:  signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions),
-		Sessions: sessions, Limits: limits,
+		Identity:  kernel.Client(api.IdentityProvider(k02)),
+		Assistant: kernel.Client(api.AssistantProvider(base.Settings.Address("K05_ADDRESS"))),
+		Knowledge: kernel.Client(api.KnowledgeProvider(base.Settings.Address("K09_ADDRESS"))),
+		SignIns:   signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions),
+		Sessions:  sessions, Limits: limits,
 	}, nil
 }

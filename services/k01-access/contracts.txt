@@ -1,4 +1,6 @@
 contracts/k01-api.openapi.yaml -> src/api/generated/k01.api.v1.json
 contracts/k01-web.openapi.yaml -> src/api/generated/k01.web.v1.json
 contracts/k01-errors.yaml -> src/api/generated/k01.errors.v1.json
+contracts/k05-assistant.openapi.yaml -> src/api/generated/k05.assistant.v1.json
+contracts/k09-retrieval.openapi.yaml -> src/api/generated/k09.retrieval.v1.json
 contracts/k02-id-token.schema.yaml -> src/adapters/openid/generated/k02.id-token.v1.json

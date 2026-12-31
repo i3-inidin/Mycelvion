@@ -29,8 +29,8 @@ var protection = http.Header{
 
 // Services are what the outer door works with.
 type Services struct {
-	// Identity calls K02, for what is passed on.
-	Identity *client.Client
+	// Identity calls K02, Assistant K05 and Knowledge K09, for what is passed on.
+	Identity, Assistant, Knowledge *client.Client
 	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
 	SignIns  *signin.Service
 	Sessions *session.Service
@@ -42,17 +42,31 @@ func Outside(services Services) []server.Provided {
 	forms := reduced(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
-	signIn, way := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
+	signIn, own := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
 	return []server.Provided{
 		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
 			"signIn": signIn.begin, "signedIn": signIn.finish,
-			"getSession": way.show, "chooseArea": way.choose, "signOut": way.leave,
+			"getSession": own.show, "chooseArea": own.choose, "signOut": own.leave,
 		}},
-		{Contract: API, Outside: admitted.to(API), Forms: reduced(API)},
+		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
 	}
+}
+
+// answered returns the handlers for the operations of k01.api.v1 that another component answers.
+func answered(services Services) server.Handlers {
+	handlers := (&assistantWay{services.Assistant}).handlers()
+	for operation, at := range map[string]string{"search": "retrieve", "cite": "getPassage"} {
+		handlers[operation] = way{calls: services.Knowledge, component: "k09", operation: at}.pass
+	}
+	return handlers
+}
+
+// KnowledgeProvider describes K09.
+func KnowledgeProvider(address string) client.Provider {
+	return client.Provider{Workload: "k09", Address: address, Contract: Knowledge, Timeout: passTime}
 }
 
 // reduced gives all errors of a contract the form that may leave the installation.
