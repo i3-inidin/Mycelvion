@@ -98,7 +98,7 @@ An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target
 |---|---|
 | Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
 | Tool | The tool that reaches it; a declaration with another tool is denied |
-| Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal |
+| Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal, if that is a person. A service account owns nothing; the rules of its area say what it may do |
 | Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
 
 A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.

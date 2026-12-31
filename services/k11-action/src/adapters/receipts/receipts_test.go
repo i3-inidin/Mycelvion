@@ -79,7 +79,7 @@ func TestAReceiptSaysWhatIsSent(t *testing.T) {
 	for member, wanted := range map[string]string{
 		"token": string(begun.Declared.Token.ID), "execution": string(begun.ID), "action": "mail.send",
 		"target": "smtp:mailbox/self", "content_hash": string(begun.Sent), "params": string(begun.Declared.Params),
-		"time": "2027-01-04T12:00:00Z", "gateway": "spiffe://mycelvion.example.org/k11",
+		"time": "2027-01-04T12:00:00.000Z", "gateway": "spiffe://mycelvion.example.org/k11",
 		"rulebook": "0123456789abcdef",
 	} {
 		if said[member] != wanted {

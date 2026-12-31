@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The rules of the product come into force once in every installation, signed and proven. Guardians get those in force and people can read them: `listRuleDocuments` and `getRuleDocument`.
 - The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.2). No operation uses it yet.
 
+### Fixed
+
+- A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
+
 ### Changed
 
 - A list of rule documents leaves out their tests; a proposal and the answer about one version always have them (`k11.action.v1` 0.10, `k11.rulebook.v1` 0.3).

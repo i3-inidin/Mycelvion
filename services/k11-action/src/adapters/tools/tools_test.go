@@ -47,9 +47,11 @@ func open(t *testing.T) *stage {
 	return made
 }
 
-// reach lets K11 look for the adapter at an address.
+// reach lets K11 look for the adapter at an address. The client has the errors of K11, as in the program.
 func (s *stage) reach(address string) {
-	calls := s.kernel.Client("k11", tools.Provider(name, address), nil)
+	transport := s.kernel.Identity("k11").Transport(name)
+	s.t.Cleanup(transport.CloseIdleConnections)
+	calls := client.New(tools.Provider(name, address), transport, api.Catalogue, nil)
 	s.adapters = tools.New(map[string]*client.Client{name: calls}, api.Catalogue, slog.New(s.log))
 }
 
