@@ -12,11 +12,25 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
 )
 
+// deletion is an entry of the deletion log.
+type deletion struct {
+	object wire.ID
+	// statements are those that became invalid with the original.
+	statements []wire.ID
+}
+
 // Delete adds originals to the deletion log. The first deletion has the number 1.
 func (k *Knowledge) Delete(originals ...wire.ID) {
+	for _, each := range originals {
+		k.DeleteWith(each)
+	}
+}
+
+// DeleteWith adds an original to the deletion log, with the statements that became invalid with it.
+func (k *Knowledge) DeleteWith(original wire.ID, statements ...wire.ID) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.gone = append(k.gone, originals...)
+	k.gone = append(k.gone, deletion{original, statements})
 }
 
 // listDeletions answers the operation of the same name, two deletions at a time.
@@ -35,10 +49,14 @@ func (k *Knowledge) listDeletions(_ context.Context, request *server.Request) (*
 	}
 	listed := []map[string]any{}
 	for number := after + 1; number <= min(after+2, len(k.gone)); number++ {
-		listed = append(listed, map[string]any{
-			"object": k.gone[number-1], "sequence": number, "reason": "source_deleted",
+		gone := map[string]any{
+			"object": k.gone[number-1].object, "sequence": number, "reason": "source_deleted",
 			"evidence": wire.EvidenceRef{Sequence: 3, Hash: wire.SHA256([]byte("deletion"))},
-		})
+		}
+		if statements := k.gone[number-1].statements; len(statements) > 0 {
+			gone["statements"] = statements
+		}
+		listed = append(listed, gone)
 	}
 	return server.JSON(http.StatusOK, map[string]any{"deletions": listed, "watermark": len(k.gone)}), nil
 }

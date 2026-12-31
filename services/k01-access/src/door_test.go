@@ -38,6 +38,10 @@ type entrance struct {
 	browser *http.Client
 	// home is the address of the installation, as everybody outside knows it.
 	home string
+	// directory is the unit of K02 for the IDM, and assistant is K05, as the test wants them.
+	directory, assistant *provider
+	// behind has every component that answers people, by its number, K05 among them.
+	behind map[string]*provider
 }
 
 // enter runs the unit. The settings go before those of the stand-ins.
@@ -46,11 +50,18 @@ func enter(t *testing.T, settings map[string]string) *entrance {
 	kernel, outside := trusttest.New(t), servicetest.NewOutside(t, "mycelvion.example.org")
 	all := storetest.Settings(t, kernel.Installation)
 	all["OUTSIDE_LISTEN"], all["OUTSIDE_CERTIFICATE_FILE"] = "127.0.0.1:0", outside.File
+	directory, behind := play(t, kernel, "k02-directory", api.Directory), map[string]*provider{}
+	all["K02_DIRECTORY_ADDRESS"] = directory.address
+	for _, each := range api.Components {
+		behind[each.Workload] = play(t, kernel, each.Workload, each.Contract)
+		all[strings.ToUpper(each.Workload)+"_ADDRESS"] = behind[each.Workload].address
+	}
 	maps.Copy(all, settings)
 	started := kernel.Start(component(), all)
 	return &entrance{
 		t: t, kernel: kernel, unit: started, home: kernel.Issuer.Address,
-		browser: outside.Browser(started.Log.Attribute(t, "outer door open", "address")),
+		browser:   outside.Browser(started.Log.Attribute(t, "outer door open", "address")),
+		directory: directory, assistant: behind["k05"], behind: behind,
 	}
 }
 

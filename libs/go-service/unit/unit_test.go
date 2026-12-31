@@ -68,16 +68,9 @@ func launch(t *testing.T, component Component, own map[string]string) *running {
 		"LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 	}
 	maps.Copy(all, own)
-	component.Workload, component.Version, component.Catalogue = "k09", "1.2.3", servicetest.Catalogue(t, "k09")
+	component.Workload, component.Version = "k09", "1.2.3"
 	if component.Build == nil {
-		component.Build = func(_ context.Context, base *Base) (Handler, error) {
-			return base.Serve(server.Settings{Provided: []server.Provided{{
-				Contract: contract.MustLoad([]byte(testContract)),
-				Handlers: server.Handlers{"ping": func(context.Context, *server.Request) (*server.Answer, error) {
-					return server.Empty(http.StatusNoContent), nil
-				}},
-			}}})
-		}
+		component.Build = ping
 	}
 	if component.Enrol == nil {
 		component.Enrol = enrolIn(servicetest.New(t))
@@ -89,6 +82,16 @@ func launch(t *testing.T, component Component, own map[string]string) *running {
 	}()
 	t.Cleanup(stop)
 	return started
+}
+
+// ping builds a component that answers everybody.
+func ping(_ context.Context, base *Base) (Handler, error) {
+	return base.Serve(server.Settings{Provided: []server.Provided{{
+		Contract: contract.MustLoad([]byte(testContract)),
+		Handlers: server.Handlers{"ping": func(context.Context, *server.Request) (*server.Answer, error) {
+			return server.Empty(http.StatusNoContent), nil
+		}},
+	}}})
 }
 
 // enrolment is the type of Component.Enrol.
@@ -230,6 +233,19 @@ func TestUnitEndsWhenOneOfItsPartsEnds(t *testing.T) {
 	err := <-started.ended
 	if err == nil || !strings.Contains(err.Error(), "forwarder") || !strings.Contains(err.Error(), "lost its queue") {
 		t.Errorf("the end does not name its reason: %v", err)
+	}
+}
+
+func TestAPartWaitsUntilTheUnitIsReady(t *testing.T) {
+	base := &Base{Health: newHealth(Component{Workload: "k09"})}
+	ended, end := context.WithCancel(t.Context())
+	end()
+	if err := base.Ready(ended); !errors.Is(err, context.Canceled) {
+		t.Errorf("a unit that is starting is ready: %v", err)
+	}
+	base.Health.started(nil)
+	if err := base.Ready(t.Context()); err != nil {
+		t.Error(err)
 	}
 }
 

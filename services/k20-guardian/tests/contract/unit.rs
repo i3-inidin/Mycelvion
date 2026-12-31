@@ -3,12 +3,12 @@
 use mycelvion_contract::with_causes;
 use mycelvion_trust::halt::Scope;
 
-use super::running::{Around, CONFIGURATION, Unit};
+use super::running::{Around, Unit};
 
 #[tokio::test]
 async fn the_unit_starts_from_its_settings_and_follows_halts() {
     let around = Around::start().await;
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.halts.set(&[(Scope::Installation, "")]);
         unit.answers("k20.halted.halt").await;

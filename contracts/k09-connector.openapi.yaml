@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.5.0
+  version: 0.6.0
   description: >
     API that every connector worker implements (K09 LLD, sections 3 and 4.1, and part 2). The
     retrieval service calls it for live search, fetch and checks. A worker keeps its own timetable; a
@@ -136,8 +136,11 @@ paths:
       operationId: startSync
       security:
         - mtls: []
-      summary: Start a delta or full sync
-      description: "Start a delta or full sync. K09 calls with its certificate and the purpose system.ingest."
+      summary: Start a sync now instead of at its time
+      description: >
+        Start a sync now instead of at its time: of what has changed (delta), of the whole source (full),
+        or only of who may read what (rights). K09 calls with its certificate and the purpose
+        system.ingest.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -164,8 +167,11 @@ paths:
       tags: [Sync]
       operationId: receiveNotification
       summary: Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source
-      description: "Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source."
-      security: []
+      description: >
+        Change notifications from the source (e.g. Microsoft Graph webhooks). They carry no content and no
+        rights: the worker reads what has changed itself.
+      security:
+        - sourceNotification: []
       requestBody:
         required: true
         content:
@@ -173,12 +179,21 @@ paths:
             schema: { type: object }
       responses:
         "202": { description: Accepted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/health:
     get:
       tags: [Health]
       operationId: health
-      description: "Health. Returns: state."
-      security: []
+      summary: How the worker keeps K09 in step with its source
+      description: >
+        How the worker keeps K09 in step with its source. K09 calls with its certificate and the purpose
+        system.ingest. Whether the unit itself runs is not answered here but by its own health check.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State
@@ -188,9 +203,22 @@ paths:
                 type: object
                 required: [state]
                 properties:
-                  state: { type: string, enum: [ready, syncing, throttled, degraded] }
-                  lag_seconds: { type: integer }
-                  last_delta: { $ref: "common.yaml#/$defs/Timestamp" }
+                  state:
+                    description: >
+                      ready after a sync that came to its end, syncing before the first one has, throttled
+                      while the source asks for fewer requests, degraded when the last sync ended early or
+                      K09 takes nothing
+                    type: string
+                    enum: [ready, syncing, throttled, degraded]
+                  lag_seconds:
+                    description: How long ago the last sync began that came to its end; missing before the first
+                    type: integer
+                    minimum: 0
+                  last_delta:
+                    description: When the worker last looked at the changes of the source
+                    $ref: "common.yaml#/$defs/Timestamp"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:
     mtls:
@@ -203,6 +231,12 @@ components:
       description: >
         Access token from K02 with the audience k09, because K02 knows components and not their units;
         the caller is K09 (mTLS).
+    sourceNotification:
+      type: http
+      scheme: source-notification
+      description: >
+        Whoever notifies has no certificate of K22. The worker takes a notification only with the secret
+        that it gave the source for this subscription, e.g. clientState of Microsoft Graph.
   parameters:
     Purpose:
       name: Mycelvion-Purpose
@@ -216,7 +250,7 @@ components:
       schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Forbidden:
-      description: Not K09, or the user context was refused by the source
+      description: Not K09, not the source, or the user context was refused by the source
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

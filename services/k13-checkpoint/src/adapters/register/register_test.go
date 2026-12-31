@@ -50,6 +50,12 @@ func (r *Register) add(t *testing.T, after checkpoints.Tree, next ...checkpoints
 	}
 }
 
+// newest returns the last checkpoint of all.
+func (r *Register) newest(t *testing.T) (checkpoints.Signed, error) {
+	t.Helper()
+	return r.Last(t.Context(), checkpoints.Which{})
+}
+
 // same checks that a checkpoint came back as it was, with keys that open its note.
 func same(t *testing.T, expected, found checkpoints.Signed, err error) {
 	t.Helper()
@@ -65,7 +71,7 @@ func same(t *testing.T, expected, found checkpoints.Signed, err error) {
 
 func TestWhatWasAddedIsFound(t *testing.T) {
 	register, keys := open(t), checkpointtest.New(t, "1")
-	if _, err := register.Latest(t.Context()); !errors.Is(err, checkpoints.ErrNotFound) {
+	if _, err := register.newest(t); !errors.Is(err, checkpoints.ErrNotFound) {
 		t.Errorf("the last one of none: %v", err)
 	}
 	if _, err := register.Find(t.Context(), 0, 8); !errors.Is(err, checkpoints.ErrNotFound) {
@@ -73,7 +79,7 @@ func TestWhatWasAddedIsFound(t *testing.T) {
 	}
 	first, second := signed(t, keys, 1, 8), signed(t, checkpointtest.New(t, "2"), 1, 12)
 	register.add(t, checkpoints.Tree{}, first, second)
-	found, err := register.Latest(t.Context())
+	found, err := register.newest(t)
 	same(t, second, found, err)
 	for _, epoch := range []uint64{0, 1} {
 		found, err = register.Find(t.Context(), epoch, 8)
@@ -88,7 +94,7 @@ func TestANewEpochFollowsTheOldOne(t *testing.T) {
 	register, keys := open(t), checkpointtest.New(t, "1")
 	old, current := signed(t, keys, 1, 8), signed(t, keys, 2, 1)
 	register.add(t, checkpoints.Tree{}, old, current)
-	found, err := register.Latest(t.Context())
+	found, err := register.newest(t)
 	same(t, current, found, err)
 	found, err = register.Find(t.Context(), 1, 8)
 	same(t, old, found, err)
@@ -151,7 +157,7 @@ func TestWhatWasKeptOutsideGetsItsPlace(t *testing.T) {
 	}
 	found, err := register.Find(t.Context(), 1, 10)
 	same(t, known.Signed, found, err)
-	found, err = register.Latest(t.Context())
+	found, err = register.newest(t)
 	same(t, last, found, err)
 	covering, err := register.Stamps().Covering(t.Context(), first.Tree)
 	if err != nil || covering.Size != 10 || !covering.Time.Equal(stamp.Time.Time) ||
@@ -175,7 +181,7 @@ func TestATimeStampStaysWithItsNote(t *testing.T) {
 	if err := register.Keep(t.Context(), again); err != nil {
 		t.Fatal(err)
 	}
-	found, err := register.Latest(t.Context())
+	found, err := register.newest(t)
 	same(t, first, found, err)
 	register.Stamps().uncovered(t, 1, 8)
 }

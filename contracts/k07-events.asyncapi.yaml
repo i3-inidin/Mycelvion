@@ -8,7 +8,7 @@ info:
   tags:
   - name: k07
     description: "K07 Workflows apps"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K07 events (K07 LLD), as CloudEvents 1.0. App events received through hooks are republished\
     \ as k07.app.event for K06 triggers.\n"
   license:
@@ -44,6 +44,8 @@ channels:
         $ref: "#/components/messages/TaskCreated"
       completed:
         $ref: "#/components/messages/TaskCompleted"
+      ended:
+        $ref: "#/components/messages/TaskEnded"
   apps:
     address: mycelvion.k07.apps
     messages:
@@ -57,7 +59,7 @@ operations:
       $ref: "#/channels/runs"
   publishTasks:
     action: send
-    description: "K07 publishes these events on mycelvion.k07.tasks: created and completed."
+    description: "K07 publishes these events on mycelvion.k07.tasks: created, completed and ended."
     channel:
       $ref: "#/channels/tasks"
   publishApps:
@@ -123,11 +125,14 @@ components:
               required:
               - run
               - definition
+              - version
               - state
               properties:
                 run:
                   $ref: "common.yaml#/$defs/Id"
                 definition:
+                  type: string
+                version:
                   type: string
                 state:
                   type: string
@@ -135,8 +140,12 @@ components:
                   - completed
                   - failed
                   - cancelled
+                error:
+                  description: Why it has failed
+                  $ref: "common.yaml#/$defs/ProblemCode"
     TaskCreated:
       name: k07.task.created
+      summary: Somebody has something to do; it is for one person or for the members of a group
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -146,18 +155,25 @@ components:
               required:
               - task
               - run
-              - assignee_kind
+              - definition
+              oneOf:
+              - required:
+                - person
+              - required:
+                - group
               properties:
                 task:
                   $ref: "common.yaml#/$defs/Id"
                 run:
                   $ref: "common.yaml#/$defs/Id"
-                assignee_kind:
+                definition:
                   type: string
-                  enum:
-                  - person
-                  - group
-                  - run_person
+                person:
+                  description: To be told, by their pseudonym
+                  $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym"
+                group:
+                  description: Its members are to be told; K03 decides who of them completes the task
+                  type: string
                 due:
                   $ref: "common.yaml#/$defs/Timestamp"
     TaskCompleted:
@@ -179,6 +195,29 @@ components:
                   $ref: "common.yaml#/$defs/Id"
                 outcome:
                   type: string
+    TaskEnded:
+      name: k07.task.ended
+      summary: Nobody completed the task in its time, or its run has ended; it is no decision
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - task
+              - run
+              - state
+              properties:
+                task:
+                  $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                state:
+                  type: string
+                  enum:
+                  - timed_out
+                  - cancelled
     AppEvent:
       name: k07.app.event
       payload:

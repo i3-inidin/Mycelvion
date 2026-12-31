@@ -29,17 +29,17 @@ func (a *API) treeHead(ctx context.Context, _ *server.Request) (*server.Answer, 
 		Epoch uint64    `json:"epoch"`
 		Size  uint64    `json:"size"`
 		Root  wire.Hash `json:"root"`
-	}{a.epoch, size, root}), nil
+	}{a.chain.Epoch(), size, root}), nil
 }
 
 // inclusionProof proves that an entry is in the tree of a size.
 func (a *API) inclusionProof(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	asked := &parameters{request: request}
-	sequence, size := asked.number("sequence", 0), asked.number("size", 0)
-	if err := a.settled(asked); err != nil {
-		return nil, err
+	epoch, sequence, size := a.epochOf(asked), asked.number("sequence", 0), asked.number("size", 0)
+	if asked.fault != nil {
+		return nil, asked.fault
 	}
-	hashes, err := a.chain.Inclusion(ctx, sequence, size)
+	hashes, err := a.chain.Inclusion(ctx, epoch, sequence, size)
 	if err != nil {
 		return nil, explain(err)
 	}
@@ -49,11 +49,11 @@ func (a *API) inclusionProof(ctx context.Context, request *server.Request) (*ser
 // consistencyProof proves that the tree of one size contains that of a smaller one.
 func (a *API) consistencyProof(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	asked := &parameters{request: request}
-	from, to := asked.number("from", 0), asked.number("to", 0)
-	if err := a.settled(asked); err != nil {
-		return nil, err
+	epoch, from, to := a.epochOf(asked), asked.number("from", 0), asked.number("to", 0)
+	if asked.fault != nil {
+		return nil, asked.fault
 	}
-	hashes, err := a.chain.Consistency(ctx, from, to)
+	hashes, err := a.chain.Consistency(ctx, epoch, from, to)
 	if err != nil {
 		return nil, explain(err)
 	}

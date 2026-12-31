@@ -101,6 +101,8 @@ type Wish struct {
 	Target     string
 	Parameters []byte
 	DataClass  string
+	// Memory are the entries of the personal memory that the tool shall get with the action.
+	Memory []wire.ID
 }
 
 // Attempt names an attempt of a plan step.
@@ -149,6 +151,8 @@ type Declaration struct {
 	// Reservation is what K16 holds for the action.
 	Reservation wire.ID
 	Token       Token
+	// Execution is the one that carries the action out, as soon as there is one.
+	Execution wire.ID
 }
 
 // Decision is what K11 has decided, and on what it rests.
@@ -158,7 +162,8 @@ type Decision struct {
 	// Step is the one that ended the decision; none has ended an Allow.
 	Step   Step
 	Reason Reason
-	// Rules are those that had a say, as <id>@<version>, and Rulebook names all that were asked.
+	// Rules are those that had a say, as <id>@<version>, and Rulebook names all that were asked. After a
+	// denial by K03 or K16 they are the rules or the limits that said no.
 	Rules    []string
 	Rulebook string
 	Facts    wire.Hash

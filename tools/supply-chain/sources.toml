@@ -7,3 +7,8 @@
 file = "/garage"
 lock = "https://git.deuxfleurs.fr/Deuxfleurs/garage/raw/tag/v2.6.0/Cargo.lock"
 sha256 = "7dd882d49e7cb72e06e19d0cc4d1fdcaea1cbece42053dea9a2c7422c3ac1478"
+
+["qdrant/qdrant:v1.21.0-unprivileged"]
+file = "/qdrant/qdrant"
+lock = "https://raw.githubusercontent.com/qdrant/qdrant/v1.21.0/Cargo.lock"
+sha256 = "5210b52fb8592d9f40e7b710c6ab6e051e800e78c15d1bc9dae091fc828c7820"

@@ -6,7 +6,9 @@
 2. It names its consumers. The catalogue of evidence types names the writers of every type instead;
    Cedar has no place for them, there only the interface catalogue names them.
 3. Every operation says how its callers prove who they are, in one of the forms of ADR-0038. At the
-   outer edge callers have no certificate of K22; there an operation only has to say something.
+   outer edge callers have no certificate of K22; there an operation only has to say something. A
+   single operation of another contract can be at the outer edge, too.
+4. What is for everybody (x-mycelvion-public) asks nobody for a proof.
 
 Usage: tools/contracts/declarations.py   Exit code 1 if anything is missing. Licence: AGPL-3.0-only
 """
@@ -16,7 +18,7 @@ import sys
 from collections.abc import Iterator
 
 from declared import COMMON, Contract, contracts, declared, is_contract
-from generate import METHODS, ROOT
+from generate import METHODS, PUBLIC, ROOT
 from schemas import SchemaCollector
 
 IDENTIFIER = re.compile(r"(k\d{2}|errors)\.[a-z0-9]+(-[a-z0-9]+)*\.v[1-9]\d*")
@@ -32,17 +34,21 @@ OUTER_EDGE = {
     "k01.api.v1", "k01.web.v1", "k02.scim.v1",
     "k01.external.v1", "k01.verification.v1", "k01.app-confirm.v1",
 }
+# Single operations at the outer edge: a source tells its connector that something has changed (K09 LLD).
+OUTER_OPERATIONS = {("k09.connector.v1", "receiveNotification")}
 
 
-def operations(contract: Contract) -> Iterator[tuple[str, list[dict] | None]]:
-    """Return every operation with what it says about its callers, or None if it says nothing."""
+def operations(contract: Contract) -> Iterator[tuple[str, list[dict] | None, bool]]:
+    """Return every operation, what it says about its callers or None, and whether it is for everybody."""
     collector = SchemaCollector(contract.path.parent)
     default = contract.document.get("security")
     for url, reference in contract.document.get("paths", {}).items():
         _, item = collector.follow(contract.path, reference)
         for method in METHODS:
             if method in item:
-                yield item[method].get("operationId", f"{method} {url}"), item[method].get("security", default)
+                node = item[method]
+                name = node.get("operationId", f"{method} {url}")
+                yield name, node.get("security", default), bool(node.get(PUBLIC))
 
 
 def problems(contract: Contract) -> Iterator[str]:
@@ -55,10 +61,14 @@ def problems(contract: Contract) -> Iterator[str]:
     named = all(entry.get("writers") for entry in types.values()) if types else contract.consumers
     if not named and contract.path.suffix != ".cedarschema":
         yield "names no consumers (x-mycelvion-consumers)"
-    for name, security in operations(contract):
+    for name, security, public in operations(contract):
         if security is None:
             yield f"{name}: does not say how a caller proves who it is"
-        elif contract.identifier not in OUTER_EDGE and [set(form) for form in security] not in FORMS.values():
+        elif public and security:
+            yield f"{name}: is for everybody ({PUBLIC}) and asks for a proof"
+        elif contract.identifier in OUTER_EDGE or (contract.identifier, name) in OUTER_OPERATIONS:
+            continue
+        elif [set(form) for form in security] not in FORMS.values():
             yield f"{name}: its callers are none of ADR-0038: {', '.join(FORMS)}"
 
 

@@ -1,7 +1,6 @@
 // Package announcements tells other components that a question has an answer, and that somebody has rated one
-// (contract k05.events.v1): K12 for its record of the run, K15 for the quality. An event has references and
-// classes, never a text. It waits in the outbox of the unit's database, so that it cannot come apart from the
-// answer.
+// (contract k05.events.v1): K15 needs both for the quality of the answers. An event has references and classes,
+// never a text. It waits in the outbox of the unit's database, so that it cannot come apart from the answer.
 package announcements
 
 import (

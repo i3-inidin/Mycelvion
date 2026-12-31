@@ -28,31 +28,31 @@ type storedEntry struct {
 	entry.Entry
 }
 
-// getEntry returns an entry that the caller may see. Any other one is not there for them.
+// getEntry returns an entry of an epoch that the caller may see. Any other one is not there for them.
 func (a *API) getEntry(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	asked := &parameters{request: request}
-	sequence := asked.number("sequence", 0)
-	if err := a.settled(asked); err != nil {
-		return nil, err
+	epoch, sequence := a.epochOf(asked), asked.number("sequence", 0)
+	if asked.fault != nil {
+		return nil, asked.fault
 	}
 	seen, err := a.viewOf(ctx, request.Call, "")
 	if err != nil {
 		return nil, err
 	}
-	found, err := a.chain.Entry(ctx, sequence)
+	found, err := a.chain.Entry(ctx, epoch, sequence)
 	if err == nil && !seen.shows(found.Entry) {
 		err = fmt.Errorf("entry %d is not for the caller: %w", sequence, chain.ErrNotFound)
 	}
 	if err != nil {
 		return nil, explain(err)
 	}
-	return server.JSON(http.StatusOK, a.stored(found)), nil
+	return server.JSON(http.StatusOK, storedIn(epoch, found)), nil
 }
 
-// searchEntries returns the entries that the caller asks for and may see.
+// searchEntries returns the entries of an epoch that the caller asks for and may see.
 func (a *API) searchEntries(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	asked := &parameters{request: request}
-	query := chain.Query{
+	epoch, query := a.epochOf(asked), chain.Query{
 		Run: wire.ID(asked.text("run")), Type: asked.text("type"), Area: wire.Area(asked.text("area")),
 		From: asked.time("from"), To: asked.time("to"), Limit: asked.number("limit", standardLimit),
 	}
@@ -62,24 +62,26 @@ func (a *API) searchEntries(ctx context.Context, request *server.Request) (*serv
 	if request.Call.Token == nil && query.Run == "" && (query.Type == "" || query.From.IsZero()) {
 		asked.refuse("run", errors.New("a component searches within a run, or for one type since a time"))
 	}
-	if err := a.settled(asked); err != nil {
-		return nil, err
+	if asked.fault != nil {
+		return nil, asked.fault
 	}
 	seen, err := a.viewOf(ctx, request.Call, query.Area)
 	if err != nil {
 		return nil, err
 	}
-	query.Source, query.Area = seen.source, cmp.Or(seen.area, query.Area)
-	found, more, err := a.chain.Search(ctx, query)
+	query.Component, query.Area = seen.component, cmp.Or(seen.area, query.Area)
+	found, more, err := a.chain.Search(ctx, epoch, query)
 	if err != nil {
 		return nil, explain(err)
 	}
 	var page struct {
+		Epoch   uint64        `json:"epoch"`
 		Entries []storedEntry `json:"entries"`
 		Next    *uint64       `json:"next_after,omitzero"`
 	}
+	page.Epoch = epoch
 	for _, each := range found {
-		page.Entries = append(page.Entries, a.stored(each))
+		page.Entries = append(page.Entries, storedIn(epoch, each))
 	}
 	if more {
 		page.Next = &found[len(found)-1].Sequence
@@ -87,25 +89,17 @@ func (a *API) searchEntries(ctx context.Context, request *server.Request) (*serv
 	return server.JSON(http.StatusOK, page), nil
 }
 
-// stored returns an entry in the form of the contract, without its personal parts: only audit packages
-// have them.
-func (a *API) stored(found chain.Placed) storedEntry {
+// storedIn returns an entry of an epoch in the form of the contract, without its personal parts: only audit
+// packages have them.
+func storedIn(epoch uint64, found chain.Placed) storedEntry {
 	shown := found.Entry
 	shown.PersonalParts = nil
-	return storedEntry{a.epoch, found.Sequence, found.Leaf, shown}
+	return storedEntry{epoch, found.Sequence, found.Leaf, shown}
 }
 
-// settled returns the first fault in the parameters of a request, or an error when it asks for an
-// epoch that does not exist.
-func (a *API) settled(asked *parameters) error {
-	epoch := asked.number("epoch", a.epoch)
-	if asked.fault != nil {
-		return asked.fault
-	}
-	if epoch != a.epoch {
-		return Catalogue.New("invalid.not_found", problem.WithDetail("epoch "+strconv.FormatUint(epoch, 10)))
-	}
-	return nil
+// epochOf returns the epoch that a request is about. Without a word about it that is the one of now.
+func (a *API) epochOf(asked *parameters) uint64 {
+	return asked.number("epoch", a.chain.Epoch())
 }
 
 // parameters reads path and query of a request and keeps the first fault. They match the contract;

@@ -29,15 +29,15 @@ type questionFields struct {
 }
 
 // Asked implements asking.Chain.
-func (j *Journal) Asked(ctx context.Context, asked asking.Asked) error {
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: questionType, Fields: questionFields{
+func (j *Journal) Asked(ctx context.Context, asked asking.Asked) (wire.EvidenceRef, error) {
+	return j.chain.Write(ctx, evidence.Entry{Type: questionType, Fields: questionFields{
 		asked.Channel, wire.SHA256([]byte(asked.Text)), asked.Class,
 	}})
-	return err
 }
 
 // answerFields are those of f.answer.
 type answerFields struct {
+	Question      string             `json:"question"`
 	Hash          wire.Hash          `json:"answer_hash,omitzero"`
 	Evidence      []string           `json:"evidence"`
 	Outcome       answers.Outcome    `json:"outcome"`
@@ -56,7 +56,8 @@ type answerFields struct {
 func (j *Journal) Answered(ctx context.Context, result *asking.Result) (wire.EvidenceRef, error) {
 	answer := &result.Answer
 	fields := answerFields{
-		Evidence: released(answer), Outcome: answer.Outcome, Abstention: answer.Abstention, Task: result.Task,
+		Question: result.Asked.Form(), Evidence: released(answer), Outcome: answer.Outcome,
+		Abstention: answer.Abstention, Task: result.Task,
 		QuestionClass: result.QuestionClass, Claims: len(answer.Claims), DroppedClaims: result.DroppedClaims(),
 		Status: answer.Status, Abstained: answer.Outcome == answers.Abstained, Memory: result.Preferences,
 	}
@@ -70,7 +71,12 @@ func (j *Journal) Answered(ctx context.Context, result *asking.Result) (wire.Evi
 		}
 		fields.Hash = wire.SHA256(text)
 	}
-	return j.chain.Write(ctx, evidence.Entry{Type: answerType, Fields: fields})
+	return j.finish(ctx, fields)
+}
+
+// finish writes the end of a question. The key is the question, so K13 takes only one end for each.
+func (j *Journal) finish(ctx context.Context, fields answerFields) (wire.EvidenceRef, error) {
+	return j.chain.Write(ctx, evidence.Entry{Type: answerType, Key: fields.Question, Fields: fields})
 }
 
 // released returns the entries with which K09 has released what an answer shows, each once.

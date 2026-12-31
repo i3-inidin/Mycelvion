@@ -66,7 +66,8 @@ func TestComponentsLearnWhatIsAdmitted(t *testing.T) {
 			version = found.Number.String()
 		}
 		if found.State != state || found.Admitted != (state == registry.Admitted) || version != number ||
-			(found.Limits != nil) != found.Admitted || found.MaxAge != 60 {
+			(found.Origin == registry.Human) != (number != "") || (found.Limits != nil) != found.Admitted ||
+			found.MaxAge != 60 {
 			t.Errorf("%s: %+v", when, found)
 		}
 		return found

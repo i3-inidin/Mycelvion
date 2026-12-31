@@ -45,8 +45,9 @@ func (l *Log) After(ctx context.Context, number int64) (deletions.Part, error) {
 	defer cancel()
 	var found struct {
 		Deletions []struct {
-			Object   wire.ID `json:"object"`
-			Sequence int64   `json:"sequence"`
+			Object     wire.ID   `json:"object"`
+			Statements []wire.ID `json:"statements"`
+			Sequence   int64     `json:"sequence"`
 		} `json:"deletions"`
 		Watermark int64 `json:"watermark"`
 	}
@@ -62,12 +63,14 @@ func (l *Log) After(ctx context.Context, number int64) (deletions.Part, error) {
 			// Whoever goes on from there would never reach the end.
 			return deletions.Part{}, fmt.Errorf("K09 lists deletion %d after number %d", each.Sequence, part.Last)
 		}
-		part.Gone, part.Last = append(part.Gone, each.Object), each.Sequence
+		part.Gone = append(append(part.Gone, each.Object), each.Statements...)
+		part.Last = each.Sequence
 	}
 	return part, nil
 }
 
-// FollowStatements notes every statement that is not valid any more. They are not in the deletion log.
+// FollowStatements notes every statement that is not valid any more, as soon as K09 says so. When such an event
+// is lost, the deletion log still names the statement.
 func FollowStatements(bus *events.Bus, note func(ctx context.Context, statement wire.ID) error) error {
 	return bus.Follow(Events, Derivatives, func(ctx context.Context, event events.Event) error {
 		var gone struct {

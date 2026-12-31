@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k03-errors.yaml by tools/contracts/generate.py",
  "contract": "k03.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -52,6 +52,16 @@
    "person_message": "paused",
    "admin_message": "This instance does not have the active policy version yet, or an instance did not load a new one in time. Decisions wait instead of using old rules. Check the log and the database of K03.",
    "alert": "warning"
+  },
+  {
+   "code": "halted.consistency",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The policy sets in the database of K03 are not those of the evidence chain: somebody has changed the database, or an older copy was restored. The health report names the area and what differs. Nothing is decided there, the other areas go on. Find out who had access, and restore the database (K03 LLD 5.4).",
+   "alert": "page"
   },
   {
    "code": "invalid.context",
@@ -169,6 +179,16 @@
    "person_message": "try_again_later",
    "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
    "alert": "warning"
+  },
+  {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
   },
   {
    "code": "unavailable.overloaded",

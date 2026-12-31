@@ -4,7 +4,6 @@
 package checkpoints_test
 
 import (
-	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json/v2"
@@ -38,10 +37,18 @@ var errDown = errors.New("no answer")
 
 // stage implements every port of a signer.
 type stage struct {
-	mu    sync.Mutex
+	mu sync.Mutex
+	// tree is that of the epoch, first the content of its first entry, and past has the trees of the epochs
+	// that have ended.
 	epoch uint64
 	tree  *testonly.Tree
-	kept  []checkpoints.Signed
+	first []byte
+	past  map[uint64]*testonly.Tree
+	// kept, stamped and closed are the register: every checkpoint, which ones have a time stamp, and how epochs
+	// have ended.
+	kept    []checkpoints.Signed
+	stamped []checkpoints.Tree
+	closed  map[uint64]checkpoints.Closed
 	// known is what somebody has kept outside of the installation.
 	known []checkpoints.Known
 	// keys signs, and published are the keys of all versions.
@@ -75,7 +82,10 @@ func hashOf(raw []byte) wire.Hash {
 func newStage(t *testing.T) *stage {
 	t.Helper()
 	keys := checkpointtest.New(t, "1")
-	return &stage{epoch: 1, tree: history("a", 0), keys: keys, published: keys.Keys}
+	return &stage{
+		epoch: 1, tree: history("a", 0), first: []byte("a0"), past: map[uint64]*testonly.Tree{},
+		closed: map[uint64]checkpoints.Closed{}, keys: keys, published: keys.Keys,
+	}
 }
 
 // set changes something between two looks of the signer.
@@ -112,65 +122,39 @@ func (s *stage) Tree(context.Context) (checkpoints.Tree, error) {
 	return treeOf(s.epoch, s.tree, s.tree.Size()), nil
 }
 
-func (s *stage) Consistency(_ context.Context, from, to uint64) ([]wire.Hash, error) {
+func (s *stage) Consistency(_ context.Context, epoch, from, to uint64) ([]wire.Hash, error) {
 	defer s.mu.Unlock()
 	if err := s.use("proof"); err != nil {
 		return nil, err
 	}
-	raw, err := s.tree.ConsistencyProof(from, to)
+	raw, err := s.treeIn(epoch).ConsistencyProof(from, to)
+	return proofOf(raw), err
+}
+
+func (s *stage) First(_ context.Context, of checkpoints.Tree) (checkpoints.First, error) {
+	defer s.mu.Unlock()
+	if err := s.use("first"); err != nil {
+		return checkpoints.First{}, err
+	}
+	raw, err := s.treeIn(of.Epoch).InclusionProof(0, of.Size)
+	return checkpoints.First{Content: s.first, Proof: proofOf(raw)}, err
+}
+
+// treeIn returns the tree of an epoch. The caller holds the lock.
+func (s *stage) treeIn(epoch uint64) *testonly.Tree {
+	if epoch == s.epoch {
+		return s.tree
+	}
+	return s.past[epoch]
+}
+
+// proofOf returns a proof in the form of the contracts.
+func proofOf(raw [][]byte) []wire.Hash {
 	proof := make([]wire.Hash, len(raw))
 	for index, hash := range raw {
 		proof[index] = hashOf(hash)
 	}
-	return proof, err
-}
-
-func (s *stage) Latest(context.Context) (checkpoints.Signed, error) {
-	defer s.mu.Unlock()
-	if err := s.use("latest"); err != nil {
-		return checkpoints.Signed{}, err
-	}
-	if len(s.kept) == 0 {
-		return checkpoints.Signed{}, checkpoints.ErrNotFound
-	}
-	return s.kept[len(s.kept)-1], nil
-}
-
-func (s *stage) Find(context.Context, uint64, uint64) (checkpoints.Signed, error) {
-	return checkpoints.Signed{}, errors.New("a signer never looks for an old checkpoint")
-}
-
-func (s *stage) Add(_ context.Context, after checkpoints.Tree, next checkpoints.Signed) error {
-	defer s.mu.Unlock()
-	if err := s.use("add"); err != nil {
-		return err
-	}
-	var last checkpoints.Signed
-	if len(s.kept) > 0 {
-		last = s.kept[len(s.kept)-1]
-	}
-	if last.Tree != after {
-		return checkpoints.ErrOvertaken
-	}
-	s.kept = append(s.kept, next)
-	return nil
-}
-
-func (s *stage) Keep(_ context.Context, known checkpoints.Known) error {
-	defer s.mu.Unlock()
-	if err := s.use("keep"); err != nil {
-		return err
-	}
-	place, found := slices.BinarySearchFunc(s.kept, known.Size, func(each checkpoints.Signed, size uint64) int {
-		return cmp.Compare(each.Size, size)
-	})
-	switch {
-	case !found:
-		s.kept = slices.Insert(s.kept, place, known.Signed)
-	case s.kept[place].Root != known.Root:
-		return checkpoints.ErrContradiction
-	}
-	return nil
+	return proof
 }
 
 func (s *stage) SigningKeys(ctx context.Context) (classical, postQuantum jose.KeyInfo, err error) {
@@ -235,8 +219,8 @@ func run(t *testing.T, of *stage, test func(t *testing.T, running *checkpoints.S
 	})
 }
 
-// signed returns the sizes that were signed so far. Every note has to say what is kept beside it, and to
-// contain the one before it.
+// signed returns the sizes that were signed so far, one epoch after the other. Every note has to say what is kept
+// beside it, and to contain the one before it, as far as somebody can still prove that.
 func (s *stage) signed(t *testing.T) []uint64 {
 	t.Helper()
 	s.mu.Lock()
@@ -251,20 +235,21 @@ func (s *stage) signed(t *testing.T) []uint64 {
 		if said.Size != each.Size || said.Root != each.Root {
 			t.Errorf("the note says %+v, the register %+v", said, each.Tree)
 		}
-		if before.Size > 0 {
-			raw, err := s.tree.ConsistencyProof(before.Size, said.Size)
+		sizes = append(sizes, each.Size)
+		tree := s.treeIn(each.Epoch)
+		if each.Size > tree.Size() {
+			continue // these entries are lost
+		}
+		if before.Origin == said.Origin {
+			raw, err := tree.ConsistencyProof(before.Size, said.Size)
 			if err != nil {
 				t.Fatal(err)
 			}
-			proof := make([]wire.Hash, len(raw))
-			for index, hash := range raw {
-				proof[index] = hashOf(hash)
-			}
-			if err := said.Contains(before, proof); err != nil {
+			if err := said.Contains(before, proofOf(raw)); err != nil {
 				t.Errorf("%d in %d: %v", before.Size, said.Size, err)
 			}
 		}
-		before, sizes = said, append(sizes, each.Size)
+		before = said
 	}
 	return sizes
 }
@@ -308,10 +293,13 @@ func (s *stage) halted(t *testing.T, running *checkpoints.Signer, count int) (lo
 }
 
 // created returns the event about the checkpoint of a size.
-func (s *stage) created(size uint64) string {
+func (s *stage) created(size uint64) string { return s.createdIn(s.epoch, size) }
+
+// createdIn returns the event about the checkpoint of an epoch.
+func (s *stage) createdIn(epoch, size uint64) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	of := treeOf(s.epoch, s.tree, size)
-	return `k13.checkpoint.created {"epoch":` + strconv.FormatUint(of.Epoch, 10) + `,"size":` +
+	of := treeOf(epoch, s.treeIn(epoch), size)
+	return `k13.checkpoint.created {"epoch":` + strconv.FormatUint(epoch, 10) + `,"size":` +
 		strconv.FormatUint(size, 10) + `,"root":"` + string(of.Root) + `"}`
 }

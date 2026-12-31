@@ -39,7 +39,7 @@ func TestAdmissionHoldsForAreaAndDataClass(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			world := newWorld(t)
 			if test.change != nil {
-				test.change(world.models)
+				test.change(world.admitted)
 			}
 			finding := world.decide(callOf(anna), models(test.class, "large-3")).Findings[0]
 			if finding.Allowed || finding.Step != StepAdmission || finding.Reason != ModelNotAdmitted {

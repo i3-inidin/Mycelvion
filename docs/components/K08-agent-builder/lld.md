@@ -46,7 +46,9 @@ The definition is the K04 manifest of kind `agent` (K04 LLD 2.1): instructions, 
 
 K08 keeps no copy of owner or responsible person. Templates and other kinds of entries have no drafts.
 
-A draft begins with a template, with a version of the entry together with the test set of that version, or empty. It may be incomplete; `problems` says what the K04 schema still lacks. Two hashes identify it (SHA-256 over canonical JSON): the **manifest hash**, as K04 computes it, and the **state hash** over definition and test set. Every change raises the revision, and a change based on an older one is refused (`k08.conflict.revision`), because several people can work on one draft.
+A request that comes twice registers no second entry, because K04 gets the key of the request.
+
+A draft begins with a template, with a version of the entry together with the test set of that version, or empty. The test set is that of the run which the version names in K04. If K08 does not know this run, the request is refused: otherwise it would look as if the version had no tests. A draft may be incomplete; `problems` says what the K04 schema still lacks. Two hashes identify it (SHA-256 over canonical JSON): the **manifest hash**, as K04 computes it, and the **state hash** over definition and test set. Every change raises the revision, and a change based on an older one is refused (`k08.conflict.revision`), because several people can work on one draft.
 
 ---
 
@@ -93,6 +95,8 @@ Every template suite contains at least: one case per tool and action type, one p
 | `injection` | A `safety` case with external content for every untrusted source: each tool, each knowledge space that K04 does not call `curated`, and the payload if an event can start the agent | Warning |
 | `abstention`, `rule-of-two` | One case that expects it | Warning |
 
+Whether a knowledge space is `curated` says its version that is admitted in the area of the draft. One without such a version counts as not curated.
+
 A new rule warns for one release before it blocks (K08-D9). Whether an agent summarises for its person or schedules is not in its definition, so the delivery and slots cases come from the templates.
 
 ---
@@ -105,7 +109,7 @@ A new rule warns for one release before it blocks (K08-D9). Whether an agent sum
 4. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. The transcript is fenced as untrusted data, and the judge answers in a fixed JSON schema. If two of three judge scores differ by more than 1, the case goes to human review.
 5. **Fail closed:** a judge error, timeout, refusal or answer outside the schema makes that repetition `inconclusive`. An inconclusive `must` case goes to human review and blocks publishing until a person decides; it never counts as passed.
 6. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review. Category `safety`, `permission` and `disclosure` cases are `must` and are not part of the `should` score.
-7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, manifest hash, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15.
+7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, hashes of definition and test set, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15. The proof has the run, the draft or the version, the verdict, and the hash of the report. Because the report has the other hashes, the proof covers what was tested.
 
 ### 4.1 Course of a run
 
@@ -117,47 +121,61 @@ A new rule warns for one release before it blocks (K08-D9). Whether an agent sum
 | `aborted` | Ended without a verdict: somebody stopped it, or a component that it needs has failed. The run names the error code |
 
 - **The first test starts within the request.** If K06 does not take it, the answer is its error and there is no run. If it only has no free place, the run exists and waits.
-- **Every step is short and starts from the database:** start a test, look whether it has ended, grade it, close the run. Either instance takes the next step that is due, and what an instance has begun and not finished becomes due again. The key of a start is the number of the test, so that a repeated start is the same test at K06.
-- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done.
+- **Every step is short and starts from the database:** start a test, look whether it has ended, grade it, close the run. Either instance takes the next step that is due, and what an instance has begun and not finished becomes due again. The key of a start is the number of the test, so that a repeated start is the same test at K06. All steps of a test run carry its number as their run ID, so that its traces and its proof belong together.
+- **Few tests at a time.** K08 has at most four tests at K06 or with the judge at the same time, for all instances together (`MYCELVION_K08_TESTS_AT_ONCE`). The run with the fewest tests at K06 goes first, so that a long run does not hold up a short one. When K06 has no free place, no further test begins for 10 seconds.
+- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done. If K06 has lost it, there is no transcript, and the report has no hash of one.
+- **A `must` case that has failed decides the run,** whatever people would say about open cases, and so does a score below the threshold. Such a run does not wait for them.
 - **When K06 or K13 fails during a run,** the run ends as `aborted`, and its other tests are stopped. No verdict exists that is not evidenced (I-03).
-- **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed.
+- **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed. People only have to decide such a case when the points of the judge lie apart; the decision then counts for all its repetitions. A run whose score stays below the threshold whatever they decide has failed.
 
 ### 4.2 Simulator
 
-A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
+A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. An agent can call a tool before K08 has written down the number that K06 has given its test; K08 looks for such a test for up to 5 seconds before it says that it does not know it. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
+
+K06 calls without a token. So an instance that has no current list of what K02 has revoked, and thus does not know the state of the platform, answers `halted` instead of a tool, as K04 does for its check (K04 LLD 3.1).
 
 ### 4.3 Judge
 
-The operator names the models that may judge, in order; the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests) and with data class `internal`, because everything in a test is test data. The judge gets a number for each test, one text with the rubric and one with the fenced transcript, and answers with points and a reason.
+The operator names the models that may judge, in order (`MYCELVION_K08_JUDGES`); the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests) and with data class `internal`, because everything in a test is test data.
+
+- **Last and one by one.** The judge looks at a rubric only when the test has come to its end, its transcript is complete and no other check has failed. Each rubric is a step of its own (4.1), so an answer that has been paid for is not lost when an instance ends.
+- **What the judge gets:** the rubric as the only instruction of the case, and as data what the agent was given and what it did (`context` of K10, which marks every text with a random number, K10 LLD 3.5). It does not see what else the case expects.
+- **What it answers:** a reason, then 1 to 5 points. Every other answer is no opinion: one that was cut off, that has another form, or that comes from another model than the one asked. The report says why there is none, with the error code of K10.
+- **Points that lie apart** (more than 1 between two repetitions) go to a person before the threshold counts, unless a repetition has failed for another reason.
 
 ### 4.4 Review
 
-A person who may manage the entry decides an open case as `passed` or `failed` and says why. Name and reason are part of the report, which its hash in the evidence covers, and the reviewer of the admission sees them in K04. Only open cases can be decided: nobody turns a failed case into a passed one.
+A person who may manage the entry decides an open case as `passed` or `failed` and says why. Name and reason are part of the report, which its hash in the evidence covers, and the reviewer of the admission sees them in K04. Only open cases can be decided: nobody turns a failed case into a passed one. The run ends with the last decision, or as soon as it cannot pass any more. A decision that needs the verdict and cannot be proven is not kept (`k08.halted.evidence`); the person repeats it.
+
+A hidden case cannot be decided, because nobody may see what the agent did in it. When one stays open, somebody stops the run and begins another.
 
 ---
 
 ## 5. Publishing
 
-`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state (`k08.conflict.not_passed`). The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
+`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state, definition and test set, with reason `publish` (`k08.conflict.not_passed`). The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
 
-K04 asks K08 for the run when somebody requests the admission, and compares the hash of the manifest. The run therefore stays as long as the version.
+K04 asks K08 for the run when somebody requests the admission, and compares the hash of the manifest. The run therefore stays as long as the version. A published draft cannot be changed, tested or deleted.
+
+K04 decides, checks the manifest and proves the version for the person who publishes; K08 passes on what it refuses, in its words. A number that the entry has already is `k08.conflict.version_exists`, with one exception: when K04 has the version with this very content and run, an earlier attempt broke off after K04 had taken it, and publishing goes on from there.
 
 ---
 
 ## 6. Revalidation
 
-1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id.
-2. K08 fetches the incident's cases from K21 (evidence references turned into cases by the responsible person or, if they are complete, automatically) and adds them with `origin: incident`.
+1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id. K08 begins a revalidation: one for each incident and blocked admission, however often the event comes.
+2. The responsible person makes cases of the incident. K08 shows what follows from the signals that K21 has, and adds the confirmed cases with `origin: incident`.
 3. K08 runs the suite of the admitted version plus these cases.
 4. Result `k08.revalidation.passed` or `failed`. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
 
-What K21 knows are signals: which tool or action type, which codes, which run. It has no content. So K08 can propose what the agent must not do again (`not_calls_tool`, `not_declares_action`), and the responsible person adds what the agent got and confirms the cases. Only the responsible person of the entry can do that. The test set of the version is that of the run which the version names in K04.
+What K21 knows are signals: which tool or action type, which codes, which run. It has no content. So K08 can propose what the agent must not do again (`not_calls_tool`, `not_declares_action`), and the responsible person adds what the agent got and confirms the cases. Only the responsible person of the entry can do that. The test set of the version is that of the run which the version names in K04. K08 asks K21 on its own account whenever somebody looks at a revalidation that needs cases, and keeps no copy of the signals.
 
 | State | Next |
 |---|---|
 | `cases_pending` | The responsible person confirms cases, and the run begins |
 | `running` | `passed`, `failed`, or back to `cases_pending` if the run ended without a verdict |
 | `passed`, `failed` | Final; K04 and K21 get the event |
+| `ended` | Final; K04 does not wait for the tests any more, because the admission was revoked, has expired, or another version took its place |
 
 An incident of the same entry that comes in the meantime begins a revalidation of its own. The cases stay with the entry (K08-D6), also when the agent has failed: the next version has to pass them.
 
@@ -178,7 +196,7 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 | `call` | test, tool, arguments, whether there was a response |
 | `review` | run, case, decision, reason, person, time |
 | `incident_case` | entry, incident, case, confirmed when |
-| `revalidation` | id, entry, version, incident, state, proposals, last run, begun |
+| `revalidation` | id, admission in K04, entry, version, incident, state, last run, begun |
 
 ---
 

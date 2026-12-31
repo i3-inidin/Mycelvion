@@ -1,0 +1,232 @@
+{
+ "$comment": "@generated from tests/shelf.openapi.yaml by tools/contracts/generate.py",
+ "contract": "test.shelf.v1",
+ "version": "0.1.0",
+ "consumers": [],
+ "operations": [
+  {
+   "id": "listThings",
+   "method": "GET",
+   "path": "/shelves/{shelf}/things",
+   "summary": "List the things on a shelf",
+   "security": [
+    [
+     "session"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "shelf",
+     "in": "path",
+     "required": true,
+     "schema": "op.listThings.parameter.shelf"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listThings.parameter.limit"
+    },
+    {
+     "name": "old",
+     "in": "query",
+     "required": false,
+     "schema": "op.listThings.parameter.old"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listThings.200"
+    }
+   }
+  },
+  {
+   "id": "addThing",
+   "method": "POST",
+   "path": "/shelves/{shelf}/things",
+   "summary": "Put a thing on a shelf, now or as soon as there is room",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "shelf",
+     "in": "path",
+     "required": true,
+     "schema": "op.addThing.parameter.shelf"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.addThing.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.addThing.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.addThing.201"
+    },
+    "202": {},
+    "409": {
+     "application/problem+json": "op.addThing.409"
+    }
+   }
+  },
+  {
+   "id": "watchShelf",
+   "method": "GET",
+   "path": "/shelves/{shelf}/watch",
+   "summary": "See what is added until the shelf is full",
+   "security": [
+    [
+     "session"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "shelf",
+     "in": "path",
+     "required": true,
+     "schema": "op.watchShelf.parameter.shelf"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/event-stream": "op.watchShelf.200",
+     "application/json": "op.watchShelf.200.2"
+    }
+   },
+   "events": {
+    "added": "op.watchShelf.event.added",
+    "done": "op.watchShelf.event.done",
+    "error": "op.watchShelf.event.error"
+   }
+  },
+  {
+   "id": "label",
+   "method": "GET",
+   "path": "/label",
+   "summary": "Read the label",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/plain": "op.label.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "shelf.Thing": {
+    "type": "object",
+    "description": "Something that stands on a shelf.",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+     },
+     "parts": {
+      "type": "array",
+      "description": "What the thing consists of",
+      "items": {
+       "$ref": "#/$defs/shelf.Thing"
+      }
+     }
+    }
+   },
+   "op.listThings.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/shelf.Thing"
+    }
+   },
+   "op.listThings.parameter.shelf": {
+    "type": "string",
+    "maxLength": 20
+   },
+   "op.listThings.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100
+   },
+   "op.listThings.parameter.old": {
+    "type": "boolean"
+   },
+   "op.addThing.request": {
+    "$ref": "#/$defs/shelf.Thing"
+   },
+   "op.addThing.201": {
+    "$ref": "#/$defs/shelf.Thing"
+   },
+   "shelf.Problem": {
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "type": "string"
+     }
+    }
+   },
+   "op.addThing.409": {
+    "$ref": "#/$defs/shelf.Problem"
+   },
+   "op.addThing.parameter.shelf": {
+    "type": "string",
+    "maxLength": 20
+   },
+   "op.addThing.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.watchShelf.200": {
+    "type": "string"
+   },
+   "op.watchShelf.200.2": {
+    "$ref": "#/$defs/shelf.Thing"
+   },
+   "op.watchShelf.event.added": {
+    "$ref": "#/$defs/shelf.Thing"
+   },
+   "op.watchShelf.event.done": {
+    "type": "object",
+    "required": [
+     "things"
+    ],
+    "properties": {
+     "things": {
+      "type": "integer"
+     }
+    }
+   },
+   "op.watchShelf.event.error": {
+    "$ref": "#/$defs/shelf.Problem"
+   },
+   "op.watchShelf.parameter.shelf": {
+    "type": "string"
+   },
+   "op.label.200": {
+    "type": "string",
+    "maxLength": 100
+   }
+  }
+ }
+}

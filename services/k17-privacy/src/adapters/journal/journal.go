@@ -92,6 +92,13 @@ func (j *Journal) Changed(
 		fields["holder"], fields["result"] = step.Holder, step.Result
 	case requests.WasDelayed:
 		fields["missing"] = step.Missing
+	case requests.WasSettled:
+		fields["holder"] = step.Holder
+	case requests.WasCompleted:
+		fields["proof_hash"] = step.Proof
+	}
+	if step.Reason != "" {
+		fields["reason_hash"] = wire.SHA256([]byte(step.Reason))
 	}
 	return j.chain.Write(ctx, entry)
 }
@@ -116,6 +123,33 @@ func (j *Journal) Late(
 	return j.tell(ctx, tx, "k17.request.delayed", map[string]any{
 		"request": request.ID, "kind": request.Kind, "due": wire.At(request.Due), "missing": missing,
 		"evidence": entry,
+	})
+}
+
+// Erased proves that nothing of a person is left: every holder has erased, and K18 has destroyed the keys.
+func (j *Journal) Erased(ctx context.Context, request requests.Request) (wire.EvidenceRef, error) {
+	return j.chain.Write(ctx, evidence.Entry{Type: "k17.erasure", Fields: map[string]any{
+		"request": request.ID, "destruction_certificates": request.Certificates(),
+	}})
+}
+
+// HandedOver proves that somebody gets a page of what a holder has about the person of a request. Who that is
+// stands in the token.
+func (j *Journal) HandedOver(ctx context.Context, request wire.ID, holder string) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.access-request", Fields: map[string]any{
+		"request": request, "scope": holder,
+	}})
+	return err
+}
+
+// Ended tells that a request has ended.
+func (j *Journal) Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error {
+	kind := "k17.request.completed"
+	if request.Refused {
+		kind = "k17.request.rejected"
+	}
+	return j.tell(ctx, tx, kind, map[string]any{
+		"request": request.ID, "kind": request.Kind, "subject": request.Subject, "evidence": entry,
 	})
 }
 

@@ -1,1 +1,3 @@
 contracts/k18-unit.schema.yaml -> src/installation/generated/k18.unit.v1.json
+# What the key service has to do for which component; `stand check keys` tries all of it.
+contracts/k18-key-rules.yaml -> src/checks/generated/k18.key-rules.v1.json

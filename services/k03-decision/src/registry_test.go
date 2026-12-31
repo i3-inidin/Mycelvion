@@ -22,12 +22,14 @@ import (
 // large is a model that is admitted for internal content at first.
 const large = "large-3"
 
-// register is what K04 has admitted in the area of the tests: the data classes of each model.
+// register is what K04 has admitted in the area of the tests: the data classes of each model, and the
+// answers about agents.
 type register struct {
 	catalogue *problem.Catalogue
 
 	mu      sync.Mutex
 	models  map[string][]string
+	agents  map[string]map[string]any
 	failure string
 }
 
@@ -36,6 +38,7 @@ func newRegister(t *testing.T, kernel *trusttest.Kernel) (*register, string) {
 	t.Helper()
 	made := &register{
 		catalogue: servicetest.Catalogue(t, "k04"), models: map[string][]string{large: {"public", "internal"}},
+		agents: map[string]map[string]any{},
 	}
 	return made, kernel.Serve("k04", server.Settings{
 		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k04"),
@@ -55,13 +58,26 @@ func (r *register) check(_ context.Context, request *server.Request) (*server.An
 	if request.Call.Purpose != "system.admissions" {
 		return nil, r.catalogue.New("invalid.context")
 	}
-	classes := r.models[request.Query.Get("subject")]
-	if request.Query.Get("kind") != "model" || request.Query.Get("area") != "default" || len(classes) == 0 {
-		return server.JSON(http.StatusOK, map[string]any{"admitted": false, "state": "none", "max_age": 60}), nil
+	kind, subject := request.Query.Get("kind"), request.Query.Get("subject")
+	classes, agent := r.models[subject], r.agents[subject]
+	answer := map[string]any{"admitted": false, "state": "none", "max_age": 60}
+	switch {
+	case request.Query.Get("area") != "default":
+	case kind == "model" && len(classes) > 0:
+		answer = map[string]any{
+			"admitted": true, "state": "admitted", "max_age": 60, "limits": map[string]any{"data_classes": classes},
+		}
+	case kind == "agent" && agent != nil:
+		answer = agent
 	}
-	return server.JSON(http.StatusOK, map[string]any{
-		"admitted": true, "state": "admitted", "max_age": 60, "limits": map[string]any{"data_classes": classes},
-	}), nil
+	return server.JSON(http.StatusOK, answer), nil
+}
+
+// admitAgent sets what K04 answers about an agent, by its entry.
+func (r *register) admitAgent(entry string, answer map[string]any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.agents[entry] = answer
 }
 
 // admit sets for which data classes a model is admitted from now on. Without one it is not any more.

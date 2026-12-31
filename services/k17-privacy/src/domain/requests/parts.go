@@ -80,7 +80,7 @@ func (c Confirmation) fault(kind Kind, exports bool) error {
 		text = "a legal hold only keeps data from an erasure"
 	case c.Export != "" && kind != Access:
 		text = "only an access request hands data over"
-	case c.Result == Done && kind == Access && (c.Export == "" || !exports):
+	case c.Export != "" && !exports, c.Export == "" && kind == Access && c.Result == Done:
 		text = "nobody can fetch the data of the person"
 	case len(c.Objects) > 0 && c.Result != Partial:
 		text = "objects are only open in a partial result"
@@ -109,8 +109,8 @@ func (r *Request) Part(component string) *Part {
 
 // Confirm records what a holder has done. It returns false when the holder only says again what is known.
 //
-// When K02 has erased the person, what others have confirmed before does not count any more: until then
-// something could still come under the pseudonym.
+// When K02 has erased the person, what others have confirmed before does not count any more, and neither
+// does what K18 has destroyed: until then something could still come under the pseudonym.
 func (r *Request) Confirm(component string, said Confirmation, now time.Time) (bool, error) {
 	part := r.Part(component)
 	if part == nil || part.Round == 0 {
@@ -132,6 +132,7 @@ func (r *Request) Confirm(component string, said Confirmation, now time.Time) (b
 				other.again()
 			}
 		}
+		r.renew()
 	}
 	return true, nil
 }

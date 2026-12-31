@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -32,14 +33,14 @@ func Migrations() (fs.FS, error) {
 	return fs.Sub(migrations, "migrations")
 }
 
-// Open connects the unit with its database and brings the schema to this version. Without its database
-// K21 knows nothing, so that is a halt (K21 LLD 5).
+// Open connects the unit with its database and brings the schema to this version, with the tables for the
+// requests of people. Without its database K21 knows nothing, so that is a halt (K21 LLD 5).
 func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	steps, err := Migrations()
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
-	return store.Open(ctx, base, steps, "halted.provider")
+	return store.Open(ctx, base, steps, "halted.provider", privacy.Tables())
 }
 
 // Records is the database of K21. It implements desk.Records, desk.Keeper and api.Changes.

@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 7. Licence: AGPL-3.0-only
+// Version: 11. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -67,6 +67,12 @@ when { principal in Mycelvion::Group::"rule-admins" };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"action.approve", resource is Mycelvion::Target)
 when { principal in Mycelvion::Group::"action-approvers" };
 
+// Whom a workflow asks is in its definition, which somebody else has admitted (K04).
+@id("default.task.members-complete")
+@reason("K07 LLD 3: the members of a group complete the tasks that a workflow has for it")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"task.complete", resource is Mycelvion::Group)
+when { principal in resource };
+
 @id("default.audit.auditors-read")
 @reason("K13 LLD 5.1: internal audit and security read the entries of their area")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"audit.read", resource is Mycelvion::AuditScope)
@@ -76,6 +82,18 @@ when { principal in Mycelvion::Group::"auditors" };
 @reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
 permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
 when { principal in Mycelvion::Group::"cost-admins" };
+
+// Whoever owns an agent or answers for it needs no rule: K02 knows them. These people act when others
+// have left, and approve what one person must not decide alone (I-06). K02 asks for the second person.
+@id("default.identity.admins-manage")
+@reason("K02 LLD part 5, 4: area administrators look after the agents and service accounts of their area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"identity.read", Mycelvion::Action::"identity.manage", Mycelvion::Action::"identity.approve"], resource is Mycelvion::IdentityScope)
+when { principal in Mycelvion::Group::"area-admins" };
+
+@id("default.identity.auditors-read")
+@reason("K02 LLD part 5, 4: auditors see who lets which agent do what")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"identity.read", resource is Mycelvion::IdentityScope)
+when { principal in Mycelvion::Group::"auditors" };
 
 // Quality runs are about the assistant, never about people. They cost what their questions cost.
 @id("default.quality.admins-manage")
@@ -93,8 +111,21 @@ when { principal in Mycelvion::Group::"auditors" };
 // the second person of a legal hold.
 @id("default.privacy.officers-manage")
 @reason("K17 LLD 3.3: data protection officers open, see and decide the data requests of their area")
-permit (principal is Mycelvion::Person, action == Mycelvion::Action::"privacy.manage", resource is Mycelvion::PrivacyScope)
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"privacy.read", Mycelvion::Action::"privacy.manage"], resource is Mycelvion::PrivacyScope)
 when { principal in Mycelvion::Group::"privacy-officers" };
+
+// A works council or another body that represents employees sees how the area is set up, and never what
+// somebody does with it: entries of the evidence chain, costs and requests of people need other rights.
+// The operator names the members in its IDM; the group starts empty.
+@id("default.review.reviewers-read")
+@reason("K17 LLD 4: the review role sees the configuration of its area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"privacy.read", Mycelvion::Action::"policy.read", Mycelvion::Action::"rule.read", Mycelvion::Action::"registry.read"], resource)
+when { principal in Mycelvion::Group::"reviewers" };
+
+@id("default.pilot.admins-manage")
+@reason("K17 LLD 5: operator feature administrators switch the pilot mode")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"pilot.manage", resource is Mycelvion::PrivacyScope)
+when { principal in Mycelvion::Group::"feature-admins" };
 
 @id("default.legal-hold.officers-manage")
 @reason("K17 LLD 3.1: legal hold officers propose, confirm and release the holds of their area")
@@ -177,7 +208,7 @@ when { resource has owner && resource.owner == principal };
 @id("default.agent.request-listed")
 @reason("agent directory: listed agents may be asked by active people of the installation")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::Agent)
-when { resource.listed && resource.state == "active" && principal.state == "active" };
+when { resource has listed && resource.listed && resource.state == "active" && principal.state == "active" };
 
 @id("default.agent.request-external")
 @reason("ADR-0027: agents on the area's external allow-list may be asked by active people of that area")

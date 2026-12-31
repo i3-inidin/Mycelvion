@@ -129,7 +129,8 @@ async fn only_consumers_of_the_contract_are_let_in() {
             ["k18.forbidden.identity", "k18.forbidden.edge"]
         };
         let nobody = said(&server, None, request).await;
-        let stranger = said(&server, Some("k06"), request).await;
+        // K22 has keys of its own: it starts before K18 (I-23).
+        let stranger = said(&server, Some("k22"), request).await;
         assert_eq!([nobody, stranger], expected, "{method} {path}");
     }
 }

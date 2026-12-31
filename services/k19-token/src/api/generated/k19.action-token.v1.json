@@ -441,6 +441,7 @@
        "RuleSet",
        "AuditScope",
        "CostScope",
+       "IdentityScope",
        "QualityScope",
        "PrivacyScope",
        "Incident",
@@ -510,6 +511,12 @@
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "space": {
+      "description": "Knowledge space to which the source of a document belongs, if it belongs to one",
       "type": "string",
       "minLength": 1,
       "maxLength": 256

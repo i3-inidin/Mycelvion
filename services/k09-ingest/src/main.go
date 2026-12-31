@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"os"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
@@ -27,9 +26,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
-
-// settling lies between two looks at whether the unit is ready.
-const settling = 100 * time.Millisecond
 
 // version is set when the image is built.
 var version = "development"
@@ -67,8 +63,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	told := journal.Attach(base, database, bus)
-	service.Records, service.Journal = database, told
-	service.Deletions = &deletion.Service{Records: database, Chain: chain, Journal: told}
+	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
+	service.Records, service.Journal, service.Deletions = database, told, deletions
+	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	if chosen.Workers > 0 {
 		gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
 		work(base, chosen.Workers, &derivation.Service{
@@ -93,21 +90,11 @@ func work(base *unit.Base, workers int, service *derivation.Service) {
 	for _, kind := range knowledge.Works {
 		for range workers {
 			base.Go("derivation, "+string(kind), func(ctx context.Context) error {
-				begin(ctx, base)
+				if err := base.Ready(ctx); err != nil {
+					return err
+				}
 				return service.Work(ctx, kind)
 			})
-		}
-	}
-}
-
-// begin waits until the unit is ready for the first time. Before that the workers do not know the halt state
-// yet, and every one of them would report that its work waits.
-func begin(ctx context.Context, base *unit.Base) {
-	for !base.Health.Report().Ready {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(settling):
 		}
 	}
 }

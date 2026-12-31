@@ -63,6 +63,7 @@ func (o *office) has(t *testing.T, person wire.Pseudonym) bool {
 }
 
 func TestK05KeepsTheRulesOfHolders(t *testing.T) {
+	t.Parallel()
 	o := opens(t)
 	privacytest.Check(t, o.Installation, o.Collector, o.K17, privacytest.Component{
 		Workload: "k05", Address: o.unit.Address(), Contract: api.Assistant,
@@ -110,6 +111,7 @@ func (o *office) export(t *testing.T, request wire.ID) []exported {
 
 // A person also gets the conversation that they have deleted, as long as a legal hold keeps it.
 func TestAPersonGetsAllTheirConversations(t *testing.T) {
+	t.Parallel()
 	o, person := opens(t), privacytest.Somebody()
 	o.give(t, person)
 	o.give(t, person)
@@ -139,6 +141,7 @@ func TestAPersonGetsAllTheirConversations(t *testing.T) {
 
 // An erasure has an entry for each of its steps, and what it has taken does not come back with a restore.
 func TestAnErasureIsProvenAndStaysDone(t *testing.T) {
+	t.Parallel()
 	o, person := opens(t), privacytest.Somebody()
 	o.give(t, person)
 	// Identifiers have the version 7 everywhere.
@@ -183,6 +186,7 @@ FROM conversation, generate_series(1, 200)`)
 
 // Nothing goes without its proof, and nothing happens during a halt. The request waits meanwhile.
 func TestAnErasureWaits(t *testing.T) {
+	t.Parallel()
 	o := opens(t)
 	for name, hindrance := range map[string]struct{ begin, end func() }{
 		"for its proof": {

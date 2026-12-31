@@ -1,6 +1,6 @@
 // What the chain needs from others: its two stores, the log, which is the truth, and the index, which
-// finds entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1), the keys of
-// personal parts, and what was signed last.
+// finds entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1), those of the epochs
+// that have ended, the keys of personal parts, and what was signed last.
 
 package chain
 
@@ -24,10 +24,11 @@ var ErrIncomplete = errors.New("the index lacks entries")
 // ErrUnsigned is returned when no tree of the installation was signed yet.
 var ErrUnsigned = errors.New("there is no checkpoint yet")
 
-// Ports are what a chain works with.
+// Ports are what a chain works with. Index and Tree are those of the epoch that takes entries.
 type Ports struct {
 	Index       Index
 	Tree        Tree
+	Archive     Archive
 	Keys        personal.Keys
 	Checkpoints Checkpoints
 }
@@ -53,10 +54,10 @@ type Placed struct {
 	Content []byte
 }
 
-// Index finds entries. It can be rebuilt from the log, except for the idempotency keys.
+// Index finds the entries of an epoch. It can be rebuilt from the log, except for the idempotency keys.
 type Index interface {
-	// Find returns the sequence numbers of those keys that were used before.
-	Find(ctx context.Context, keys []Key) (map[Key]uint64, error)
+	// Find returns the sequence numbers of those keys that were used by the first entries, up to a size.
+	Find(ctx context.Context, size uint64, keys []Key) (map[Key]uint64, error)
 	// Reserve records entries with their content, all or none, before they go to the log. It drops
 	// the content of all entries before the first one, because the log has it by now. The error wraps
 	// ErrIncomplete when the index lacks the entry before the first one, so that it never gets a gap.
@@ -74,23 +75,38 @@ type Index interface {
 	// Search returns the sequence numbers of the entries that a query selects among the first ones, up to
 	// a size, in order. The error wraps ErrIncomplete when the index lacks any of them.
 	Search(ctx context.Context, size uint64, query Query) ([]uint64, error)
-	// Remember keeps what was found wrong over a restart, or nothing any more; Remembered returns it.
+	// Remember keeps what was found wrong in any epoch over a restart, or nothing any more; Remembered
+	// returns it.
 	Remember(ctx context.Context, at *Spot) error
 	Remembered(ctx context.Context) (*Spot, error)
 	// Probe returns an error when the index cannot be written.
 	Probe(ctx context.Context) error
 }
 
-// Tree is the log with the Merkle tree over its entries. All that it returns is checked against the
-// tree as Size or Append have last seen it. An error wraps ErrContradiction when something is missing
-// or does not fit that tree.
+// Tree is the log of the epoch that takes entries. What it returns is checked against the tree as Size or
+// Append have last seen it.
 type Tree interface {
+	Record
 	// Size returns the number of entries. The tree must contain the one seen before. Size waits for an
 	// append that is still under way.
 	Size(ctx context.Context) (uint64, error)
 	// Append adds entries and returns when they are durable and part of a tree that contains the one
 	// before. The entries must get the sequence numbers from first on.
 	Append(ctx context.Context, first uint64, contents [][]byte) error
+	// Probe returns an error when the log cannot be written.
+	Probe(ctx context.Context) error
+}
+
+// Archive has what is left of the epochs that have ended.
+type Archive interface {
+	// Ended returns index and log of an epoch, by the size and the root of the tree that is left. What the log
+	// returns is checked against this tree.
+	Ended(number, size uint64, root wire.Hash) (Index, Record, error)
+}
+
+// Record is the log of an epoch with the Merkle tree over its entries, for reading. An error wraps
+// ErrContradiction when something is missing or does not fit the tree.
+type Record interface {
 	// Read returns entries.
 	Read(ctx context.Context, part Section) ([][]byte, error)
 	// Root returns the root the tree had when it was as large as given.
@@ -100,8 +116,6 @@ type Tree interface {
 	// Consistency returns the proof that the tree of one size it had contains that of a smaller one
 	// (RFC 9162, 2.1.4).
 	Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error)
-	// Probe returns an error when the log cannot be written.
-	Probe(ctx context.Context) error
 }
 
 // Signed is a tree by what a signed checkpoint says about it.

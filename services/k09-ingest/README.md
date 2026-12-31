@@ -44,6 +44,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 ## Operations
 
 - Health as in every unit. One log line per request, without content. The unit is not ready without the database and without the catalogues of K03.
+- Health reason `deletions`: the unit compares its deletions with the evidence chain at every start, and answers `k09.halted.deletions` until none is missing. If it does not end, look whether K13 answers and whether `k09-retrieval` runs: after a restore of the database each of the two units brings back its own deletions. The log line `deletions are not compared` has the reason in `code`; with `k09.halted.deletions` numbers are missing that only the other unit can bring back.
 - Health notice `k09-originals`: the store does not answer. New content is refused as `k09.unavailable.provider`; rights and deletions still arrive.
 - Health notices `k09-extraction`, `k09-search` and `k09-vectors`: the program does not answer. Everything is still taken in, and the work waits until the program is back.
 - The workers begin when the unit is ready for the first time.

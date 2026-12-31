@@ -192,8 +192,11 @@ func TestWhichConfirmationCounts(t *testing.T) {
 		t.Errorf("a component that is no holder: %v", err)
 	}
 	// K12 names no export in the registry, so it cannot say that it has data.
-	if _, err := request.Confirm("k12", export, noon); !errors.Is(err, ErrUnfit) {
-		t.Errorf("a holder without an export: %v", err)
+	for _, each := range []Result{Done, Partial} {
+		export.Result = each
+		if _, err := request.Confirm("k12", export, noon); !errors.Is(err, ErrUnfit) {
+			t.Errorf("a holder without an export says %s: %v", each, err)
+		}
 	}
 }
 

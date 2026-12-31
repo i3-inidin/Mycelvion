@@ -45,18 +45,14 @@ func (i *Index) Differs(ctx context.Context, placed []chain.Placed) (sequence ui
 	return sequence, true, nil
 }
 
-// Remember keeps what was found wrong, or nothing any more.
+// Remember keeps what was found wrong in any epoch, or nothing any more.
 func (i *Index) Remember(ctx context.Context, at *chain.Spot) error {
 	err := i.store.Write(ctx, func(tx pgx.Tx) error {
-		if at == nil {
-			_, err := tx.Exec(ctx, "DELETE FROM suspect WHERE epoch = $1", i.epoch)
+		if _, err := tx.Exec(ctx, "DELETE FROM suspect"); err != nil || at == nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO suspect (epoch, kind, first_number, second_number)
-			VALUES ($1, $2, $3, $4)
-			ON CONFLICT (epoch) DO UPDATE SET kind = excluded.kind, first_number = excluded.first_number,
-				second_number = excluded.second_number`,
-			i.epoch, string(at.Kind), at.First, at.Second)
+			VALUES ($1, $2, $3, $4)`, at.Epoch, string(at.Kind), at.First, at.Second)
 		return err
 	})
 	if err != nil {
@@ -70,8 +66,8 @@ func (i *Index) Remembered(ctx context.Context) (*chain.Spot, error) {
 	var kind string
 	var at chain.Spot
 	err := i.store.Read(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "SELECT kind, first_number, second_number FROM suspect WHERE epoch = $1", i.epoch).
-			Scan(&kind, &at.First, &at.Second)
+		return tx.QueryRow(ctx, "SELECT epoch, kind, first_number, second_number FROM suspect LIMIT 1").
+			Scan(&at.Epoch, &kind, &at.First, &at.Second)
 	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

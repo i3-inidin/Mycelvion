@@ -40,6 +40,8 @@ var (
 	ErrSecondPerson = errors.New("a second person has to approve")
 	// ErrInstances means that an instance of the unit has not loaded the version.
 	ErrInstances = errors.New("not every instance has loaded the version")
+	// ErrUnproven means that somebody has changed the store, or that it is an older copy.
+	ErrUnproven = errors.New("the store contradicts the evidence chain")
 )
 
 // Content is what somebody proposes; it never changes afterwards. The names of the members are those
@@ -91,14 +93,14 @@ func (v Version) Statement() ([]byte, error) {
 	return wire.Canonical(map[string]any{"set": v.Set, "area": v.Area, "version": v.Number, "hash": v.Hash})
 }
 
-// intact returns an error when the rules in the store are not those that were proposed.
-func (v Version) intact() error {
+// Intact returns ErrUnproven when the rules in the store are not those that were proposed.
+func (v Version) Intact() error {
 	hash, err := v.Digest()
 	if err == nil && hash != v.Hash {
 		err = errors.New("the rules in the store are not those that were proposed")
 	}
 	if err != nil {
-		return fmt.Errorf("version %d of %s: %w", v.Number, v.Set, err)
+		return fmt.Errorf("%w: version %d of %s: %w", ErrUnproven, v.Number, v.Set, err)
 	}
 	return nil
 }
@@ -116,6 +118,12 @@ const (
 	ToReject   Change = "rejected"
 )
 
+// Switches reports whether the change is one of the rules in force. The version that was active until then
+// is superseded by the same step.
+func (c Change) Switches() bool {
+	return c == ToActivate || c == ToRollBack
+}
+
 // Step is one change of a version.
 type Step struct {
 	Change Change
@@ -123,12 +131,6 @@ type Step struct {
 	Version Version
 	// PolicyVersion names the rules in force in the area after the step.
 	PolicyVersion string
-}
-
-// Switches reports whether the step changes the rules in force. The version that was active until then
-// is superseded by the same step.
-func (s Step) Switches() bool {
-	return s.Change == ToActivate || s.Change == ToRollBack
 }
 
 // Verdict is what somebody decides about a version, and why.

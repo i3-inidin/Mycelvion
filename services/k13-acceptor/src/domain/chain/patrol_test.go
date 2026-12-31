@@ -112,7 +112,7 @@ func TestAHaltThatIsOverDoesNotComeBack(t *testing.T) {
 		write(t, running, draft("1", "a"), draft("2", "b"))
 		over.set(func() { over.changed[0] = true })
 		for range 10 {
-			if _, err := running.Entry(t.Context(), 0); reasonOf(t, err) != chain.Consistency {
+			if _, err := running.Entry(t.Context(), 1, 0); reasonOf(t, err) != chain.Consistency {
 				t.Error(err)
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -136,7 +136,7 @@ func TestDeletedRowsComeBackFromTheLog(t *testing.T) {
 		defer stop()
 		write(t, running, drafts("1", "2", "3")...)
 		over.set(func() { over.leaves[1] = entry.Empty })
-		if _, _, err := running.Search(t.Context(), chain.Query{Limit: 10}); reasonOf(t, err) != chain.Consistency {
+		if _, _, err := running.Search(t.Context(), 1, chain.Query{Limit: 10}); reasonOf(t, err) != chain.Consistency {
 			t.Error(err)
 		}
 		time.Sleep(time.Minute)

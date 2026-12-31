@@ -103,7 +103,8 @@ func (a *Administration) switchTo(
 }
 
 // consider returns a version and the sets of its area with it in force, or why the step is not possible.
-// Its checks run again, because the other sets of the area may have changed since the proposal.
+// Its checks run again, because the other sets of the area may have changed since the proposal. That two
+// people stand behind these rules says the evidence chain and not the store.
 func (a *Administration) consider(
 	ctx context.Context, area wire.Area, set string, number int, change Change,
 ) (*Version, *policy.Sets, error) {
@@ -127,7 +128,7 @@ func (a *Administration) consider(
 	if err := version.canCome(change, replaced); err != nil {
 		return nil, nil, err
 	}
-	if err := version.intact(); err != nil {
+	if err := a.Proofs.Approved(ctx, *version); err != nil {
 		return nil, nil, err
 	}
 	sets, err := a.Checker.Check(*version, others)

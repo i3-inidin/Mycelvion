@@ -31,6 +31,7 @@ type Citing struct {
 
 // Part is a part of the deletion log of K09.
 type Part struct {
+	// Gone are the originals, and the statements that became invalid with them.
 	Gone []wire.ID
 	// Last is the number of the last deletion in the part, and End that of the last one in the log.
 	Last, End int64

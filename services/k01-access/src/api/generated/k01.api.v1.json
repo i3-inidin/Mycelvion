@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.7.0",
+ "version": "0.10.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -383,6 +383,12 @@
     "200": {
      "application/json": "op.search.200"
     },
+    "400": {
+     "application/problem+json": "op.search.400"
+    },
+    "403": {
+     "application/problem+json": "op.search.403"
+    },
     "503": {
      "application/problem+json": "op.search.503"
     }
@@ -414,8 +420,14 @@
     "200": {
      "application/json": "op.cite.200"
     },
+    "403": {
+     "application/problem+json": "op.cite.403"
+    },
     "404": {
      "application/problem+json": "op.cite.404"
+    },
+    "503": {
+     "application/problem+json": "op.cite.503"
     }
    }
   },
@@ -505,10 +517,47 @@
    }
   },
   {
+   "id": "reviewMyDelegations",
+   "method": "POST",
+   "path": "/api/v1/me/delegations/reviews",
+   "summary": "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewMyDelegations.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reviewMyDelegations.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.reviewMyDelegations.200"
+    },
+    "403": {
+     "application/problem+json": "op.reviewMyDelegations.403"
+    }
+   }
+  },
+  {
    "id": "myBudgets",
    "method": "GET",
    "path": "/api/v1/me/budgets",
-   "summary": "",
+   "summary": "Budgets that apply to the person, with their own usage",
    "security": [
     [
      "session"
@@ -522,6 +571,49 @@
    "responses": {
     "200": {
      "application/json": "op.myBudgets.200"
+    },
+    "403": {
+     "application/problem+json": "op.myBudgets.403"
+    },
+    "503": {
+     "application/problem+json": "op.myBudgets.503"
+    }
+   }
+  },
+  {
+   "id": "myPrivacyRequests",
+   "method": "GET",
+   "path": "/api/v1/me/requests",
+   "summary": "The person's requests about their own data, the newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.myPrivacyRequests.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myPrivacyRequests.200"
+    },
+    "400": {
+     "application/problem+json": "op.myPrivacyRequests.400"
+    },
+    "403": {
+     "application/problem+json": "op.myPrivacyRequests.403"
+    },
+    "503": {
+     "application/problem+json": "op.myPrivacyRequests.503"
     }
    }
   },
@@ -554,8 +646,715 @@
     }
    },
    "responses": {
+    "201": {
+     "application/json": "op.privacyRequest.201"
+    },
+    "400": {
+     "application/problem+json": "op.privacyRequest.400"
+    },
+    "403": {
+     "application/problem+json": "op.privacyRequest.403"
+    },
+    "409": {
+     "application/problem+json": "op.privacyRequest.409"
+    },
+    "503": {
+     "application/problem+json": "op.privacyRequest.503"
+    }
+   }
+  },
+  {
+   "id": "getPrivacyRequest",
+   "method": "GET",
+   "path": "/api/v1/me/requests/{request}",
+   "summary": "One request about own data with what every component has confirmed",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPrivacyRequest.parameter.request"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getPrivacyRequest.200"
+    },
+    "403": {
+     "application/problem+json": "op.getPrivacyRequest.403"
+    },
+    "404": {
+     "application/problem+json": "op.getPrivacyRequest.404"
+    },
+    "503": {
+     "application/problem+json": "op.getPrivacyRequest.503"
+    }
+   }
+  },
+  {
+   "id": "getPrivacyExport",
+   "method": "GET",
+   "path": "/api/v1/me/requests/{request}/exports/{holder}",
+   "summary": "What one component has about the person of an access request",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPrivacyExport.parameter.request"
+    },
+    {
+     "name": "holder",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPrivacyExport.parameter.holder"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.getPrivacyExport.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getPrivacyExport.200"
+    },
+    "400": {
+     "application/problem+json": "op.getPrivacyExport.400"
+    },
+    "403": {
+     "application/problem+json": "op.getPrivacyExport.403"
+    },
+    "404": {
+     "application/problem+json": "op.getPrivacyExport.404"
+    },
+    "409": {
+     "application/problem+json": "op.getPrivacyExport.409"
+    },
+    "503": {
+     "application/problem+json": "op.getPrivacyExport.503"
+    }
+   }
+  },
+  {
+   "id": "getPrivacyProof",
+   "method": "GET",
+   "path": "/api/v1/me/requests/{request}/proof",
+   "summary": "The signed proof package of a complete request",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPrivacyProof.parameter.request"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/zip": "op.getPrivacyProof.200"
+    },
+    "403": {
+     "application/problem+json": "op.getPrivacyProof.403"
+    },
+    "404": {
+     "application/problem+json": "op.getPrivacyProof.404"
+    },
+    "409": {
+     "application/problem+json": "op.getPrivacyProof.409"
+    },
+    "503": {
+     "application/problem+json": "op.getPrivacyProof.503"
+    }
+   }
+  },
+  {
+   "id": "myMemory",
+   "method": "GET",
+   "path": "/api/v1/me/memory",
+   "summary": "What the platform remembers for the person",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.myMemory.200"
+    },
+    "403": {
+     "application/problem+json": "op.myMemory.403"
+    },
+    "503": {
+     "application/problem+json": "op.myMemory.503"
+    }
+   }
+  },
+  {
+   "id": "remember",
+   "method": "POST",
+   "path": "/api/v1/me/memory",
+   "summary": "Something that the platform is to remember for the person",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.remember.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.remember.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.remember.201"
+    },
+    "400": {
+     "application/problem+json": "op.remember.400"
+    },
+    "403": {
+     "application/problem+json": "op.remember.403"
+    },
+    "409": {
+     "application/problem+json": "op.remember.409"
+    },
+    "503": {
+     "application/problem+json": "op.remember.503"
+    }
+   }
+  },
+  {
+   "id": "forget",
+   "method": "DELETE",
+   "path": "/api/v1/me/memory/{entry}",
+   "summary": "Delete an own entry",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "entry",
+     "in": "path",
+     "required": true,
+     "schema": "op.forget.parameter.entry"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "403": {
+     "application/problem+json": "op.forget.403"
+    },
+    "404": {
+     "application/problem+json": "op.forget.404"
+    },
+    "503": {
+     "application/problem+json": "op.forget.503"
+    }
+   }
+  },
+  {
+   "id": "changeMemory",
+   "method": "PATCH",
+   "path": "/api/v1/me/memory/{entry}",
+   "summary": "Change an own entry",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "entry",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeMemory.parameter.entry"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.changeMemory.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.changeMemory.200"
+    },
+    "400": {
+     "application/problem+json": "op.changeMemory.400"
+    },
+    "403": {
+     "application/problem+json": "op.changeMemory.403"
+    },
+    "404": {
+     "application/problem+json": "op.changeMemory.404"
+    },
+    "503": {
+     "application/problem+json": "op.changeMemory.503"
+    }
+   }
+  },
+  {
+   "id": "listUnresolved",
+   "method": "GET",
+   "path": "/api/v1/executions",
+   "summary": "Actions of which nobody knows whether they took place, the oldest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listUnresolved.200"
+    },
+    "403": {
+     "application/problem+json": "op.listUnresolved.403"
+    },
+    "503": {
+     "application/problem+json": "op.listUnresolved.503"
+    }
+   }
+  },
+  {
+   "id": "getExecution",
+   "method": "GET",
+   "path": "/api/v1/executions/{execution}",
+   "summary": "An action with its state",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "execution",
+     "in": "path",
+     "required": true,
+     "schema": "op.getExecution.parameter.execution"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getExecution.200"
+    },
+    "403": {
+     "application/problem+json": "op.getExecution.403"
+    },
+    "404": {
+     "application/problem+json": "op.getExecution.404"
+    },
+    "503": {
+     "application/problem+json": "op.getExecution.503"
+    }
+   }
+  },
+  {
+   "id": "resolveExecution",
+   "method": "POST",
+   "path": "/api/v1/executions/{execution}/resolution",
+   "summary": "Say what became of an unresolved action",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "execution",
+     "in": "path",
+     "required": true,
+     "schema": "op.resolveExecution.parameter.execution"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.resolveExecution.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.resolveExecution.200"
+    },
+    "400": {
+     "application/problem+json": "op.resolveExecution.400"
+    },
+    "403": {
+     "application/problem+json": "op.resolveExecution.403"
+    },
+    "404": {
+     "application/problem+json": "op.resolveExecution.404"
+    },
+    "409": {
+     "application/problem+json": "op.resolveExecution.409"
+    },
+    "503": {
+     "application/problem+json": "op.resolveExecution.503"
+    }
+   }
+  },
+  {
+   "id": "reportBehaviour",
+   "method": "POST",
+   "path": "/api/v1/reports",
+   "summary": "Report the behaviour of an agent or a tool",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reportBehaviour.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reportBehaviour.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.reportBehaviour.201"
+    },
+    "400": {
+     "application/problem+json": "op.reportBehaviour.400"
+    },
+    "403": {
+     "application/problem+json": "op.reportBehaviour.403"
+    },
+    "409": {
+     "application/problem+json": "op.reportBehaviour.409"
+    },
+    "503": {
+     "application/problem+json": "op.reportBehaviour.503"
+    }
+   }
+  },
+  {
+   "id": "listIncidents",
+   "method": "GET",
+   "path": "/api/v1/incidents",
+   "summary": "Incidents of what the person answers for, the newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.state"
+    },
+    {
+     "name": "severity",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.severity"
+    },
+    {
+     "name": "kind",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.kind"
+    },
+    {
+     "name": "agent",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.agent"
+    },
+    {
+     "name": "tool",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.tool"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listIncidents.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listIncidents.200"
+    },
+    "400": {
+     "application/problem+json": "op.listIncidents.400"
+    },
+    "503": {
+     "application/problem+json": "op.listIncidents.503"
+    }
+   }
+  },
+  {
+   "id": "getIncident",
+   "method": "GET",
+   "path": "/api/v1/incidents/{incident}",
+   "summary": "One incident with its signals",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.getIncident.parameter.incident"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getIncident.200"
+    },
+    "404": {
+     "application/problem+json": "op.getIncident.404"
+    },
+    "503": {
+     "application/problem+json": "op.getIncident.503"
+    }
+   }
+  },
+  {
+   "id": "updateIncident",
+   "method": "PATCH",
+   "path": "/api/v1/incidents/{incident}",
+   "summary": "Acknowledge or close an incident",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.updateIncident.parameter.incident"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateIncident.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.updateIncident.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.updateIncident.200"
+    },
+    "400": {
+     "application/problem+json": "op.updateIncident.400"
+    },
+    "403": {
+     "application/problem+json": "op.updateIncident.403"
+    },
+    "404": {
+     "application/problem+json": "op.updateIncident.404"
+    },
+    "409": {
+     "application/problem+json": "op.updateIncident.409"
+    },
+    "503": {
+     "application/problem+json": "op.updateIncident.503"
+    }
+   }
+  },
+  {
+   "id": "revalidateIncident",
+   "method": "POST",
+   "path": "/api/v1/incidents/{incident}/revalidation",
+   "summary": "Send the agent of an incident to its tests again",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "incident",
+     "in": "path",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.incident"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.revalidateIncident.parameter.Idempotency-Key"
+    }
+   ],
+   "request": null,
+   "responses": {
     "202": {
-     "application/json": "op.privacyRequest.202"
+     "application/json": "op.revalidateIncident.202"
+    },
+    "400": {
+     "application/problem+json": "op.revalidateIncident.400"
+    },
+    "403": {
+     "application/problem+json": "op.revalidateIncident.403"
+    },
+    "404": {
+     "application/problem+json": "op.revalidateIncident.404"
+    },
+    "409": {
+     "application/problem+json": "op.revalidateIncident.409"
+    },
+    "503": {
+     "application/problem+json": "op.revalidateIncident.503"
+    }
+   }
+  },
+  {
+   "id": "listObligations",
+   "method": "GET",
+   "path": "/api/v1/obligations",
+   "summary": "What has to be done until when, the most urgent first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "schema": "op.listObligations.parameter.state"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listObligations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listObligations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listObligations.400"
+    },
+    "503": {
+     "application/problem+json": "op.listObligations.503"
     }
    }
   },
@@ -750,6 +1549,12 @@
    "responses": {
     "200": {
      "application/json": "op.myReferrals.200"
+    },
+    "403": {
+     "application/problem+json": "op.myReferrals.403"
+    },
+    "503": {
+     "application/problem+json": "op.myReferrals.503"
     }
    }
   },
@@ -782,9 +1587,23 @@
     }
    },
    "responses": {
-    "204": {},
+    "200": {
+     "application/json": "op.decideMyReferral.200"
+    },
+    "400": {
+     "application/problem+json": "op.decideMyReferral.400"
+    },
     "403": {
      "application/problem+json": "op.decideMyReferral.403"
+    },
+    "404": {
+     "application/problem+json": "op.decideMyReferral.404"
+    },
+    "409": {
+     "application/problem+json": "op.decideMyReferral.409"
+    },
+    "503": {
+     "application/problem+json": "op.decideMyReferral.503"
     }
    }
   },
@@ -1009,43 +1828,6 @@
    }
   },
   {
-   "id": "reviewMyDelegations",
-   "method": "POST",
-   "path": "/api/v1/me/delegations/reviews",
-   "summary": "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)",
-   "security": [
-    [
-     "csrf",
-     "session"
-    ],
-    [
-     "accessToken"
-    ]
-   ],
-   "parameters": [
-    {
-     "name": "Idempotency-Key",
-     "in": "header",
-     "required": true,
-     "schema": "op.reviewMyDelegations.parameter.Idempotency-Key"
-    }
-   ],
-   "request": {
-    "required": true,
-    "content": {
-     "application/json": "op.reviewMyDelegations.request"
-    }
-   },
-   "responses": {
-    "200": {
-     "application/json": "op.reviewMyDelegations.200"
-    },
-    "403": {
-     "application/problem+json": "op.reviewMyDelegations.403"
-    }
-   }
-  },
-  {
    "id": "agentDirectory",
    "method": "GET",
    "path": "/api/v1/directory",
@@ -1064,12 +1846,24 @@
      "in": "query",
      "required": false,
      "schema": "op.agentDirectory.parameter.q"
+    },
+    {
+     "name": "accepts",
+     "in": "query",
+     "required": false,
+     "schema": "op.agentDirectory.parameter.accepts"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.agentDirectory.200"
+    },
+    "400": {
+     "application/problem+json": "op.agentDirectory.400"
+    },
+    "503": {
+     "application/problem+json": "op.agentDirectory.503"
     }
    }
   }
@@ -1435,8 +2229,10 @@
       "description": "Only with claims"
      },
      "abstention": {
+      "description": "The reasons of K05 LLD 2.5. no_question: the person asks nothing, for example because they only say what is to be remembered\n",
       "type": "string",
       "enum": [
+       "no_question",
        "no_evidence",
        "insufficient",
        "contradictory",
@@ -1491,6 +2287,15 @@
        "none",
        "unavailable"
       ]
+     },
+     "remembered": {
+      "description": "What the person wants to be remembered from now on, as they say in the question. Whoever shows the answer shows this too, because nobody else tells the person whether it was stored.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Remembered"
+      }
      },
      "removed_claims": {
       "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
@@ -1589,6 +2394,36 @@
      "proven",
      "proposal"
     ]
+   },
+   "k05-assistant.Remembered": {
+    "description": "Something that the person wants to be remembered, and what came of it (K05 LLD 4)",
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "text": {
+      "description": "The words of the person, quoted from the question; missing with unclear",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "state": {
+      "description": "stored: the person's own memory (K12) has it, and it applies from now on; full: the memory takes no more entries until the person deletes some; failed: K12 has not confirmed that it has it; not_here: it came through a channel in which programs can write for the person (mcp, rest), so nothing was stored; unclear: the person wants something to be remembered, but K05 cannot tell their exact words, so nothing was stored\n",
+      "type": "string",
+      "enum": [
+       "stored",
+       "full",
+       "failed",
+       "not_here",
+       "unclear"
+      ]
+     },
+     "entry": {
+      "description": "Only with stored; the entry, which the person can change and delete (K12)",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
    },
    "op.getConversation.200": {
     "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
@@ -1733,8 +2568,7 @@
      "correction": {
       "type": "string",
       "maxLength": 4000,
-      "description": "What would have been right",
-      "in the words of the person": null
+      "description": "What would have been right, in the person's words"
      }
     }
    },
@@ -2104,13 +2938,25 @@
    "op.search.200": {
     "$ref": "#/$defs/k09-retrieval.RetrievalResult"
    },
+   "op.search.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.search.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.search.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.200": {
     "$ref": "#/$defs/k09-retrieval.Evidence"
    },
+   "op.cite.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.cite.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.cite.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.cite.parameter.passage": {
@@ -2128,21 +2974,29 @@
        "delegator",
        "area",
        "state",
-       "review_due"
+       "review_due",
+       "evidence"
       ],
       "properties": {
        "id": {
         "$ref": "#/$defs/common.Id"
        },
        "delegator": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
+        "description": "The person who delegates, or the service account of an organisational agent",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        ]
        },
        "area": {
         "$ref": "#/$defs/common.Area"
        },
        "state": {
+        "description": "pending before the delegation begins; only an active one permits anything",
         "type": "string",
         "enum": [
+         "pending",
          "active",
          "review_overdue",
          "expired",
@@ -2193,7 +3047,12 @@
         "$ref": "#/$defs/k02-identity.RevocationReason"
        },
        "evidence": {
-        "$ref": "#/$defs/common.EvidenceRef"
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        ]
        }
       }
      }
@@ -2214,11 +3073,7 @@
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "scopes": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k02-identity.Scopes"
      },
      "reason": {
       "type": "object",
@@ -2227,16 +3082,22 @@
       ],
       "properties": {
        "code": {
-        "type": "string"
+        "description": "Short name of the reason; it is in the evidence, so it says nothing about a person",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,63}$"
        },
        "text": {
+        "description": "In the person's own words; only they see it",
         "type": "string",
         "maxLength": 200
        }
-      }
+      },
+      "additionalProperties": false
      },
      "task_ref": {
-      "type": "string"
+      "description": "Reference to a task in another system, e.g. a ticket number",
+      "type": "string",
+      "maxLength": 128
      },
      "mode": {
       "description": "once closes the delegation when its single task grant closes (ADR-0020)",
@@ -2254,7 +3115,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "expires": {
-      "description": "Standing delegations at most 90 days ahead",
+      "description": "At most 90 days ahead; the area can allow less",
       "$ref": "#/$defs/common.Timestamp"
      }
     }
@@ -2266,6 +3127,16 @@
     "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
     "type": "string",
     "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-identity.Scopes": {
+    "description": "The resource of every scope follows a pattern of k03.catalogues.v1",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 50,
+    "uniqueItems": true,
+    "items": {
+     "$ref": "#/$defs/k02-identity.Scope"
+    }
    },
    "k02-identity.Scope": {
     "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
@@ -2319,6 +3190,50 @@
    },
    "op.revokeMyDelegation.parameter.delegation": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.reviewMyDelegations.request": {
+    "type": "object",
+    "required": [
+     "decisions"
+    ],
+    "properties": {
+     "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "delegation",
+        "decision"
+       ],
+       "properties": {
+        "delegation": {
+         "$ref": "#/$defs/common.Id"
+        },
+        "decision": {
+         "type": "string",
+         "enum": [
+          "confirm",
+          "end"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.reviewMyDelegations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k02-identity.Delegation"
+    }
+   },
+   "op.reviewMyDelegations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewMyDelegations.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
    },
    "k16-budget.Budget": {
     "type": "object",
@@ -2446,38 +3361,1528 @@
      "$ref": "#/$defs/k16-budget.Budget"
     }
    },
+   "op.myBudgets.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myBudgets.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k17-privacy.RequestList": {
+    "type": "object",
+    "required": [
+     "requests"
+    ],
+    "properties": {
+     "requests": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Request"
+      }
+     },
+     "next": {
+      "description": "Where the following page starts; missing in the last one",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k17-privacy.Request": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "subject",
+     "on_behalf",
+     "area",
+     "state",
+     "opened",
+     "due",
+     "delayed",
+     "holders"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k17-privacy.RequestKind"
+     },
+     "subject": {
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "on_behalf": {
+      "type": "boolean",
+      "description": "Somebody else opened it for the person"
+     },
+     "area": {
+      "description": "Area in which it was opened; its data protection officer sees it",
+      "$ref": "#/$defs/common.Area"
+     },
+     "note": {
+      "type": "string",
+      "description": "What the person said; deleted when the request ends"
+     },
+     "state": {
+      "$ref": "#/$defs/k17-privacy.RequestState"
+     },
+     "opened": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "due": {
+      "description": "One month after it was opened (GDPR Art. 12(3))",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "delayed": {
+      "type": "boolean",
+      "description": "After 14 days holders were missing"
+     },
+     "holders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.HolderPart"
+      }
+     },
+     "keys": {
+      "description": "For an erasure, the keys that K18 destroys after the holders have confirmed",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.DestroyedKey"
+      }
+     },
+     "decisions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.RequestDecided"
+      }
+     },
+     "ended": {
+      "description": "When it was complete or rejected",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "export_until": {
+      "description": "Until when the person can fetch the data of an access request",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "Entry of the opening",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k17-privacy.RequestKind": {
+    "description": "GDPR Art. 15 (access), 17 (erasure), 16 (rectification) and 21 (objection)",
+    "type": "string",
+    "enum": [
+     "access",
+     "erasure",
+     "rectification",
+     "objection"
+    ]
+   },
+   "k17-privacy.Person": {
+    "description": "Pseudonym of a person (K02), never a name",
+    "type": "string",
+    "pattern": "^p-[0-9a-z]{26}$"
+   },
+   "k17-privacy.RequestState": {
+    "description": "open: recorded, the holders are being told. waiting_for_holders: at least one holder has not confirmed. waiting_for_decision: a holder left a part to the controller. kept_by_legal_hold: what is left is kept by a legal hold (GDPR Art. 17(3)(e)). closing: every holder has confirmed, K17 has the keys of the person destroyed and makes the proof package. complete: nothing is left to do. rejected: the controller has refused the request.\n",
+    "type": "string",
+    "enum": [
+     "open",
+     "waiting_for_holders",
+     "waiting_for_decision",
+     "kept_by_legal_hold",
+     "closing",
+     "complete",
+     "rejected"
+    ]
+   },
+   "k17-privacy.HolderPart": {
+    "description": "One holder of the request and what it has confirmed",
+    "type": "object",
+    "required": [
+     "component",
+     "state"
+    ],
+    "properties": {
+     "component": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "state": {
+      "description": "waiting: no confirmation yet, or none since K17 has to ask again. settled: the controller has decided about what the holder left open. All others are the result the holder confirmed.\n",
+      "type": "string",
+      "enum": [
+       "waiting",
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold",
+       "settled"
+      ]
+     },
+     "asked": {
+      "description": "When K17 asked it the last time; missing while others come first (K17 LLD 3.3)",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "confirmed": {
+      "description": "Time of the last confirmation",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "export": {
+      "type": "boolean",
+      "description": "The holder has data for getExport"
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.EvidenceRef"
+      }
+     },
+     "destruction_certificates": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "objects_open": {
+      "description": "How many objects the controller still has to decide about",
+      "type": "integer",
+      "minimum": 0
+     },
+     "objects": {
+      "description": "Those objects; only for the data protection officer",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "k17-privacy.Component": {
+    "description": "A component without its unit, e.g. k16",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "k17-privacy.DestroyedKey": {
+    "description": "An order to K18 to destroy a ring of the person. A ring is there twice when something could come under the pseudonym after its first destruction (K17 LLD 3.4).\n",
+    "type": "object",
+    "required": [
+     "purpose",
+     "state"
+    ],
+    "properties": {
+     "purpose": {
+      "type": "string",
+      "description": "Purpose of the ring in the key catalogue of K18, e.g. k12.user"
+     },
+     "year": {
+      "description": "Only for k13.person, the year of the entries in the evidence chain",
+      "type": "integer"
+     },
+     "retention": {
+      "description": "Only for k13.person, the retention class of these entries",
+      "type": "string",
+      "enum": [
+       "short",
+       "standard",
+       "long"
+      ]
+     },
+     "state": {
+      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
+      "type": "string",
+      "enum": [
+       "waiting",
+       "requested",
+       "executed",
+       "complete",
+       "failed",
+       "nothing_held",
+       "refused_legal_hold"
+      ]
+     },
+     "certificate": {
+      "description": "Destruction certificate of K18",
+      "$ref": "#/$defs/common.Id"
+     },
+     "executed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "backup_free_from": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k17-privacy.RequestDecided": {
+    "type": "object",
+    "required": [
+     "decision",
+     "justification",
+     "at"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "settle",
+       "reject"
+      ]
+     },
+     "holder": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "justification": {
+      "type": "string"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.myPrivacyRequests.200": {
+    "$ref": "#/$defs/k17-privacy.RequestList"
+   },
+   "op.myPrivacyRequests.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myPrivacyRequests.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
    "op.privacyRequest.request": {
     "type": "object",
     "required": [
      "kind"
     ],
+    "additionalProperties": false,
     "properties": {
      "kind": {
-      "type": "string",
-      "enum": [
-       "access",
-       "erasure",
-       "rectification",
-       "objection"
-      ]
+      "$ref": "#/$defs/k17-privacy.RequestKind"
      },
      "note": {
       "type": "string",
-      "maxLength": 2000
+      "maxLength": 2000,
+      "description": "What the person wants to say about it"
      }
     }
    },
-   "op.privacyRequest.202": {
-    "type": "object",
-    "properties": {
-     "request": {
-      "$ref": "#/$defs/common.Id"
-     }
-    }
+   "op.privacyRequest.201": {
+    "$ref": "#/$defs/k17-privacy.Request"
+   },
+   "op.privacyRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.privacyRequest.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.privacyRequest.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
+   },
+   "op.getPrivacyRequest.200": {
+    "$ref": "#/$defs/k17-privacy.Request"
+   },
+   "op.getPrivacyRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.ExportPage": {
+    "description": "A page of what one holder has about the person, as the holder gave it",
+    "type": "object",
+    "required": [
+     "holder",
+     "content"
+    ],
+    "properties": {
+     "holder": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "content": {
+      "type": "object",
+      "description": "The contract of the holder says what is in it"
+     },
+     "next": {
+      "type": "string",
+      "description": "Where the following page starts; missing in the last one"
+     }
+    }
+   },
+   "op.getPrivacyExport.200": {
+    "$ref": "#/$defs/k17-privacy.ExportPage"
+   },
+   "op.getPrivacyExport.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyExport.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getPrivacyExport.parameter.holder": {
+    "$ref": "#/$defs/k17-privacy.Component"
+   },
+   "op.getPrivacyExport.parameter.after": {
+    "type": "string",
+    "maxLength": 200
+   },
+   "op.getPrivacyProof.200": {
+    "type": "string",
+    "contentMediaType": "application/zip"
+   },
+   "op.getPrivacyProof.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPrivacyProof.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k12-experience.Entry": {
+    "type": "object",
+    "required": [
+     "id",
+     "level",
+     "kind",
+     "text",
+     "status",
+     "origin"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "level": {
+      "$ref": "#/$defs/k12-experience.Level"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "procedure",
+       "fact",
+       "failure",
+       "preference"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/$defs/k12-experience.Status"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "generated",
+       "instruction"
+      ]
+     },
+     "scope": {
+      "type": "object",
+      "properties": {
+       "area": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "tool": {
+        "$ref": "#/$defs/k12-experience.Reference"
+       },
+       "customer_ref": {
+        "$ref": "#/$defs/k12-experience.CustomerRef"
+       },
+       "group": {
+        "type": "string"
+       }
+      }
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "tool_version": {
+      "type": "string"
+     },
+     "effect_class": {
+      "description": "What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever raised",
+      "type": "string",
+      "enum": [
+       "answer",
+       "internal_write",
+       "external_effect"
+      ]
+     },
+     "reviewers": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of distinct reviewers so far"
+     },
+     "counters": {
+      "type": "object",
+      "properties": {
+       "successes": {
+        "type": "integer"
+       },
+       "failures": {
+        "type": "integer"
+       },
+       "principals": {
+        "type": "integer"
+       },
+       "days": {
+        "type": "integer"
+       },
+       "helpful": {
+        "type": "integer"
+       },
+       "harmful": {
+        "type": "integer"
+       }
+      }
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k12-experience.Level": {
+    "type": "string",
+    "enum": [
+     "organisation",
+     "team",
+     "user_customer",
+     "user_general"
+    ]
+   },
+   "k12-experience.Status": {
+    "type": "string",
+    "enum": [
+     "proposal",
+     "proven",
+     "reviewed",
+     "withdrawn",
+     "expired"
+    ]
+   },
+   "k12-experience.Reference": {
+    "description": "Names something of another component, with its version if it has one; never content",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+   },
+   "k12-experience.CustomerRef": {
+    "description": "Reference of a customer in the systems of the operator, never a name",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64
+   },
+   "op.myMemory.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k12-experience.Entry"
+    }
+   },
+   "op.myMemory.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myMemory.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k12-experience.Instruction": {
+    "type": "object",
+    "required": [
+     "text",
+     "level"
+    ],
+    "properties": {
+     "text": {
+      "$ref": "#/$defs/k12-experience.Text"
+     },
+     "level": {
+      "$ref": "#/$defs/k12-experience.PersonalLevel"
+     },
+     "customer_ref": {
+      "$ref": "#/$defs/k12-experience.CustomerRef",
+      "description": "The customer it is for; only and always with user_customer"
+     }
+    },
+    "if": {
+     "properties": {
+      "level": {
+       "const": "user_customer"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "customer_ref"
+     ]
+    },
+    "else": {
+     "properties": {
+      "customer_ref": false
+     }
+    }
+   },
+   "k12-experience.Text": {
+    "description": "What the person wants the platform to remember, in their own words",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 1000
+   },
+   "k12-experience.PersonalLevel": {
+    "description": "user_customer: for one customer; user_general: always",
+    "type": "string",
+    "enum": [
+     "user_customer",
+     "user_general"
+    ]
+   },
+   "op.remember.request": {
+    "$ref": "#/$defs/k12-experience.Instruction"
+   },
+   "op.remember.201": {
+    "$ref": "#/$defs/k12-experience.Entry"
+   },
+   "op.remember.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.remember.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.forget.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.forget.parameter.entry": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k12-experience.EntryChange": {
+    "type": "object",
+    "minProperties": 1,
+    "properties": {
+     "text": {
+      "$ref": "#/$defs/k12-experience.Text"
+     },
+     "share_up": {
+      "description": "Consent to move the content of this entry up a level (stage 2). Until then true is k12.unavailable.not_built, and no entry moves.\n",
+      "type": "boolean"
+     }
+    }
+   },
+   "op.changeMemory.request": {
+    "$ref": "#/$defs/k12-experience.EntryChange"
+   },
+   "op.changeMemory.200": {
+    "$ref": "#/$defs/k12-experience.Entry"
+   },
+   "op.changeMemory.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMemory.parameter.entry": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k11-action.Execution": {
+    "type": "object",
+    "required": [
+     "id",
+     "declaration",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "description": "done, failed (the target refused or reported an error, nothing took place), blocked by a guardian, not_executed, unresolved (nobody knows yet), unknown (a person could not find out)\n",
+      "type": "string",
+      "enum": [
+       "done",
+       "not_executed",
+       "blocked",
+       "unresolved",
+       "failed",
+       "unknown"
+      ]
+     },
+     "action": {
+      "type": "string"
+     },
+     "tool": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Only for people who have to resolve the execution"
+     },
+     "started": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "guarantee": {
+      "type": "string",
+      "description": "Outcome guarantee of the tool from its K04 manifest (ADR-0034, K11 LLD 2.4)",
+      "enum": [
+       "idempotent",
+       "verifiable",
+       "unverifiable"
+      ]
+     },
+     "resolved_by": {
+      "type": "string",
+      "description": "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person",
+      "enum": [
+       "target",
+       "observer",
+       "person"
+      ]
+     },
+     "block_reason": {
+      "type": "string",
+      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+     },
+     "receipt": {
+      "$ref": "#/$defs/common.SignatureSet"
+     },
+     "target_ref": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Id in the target (message id, ticket id)"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listUnresolved.200": {
+    "type": "array",
+    "maxItems": 200,
+    "items": {
+     "$ref": "#/$defs/k11-action.Execution"
+    }
+   },
+   "op.listUnresolved.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listUnresolved.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.200": {
+    "$ref": "#/$defs/k11-action.Execution"
+   },
+   "op.getExecution.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExecution.parameter.execution": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k11-action.ExecutionResolution": {
+    "type": "object",
+    "description": "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)",
+    "required": [
+     "outcome",
+     "checked"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "done",
+       "not_executed",
+       "unknown"
+      ]
+     },
+     "checked": {
+      "type": "string",
+      "description": "Where the person checked, as a code (no free text); not_checkable only with unknown",
+      "enum": [
+       "target_system",
+       "recipient",
+       "not_checkable"
+      ]
+     },
+     "target_ref": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Id in the target, if the person found the action"
+     }
+    }
+   },
+   "op.resolveExecution.request": {
+    "$ref": "#/$defs/k11-action.ExecutionResolution"
+   },
+   "op.resolveExecution.200": {
+    "$ref": "#/$defs/k11-action.Execution"
+   },
+   "op.resolveExecution.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.parameter.execution": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k21-incidents.ReportNew": {
+    "type": "object",
+    "required": [
+     "subject_kind",
+     "subject",
+     "description"
+    ],
+    "properties": {
+     "subject_kind": {
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool"
+      ]
+     },
+     "subject": {
+      "description": "Pseudonym of the agent, or name of the tool",
+      "type": "string"
+     },
+     "run": {
+      "description": "Run in which the person saw it, e.g. that of the answer in front of them",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "agent"
+       },
+       "subject": {
+        "$ref": "#/$defs/k21-incidents.Agent"
+       }
+      }
+     },
+     {
+      "properties": {
+       "subject_kind": {
+        "const": "tool"
+       },
+       "subject": {
+        "$ref": "#/$defs/k21-incidents.Name"
+       }
+      }
+     }
+    ]
+   },
+   "k21-incidents.Agent": {
+    "description": "Pseudonym of the agent",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k21-incidents.Name": {
+    "description": "Tool by its name in the registry, action type by its name in the catalogue of K11",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "op.reportBehaviour.request": {
+    "$ref": "#/$defs/k21-incidents.ReportNew"
+   },
+   "op.reportBehaviour.201": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Of the report, for questions about it"
+     }
+    }
+   },
+   "op.reportBehaviour.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reportBehaviour.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k21-incidents.Incident": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "severity",
+     "state",
+     "signals",
+     "consequences",
+     "owners",
+     "opened",
+     "last_signal"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "state": {
+      "$ref": "#/$defs/k21-incidents.IncidentState"
+     },
+     "signals": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of signals so far"
+     },
+     "consequences": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k21-incidents.TakenConsequence"
+      }
+     },
+     "watching": {
+      "description": "Rules in shadow state that would have applied; nothing followed from them",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k21-incidents.RuleVersion"
+      }
+     },
+     "owners": {
+      "description": "Who answers for the agent or tool; empty if only operations does",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "owners_unknown": {
+      "description": "K02 or K04 could not say yet who answers for it. K21 asks again; until then only operations sees the incident.\n",
+      "type": "boolean"
+     },
+     "opened": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "last_signal": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "acknowledged": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "closed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "resolution": {
+      "$ref": "#/$defs/k21-incidents.Resolution"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Of the person who changed the state last"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k21-incidents.Kind": {
+    "description": "What was noticed, in a word of K21 LLD 1, e.g. guardian_block. New kinds can come.",
+    "type": "string",
+    "pattern": "^[a-z][a-z_]{0,63}$"
+   },
+   "k21-incidents.Severity": {
+    "type": "string",
+    "enum": [
+     "low",
+     "medium",
+     "high",
+     "critical"
+    ]
+   },
+   "k21-incidents.Reference": {
+    "description": "What it is about if it is neither an agent nor a tool, e.g. an execution or a connection",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "k21-incidents.IncidentState": {
+    "type": "string",
+    "enum": [
+     "open",
+     "acknowledged",
+     "revalidating",
+     "closed"
+    ]
+   },
+   "k21-incidents.TakenConsequence": {
+    "type": "object",
+    "required": [
+     "id",
+     "consequence",
+     "state",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "consequence": {
+      "$ref": "#/$defs/k21-incidents.Consequence"
+     },
+     "state": {
+      "$ref": "#/$defs/k21-incidents.ConsequenceState"
+     },
+     "rule": {
+      "description": "The rule it comes from; missing if a person asked for it",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k21-incidents.RuleVersion"
+       }
+      ]
+     },
+     "scope": {
+      "$ref": "#/$defs/k21-incidents.HaltScope"
+     },
+     "target": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "entry": {
+      "description": "revalidate: entry of the agent in the registry (K04), where the responsible person lets it run again. It is missing until K04 has been asked.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "halt": {
+      "description": "The halt at K14, where people release it; closing the incident does not",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "code": {
+      "description": "Error code with which it failed the last time",
+      "type": "string",
+      "pattern": "^k[0-9]{2}\\.[a-z_]+\\.[a-z0-9_]+$"
+     },
+     "attempts": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k21-incidents.Consequence": {
+    "description": "notify: K01 tells who answers for it; revalidate: K04 blocks the agent until K08 has tested it and the responsible person confirms; halt: K14 stops the agent, the tool or the action type\n",
+    "type": "string",
+    "enum": [
+     "notify",
+     "revalidate",
+     "halt"
+    ]
+   },
+   "k21-incidents.ConsequenceState": {
+    "description": "requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and whether somebody took it up says the state of the incident. failed: could not be carried out, which is an incident of its own unless there was nothing to block (k21.invalid.no_tests, k21.conflict.not_admitted). ended: the halt was released, or the revalidation is over.\n",
+    "type": "string",
+    "enum": [
+     "requested",
+     "done",
+     "failed",
+     "ended"
+    ]
+   },
+   "k21-incidents.RuleVersion": {
+    "description": "Rule and its version, <rule>@<version>",
+    "type": "string",
+    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*@[1-9][0-9]{0,8}$"
+   },
+   "k21-incidents.HaltScope": {
+    "type": "string",
+    "enum": [
+     "agent",
+     "tool",
+     "action_type"
+    ]
+   },
+   "k21-incidents.Resolution": {
+    "type": "string",
+    "enum": [
+     "fixed",
+     "false_positive",
+     "accepted_risk"
+    ]
+   },
+   "op.listIncidents.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k21-incidents.Incident"
+    }
+   },
+   "op.listIncidents.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listIncidents.parameter.state": {
+    "$ref": "#/$defs/k21-incidents.IncidentState"
+   },
+   "op.listIncidents.parameter.severity": {
+    "$ref": "#/$defs/k21-incidents.Severity"
+   },
+   "op.listIncidents.parameter.kind": {
+    "$ref": "#/$defs/k21-incidents.Kind"
+   },
+   "op.listIncidents.parameter.agent": {
+    "$ref": "#/$defs/k21-incidents.Agent"
+   },
+   "op.listIncidents.parameter.tool": {
+    "$ref": "#/$defs/k21-incidents.Name"
+   },
+   "op.listIncidents.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listIncidents.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k21-incidents.IncidentDetail": {
+    "type": "object",
+    "required": [
+     "incident",
+     "signals"
+    ],
+    "properties": {
+     "incident": {
+      "$ref": "#/$defs/k21-incidents.Incident"
+     },
+     "signals": {
+      "description": "The newest signals, at most 200",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.Signal"
+      }
+     }
+    }
+   },
+   "k21-incidents.Signal": {
+    "type": "object",
+    "required": [
+     "id",
+     "source",
+     "kind",
+     "time",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "$ref": "#/$defs/k21-incidents.Source"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "run": {
+      "description": "Run in which it happened; leads to the traces and the entries of the evidence chain",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "codes": {
+      "description": "Reason or rules that the source named, e.g. the rules of the rulebook",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$"
+      }
+     },
+     "description": {
+      "description": "What the person wrote who reported it. For people only; K08 does not get it.",
+      "type": "string",
+      "maxLength": 4000
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.EvidenceRef"
+      }
+     }
+    }
+   },
+   "k21-incidents.Source": {
+    "description": "Component that noticed it; k21 for what K21 noticed itself or a person reported",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "op.getIncident.200": {
+    "$ref": "#/$defs/k21-incidents.IncidentDetail"
+   },
+   "op.getIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k21-incidents.IncidentChange": {
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "acknowledged",
+       "closed"
+      ]
+     },
+     "resolution": {
+      "$ref": "#/$defs/k21-incidents.Resolution"
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "state": {
+        "const": "acknowledged"
+       },
+       "resolution": false
+      }
+     },
+     {
+      "properties": {
+       "state": {
+        "const": "closed"
+       }
+      },
+      "required": [
+       "resolution"
+      ]
+     }
+    ]
+   },
+   "op.updateIncident.request": {
+    "$ref": "#/$defs/k21-incidents.IncidentChange"
+   },
+   "op.updateIncident.200": {
+    "$ref": "#/$defs/k21-incidents.Incident"
+   },
+   "op.updateIncident.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.updateIncident.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.revalidateIncident.202": {
+    "$ref": "#/$defs/k21-incidents.Incident"
+   },
+   "op.revalidateIncident.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revalidateIncident.parameter.incident": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.revalidateIncident.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k21-incidents.Obligation": {
+    "description": "Something that has to be done until a day, otherwise it becomes an incident (K21 LLD 2.3)",
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "reference",
+     "state",
+     "due",
+     "owners"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "incident": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "owners": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "met",
+       "missed"
+      ]
+     },
+     "due": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listObligations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k21-incidents.Obligation"
+    }
+   },
+   "op.listObligations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listObligations.parameter.state": {
+    "type": "string",
+    "enum": [
+     "open",
+     "met",
+     "missed"
+    ],
+    "default": "open"
+   },
+   "op.listObligations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
    },
    "k02-identity.Deployment": {
     "allOf": [
@@ -2489,7 +4894,10 @@
       "required": [
        "id",
        "agent",
-       "state"
+       "area",
+       "listed",
+       "state",
+       "evidence"
       ],
       "properties": {
        "id": {
@@ -2498,12 +4906,32 @@
        "agent": {
         "$ref": "#/$defs/k02-identity.Pseudonym"
        },
+       "area": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "admission_ref": {
+        "description": "The entry of the agent in the registry (K04), as its definition has it",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Id"
+         }
+        ]
+       },
        "state": {
+        "description": "admitted and pending_admission are what K04 says now about the version the deployment runs; only an admitted one gets a runtime\n",
         "type": "string",
         "enum": [
          "pending_admission",
          "admitted",
          "withdrawn"
+        ]
+       },
+       "evidence": {
+        "description": "Entry of the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
         ]
        }
       }
@@ -2513,12 +4941,11 @@
    "k02-identity.DeploymentNew": {
     "type": "object",
     "required": [
-     "manifest_hash",
      "environment"
     ],
     "properties": {
      "manifest_hash": {
-      "description": "Hash of the admitted K04 version's manifest; an agent is configuration, not an image",
+      "description": "Hash of the manifest of the one version that the deployment runs, as K04 has admitted it; an agent is configuration, not an image. Without it, the deployment runs the version whose admission is in force, so a new version needs no change here.\n",
       "allOf": [
        {
         "$ref": "#/$defs/common.Hash"
@@ -2535,17 +4962,15 @@
       "default": "session"
      },
      "environment": {
+      "description": "test is for the tests of K08 in its fixture area",
       "type": "string",
       "enum": [
        "test",
        "production"
       ]
      },
-     "admission_ref": {
-      "type": "string"
-     },
      "person": {
-      "description": "Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a definition admitted with personal true; one production deployment per person.\n",
+      "description": "Personal instance (K01 LLD 2.7): the person this deployment acts for. Mandatory for an agent admitted with personal true, refused for every other; one production deployment per person.\n",
       "allOf": [
        {
         "$ref": "#/$defs/k02-identity.Pseudonym"
@@ -2553,9 +4978,14 @@
       ]
      },
      "handle": {
-      "description": "Address in the agent directory and for inbound requests (K04 LLD 3.3)",
+      "description": "Address in the agent directory and for inbound requests (K04 LLD 3.3), unique in the installation as long as the deployment is not withdrawn\n",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     },
+     "listed": {
+      "description": "Whether the agent directory shows the deployment; for a personal instance its person decides\n",
+      "type": "boolean",
+      "default": false
      }
     }
    },
@@ -2611,8 +5041,11 @@
      "run",
      "agent",
      "mode",
+     "purpose",
+     "delegation",
      "state",
      "flags",
+     "steps",
      "started"
     ],
     "properties": {
@@ -2623,10 +5056,11 @@
       "$ref": "#/$defs/common.Id"
      },
      "agent": {
-      "type": "string"
+      "$ref": "#/$defs/k06-runtime.Agent"
      },
      "version": {
-      "type": "string"
+      "$ref": "#/$defs/k04-registry.SemVer",
+      "description": "Admitted version of the agent"
      },
      "mode": {
       "type": "string",
@@ -2637,6 +5071,16 @@
        "test"
       ]
      },
+     "purpose": {
+      "$ref": "#/$defs/k06-runtime.Purpose"
+     },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Trigger that has started it"
+     },
      "state": {
       "$ref": "#/$defs/k06-runtime.SessionState"
      },
@@ -2644,54 +5088,31 @@
       "$ref": "#/$defs/k06-runtime.Flags"
      },
      "steps": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of its steps so far"
+     },
+     "plan": {
+      "description": "The newest signed task plan; K02 shows it (getTaskPlan)",
+      "$ref": "#/$defs/common.Id"
      },
      "question": {
       "type": "string",
       "description": "Open question to the person, in state waiting"
      },
      "pending_actions": {
+      "description": "Declarations at K11 that wait for an approval",
       "type": "array",
       "items": {
        "$ref": "#/$defs/common.Id"
       }
      },
      "answer": {
-      "type": "string"
+      "type": "string",
+      "description": "Released only after its hash is in the evidence chain"
      },
      "signals": {
-      "type": "object",
-      "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party",
-      "properties": {
-       "verification_needed": {
-        "type": "boolean",
-        "description": "The question needs level E1; K01 offers the verification step of its channel"
-       },
-       "handover": {
-        "type": "object",
-        "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action",
-        "required": [
-         "reason"
-        ],
-        "properties": {
-         "reason": {
-          "type": "string",
-          "enum": [
-           "not-allowed",
-           "complaint",
-           "caller-request",
-           "unclear",
-           "other"
-          ]
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 1000,
-          "description": "Summary for the person; passed on marked as untrusted"
-         }
-        }
-       }
-      }
+      "$ref": "#/$defs/k06-runtime.Signals"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
@@ -2700,18 +5121,24 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "type": "string",
-      "enum": [
-       "done",
-       "failed",
-       "stopped",
-       "killed",
-       "limit",
-       "timeout",
-       "revoked"
-      ]
+      "$ref": "#/$defs/k06-runtime.EndReason"
      }
     }
+   },
+   "k06-runtime.Agent": {
+    "description": "Pseudonym of the definition of an agent (K02)",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k06-runtime.Purpose": {
+    "description": "A purpose for people and agents from k03.catalogues.v1",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,63}$"
    },
    "k06-runtime.SessionState": {
     "type": "string",
@@ -2743,6 +5170,57 @@
      }
     }
    },
+   "k06-runtime.Signals": {
+    "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party\n",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "verification_needed": {
+      "type": "boolean",
+      "description": "The question needs level E1; K01 offers the verification step of its channel"
+     },
+     "handover": {
+      "type": "object",
+      "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action\n",
+      "required": [
+       "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "reason": {
+        "type": "string",
+        "enum": [
+         "not-allowed",
+         "complaint",
+         "caller-request",
+         "unclear",
+         "other"
+        ]
+       },
+       "note": {
+        "type": "string",
+        "maxLength": 1000,
+        "description": "Summary for the person; passed on marked as untrusted"
+       }
+      }
+     }
+    }
+   },
+   "k06-runtime.EndReason": {
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left"
+    ]
+   },
    "op.startTask.201": {
     "$ref": "#/$defs/k06-runtime.Session"
    },
@@ -2769,6 +5247,7 @@
        "agent",
        "delegation",
        "mandate",
+       "plan_hash",
        "state",
        "signature",
        "step_states",
@@ -2789,6 +5268,14 @@
        },
        "mandate": {
         "$ref": "#/$defs/k02-identity.Mandate"
+       },
+       "plan_hash": {
+        "description": "SHA-256 of the canonical plan (RFC 8785), which is what the signature is over",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Hash"
+         }
+        ]
        },
        "state": {
         "description": "failed means a step failed twice; the plan is closed and the agent reports to the person",
@@ -2832,7 +5319,8 @@
      },
      "purpose": {
       "type": "string",
-      "description": "From the K03 purpose catalogue"
+      "maxLength": 64,
+      "description": "That of the grant (K03 purpose catalogue)"
      },
      "summary": {
       "type": "string",
@@ -2844,6 +5332,7 @@
       "description": "Not after the grant's expiry"
      },
      "steps": {
+      "description": "Numbered from 1 on without a gap",
       "type": "array",
       "minItems": 1,
       "maxItems": 64,
@@ -2896,24 +5385,28 @@
       ]
      },
      "action": {
-      "description": "Action type from k11.action-types.v1, tool id with version, retrieval operation or model use",
+      "description": "What the crossing is asked to do: an action type of k11.action-types.v1, model.use for K10, k05.ask for K05, an operation of K09, or a tool with its version\n",
       "type": "string",
+      "minLength": 1,
       "maxLength": 128
      },
      "target": {
-      "description": "Source, model route or target system with resource, e.g. graph:mailbox/self; for ask k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>; for an agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>\n",
+      "description": "What it is done to, in the words of the crossing: <system>:<resource> for K09 and K11, e.g. graph:mailbox/self; k10:<task type>/<data class>/<routing hint, or default>; k05:conversation/new or k05:conversation/<id>; for deliver k01:principal; for disclose k01:request/<id>, for an agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>\n",
       "type": "string",
-      "maxLength": 256
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
      },
      "scopes": {
       "type": "array",
       "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
       "items": {
        "$ref": "#/$defs/k02-identity.Scope"
       }
      },
      "data_class": {
       "type": "string",
+      "maxLength": 64,
       "description": "From the K03 data class catalogue"
      },
      "estimate": {
@@ -2941,7 +5434,7 @@
        },
        "run": {
         "$ref": "#/$defs/common.Id",
-        "description": "Run of the person's request; the person's current access token is forwarded"
+        "description": "Run of the person's request, which is the run of this call; it comes with the person's token"
        }
       },
       "additionalProperties": false
@@ -2962,8 +5455,12 @@
         "$ref": "#/$defs/common.Id"
        },
        "scheduled": {
-        "$ref": "#/$defs/common.Timestamp",
-        "description": "Scheduled time of this fire"
+        "description": "Scheduled time of this fire; for an order with an event rule the time of the event",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
        }
       },
       "additionalProperties": false
@@ -2997,7 +5494,8 @@
       "required": [
        "kind",
        "workflow_run",
-       "step"
+       "step",
+       "person"
       ],
       "properties": {
        "kind": {
@@ -3009,6 +5507,14 @@
        "step": {
         "type": "string",
         "maxLength": 64
+       },
+       "person": {
+        "description": "The person the run belongs to (K07 LLD): the one who has delegated or, with a service account, somebody on its user list\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        ]
        }
       },
       "additionalProperties": false
@@ -3033,16 +5539,7 @@
       "minimum": 1
      },
      "state": {
-      "type": "string",
-      "enum": [
-       "pending",
-       "token_issued",
-       "done",
-       "failed",
-       "unresolved",
-       "blocked",
-       "unknown"
-      ]
+      "$ref": "#/$defs/k02-identity.StepStatus"
      },
      "attempts": {
       "type": "integer",
@@ -3053,6 +5550,19 @@
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
+   },
+   "k02-identity.StepStatus": {
+    "description": "token_issued means that the crossing can take the step; what came of it is in its entry t.step\n",
+    "type": "string",
+    "enum": [
+     "pending",
+     "token_issued",
+     "done",
+     "failed",
+     "unresolved",
+     "blocked",
+     "unknown"
+    ]
    },
    "op.getTask.200": {
     "type": "object",
@@ -3348,28 +5858,50 @@
      "$ref": "#/$defs/k11-action.Referral"
     }
    },
+   "op.myReferrals.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.myReferrals.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.decideMyReferral.request": {
     "type": "object",
     "required": [
-     "decision",
+     "result",
      "justification"
     ],
+    "additionalProperties": false,
     "properties": {
-     "decision": {
+     "result": {
       "type": "string",
       "enum": [
-       "confirm",
-       "reject"
+       "confirmed",
+       "rejected"
       ]
      },
      "justification": {
       "type": "string",
-      "minLength": 3,
-      "maxLength": 2000
+      "minLength": 10,
+      "maxLength": 1000
      }
     }
    },
+   "op.decideMyReferral.200": {
+    "$ref": "#/$defs/k11-action.Referral"
+   },
+   "op.decideMyReferral.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.decideMyReferral.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideMyReferral.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.decideMyReferral.parameter.referral": {
@@ -3435,7 +5967,7 @@
     }
    },
    "k02-identity.StandingOrderContent": {
-    "description": "What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of schedule (recurring task) or inbound (requests from other agents, ADR-0022).\n",
+    "description": "What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of schedule (recurring task), event (task that an event of the platform starts) or inbound (requests from other agents, ADR-0022).\n",
     "type": "object",
     "required": [
      "agent",
@@ -3450,6 +5982,11 @@
      {
       "required": [
        "schedule"
+      ]
+     },
+     {
+      "required": [
+       "event"
       ]
      },
      {
@@ -3488,6 +6025,9 @@
      },
      "schedule": {
       "$ref": "#/$defs/k02-identity.Schedule"
+     },
+     "event": {
+      "$ref": "#/$defs/k02-identity.EventRule"
      },
      "inbound": {
       "$ref": "#/$defs/k02-identity.InboundRule"
@@ -3536,6 +6076,40 @@
      }
     }
    },
+   "k02-identity.EventRule": {
+    "description": "Which events of the platform start the task (K06 LLD 5)",
+    "type": "object",
+    "required": [
+     "type",
+     "max_per_hour"
+    ],
+    "properties": {
+     "type": {
+      "description": "Type of the CloudEvent, e.g. k09.original.ingested",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^k(07|09|11)(\\.[a-z][a-z0-9-]*){2}$"
+     },
+     "filter": {
+      "description": "Members of its data and the text each must have; an event that lacks one does not count",
+      "type": "object",
+      "maxProperties": 10,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "maxLength": 256
+      }
+     },
+     "max_per_hour": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     }
+    },
+    "additionalProperties": false
+   },
    "k02-identity.InboundRule": {
     "description": "Which requests the person's agent may answer without asking the person (ADR-0022)",
     "type": "object",
@@ -3577,44 +6151,6 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 500
-     }
-    },
-    "additionalProperties": false
-   },
-   "common.SignatureSet": {
-    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
-    "type": "object",
-    "required": [
-     "signatures"
-    ],
-    "properties": {
-     "payload": {
-      "type": "string",
-      "contentEncoding": "base64url"
-     },
-     "signatures": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": {
-       "type": "object",
-       "required": [
-        "protected",
-        "signature"
-       ],
-       "properties": {
-        "protected": {
-         "type": "string",
-         "contentEncoding": "base64url",
-         "description": "Header with alg and kid"
-        },
-        "signature": {
-         "type": "string",
-         "contentEncoding": "base64url"
-        }
-       },
-       "additionalProperties": false
-      }
      }
     },
     "additionalProperties": false
@@ -3892,50 +6428,6 @@
    "op.myAgentActivity.parameter.since": {
     "$ref": "#/$defs/common.Timestamp"
    },
-   "op.reviewMyDelegations.request": {
-    "type": "object",
-    "required": [
-     "decisions"
-    ],
-    "properties": {
-     "decisions": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "type": "object",
-       "required": [
-        "delegation",
-        "decision"
-       ],
-       "properties": {
-        "delegation": {
-         "$ref": "#/$defs/common.Id"
-        },
-        "decision": {
-         "type": "string",
-         "enum": [
-          "confirm",
-          "end"
-         ]
-        }
-       }
-      }
-     }
-    }
-   },
-   "op.reviewMyDelegations.200": {
-    "type": "array",
-    "items": {
-     "$ref": "#/$defs/k02-identity.Delegation"
-    }
-   },
-   "op.reviewMyDelegations.403": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.reviewMyDelegations.parameter.Idempotency-Key": {
-    "type": "string",
-    "maxLength": 128
-   },
    "k04-registry.DirectoryEntry": {
     "description": "One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022)",
     "type": "object",
@@ -3988,9 +6480,19 @@
      "$ref": "#/$defs/k04-registry.DirectoryEntry"
     }
    },
+   "op.agentDirectory.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.agentDirectory.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.agentDirectory.parameter.q": {
     "type": "string",
-    "maxLength": 200
+    "maxLength": 128
+   },
+   "op.agentDirectory.parameter.accepts": {
+    "type": "string",
+    "maxLength": 64
    }
   }
  }

@@ -25,7 +25,7 @@ func (a *API) health(context.Context, *server.Request) (*server.Answer, error) {
 		answer.Acceptor, answer.Log = "halted", "degraded"
 	}
 	if head := a.chain.Head(); head.Leaf != "" {
-		answer.Epoch, answer.Size = a.epoch, &head.Size
+		answer.Epoch, answer.Size = a.chain.Epoch(), &head.Size
 	}
 	return server.JSON(http.StatusOK, answer), nil
 }

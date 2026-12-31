@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/deletion"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/embedding"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
@@ -18,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/erasure"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
 
@@ -52,14 +54,20 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
 		Problems:  api.Catalogue, Log: base.Log,
 	}
-	settings := kernel.Guarded(kernel.Halts(false))
+	halts := kernel.Halts(false)
+	settings := kernel.Guarded(halts)
 	database, err := records.Open(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	changes.Records, changes.Journal, questions.Records = database, journal.Attach(base, database, bus), database
+	told := journal.Attach(base, database, bus)
+	changes.Records, changes.Journal, questions.Records = database, told, database
+	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
+	erasures := &erasure.Service{Records: database, Deletions: deletions, Problems: api.Catalogue}
+	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	handlers := api.Administration(database, decisions, changes)
 	maps.Copy(handlers, api.Questions(questions))
+	maps.Copy(handlers, api.Deletions(database, erasures))
 	settings.Provided = []server.Provided{
 		{Contract: api.Retrieval, Handlers: handlers}, {Contract: api.Availability},
 	}

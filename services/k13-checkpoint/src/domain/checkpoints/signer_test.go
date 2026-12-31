@@ -122,7 +122,7 @@ func TestWhatContradictsTheLastCheckpointIsNotSigned(t *testing.T) {
 }
 
 func TestWithoutAnAnswerNothingIsSigned(t *testing.T) {
-	for _, operation := range []string{"latest", "tree", "published", "proof", "keys", "sign", "add"} {
+	for _, operation := range []string{"last", "tree", "published", "proof", "keys", "sign", "add"} {
 		t.Run(operation, func(t *testing.T) {
 			of := newStage(t)
 			of.grow(8)

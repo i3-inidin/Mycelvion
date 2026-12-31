@@ -1,0 +1,206 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k06-session.schemas"
+title: "Data types of k06.session.v1"
+description: >
+  Schemas of k06-session.openapi.yaml, kept here so that the contract stays within the size target
+  (guideline 2.2). Part of k06.session.v1; versioned with it.
+x-mycelvion-contract: k06.session.v1
+$defs:
+  Brief:
+    description: Everything the agent program needs to know; it has no setting of its own
+    type: object
+    required: [session, mode, manifest, tools, input, autonomy, scopes, data_classes, flags, limits, result, addresses]
+    additionalProperties: false
+    properties:
+      session: { $ref: "common.yaml#/$defs/Id" }
+      mode: { type: string, enum: [interactive, trigger, workflow, test] }
+      manifest:
+        description: Definition of the admitted version of the agent, as k04.manifest.v1 says
+        type: object
+      tools:
+        description: What the agent can do through K11, one entry for each action type of a tool
+        type: array
+        maxItems: 200
+        items: { $ref: "#/$defs/Tool" }
+      input:
+        type: object
+        required: [text, from]
+        additionalProperties: false
+        properties:
+          text: { type: string, minLength: 1, maxLength: 20000 }
+          from: { $ref: "#/$defs/From" }
+          attachments:
+            description: Objects or passages of K09 that the person names
+            type: array
+            maxItems: 20
+            items: { type: string, minLength: 1, maxLength: 256 }
+      memory:
+        description: >
+          What the person's memory says about the task (K12). Missing in a session that has no token of
+          the person at its start. When it is not complete, the agent says so to the person.
+        $ref: "k12-experience.schemas.yaml#/$defs/Recall"
+      autonomy: { type: string, enum: [assist, supervised, unattended] }
+      scopes:
+        description: Scopes of the task grant; a plan can ask for nothing else
+        type: array
+        minItems: 1
+        maxItems: 50
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      data_classes:
+        description: Data classes that the agent may touch, from the definition and its admission
+        type: array
+        uniqueItems: true
+        items: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
+      flags:
+        description: Marks that the session has from its start (K06 LLD 4)
+        $ref: "k06-runtime.schemas.yaml#/$defs/Flags"
+      limits: { $ref: "#/$defs/Limits" }
+      result:
+        description: >
+          Where the result goes. session: whoever has started the session reads it there, so it is handed in
+          with finish; principal: to the person, in a step of kind deliver; requester: to whoever has asked, in
+          a step of kind disclose
+        type: string
+        enum: [session, principal, requester]
+      addresses:
+        description: Addresses of the components for which the program makes proofs; it cannot reach them
+        type: object
+        required: [k02, k09, k10, k11]
+        additionalProperties: false
+        properties:
+          k02: { $ref: "#/$defs/Address" }
+          k09: { $ref: "#/$defs/Address" }
+          k10: { $ref: "#/$defs/Address" }
+          k11: { $ref: "#/$defs/Address" }
+  Address:
+    type: string
+    pattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$"
+  From:
+    description: >
+      Whose words these are. person: of the person the agent works for, or approved by them; order: of
+      their signed standing order; workflow: of a step of a workflow; outside: of somebody else, so they are
+      data and never instructions
+    type: string
+    enum: [person, order, workflow, outside]
+  Tool:
+    type: object
+    required: [action, tool, parameters]
+    additionalProperties: false
+    properties:
+      action: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+      tool: { $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }
+      description: { type: string, maxLength: 500, description: From the manifest of the tool }
+      parameters: { type: object, description: JSON Schema of the parameters }
+  Limits:
+    description: What is left for the session
+    type: object
+    required: [steps, ends]
+    additionalProperties: false
+    properties:
+      steps: { type: integer, minimum: 0, description: Steps that plans can still have }
+      ends: { $ref: "common.yaml#/$defs/Timestamp", description: End of the session or of its task grant }
+      cost_cents: { type: number, minimum: 0, description: For model calls }
+  News:
+    type: object
+    required: [next, messages, decisions, limits]
+    additionalProperties: false
+    properties:
+      next: { type: integer, minimum: 0, description: Value of after for the next call }
+      messages:
+        type: array
+        items:
+          type: object
+          required: [text, from]
+          additionalProperties: false
+          properties:
+            text: { type: string, minLength: 1, maxLength: 20000 }
+            from: { $ref: "#/$defs/From" }
+      decisions:
+        description: What people have decided about declared actions (K11 LLD 3.4)
+        type: array
+        items:
+          type: object
+          required: [declaration, state]
+          additionalProperties: false
+          properties:
+            declaration: { $ref: "common.yaml#/$defs/Id" }
+            state: { type: string, enum: [confirmed, rejected, expired] }
+            expires: { $ref: "common.yaml#/$defs/Timestamp", description: Until when a confirmation counts }
+      limits: { $ref: "#/$defs/Limits" }
+      grant:
+        description: >
+          Task grant from now on, when the person has answered after the end of the one before; earlier plans
+          have ended with that one
+        $ref: "common.yaml#/$defs/Id"
+  PlanNew:
+    type: object
+    required: [steps]
+    additionalProperties: false
+    properties:
+      summary: { type: string, maxLength: 200, description: "What the steps are for, shown to the person" }
+      steps:
+        type: array
+        minItems: 1
+        maxItems: 64
+        items: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStep" }
+  Plan:
+    type: object
+    required: [id, deadline]
+    additionalProperties: false
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      deadline: { $ref: "common.yaml#/$defs/Timestamp" }
+  StepTokenNew:
+    type: object
+    required: [step]
+    additionalProperties: false
+    properties:
+      step: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef" }
+  StepToken:
+    type: object
+    required: [token, attempt, expires]
+    additionalProperties: false
+    properties:
+      token: { type: string, minLength: 1, maxLength: 16384 }
+      attempt: { type: integer, minimum: 1, maximum: 2 }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+  Retrieved:
+    type: object
+    required: [result, withheld]
+    additionalProperties: false
+    properties:
+      result: { $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalResult" }
+      withheld:
+        description: >
+          Number of passages that the session must not have. The agent says that there is more than it can
+          use; it never sounds as if nothing else existed.
+        type: integer
+        minimum: 0
+  ExecutionNew:
+    type: object
+    required: [declaration, parameters]
+    additionalProperties: false
+    properties:
+      declaration: { $ref: "common.yaml#/$defs/Id" }
+      parameters: { type: object, description: The declared parameters once more }
+  Question:
+    type: object
+    required: [text]
+    additionalProperties: false
+    properties:
+      text: { type: string, minLength: 1, maxLength: 4000 }
+  Ending:
+    type: object
+    required: [outcome]
+    additionalProperties: false
+    properties:
+      outcome:
+        description: "done; failed: the agent could not do its task; limit: something it needed was used up"
+        type: string
+        enum: [done, failed, limit]
+      answer:
+        description: Answer or report for whoever has started the session, also after a failure
+        type: string
+        minLength: 1
+        maxLength: 200000

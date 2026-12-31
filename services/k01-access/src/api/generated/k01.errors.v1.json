@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -40,6 +40,15 @@
    "reaction": "person",
    "person_message": "sign_in",
    "admin_message": "A browser came back from K02 with a sign-in that it had not begun here, that is older than ten minutes, or that was completed already. The person begins again. If this happens to everybody, compare the redirect address in the configuration of K02 with the address of the outer edge.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.state",
+   "status": 409,
+   "title": "Not possible as things are",
+   "reaction": "person",
+   "person_message": "changed_meanwhile",
+   "admin_message": "Another component has refused the request because of the state of what it is about, e.g. a conversation that is full, or something that somebody else has changed. The detail has the title of its error, so the person sees what is in the way. The log line of the same run names the component and its code.",
    "alert": "none"
   },
   {
@@ -168,6 +177,16 @@
    "person_message": "try_again_later",
    "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
    "alert": "warning"
+  },
+  {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
   },
   {
    "code": "unavailable.overloaded",

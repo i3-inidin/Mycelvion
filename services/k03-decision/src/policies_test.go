@@ -4,6 +4,7 @@
 package main
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
 func TestEveryStepIsProvenAndHeard(t *testing.T) {
@@ -116,6 +118,53 @@ func TestAdministratorsSeeTheSetsOfTheirArea(t *testing.T) {
 		if refused.Code != "k03.forbidden.denied" {
 			t.Errorf("a stranger asks for version %d: %q", version, refused.Code)
 		}
+	}
+}
+
+func TestK02LearnsWhetherAVersionIsInForce(t *testing.T) {
+	stage := administrators(t, trusttest.New(t), nil)
+	if _, refused := stage.propose("one", proposal()); refused.Code != "" {
+		t.Fatal(refused.Code)
+	}
+	product, err := policy.ReadShipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline := product.Baseline.Version
+	ask := func(caller string, input client.Input) (map[string]any, string) {
+		t.Helper()
+		var answer map[string]any
+		calls := stage.Client(caller, decision.Provider(stage.address), nil)
+		_, err := calls.Call(under(t, "system.provisioning"), "policySetState", input, &answer)
+		if received, refused := client.Received(err); refused {
+			return nil, received.Code
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		delete(answer, "hash")
+		return answer, ""
+	}
+	for name, test := range map[string]struct {
+		input    client.Input
+		expected map[string]any
+	}{
+		"a proposal": {of("sales", 1), map[string]any{
+			"set": "sales", "tier": "area", "area": "sales", "version": 1.0, "state": "proposed",
+		}},
+		"a shipped set": {of("baseline", baseline), map[string]any{
+			"set": "baseline", "tier": "baseline", "version": float64(baseline), "state": "active",
+		}},
+	} {
+		if answer, refused := ask("k02", test.input); refused != "" || !maps.Equal(answer, test.expected) {
+			t.Errorf("%s: %v, %s", name, answer, refused)
+		}
+	}
+	if _, refused := ask("k02", of("sales", 7)); refused != "k03.invalid.not_found" {
+		t.Errorf("a version that does not exist: %q", refused)
+	}
+	if _, refused := ask("k09", of("sales", 1)); refused != "k03.forbidden.edge" {
+		t.Errorf("another component asks: %q", refused)
 	}
 }
 

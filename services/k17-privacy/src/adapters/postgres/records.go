@@ -41,6 +41,12 @@ type Journal interface {
 	Ask(ctx context.Context, tx pgx.Tx, request requests.Request, asking requests.Asking) error
 	// Late adds the event about holders that are missing for too long, with the entry about it.
 	Late(ctx context.Context, tx pgx.Tx, request requests.Request, missing []string, entry wire.EvidenceRef) error
+	// Erased proves that nothing of a person is left and returns the entry.
+	Erased(ctx context.Context, request requests.Request) (wire.EvidenceRef, error)
+	// Ended adds the event about the end of a request, with the entry about it.
+	Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error
+	// HandedOver proves that somebody gets a page of what a holder has about the person of a request.
+	HandedOver(ctx context.Context, request wire.ID, holder string) error
 }
 
 // Sealer encrypts and decrypts what people have written; keys.Box is one.

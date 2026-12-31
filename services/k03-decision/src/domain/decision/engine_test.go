@@ -64,16 +64,13 @@ func TestEveryStepCanDeny(t *testing.T) {
 		{"external requester without a front agent", func(_ *world, call *callctx.Call, _ *Question) {
 			call.Token.Requester = "x-1"
 		}, StepPrincipal, RequesterNotFront},
-		{"agent for a person", func(_ *world, call *callctx.Call, _ *Question) {
+		{"agent nobody knows", func(_ *world, call *callctx.Call, _ *Question) {
 			call.Token.Actor = &callctx.Actor{Subject: agent}
-		}, StepDelegation, AgentsClosed},
-		{"somebody between person and call", func(_ *world, call *callctx.Call, _ *Question) {
-			call.Token.Actor = &callctx.Actor{Subject: "s-k07"}
-		}, StepDelegation, AgentsClosed},
-		{"service account", func(world *world, call *callctx.Call, _ *Question) {
+		}, StepDelegation, AgentUnknown},
+		{"service account without its agent", func(world *world, call *callctx.Call, _ *Question) {
 			call.Token.Subject = front
 			world.people[front] = &facts.Principal{ID: front, State: "active", Areas: []string{"sales"}}
-		}, StepDelegation, AgentsClosed},
+		}, StepDelegation, AgentUnknown},
 		{"model that nobody admitted", func(_ *world, _ *callctx.Call, question *Question) {
 			*question = models("internal", "small-1")
 		}, StepAdmission, ModelNotAdmitted},
@@ -112,13 +109,15 @@ func TestFailureIsNeverADenial(t *testing.T) {
 		"no current policies": func(world *world) { world.noRules = broken },
 		"halt":                func(world *world) { world.halted = broken },
 		"no facts":            func(world *world) { world.noFacts = broken },
+		"no agents":           func(world *world) { world.noAgents = broken },
 		"no registry":         func(world *world) { world.noRegistry = broken },
 		"no evidence":         func(world *world) { world.noEvidence = broken },
 	} {
 		t.Run(name, func(t *testing.T) {
 			world := newWorld(t)
+			call := world.byAgent("model_call", "read:model")
 			change(world)
-			decision, err := world.engine.Decide(t.Context(), callOf(anna), models("internal", "large-3"))
+			decision, err := world.engine.Decide(t.Context(), call, models("internal", "large-3"))
 			if !errors.Is(err, broken) || decision.ID != "" {
 				t.Errorf("decision %+v, error %v", decision, err)
 			}
