@@ -272,9 +272,10 @@ func (r *round) call(ctx context.Context, each edge, as *peer) error {
 	}
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
+	began := time.Now()
 	refusal, err := trial.Call(ctx, calls, each.operation)
-	if err != nil {
-		return err
+	if err == nil {
+		err = r.judge(each.operation, allows(each.operation, each.caller), refusal)
 	}
-	return r.judge(each.operation, allows(each.operation, each.caller), refusal)
+	return blamed(err, each.unit.Name+", "+each.String(), call, began)
 }

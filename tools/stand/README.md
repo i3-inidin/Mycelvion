@@ -22,6 +22,8 @@ The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json`
 | `stand report` | Shows the state, the memory and the last messages of all containers, and which of them were started again |
 | `stand stop` | Ends everything and deletes what was stored |
 
+When a check fails, the stand shows what the containers say about it: for the first ten calls that went wrong every message with their run or their trace, and what any container calls an error at that time. A check that names no call shows the last errors since it began. The faults themselves follow at the end.
+
 The images come from `tools/containers/build.sh`. The stand keeps its files, including the keys of the test installation, in the directory of the flag `-directory`; `stop` deletes it.
 
 ## From nothing to the first decision
@@ -48,6 +50,7 @@ An installation needs a customer with an identity provider, and hosts at which p
 | `mycelvion.example.org` | The unit whose description has the door `people`, which is K01. It also lets browsers through to K02 for signing in, and the identity provider for the keys of K02 |
 | `front.example.org` | The unit whose description has the door `customers`, which is `k01-front`, for people and agents from outside the organisation |
 | `tsa.example.org` | The time-stamping authority of the operator (RFC 3161), for the checkpoints of K13 |
+| `erp.example.org` | The ERP system of the customer (`src/outside/erp.go`), the tool behind the guardian K20. It makes and approves payments for whoever shows its access, which is new in every run, and lists what has arrived. The same order twice makes two payments, so that a request that came twice cannot be missed |
 
 The customer has a group for every group that the shipped rules of K03 name, with two people in each, for example `auditors-1` and `auditors-2`, four more in `model-admins`, whom a check takes the platform away from, and two people without any of these rights, `staff-1` and `staff-2`. Their passwords are new in every run. In the configuration document of a unit, a certificate with the text `of the outside world of the stand` stands for that of the authority, the hash of zeros for that of the token with which the identity provider pushes, and the day `2000-01-01` for the last one of this token.
 

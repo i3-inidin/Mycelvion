@@ -21,9 +21,9 @@ const streamWait = 10 * time.Second
 var errSeen = errors.New("event seen")
 
 // Call sends a sample to an operation and returns the unit's refusal. Nothing means that the unit
-// answered as the contract says, of a stream with a first event. An error means that there was no
-// answer, or one that does not match the contract. The context carries the run, and a purpose that the
-// call has unless the contract asks for another.
+// answered as the contract says, of a stream with a first event, or with an error in a form of its own that
+// has no problem. An error means that there was no answer, or one that does not match the contract. The
+// context carries the run, and a purpose that the call has unless the contract asks for another.
 func Call(ctx context.Context, calls *client.Client, operation *contract.Operation) (*problem.Problem, error) {
 	request, err := sample.NewRequest(operation)
 	if err != nil {
@@ -36,8 +36,11 @@ func Call(ctx context.Context, calls *client.Client, operation *contract.Operati
 		Raw: request.Body, MediaType: request.MediaType,
 	})
 	var declared *client.Declared
-	if err == nil || errors.As(err, &declared) {
+	if err == nil {
 		return nil, nil
+	}
+	if errors.As(err, &declared) {
+		return declared.Problem, nil
 	}
 	if received, refused := client.Received(err); refused {
 		return received, nil

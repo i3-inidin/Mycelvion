@@ -205,7 +205,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{{Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{
 			"token": api.OAuth, "pushAuthorization": api.OAuth, "authorize": api.Page, "callback": api.Page,
-		}}},
+		}, Strangers: map[string]server.Form{"token": api.Stranger}}},
 		Verifier: &callctx.Verifier{
 			Issuer: made.address, Audience: "k02", Cutoffs: made.revocations, Keys: made.tokenKeys,
 		},

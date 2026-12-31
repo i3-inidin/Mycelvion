@@ -210,6 +210,12 @@ $defs:
       error_description:
         description: Generic text only
         type: string
+      problem:
+        description: >
+          The same error as every other operation reports it, with its code, the entry in the evidence chain
+          and the way back to its origin (ADR-0042), so that a component can pass it on. It is missing when
+          the caller shows no certificate.
+        $ref: "common.yaml#/$defs/Problem"
   RevocationList:
     type: object
     required: [until, entries]

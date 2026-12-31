@@ -72,7 +72,11 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
         </main>
       )}
       <main hidden={isHidden}>
-        <ConversationPage assistant={assistant} isOpen={page === QUESTIONS} />
+        <ConversationPage
+          assistant={assistant}
+          isOpen={page === QUESTIONS}
+          whereabouts={watch.area}
+        />
         {page === MESSAGES && <MessagesPage inbox={inbox} session={state.session} />}
         {page !== MESSAGES && page !== QUESTIONS && (
           <>

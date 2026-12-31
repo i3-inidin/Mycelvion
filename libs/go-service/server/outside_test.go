@@ -20,6 +20,15 @@ import (
 //go:embed testdata/k09.push.v1.json
 var pushContract []byte
 
+// stranger returns the connection of somebody without a certificate.
+func (c *component) stranger() *http.Transport {
+	transport := c.installation.Identity("k07").Transport("k09")
+	transport.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		return &tls.Certificate{}, nil
+	}
+	return transport
+}
+
 // push sends a note without a certificate and returns the status.
 func (c *component) push(proof, body string) int {
 	c.t.Helper()
@@ -36,10 +45,7 @@ func (c *component) send(proof, body string) *http.Response {
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", proof)
-	transport := c.installation.Identity("k07").Transport("k09")
-	transport.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-		return &tls.Certificate{}, nil
-	}
+	transport := c.stranger()
 	defer transport.CloseIdleConnections()
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {

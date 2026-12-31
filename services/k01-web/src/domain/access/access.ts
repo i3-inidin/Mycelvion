@@ -181,14 +181,10 @@ export class Access {
   /**
    * Goes on in another area. The application begins anew then, because everything in it belongs to
    * the area before (I-15). Returns what did not work. The person is not always still in the area
-   * before then: as long as the watch is unsure, nobody knows.
+   * before then: the watch knows whether that is known.
    */
-  async chooseArea(area: string): Promise<Trouble | undefined> {
-    const trouble = await this.watch.waitFor(() => this.#sessions.choose(area));
-    if (trouble !== undefined) {
-      this.watch.lookAfter(trouble);
-    }
-    return trouble;
+  chooseArea(area: string): Promise<Trouble | undefined> {
+    return this.watch.changeArea(() => this.#sessions.choose(area));
   }
 
   /** Finds out what has changed while nobody was at this tab or the device had no connection. */

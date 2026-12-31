@@ -57,3 +57,7 @@ type Statement struct {
 // ErrNoIDM says that an IDM cannot be asked at the moment. Nobody can sign in there; nothing is wrong
 // with the person.
 var ErrNoIDM = errors.New("the IDM does not answer as it should")
+
+// ErrUnknownIDM says that a request names a connection that the configuration does not have. Usually a person has
+// followed a wrong link.
+var ErrUnknownIDM = errors.New("no such connection")

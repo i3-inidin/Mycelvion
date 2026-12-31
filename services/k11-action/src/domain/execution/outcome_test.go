@@ -143,7 +143,7 @@ func TestTheOutcomeThatIsStoredCounts(t *testing.T) {
 // overtaken is a world in which somebody else has settled the execution in the meantime.
 type overtaken struct{ *world }
 
-func (o *overtaken) Settle(ctx context.Context, settled execution.Execution) error {
+func (o *overtaken) Settle(ctx context.Context, settled execution.Execution) (execution.Execution, error) {
 	settled.State, settled.Reason = execution.Unresolved, declaration.Internal
 	o.known = &settled
 	return o.world.Settle(ctx, settled)

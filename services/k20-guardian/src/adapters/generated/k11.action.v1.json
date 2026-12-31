@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k02",
@@ -1520,10 +1520,11 @@
      },
      "resolved_by": {
       "type": "string",
-      "description": "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person",
+      "description": "Who resolved an unresolved execution: the target's answer, the observer (H5), the guardian that has sent nothing (state blocked) or a person\n",
       "enum": [
        "target",
        "observer",
+       "guardian",
        "person"
       ]
      },
@@ -1676,7 +1677,7 @@
    },
    "k11-action.ExecutionResolution": {
     "type": "object",
-    "description": "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)",
+    "description": "A person's resolution of an unresolved execution (ADR-0034, K11 LLD 4)",
     "required": [
      "outcome",
      "checked"

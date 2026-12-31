@@ -146,6 +146,15 @@ func TestAnOutcomeIsProvenToldAndCounted(t *testing.T) {
 			step: `{"attempt":1,"duration_ms":1500,"jti":"STEP-TOKEN","plan":"PLAN","reason":"not_executed",` +
 				`"result":"failed","step":3}`,
 		},
+		"stopped by its guardian": {
+			ends: func(settled *execution.Execution) {
+				settled.State, settled.BlockReason, settled.Reference = execution.Blocked, "limit", ""
+			},
+			outcome: `{"block_reason":"limit","content_hash":"CONTENT","execution":"EXECUTION",` +
+				`"guarantee":"unverifiable","jti":"TOKEN","receipt_hash":"RECEIPT","state":"blocked",` +
+				`"user_context":"own_credentials"}`,
+			step: `{"attempt":1,"duration_ms":1500,"jti":"STEP-TOKEN","plan":"PLAN","result":"blocked","step":3}`,
+		},
 		"lost at a tool that does it only once": {
 			ends: func(settled *execution.Execution) {
 				settled.State, settled.Reason = execution.Unresolved, declaration.Timeout
@@ -184,6 +193,7 @@ type saying struct {
 	Tool      string           `json:"tool"`
 	State     string           `json:"state"`
 	Resolved  string           `json:"resolved_as"`
+	By        string           `json:"resolved_by"`
 	Stage     string           `json:"stage"`
 	Evidence  wire.EvidenceRef `json:"evidence"`
 }

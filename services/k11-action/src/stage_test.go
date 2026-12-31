@@ -23,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/guardians"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/neighbourstest"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/registry"
@@ -111,8 +112,9 @@ func prepare(t *testing.T) *stage {
 		transport.Unit{Workload: "k11", Publishes: api.Events, Watches: []transport.Follow{
 			{Provider: registry.Events, Subject: "mycelvion.k04.admissions"},
 			{Provider: registry.Events, Subject: "mycelvion.k04.entries"},
-		}},
-		transport.Unit{Workload: "k15", Follows: ours})
+		}, Follows: []transport.Follow{{Provider: guardians.Events, Subject: guardians.Verdicts}}},
+		transport.Unit{Workload: "k15", Follows: ours},
+		transport.Unit{Workload: "k20", Publishes: guardians.Events})
 	if _, err := unittest.Run(t, made.Installation, "k15", carrier.Settings(), made.heard.follow); err != nil {
 		t.Fatal(err)
 	}

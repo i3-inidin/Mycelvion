@@ -60,6 +60,7 @@
     "heading": "Ask the knowledge of your organisation",
     "introduction": "An AI answers from the sources that you may read, and names them. Where it finds nothing reliable, it says so.",
     "saying": {
+      "waiting": "Your question is not sent yet. It waits until the platform has said in which area you are.",
       "sent": "Your question is on its way.",
       "planning": "The assistant is working out what to look for.",
       "retrieval": "The assistant is searching the sources that you may read.",

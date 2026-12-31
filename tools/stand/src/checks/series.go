@@ -215,10 +215,8 @@ func reason(err error) string {
 		way                *url.Error
 	)
 	switch {
-	case answered && received.First().Code != received.Code:
-		return received.Code + " because of " + received.First().Code
 	case answered:
-		return received.Code
+		return known(received)
 	case errors.As(err, &declared):
 		return said(declared)
 	case errors.As(err, &page):
@@ -234,8 +232,19 @@ func reason(err error) string {
 	return text
 }
 
-// said returns the code in an answer of the token endpoint (RFC 6749, 5.2).
+// known returns the code of a problem, and that of its origin if it began elsewhere.
+func known(received *problem.Problem) string {
+	if first := received.First().Code; first != received.Code {
+		return received.Code + " because of " + first
+	}
+	return received.Code
+}
+
+// said returns the code in an answer of the token endpoint (RFC 6749, 5.2), and where it began if K02 says so.
 func said(declared *client.Declared) string {
+	if declared.Problem != nil {
+		return known(declared.Problem)
+	}
 	var answer struct {
 		Code string `json:"error"`
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/budget"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/guardians"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/proofs"
@@ -100,6 +101,9 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, e
 		return nil, err
 	}
 	desk.Records = records
+	if err := guardians.Follow(bus, postgres.NewExecutions(records), base.Log); err != nil {
+		return nil, err
+	}
 	library := &rulebook.Library{
 		Product: product.Rules, Shelf: postgres.NewRules(records), Rights: kernel.Decisions(),
 		Signer: keys.DualSigner(rulebook.SignedFor), Now: time.Now,
