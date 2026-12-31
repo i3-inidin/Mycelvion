@@ -4,6 +4,7 @@
 package trusttest
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,6 +30,7 @@ const (
 	requestPrefix = "urn:ietf:params:oauth:request_uri:"
 	browserCookie = "__Host-k02-sign-in"
 	sessionLife   = 8 * time.Hour
+	sessionIdle   = 30 * time.Minute
 )
 
 // Visitor is who comes to K02 with a browser.
@@ -62,6 +64,21 @@ func (i *Issuer) Visit(visitor Visitor) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.visitor = visitor
+}
+
+// Idle says how long a session goes on without another token, as if the operator had changed it. Every
+// answer from now on says so; the stand-in itself ends no session for that reason.
+func (i *Issuer) Idle(idle time.Duration) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.idle = idle
+}
+
+// idleSeconds returns the same as K01 reads it.
+func (i *Issuer) idleSeconds() int {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return int(cmp.Or(i.idle, sessionIdle).Seconds())
 }
 
 // Sessions returns how many sessions of a person have not ended.

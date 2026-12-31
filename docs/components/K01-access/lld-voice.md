@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 (stage 4) |
+| **Version** | 31 Dec 2026, draft 0.2 (stage 4; the unit `k01-voice`, whom it calls and who may administer lines, 2.1) |
 | **Part 1, part 2** | [lld.md](lld.md), [lld-external.md](lld-external.md) (outward-facing agents, identity levels) |
 | **Decisions** | [ADR-0029](../../decisions/ADR-0029.md) (phone agent), [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0028](../../decisions/ADR-0028.md) (feature switches) |
 | **Contracts** | [`k01-voice.asyncapi.yaml`](../../../contracts/k01-voice.asyncapi.yaml) (`k01.voice.v1`), [`k01-voice-lines.openapi.yaml`](../../../contracts/k01-voice-lines.openapi.yaml) (`k01.voice-lines.v1`); speech in [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml); evidence `k01.call` |
@@ -27,7 +27,7 @@ flowchart LR
   V --> K10[K10 transcribe, speak]
   V --> F[k01-front core<br/>conversation, levels, limits]
   F --> K06[K06 front session] & K09[K09 contact lookup] & K02[K02 external party]
-  V --> K07[K07 hand-over hook]
+  F --> K07[K07 hand-over hook]
   V --> R[(Recordings<br/>object store, K18 data keys)]
   V --> K13[K13 k01.call]
 ```
@@ -40,6 +40,30 @@ flowchart LR
 | Recordings | Transcripts and audio kept with consent | Area object store, each file encrypted with a data key from K18 (`wrap`) |
 
 `k01-voice` is its own deployment next to `k01-front`, on its own host name, reachable only from the provider's published address ranges and with the provider's signature or mTLS.
+
+### 2.1 The unit
+
+Nobody outside reaches the call controller itself: the adapters stand between it and the provider. So the unit has only an inner door, with two contracts.
+
+| Contract | Who may call | With what |
+|---|---|---|
+| `k01.voice-lines.v1` | `k01` only, the unit for the organisation's people | Its certificate and the access token of the administrator (audience `k01`), which it passes on as it does to every other component |
+| `k01.voice.v1` | The adapters `k01-voice-<family>` | Their certificate; the protocol has no place for a token |
+
+The administration of lines is thus the only thing for which the unit takes the token of an employee, and it never comes from the side of the callers: `k01-front`, the adapters and every other component are refused (`k01.forbidden.edge`), whatever token they show. As in part 2, 2.1, no list that names `k01` means `k01-voice` or an adapter.
+
+Whom the unit calls, with its own certificate and the purpose `customer-service`:
+
+| Component | Operation | What for |
+|---|---|---|
+| K10 | `transcribe`, `speak` | Speech (8) |
+| K06 | `stopSession` | End of the front session at a hand-over (6.4) |
+| `k01-front` | no contract yet (L01-V4) | Conversation, turns, codes, hand-over (4, 6.3, 6.4) |
+| K03 | `decide`, with the first line | `registry.manage` for a change to a line (3) |
+| K18 | `getFeatureState`; keys | `front.agents`, `front.voice`, `front.call-recording`; recordings, caller hash |
+| K13, K14 | as every unit | Evidence, halts |
+
+The unit is built as a hull (ADR-0043): its operations, and the place where adapters open their connections, answer `k01.unavailable.not_built`.
 
 ## 3. Voice lines
 
@@ -182,3 +206,4 @@ Notice is the first audio and cannot be interrupted; no notice, no saved line; s
 | L01-V1 | First adapter families (EU-hosted CPaaS with bidirectional media streams; SIP through an open SIP-to-WebSocket gateway) | Start of stage 4 |
 | L01-V2 | Audio formats: 8 kHz G.711 μ-law and 16 kHz linear PCM in the protocol; others in the adapter | With L01-V1 |
 | L01-V3 | Latency targets confirmed with the chosen speech models | Stage 4 pilot |
+| L01-V4 | No contract between `k01-voice` and the core in `k01-front`. Proposal: an internal contract with the consumer `k01-voice` and the operations start, turn, request and confirm a code, confirm by app, hand over, end | Before the first call |

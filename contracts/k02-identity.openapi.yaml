@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.25.0
+  version: 0.26.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -215,7 +215,8 @@ paths:
         only if the configuration lists it. In an exchange the subject token must be made out to it,
         and rights, area and lifetime never grow. A code begins the session of a person at a unit of
         K01; the id_token stands for this session, and with it the unit gets every further token (K02
-        LLD part 4, section 4). A code that comes a second time ends the session. An agent gets a token
+        LLD part 4, section 4). Every such answer says in session_idle how long the session goes on
+        without another token. A code that comes a second time ends the session. An agent gets a token
         only for one step of its signed plan, over the session proxy of K06 and with a proof of its
         runtime's key (K02 LLD part 5, section 3); such a token is exchanged only by the component that
         works on the step, for the cases of part 2, 4.1 and 4.4. Errors follow RFC 6749 section 5.2, also

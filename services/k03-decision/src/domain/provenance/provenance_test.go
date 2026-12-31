@@ -28,8 +28,8 @@ func TestEverySwitchEndsWithOneEntry(t *testing.T) {
 		world.agrees("a minute later")
 		said := world.last()
 		expected := Proof{
-			Leaf: said.Leaf, Set: "sales", Version: step.version.Number, Change: InForce, Hash: step.version.Hash,
-			Switch: begun.Leaf,
+			Leaf: said.Leaf, Epoch: 1, Set: "sales", Version: step.version.Number, Change: InForce,
+			Hash: step.version.Hash, Switch: begun.Leaf,
 		}
 		if said != expected || len(world.chain) != before+1 {
 			t.Errorf("after the %s of version %d there are %d more entries, the last one is %+v",

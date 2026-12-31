@@ -4,7 +4,7 @@
 
 The web application of K01: people work with the knowledge of their organisation in a browser. This unit is no program that runs in an installation, but a set of files; [`k01-access`](../k01-access/README.md) has them in its image and gives them out (`served_by` in `unit.json`). Design: [LLD](../../docs/components/K01-access/lld.md) 2.1, sign-in and session in its [part 4](../../docs/components/K01-access/lld-edge.md).
 
-Built so far: the way to the sign-in and back, signing out, questions with their answers, and what people read when something does not work. A conversation is there until the person leaves the page; opening an earlier one is not built yet, and its address says so.
+Built so far: the way to the sign-in and back, signing out, questions with their answers, the messages for the person, and what people read when something does not work. A conversation is there until the person closes the application; opening an earlier one is not built yet, and its address says so. Tasks, incidents and requests about the own data are only told, not opened.
 
 | Directory | What is in it |
 |---|---|
@@ -12,19 +12,19 @@ Built so far: the way to the sign-in and back, signing out, questions with their
 | `src/adapters` | K01 (`k01`) and the browser (`browser`), as the domain wants to see them |
 | `src/views` | What people see, in React. A view shows the state of the domain and hands on what somebody does |
 | `src/languages` | All texts, one file for each language |
-| `build` | Makes the files that K01 gives out |
+| `build` | Makes the files that K01 gives out, and names the packages that are in the script |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.3 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
-| `k01.api.v1` | 0.12 | called: `startConversation`, `ask` (always as a stream) |
-| `k01.errors.v1` | 0.3 | which text a person reads for which error |
+| `k01.web.v1` | 0.5 | called: `getSession`, `signOut`; `signIn` is opened by the browser |
+| `k01.api.v1` | 0.12 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
+| `k01.errors.v1` | 0.4 | which text a person reads for which error |
 
 ## Run locally
 
-`node build/build.ts <directory> <version>` writes the application into a directory. It works only together with K01, at the same address.
+`node build/build.ts <directory> <version>` writes the application into a directory. With a third argument it also writes there which packages of others are in the script; the image of K01 has this for the bill of materials. It works only together with K01, at the same address.
 
 ## Test
 
@@ -46,6 +46,6 @@ None of its own. The page says which version it is. A person who asks for help h
 - No script can read the cookie of the session. The application never has a token.
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
 - An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself.
-- Questions, answers and sources are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source could name anything there.
-- Questions and answers are only in the memory of the page. They are gone when the person signs out or closes it.
+- Questions, answers, sources and messages are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source or a workflow could name anything there. The address in a message is shown in full.
+- Questions, answers and messages are only in the memory of the page. They are gone when the person signs out or closes it.
 - After a fault of its own the application stops and says so.

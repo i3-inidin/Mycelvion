@@ -93,7 +93,10 @@ fn only_consumers_may_call() {
     let of_contract = sample(&json!(["k01", "k09-connectors"]), |_| {});
     for (workload, is_allowed) in [
         ("k01", true),
-        ("k01-front", true),
+        ("k01-web", true),
+        ("k01-front", false),
+        ("k01-voice", false),
+        ("k01-voice-sip", false),
         ("k09-connector-graph", true),
         ("k09", false),
         ("k09-connectorgraph", false),
@@ -105,6 +108,15 @@ fn only_consumers_may_call() {
             is_allowed,
             "{workload}"
         );
+    }
+    let outward = sample(&json!(["k01-front", "k01-voices"]), |_| {});
+    for (workload, is_allowed) in [
+        ("k01-front", true),
+        ("k01-voice-sip", true),
+        ("k01-voice", false),
+        ("k01", false),
+    ] {
+        assert_eq!(first(&outward).allows(workload), is_allowed, "{workload}");
     }
     let own = sample(&json!(["k01"]), |operation| {
         operation["consumers"] = json!(["k17"]);

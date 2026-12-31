@@ -20,9 +20,9 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.9 | called |
+| `k13.evidence.v1` | 0.10 | called |
 | `k13.event-types.v1` | 0.50 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.5 | called |
+| `k14.halt.v1` | 0.6 | called |
 | `k18.key-service.v1` | 0.6 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
@@ -54,6 +54,15 @@ Not a program.
 - A unit that uses the catalogues of K03 is ready once it has read them. It asks every minute; those it has read stay in use while K03 does not answer.
 - Verification keys are read again after a minute and used for at most five. While K18 does not answer, one call waits for it, and the next attempt comes two seconds after the last one has ended.
 - A signature by an unknown key is not wrong yet: after an emergency rotation K18 signs at once with a key that the set in memory does not have. `keys.Service.KeySetSince` gives a set that is new enough to tell. So far only K03 asks for it, about its policy sets.
+
+## Epochs of the evidence chain
+
+After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6.1). `evidence.Reader` has two ways to read, and the wrong one does harm:
+
+- **`After` reads all epochs.** Take it when an entry holds by itself and you compare your own identifiers or the order of steps, such as K03 with policy sets. With `Each`, what was proven before the loss would count no more.
+- **`Each` and `OfRun` read only the current epoch.** Take them when you tell entries apart by their numbers, because two epochs have the same ones, or when you conclude something from an entry that is missing, because it can be lost. K05 would otherwise say that nobody got an answer to a question whose end was lost.
+
+The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 says for every component which one is right and why. A component that is new there gets a row.
 
 ## Security notes
 

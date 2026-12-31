@@ -1,0 +1,414 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k01-voice.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k01.voice.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k01-voices"
+ ],
+ "events": [
+  {
+   "message": "call.offered",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.callOffered"
+  },
+  {
+   "message": "dtmf",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.dtmf"
+  },
+  {
+   "message": "playback.done",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.playbackDone"
+  },
+  {
+   "message": "transfer.result",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.transferResult"
+  },
+  {
+   "message": "call.ended",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.callEnded"
+  },
+  {
+   "message": "audio",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.audioIn"
+  },
+  {
+   "message": "call.accept",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.callAccept"
+  },
+  {
+   "message": "call.refuse",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.callRefuse"
+  },
+  {
+   "message": "playback.clear",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.playbackClear"
+  },
+  {
+   "message": "transfer",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.transfer"
+  },
+  {
+   "message": "hangup",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.hangup"
+  },
+  {
+   "message": "audio",
+   "subject": "/voice/v1/calls",
+   "schema": "event.call.audioOut"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k01-voice.Base": {
+    "type": "object",
+    "required": [
+     "type",
+     "call",
+     "seq"
+    ],
+    "properties": {
+     "type": {
+      "type": "string"
+     },
+     "call": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Call id, set by the adapter in call.offered and used in every message"
+     },
+     "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Per sender, increasing by one; gaps end the call"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k01-voice.AudioFormat": {
+    "type": "string",
+    "enum": [
+     "pcmu-8000",
+     "l16-16000"
+    ],
+    "description": "G.711 mu-law 8 kHz or linear PCM 16 bit 16 kHz, mono"
+   },
+   "event.call.callOffered": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "dialled",
+       "formats",
+       "provider_call"
+      ],
+      "properties": {
+       "type": {
+        "const": "call.offered"
+       },
+       "dialled": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{6,14}$",
+        "description": "E.164 number the caller dialled; selects the line"
+       },
+       "caller_number": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{6,14}$",
+        "description": "Absent if the number is withheld. The controller keeps it in memory only and derives the keyed caller hash for limits (K01 LLD part 3, 7); it is never logged or evidenced"
+       },
+       "formats": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "$ref": "#/$defs/k01-voice.AudioFormat"
+        }
+       },
+       "provider_call": {
+        "type": "string",
+        "maxLength": 128,
+        "description": "Provider's call id, for support cases"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.dtmf": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "digit"
+      ],
+      "properties": {
+       "type": {
+        "const": "dtmf"
+       },
+       "digit": {
+        "type": "string",
+        "pattern": "^[0-9*#]$"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.playbackDone": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "mark"
+      ],
+      "properties": {
+       "type": {
+        "const": "playback.done"
+       },
+       "mark": {
+        "type": "string",
+        "maxLength": 64
+       }
+      }
+     }
+    ]
+   },
+   "event.call.transferResult": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "result"
+      ],
+      "properties": {
+       "type": {
+        "const": "transfer.result"
+       },
+       "result": {
+        "type": "string",
+        "enum": [
+         "connected",
+         "busy",
+         "no_answer",
+         "failed"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "event.call.callEnded": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "cause"
+      ],
+      "properties": {
+       "type": {
+        "const": "call.ended"
+       },
+       "cause": {
+        "type": "string",
+        "enum": [
+         "caller_hangup",
+         "controller_hangup",
+         "transferred",
+         "lost",
+         "provider_error"
+        ]
+       },
+       "billed_seconds": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Telephony minutes for the K16 cost cap"
+       },
+       "cost_cents": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Provider cost, if the provider reports it"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.audioIn": {
+    "type": "string",
+    "format": "binary"
+   },
+   "event.call.callAccept": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "format"
+      ],
+      "properties": {
+       "type": {
+        "const": "call.accept"
+       },
+       "format": {
+        "$ref": "#/$defs/k01-voice.AudioFormat"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.callRefuse": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "action"
+      ],
+      "properties": {
+       "type": {
+        "const": "call.refuse"
+       },
+       "action": {
+        "type": "string",
+        "enum": [
+         "message",
+         "fallback"
+        ]
+       },
+       "fallback": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{6,14}$"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.playbackClear": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "const": "playback.clear"
+       },
+       "mark": {
+        "type": "string",
+        "maxLength": 64,
+        "description": "Mark to report in playback.done for the last queued frame"
+       }
+      }
+     }
+    ]
+   },
+   "event.call.transfer": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "target"
+      ],
+      "properties": {
+       "type": {
+        "const": "transfer"
+       },
+       "target": {
+        "type": "string",
+        "maxLength": 256,
+        "description": "E.164 number or SIP URI, always from the line's transfer list; operators also restrict outbound destinations in the provider account to that list"
+       },
+       "call_data": {
+        "type": "object",
+        "description": "Passed to the target where the provider supports it (e.g. SIP header X-Mycelvion-Task)",
+        "properties": {
+         "task": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "level": {
+          "type": "string",
+          "enum": [
+           "E0",
+           "E1",
+           "E2"
+          ]
+         }
+        }
+       },
+       "ring_timeout_s": {
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 120,
+        "default": 60
+       }
+      }
+     }
+    ]
+   },
+   "event.call.hangup": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k01-voice.Base"
+     },
+     {
+      "type": "object",
+      "required": [
+       "reason"
+      ],
+      "properties": {
+       "type": {
+        "const": "hangup"
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "completed",
+         "silence",
+         "max_length",
+         "halted",
+         "feature_off",
+         "limit"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "event.call.audioOut": {
+    "type": "string",
+    "format": "binary"
+   }
+  }
+ }
+}

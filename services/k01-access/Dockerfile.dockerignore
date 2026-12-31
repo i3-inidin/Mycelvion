@@ -1,0 +1,9 @@
+# Only what the build needs; documents and tests would only make it slower.
+*
+!libs
+!services
+**/*.md
+**/*_test.go
+**/tests
+**/testdata
+**/node_modules

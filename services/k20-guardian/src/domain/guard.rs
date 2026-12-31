@@ -9,13 +9,14 @@ use http::Response;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
 use mycelvion_trust::halt::{Scope, Use};
-use mycelvion_wire::{Id, Timestamp};
+use mycelvion_wire::Timestamp;
 use tracing::error;
 
 use super::block::{Block, Reason};
+use super::limits::Allowance;
 use super::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
-    Stop, Way,
+    Blocks, Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients,
+    Record, State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
@@ -34,14 +35,16 @@ pub struct Ports {
     pub ledger: Arc<dyn Ledger>,
     /// The rulebook of K11.
     pub prohibitions: Arc<dyn Prohibitions>,
-    /// What an agent may send in a day.
-    pub limits: Arc<dyn Limits>,
+    /// What hides recipients from the database.
+    pub recipients: Arc<dyn Recipients>,
     /// The database of the guardian.
     pub memory: Arc<dyn Memory>,
     /// The way to the tool.
     pub way: Arc<dyn Way>,
     /// K13.
     pub evidence: Arc<dyn Evidence>,
+    /// Whoever wants to know about blocks.
+    pub blocks: Arc<dyn Blocks>,
 }
 
 /// What the guardian knows by itself.
@@ -54,10 +57,14 @@ pub struct Knowledge {
     pub tokens: Tokens,
     /// Reads receipts.
     pub receipts: Receipts,
+    /// How often an agent may send to whom.
+    pub allowance: Allowance,
     /// The errors of the component.
     pub catalogue: Arc<Catalogue>,
     /// How long the tool may take for its answer.
     pub patience: Duration,
+    /// Tells the time.
+    pub clock: Box<dyn Fn() -> Timestamp + Send + Sync>,
 }
 
 /// Decides about every request to one tool.
@@ -138,7 +145,7 @@ impl Guard {
 
         let keys = ports.keys.of(token::PURPOSE).await?;
         let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
-        token.check(&asked, &own.tool, Timestamp::now())?;
+        token.check(&asked, &own.tool, (own.clock)())?;
         let state = ports.ledger.state(call, &token.claims.id).await?;
         check_state(token, state)?;
 
@@ -147,28 +154,40 @@ impl Guard {
         receipt.check(&asked, token)?;
         receipt.check_contents(&asked, token)?;
         ports.prohibitions.check(call, &asked, token).await?;
-        ports.limits.check(call, &asked, token).await?;
+        let sender = token.claims.sender();
+        let reached = own.allowance.reached(&asked.action, &asked.parameters);
+        let counts = ports.recipients.hide(sender, &reached).await?;
 
-        // Everything that can still fail comes before the token is used up here.
+        // Everything else that can fail comes before the token is used up and the request counted.
         let connection = ports.way.open().await?;
         let mut uses = uses(token);
         uses.push(tool);
-        ports.halts.check(call, &uses)?;
-        if self.time_for_tool(call) < LEAST {
-            return Err(own.catalogue.problem("unavailable.deadline").into());
-        }
-        ports.memory.use_once(token).await?;
+        self.may_go_on(call, &uses, token)?;
+        ports.memory.use_once(token, &counts).await?;
+        // The database may have let the request wait. Now nothing comes between check and sending.
+        self.may_go_on(call, &uses, token)?;
         Ok(Passed {
             connection,
             onward: asked.onward,
         })
     }
 
+    /// Checks what can change while a request waits: that nobody has halted anything the token
+    /// names, that the token has not ended, and that the tool has time enough.
+    fn may_go_on(&self, call: &Call, uses: &[Use<'_>], token: &Token) -> Result<(), Stop> {
+        self.ports.halts.check(call, uses)?;
+        token.check_times((self.own.clock)())?;
+        if self.time_for_tool(call) < LEAST {
+            return Err(self.own.catalogue.problem("unavailable.deadline").into());
+        }
+        Ok(())
+    }
+
     /// Returns how long the tool may take: no longer than its configuration allows, and than the
     /// sender waits.
     fn time_for_tool(&self, call: &Call) -> Duration {
-        let left = call.time_left().unwrap_or(self.own.patience);
-        left.min(self.own.patience)
+        let left = call.deadline.map(|end| end.since((self.own.clock)()));
+        left.map_or(self.own.patience, |left| left.min(self.own.patience))
     }
 
     /// Stops a request. The answer goes out only when the evidence chain knows why.
@@ -178,23 +197,27 @@ impl Guard {
             deadline: None,
             ..call.clone()
         };
-        let id = token.as_ref().map(|claims| &claims.id);
+        let claims = token.as_ref();
         let problem = match stop {
-            Stop::Blocked(block) => self.blocked(&call, block, id).await,
-            Stop::Missing(problem) => self.missing(&call, problem, id).await,
+            Stop::Blocked(block) => self.blocked(&call, block, claims).await,
+            Stop::Missing(problem) => self.missing(&call, problem, claims).await,
         };
         Outcome::Stopped(Failure { problem, token })
     }
 
-    /// Writes down a block. Without the entry the guardian halts instead (I-03).
-    async fn blocked(&self, call: &Call, block: Block, token: Option<&Id>) -> Problem {
+    /// Writes down a block and tells others about it. Without the entry the guardian halts instead
+    /// (I-03).
+    async fn blocked(&self, call: &Call, block: Block, claims: Option<&Claims>) -> Problem {
         let record = Record {
             reason: block.reason.word(),
             check: block.check,
-            token,
+            token: claims.map(|claims| &claims.id),
             rules: &block.rules,
         };
         let written = self.ports.evidence.stopped(call, record).await;
+        if let Ok(entry) = &written {
+            self.ports.blocks.tell(record, claims, entry).await;
+        }
         let code = format!("forbidden.{}", block.reason.word());
         let problem = self.own.catalogue.problem(&code).because(block);
         match written {
@@ -208,7 +231,7 @@ impl Guard {
 
     /// Writes down that the guardian halts, if K13 is there. A tool that cannot be reached and a
     /// sender without time are no decisions about the request, so they have no entry.
-    async fn missing(&self, call: &Call, problem: Problem, token: Option<&Id>) -> Problem {
+    async fn missing(&self, call: &Call, problem: Problem, claims: Option<&Claims>) -> Problem {
         let reason = match problem.class() {
             Class::Halted => "halted",
             Class::Internal => "internal",
@@ -217,7 +240,7 @@ impl Guard {
         let record = Record {
             reason,
             check: last_part(problem.code()),
-            token,
+            token: claims.map(|claims| &claims.id),
             rules: &[],
         };
         let written = self.ports.evidence.stopped(call, record).await;

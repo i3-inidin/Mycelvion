@@ -10,9 +10,9 @@ Every feature is off until people with the right switch it on. Off takes one ste
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.features.v1` | 0.4 | provided |
+| `k18.features.v1` | 0.5 | provided |
 | `k18.feature-catalogue.v1` | 0.4 | shipped with the unit: the features and who enforces them |
-| `k18.events.v1` | 0.5 | published: `k18.feature` |
+| `k18.events.v1` | 0.6 | published: `k18.feature` |
 | `k13.evidence.v1` | 0.6 | called: writes the entries `k18.feature` and finds them again |
 | `k03.decision.v1` | 0.6 | called: `feature.manage` on `<feature>@<area>` for every area of a request |
 | `k18.key-service.v1` | 0.6 | called: seals the reasons people write and the warnings that quote them, with `k18.data` |
@@ -42,7 +42,9 @@ Which features exist is no setting: the catalogue belongs to the release.
 - The unit is ready when it has compared its state with the evidence chain once and has taken over the catalogue of the release. Until then components get `k18.halted.provider`, and to them every feature is off.
 - Later comparisons that fail are the notice `comparison of the features` in the health report. The state stays readable, also during a halt; nobody can switch anything without the evidence chain.
 - The notice `events of the switches` says since when events wait because the event transport does not take them. The change itself is in effect, and components learn it when they ask the next time.
-- After a restore of the database nothing has to be done: the first comparison brings back what the chain has and the backup has not. These changes have no person and no reason here; both are at their entry in the evidence chain, the reason as its hash.
+- **After a restore of the database** the first comparison brings back what the current epoch of the evidence chain has and the backup has not. **It does not read earlier epochs** (K13 LLD, L13-12). So if K13 has begun a new epoch since the copy was made, or begins one now, look in K01 at the features that are on, and switch off again what somebody has switched off since the copy. The entries `k18.feature` of the earlier epochs say what that was, as far as they are left.
+- **After a loss in the evidence chain,** also without a restore of this database: a change that was answered with an error shortly before the loss may stand in the epoch that has ended, and then it never takes effect. Read the state again and repeat the change.
+- What a comparison brings back has no person and no reason here: both are at their entry in the evidence chain, the reason as its hash.
 - Without the key service nobody can read the reasons or switch a feature off (`k18.halted.keys`). To stop something without it, use a halt of K14.
 - A new value of `ACTIVATION_PEOPLE` holds for the activations that are prepared afterwards. All instances need the same value.
 - Several instances can run. One of them changes something at a time.

@@ -150,7 +150,7 @@ func (c callers) visit(ctx context.Context, name, request, state string) (string
 		return "", err
 	}
 	defer way.CloseIdleConnections()
-	browser, err := outside.NewBrowser(way)
+	browser, err := outside.NewBrowser(way, outside.Home)
 	if err != nil {
 		return "", err
 	}

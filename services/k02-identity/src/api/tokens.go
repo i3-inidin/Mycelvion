@@ -102,7 +102,7 @@ func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*se
 	}
 	return server.JSON(http.StatusOK, tokenResponse{
 		Token: issued.Text, Kind: "DPoP", Life: int(issued.Life.Seconds()), Issued: issuedType,
-		Scope: issued.Scope, Identity: issued.Identity,
+		Scope: issued.Scope, Identity: issued.Identity, Idle: int(issued.Idle.Seconds()),
 	}), nil
 }
 
@@ -114,6 +114,7 @@ type tokenResponse struct {
 	Issued   string `json:"issued_token_type"`
 	Scope    string `json:"scope"`
 	Identity string `json:"id_token,omitzero"`
+	Idle     int    `json:"session_idle,omitzero"`
 }
 
 // isLater reports whether a request needs something that K02 does not do yet: a subject that is no

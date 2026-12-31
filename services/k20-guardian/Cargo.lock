@@ -954,6 +954,7 @@ dependencies = [
  "hyper-util",
  "mycelvion-callctx",
  "mycelvion-contract",
+ "mycelvion-events",
  "mycelvion-identity",
  "mycelvion-jose-pq",
  "mycelvion-service",
@@ -1104,6 +1105,22 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mycelvion-events"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "mycelvion-contract",
+ "mycelvion-identity",
+ "mycelvion-service",
+ "mycelvion-store",
+ "mycelvion-wire",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

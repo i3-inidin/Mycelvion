@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.accounts.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.agents.yaml contracts/k02-identity.data-requests.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.groups.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.25.0",
+ "version": "0.26.0",
  "consumers": [
   "k01",
   "k03",
@@ -3582,6 +3582,12 @@
      "id_token": {
       "description": "Only for the code grant (contract k02.id-token.v1); contains the pseudonym, no name",
       "type": "string"
+     },
+     "session_idle": {
+      "description": "Seconds. Only for the code grant and for an exchange with an id_token: the session ends when K01 asks for no token for it for this long, counted from this request. The end after the longest life of a session (exp of the id_token) stays. It is the present setting of the operator, which can change while a session lives; so the newest answer counts, and a session can end earlier than the answer before said.\n",
+      "type": "integer",
+      "minimum": 300,
+      "maximum": 1800
      }
     }
    },

@@ -9,6 +9,7 @@ from targets import programs_of
 
 FILE = {"type": "file", "name": "/etc/passwd"}
 MODULE = {"type": "library", "name": "golang.org/x/text", "purl": "pkg:golang/golang.org/x/text@v0.45.0"}
+PACKAGE = {"type": "library", "name": "react", "purl": "pkg:npm/react@19.3.1"}
 SYSTEM = {"type": "library", "name": "tzdata", "purl": "pkg:deb/debian/tzdata@2026b"}
 UNREAD = "no package identified in executable file"
 
@@ -24,6 +25,12 @@ class Bills(unittest.TestCase):
         self.assertEqual(missing_content("services/k19-token", {"components": [FILE, MODULE]}), [])
         self.assertEqual(len(missing_content("services/k19-token", {"components": [FILE, SYSTEM]})), 1)
         self.assertEqual(missing_content("postgres:18@sha256:00", {"components": [SYSTEM]}), [])
+
+    def test_an_image_also_names_what_the_files_it_gives_out_are_built_from(self) -> None:
+        problems = missing_content("services/k01-access", {"components": [MODULE]})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("services/k01-web", problems[0])
+        self.assertEqual(missing_content("services/k01-access", {"components": [MODULE, PACKAGE]}), [])
 
 
 class UnreadFiles(unittest.TestCase):

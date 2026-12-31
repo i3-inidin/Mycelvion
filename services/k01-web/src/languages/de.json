@@ -21,6 +21,13 @@
       "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
     }
   },
+  "navigation": {
+    "label": "Seiten",
+    "questions": "Fragen",
+    "unseen": "neu: {number}",
+    "elsewhere": "in anderen Bereichen: {number}",
+    "unknown": "nicht lesbar"
+  },
   "conversation": {
     "heading": "Fragen Sie das Wissen Ihrer Organisation",
     "introduction": "Eine KI antwortet aus den Quellen, die Sie lesen dürfen, und nennt sie. Wo sie nichts Verlässliches findet, sagt sie das.",
@@ -116,6 +123,58 @@
     "mcp": "Anwendungen (MCP)",
     "files": "Dateien",
     "statement": "Aussagen"
+  },
+  "messages": {
+    "heading": "Nachrichten",
+    "introduction": "Das hat Ihnen die Plattform mitzuteilen, das Neueste zuerst.",
+    "saying": {
+      "looking": "Die Anwendung sucht nach Ihren Nachrichten.",
+      "noting": "Die Plattform vermerkt, was Sie gesehen haben.",
+      "unseen": "Neue Nachrichten: {number}",
+      "all_seen": "Sie haben alle Nachrichten gesehen.",
+      "none": "Hier gibt es keine Nachrichten für Sie."
+    },
+    "all_seen": "Ich habe alle gesehen",
+    "older": "Ältere Nachrichten zeigen",
+    "no_older": "Ältere Nachrichten gibt es nicht.",
+    "elsewhere": {
+      "heading": "Nachrichten in anderen Bereichen",
+      "text": "In anderen Bereichen warten weitere Nachrichten. Sie bekommen sie, wenn Sie dort arbeiten.",
+      "number": "{area}: {number}"
+    }
+  },
+  "message": {
+    "heading": {
+      "message": "Eine Nachricht aus einem Ablauf",
+      "task": "Eine Aufgabe wartet auf Sie",
+      "incident": "Es gibt einen Vorfall",
+      "data_request": "Ihre Anfrage zu Ihren eigenen Daten ist beendet"
+    },
+    "unseen": "Neu",
+    "seen": "Ich habe das gesehen",
+    "workflow": "aus dem Ablauf {workflow}",
+    "has_task": "Zu dieser Nachricht gehört eine Aufgabe für Sie. Aufgaben lassen sich in dieser Anwendung noch nicht öffnen.",
+    "task": {
+      "not_here": "Aufgaben lassen sich in dieser Anwendung noch nicht öffnen."
+    },
+    "incident": {
+      "text": "Er betrifft einen Agenten oder ein Werkzeug, für das Sie verantwortlich sind, oder Sie bearbeiten die Vorfälle dieses Bereichs.",
+      "severity": "Schwere: {severity}",
+      "reference": "Vorfall"
+    },
+    "severity": {
+      "low": "niedrig",
+      "medium": "mittel",
+      "high": "hoch",
+      "critical": "kritisch"
+    },
+    "data_request": {
+      "completed": "Die Anfrage ist erledigt: Jeder Teil der Plattform hat getan, was dazugehört.",
+      "rejected": "Die Anfrage wurde abgelehnt. Den Grund kann Ihnen sagen, wer in Ihrer Organisation für den Datenschutz verantwortlich ist.",
+      "reference": "Anfrage"
+    },
+    "incomplete": "Ein Teil dieser Nachricht fehlt, deshalb kann die Anwendung nicht zeigen, was darin steht. Ihre Administration kann mit der Referenz darunter helfen.",
+    "reference": "Nachricht"
   },
   "trouble": {
     "heading": "Das hat nicht geklappt",

@@ -1,6 +1,7 @@
 //! The unit as it runs in an installation, with stand-ins for the components around it.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,22 +9,23 @@ use std::time::Duration;
 use bytes::Bytes;
 use http::{Request as Sent, StatusCode};
 use http_body_util::{BodyExt, Full};
+use k20_guardian::adapters::memory::STEPS;
 use k20_guardian::api::{self, proxy};
 use k20_guardian::domain::rulebook::PURPOSE;
 use mycelvion_callctx::Call;
 use mycelvion_contract::Cause;
 use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_service::local_installation::{Collector, Installation};
+use mycelvion_service::local_installation::{Collector, Installation, Reserved, run_while};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
+use mycelvion_store::Database;
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
 use mycelvion_wire::Id;
 use serde_json::{Value, json};
-use tokio::join;
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 use tokio::time::sleep;
-use tokio_util::sync::CancellationToken;
 
 use super::neighbours::{Neighbour, prohibition};
 use super::target::{Proof, Target};
@@ -51,6 +53,8 @@ pub struct Around {
     pub tool: Target,
     /// The database of the unit.
     pub database: LocalDatabase,
+    /// Where the event transport is. Nobody is there until a test starts one.
+    pub events: String,
     /// The file with the document of the guardian before this tool.
     pub configuration: String,
 }
@@ -63,13 +67,15 @@ pub struct Unit {
     pub sender: Sender,
     /// Sends them as a component that may not.
     pub stranger: Sender,
+    /// Where its health report is.
+    health: String,
 }
 
 impl Around {
-    /// Starts all of them. There are no halts, K11 has consumed the token of the payment, and its
-    /// only prohibition is silent about it.
+    /// Starts all of them. There are no halts, K11 has consumed every token, its only prohibition
+    /// is silent about the payment, and the database of the unit is older than every token.
     pub async fn start() -> Self {
-        let database = LocalDatabase::new("k20").await.unwrap();
+        let database = older().await;
         let kernel = LocalKernel::start_in(database.installation()).await;
         let kernel = kernel.unwrap();
         let keys = KeyService::start(&kernel.installation).await.unwrap();
@@ -94,24 +100,28 @@ impl Around {
             ledger,
             tool,
             database,
+            events: "127.0.0.1:1".to_owned(),
             configuration,
         }
     }
 
-    /// Runs the unit with its settings from the environment while the test looks at it.
+    /// Runs the unit with its settings from the environment while the test looks at it. A unit that
+    /// ends before the test does is an error, and the reason is its own if it has one.
     pub async fn watch(
         &self,
         configuration: &str,
         look: impl AsyncFnOnce(Unit),
     ) -> Result<(), Cause> {
-        let [contracts, tool] = free().await?;
+        let (contracts, tool) = (Reserved::new()?, Reserved::new()?);
+        let health = Reserved::new()?;
         let own = [
             ("INSTALLATION", "test"),
             ("PROFILE", "development"),
-            ("LISTEN", &contracts),
-            ("TOOL_LISTEN", &tool),
-            ("HEALTH_LISTEN", "127.0.0.1:0"),
+            ("LISTEN", &contracts.address),
+            ("TOOL_LISTEN", &tool.address),
+            ("HEALTH_LISTEN", &health.address),
             ("CONFIGURATION_FILE", configuration),
+            ("EVENTS_ADDRESS", &self.events),
             ("K11_ADDRESS", &self.rulebook.address),
             ("K13_ADDRESS", self.kernel.chain.address()),
             ("K14_ADDRESS", self.kernel.halts.address()),
@@ -133,41 +143,46 @@ impl Around {
             let authority = Arc::clone(&authority);
             Box::pin(async move { authority.identity(name.component()).await })
         });
-        let provider = Provider::new("k20", &format!("https://{contracts}"), api::CONTRACT)?;
+        let address = format!("https://{}", contracts.address);
+        let provider = Provider::new("k20", &address, api::CONTRACT)?;
         let seen = Unit {
             calls: installation.client("k04", provider).await?,
-            sender: Sender::new(installation, "k11-adapter-rest", &tool).await?,
-            stranger: Sender::new(installation, "k06", &tool).await?,
+            sender: Sender::new(installation, "k11-adapter-rest", &tool.address).await?,
+            stranger: Sender::new(installation, "k06", &tool.address).await?,
+            health: health.address.clone(),
         };
-        let stop = CancellationToken::new();
-        let looking = async {
-            look(seen).await;
-            stop.cancel();
-        };
-        let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
-        ended
+        run_while(|stop| run(unit, settings, stop), look(seen)).await
     }
 }
 
-/// Writes the document of a guardian before the tool, and returns the name of the file.
+/// Returns a database with the tables of the unit that has begun an hour ago.
+async fn older() -> LocalDatabase {
+    let local = LocalDatabase::new("k20").await.unwrap();
+    let access = local.access(local.sign_in()).await.unwrap();
+    Database::open(access, &STEPS).await.unwrap();
+    let earlier = "UPDATE beginning SET began = began - interval '1 hour'";
+    let session = local.open().await.unwrap();
+    session.batch_execute(earlier).await.unwrap();
+    local
+}
+
+/// Writes the document of a guardian before the tool, and returns the name of the file. This tool
+/// also sends mail.
 fn document(tool: &Target) -> String {
     let mut document: Value = serde_json::from_str(CONFIGURATION).unwrap();
+    let mailbox = json!({"name": "mail:support", "resource": "support", "area": "default"});
+    document["targets"].as_array_mut().unwrap().push(mailbox);
+    let route = json!({
+        "action": "mail.send", "method": "POST", "path": "/mailboxes/{$target}/messages",
+    });
+    let routes = document["rest"]["routes"].as_array_mut();
+    routes.unwrap().push(route);
     document["rest"]["address"] = json!(format!("https://{}/api/v2", tool.address));
     document["rest"]["trust_anchor"] = json!(tool.anchor);
     let name = format!("{}.json", Id::generate());
     let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     fs::write(&file, document.to_string()).unwrap();
     file.to_str().unwrap().to_owned()
-}
-
-/// Returns two addresses where nobody listens yet.
-async fn free() -> Result<[String; 2], Cause> {
-    let one = TcpListener::bind("127.0.0.1:0").await?;
-    let other = TcpListener::bind("127.0.0.1:0").await?;
-    Ok([
-        one.local_addr()?.to_string(),
-        other.local_addr()?.to_string(),
-    ])
 }
 
 impl Unit {
@@ -190,6 +205,28 @@ impl Unit {
     /// Waits until the unit works.
     pub async fn is_ready(&self) {
         self.answers("k20.invalid.request").await;
+    }
+
+    /// Waits until the health report has a text, or does not have it any more.
+    pub async fn reports(&self, text: &str, is_there: bool) {
+        let mut report = String::new();
+        for _ in 0..ATTEMPTS {
+            report = self.report().await.unwrap_or_default();
+            if !report.is_empty() && report.contains(text) == is_there {
+                return;
+            }
+            sleep(PAUSE).await;
+        }
+        panic!("{text}: wanted {is_there} in {report}");
+    }
+
+    async fn report(&self) -> io::Result<String> {
+        let mut stream = TcpStream::connect(&self.health).await?;
+        let request = b"GET /readyz HTTP/1.1\r\nhost: unit\r\nconnection: close\r\n\r\n";
+        stream.write_all(request).await?;
+        let mut report = String::new();
+        stream.read_to_string(&mut report).await?;
+        Ok(report)
     }
 }
 

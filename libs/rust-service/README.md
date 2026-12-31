@@ -14,7 +14,7 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 | `Visit`, `Accounts` | What a request leaves behind, whoever answers it: evidence of a refusal, measurement, step of its run, log line |
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
 | `Telemetry`, `Counter`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
-| `local_installation` | Components that call each other inside one test process, and a collector that keeps what they report; only with the feature `local-installation` |
+| `local_installation` | Components that call each other inside one test process, a collector that keeps what they report, and addresses that stay reserved for a unit until it has started (`Reserved`), and a unit that runs while a test looks at it (`run_while`); only with the feature `local-installation` |
 | `local_container` | A program that is not ours, such as a database, in a container for as long as a test process runs; with the same feature |
 
 A request passes these checks in this order; the first that fails gives the code.

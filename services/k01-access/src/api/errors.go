@@ -1,5 +1,5 @@
-// The forms of errors for callers from outside (K01 LLD part 4, 4). They learn the class of an error and
-// what they can do, never the reason of a denial and never which component has failed.
+// The forms of errors that a person reads in the browser (K01 LLD part 4, 4). All others leave as
+// door.Problem: a caller learns the class of an error, never its reason nor which component has failed.
 
 package api
 
@@ -10,9 +10,7 @@ import (
 	"html/template"
 	"io"
 	"net/http"
-	"strconv"
 	plaintemplate "text/template"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -66,9 +64,10 @@ type layout interface {
 // shown is what a layout shows.
 type shown struct {
 	message
-	// Run is the reference for support, Again the address for another try; both can be empty.
-	Run   wire.ID
-	Again string
+	// Run is the reference for support, Again the address for another try, and Home the one where the
+	// application begins; each can be empty.
+	Run         wire.ID
+	Again, Home string
 }
 
 // rendered returns a message in a layout.
@@ -82,25 +81,6 @@ func rendered(into layout, what shown) []byte {
 func explained(failure *problem.Problem) shown {
 	entry, _ := Catalogue.Entry(failure.Code)
 	return shown{message: messages[entry.PersonMessage], Run: failure.Run}
-}
-
-// asProblem is the form of most errors: a problem without its origin and its hops. Only a caller whose
-// request is wrong, or does not fit how things are, learns what is in the way.
-func asProblem(failure *problem.Problem) *server.Answer {
-	left := problem.Problem{
-		Type: failure.Type, Title: failure.Title, Status: failure.Status, Code: failure.Code,
-		Class: failure.Class, Retryable: failure.Retryable,
-	}
-	if failure.Class == problem.Invalid || failure.Class == problem.Conflict {
-		left.Detail = failure.Detail
-	}
-	answer := server.JSON(failure.Status, left)
-	answer.MediaType = problem.ContentType
-	if failure.RetryAfter > 0 {
-		seconds := (failure.RetryAfter + time.Second - 1) / time.Second
-		answer.WithHeader("Retry-After", strconv.Itoa(int(seconds)))
-	}
-	return answer
 }
 
 // asPage is the form of errors on the way of a sign-in, with a link to begin again. Whoever was refused

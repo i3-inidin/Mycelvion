@@ -2,3 +2,5 @@ contracts/k07-workflow.openapi.yaml -> src/api/generated/k07.workflow.v1.json
 contracts/k07-events.asyncapi.yaml -> src/api/generated/k07.events.v1.json
 contracts/k07-errors.yaml -> src/api/generated/k07.errors.v1.json
 contracts/k07-definition.schema.yaml -> src/domain/definition/generated/k07.definition.v1.json
+contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
+contracts/k04-errors.yaml -> tests/standin/generated/k04.errors.v1.json

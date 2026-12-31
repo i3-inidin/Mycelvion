@@ -1,9 +1,11 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.halt.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k01",
+  "k01-front",
+  "k01-voice",
   "k03",
   "k05",
   "k06",

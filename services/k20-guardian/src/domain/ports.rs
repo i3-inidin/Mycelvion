@@ -10,11 +10,12 @@ use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Problem;
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::Use;
-use mycelvion_wire::{EvidenceRef, Id};
+use mycelvion_wire::{EvidenceRef, Id, Pseudonym};
 
 use super::block::Block;
+use super::limits::{Counts, Reached};
 use super::rest::{Asked, Onward};
-use super::token::Token;
+use super::token::{Claims, Token};
 
 /// Why a request goes no further.
 #[derive(Debug)]
@@ -87,23 +88,27 @@ pub trait Prohibitions: Send + Sync {
     ) -> Pending<'a, Result<(), Stop>>;
 }
 
-/// Knows how much an agent may still send to whom.
-pub trait Limits: Send + Sync {
-    /// Checks a request. It is blocked when the agent has sent too much already, and halted
-    /// (`halted.memory`) when nobody can say.
-    fn check<'a>(
+/// Keeps from the memory whom an agent sends to.
+pub trait Recipients: Send + Sync {
+    /// Returns what to count in place of the domains and addresses, or `halted.keys`.
+    fn hide<'a>(
         &'a self,
-        call: &'a Call,
-        asked: &'a Asked,
-        token: &'a Token,
-    ) -> Pending<'a, Result<(), Stop>>;
+        sender: &'a Pseudonym,
+        reached: &'a [Reached],
+    ) -> Pending<'a, Result<Counts, Problem>>;
 }
 
-/// Remembers which tokens have reached the tool.
+/// Remembers which tokens are used up, and how often an agent has sent to whom.
 pub trait Memory: Send + Sync {
-    /// Marks a token as used. It is blocked when somebody has done so before, and halted
-    /// (`halted.memory`) when nobody can say.
-    fn use_once<'a>(&'a self, token: &'a Token) -> Pending<'a, Result<(), Stop>>;
+    /// Marks a token as used and counts its request, both or nothing. It is blocked when somebody
+    /// has used the token before or when one of the counts is at its limit, and halted when nobody
+    /// can say: `halted.memory`, or `halted.keys` when earlier requests were counted with another
+    /// key.
+    fn use_once<'a>(
+        &'a self,
+        token: &'a Token,
+        counts: &'a Counts,
+    ) -> Pending<'a, Result<(), Stop>>;
 }
 
 /// The way to the tool.
@@ -132,6 +137,19 @@ pub trait Evidence: Send + Sync {
         call: &'a Call,
         record: Record<'a>,
     ) -> Pending<'a, Result<EvidenceRef, Problem>>;
+}
+
+/// Tells the other components about blocks (`k20.blocked`).
+pub trait Blocks: Send + Sync {
+    /// Uses up the token of a request that was blocked and sees to it that others learn of the
+    /// block. The block holds whatever becomes of that, so nobody waits for more than one attempt,
+    /// and a failure is told to the administrators alone.
+    fn tell<'a>(
+        &'a self,
+        record: Record<'a>,
+        token: Option<&'a Claims>,
+        entry: &'a EvidenceRef,
+    ) -> Pending<'a, ()>;
 }
 
 /// What the evidence chain learns about a request that was stopped (K20 LLD 2.4).

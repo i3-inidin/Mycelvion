@@ -1,33 +1,48 @@
 //! Everybody around the guardian in one place, so that a test can let one of them fail.
 
+mod line;
+
 use std::collections::HashSet;
 use std::future::ready;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bytes::Bytes;
-use http::{Response, StatusCode};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::{Scope, Use};
-use mycelvion_wire::{EvidenceRef, Hash, Id};
+use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym, Timestamp};
 
+use self::line::Line;
 use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
+use crate::domain::limits::{Allowance, Count, Counts, Domains, Kind, Limits, Reached};
 use crate::domain::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
-    Stop, Way,
+    Blocks, Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients,
+    Record, State, Stop, Way,
 };
 use crate::domain::receipt::Receipts;
-use crate::domain::rest::{Asked, Onward};
+use crate::domain::rest::Asked;
 use crate::domain::sample::{Sample, TOKEN, translator};
-use crate::domain::token::{Token, Tokens, Tool};
+use crate::domain::token::{Claims, Token, Tokens, Tool};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Plays K13, K14, K18, K19, the rulebook, the limits, the database and the tool.
+/// Returns something that is counted.
+fn counts() -> Counts {
+    let count = Count {
+        kind: Kind::ExternalDomain,
+        index: [7; 32],
+        most: 2,
+    };
+    Counts {
+        key: "the key".to_owned(),
+        each: vec![count],
+    }
+}
+
+/// Plays K13, K14, K18, K19, the rulebook, the database and the tool.
 pub(super) struct World {
     sample: Sample,
     /// Signs the request in place of K19 and K11.
@@ -37,10 +52,16 @@ pub(super) struct World {
     pub(super) halted: Option<(Scope, &'static str)>,
     pub(super) state: State,
     pub(super) is_prohibited: bool,
+    /// Whether the agent has sent too much already.
+    pub(super) is_full: bool,
+    /// How much later it is when the database has answered, and the code of what K14 says then.
+    pub(super) wait: Duration,
+    pub(super) meanwhile: Option<&'static str>,
     used: Mutex<HashSet<String>>,
     /// What has happened beyond the checks, in this order.
     steps: Arc<Mutex<Vec<String>>>,
     records: Mutex<Vec<String>>,
+    told: Mutex<Vec<String>>,
 }
 
 fn catalogue() -> Arc<Catalogue> {
@@ -57,9 +78,13 @@ impl World {
             halted: None,
             state: State::Consumed { epoch: 1 },
             is_prohibited: false,
+            is_full: false,
+            wait: Duration::ZERO,
+            meanwhile: None,
             used: Mutex::default(),
             steps: Arc::default(),
             records: Mutex::default(),
+            told: Mutex::default(),
         };
         change(&mut world);
         Arc::new(world)
@@ -73,6 +98,16 @@ impl World {
         Ok(())
     }
 
+    /// Reports whether the database has answered.
+    fn is_later(&self) -> bool {
+        !self.used.lock().unwrap().is_empty()
+    }
+
+    fn now(&self) -> Timestamp {
+        let wait = self.is_later().then_some(self.wait);
+        Timestamp::now().after(wait.unwrap_or_default())
+    }
+
     fn step(&self, name: &str) {
         self.steps.lock().unwrap().push(name.to_owned());
     }
@@ -84,11 +119,19 @@ impl World {
     pub(super) fn records(&self) -> Vec<String> {
         self.records.lock().unwrap().clone()
     }
+
+    /// Returns which blocks others have learned of.
+    pub(super) fn told(&self) -> Vec<String> {
+        self.told.lock().unwrap().clone()
+    }
 }
 
 impl Halts for World {
     fn check(&self, _: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
         self.answers("halted.halt_state")?;
+        if let Some(code) = self.meanwhile.filter(|_| self.is_later()) {
+            return Err(catalogue().problem(code));
+        }
         let is_halted = |each: &Use<'_>| Some((each.scope, each.target)) == self.halted;
         if uses.iter().any(is_halted) {
             return Err(catalogue().problem("halted.halt"));
@@ -133,20 +176,30 @@ impl Prohibitions for World {
     }
 }
 
-impl Limits for World {
-    fn check<'a>(
+impl Recipients for World {
+    fn hide<'a>(
         &'a self,
-        _: &'a Call,
-        _: &'a Asked,
-        _: &'a Token,
-    ) -> Pending<'a, Result<(), Stop>> {
-        let checked = self.answers("unavailable.not_built");
-        Box::pin(ready(checked.map_err(Stop::from)))
+        sender: &'a Pseudonym,
+        reached: &'a [Reached],
+    ) -> Pending<'a, Result<Counts, Problem>> {
+        assert_eq!(sender.as_str(), "a-01h2xcejqtf2nbrexx3vqjhp41");
+        assert_eq!(reached, [], "a payment reaches nobody");
+        let hidden = self.answers("internal.unexpected");
+        Box::pin(ready(hidden.map(|()| counts())))
     }
 }
 
 impl Memory for World {
-    fn use_once<'a>(&'a self, token: &'a Token) -> Pending<'a, Result<(), Stop>> {
+    fn use_once<'a>(
+        &'a self,
+        token: &'a Token,
+        counted: &'a Counts,
+    ) -> Pending<'a, Result<(), Stop>> {
+        assert_eq!(*counted, counts());
+        if self.is_full {
+            let block = Block::new(Reason::Limit, counted.each[0].kind.word());
+            return Box::pin(ready(Err(block.into())));
+        }
         let used = self.answers("halted.memory").map_err(Stop::from);
         let used = used.and_then(|()| {
             self.step("used");
@@ -176,34 +229,6 @@ impl Way for World {
     }
 }
 
-/// An open connection to the tool.
-struct Line {
-    steps: Arc<Mutex<Vec<String>>>,
-    is_cut: bool,
-}
-
-impl Connection for Line {
-    fn send(
-        self: Box<Self>,
-        request: Onward,
-        within: Duration,
-    ) -> Pending<'static, Result<Response<Bytes>, Problem>> {
-        let step = format!(
-            "{} {} in {}",
-            request.method,
-            request.path,
-            within.as_secs()
-        );
-        self.steps.lock().unwrap().push(step);
-        if self.is_cut {
-            return Box::pin(ready(Err(catalogue().problem("unavailable.no_answer"))));
-        }
-        let mut answer = Response::new(Bytes::from_static(b"{}"));
-        *answer.status_mut() = StatusCode::CREATED;
-        Box::pin(ready(Ok(answer)))
-    }
-}
-
 impl Evidence for World {
     fn stopped<'a>(
         &'a self,
@@ -228,8 +253,25 @@ impl Evidence for World {
     }
 }
 
+impl Blocks for World {
+    fn tell<'a>(
+        &'a self,
+        record: Record<'a>,
+        token: Option<&'a Claims>,
+        entry: &'a EvidenceRef,
+    ) -> Pending<'a, ()> {
+        assert_eq!(record.token, token.map(|claims| &claims.id));
+        let agent = token.and_then(Claims::agent);
+        let agent = agent.map_or("nobody knows", Pseudonym::as_str);
+        let told = format!("{} of {agent} in {}", record.reason, entry.sequence);
+        self.told.lock().unwrap().push(told);
+        Box::pin(ready(()))
+    }
+}
+
 /// Sends the payment through a guardian in this world.
 pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
+    let clock = Arc::clone(world);
     let own = Knowledge {
         tool: Tool {
             id: "erp-payments".to_owned(),
@@ -238,18 +280,21 @@ pub(super) async fn pass(world: &Arc<World>, call: &Call) -> Outcome {
         translator: translator(),
         tokens: Tokens::new().unwrap(),
         receipts: Receipts::new().unwrap(),
+        allowance: Allowance::new(Limits::default(), Domains::default()),
         catalogue: catalogue(),
         patience: PATIENCE,
+        clock: Box::new(move || clock.now()),
     };
     let ports = Ports {
         halts: world.clone(),
         keys: world.clone(),
         ledger: world.clone(),
         prohibitions: world.clone(),
-        limits: world.clone(),
+        recipients: world.clone(),
         memory: world.clone(),
         way: world.clone(),
         evidence: world.clone(),
+        blocks: world.clone(),
     };
     let request = world.forger.as_ref().unwrap_or(&world.sample).request();
     Guard::new(own, ports).pass(call, request.arrived()).await

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.57.0",
+ "version": "0.58.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -417,7 +417,7 @@
    "type": "k01.external",
    "version": 2,
    "writers": [
-    "k01"
+    "k01-front"
    ],
    "retention": "standard",
    "fields": "type.k01.external",
@@ -427,7 +427,7 @@
    "type": "k01.call",
    "version": 1,
    "writers": [
-    "k01"
+    "k01-voice"
    ],
    "retention": "standard",
    "fields": "type.k01.call",

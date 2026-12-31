@@ -10,8 +10,8 @@ It is no part of the key service: that one starts before K13 and K02 and never s
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.secrets.v1` | 0.3 | provided |
-| `k18.events.v1` | 0.5 | published: `k18.secret.changed`, which tells the holder to read again |
+| `k18.secrets.v1` | 0.4 | provided |
+| `k18.events.v1` | 0.6 | published: `k18.secret.changed`, which tells the holder to read again |
 | `k13.evidence.v1` | 0.6 | called: writes the entries `k18.secret` and finds them again |
 | `k03.decision.v1` | 0.6 | called: `secret.manage` on `<owner>/<name>` for everything that people do |
 | `k18.key-service.v1` | 0.6 | called: seals the values and the reasons people write, with `k18.secret` |
@@ -41,7 +41,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The notice `credentials that expire` names the ones that end within 14 days or have ended. Get a new one from the system outside and store it; holders have it within seconds, and the one before stays readable for the overlap.
 - The notice `events of the secrets` says since when events wait because the event transport does not take them. The change itself is in effect, and holders learn it at the latest after `CACHE_TIME`.
 - **After a leak:** destroy the version here, and make the credential worthless at the system outside. Only that ends it for whoever has a copy, and a destroyed value is still in the older backups of the database, sealed.
-- **After a restore of the database:** the first comparison destroys again what the evidence chain calls destroyed. Values that were stored after the backup are lost; store them again.
+- **After a restore of the database:** the first comparison destroys again what the current epoch of the evidence chain calls destroyed. **It does not read earlier epochs** (K13 LLD, L13-12). So if K13 has begun a new epoch since the copy was made, or begins one now, look in K01 at the versions that can be read, and destroy again what somebody has destroyed since the copy. The entries `k18.secret` of the earlier epochs say what that was, as far as they are left. Values that were stored after the copy are lost; store them again.
+- **After a loss in the evidence chain,** also without a restore of this database: a destruction that was answered with an error shortly before the loss may stand in the epoch that has ended, and then nobody completes it. Read the versions again and repeat it.
 - Without the key service or the evidence chain nobody reads or changes a value (`k18.halted.keys`, `k18.halted.evidence`). The unit keeps a data key that it has opened for up to five minutes, so reading can go on for that long without the key service.
 - Several instances can run. A change of a secret waits for those who are reading it, on all instances.
 
