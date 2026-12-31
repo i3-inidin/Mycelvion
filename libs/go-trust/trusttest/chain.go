@@ -29,8 +29,11 @@ type Chain struct {
 	mu        sync.Mutex
 	entries   []Entry
 	// places holds the entry of every key a component has used.
-	places  map[string]int
+	places map[string]int
+	// times and leaves belong to the entries.
 	times   []wire.Timestamp
+	leaves  []wire.Hash
+	prove   Proof
 	failure string
 }
 
@@ -61,7 +64,7 @@ func startChain(kernel *Kernel) *Chain {
 	chain := &Chain{catalogue: servicetest.Catalogue(kernel.t, "k13"), places: map[string]int{}}
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
 		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
-		"searchEntries": chain.searchEntries,
+		"searchEntries": chain.searchEntries, "getEntry": chain.getEntry, "inclusionProof": chain.inclusionProof,
 	})
 	return chain
 }
@@ -169,18 +172,20 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 	for index, entry := range entries {
 		key := request.Call.Caller + "/" + keys[index]
 		if _, used := c.places[key]; !used {
-			c.places[key], c.entries = len(c.entries), append(c.entries, entry)
-			c.times = append(c.times, wire.Now())
+			if err := c.keep(entry); err != nil {
+				return nil, c.catalogue.New("internal.unexpected", problem.WithCause(err))
+			}
+			c.places[key] = len(c.entries) - 1
 		}
 		place := c.places[key]
-		accepted[index] = map[string]any{"sequence": place, "leaf": leaf(place), "time": c.times[place]}
+		accepted[index] = map[string]any{"sequence": place, "leaf": c.leaves[place], "time": c.times[place]}
 	}
 	return accepted, nil
 }
 
-// leaf returns a hash that differs for every place; the real leaf is over the stored entry.
-func leaf(place int) wire.Hash {
-	return wire.SHA256([]byte(strconv.Itoa(place)))
+// some returns a hash that differs for every number.
+func some(number int) wire.Hash {
+	return wire.SHA256([]byte(strconv.Itoa(number)))
 }
 
 // attribute sets who is behind an entry and returns what is wrong with it, or an empty text: the

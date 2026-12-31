@@ -43,11 +43,7 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 			answer["next_after"] = found[searchPage-1]["sequence"]
 			break
 		}
-		found = append(found, map[string]any{
-			"sequence": place, "leaf": leaf(place), "previous": leaf(place - 1), "type": entry.Type,
-			"version": entry.Version, "time": c.times[place], "source": entry.Source, "run": entry.Run,
-			"fields": entry.Fields,
-		})
+		found = append(found, c.stored(place))
 	}
 	answer["entries"] = found
 	return server.JSON(http.StatusOK, answer), nil
