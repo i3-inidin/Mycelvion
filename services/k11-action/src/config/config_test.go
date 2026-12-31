@@ -28,7 +28,7 @@ func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
 		t.Errorf("company %+v, %t", company, known)
 	}
 	gateway, known := read.Tool("mail-gateway")
-	if !known || gateway.Guardian == nil || gateway.Guardian.Name != "k20-smtp" {
+	if !known || gateway.Guardian == nil || gateway.Guardian.Name != "k20" {
 		t.Errorf("tool %+v, %t", gateway, known)
 	}
 	if len(read.Domains) != 1 || read.Domains[0] != "example.org" {
@@ -44,6 +44,14 @@ func TestAConfigurationThatMeansSomethingElseIsRefused(t *testing.T) {
 		"a domain with a prefix": `{"domains": ["@example.org"], "tools": [], "targets": []}`,
 		"a unit of another component": `{"domains": [], "targets": [],
 			"tools": [{"id": "mail", "adapter": "k07-workflow"}]}`,
+		"two tools with a guardian": `{"domains": [], "targets": [], "tools": [
+			{"id": "mail", "adapter": "k11-adapter-smtp",
+			 "guardian": {"name": "k20", "endpoint": "smtp://k20:8465"}},
+			{"id": "erp-payments", "adapter": "k11-adapter-rest",
+			 "guardian": {"name": "k20", "endpoint": "https://k20:8444"}}]}`,
+		"a guardian whose events have another name": `{"domains": [], "targets": [], "tools": [
+			{"id": "mail", "adapter": "k11-adapter-smtp",
+			 "guardian": {"name": "k20-smtp", "endpoint": "smtp://k20-smtp:8465"}}]}`,
 		"a target of no tool": `{"domains": [], "tools": [` + relay + `], "targets": [
 			{"name": "erp:company-01", "tool": "erp", "kind": "erp-payment", "area": "default",
 			 "data_class": "public"}]}`,

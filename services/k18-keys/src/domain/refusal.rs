@@ -23,6 +23,9 @@ pub enum Refusal {
     /// The key cannot be used like this now or any more.
     #[error("{0}")]
     State(String),
+    /// The key is destroyed, so nothing that it has wrapped can ever be opened again.
+    #[error("{0} is destroyed")]
+    Destroyed(String),
     /// A component uses a purpose too often.
     #[error("{0}")]
     Rate(String),
@@ -59,6 +62,7 @@ impl Refusal {
             Self::Rule(_) => "forbidden.rule",
             Self::Halt(_) => "halted.halt",
             Self::State(_) => "forbidden.state",
+            Self::Destroyed(_) => "forbidden.destroyed",
             Self::Rate(_) => "halted.rate",
             Self::Exists(_) => "conflict.exists",
             Self::LegalHold(_) => "conflict.legal_hold",
@@ -81,6 +85,7 @@ impl Refusal {
             | Self::Unknown(_)
             | Self::Rule(_)
             | Self::State(_)
+            | Self::Destroyed(_)
             | Self::Exists(_)
             | Self::LegalHold(_) => Outcome::Denied,
             Self::Halt(_)

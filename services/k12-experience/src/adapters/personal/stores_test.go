@@ -5,6 +5,7 @@ package personal_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -33,7 +34,7 @@ type rows struct {
 	deleted int
 }
 
-func (r *rows) DeletePersonal(context.Context, wire.Pseudonym) error {
+func (r *rows) DeletePersonal(context.Context, wire.Pseudonym, wire.ID) error {
 	r.deleted++
 	return nil
 }
@@ -54,7 +55,7 @@ func TestAStoreGoesAfterItsRing(t *testing.T) {
 		"no connection": {errors.New("no connection"), 0},
 	} {
 		kept := &rows{}
-		stores := personal.New(vault{answer: each.answer}, kept, time.Now)
+		stores := personal.New(vault{answer: each.answer}, kept, slog.New(slog.DiscardHandler), time.Now)
 		err := stores.End(t.Context(), "p-01h2xcejqtf2nbrexx3vqjhp41", wire.NewID(), time.Now())
 		if kept.deleted != each.deleted || (err == nil) != (each.deleted == 1) {
 			t.Errorf("%s: %d deleted, %v", name, kept.deleted, err)
