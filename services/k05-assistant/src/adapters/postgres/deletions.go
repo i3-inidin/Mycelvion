@@ -52,7 +52,8 @@ func (s *Store) Learn(ctx context.Context, gone []wire.ID, reached int64) error 
 	})
 }
 
-// Note remembers a statement that is gone. Statements have no number in the deletion log.
+// Note remembers a statement that is gone because an event says so. How far the deletion log is read stays as
+// it is.
 func (s *Store) Note(ctx context.Context, statement wire.ID) error {
 	_, err := s.change(ctx, insertDeleted, []string{string(statement)}, s.Now())
 	return err

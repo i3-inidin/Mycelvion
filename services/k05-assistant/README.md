@@ -42,7 +42,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 |---|---|---|
 | `k05.assistant.v1` | 0.8 | provided |
 | `k05.events.v1` | 0.3 | published |
-| `k09.retrieval.v1` | 0.13 | called: evidence, deletions |
+| `k09.retrieval.v1` | 0.14 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.5 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.7 | called: preferences, what is to be remembered, records of runs, feedback |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.8 (statements in the deletion log 3.4, questions whose instance has died 2.6, how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -198,7 +198,7 @@ While a legal hold with holder `k05` covers the person, an erasure changes nothi
 
 An answer is made from originals, so what rests on a deleted one goes too.
 
-1. **What is gone.** Every minute (setting) K05 reads the deletions of K09 after the last number it knows (`GET /v1/deletions`), so neither a pause nor a restore of its database loses one. Statements that are not valid any more it learns from the event `k09.derivative.invalidated`. When the log of K09 is shorter than what K05 knows, K09 was restored, and K05 reads it from the beginning.
+1. **What is gone.** Every minute (setting) K05 reads the deletions of K09 after the last number it knows (`GET /v1/deletions`), so neither a pause nor a restore of its database loses one. Each deletion names the original and the statements that became invalid with it. An answer cites a statement by its own ID, so the original alone would not lead to it. The event `k09.derivative.invalidated` says so about a statement at once; when it is lost, the log still names the statement. When the log of K09 is shorter than what K05 knows, K09 was restored, and K05 reads it from the beginning.
 2. **What goes.** Every claim that cites it, also when the claim has other passages, because all of them were checked together. Citations of it among the contradicting or outranked sources go as well. The answer then says how many claims are missing (`removed_claims`), and its status is that of the claims that are left. The question stays; it is the person's own.
 3. **Proof.** Before an answer changes, `k05.conversation` with `claims_removed`, the original and the number of claims goes into the evidence chain.
 4. **Late answers.** K05 remembers what is gone for ten minutes, longer than an answer takes. An answer that was in work when an original was deleted can still cite it, and loses the claim in one of the next rounds.
