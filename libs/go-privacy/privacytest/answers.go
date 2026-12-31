@@ -53,7 +53,7 @@ func (k *K17) confirm(_ context.Context, asked *server.Request) (*server.Answer,
 	if fault := said.fault(found.Kind); fault != "" {
 		return nil, k.catalogue.New("invalid.request", problem.WithDetail(fault))
 	}
-	if !said.Repeated.IsZero() && found.settled() {
+	if !said.Repeated.IsZero() && found.settled(said.Round) {
 		found.again = append(found.again, said)
 		return server.JSON(http.StatusCreated, map[string]any{"evidence": reference()}), nil
 	}
@@ -78,13 +78,21 @@ func (r *request) takes(said Confirmation) bool {
 	return said.Round == r.Round && (last.Round < r.Round || !slices.Contains(final, last.Result))
 }
 
-// settled says whether the component has erased in this round.
-func (r *request) settled() bool {
-	if r.Kind != privacy.Erasure || len(r.said) == 0 {
+// settled says whether the last confirmation is an erasure in this round.
+func (r *request) settled(round int) bool {
+	if r.Kind != privacy.Erasure || r.rejected || len(r.said) == 0 {
 		return false
 	}
 	last := r.said[len(r.said)-1]
-	return last.Round == r.Round && last.Result != refused
+	return last.Round == round && last.Result != refused
+}
+
+// last returns the round of the last confirmation, or 0.
+func (r *request) last() int {
+	if len(r.said) == 0 {
+		return 0
+	}
+	return r.said[len(r.said)-1].Round
 }
 
 // list names the erasures that the component has confirmed, one on a page. The time does not count, because
@@ -97,7 +105,7 @@ func (k *K17) list(_ context.Context, asked *server.Request) (*server.Answer, er
 	}
 	after, found := wire.ID(asked.Query.Get("after")), []*request{}
 	for _, each := range k.requests {
-		if each.settled() && each.Request > after {
+		if each.settled(each.last()) && each.Request > after {
 			found = append(found, each)
 		}
 	}
@@ -106,7 +114,7 @@ func (k *K17) list(_ context.Context, asked *server.Request) (*server.Answer, er
 	if len(found) > 0 {
 		first := found[0]
 		page["erasures"] = []any{map[string]any{
-			"request": first.Request, "subject": first.Subject, "due": first.Due, "round": first.Round,
+			"request": first.Request, "subject": first.Subject, "due": first.Due, "round": first.last(),
 		}}
 		if len(found) > 1 {
 			page["next"] = first.Request

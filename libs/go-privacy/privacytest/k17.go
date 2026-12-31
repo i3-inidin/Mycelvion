@@ -60,6 +60,8 @@ type request struct {
 	said []Confirmation
 	// again are the confirmations that the component has carried out an erasure once more after a restore.
 	again []Confirmation
+	// rejected says that the controller has refused the request.
+	rejected bool
 }
 
 // task is the content of the events that ask a component to act.
@@ -169,7 +171,13 @@ func (k *K17) ask(t *testing.T, asked task) {
 func (k *K17) Complete(t *testing.T, request wire.ID) { k.end(t, "k17.request.completed", request) }
 
 // Reject says that the controller refuses a request.
-func (k *K17) Reject(t *testing.T, request wire.ID) { k.end(t, "k17.request.rejected", request) }
+func (k *K17) Reject(t *testing.T, request wire.ID) {
+	t.Helper()
+	k.mu.Lock()
+	k.requests[request].rejected = true
+	k.mu.Unlock()
+	k.end(t, "k17.request.rejected", request)
+}
 
 // end publishes the end of a request.
 func (k *K17) end(t *testing.T, kind string, request wire.ID) {
@@ -209,17 +217,23 @@ func (k *K17) Confirmed(t *testing.T, request wire.ID, times int) Confirmation {
 	}
 }
 
-// Repeated waits until the component says that it has carried out an erasure again, and returns what it says.
+// Repeated waits until the component says how it has carried out an erasure again, and returns what it says.
 func (k *K17) Repeated(t *testing.T, request wire.ID) Confirmation {
 	t.Helper()
 	for end := time.Now().Add(patience); ; time.Sleep(20 * time.Millisecond) {
-		if said := k.get(t, request).again; len(said) > 0 {
+		if said := k.Repetitions(t, request); len(said) > 0 {
 			return said[len(said)-1]
 		}
 		if time.Now().After(end) {
 			t.Fatal("K17 does not learn that the component has carried out the erasure again")
 		}
 	}
+}
+
+// Repetitions returns what the component has said so far about carrying out an erasure again.
+func (k *K17) Repetitions(t *testing.T, request wire.ID) []Confirmation {
+	t.Helper()
+	return k.get(t, request).again
 }
 
 // get returns the state of a request.
@@ -231,7 +245,7 @@ func (k *K17) get(t *testing.T, id wire.ID) request {
 	if !known {
 		t.Fatalf("there is no request %s", id)
 	}
-	return request{found.task, slices.Clone(found.said), slices.Clone(found.again)}
+	return request{found.task, slices.Clone(found.said), slices.Clone(found.again), found.rejected}
 }
 
 // publish sends an event as K17 does.

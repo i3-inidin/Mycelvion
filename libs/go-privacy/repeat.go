@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,38 +26,48 @@ const (
 	overlap = 24 * time.Hour
 	// watch is the time between two looks whether the database was put back while the unit runs.
 	watch = time.Minute
-	// soon is the time between two looks as long as something is missing.
+	// soon is the time between two looks as long as something is missing. When K17 does not answer, each pause is
+	// twice the one before, but never longer than most.
 	soon = time.Second
+	most = 30 * time.Second
 	// rest is the time after which a repeated erasure asks again whether a legal hold still keeps the data. K17
 	// does not send an event for it, because it has the confirmation from before.
 	rest = time.Hour
+	// keptNote is what K17 shows as long as a legal hold keeps what was erased before.
+	keptNote = "A legal hold keeps whatever has come back with a backup after the erasure."
 )
 
 const (
-	completeUntil = "SELECT until FROM privacy_complete"
-	// moveOn never goes back, so a time before one that an instance has seen means that the database was put back.
-	moveOn = `INSERT INTO privacy_complete (until) VALUES (now())
-ON CONFLICT (single) DO UPDATE SET until = greatest(privacy_complete.until, now()) RETURNING until`
+	// begin writes the row before the first comparison, with a time that asks for everything. Without a row nobody
+	// could see that the database was put back during the comparison.
+	begin = "INSERT INTO privacy_complete (until) VALUES (timestamptz 'epoch') ON CONFLICT DO NOTHING"
+	// completeUntil also says whether the time can be right. One that has not come yet was written while the clock of
+	// the database was wrong, so it says nothing.
+	completeUntil = "SELECT until, until <= clock_timestamp() + interval '1 minute' FROM privacy_complete"
+	// moveOn finds nothing when the database was put back to an earlier time since the time was read. Otherwise the
+	// time never goes back, except from one that has not come yet.
+	moveOn = `UPDATE privacy_complete
+SET until = CASE WHEN until <= clock_timestamp() + interval '1 minute' THEN greatest(until, clock_timestamp())
+  ELSE clock_timestamp() END
+WHERE until >= $1 RETURNING until`
 
-	// again takes an erasure up once more, unless the database knows that it was carried out: that is noted in the
+	// again takes erasures up once more, unless the database knows that they were carried out: that is noted in the
 	// transaction in which the data goes. One that is being repeated already goes on where it is.
-	again = `INSERT INTO privacy_request (request, kind, subject, due, round, repeats, ended)
-VALUES ($1, 'erasure', $2, $3, $4, now(), now())
-ON CONFLICT (request) DO UPDATE SET state = 'waiting', next = now(), asked = privacy_request.asked + 1,
-  round = excluded.round, begun = false, confirmation = '{}', failed = NULL, repeats = now(),
+	again = `INSERT INTO privacy_request (request, kind, subject, due, round, state, repeats, ended)
+SELECT request::uuid, 'erasure', subject, due, round, 'repeating', now(), now()
+FROM unnest($1::text[], $2::text[], $3::timestamptz[], $4::integer[]) AS erased (request, subject, due, round)
+ON CONFLICT (request) DO UPDATE SET state = 'repeating', next = now(), asked = privacy_request.asked + 1,
+  round = excluded.round, begun = false, looked = false, confirmation = '{}', failed = NULL, repeats = now(),
   ended = coalesce(privacy_request.ended, now())
 WHERE privacy_request.round < excluded.round
-  OR privacy_request.round = excluded.round AND privacy_request.repeats IS NULL
-    AND privacy_request.state IN ('waiting', 'held')`
-	// left does not count what a legal hold keeps, or what the component looks at once more later.
+  OR privacy_request.round = excluded.round AND privacy_request.state IN ('waiting', 'held')`
+	// left also counts what K17 has asked for in a new round before the component had repeated it. It does not count
+	// what a legal hold keeps, or what the component looks at once more later.
 	left = `SELECT count(*) FROM privacy_request
-WHERE repeats IS NOT NULL AND state = 'waiting' AND (failed IS NOT NULL OR next <= now())`
-	restUntil = `UPDATE privacy_request
-SET next = now() + make_interval(secs => $2), failed = NULL WHERE request = $1`
+WHERE state IN ('waiting', 'repeating') AND repeats IS NOT NULL AND NOT looked`
+	restUntil = `UPDATE privacy_request SET next = now() + make_interval(secs => $2), failed = NULL, looked = true
+WHERE request = $1 AND state = 'repeating'`
 )
-
-// errNotCompared is the state of a unit that has just started, or whose database was put back.
-var errNotCompared = errors.New("the database is not yet compared with the erasures at K17")
 
 // erased is an erasure as K17 names it.
 type erased struct {
@@ -68,128 +77,128 @@ type erased struct {
 	Round   int            `json:"round"`
 }
 
-// comparison knows whether the database has every erasure that the component has confirmed.
-type comparison struct {
-	// seen is the last time until which this instance knew the database to be complete.
-	seen time.Time
-
-	mu sync.Mutex
-	// state says what is missing; nil means nothing.
-	state error
-}
-
-// missing returns why an erased person can still be in the database, or nil.
-func (c *comparison) missing() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.state
-}
-
-// note keeps the state and returns the one before.
-func (c *comparison) note(state error) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	before := c.state
-	c.state = state
-	return before
-}
-
 // compare lets the erasures that the database lacks be repeated, as long as the unit runs.
 func (h *Holder) compare(ctx context.Context) error {
-	for {
-		pause := watch
+	for told := false; ; {
 		state := h.complete(ctx)
 		if ctx.Err() != nil {
 			return nil
 		}
-		if state != nil {
-			pause = soon
-		}
-		if before := h.lost.note(state); before != nil && state == nil {
-			h.base.Log.Info("the database has every erasure")
-		} else if state != nil && (before == nil || errors.Is(before, errNotCompared)) {
+		h.lost.note(state)
+		if told && state == nil {
+			h.base.Log.Info("the database has every erasure that K17 has named")
+		} else if !told && state != nil {
 			h.base.Log.Warn("erasures can be missing in the database", "error", state)
 		}
+		told = state != nil
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-time.After(pause):
+		case <-time.After(h.lost.pause(state)):
 		}
 	}
 }
 
 // complete compares the database with K17 at the start, and when it is older than this instance has seen it
-// before. An error says what is still missing.
+// before. An error says what is missing or not known.
 func (h *Holder) complete(ctx context.Context) error {
-	var until time.Time
-	err := h.parts.Database.Read(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, completeUntil).Scan(&until)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return err
-	})
+	found, err := h.marked(ctx)
 	if err != nil {
 		return err
 	}
-	open := h.lost.missing() == nil
-	if h.lost.seen.IsZero() || until.Before(h.lost.seen) {
-		h.lost.note(errNotCompared)
-		h.lost.seen, open = time.Time{}, false
-		if err := h.takeUp(ctx, until); err != nil {
-			return err
+	if found.until.Before(h.lost.last) {
+		h.lost.restart()
+	}
+	var named []erased
+	if !h.lost.answered() {
+		if named, err = h.named(ctx, found.since()); err != nil {
+			h.lost.failures++
+			return fmt.Errorf("%w: %w", errNotCompared, err)
 		}
 	}
-	number := 0
+	return h.move(ctx, found, named)
+}
+
+// marked returns until when the database is complete.
+func (h *Holder) marked(ctx context.Context) (found mark, err error) {
 	err = h.parts.Database.Write(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, moveOn).Scan(&h.lost.seen); err != nil || open {
+		if _, err := tx.Exec(ctx, begin); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, completeUntil).Scan(&found.until, &found.plausible)
+	})
+	return found, err
+}
+
+// move keeps what the database does not know of the erasures that K17 has named, notes that it is complete until
+// now, and returns what is still to be done. All of that is one transaction: a database that is put back before it
+// is compared again, and one that is put back after it shows an earlier time. Another instance can have asked K17,
+// so every instance counts for itself.
+func (h *Holder) move(ctx context.Context, found mark, named []erased) error {
+	var made time.Time
+	var lacks int64
+	var number int
+	err := h.parts.Database.Write(ctx, func(tx pgx.Tx) (err error) {
+		if err := tx.QueryRow(ctx, moveOn, found.until).Scan(&made); err != nil {
+			return err
+		}
+		if lacks, err = takeUp(ctx, tx, named); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, left).Scan(&number)
 	})
-	if err == nil && number > 0 {
-		err = fmt.Errorf("%d erasures have to be carried out again", number)
+	if errors.Is(err, pgx.ErrNoRows) {
+		h.lost.restart()
+		return errNotCompared
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if lacks > 0 {
+		h.base.Log.Warn("the database does not know erasures that were confirmed; they are repeated", "count", lacks)
+	}
+	if h.lost.reached(made) {
+		h.hurry()
+	}
+	if number > 0 {
+		return fmt.Errorf("%d erasures have to be carried out again", number)
+	}
+	return nil
 }
 
-// takeUp asks K17 what the component has confirmed since a time, and keeps what the database does not know. Without
-// a time that is everything K17 still has.
-func (h *Holder) takeUp(ctx context.Context, until time.Time) error {
-	since, count := time.Unix(0, 0), int64(0)
+// named asks K17 what the component has confirmed since a time. Without a time that is everything K17 still has.
+func (h *Holder) named(ctx context.Context, until time.Time) ([]erased, error) {
+	since, all := time.Unix(0, 0), []erased(nil)
 	if !until.IsZero() {
 		since = until.Add(-overlap)
 	}
 	query := url.Values{"since": {wire.At(since).String()}}
-	for next := wire.ID(""); ; {
-		var found []erased
-		var err error
-		if found, next, err = h.page(ctx, query); err != nil {
-			return err
-		}
-		err = h.parts.Database.Write(ctx, func(tx pgx.Tx) error {
-			for _, each := range found {
-				done, err := tx.Exec(ctx, again, string(each.Request), string(each.Subject), each.Due.Time, each.Round)
-				if err != nil {
-					return err
-				}
-				count += done.RowsAffected()
-			}
-			return nil
-		})
+	for {
+		found, next, err := h.page(ctx, query)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if next == "" {
-			break
+		if all = append(all, found...); next == "" {
+			return all, nil
 		}
 		query.Set("after", string(next))
 	}
-	if count > 0 {
-		h.base.Log.Warn("the database does not know erasures that were confirmed; they are repeated", "count", count)
-		h.hurry()
+}
+
+// takeUp keeps the erasures that the database does not know, and returns how many these are.
+func takeUp(ctx context.Context, tx pgx.Tx, named []erased) (int64, error) {
+	if len(named) == 0 {
+		return 0, nil
 	}
-	return nil
+	var requests, subjects []string
+	var limits []time.Time
+	var rounds []int
+	for _, each := range named {
+		requests, subjects = append(requests, string(each.Request)), append(subjects, string(each.Subject))
+		limits, rounds = append(limits, each.Due.Time), append(rounds, each.Round)
+	}
+	done, err := tx.Exec(ctx, again, requests, subjects, limits, rounds)
+	return done.RowsAffected(), err
 }
 
 // page returns erasures that the component has confirmed, and where the following page starts.
@@ -204,10 +213,15 @@ func (h *Holder) page(ctx context.Context, query url.Values) ([]erased, wire.ID,
 	return found.Erasures, found.Next, err
 }
 
-// keepLonger lets a repeated erasure wait for the end of a legal hold.
+// keepLonger lets a repeated erasure wait for the end of a legal hold. K17 learns of it, because the person still
+// reads there that their data is erased. The unit does not wait until K17 has learned it.
 func (h *Holder) keepLonger(ctx context.Context, found row) error {
-	h.base.Log.Warn("a legal hold keeps what came back with a backup", "id", string(found.Request))
-	return h.exec(ctx, restUntil, string(found.Request), rest.Seconds())
+	h.base.Log.Warn("a legal hold keeps whatever came back with a backup", "id", string(found.Request))
+	if err := h.exec(ctx, restUntil, string(found.Request), rest.Seconds()); err != nil {
+		return err
+	}
+	_, err := h.tell(ctx, found, confirmation{Result: resultRefused, Note: keptNote})
+	return err
 }
 
 // Complete returns a gate for the calls of the unit. As long as somebody can be in the database whom the component

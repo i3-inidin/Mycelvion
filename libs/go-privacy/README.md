@@ -79,9 +79,10 @@ The unit also has the settings of [go-store](../go-store/README.md) and [go-even
 - A request that K17 sends again is confirmed again with the same result; only a new round (`k17.request.resumed`) makes the component act again. Several instances of a unit share the work.
 - A request goes 30 days after K17 has said that it is complete, or as soon as the controller refuses it. K17 fetches exports for seven days after the end.
 - Log lines and measurements name requests by their identifier and never the person.
-
-- **After a restore of the database** (K17 LLD 3.6) the library asks K17 at the start which erasures the component has confirmed, and calls the duty again for those that the database does not know. It also notices within a minute that the database was put back while the unit runs, unless the backup is not even a minute old; a start always finds what is missing. `erasures from before a restore: <reason>` in the health report says what is left, or that K17 does not answer. With the gate the unit is not ready then and refuses every call with `halted.provider`; without it this is only a notice.
-- A log line says how many erasures are repeated, and which one a legal hold keeps. The library asks for such a hold again every hour.
+- **After a restore of the database** (K17 LLD 3.6) the library asks K17 at the start which erasures the component has confirmed, and calls the duty again for those that the database does not know. Until K17 has answered it begins no request. It also notices within a minute that the database was put back while the unit runs, unless the backup is not even a minute old; a start always finds what is missing.
+- `erasures from before a restore: <reason>` in the health report says what is left, or that K17 does not answer. With the gate the unit is not ready then and refuses every call with `halted.provider`; without it this is only a notice. What a legal hold keeps, or what a duty looks at once more later, closes nothing.
+- A log line says how many erasures are repeated, and for which one a legal hold is in force. The library asks for such a hold again every hour. K17 learns of a repetition only if a duty has found something, or if there is a hold.
+- **Order of an update** that brings the repetition: K13, because it has to know the change `repeated` of `k17.request`, then K17, then the holders. A holder that is newer than K17 gets no list and says so in its health report; with the gate it stays closed. An instance of the version before leaves repetitions to the new ones.
 
 ## Security notes
 

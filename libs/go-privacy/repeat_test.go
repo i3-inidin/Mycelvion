@@ -4,7 +4,6 @@ package privacy_test
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +16,21 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// erased lets the component have something about a person and erase it. It returns the request when the component
+// knows that K17 has the confirmation.
+func (s *stage) erased(t *testing.T, person wire.Pseudonym) wire.ID {
+	t.Helper()
+	s.Give(t, person)
+	request := s.k17.Open(t, privacy.Erasure, person)
+	s.k17.Confirmed(t, request, 1)
+	for end := time.Now().Add(30 * time.Second); s.Knows(t, request); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the component does not note that K17 has the confirmation")
+		}
+	}
+	return request
+}
+
 // restored puts the database back to a time before every request, when it had something about people, and starts
 // the component again. What it does before is not the subject; it returns as soon as the component can be called.
 func (s *stage) restored(t *testing.T, people ...wire.Pseudonym) *stage {
@@ -25,6 +39,12 @@ func (s *stage) restored(t *testing.T, people ...wire.Pseudonym) *stage {
 		s.Give(t, person)
 	}
 	s.Restore(t)
+	return s.restarted(t)
+}
+
+// restarted ends the component and starts it again.
+func (s *stage) restarted(t *testing.T) *stage {
+	t.Helper()
 	if err := s.unit.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -65,9 +85,7 @@ func TestARestoredComponentErasesAgain(t *testing.T) {
 			first, second, other := privacytest.Somebody(), privacytest.Somebody(), privacytest.Somebody()
 			var requests []wire.ID
 			for _, person := range []wire.Pseudonym{first, second} {
-				made.Give(t, person)
-				requests = append(requests, made.k17.Open(t, privacy.Erasure, person))
-				made.k17.Confirmed(t, requests[len(requests)-1], 1)
+				requests = append(requests, made.erased(t, person))
 			}
 			made.k17.Complete(t, requests[0])
 			made.k17.Fail(true)
@@ -97,29 +115,90 @@ func TestARestoredComponentErasesAgain(t *testing.T) {
 	}
 }
 
-// A legal hold that is in force now keeps what came back. The component says so and works.
+// When nothing came back, nothing was carried out again, and nobody says so: neither after a restore nor at the
+// first start of a version that asks K17.
+func TestNothingCameBack(t *testing.T) {
+	for name, open := range map[string]string{
+		"which finds everything":       "",
+		"which cannot look for a part": "nobody has looked for the person in letters",
+	} {
+		t.Run(name, func(t *testing.T) {
+			made, person := play(t, &privacytest.Simulation{Open: open}), privacytest.Somebody()
+			request := made.erased(t, person)
+			again := made.restored(t)
+			again.unit.Address()
+			if said := made.k17.Repetitions(t, request); len(said) != 0 || again.Knows(t, request) {
+				t.Errorf("K17 learns of something that has not happened: %+v", said)
+			}
+		})
+	}
+}
+
+// A legal hold that is in force now keeps what came back. The component says so, also to K17, and works. That is
+// so as well if the backup has the request from before it was carried out.
 func TestALegalHoldKeepsWhatCameBack(t *testing.T) {
+	for name, back := range map[string]func(t *testing.T, made *stage, person wire.Pseudonym, request wire.ID) *stage{
+		"without the request": func(t *testing.T, made *stage, person wire.Pseudonym, _ wire.ID) *stage {
+			return made.restored(t, person)
+		},
+		"with the open request": func(t *testing.T, made *stage, person wire.Pseudonym, request wire.ID) *stage {
+			made.Give(t, person)
+			made.Reopen(t, request)
+			return made.restarted(t)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			made, person := start(t), privacytest.Somebody()
+			request := made.erased(t, person)
+			made.k17.Complete(t, request)
+			made.k17.Hold(person)
+			again := back(t, made, person, request)
+			again.unit.Address()
+			if said := made.k17.Repeated(t, request); said.Result != "refused_legal_hold" || said.Note == "" {
+				t.Errorf("K17 learns %+v", said)
+			}
+			if !again.Has(t, person) || !again.Knows(t, request) {
+				t.Error("the component erases what a legal hold keeps, or forgets that it has to")
+			}
+		})
+	}
+}
+
+// What the controller has refused is not erased, whatever the component had done before: the person goes on, and
+// what they make is theirs.
+func TestARefusedErasureIsNotRepeated(t *testing.T) {
 	made, person := start(t), privacytest.Somebody()
-	made.Give(t, person)
-	made.k17.Confirmed(t, made.k17.Open(t, privacy.Erasure, person), 1)
-	made.k17.Hold(person)
+	request := made.erased(t, person)
+	made.k17.Reject(t, request)
 	again := made.restored(t, person)
 	again.unit.Address()
-	if !again.Has(t, person) {
-		t.Error("the component erases what a legal hold keeps")
+	if !again.Has(t, person) || again.Knows(t, request) {
+		t.Error("the component erases for a request that was refused")
 	}
-	if !slices.ContainsFunc(again.unit.Log.Messages(), func(message string) bool {
-		return strings.Contains(message, "a legal hold keeps what came back")
-	}) {
-		t.Error("nobody learns that a legal hold keeps what was erased")
+}
+
+// The controller can refuse a request while a legal hold still keeps what came back. Then it stays.
+func TestARefusalEndsARepetition(t *testing.T) {
+	made, person := start(t), privacytest.Somebody()
+	request := made.erased(t, person)
+	made.k17.Hold(person)
+	again := made.restored(t, person)
+	made.k17.Repeated(t, request)
+	made.k17.Reject(t, request)
+	for end := time.Now().Add(30 * time.Second); again.Knows(t, request); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the component still has to erase for a request that was refused")
+		}
+	}
+	if !again.Has(t, person) {
+		t.Error("the component has erased for a request that was refused")
 	}
 }
 
 // A database that is put back while the component runs is noticed without a start.
 func TestARunningComponentNoticesARestore(t *testing.T) {
 	made, person := start(t), privacytest.Somebody()
-	made.Give(t, person)
-	made.k17.Confirmed(t, made.k17.Open(t, privacy.Erasure, person), 1)
+	made.erased(t, person)
 	made.Give(t, person)
 	made.Restore(t)
 	for end := time.Now().Add(90 * time.Second); made.Has(t, person); time.Sleep(time.Second) {
