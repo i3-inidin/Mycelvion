@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // ownForm is the form of a standard that knows nothing of problems.
@@ -65,6 +66,35 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 	}
 	if want := []string{"k09.forbidden.edge", "k09.internal.unexpected"}; !slices.Equal(recorded, want) {
 		t.Errorf("recorded %v", recorded)
+	}
+}
+
+func TestAMalformedValueThatTheSchemaAllowsIsAMistakeOfTheCaller(t *testing.T) {
+	cases := []struct {
+		name, body string
+		into       any
+		code       string
+	}{
+		{"a hash that is too short", `{"text":"sha256:a"}`, &struct {
+			Text wire.Hash `json:"text"`
+		}{}, "k09.invalid.request"},
+		{"a contract that the component does not know", `{"text":"a"}`, &struct {
+			Text int `json:"text"`
+		}{}, "k09.internal.unexpected"},
+	}
+	for _, each := range cases {
+		t.Run(each.name, func(t *testing.T) {
+			running := start(t, func(settings *server.Settings) {
+				settings.Provided[0].Handlers["writeNote"] = func(
+					_ context.Context, request *server.Request,
+				) (*server.Answer, error) {
+					return nil, request.Decode(each.into)
+				}
+			})
+			if _, code := running.call("k05", http.MethodPost, "/v1/notes", each.body, nil); code != each.code {
+				t.Errorf("answered with %q and not with %q", code, each.code)
+			}
+		})
 	}
 }
 
