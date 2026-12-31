@@ -13,7 +13,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.2 | the errors of the unit |
 | `k20.events.v1` | 0.6 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
-| `k20.configuration.v1` | 0.4 | the document of the operator |
+| `k20.configuration.v1` | 0.5 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
@@ -24,7 +24,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.2 | what a sender gets in place of the answer of the tool |
-| `k20.routes.v1` | 0.1 | what a sender gets when it asks which requests the unit takes |
+| `k20.routes.v1` | 0.2 | what a sender gets when it asks which requests the unit takes |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) |
 
 ## Run locally
