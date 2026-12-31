@@ -116,7 +116,7 @@ func start(t *testing.T) *stage {
 			return nil, err
 		}
 		connected.holds.Now, connected.requests.Now, connected.facts.Now = made.now, made.now, made.now
-		connected.pilots.Now = made.now
+		connected.pilots.Now, connected.over.Now = made.now, made.now
 		connected.pause, connected.comparison = 100*time.Millisecond, 100*time.Millisecond
 		return serve(base, connected)
 	}

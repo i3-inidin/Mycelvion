@@ -67,6 +67,7 @@ type parts struct {
 	requests *postgres.Requests
 	facts    *postgres.Facts
 	pilots   *postgres.Pilots
+	over     *postgres.Retention
 	// pause and comparison are the constants above, except in tests.
 	pause      time.Duration
 	comparison time.Duration
@@ -111,6 +112,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		Now: time.Now,
 	}
 	made.holds, made.pilots = &postgres.Holds{Records: records}, &postgres.Pilots{Records: records}
+	made.over = &postgres.Retention{Records: records, Keep: chosen.Keep, Log: base.Log}
 	sources, err := exports.New(holders.All(), chosen.HolderAddresses, kernel.Client)
 	if err != nil {
 		return nil, err
@@ -174,6 +176,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
 	rounds.Start(base, "comparisons of the fact sheet", made.comparison, made.facts.Compare)
 	rounds.Start(base, "pilots", made.pause, made.pilots.Look)
+	rounds.Start(base, "deletions at the end of retention", made.pause, made.over.Delete)
 	handlers := api.Holds(made.holds, made.rights, made.people)
 	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
 	maps.Copy(handlers, api.Transparency(made.facts, made.rights))

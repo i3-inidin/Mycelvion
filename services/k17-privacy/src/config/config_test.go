@@ -5,6 +5,7 @@ package config_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
@@ -38,9 +39,14 @@ func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 	}
 	delete(both, "FACTS_ADDRESS")
 	if made, err := read(both); err != nil || made.FactsAddress != "https://k02" ||
-		made.Contact != "Data protection, room 12" {
+		made.Contact != "Data protection, room 12" || made.Keep != 1096*24*time.Hour {
 		t.Errorf("one unit for everything: %+v, %v", made, err)
 	}
+	both["KEEP_DAYS"] = "7"
+	if _, err := read(both); err == nil {
+		t.Error("a request goes while holders may still repeat their confirmation, and that is accepted")
+	}
+	delete(both, "KEEP_DAYS")
 	both["FACTS_ADDRESS"] = "directory"
 	if _, err := read(both); err == nil {
 		t.Error("an address without https is accepted")

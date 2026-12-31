@@ -47,6 +47,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `K13_CHECKPOINT_ADDRESS` | Where K13 gives its signed checkpoints |
 | `K05_ADDRESS`, `K12_ADDRESS`, `K16_ADDRESS` | Where the holders hand over what they have about a person. Every holder with an export in `k17.holders.v1` needs one |
 | `K10_ADDRESS` | Where K10 has its providers and models, for the fact sheet |
+| `KEEP_DAYS` | How many days requests and legal holds stay after their end, between 30 and 3653; without it 1096, i.e. three years (LLD 2) |
 | `CONTACT` | Whom people can ask about the platform, for the fact sheet, at most 500 characters. Without it the sheet says that nobody has been named |
 
 ## Fact sheet
@@ -92,6 +93,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys and the proof packages wait |
 | `comparisons of the fact sheet: they wait: <reason>` | K03, K10 or K13 has not answered. The sheet stays as it is and says when it was last compared; the next comparison follows after a minute |
 | `pilots: over, and nobody has ended them: <n>` | The end of so many pilots has passed. Somebody ends the pilot or sets another end; until then K01 is told that it is over |
+| `deletions at the end of retention: they wait: <reason>` | Requests and legal holds stay longer than they should. The next look follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
@@ -102,7 +104,7 @@ One log line per request, without content.
 
 ## Security notes
 
-- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`, `privacy.manage`), always for the area of the token. A hold of another area is answered like one that does not exist, and so is every request that the caller may not see.
+- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`, `privacy.manage`, `privacy.read`, `pilot.manage`), always for the area of the token. A hold of another area is answered like one that does not exist, and so is every request that the caller may not see.
 - Everybody can open and see their own requests without a right. So the unit itself refuses agents and every other purpose than `audit` there.
 - A holder confirms only its own part: the certificate names it. It confirms a round, so a late confirmation from before the erasure in K02 counts for nothing.
 - Nobody can complete a request without a holder. K17 signs a proof package only after it has checked the checkpoint and the proof of every entry itself.
