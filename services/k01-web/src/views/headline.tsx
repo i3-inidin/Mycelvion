@@ -22,7 +22,8 @@ const begun = new WeakSet<Document>();
  * pressed something does not say that, because it can come along from the page before.
  */
 function takeOverHere(heading: HTMLHeadingElement | null): void {
-  if (heading === null) {
+  // A page that is there but not open does not count.
+  if (heading === null || !heading.checkVisibility()) {
     return;
   }
   const isFirst = !begun.has(document);

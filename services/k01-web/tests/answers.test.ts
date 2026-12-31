@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { answerOf, claimOf } from "../src/adapters/k01/answers.ts";
 import type { Answer, Citation } from "../src/adapters/k01/generated/k01.api.v1.ts";
-import { canBeOpened, sourcesOf } from "../src/domain/conversation/answer.ts";
+import { canBeOpened } from "../src/domain/address.ts";
+import { sourcesOf } from "../src/domain/conversation/answer.ts";
 import { Trouble } from "../src/domain/trouble.ts";
 
 const FULL: Citation = {

@@ -16,8 +16,15 @@ import { useChanging } from "../use-changing.ts";
 import { QuestionForm } from "./question-form.tsx";
 import { Turn } from "./turn.tsx";
 
-/** A conversation that begins with the first question and is gone when the person leaves. */
-export function ConversationPage({ assistant }: { readonly assistant: Assistant }) {
+/** What the page needs. */
+export interface ConversationPageProps {
+  readonly assistant: Assistant;
+  /** Whether the person sees it. Otherwise it waits, together with everything on it. */
+  readonly isOpen: boolean;
+}
+
+/** A conversation that begins with the first question and is gone when the person signs out. */
+export function ConversationPage({ assistant, isOpen }: ConversationPageProps) {
   const texts = useTexts().conversation;
   const [conversation] = useState(() => new Conversation(assistant));
   useEffect(
@@ -34,8 +41,9 @@ export function ConversationPage({ assistant }: { readonly assistant: Assistant 
     ...(open === undefined ? [] : [{ question: open.question, open }]),
   ];
   return (
-    <>
-      <Headline>{texts.heading}</Headline>
+    <div hidden={!isOpen}>
+      {/* Another key is another heading, so whoever comes back goes on there. */}
+      <Headline key={String(isOpen)}>{texts.heading}</Headline>
       <p>{texts.introduction}</p>
       {turns.map((turn, index) => (
         <Turn key={index} place={index} {...turn} />
@@ -43,7 +51,7 @@ export function ConversationPage({ assistant }: { readonly assistant: Assistant 
       <p role="status">{sayingOf(state, texts.saying)}</p>
       {ended instanceof Trouble && <TroubleNote trouble={ended} />}
       <QuestionForm conversation={conversation} isBusy={open !== undefined} />
-    </>
+    </div>
   );
 }
 
