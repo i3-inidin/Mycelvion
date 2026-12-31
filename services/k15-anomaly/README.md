@@ -22,7 +22,7 @@ It is a finding when there were at least 20 of them and they are at least 4 stan
 | Contract | Version | Role |
 |---|---|---|
 | `k15.events.v1` | 0.2 | published: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.16 | the measurements `requests.duration`, `refusals` and `ready` of all units are read, `baseline.days` and `anomalies.found` reported |
+| `k15.telemetry.v1` | 0.17 | the measurements `requests.duration`, `refusals` and `ready` of all units are read, `baseline.days` and `anomalies.found` reported |
 
 The unit provides no operations. Prometheus has an interface of its own, which is no contract of ours; the unit uses only the question about one moment (`/api/v1/query`).
 
