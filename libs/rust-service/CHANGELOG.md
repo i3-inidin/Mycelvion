@@ -25,3 +25,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - A unit waits at its start for as long as another component is missing. It ended after two minutes before, and stayed away when nobody started it again. The setting `START_WAIT` is gone. While the reason stays the same, the log has it once a minute.
+- Times are sorted into three ranges more, with the limits 15, 20 and 30 ms, so that K15 can tell whether decisions keep their targets. A timer has 22 series instead of 19 for every combination of values.
