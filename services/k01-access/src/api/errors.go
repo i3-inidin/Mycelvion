@@ -91,17 +91,32 @@ func explained(failure *problem.Problem) shown {
 	return shown{message: messages[entry.PersonMessage], Run: failure.Run}
 }
 
-// notBegun is the form of errors at the begin of a sign-in. Its link opens the same address once more, with
-// everything that it names, also when K01 has not looked at the request at all, as during a halt. If the
-// address itself is wrong, the link leaves everything out: the first connection is always there.
-func notBegun(failure *problem.Problem) *server.Answer {
-	what := explained(failure)
-	if failure.Class == problem.Invalid {
-		what.Again = signInPath
-	} else {
-		what.Reload = true
+// notBegun returns the form of errors at the begin of a sign-in. For a page of K01 its link opens the same
+// address once more, with everything that it names. If the address itself is wrong, the link leaves everything
+// out: the first connection is always there. K01 can refuse a request before begin has seen it, as when it has
+// too much to do. A click on this page comes from K01, so the link of somebody else must not go on from here: it
+// leads to the application, as begin does. Nothing helps a browser that is not supported, so it gets no link.
+func notBegun(request *http.Request) server.Form {
+	isOurs, _ := fromHere(request.Header) // a request that does not say it counts as one of somebody else
+	query := url.Values{}
+	if connection := request.URL.Query().Get("connection"); connection != "" {
+		query.Set("connection", connection)
 	}
-	return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
+	return func(failure *problem.Problem) *server.Answer {
+		what, isWrong := explained(failure), failure.Class == problem.Invalid
+		switch {
+		case failure.HasReason("invalid.browser"):
+		case !isOurs && isWrong:
+			what.Home = "/"
+		case !isOurs:
+			what.Home = (&url.URL{Path: "/", RawQuery: query.Encode()}).String()
+		case isWrong:
+			what.Again = signInPath
+		default:
+			what.Reload = true
+		}
+		return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
+	}
 }
 
 // notEnded is the form of errors when the browser comes back from K02, with a link to begin again over the

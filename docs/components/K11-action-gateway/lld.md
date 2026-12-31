@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (what proves a guardian block, before the outcome and after it 4, what stops an execution and what follows its outcome 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 31 Dec 2026, draft 0.10 (what a dry run says 3.6, who learns why an action is denied 3.1; what proves a guardian block, before the outcome and after it 4, what stops an execution and what follows its outcome 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -124,7 +124,7 @@ The declaration is stored and in K13 before the first question, and the decision
 
 **One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
 
-**Denial or error.** A denial is an answer: `deny`, uniform to the agent, with the step and the reason only in K13 and for the responsible person. It ends the attempt (3.5). An error means that nothing was decided:
+**Denial or error.** A denial is an answer: `deny`, uniform to the agent, with the step and the reason only in K13 and for the responsible person (table below). It ends the attempt (3.5). An error means that nothing was decided:
 
 | What is wrong | Answer | The attempt |
 |---|---|---|
@@ -135,6 +135,19 @@ The declaration is stored and in K13 before the first question, and the decision
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
+
+**Who learns why.** An agent that knew which step and which rule said no could try its way around them, so its answer never says it. K07 is told, because without it a run fails and nobody knows where and why:
+
+| Who | Learns of a denial or a referral |
+|---|---|
+| The program of an agent, through K06 or K12, in `declare` and `getDeclaration` | `result` and the reference to the evidence, nothing else |
+| K07, in both and in a dry run (3.6) | Also `step`, `rules`, and at `validation` the `reason`. It shows them to the people who answer for the workflow and keeps them out of every agent step |
+| K02, K08 and people with `rule.read`, in a dry run | The same as K07. K02 asks before it signs a plan that an agent has filed: it says to the agent only that the plan is refused, and never why (K02 LLD part 2, 4) |
+| K06, in a dry run for a test | The same; it goes to whoever runs the test, not into the session of the agent |
+| A reviewer with `audit.read` | From `h.decision` at K13: step, reason and rules (K03 LLD 10.1) |
+| The person concerned | Nothing from K11. K03 tells them its own reasons, also when their agent was denied (K03 LLD 10.1) |
+
+K11 tells the components apart by the certificate of the caller, not by anything in the request.
 
 A declaration for another step than that of its token is also an event for K21 (`k11.step.refused`, K02 LLD part 2, 4): the agent, or whoever has its token, wants something that the plan does not name. A token that is shown twice is no such event at K11, because `declare` and `execute` both show it (3.5).
 
@@ -204,6 +217,26 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 | The step token expired without an execution, e.g. while a person was deciding | `failed`, reason `token_expired` | The second attempt can use the confirmation. After the end of the task grant the agent needs a new mandate; the confirmation is bound to values, not to a step, so it still counts |
 
 Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it; the declaration names it as `step_evidence`.
+
+### 3.6 Dry run
+
+`evaluateDeclaration` says what K11 would decide about an action that nobody has declared yet. It does what `declare` does with the declaration, the tool and the rules, and nothing else:
+
+| | Declaration (3.1) | Dry run |
+|---|---|---|
+| Parameters | Normal form and hash (2.2) | The same, and the answer contains both, because a person has to see what they decide about |
+| Validation, detectors, rules, history of the run | Yes | Yes, with the history of the run in which it is asked |
+| K03, K16, a referral, K19 | Yes | No. A `refer` says that a person would be asked, whatever somebody has confirmed before |
+| Evidence, database | Yes | Nothing is written |
+
+- **It promises nothing.** Rules, admission and rights can be others when the action is declared; only that decision counts. In a dry run there is no `access`, because K03 is not asked, and no `time` that counts, because the action is declared at another one (3.2). No rule of the product looks at them. A rule of an area can. An empty `unchecked` is therefore no agreement of K03 and K16, whom nobody has asked. And what is refused in the same run after the dry run counts for the declaration (`default.run.tried-again`, 3.2).
+- **`deny` holds for every value of what is missing** (`access` and `time` always, the autonomy and the data class if the request does not name them). A rule that can look at something missing is not asked, whatever it would say, and a rule with such an exception does not count. Without the data class the same goes for every rule that is only for some classes, because the declaration can name another one. The answer names in `unchecked` what was missing. So a rule that says no only because something is missing never makes a `deny`, and `allow` or `refer` beside a name in `unchecked` means: allowed or referred, as far as could be seen; the declaration can still be denied for it, or be referred to a person. An example is a rule that allows mails only in office hours: at night the dry run says `allow` with `time` in `unchecked`, and the declaration decides. K07 can therefore end a run on every `deny`, and K02 can refuse a plan. K11 reads from the module what a rule can look at; one that takes the whole input counts as looking at everything.
+- **What a decision in a workflow binds to** (K07 LLD 3.1): K07 asks before it shows the task, shows the `parameters` of the answer and binds the decision to `params_hash`, together with type, tool with its version, and target. The later step declares exactly these parameters. Their normal form is that of themselves, so K11 gets the same hash, and a declaration with any other one is not what the person has decided. After `deny` there is nothing to decide about.
+- **Without the autonomy.** K07 cannot know how far the agent goes alone before the step has its task grant. K11 needs it in two places: the tool is admitted only up to a level (3.1, step 1), and a rule may look at it (3.2; none of the product does). A dry run without it leaves out the first, does not ask such a rule, and always says so with `autonomy` in `unchecked`. The declaration checks both with the token, and there a missing level is denied. So an action that a person has approved can still be denied with `autonomy_too_high`, and the task has to say that this part is open.
+- **No time for a rule.** A rule that does not answer within its 250 ms denies a declaration (3.2). In a dry run that is no `deny`, because it can be the load of the moment, but an error with the name of the rule (`503 k11.unavailable.rule_time`). A rule that fails for another reason denies here too, because it does so every time.
+- **Without parameters**, for a plan that does not know them yet, only the validation runs, and `complete` is false. A type that no declaration can pass yet gets the same error here (section 10). After a denial by the validation there is no hash either, but the `reason`.
+- **Who asks:** K02, K07 and K08 on their own account (purpose `system.action-check`), with the person and the agent in `on_behalf`; K07 always names an agent, because its steps have one. Every other component needs a token, or it would go around `rule.read`: K06 in a test with the token of the test (K11 cannot tell it from another one, so K06 answers for it); a person whom K03 allows `rule.read`, because the answer names the rules. An agent never gets it, since it must not learn who would deny its action (3.1).
+- **Halts** stop it like a declaration: those of the type and the tool, and also those of the area and the agent in `on_behalf`. The request does not name the other agents of the chain, so a halt of one of them shows only when the action is declared. With a token K11 knows them all. Whoever gets an error has no preview, and shows none.
 
 ---
 
@@ -385,12 +418,12 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5), and rule documents can be read (3.2). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle and the dry run of rules | Built part by part, the decision before what follows it |
+| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5), and rule documents can be read (3.2). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle of rules. A dry run (3.6) with another version of a rule document answers `not_built` too | Built part by part, the decision before what follows it |
 | The rules of an area (3.2) | Only the shipped rules are in force, in every area, and K11 itself takes them from its program. Nothing waits for a person yet: the only one of them that refers is about payments, and those are denied for now | Nobody can propose a rule yet, so the program and the database have the same ones |
 | Blocks of guardians (4) | K11 follows the events of K20 and keeps what proves a block. No execution uses it yet | It carries out no actions so far |
 | The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
-| Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
-| Every ticket has the principal as its requester (2, K03 LLD 3.2) | Every `ticket.create` is denied with the reason `requester_unknown`, at the declaration and again before the execution | K11 knows people by pseudonym only and cannot tell a ticket system yet who the requester is. K03 lets everybody open a ticket only because it is in their own name, so K11 sends none without it |
+| Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration and their dry run are refused with `not_built`, for `workflow.start` also a dry run without parameters | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
+| Every ticket has the principal as its requester (2, K03 LLD 3.2) | Every `ticket.create` is denied with the reason `requester_unknown`, in a dry run, at the declaration and again before the execution | K11 knows people by pseudonym only and cannot tell a ticket system yet who the requester is. K03 lets everybody open a ticket only because it is in their own name, so K11 sends none without it |
 | A target `self` is the principal's own (2.5, K03 LLD 3.2) | K11 knows the tool and the kind of such a target, but not whose it is, and the call to an adapter (`k11.tool.v1`) has no field for the person | K03 allows these actions because owner and principal are the same person, so an adapter that guesses could write into somebody else's mailbox. Nothing is executed yet. Before the first adapter is connected, K11 denies them like a ticket, until the adapter learns the person |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |

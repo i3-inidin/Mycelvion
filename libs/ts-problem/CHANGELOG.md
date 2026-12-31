@@ -9,3 +9,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Problems with origin and hops, created only from a component's error catalogue.
 - Reading problems from answers and from the last event of a stream.
 - `Catalogue.shared`: a catalogue with only the reasons every component has.
+- `not_supported`: the key of the text for people whose browser or network does not work with the platform.

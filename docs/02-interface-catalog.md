@@ -188,7 +188,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k20.stop.v1` (what a sender gets when nothing was forwarded or no answer came back) | K20 | K01, K11 | JSON Schema (problem body) | draft (stage 2), [file](../contracts/k20-stop.schema.yaml) |
 | `k20.routes.v1` (which requests a guardian takes for its tool) | K20 | K11 | JSON Schema | draft (stage 2), [file](../contracts/k20-routes.schema.yaml) |
 | `k20.configuration.v1` (tool, targets, routes and limits of one guardian) | Operator | K20 | JSON Schema | draft (stage 2), [file](../contracts/k20-configuration.schema.yaml) |
-| `k20.events.v1` | K20 | K11, K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
+| `k20.events.v1` | K20 | K11, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
 | `k21.incidents.v1` (incidents, reports of people, rules, obligations) | K21 | K01, K08, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 | `k21.configuration.v1` | operator | K21 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k21-configuration.schema.yaml) |

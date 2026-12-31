@@ -226,6 +226,7 @@
       "no_connection": "The platform does not answer. Please check your connection and try again.",
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
+      "not_supported": "This browser or the network in between is not supported. Please ask your administrator.",
       "other_session": "This page belongs to an earlier sign-in. Please load it again.",
       "paused": "The platform is paused. Please try again later.",
       "queued": "Your request is waiting for its turn. You do not have to do anything.",

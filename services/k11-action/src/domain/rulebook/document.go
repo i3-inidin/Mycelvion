@@ -111,8 +111,12 @@ func (r *Rule) Name() string {
 
 // concerns reports whether the rule is asked about an action of this type with data of this class.
 func (r *Rule) concerns(action, dataClass string) bool {
-	return (slices.Contains(r.ActionTypes, action) || slices.Contains(r.ActionTypes, "*")) &&
-		(len(r.DataClasses) == 0 || slices.Contains(r.DataClasses, dataClass))
+	return r.concernsType(action) && (len(r.DataClasses) == 0 || slices.Contains(r.DataClasses, dataClass))
+}
+
+// concernsType reports whether the rule is about actions of this type, at least with data of some class.
+func (r *Rule) concernsType(action string) bool {
+	return slices.Contains(r.ActionTypes, action) || slices.Contains(r.ActionTypes, "*")
 }
 
 // flaws returns what the contract cannot say about the members of a content among each other.
