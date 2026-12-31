@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.18 (who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 31 Dec 2026, draft 0.19 (what the review role sees 4.1; where the fact sheet comes from and when it changes 4.2; pilot mode of an area 5; who gets the data of an access request 3; what a proof package has, what it cannot prove, and when a request ends 3.4; who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -157,17 +157,41 @@ The package has nobody's words, no content and no objects of others. It names pe
 
 ## 4. Review role and fact sheet
 
-- **Review role** (`k17.reviewer`): K03 role with `audit.read` on configuration objects only: policy sets, purposes, data classes, model catalogue and routing rules, budgets and limits, retention settings, dashboards (aggregated, minimum 5 people), fact sheet, change history of these objects. Baseline policy forbids access to conversations, personal stores, usage per person and personal parts of evidence.
+### 4.1 Review role
+
+The members of the IDM group `reviewers`, e.g. a works council, see how their area is set up, and never what somebody does with it. K03 gives them four rights in their area (`default.review.reviewers-read`); the baseline has no exception for them.
+
+| The review role sees | Where | Right in K03 |
+|---|---|---|
+| Policy sets with all their versions, and how a proposed one would have decided | K03 | `policy.read` |
+| Rule documents for actions, with their versions | K11 | `rule.read` |
+| Agents, models, connectors and their admissions, with their versions | K04 | `registry.read` |
+| Purposes, data classes, providers and models with their location, retention, holders of personal data | K17: fact sheet and records of processing | `privacy.read` |
+| Routing rules, budgets and limits, dashboards (aggregated, at least 5 people) | K10, K16, K15 | none yet (8, L17-12) |
+
+The role does not have `audit.read`: K03 knows the area of an entry in the evidence chain, not its type, so the right would open every entry of the area with the pseudonyms in it. The history of a change comes from the versions of the object itself.
+
 - **People-related agents** (ADR-0026): admission waits for the review role's approval (works council, employees' trustee or equivalent) and a completed DPIA from the K17 template; the fact sheet lists the agent, its availability-only purpose and the boundary.
 - **Change notification:** configuration changes flagged `co_determination` (K03 LLD 5.2) notify the review role and can require its approval before activation (installation setting).
-- **AI fact sheet:** generated on every configuration change: purpose of the system, models and providers (with location), data classes per provider, human oversight (delegations, autonomy levels, approvals), limits of the assistant (abstention, status), retention, contacts. Serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts wording.
-- **Records of processing:** one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients (providers from K10), retention.
+
+### 4.2 Fact sheet and records of processing
+
+- **AI fact sheet** (`getFactSheet`): for everybody who uses the installation. It has what is true for every installation (what the system is for, how people keep control over agents, what the assistant cannot do), the purposes, the data classes, the providers of models with their location, the data classes each may receive at most, where data about people is kept and what an erasure does to it, and whom to ask (setting `CONTACT`; without it the sheet says that nobody is named). It serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts the wording.
+  - **Sources:** the catalogues of K03, the providers and models of K10 that are not withdrawn, the registry of holders (2). K17 reads them on its own account and copies what they say. Where a source says nothing, e.g. whether a provider trains with the data, the sheet says that it is not stated.
+  - **Current:** every ten minutes K17 compares the sheet with its sources. If it reads differently, the change goes to the evidence chain (`k17.configuration`, with the hash of the new sheet) and then to `k17.fact-sheet.changed`. If a source does not answer, the sheet stays as it is, its date of the last comparison stays too, and health says why. The first sheet is made when somebody asks for it, if no round has made it yet; without the sources there is none, and the answer is an error.
+  - **Forms:** JSON for K01, which can show the statements in the language of the reader by their ID, and markdown in English.
+- **Records of processing** (`getRecords`): one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients and retention, from the same comparison as the sheet. Recipients are the providers with a model that may receive at least one of these data classes, with their location; one with the location `local` is part of the installation. For the data protection officer and the review role (`privacy.read`).
 
 ---
 
 ## 5. Pilot mode
 
-Installation setting with start and end date and pilot groups. Effects: K03 policy limits access to pilot groups; K01 banner and fact sheet link; K15 measures pilot targets daily. Leaving pilot mode is a configuration change with evidence.
+A setting of an area with start, end and the groups that take part (`setPilot`, right `pilot.manage`, by default for the group `feature-admins`). It belongs to an area because the policy set that limits access does too (K03 LLD 5.1), and because nobody decides for another area (I-15).
+
+- **What it does:** it tells people. K01 shows a banner and the way to the fact sheet (K01 LLD 4), and K15 measures the pilot targets daily.
+- **What it does not do:** keep anybody out. For that the policy set of the area has a rule that forbids what people outside the pilot groups may not do. K17 does not write this rule and does not check that it is there; the README has an example.
+- **States:** `planned` until the start, `running` until the end, then `over`: the pilot does not end by itself, because leaving it is a decision. Health says that a pilot is over until somebody ends it or moves the end.
+- **Changes** are configuration changes with evidence (`k17.configuration`, `enabled`, `changed` or `disabled`, with the hash of the setting), written before the change counts. The same setting again changes nothing.
 
 ---
 
@@ -199,3 +223,6 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-8 | How long K17 keeps its own requests and proof packages | Three years, like the class `standard` of the evidence chain; the operator can change it |
 | L17-9 | K02 takes all groups, and with them the areas, from people who leave. So every area can hold their data and open requests for them | K02 keeps the areas that a person had last until it erases them |
 | L17-10 | K03 (versions of the policies), K04 (owners of agents, versions, admissions) and K18 (feature switches) keep who has proposed, approved or changed something, and are not in the registry yet | Under `not_asked`: these pseudonyms belong to an office and prove who has decided; after the erasure in K02 they have no name any more |
+| L17-11 | Wording, language and contact of the fact sheet belong to the customer. The statements are in English, and another wording needs another version of K17 | K01 translates the statements by their ID; a text of the customer beside the sheet when one asks for it |
+| L17-12 | The review role cannot see routing rules (K10 shows them only with `model.manage`), budgets and limits (K16 shows them only with `cost.read`, which also opens the usage of people) and dashboards (K15 LLD, L15-4) | A right of its own for reading them at K10 and K16, without usage |
+| L17-13 | Approval of the review role (4.1): the contract of K04 has no place for it, `k03.policy-set.changed` does not say `co_determination`, and K03 does not wait for an approval before it activates a set | One change of the contracts of K03, K04 and K17 together |
