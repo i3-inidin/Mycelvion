@@ -85,12 +85,22 @@ func TestAnIDMLearnsWhereSomebodyNewIs(t *testing.T) {
 		answer := &server.Answer{Status: http.StatusCreated, Raw: made.Body, MediaType: made.MediaType}
 		return answer.WithHeader("Location", place), nil
 	})
-	response, text := entrance.asIDM(http.MethodPost, "/scim/v2/Users?attributes=id", `{"externalId":"7f1c"}`)
+	response, text := entrance.asIDM(http.MethodPost, "/scim/v2/Users", `{"externalId":"7f1c"}`)
 	if response.StatusCode != http.StatusCreated || response.Header.Get("Location") != place {
 		t.Errorf("status %d with %v, %s", response.StatusCode, response.Header, text)
 	}
-	if asked := entrance.directory.last().Query.Encode(); asked != "attributes=id" {
-		t.Errorf("K02 is asked for %q", asked)
+}
+
+func TestAnIDMLooksForSomebodyByTheParametersOfTheContract(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.directory.answers("listUsers", http.StatusOK)
+	asked := url.Values{"filter": {`externalId eq "7f1c"`}, "count": {"1"}}
+	response, text := entrance.asIDM(http.MethodGet, "/scim/v2/Users?other=7&"+asked.Encode(), "")
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("status %d, %s", response.StatusCode, text)
+	}
+	if got := entrance.directory.last().Query.Encode(); got != asked.Encode() {
+		t.Errorf("K02 is asked for %q", got)
 	}
 }
 
