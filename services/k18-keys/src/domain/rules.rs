@@ -137,6 +137,13 @@ impl Rule {
         self.keep_days.map(|days| DAY * days)
     }
 
+    /// Reports whether keys of the purpose can be destroyed: rings on request, others when nobody
+    /// needs a version any more.
+    #[must_use]
+    pub fn ends(&self) -> bool {
+        self.ring.is_some() || self.keep_days.is_some()
+    }
+
     /// Says what in the rule contradicts itself.
     fn fault(&self) -> Option<&'static str> {
         let has_ring = self.ring.is_some();

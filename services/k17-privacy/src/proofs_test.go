@@ -45,8 +45,9 @@ func TestAnErasureEndsWithItsProof(t *testing.T) {
 	if err := json.Unmarshal(found.files["certificates.json"], &certificates); err != nil || len(certificates) != 3 {
 		t.Errorf("certificates %s, %v", found.files["certificates.json"], err)
 	}
-	if text := string(found.files["request.json"]); !strings.Contains(text, `"component": "k19"`) {
-		t.Errorf("the package does not say who is not asked: %s", text)
+	about := string(found.files["request.json"])
+	if !strings.Contains(about, `"component": "k19"`) || !strings.Contains(about, `"after_restore": "A backup`) {
+		t.Errorf("the package does not say who is not asked, or what a restore does: %s", about)
 	}
 	last := s.Chain.Entries("k17.request")[len(wanted)-1]
 	if text := string(last.Fields); !strings.Contains(text, `"completed"`) ||

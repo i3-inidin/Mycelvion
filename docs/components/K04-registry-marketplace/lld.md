@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.20 (what is tested about the 5 ms of a check, and what is not measured, 7, 9; what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 31 Dec 2026, draft 0.21 (what is tested about the 5 ms of a check, and what is not measured, 7, 9; form of the ID of a tool 2.3; what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -81,11 +81,13 @@ Others ask about an entry by the name under which they use it, its **subject**:
 |---|---|
 | `agent` | ID of the entry; K02 keeps it as `admission_ref` of the agent definition |
 | `model` | ID in the model catalogue of K10 |
-| `tool` | ID of the tool in K11 |
+| `tool` | ID of the tool in K11, without a version |
 | `knowledge_space` | ID of the space in K09 |
 | `app` | Name of the system |
 | `workflow` | Name of the K07 definition |
 | `skill` | Name of the skill |
+
+A tool has an ID of the form that K11 and K20 use: 2 to 63 small letters, digits and hyphens, beginning with a letter or a digit. Under another one it could be admitted, but K11 could not call it. The ID must also not have the form of a UUID (`k04.invalid.request`). A halt names a tool by this ID (K14 LLD 2), and somebody in a hurry could take the ID of the entry for it, which would stop nothing. When no tool looks like that, such a halt can be refused as a mistake. The rule holds for what is registered from now on. An entry that is there keeps its subject and its admissions, and K04 does not report it: whoever has such a tool retires the entry and registers the tool under another ID.
 
 A subject never changes, and there is one active entry per kind, area and subject. An entry belongs to an area and can be admitted only there. Only models can belong to `installation`, a reserved name that no area has; every area may ask for the admission of such an entry, and each admission holds for one area.
 
@@ -201,12 +203,16 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 
 Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose last day is over; one of them ends each admission. Tests: work of an admission check, cache invalidation in K03 ≤ 10 s, four-eyes (K03 test cases), version rules, revalidation end to end with K21 and K08, skill withdrawal, stage 1 kind restriction.
 
-**The 5 ms of a check (1).** The tests of the unit do not measure the time, they count the work. A machine that is busy with something else changes the time, but not the work:
+**The 5 ms of a check (1).** A test of the work has replaced a test of the time. A machine that is busy with something else changes the time, but not the work, so the tests of the unit count that:
 
 - In a registry with 20,000 admitted models, PostgreSQL itself counts what 100 checks do. They read no table from its beginning and use no other tables than those of entries, versions and admissions. On average a check may use an index five times and read five rows in each of the three, and look at 30 pages of the database in all, while each table has 20,000 rows on hundreds of pages. It needs one row of each; the rest is room for what PostgreSQL looks up when it makes a plan.
 - A check asks the database one question and no other component.
 
-So a check does not become slower because the registry grows. Whether it keeps the 5 ms on a given machine is a question for a measurement of the whole platform, without the race detector of the tests. There is none for K04 yet (9).
+So a check does not become slower because the registry grows.
+
+Nothing that was proven is lost. The test of the time took the best of five rounds on a CI runner, with the race detector. Green, it said that this runner had been fast enough once, not that an installation is; red, it could not tell a slow check from a busy runner. What it was there for, that a check stays fast in a full registry, is now tested on every machine alike, and more strictly: a lost index is found also where a fast machine would hide it.
+
+The new test does not see a check that does the same work more slowly. Whether K04 keeps the 5 ms is a question for a measurement of the whole platform, without the race detector. There is none for K04 yet (9).
 
 ---
 

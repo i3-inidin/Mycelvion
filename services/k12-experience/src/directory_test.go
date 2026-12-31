@@ -76,6 +76,13 @@ func (d *directory) know(person wire.Pseudonym, state string, cut time.Time) {
 	d.people[person] = known{state, cut}
 }
 
+// forget lets K02 know nothing of a person any more, as after a restore.
+func (d *directory) forget(person wire.Pseudonym) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.people, person)
+}
+
 // fail lets every question fail with a reason; an empty one ends that.
 func (d *directory) fail(reason string) {
 	d.mu.Lock()

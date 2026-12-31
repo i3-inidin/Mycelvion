@@ -27,18 +27,18 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 |---|---|---|
 | `k01.api.v1` | 0.14 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.2 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.11 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
-| `k02.identity.v1` | 0.26 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k01.web.v1` | 0.12 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
+| `k02.identity.v1` | 0.27 | called: `pushAuthorization`, `token`, `endSession`, and `listGroupMembers` for the role `incident-admins`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.events.v1` | 0.4 | followed: `mycelvion.k02.persons`, for who has left |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
-| `k04.registry.v1` | 0.10 | called: `listDirectory` |
+| `k04.registry.v1` | 0.11 | called: `listDirectory` |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
-| `k11.action.v1` | 0.11 | called: approvals and executions |
+| `k11.action.v1` | 0.12 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
-| `k17.privacy.v1` | 0.8 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.privacy.v1` | 0.10 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |
 | `k21.incidents.v1` | 0.6 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k21.report.v1` | 0.2 | followed: `mycelvion.k21.incidents`, for the consequence `notify` and the end of an incident |
@@ -79,7 +79,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 
 K02's configuration names K01 in `clients` as `k01`, with the redirect address `<ISSUER>/signed-in`.
 
-**Browsers do not accept the certificate that this version needs.** It has to be signed with ML-DSA. Until K01 can show another one, a TLS proxy of the operator stands in front of the outer door. Part 4 of the LLD, section "Deviations", says why, how, and until when. The proxy must not collect the events of a stream, and must allow answers that take several minutes.
+**Browsers do not accept the certificate that this version needs.** It has to be signed with ML-DSA. Until K01 can show another one, a TLS proxy of the operator stands in front of the outer door. Part 4 of the LLD, section "Deviations", says why, how, and until when. The proxy must leave the headers `Sec-Fetch-*` of the browser as they are, or nobody can sign in (`invalid.browser`). It must not collect the events of a stream, and must allow answers that take several minutes.
 
 ## Operations
 
@@ -89,7 +89,7 @@ Health as in every unit. The notice `certificate for the outside` says from 14 d
 
 When the unit ends at its start with `the web application is damaged or belongs to another version`, somebody has changed the files in `/application` or mounted others there. Start it from the image as it was published. There is no setting for another application.
 
-When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
+When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address, and `not allowed at all` that the versions of K01 and K02 do not fit together. The same line has K02's own code, and that of the component behind it when K02 is halted. `no Sec-Fetch-Site` for everybody means that the TLS proxy takes this header away; for one person it means that their browser is too old.
 
 K01 needs K02 every two to three minutes for each session in use, or every tenth of the time that K02 lets a session rest if that is shorter. When K02 does not answer, the sessions stay, and the token that K01 has works until it runs out, for five minutes at most. After that requests fail with 503 until K02 is back. Every other failure of K02 lets the requests fail at once, and K01 asks again after ten seconds: `k02 does not say how long the session waits` means that K02 is older than K01.
 

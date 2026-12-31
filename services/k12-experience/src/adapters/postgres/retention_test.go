@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -101,7 +102,9 @@ func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	} {
 		tell := made.Return
 		if each.leave {
-			tell = made.Leave
+			tell = func(ctx context.Context, person wire.Pseudonym, at time.Time) error {
+				return made.Leave(ctx, person, at, at)
+			}
 		}
 		if err := tell(ctx, anna, day(each.day)); err != nil {
 			t.Fatal(err)
@@ -119,6 +122,44 @@ func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	}
 }
 
+// knows reports whether Anna, who has the only store, counts at a time as somebody of whom K12 has heard.
+func (s *stage) knows(at time.Time) bool {
+	s.t.Helper()
+	owners, err := s.Owners(s.t.Context(), at)
+	if err != nil || len(owners) != 1 {
+		s.t.Fatalf("the owners are %v, %v", owners, err)
+	}
+	return owners[0].Noted
+}
+
+// The clock of K02 is 40 days behind, and K12 hears the same event twice. Only news from after the time of K02
+// takes the note away.
+func TestTheTimeOfHearingCounts(t *testing.T) {
+	made, ctx := open(t), t.Context()
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	left := noon.AddDate(0, 0, -40)
+	for _, heard := range []time.Time{noon, noon.AddDate(0, 0, 1)} {
+		if err := made.Leave(ctx, anna, left, heard); err != nil {
+			t.Fatal(err)
+		}
+		if early, found := made.gone(heard), made.gone(heard.Add(time.Second)); len(early) != 0 || len(found) != 1 {
+			t.Errorf("heard at %s: found %v too early, and then %v", heard, early, found)
+		}
+		// A note whose hearing has not come yet is none for the comparison.
+		if made.knows(heard.Add(-time.Second)) || !made.knows(heard) {
+			t.Errorf("heard at %s: known too early, or not then", heard)
+		}
+	}
+	if err := made.Return(ctx, anna, left.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if found := made.gone(noon.AddDate(1, 0, 0)); len(found) != 0 {
+		t.Errorf("who is back is still noted: %v", found)
+	}
+}
+
 // Ben has no store, so nothing is noted about them.
 func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 	made, ctx := open(t), t.Context()
@@ -126,7 +167,7 @@ func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, person := range []wire.Pseudonym{anna, ben} {
-		if err := made.Leave(ctx, person, noon); err != nil {
+		if err := made.Leave(ctx, person, noon, noon); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -135,7 +176,7 @@ func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 	if len(before) != 1 || before[0].Person != anna {
 		t.Fatalf("noted: %v", before)
 	}
-	if err := made.Leave(ctx, anna, late); err != nil {
+	if err := made.Leave(ctx, anna, late, late); err != nil {
 		t.Fatal(err)
 	}
 	if err := made.Drop(ctx, before[0]); err != nil || len(made.gone(later)) != 1 {
@@ -151,7 +192,7 @@ func TestOnlyTheStoreThatAProcessEndsGoes(t *testing.T) {
 	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
 		t.Fatal(err)
 	}
-	if err := made.Leave(ctx, anna, noon); err != nil {
+	if err := made.Leave(ctx, anna, noon, noon); err != nil {
 		t.Fatal(err)
 	}
 	process := made.gone(noon.AddDate(0, 0, 1))[0].Process

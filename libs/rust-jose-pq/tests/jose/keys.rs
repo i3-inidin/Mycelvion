@@ -98,6 +98,27 @@ fn a_set_keeps_old_versions_for_verification() {
 }
 
 #[test]
+fn a_newer_set_can_have_only_newer_keys() {
+    let key = |name| Signer::new(name).public();
+    let set = KeySet::new([key("k11.receipt/post-quantum@2")]).unwrap();
+    let nothing = KeySet::default();
+    for (name, with, without) in [
+        ("k11.receipt/post-quantum@3", true, true),
+        ("k11.receipt/classical@1", true, true),
+        ("k11.receipt/post-quantum@1", false, true),
+        ("k11.receipt/post-quantum@2", false, true),
+        ("k11.receipt/post-quantum@03", false, false),
+        ("k11.receipt/post-quantum", false, false),
+        ("k11.receipt@3", false, false),
+        ("k19.action-token/post-quantum@3", false, false),
+        ("", false, false),
+    ] {
+        assert_eq!(set.may_lack("k11.receipt", name), with, "{name}");
+        assert_eq!(nothing.may_lack("k11.receipt", name), without, "{name}");
+    }
+}
+
+#[test]
 fn a_set_with_one_unusable_key_is_unusable() {
     let good = serde_json::to_value(Signer::new("a/b@1").public()).unwrap();
     let mut bad = good.clone();

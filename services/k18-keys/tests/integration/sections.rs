@@ -112,6 +112,17 @@ async fn a_section_waits_for_k13_and_keeps_its_name() {
     assert_eq!(section.id.as_str(), names[0]);
 }
 
+/// Lets K13 sign a checkpoint.
+pub async fn checkpoint(bench: &Bench) {
+    let key = KeyRef::parse("k13.checkpoint/post-quantum@1").unwrap();
+    let checkpoint = SignOrder {
+        purpose: "k13.checkpoint".to_owned(),
+        keys: vec![(Algorithm::EdDsa, None), (Algorithm::MlDsa65, Some(key))],
+        inputs: vec![Input::Statement(b"tree".to_vec()), Input::Mu([7; 64])],
+    };
+    bench.facade.sign(&call("k13"), checkpoint).await.unwrap();
+}
+
 #[tokio::test]
 async fn keys_stop_when_k13_is_too_far_behind() {
     let bench = Bench::new(None).await;
@@ -124,13 +135,7 @@ async fn keys_stop_when_k13_is_too_far_behind() {
     assert_eq!(json!(bench.facade.health())["state"], "halted");
 
     // K13 signs its checkpoints even so, or it could never come back.
-    let key = KeyRef::parse("k13.checkpoint/post-quantum@1").unwrap();
-    let checkpoint = SignOrder {
-        purpose: "k13.checkpoint".to_owned(),
-        keys: vec![(Algorithm::EdDsa, None), (Algorithm::MlDsa65, Some(key))],
-        inputs: vec![Input::Statement(b"tree".to_vec()), Input::Mu([7; 64])],
-    };
-    bench.facade.sign(&call("k13"), checkpoint).await.unwrap();
+    checkpoint(&bench).await;
     *bench.evidence.is_away.lock().unwrap() = false;
     bench.facade.hand_over().await.unwrap();
     bench.sign("k19", TOKEN).await.unwrap();

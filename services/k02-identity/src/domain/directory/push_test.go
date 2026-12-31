@@ -17,7 +17,7 @@ var grace = directory.Subject{Issuer: issuer, ID: "4b2a"}
 
 // profile returns what an IDM pushes about somebody with a user name.
 func profile(user string) directory.Profile {
-	return directory.Profile{Active: true, Names: directory.Names{Display: "Ada", User: user}}
+	return directory.Profile{Active: new(true), Names: directory.Names{Display: "Ada", User: user}}
 }
 
 // enrol fails the test when a person is refused.

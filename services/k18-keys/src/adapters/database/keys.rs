@@ -8,6 +8,7 @@ use time::OffsetDateTime;
 
 use crate::domain::Refusal;
 use crate::domain::keys::{KeyTable, KeyVersion, Kind, Published, reference};
+use crate::domain::rules::Operation;
 
 const VERSION: &str = "SELECT * FROM keys WHERE key = $1 AND version = $2";
 
@@ -38,11 +39,16 @@ const ADD: &str = "WITH added AS (
     )
     SELECT count(*) FROM added";
 
+/// Leaves out the versions of a ring that is destroyed as a whole; only one version has an `@`.
 const DUE: &str = "SELECT due.* FROM unnest($1, $2) AS rule (purpose, latest)
     CROSS JOIN LATERAL (
         SELECT * FROM keys
         WHERE keys.purpose = rule.purpose AND replaced_at IS NULL AND destroyed_at IS NULL
             AND (active_from <= latest OR locked_at IS NOT NULL)
+            AND NOT EXISTS (
+                SELECT FROM destructions
+                WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions)
+                    AND strpos(destructions.subject, '@') = 0)
         ORDER BY active_from LIMIT 100
     ) AS due
     ORDER BY due.purpose, due.active_from";
@@ -62,6 +68,11 @@ const EXPIRED: &str = "SELECT expired.* FROM unnest($1, $2) AS rule (purpose, la
 
 const LOCK: &str = "UPDATE keys SET locked_at = $3
     WHERE key = $1 AND version = $2 AND locked_at IS NULL AND destroyed_at IS NULL";
+
+const BEGUN: &str = "SELECT EXISTS (
+        SELECT FROM journal
+        WHERE entry::jsonb @> jsonb_build_object('operation', $1, 'result', 'requested',
+            'keys', jsonb_build_array($2)))";
 
 /// The first number of the lock says what it is for. A connection that has it gets it again.
 const KEEP_HOUSE: &str = "SELECT pg_try_advisory_lock(0x6b313868, 1)";
@@ -185,6 +196,18 @@ impl KeyTable for Database {
             ];
             answered(session.execute_typed(LOCK, &named)).await?;
             Ok(())
+        })
+    }
+
+    fn has_begun<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 2] = [
+                (&Operation::Create.name(), Type::TEXT),
+                (&version.as_str(), Type::TEXT),
+            ];
+            let answer = answered(session.query_typed_one(BEGUN, &named)).await?;
+            Ok(answer.try_get(0).map_err(Fault::from)?)
         })
     }
 

@@ -8,9 +8,12 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 )
 
-func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
+// example returns the configuration that the README names.
+func example(t *testing.T) *installation.Installation {
+	t.Helper()
 	text, err := os.ReadFile("../../tests/configuration.json")
 	if err != nil {
 		t.Fatal(err)
@@ -19,20 +22,34 @@ func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return read
+}
+
+func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
+	read := example(t)
 	mailbox, known := read.Target("smtp:mailbox/self")
 	if !known || !mailbox.Own() || mailbox.Kind != "mailbox" || mailbox.DataClass != "internal" {
 		t.Errorf("mailbox %+v, %t", mailbox, known)
 	}
 	company, known := read.Target("erp:company-01")
-	if !known || company.Area != "default" || company.Resource != "company-01" {
+	if !known || company.Tool != "erp-payments" || company.Area != "default" || company.Resource != "company-01" {
 		t.Errorf("company %+v, %t", company, known)
-	}
-	gateway, known := read.Tool("mail-gateway")
-	if !known || gateway.Guardian == nil || gateway.Guardian.Name != "k20" {
-		t.Errorf("tool %+v, %t", gateway, known)
 	}
 	if len(read.Domains) != 1 || read.Domains[0] != "example.org" {
 		t.Errorf("domains %q", read.Domains)
+	}
+}
+
+func TestTheConfigurationSaysHowAToolIsReached(t *testing.T) {
+	read := example(t)
+	gateway, known := read.Tool("mail-gateway")
+	if !known || gateway.Adapter != "k11-adapter-smtp" || gateway.Guardian != nil {
+		t.Errorf("tool %+v, %t", gateway, known)
+	}
+	// K20 has the same tool in the example of its own configuration.
+	payments, known := read.Tool("erp-payments")
+	if !known || payments.Guardian == nil || payments.Guardian.Name != "k20" {
+		t.Errorf("tool %+v, %t", payments, known)
 	}
 }
 
@@ -53,8 +70,8 @@ func TestAConfigurationThatMeansSomethingElseIsRefused(t *testing.T) {
 			{"id": "mail", "adapter": "k11-adapter-smtp",
 			 "guardian": {"name": "k20-smtp", "endpoint": "smtp://k20-smtp:8465"}}]}`,
 		"a target of no tool": `{"domains": [], "tools": [` + relay + `], "targets": [
-			{"name": "erp:company-01", "tool": "erp", "kind": "erp-payment", "area": "default",
-			 "data_class": "public"}]}`,
+			{"name": "erp:company-01", "tool": "erp-payments", "kind": "erp-payment",
+			 "area": "default", "data_class": "public"}]}`,
 		"a target of no area": `{"domains": [], "tools": [` + relay + `], "targets": [
 			{"name": "smtp:mailbox/invoices", "tool": "mail", "kind": "mailbox", "data_class": "public"}]}`,
 	}

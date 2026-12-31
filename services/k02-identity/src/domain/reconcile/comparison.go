@@ -54,6 +54,8 @@ type comparison struct {
 	// whether it still has the first of them.
 	left  map[string]int
 	doubt error
+	// unnamed counts the people whose names could not be compared, because the key of the names is halted.
+	unnamed int
 }
 
 // newComparison returns a comparison that has not begun.
@@ -70,7 +72,7 @@ func (c *comparison) run(ctx context.Context) Result {
 	switch {
 	case errors.Is(err, errSilence):
 		result.Outcome = Unreachable
-	case err != nil || len(c.left) > 0:
+	case err != nil || len(c.left) > 0 || c.unnamed > 0:
 		result.Outcome = Partial
 	}
 	if err != nil && ctx.Err() != nil {
@@ -221,11 +223,13 @@ func (c *comparison) follow(ctx context.Context, entries []Entry) error {
 			Subject: directory.Subject{Issuer: c.connection.Issuer, ID: entry.Subject},
 			Active:  *entry.Active, Names: entry.Names, Groups: entry.Groups,
 		}, c.listing)
-		if errors.Is(err, directory.ErrUnusable) {
+		switch {
+		case errors.Is(err, directory.ErrUnusable):
 			c.left[unusable]++
 			continue
-		}
-		if err != nil {
+		case errors.Is(err, directory.ErrNamesHalted):
+			c.unnamed++
+		case err != nil:
 			return err
 		}
 		c.count(ctx, changed)
@@ -252,6 +256,10 @@ func (c *comparison) notice() string {
 	}
 	for _, reason := range slices.Sorted(maps.Keys(c.left)) {
 		texts = append(texts, fmt.Sprintf("people not compared, because %s: %d", reason, c.left[reason]))
+	}
+	if c.unnamed > 0 {
+		texts = append(texts, fmt.Sprintf("names not updated and new people not taken in, because the key k02.data is "+
+			"halted: %d; everything else about them counts already", c.unnamed))
 	}
 	if c.doubt != nil {
 		texts = append(texts, fmt.Sprintf("asked for one person: %v", c.doubt))

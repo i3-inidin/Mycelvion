@@ -70,8 +70,11 @@ jobs:
       - name: Compare with the contracts of the base
         if: ${{ !cancelled() }}
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: tools/contracts/check-compatibility.sh "$BASE"
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="$(tools/ci/base.sh "$EVENT" "$BEFORE")"
+          tools/contracts/check-compatibility.sh "$base"
       - name: Lint OpenAPI and AsyncAPI with the repository ruleset
         if: ${{ !cancelled() }}
         run: tools/lint-contracts.sh

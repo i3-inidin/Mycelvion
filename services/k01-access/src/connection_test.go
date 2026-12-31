@@ -35,9 +35,7 @@ func (e *entrance) signedInOver(address, connection string) {
 
 func TestAWrongLinkLeavesNothingBehind(t *testing.T) {
 	entrance := enter(t, nil)
-	entrance.kernel.Issuer.Fail("invalid_request")
 	_, text := entrance.open(http.MethodGet, "/sign-in?connection=partnres")
-	entrance.kernel.Issuer.Fail("")
 	if link := linkToSignIn(t, text); link != "/sign-in" {
 		t.Errorf("the link leads to %q", link)
 	}

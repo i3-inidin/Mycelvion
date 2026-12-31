@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
 // patch puts operations into a request.
@@ -115,6 +117,33 @@ func TestWhatIsNotUnderstoodChangesNothing(t *testing.T) {
 		}
 		if found := running.send(http.MethodGet, place, ""); found.text("displayName") != "Ada Example" {
 			t.Errorf("%s: the first operation has its effect", test.operations)
+		}
+	}
+}
+
+func TestAChangeWithoutActiveIsNoSuspension(t *testing.T) {
+	running := start(t)
+	place := running.create()
+	// The person is suspended because of a listing, not because of a push.
+	for subject, person := range running.people.All {
+		person.State, person.Source = directory.Suspended, directory.Reconcile
+		running.people.All[subject] = person
+	}
+	for _, test := range []struct {
+		operation string
+		source    directory.Source
+	}{
+		{`{"op": "replace", "path": "displayName", "value": "Al"}`, directory.Reconcile},
+		{`{"op": "replace", "path": "active", "value": false}`, directory.SCIM},
+	} {
+		answer := running.send(http.MethodPatch, place, patch(test.operation))
+		if answer.status != http.StatusOK || answer.text("active") != "false" || answer.text("displayName") != "Al" {
+			t.Errorf("%s: %+v", test.operation, answer)
+		}
+		for _, person := range running.people.All {
+			if person.Source != test.source {
+				t.Errorf("%s: kept by %s", test.operation, person.Source)
+			}
 		}
 	}
 }

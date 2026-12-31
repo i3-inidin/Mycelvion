@@ -3,11 +3,14 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -18,7 +21,8 @@ func verdict(id wire.ID, body map[string]any) client.Input {
 	return sends(map[string]string{"request": string(id)}, body)
 }
 
-// leftOpen returns an erasure of Mia in which K09 has left two objects of others to the controller.
+// leftOpen returns an erasure of Mia in which K09 has left two objects of others to the controller. The real K09
+// lists none so far, because it cannot look for a person in objects of others (K09 LLD 3.7).
 func (s *stage) leftOpen() (made dataRequest, first, second wire.ID) {
 	s.t.Helper()
 	made, first, second = s.opens(mia, "erasure"), wire.NewID(), wire.NewID()
@@ -59,6 +63,106 @@ func TestWhoSettlesWhatIsLeftOpen(t *testing.T) {
 	if code := s.call(dora, "decideRequest", settle, nil); code != "" {
 		t.Errorf("when K09 is back: %q", code)
 	}
+}
+
+// settled returns the entries about settlements, with the place of each in the evidence chain.
+func (s *stage) settled() (places []wire.EvidenceRef, counts []int, hashes []wire.Hash) {
+	s.t.Helper()
+	leaves := s.Chain.Leaves()
+	for place, entry := range s.Chain.Entries("") {
+		var fields struct {
+			Change string    `json:"change"`
+			Count  int       `json:"objects_count"`
+			Hash   wire.Hash `json:"objects_hash"`
+		}
+		if entry.Type != "k17.request" {
+			continue
+		}
+		if err := json.Unmarshal(entry.Fields, &fields); err != nil {
+			s.t.Fatal(err)
+		}
+		if fields.Change == "settled" {
+			places = append(places, wire.EvidenceRef{Sequence: uint64(place), Hash: leaves[place]})
+			counts, hashes = append(counts, fields.Count), append(hashes, fields.Hash)
+		}
+	}
+	return places, counts, hashes
+}
+
+// Without a proof of the decision nothing is erased (I-03). If the erasure fails, the entry about the decision has
+// no effect; the same decision then gets another one, which K09 names.
+func TestADecisionIsProvenBeforeAnythingIsErased(t *testing.T) {
+	s := start(t)
+	made, first, second := s.leftOpen()
+	erase := []wire.ID{second, first}
+	settle := verdict(made.ID, map[string]any{"decision": "settle", "holder": "k09", "erase": erase})
+	s.Chain.Fail("halted.provider")
+	if code := s.call(dora, "decideRequest", settle, nil); code != "halted.evidence" {
+		t.Errorf("without K13: %q", code)
+	}
+	s.Chain.Fail("")
+	if places, _, _ := s.settled(); len(places) != 0 || len(s.knowledge.orders()) != 0 {
+		t.Errorf("without a proof there are the entries %v and the orders %v", places, s.knowledge.orders())
+	}
+	s.knowledge.spoil("halted.halt_state")
+	if code := s.call(dora, "decideRequest", settle, nil); code != "halted.provider" {
+		t.Errorf("K09 erases nothing: %q", code)
+	}
+	if found := s.sees(mia, made.ID); found.State != "waiting_for_decision" || len(found.Decisions) != 0 {
+		t.Errorf("decided without an erasure: %+v", found)
+	}
+	s.knowledge.spoil("")
+	if code := s.call(dora, "decideRequest", settle, nil); code != "" {
+		t.Errorf("when K09 is back: %q", code)
+	}
+	slices.Sort(erase)
+	list := wire.SHA256([]byte(fmt.Sprintf(`["%s","%s"]`, erase[0], erase[1])))
+	places, counts, hashes := s.settled()
+	if !slices.Equal(counts, []int{2, 2}) || !slices.Equal(hashes, []wire.Hash{list, list}) {
+		t.Fatalf("proven are %v objects with the hashes %v", counts, hashes)
+	}
+	if named := s.knowledge.named(); !slices.Equal(named, places[1:]) {
+		t.Errorf("the order names %v instead of %v", named, places[1:])
+	}
+}
+
+// Somebody else's data can be under a legal hold. K17 then refuses the decision and names the object, not the
+// person, and only a hold on data of K09 counts.
+func TestALegalHoldKeepsAnObjectOfSomebodyElse(t *testing.T) {
+	s := start(t)
+	made, first, second := s.leftOpen()
+	s.knowledge.belongs(first, mats)
+	s.knowledge.belongs(second, dora)
+	s.decided(lars, s.propose(dora).ID, "confirm", "active")
+	body := proposal(mats)
+	body["holders"] = []string{"k09"}
+	var proposed hold
+	if code := s.call(lena, "proposeLegalHold", sends(nil, body), &proposed); code != "" {
+		t.Fatalf("propose: %q", code)
+	}
+	s.decided(lars, proposed.ID, "confirm", "active")
+	settling := func(objects ...wire.ID) client.Input {
+		return verdict(made.ID, map[string]any{"decision": "settle", "holder": "k09", "erase": objects})
+	}
+	ctx, cancel := callctx.With(t.Context(), callctx.NewCall("audit"))
+	defer cancel()
+	_, err := s.person(dora).Call(ctx, "decideRequest", settling(first, second), nil)
+	refused, _ := client.Received(err)
+	if refused == nil || refused.Code != "k17.conflict.legal_hold" {
+		t.Fatalf("the decision about an object under a hold: %v", err)
+	}
+	said := refused.Detail
+	if !strings.Contains(said, string(first)) || strings.Contains(said, string(second)) ||
+		strings.Contains(said, string(mats)) {
+		t.Errorf("the refusal says %q", said)
+	}
+	if places, _, _ := s.settled(); len(places) != 0 || len(s.knowledge.orders()) != 0 {
+		t.Errorf("there are the entries %v and the orders %v", places, s.knowledge.orders())
+	}
+	if code := s.call(dora, "decideRequest", settling(second), nil); code != "" {
+		t.Errorf("without that object: %q", code)
+	}
+	s.silent()
 }
 
 // The objects that the controller chooses are erased in their name, once, and all others stay.

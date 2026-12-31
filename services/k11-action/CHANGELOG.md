@@ -22,17 +22,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The rules of an execution: everything is checked before the action token is used up, then the action is sent once at the most, and a lost answer is `unresolved`. No operation uses them yet.
 - The database for executions: an action begins once, and its first outcome counts. With the outcome go the entries `h.execution` and `t.step`, the events `k11.execution.done` and `k11.execution.unresolved`, and the commit or the release at K16.
 - The rules of the product come into force once in every installation, signed and proven. Guardians get those in force and people can read them: `listRuleDocuments` and `getRuleDocument`.
-- The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.2). No operation uses it yet.
+- The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.3). Before the token is used the adapter says whether it could send this action; if not, `execute` will answer `422` or `501` (`k11.action.v1` 0.12.1). No operation uses it yet.
+- `evaluateDeclaration` of `k11.action.v1`: what K11 would say about an action, with its parameters in the form in which they will be declared and their hash, so that a person can decide about exactly that action in a workflow. Trying another version of a rule is not built yet.
 - K11 follows the blocks of guardians (`k20.events.v1`) and keeps those that prove that nothing was sent. An execution becomes `blocked` with one, also when its outcome was unknown before (`k11.events.v1` 0.9: `resolved_as` has the value `blocked`; there, in `k11.action.v1` 0.11 and in `h.execution`, `resolved_by` has the value `guardian`). When the tool has confirmed what its guardian has never sent, nobody can try again before somebody has looked.
 - `k11.configuration.v1` 0.2: only one tool can have a guardian, whose name is `k20`. The unit does not start with a second one, because it could not tell which of two guardians has reported a block, or with another name, because it would never find the events.
 
 ### Fixed
 
+- After an emergency rotation of the key of K19, K11 refused action tokens by the new key for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
 - No ticket leaves K11 whose requester the tool does not learn: `ticket.create` is denied with the reason `requester_unknown` until K11 can tell the tool who it is.
 - A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 
 ### Changed
 
+- `k11.action.v1` 0.12: K07 may ask for a dry run, its answer has the parameters, and the tool has to be named. The answer names the reason of a denial by the validation, and with `unchecked` what the dry run did not know: the autonomy of the agent, the class of the data, what K03 decides, and when the action is declared. `deny` holds for every value of what is missing. A rule without enough time is an error in a dry run and no `deny` (`k11.errors.v1` 0.4).
+- K07 learns from a declaration, too, which step denied it, why, and which rules had a say. The program of an agent still learns only `deny`.
 - A list of rule documents leaves out their tests; a proposal and the answer about one version always have them (`k11.action.v1` 0.10, `k11.rulebook.v1` 0.3).
 - `k11.action.v1` 0.9: the version of a tool has the form K04 gives it, the answer names the entry that ends the attempt (`step_evidence`), and a declaration has no member `task` any more, because nothing read it.
 - `k11.events.v1` 0.7: agents, tools, types of actions and the reason of a block have the forms of the contracts they come from.

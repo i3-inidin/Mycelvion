@@ -127,6 +127,22 @@ $defs:
         type: array
         items: { $ref: "common.yaml#/$defs/Id" }
       note: { type: string }
+      repetition: { $ref: "#/$defs/Repetition" }
+  Repetition:
+    description: >
+      The last time that the holder had to carry out an erasure again, because its database did not know it any
+      more, usually after a restore from a backup. It says what holds now; the state of the part stays as it was
+    type: object
+    required: [at, result]
+    properties:
+      at:
+        description: When the holder learned of it
+        $ref: "common.yaml#/$defs/Timestamp"
+      result:
+        description: As in Confirmation; refused_legal_hold means that the data is there again as long as the hold lasts
+        type: string
+        enum: [done, nothing_held, partial, refused_legal_hold]
+      note: { type: string }
   Confirmation:
     description: What a holder has done for a request. The certificate of the call names the holder.
     type: object
@@ -172,6 +188,42 @@ $defs:
         description: What the holder left out and why, in fixed words of its own; never content or a name
         type: string
         maxLength: 500
+      repeated:
+        description: >
+          Only for an erasure from listErasures whose data had come back: when the holder has learned that it
+          has to carry it out again. The same time means the same repetition; its result can still change, from
+          refused_legal_hold to another one
+        $ref: "common.yaml#/$defs/Timestamp"
+  RequestCheck:
+    type: object
+    required: [wanted]
+    properties:
+      wanted:
+        type: boolean
+        description: >
+          false when the controller has refused the request: the holder drops it and touches nothing of the person
+  ErasureList:
+    type: object
+    required: [erasures]
+    properties:
+      erasures:
+        type: array
+        maxItems: 100
+        items: { $ref: "#/$defs/ConfirmedErasure" }
+      next: { description: Where the following page starts; missing in the last one, $ref: "common.yaml#/$defs/Id" }
+  ConfirmedErasure:
+    description: An erasure that a holder has confirmed, as the events named it
+    type: object
+    required: [request, subject, due, round]
+    properties:
+      request: { $ref: "common.yaml#/$defs/Id" }
+      subject:
+        description: >
+          The pseudonym with which the holder was asked. After the erasure in K02 it leads to nobody any more,
+          and it is still what the data in a backup is found by
+        $ref: "#/$defs/Person"
+      due: { $ref: "common.yaml#/$defs/Timestamp" }
+      round: { type: integer, minimum: 1, description: The last one that the holder has confirmed }
   DestroyedKey:
     description: >
       An order to K18 to destroy a ring of the person. A ring is there twice when something could come under

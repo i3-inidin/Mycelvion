@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.27.0
+version: 0.28.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -166,8 +166,8 @@ system_purposes:
       LLD 4). Everything in it is test data, and nothing it does has an effect
   - id: system.action-check
     description: >
-      Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed
-      change (K08); nothing is decided or executed
+      Ask K11 what it would say about an action, before a task plan is signed (K02), for a proposed
+      change (K08) or before a person decides about it in a workflow (K07); nothing is decided or executed
   - id: system.rulebook
     description: Read the rule documents in force from K11 (K20 LLD 2)
   - id: system.tool-call

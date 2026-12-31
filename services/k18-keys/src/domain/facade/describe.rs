@@ -45,7 +45,8 @@ impl Facade {
     ///
     /// # Errors
     ///
-    /// Returns [`Refusal::Rule`], [`Refusal::Unknown`], or that the table cannot be read.
+    /// Returns [`Refusal::Rule`], [`Refusal::Unknown`], [`Refusal::Evidence`] while nobody knows
+    /// what is destroyed, or that the table cannot be read.
     pub async fn describe(&self, call: &Call, version: &KeyRef) -> Result<Description, Refusal> {
         let found = self.described(call, version).await;
         self.noted(Record::of(call, "getKey"), found).await
@@ -53,6 +54,7 @@ impl Facade {
 
     async fn described(&self, call: &Call, version: &KeyRef) -> Result<Description, Refusal> {
         let rule = self.admission.any_rule(call, version.purpose())?;
+        self.admission.comparison().check(rule)?;
         let found = self.table.version(version).await?;
         let mut found = found.ok_or_else(|| Refusal::Unknown(version.to_string()))?;
         if found.locked_at.is_none() && self.admission.is_halted(version) {

@@ -14,7 +14,7 @@ Built so far are the catalogue (providers, models with their quality results, an
 | `k10.configuration.v1` | 0.3 | read at the start |
 | `k10.events.v1` | 0.4 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality`, `k10.rules.changed`; `k10.step.refused` not yet |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
-| `k04.registry.v1` | 0.10 | called: `checkAdmission` for models |
+| `k04.registry.v1` | 0.11 | called: `checkAdmission` for models |
 | `k04.events.v1` | 0.3 | watched: changes of admissions and entries, which end kept answers early |
 | `k02.identity.v1` | 0.22 | called: `getFacts` for the groups of a person, if an area has rules for groups |
 | `k10.provider.v1` | 0.3 | called: `generateAt`, `embedAt` and `rerankAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
@@ -57,6 +57,8 @@ Providers, models and rules are not settings. A person with the right `model.man
 Health as in every unit. One log line per request, without content. The notice `events of the catalogue` in the health report says since when events wait because the event transport does not take them; the change itself is in effect.
 
 Each instance has a circuit breaker of its own for every provider. The operation `health` shows them to K15 (`degraded` if one is not closed), and the event `k10.provider.state` tells every change; if the event transport is away, only the last state is told later.
+
+Every call to a provider has two entries `f.model`: one with the result `sent` before the provider gets anything, and one with its end. Without K13 nothing is sent. The error `k10.halted.call_unproven` means that a provider may have the data, but the caller has no answer, because K13 did not confirm the end with the token of the person or agent. Its origin says why: a refusal of K02 or `k13.forbidden.identity` when the access of the person ended during the call; otherwise K02 or K13 did not answer. The log line of the call says whether K10 has written the end on its own account. The entry that the error names says which model and provider it was (LLD 3.6).
 
 The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did not take. The caller has got its answer; the amount is in the entry `f.model` of the run that the log line names, and is missing in the budgets and reports of K16.
 

@@ -18,7 +18,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.63.0
+version: 0.67.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -96,15 +96,16 @@ types:
       rights_age_s: { type: number, note: "age of the indexed rights at release; only with rights_check index" }
       index_generation: { type: number }
   f.model:
-    version: 2
+    version: 3
     writers: [k10]
     fields:
       model: { type: ref, note: "absent only when no model was called (result refused)" }
       provider: { type: short_text }
       data_class: { type: code }
       routing_rule: { type: ref, note: "area whose rules applied, with their revision, e.g. sales@12" }
-      result: { type: code, values: [complete, broken, stopped, failed, refused], note: "one entry per provider that received the call. broken: the answer broke off; stopped: ended by the caller, its deadline or a halt; failed: no answer; refused: no model may or can take the call, so nothing left K10" }
-      reason: { type: code, note: "error code, unless the result is complete" }
+      result: { type: code, values: [sent, complete, broken, stopped, failed, refused], note: "two entries per provider that gets the call. sent: written before anything goes to the provider, which may have the data from then on. The end follows. broken: the answer broke off; stopped: ended by the caller, its deadline or a halt; failed: no answer; refused: no model may or can take the call, so nothing left K10" }
+      reason: { type: code, note: "error code, unless the result is sent or complete" }
+      refers_to: { type: ref, note: "only at an end: the entry f.model with the result sent that it belongs to, as <sequence>@<hash>. This is also the key of the end, so a call has one end. When the token of the person or agent does not count any more, K10 writes the end on its own account; it names nobody and has no area then, and the entry named here has both" }
       left_out: { type: ref_list, note: "models that could not be used, as reason:model, e.g. location:large-2" }
       tokens_in: { type: number }
       tokens_out: { type: number }
@@ -113,7 +114,8 @@ types:
       task: { type: code }
       masked: { type: boolean }
       fallbacks: { type: number, note: "attempts of the same call with other models before this one" }
-      prompt_hash: { type: hash }
+      prompt_hash: { type: hash, note: "over the request as the caller sent it" }
+      sent_hash: { type: hash, note: "only with sent: over the texts and parameters as the provider gets them, after masking" }
       output_hash: { type: hash }
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
@@ -186,7 +188,8 @@ types:
     fields:
       original: { type: ref }
       derivatives: { type: ref_list }
-      request: { type: id }
+      request: { type: id, note: "with erasure: the request at K17" }
+      decision: { type: ref, note: "with erasure of objects that the controller has chosen: entry k17.request about it" }
       reason: { type: code, values: [source_deleted, erasure, retention, admin] }
       deletion_sequence: { type: number }
   k09.statement:

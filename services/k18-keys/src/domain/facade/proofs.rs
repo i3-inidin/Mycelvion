@@ -7,9 +7,11 @@ use std::time::{Duration, Instant};
 
 use mycelvion_callctx::Call;
 use mycelvion_contract::with_causes;
+use mycelvion_jose_pq::PublicKey;
 use mycelvion_wire::Timestamp;
 use serde::Serialize;
 
+use super::attest::JOURNAL;
 use super::wrap::new_data_key;
 use super::{Facade, stopped};
 use crate::domain::Refusal;
@@ -97,6 +99,11 @@ impl Proofs {
         }
     }
 
+    /// Gives the purposes that are not served their next chance at once.
+    pub(super) fn hurry(&self) {
+        self.write().tried = None;
+    }
+
     /// Keeps what the last attempt with a purpose has shown.
     fn note(&self, rule: &Rule, proof: &Result<(), Refusal>) {
         let mut known = self.write();
@@ -166,24 +173,46 @@ impl Facade {
     #[must_use]
     pub fn unserved(&self) -> Option<String> {
         let known = self.proofs.read();
-        let unserved = known.unserved.iter();
+        let unserved = self.faulty(&known).into_iter();
         let lines: Vec<String> = unserved
             .map(|(name, why)| format!("{name}: {why}"))
             .collect();
         (!lines.is_empty()).then(|| lines.join("; "))
     }
 
+    /// Leaves out what only waits for the comparison with the evidence chain. The key store has no
+    /// part in that, and the comparison has a notice of its own.
+    fn faulty<'a>(&self, known: &'a Known) -> Vec<(&'a str, &'a str)> {
+        let rules = self.admission.rules();
+        let waits = |purpose: &str| {
+            let rule = rules.of(purpose);
+            rule.is_some_and(|rule| self.admission.comparison().check(rule).is_err())
+        };
+        let unserved = known.unserved.iter();
+        unserved
+            .filter(|(purpose, _)| !waits(purpose))
+            .map(|(purpose, why)| (purpose.as_str(), why.as_str()))
+            .collect()
+    }
+
     /// Returns the health for other components. They learn what does not work; why is in the log.
     #[must_use]
     pub fn health(&self) -> Health {
         let known = self.proofs.read();
-        let unserved: Vec<&str> = known.unserved.keys().map(String::as_str).collect();
+        let unserved = self.faulty(&known).into_iter();
+        let unserved: Vec<&str> = unserved.map(|(purpose, _)| purpose).collect();
         let (state, reason) = if self.table.outage().is_some() {
             ("halted", Some("the journal cannot be written".to_owned()))
         } else if known.outage().is_some() {
             ("halted", Some("the key store serves nothing".to_owned()))
         } else if let Err(refusal) = self.admission.backlog().check() {
             ("halted", Some(refusal.to_string()))
+        } else if !self.admission.comparison().is_open() {
+            let reason = "nobody knows yet which keys are destroyed, so those that can end stop";
+            ("degraded", Some(reason.to_owned()))
+        } else if unserved.is_empty() && !self.admission.comparison().is_done() {
+            let reason = "not compared yet with what the evidence chain knows as destroyed";
+            ("degraded", Some(reason.to_owned()))
         } else if unserved.is_empty() {
             ("ready", None)
         } else {
@@ -208,8 +237,10 @@ impl Facade {
     async fn prove(&self) {
         let rules = self.admission.rules().iter();
         // The others have their keys only later. What serves the catalogue serves them, too.
-        let (catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
+        let (mut catalogue, others): (Vec<&Rule>, Vec<&Rule>) =
             rules.partition(|rule| rule.is_in_catalogue());
+        // Only the keys of the journal show which key store this is.
+        catalogue.sort_by_key(|rule| rule.purpose != JOURNAL);
         for rule in catalogue {
             if self.proofs.check(rule).is_ok() {
                 continue;
@@ -227,6 +258,7 @@ impl Facade {
     }
 
     async fn prove_purpose(&self, rule: &Rule) -> Result<(), Refusal> {
+        self.admission.comparison().check(rule)?;
         let target = Target::new(rule, None)?;
         for kind in rule.kinds() {
             let key = target.key(kind);
@@ -252,20 +284,30 @@ impl Facade {
         }
     }
 
-    /// Lets a key work once.
+    /// Lets a key that is in use work once.
     async fn probe(&self, version: &KeyVersion, record: &Record) -> Result<(), Refusal> {
         let now = Timestamp::now();
         if version.state(now) != State::Active {
             return Err(stopped(version, now));
         }
+        self.try_out(version, record).await
+    }
+
+    /// Lets a key work once, in whatever state it is. Nobody gets the result.
+    pub(super) async fn try_out(
+        &self,
+        version: &KeyVersion,
+        record: &Record,
+    ) -> Result<(), Refusal> {
         self.write(record, Outcome::Requested).await?;
         let works = match version.kind {
-            Kind::Signing(_) => {
+            Kind::Signing(algorithm) => {
                 let input = Input::of(PROBE, version)?;
                 let signature = self.store.sign(version, &input).await?;
-                let key = version.verification_key(now);
+                let raw = version.public_key.as_deref().unwrap_or_default();
+                let key = PublicKey::new(algorithm, None, raw);
                 let key = key.map_err(|error| Refusal::Defect(error.into()))?;
-                key.is_some_and(|key| key.verify(PROBE, &signature).is_ok())
+                key.verify(PROBE, &signature).is_ok()
             }
             Kind::Wrapping => {
                 let data_key = new_data_key()?;

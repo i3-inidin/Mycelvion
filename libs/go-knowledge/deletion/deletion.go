@@ -53,15 +53,16 @@ type entry struct {
 	Derivatives []wire.ID        `json:"derivatives,omitempty"`
 	Reason      knowledge.Reason `json:"reason"`
 	Request     wire.ID          `json:"request,omitzero"`
+	Decision    string           `json:"decision,omitempty"`
 	Sequence    int64            `json:"deletion_sequence"`
 }
 
 // Delete deletes objects that are there, all or none, as a part of the current change. There can be as
-// many as the evidence chain takes at once. Request is the request K17 decided about, or empty. Once the
-// change has ended, nobody finds the objects, and what was made from them is invalid. A statement that rests
-// on one of them has an entry and an event of its own, because its owners have to know.
+// many as the evidence chain takes at once. Once the change has ended, nobody finds the objects, and what was
+// made from them is invalid. A statement that rests on one of them has an entry and an event of its own,
+// because its owners have to know.
 func (s *Service) Delete(
-	ctx context.Context, objects []wire.ID, reason knowledge.Reason, request wire.ID,
+	ctx context.Context, objects []wire.ID, cause knowledge.Cause,
 ) ([]knowledge.Deletion, error) {
 	last, err := s.Records.LastDeletion(ctx)
 	if err != nil {
@@ -69,7 +70,10 @@ func (s *Service) Delete(
 	}
 	count, now := len(objects), wire.Now().Time
 	deletions, made := make([]knowledge.Deletion, count), make([][]knowledge.Derivative, count)
-	entries := make([]evidence.Entry, count)
+	entries, decision := make([]evidence.Entry, count), ""
+	if cause.Decision != (wire.EvidenceRef{}) {
+		decision = cause.Decision.Form()
+	}
 	for index, object := range objects {
 		if made[index], err = s.Records.Derivatives(ctx, object); err != nil {
 			return nil, err
@@ -77,9 +81,12 @@ func (s *Service) Delete(
 		all, statements := named(made[index])
 		number := last + int64(index) + 1
 		deletions[index] = knowledge.Deletion{
-			Sequence: number, Object: object, Reason: reason, Request: request, Time: now, Statements: statements,
+			Sequence: number, Object: object, Reason: cause.Reason, Request: cause.Request, Decision: cause.Decision,
+			Time: now, Statements: statements,
 		}
-		entries[index] = evidence.Entry{Type: kind, Fields: entry{object, all, reason, request, number}}
+		entries[index] = evidence.Entry{
+			Type: kind, Fields: entry{object, all, cause.Reason, cause.Request, decision, number},
+		}
 	}
 	places, err := s.Chain.WriteAll(ctx, entries)
 	if err != nil {

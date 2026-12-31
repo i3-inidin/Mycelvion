@@ -10,6 +10,7 @@ use super::Facade;
 use super::create::at_once;
 use super::proofs::own_call;
 use crate::domain::Refusal;
+use crate::domain::destruction_list::Repeat;
 use crate::domain::journal::{Outcome, Record};
 use crate::domain::keys::{KeyVersion, Kind, State};
 use crate::domain::rules::{Operation, Rule};
@@ -30,9 +31,10 @@ impl Facade {
             return Ok(());
         }
         let retired = self.retire_halted().await;
+        let followed = self.follow_undecided().await;
         let replaced = self.replace_due().await;
         let cleared = self.clear_away().await;
-        retired.and(replaced).and(cleared)
+        retired.and(followed).and(replaced).and(cleared)
     }
 
     /// Deals with the versions that a halt names.
@@ -44,6 +46,17 @@ impl Facade {
         done
     }
 
+    /// Lets new data have a key although a person still decides about the last version.
+    async fn follow_undecided(&self) -> Result<(), Refusal> {
+        for (returned, repeat) in self.returned().await? {
+            let is_waiting = repeat == Repeat::Lock && returned.is_locked;
+            for reference in returned.versions.iter().filter(|_| is_waiting) {
+                self.retire(reference).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Locks a halted signing key for good, because nobody can tell which signatures are its own.
     /// A wrapping key opens its data again after the halt, which would be lost otherwise. When no
     /// version of the key works any more, a new one does at once.
@@ -53,7 +66,7 @@ impl Facade {
             return Ok(());
         };
         if version.kind != Kind::Wrapping && version.locked_at.is_none() {
-            self.lock(reference).await?;
+            self.lock(reference, "a halt names it").await?;
         }
         let now = Timestamp::now();
         let current = self.table.current(reference.key(), now).await?;
@@ -69,10 +82,11 @@ impl Facade {
         self.renew(&newest, at_once()).await
     }
 
-    async fn lock(&self, reference: &KeyRef) -> Result<(), Refusal> {
+    /// Locks a version for good.
+    pub(super) async fn lock(&self, reference: &KeyRef, reason: &str) -> Result<(), Refusal> {
         let mut record = Record::of(&own_call(), "lockKey");
         record.keys.push(reference.clone());
-        record.reason = Some("a halt names it".to_owned());
+        record.reason = Some(reason.to_owned());
         let done = self.locked(reference, &record).await;
         self.noted(record, done).await
     }
@@ -85,11 +99,14 @@ impl Facade {
     }
 
     /// Creates the next version of every key that is old enough or whose newest version is locked.
+    /// While nobody knows yet what is destroyed, that goes only for keys that never end: another
+    /// one that has to be destroyed again must not get a successor. K13 needs its keys to answer.
     async fn replace_due(&self) -> Result<(), Refusal> {
         let now = Timestamp::now();
         let rules = self.admission.rules().iter();
         let latest: Vec<(&str, Timestamp)> = rules
             .filter(|rule| !rule.callers_rotate())
+            .filter(|rule| self.admission.comparison().check(rule).is_ok())
             .filter_map(|rule| {
                 let lead = if rule.signs() { LEAD } else { Duration::ZERO };
                 let age = rule.rotation()?.saturating_sub(lead);

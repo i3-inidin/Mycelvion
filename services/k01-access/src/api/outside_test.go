@@ -2,6 +2,8 @@ package api
 
 import (
 	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"testing"
@@ -16,7 +18,8 @@ var answers = []string{"forbidden.signed_out", "forbidden.foreign_page", "halted
 // fromSession are those from the operations for which K01 opens the session and counts the call. It may need a
 // new token from K02 for that.
 var fromSession = []string{
-	"unavailable.too_many", "unavailable.provider", "halted.provider", "internal.bad_response",
+	"unavailable.too_many", "unavailable.provider", "unavailable.configuration", "halted.provider",
+	"internal.bad_response",
 }
 
 // refusals are the errors that the server raises by itself, before or instead of the handler (package
@@ -38,7 +41,11 @@ func TestStrangersGetEveryErrorInTheFormOfTheContract(t *testing.T) {
 				t.Errorf("%s is not built", operation.ID)
 			}
 			for _, reason := range refusals {
-				answer := provided.Forms[operation.ID](Catalogue.New(reason))
+				form := provided.Forms[operation.ID]
+				if made, own := provided.FormFor[operation.ID]; own {
+					form = made(httptest.NewRequestWithContext(t.Context(), http.MethodGet, operation.Path, nil))
+				}
+				answer := form(Catalogue.New(reason))
 				content := answer.Raw
 				if answer.Body != nil {
 					encoded, err := json.Marshal(answer.Body)

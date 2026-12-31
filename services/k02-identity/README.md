@@ -32,9 +32,9 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.4 | published |
-| `k02.scim.v1` | 0.2 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
+| `k02.scim.v1` | 0.3 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.9 | read at the start |
-| `k04.registry.v1` | 0.10 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
+| `k04.registry.v1` | 0.11 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | – | requests of people, by the unit `token` through [go-privacy](../../libs/go-privacy/README.md) |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -139,6 +139,7 @@ With SCIM, a change at the IDM has its effect at once: somebody who is disabled 
 3. **`externalId` must be the identifier that a sign-in brings** as `subject_claim`, and it must never change: at Microsoft Entra ID that is `objectId`, whose claim is `oid`. Entra ID maps another attribute to `externalId` by itself, so this mapping has to be changed before the first push.
 4. `groups` says whether the IDM pushes its groups as well. If it does not, every sign-in brings the groups of a person up to date.
 5. Somebody who is pushed may use the platform and needs no allowed group. What the IDM pushes is decided there, by assigning people to the application.
+6. After an answer 503 the IDM pushes the same again until it gets another one. If the key `k02.data` is halted in K14, a suspension counts at once all the same; names and new people wait for the end of the halt ([LLD part 4](../../docs/components/K02-identity/lld-sign-in.md), 2).
 
 ### Noticing who has left
 
@@ -179,6 +180,7 @@ Health as in every unit. These notices in the health report need an administrato
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 | `catalogues` | K03 has not said yet which scopes there are. Nobody can create an agent or change what it is allowed; everything else works. K02 asks again every two seconds |
 | `data requests` | A request of a person cannot be carried out, for example because K13 or K17 does not answer. Nothing is lost; K02 tries again every five seconds |
+| `erasures from before a restore` | People whom K02 has erased can be in its database again, usually after a backup was put back. The text says how many are left, or that K17 does not answer. K02 works in the meantime and can still show their names |
 | `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
@@ -202,7 +204,9 @@ The sessions of a person are over as soon as K02 learns that the IDM has suspend
 
 When the IDM reports an error of a push, it also shows the reason: K02 answers in the form of SCIM, with a sentence that names the attribute. Two answers have a cause outside the request. 503 means that K02 cannot work at the moment: the database or K18 does not answer, or the entries about earlier changes have waited for K13 for more than five minutes. The IDM repeats the push, and nothing is lost. 409 for a new person means that the IDM has pushed somebody with this `externalId` before.
 
-Somebody whom K02 has erased for a request comes back as somebody new if the IDM still names them. Remove them there first. After restoring a backup, erase the people again whose entries `k02.person` with the change `erased` are younger than the backup: their names are readable again.
+Somebody whom K02 has erased for a request comes back as somebody new if the IDM still names them. Remove them there first.
+
+**After restoring a backup** the names of people who were erased since are readable again. Nobody has to look for them: K02 asks K17 at every start which erasures it has confirmed, and carries out again those that its database does not know. It is done when the notice `erasures from before a restore` is gone from the health report; whom a legal hold protects stays until the hold ends, without this notice. K17 can only name what its own database has. If that one was lost or put back too, the data protection officer has to open the missing requests again. The entries `k02.person` do not help with that: they belong to no area, so nobody finds them with `audit.read`.
 
 Changes of agents need three other components:
 

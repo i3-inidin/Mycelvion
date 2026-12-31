@@ -92,14 +92,15 @@ func NewBrowser(way http.RoundTripper, end string) (*Browser, error) {
 	}}, nil
 }
 
-// Open goes to an address. It returns the address at which the way of the browser ends, or nil when it
-// shows a page.
+// Open goes to an address, as if a page of its own host had a link to it. It returns the address at which the way
+// of the browser ends, or nil when it shows a page.
 func (b *Browser) Open(ctx context.Context, address string) (*url.URL, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("Accept", "text/html,*/*;q=0.8")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
 	return b.send(request)
 }
 

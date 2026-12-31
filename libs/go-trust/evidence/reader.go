@@ -208,8 +208,8 @@ func (a answer) check(name string) error {
 	}
 	for _, entry := range a.Entries {
 		if kind.Exact && !kind.AllowsWriter(entry.writer()) {
-			return fmt.Errorf("entry %d of epoch %d, type %s, by %.200q: %w",
-				entry.Sequence, a.Epoch, name, entry.Source, ErrWriter)
+			return fmt.Errorf("entry %d of epoch %d, type %s, by %.200q, hash %s: %w",
+				entry.Sequence, a.Epoch, name, entry.Source, entry.Leaf, ErrWriter)
 		}
 	}
 	return nil

@@ -57,7 +57,7 @@ func start(t *testing.T, change func(*server.Settings)) *component {
 		}},
 		Verifier: &callctx.Verifier{
 			Issuer: "https://k02.test", Audience: "k09",
-			Keys: func(context.Context) (jose.KeySet, error) { return jose.NewKeySet() },
+			Keys: jose.KeySet{}.Check,
 		},
 		Observe:   func(record server.Record) { started.records <- record },
 		BodyLimit: 200,
@@ -295,9 +295,7 @@ func TestNoRefusalWithoutEvidence(t *testing.T) {
 
 func TestTokensThatCannotBeVerifiedHalt(t *testing.T) {
 	running := start(t, func(settings *server.Settings) {
-		settings.Verifier.Keys = func(context.Context) (jose.KeySet, error) {
-			return jose.KeySet{}, errors.New("K18 does not answer")
-		}
+		settings.Verifier.Keys = func(context.Context, func(jose.KeySet) error) error { return jose.ErrNoKeys }
 	})
 	_, code := running.call("k05", "DELETE", "/v1/notes/1", "", func(request *http.Request) {
 		request.Header.Set("Authorization", "Bearer a.b.c")

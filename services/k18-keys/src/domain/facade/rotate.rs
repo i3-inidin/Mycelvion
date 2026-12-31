@@ -8,7 +8,7 @@ use super::{Description, Facade, stopped};
 use crate::domain::Refusal;
 use crate::domain::admission::Target;
 use crate::domain::journal::{Outcome, Record};
-use crate::domain::keys::{KeyVersion, State, reference};
+use crate::domain::keys::{KeyVersion, State};
 use crate::domain::rules::Operation;
 
 impl Facade {
@@ -73,8 +73,8 @@ impl Facade {
             return Err(stopped(newest, now));
         }
         let last = &newest.reference;
-        let next = reference(last.key(), last.version().unwrap_or_default() + 1);
-        let next = next.map_err(|error| Refusal::Defect(error.into()))?;
+        let next = last.version().unwrap_or_default() + 1;
+        let next = self.unused(last.key(), next).await?;
         record.keys = vec![last.clone(), next.clone()];
         self.write(record, Outcome::Requested).await?;
         let created = match self.add(next, newest.kind, active_from).await {

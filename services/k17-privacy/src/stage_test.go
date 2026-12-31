@@ -93,7 +93,7 @@ func start(t *testing.T) *stage {
 	})
 	made.directory, made.knowledge = startDirectory(t, made.Kernel), newKnowledge(t)
 	made.notary, made.models = startNotary(t, made.Kernel), startModels(t, made.Kernel)
-	made.shelves = startShelves(t, made.Kernel, map[string]server.Handlers{"k09": {"erase": made.knowledge.erase}})
+	made.shelves = startShelves(t, made.Kernel, map[string]server.Handlers{"k09": made.knowledge.handlers()})
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
