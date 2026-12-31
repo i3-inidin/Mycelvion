@@ -1,0 +1,3 @@
+contracts/k01-voice-lines.openapi.yaml -> src/api/generated/k01.voice-lines.v1.json
+contracts/k01-voice.asyncapi.yaml -> src/api/generated/k01.voice.v1.json
+contracts/k01-errors.yaml -> src/api/generated/k01.errors.v1.json

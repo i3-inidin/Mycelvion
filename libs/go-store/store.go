@@ -25,7 +25,8 @@ import (
 
 const (
 	connectTimeout = 5 * time.Second
-	pingTimeout    = time.Second
+	// lifeTimeout bounds how long the health of the unit waits for a sign of life.
+	lifeTimeout = 6 * time.Second
 	// unitConnections is how many connections a unit uses when no setting says otherwise.
 	unitConnections = 10
 	// lastTimeout bounds what is done at the end of a unit.
@@ -186,7 +187,7 @@ func configure(base *unit.Base, standard int) (*pgxpool.Config, error) {
 	// The binding of the password to the channel uses the hash of the certificate's signature, which
 	// ML-DSA does not have (RFC 5929). Both sides are known by their certificates already.
 	connection.ChannelBinding = "disable"
-	connection.ConnectTimeout = connectTimeout
+	connection.ConnectTimeout, connection.DialFunc = connectTimeout, dialer().DialContext
 	connection.RuntimeParams = map[string]string{
 		"application_name": base.Name.Component, "timezone": "UTC",
 		"statement_timeout": serverLimit, "idle_in_transaction_session_timeout": serverLimit,
@@ -194,14 +195,21 @@ func configure(base *unit.Base, standard int) (*pgxpool.Config, error) {
 	settings.MaxConns = int32(connections) //nolint:gosec // at most 200 by the setting above
 	// A connection lives shorter than a certificate, so that a revoked one does not stay in use.
 	settings.MaxConnLifetime = time.Hour
+	// The store itself looks whether a connection still works, with a limit (lives).
+	settings.ShouldPing = func(context.Context, pgxpool.ShouldPingParams) bool { return false }
 	return settings, nil
 }
 
 // ping asks the database for a sign of life.
 func (s *Store) ping(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, pingTimeout+connectTimeout)
+	ctx, cancel := context.WithTimeout(ctx, lifeTimeout)
 	defer cancel()
-	return s.pool.Ping(ctx)
+	taken, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.release(ctx, taken)
+	return taken.Ping(ctx)
 }
 
 // Read runs work on one unchanging state of the database.
@@ -217,7 +225,12 @@ func (s *Store) Write(ctx context.Context, work func(tx pgx.Tx) error) error {
 // run runs work in a transaction. Errors of the work come back unchanged; those of the database
 // become problems of the unit's catalogue.
 func (s *Store) run(ctx context.Context, options pgx.TxOptions, work func(tx pgx.Tx) error) error {
-	return s.explain(pgx.BeginTxFunc(ctx, s.pool, options, work))
+	taken, err := s.acquire(ctx)
+	if err != nil {
+		return s.explain(err)
+	}
+	defer s.release(ctx, taken)
+	return s.explain(pgx.BeginTxFunc(ctx, taken, options, work))
 }
 
 // explain turns an error of the database into a problem: the unit's reason when the database cannot

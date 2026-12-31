@@ -63,8 +63,8 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 			t.Errorf("%s: %v", change, err)
 		}
 		begun = provenance.Proof{
-			Leaf: entry.Hash, Run: call.Run, Area: "sales", Person: dora, Set: "sales", Version: 3, Change: change,
-			Hash: version.Hash,
+			Leaf: entry.Hash, Epoch: proofs.Epoch(), Run: call.Run, Area: "sales", Person: dora,
+			Set: "sales", Version: 3, Change: change, Hash: version.Hash,
 		}
 		if found := next(t, proofs); !slices.Equal(found, []provenance.Proof{begun}) {
 			t.Errorf("%s: found %+v", change, found)
@@ -82,8 +82,8 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 		t.Fatalf("%d entries about the end of a switch", len(found))
 	}
 	expected := provenance.Proof{
-		Leaf: found[0].Leaf, Run: call.Run, Set: "sales", Version: 3, Change: provenance.InForce, Hash: version.Hash,
-		Switch: begun.Leaf,
+		Leaf: found[0].Leaf, Epoch: 1, Run: call.Run, Set: "sales", Version: 3, Change: provenance.InForce,
+		Hash: version.Hash, Switch: begun.Leaf,
 	}
 	entries := kernel.Chain.Entries(stepType)
 	if last := entries[len(entries)-1]; found[0] != expected || last.Purpose != comparing || last.Principal != "" {
@@ -99,9 +99,9 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 type lone evidence.Stored
 
 func (s lone) After(
-	_ context.Context, _ string, _ *evidence.Stored, take func(entry evidence.Stored) error,
-) error {
-	return take(evidence.Stored(s))
+	_ context.Context, _ string, mark evidence.Mark, take func(entry evidence.Stored) error,
+) (evidence.Mark, error) {
+	return mark, take(evidence.Stored(s))
 }
 
 // Leaving out an entry could turn a version that nobody has approved into one in force.

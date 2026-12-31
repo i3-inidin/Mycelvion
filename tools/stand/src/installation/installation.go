@@ -181,6 +181,17 @@ func (i *Installation) Reaches(program Unit) []string {
 	return slices.Compact(reached)
 }
 
+// Independent returns the programs that need no other unit to start: they call nobody and have no database.
+func (i *Installation) Independent() []Unit {
+	var alone []Unit
+	for _, unit := range i.Units {
+		if unit.Program != nil && unit.Keeper == "" && len(i.Reaches(unit)) == 0 {
+			alone = append(alone, unit)
+		}
+	}
+	return alone
+}
+
 // Edges describes all connections in the order of the units: who calls and follows whom, who comes in
 // from outside, and which contracts nobody provides yet.
 func (i *Installation) Edges() string {

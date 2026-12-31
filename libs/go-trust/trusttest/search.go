@@ -22,9 +22,6 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 	if request.Call.Token != nil || !isBounded {
 		return nil, c.catalogue.New("forbidden.denied")
 	}
-	if asked := query.Get("epoch"); asked != "" && asked != epoch {
-		return nil, c.catalogue.New("invalid.not_found")
-	}
 	after := -1
 	if text := query.Get("after"); text != "" {
 		var err error
@@ -37,28 +34,32 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 	if c.failure != "" {
 		return nil, c.catalogue.New(c.failure)
 	}
+	number, in := c.epoch(request)
+	if in == nil {
+		return nil, c.catalogue.New("invalid.not_found")
+	}
 	answer, found := map[string]any{}, []map[string]any{}
-	for place := after + 1; place < len(c.entries); place++ {
-		if !c.isWanted(place, request) {
+	for place := after + 1; place < len(in.entries); place++ {
+		if !in.isWanted(place, request) {
 			continue
 		}
 		if len(found) == searchPage {
 			answer["next_after"] = found[searchPage-1]["sequence"]
 			break
 		}
-		found = append(found, c.stored(place))
+		found = append(found, in.stored(number, place))
 	}
-	answer["entries"], answer["epoch"] = found, 1
+	answer["entries"], answer["epoch"] = found, number
 	return server.JSON(http.StatusOK, answer), nil
 }
 
 // isWanted reports whether a component has written the entry at a place and looks for it.
-func (c *Chain) isWanted(place int, request *server.Request) bool {
-	entry, query := c.entries[place], request.Query
+func (t *tree) isWanted(place int, request *server.Request) bool {
+	entry, query := t.entries[place], request.Query
 	if component(entry.Source) != component(request.Call.Caller) {
 		return false
 	}
-	if from, err := wire.ParseTimestamp(query.Get("from")); err == nil && c.times[place].Before(from.Time) {
+	if from, err := wire.ParseTimestamp(query.Get("from")); err == nil && t.times[place].Before(from.Time) {
 		return false
 	}
 	return (query.Get("run") == "" || query.Get("run") == string(entry.Run)) &&

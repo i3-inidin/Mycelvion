@@ -3,8 +3,11 @@
 package evidence_test
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
@@ -13,37 +16,112 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// follower is a component that writes entries and reads them back.
+type follower struct {
+	*evidence.Writer
+	*evidence.Reader
+
+	t     *testing.T
+	ctx   context.Context
+	chain *trusttest.Chain
+	// known are the entries that are in the chain, found those that were read last.
+	known, found []wire.EvidenceRef
+	mark         evidence.Mark
+}
+
+// newFollower returns a component with an empty chain.
+func newFollower(t *testing.T) *follower {
+	t.Helper()
+	kernel := trusttest.New(t)
+	calls := kernel.Client("k03", evidence.Provider(kernel.Chain.Address), nil)
+	ctx, cancel := callctx.With(t.Context(), callctx.NewCall("system.policy-sets"))
+	t.Cleanup(cancel)
+	return &follower{
+		Writer: evidence.NewWriter("k03", calls, servicetest.Catalogue(t, "k03")), Reader: evidence.NewReader(calls),
+		t: t, ctx: ctx, chain: kernel.Chain,
+	}
+}
+
+// add writes entries and returns their places.
+func (f *follower) add(count int) []wire.EvidenceRef {
+	f.t.Helper()
+	before := len(f.known)
+	for range count {
+		place, err := f.Write(f.ctx, decision("", "allowed"))
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		f.known = append(f.known, place)
+	}
+	return slices.Clone(f.known[before:])
+}
+
+// take notes an entry that was read.
+func (f *follower) take(entry evidence.Stored) error {
+	f.found = append(f.found, entry.Reference())
+	return nil
+}
+
+// reads checks what follows the mark, and moves it.
+func (f *follower) reads(when string, expected []wire.EvidenceRef) {
+	f.t.Helper()
+	var err error
+	f.found = nil
+	f.mark, err = f.After(f.ctx, "f.access", f.mark, f.take)
+	if err != nil || !slices.Equal(f.found, expected) {
+		f.t.Errorf("%s: found %v instead of %v, %v", when, f.found, expected, err)
+	}
+}
+
 // Whoever has read all entries once only has to ask for what follows the last one.
 func TestAComponentLearnsWhatHasBeenAdded(t *testing.T) {
-	kernel, call := trusttest.New(t), callctx.NewCall("system.policy-sets")
-	calls := kernel.Client("k03", evidence.Provider(kernel.Chain.Address), nil)
-	chain, reader := evidence.NewWriter("k03", calls, servicetest.Catalogue(t, "k03")), evidence.NewReader(calls)
-	ctx, cancel := callctx.With(t.Context(), call)
-	defer cancel()
-	var last *evidence.Stored
-	for _, added := range []int{0, 5, 0, 1} {
-		var written, found []wire.EvidenceRef
-		for range added {
-			place, err := chain.Write(ctx, decision("", "allowed"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			written = append(written, place)
-		}
-		err := reader.After(ctx, "f.access", last, func(entry evidence.Stored) error {
-			if entry.Run != call.Run || entry.Epoch != 1 {
-				t.Errorf("entry %d of run %s in epoch %d", entry.Sequence, entry.Run, entry.Epoch)
-			}
-			last, found = &entry, append(found, entry.Reference())
-			return nil
-		})
-		if err != nil || !slices.Equal(found, written) {
-			t.Errorf("found %v, written %v, %v", found, written, err)
-		}
+	follower := newFollower(t)
+	for _, count := range []int{0, 5, 0, 1} {
+		follower.reads("what was added", follower.add(count))
 	}
-	// Numbers begin again with an epoch, so the place says nothing about another one.
-	last.Epoch++
-	if err := reader.After(ctx, "f.access", last, func(evidence.Stored) error { return nil }); err == nil {
-		t.Error("it goes on behind an entry of another epoch")
+}
+
+// After a loss K13 goes on in a new epoch, where the numbers begin again (K13 LLD 6.1). What is left of the ones
+// before still counts, and what a component has read can be among what was lost.
+func TestAComponentReadsAllEpochs(t *testing.T) {
+	follower := newFollower(t)
+	follower.reads("at first", follower.add(5))
+	for _, left := range []int{4, 0, 1} {
+		follower.chain.Lose(left)
+		follower.known = follower.known[:len(follower.known)-5+left]
+		_, err := follower.After(follower.ctx, "f.access", follower.mark, follower.take)
+		if !errors.Is(err, evidence.ErrEpoch) {
+			t.Errorf("nobody learns of the loss: %v", err)
+		}
+		follower.mark = evidence.Mark{}
+		follower.reads("after the loss", follower.known)
+		follower.reads("in the new epoch", follower.add(5))
+		follower.reads("in the same epoch", nil)
+	}
+	follower.found = nil
+	err := follower.Each(follower.ctx, "f.access", time.Unix(0, 0), follower.take)
+	if current := follower.known[len(follower.known)-5:]; err != nil || !slices.Equal(follower.found, current) {
+		t.Errorf("each entry of the current epoch: %v instead of %v, %v", follower.found, current, err)
+	}
+}
+
+// Whoever cannot take an entry gets it again, wherever it stands.
+func TestAnEntryThatWasNotTakenComesAgain(t *testing.T) {
+	follower := newFollower(t)
+	follower.add(5)
+	follower.chain.Lose(5)
+	follower.add(5)
+	broken, isBroken := errors.New("not now"), false
+	err := broken
+	for tries := 0; errors.Is(err, broken) && tries <= 10; tries++ {
+		follower.mark, err = follower.After(follower.ctx, "f.access", follower.mark, func(entry evidence.Stored) error {
+			if isBroken = !isBroken; isBroken {
+				return broken
+			}
+			return follower.take(entry)
+		})
+	}
+	if err != nil || !slices.Equal(follower.found, follower.known) {
+		t.Errorf("found %v instead of %v, %v", follower.found, follower.known, err)
 	}
 }

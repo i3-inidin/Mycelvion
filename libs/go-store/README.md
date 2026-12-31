@@ -51,6 +51,15 @@ A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.
 ## Operations
 
 - Health condition `database`, or notice with `store.Dispensable`: the server answers. While it does not, the unit says that it waits for the server, by the name in its certificate.
+- **A server that says nothing any more** does not keep anybody waiting for long; the caller gets the reason of the unit. Tests let a server vanish and hang:
+
+  | What happened | A statement under way ends after | Whoever takes a connection has an answer after |
+  |---|---|---|
+  | The server has vanished: no power, or nobody can reach it | 3 to 4 s | 4 s |
+  | The server hangs, and its machine still confirms everything | The time of its caller, or `statement_timeout` when the server goes on | 7 s, and 5 s when no connection is left from before |
+
+  The kernel asks the machine of the server every second when nothing else is said, and ends a connection on which nothing was confirmed for 3 s. That needs Linux. A connection that has rested for a second must show within 2 s that the server lives; if it does not, all that rest are closed. A new one has 2 s until the machine answers, and 5 s in all. A dead connection gives its place back at once.
+- What has no such limit: waiting for a free connection, because under load that is a queue, and a statement that takes long. If all connections are in use when a server hangs, those who wait for a place come after those who have one. A server that takes nothing of a statement for 3 s although there is more to send counts as gone.
 - Each program instance changes the schema alone; others wait for it. The table `schema_version` says which steps ran.
 - A program whose connection does not come about gets the code of PostgreSQL: `3D000` for a name that cannot be one of a schema, `53300` when all its connections are in use, `08006` when the server does not answer. The reason is in the log of the companion, and the last one also in its health report.
 - A program cannot end a statement from another connection. When it leaves the connection of the statement, the server ends it within ten seconds.
