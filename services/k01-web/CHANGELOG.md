@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- A link can name the connection to the IDM over which people sign in, and the application comes back to it for the next sign-in in the same tab.
 - People with several areas go from one to another, also when their own one is paused.
 - People learn two minutes before that their session ends, and can go on with it. After the end nothing personal is left in any tab, and the session has ended at K01 too, or the page says that nobody has confirmed it and tries again.
 - The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.

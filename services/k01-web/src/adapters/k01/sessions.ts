@@ -81,8 +81,9 @@ export class K01Sessions implements Sessions {
   }
 
   /** Returns the address at which a sign-in begins that ends at a page of this application. */
-  signInAddress(page: string): string {
-    return this.#client.address("signIn", { return_to: page });
+  signInAddress(page: string, connection: string | undefined): string {
+    const named = connection !== undefined && { connection };
+    return this.#client.address("signIn", { return_to: page, ...named });
   }
 
   /** Returns the header with which K01 knows that a request comes from this application. */

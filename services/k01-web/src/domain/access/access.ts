@@ -3,6 +3,7 @@
 import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
+import { type Memory, SignIn } from "./sign-in.ts";
 import { type News, Watch } from "./watch.ts";
 
 /** Milliseconds for which this page signs out again after the end, unless another tab has news. */
@@ -75,8 +76,11 @@ export interface Sessions {
   hold(): void;
   /** Forgets what is left of a session that has ended, also if an answer about it still comes. */
   forget(): void;
-  /** Returns the address at which a sign-in begins that ends at a page of this application. */
-  signInAddress(page: string): string;
+  /**
+   * Returns the address at which a sign-in begins that ends at a page of this application. Without
+   * a connection K02 takes its first one.
+   */
+  signInAddress(page: string, connection: string | undefined): string;
 }
 
 /** What the browser does for this part. */
@@ -85,10 +89,10 @@ export interface Tab {
   page(): string;
   /** Leaves the application for an address. */
   leaveFor(address: string): void;
-  /** Tells whether a sign-in has begun in this tab and no session has come of it so far. */
-  hasBegunSignIn(): boolean;
-  /** Keeps whether a sign-in has begun, also while the application is not open. */
-  keepSignIn(begun: boolean): void;
+  /** What this tab can remember; undefined if the browser keeps nothing for this page. */
+  readonly memory: Memory | undefined;
+  /** Returns the connection that a link to this page has named, and takes it out of the address. */
+  takeConnection(): string | undefined;
   /** Tells the other tabs of the application what has happened to the session. */
   tellOthers(news: News): void;
 }
@@ -100,12 +104,14 @@ export class Access {
   /** The watch over the session, as long as there is one. */
   readonly watch: Watch;
   readonly #sessions: Sessions;
+  readonly #signIn: SignIn;
   readonly #tab: Tab;
   /** Until when the session that has ended here can only be the one of this page. */
   #ownUntil = 0;
 
   constructor(sessions: Sessions, tab: Tab) {
     this.#sessions = sessions;
+    this.#signIn = new SignIn(tab.memory, tab.takeConnection());
     this.#tab = tab;
     this.watch = new Watch(sessions, {
       over: () => {
@@ -129,7 +135,7 @@ export class Access {
     this.state.set({ kind: "starting" });
     try {
       const session = await this.#sessions.current();
-      const isNew = this.#tab.hasBegunSignIn();
+      const isNew = this.#signIn.hasBegun;
       this.#open(session);
       if (isNew) {
         this.#tab.tellOthers("changed");
@@ -138,8 +144,8 @@ export class Access {
       const trouble = troubleIn(thrown);
       if (trouble.text !== "sign_in") {
         this.state.set({ kind: "failed", trouble });
-      } else if (this.#tab.hasBegunSignIn()) {
-        this.#tab.keepSignIn(false);
+      } else if (this.#signIn.hasBegun) {
+        this.#signIn.fail();
         this.state.set({ kind: "signed_out", why: "no_session" });
       } else {
         this.signIn();
@@ -149,8 +155,8 @@ export class Access {
 
   /** Leaves for the sign-in, which leads back to the page that is open. */
   signIn(): void {
-    this.#tab.keepSignIn(true);
-    this.#tab.leaveFor(this.#sessions.signInAddress(this.#tab.page()));
+    const connection = this.#signIn.begin();
+    this.#tab.leaveFor(this.#sessions.signInAddress(this.#tab.page(), connection));
   }
 
   /** Ends the session. If that does not work, the person learns that they are still signed in. */
@@ -280,7 +286,7 @@ export class Access {
   }
 
   #open(session: Session): void {
-    this.#tab.keepSignIn(false);
+    this.#signIn.succeed();
     this.state.set({ kind: "signed_in", session });
     this.watch.begin(session);
   }

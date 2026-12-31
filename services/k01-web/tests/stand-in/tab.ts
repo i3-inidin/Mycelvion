@@ -3,6 +3,7 @@
 import type { TestContext } from "node:test";
 
 import { Access, type Session, type Sessions, type Tab } from "../../src/domain/access/access.ts";
+import type { Memory } from "../../src/domain/access/sign-in.ts";
 import type { News } from "../../src/domain/access/watch.ts";
 import { Trouble, type TroubleText } from "../../src/domain/trouble.ts";
 
@@ -28,7 +29,25 @@ export interface Refusals {
 export class FakeTab implements Tab {
   readonly visited: string[] = [];
   readonly told: News[] = [];
-  #begun = false;
+  /** What the tab keeps, also when another page is open in it. */
+  readonly kept: Map<string, string>;
+  readonly memory: Memory;
+  readonly #link: string | undefined;
+
+  constructor(kept = new Map<string, string>(), link?: string) {
+    this.kept = kept;
+    this.#link = link;
+    this.memory = {
+      read: (name) => kept.get(name),
+      keep(name, text) {
+        if (text === undefined) {
+          kept.delete(name);
+        } else {
+          kept.set(name, text);
+        }
+      },
+    };
+  }
 
   page(): string {
     return "/conversations/1";
@@ -38,12 +57,8 @@ export class FakeTab implements Tab {
     this.visited.push(address);
   }
 
-  hasBegunSignIn(): boolean {
-    return this.#begun;
-  }
-
-  keepSignIn(begun: boolean): void {
-    this.#begun = begun;
+  takeConnection(): string | undefined {
+    return this.#link;
   }
 
   tellOthers(news: News): void {
@@ -58,9 +73,8 @@ export interface Opened {
   readonly tab: FakeTab;
 }
 
-/** Opens the application in a tab of its own. */
-export function open(t: TestContext, refusals: Refusals): Opened {
-  const tab = new FakeTab();
+/** Opens the application, in a tab of its own if there is none already. */
+export function open(t: TestContext, refusals: Refusals, tab = new FakeTab()): Opened {
   const sessions: Sessions = {
     current: () => outcome(refusals.current, SESSION),
     glance: () =>
@@ -70,7 +84,8 @@ export function open(t: TestContext, refusals: Refusals): Opened {
     end: () => outcome(refusals.end, undefined),
     hold: () => undefined,
     forget: () => undefined,
-    signInAddress: (page: string) => `/sign-in?return_to=${page}`,
+    signInAddress: (page, connection) =>
+      `/sign-in?return_to=${page}${connection === undefined ? "" : `&connection=${connection}`}`,
   };
   const access = new Access(sessions, tab);
   t.after(() => {

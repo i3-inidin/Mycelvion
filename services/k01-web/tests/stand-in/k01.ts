@@ -13,7 +13,7 @@ import { Contract, type Operation } from "@mycelvion/contract";
 
 import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
-import { lead, refuse, say } from "./answers.ts";
+import { lead, linkOfOthers, PROTECTION, refuse, say } from "./answers.ts";
 import { Desk } from "./desk.ts";
 import { Letterbox } from "./letterbox.ts";
 
@@ -34,25 +34,12 @@ const TYPES: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".txt": "text/plain",
 };
-/** The headers that K01 gives to every answer at the outer door. */
-const PROTECTION = {
-  "Content-Security-Policy": [
-    "default-src 'self'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    "object-src 'none'",
-  ].join("; "),
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Resource-Policy": "same-origin",
-  "Referrer-Policy": "no-referrer",
-  "X-Content-Type-Options": "nosniff",
-};
-
 /** A K01 for one test. */
 export class K01 {
   /** Where the browser finds it. */
   readonly address: string;
+  /** Where the browser finds pages of others, such as the IDM. */
+  readonly elsewhere: string;
   /** The operations that somebody has called, in their order. */
   readonly called: string[] = [];
   /** Requests that K01 would not get from its application. */
@@ -69,6 +56,8 @@ export class K01 {
   area = "estonia";
   /** Whether K02 refuses a token for another area, because the person has lost it. */
   refusesAreas = false;
+  /** The connections to IDMs that a link can name. */
+  readonly connections = ["partners"];
   /** Whether the browser of the person keeps cookies. */
   hasCookies = true;
   /** Who is signed in. */
@@ -88,6 +77,7 @@ export class K01 {
   private constructor(files: string, server: Server) {
     const { port } = server.address() as AddressInfo;
     this.address = `http://localhost:${String(port)}`;
+    this.elsewhere = `http://127.0.0.1:${String(port)}`;
     this.#files = files;
     this.#server = server;
     server.on("request", (request, response) => {
@@ -110,11 +100,11 @@ export class K01 {
 
   async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const { pathname, searchParams } = new URL(request.url ?? "", this.address);
-    if (pathname === "/idm") {
+    const link = linkOfOthers(this.address, pathname, searchParams.get("connection"));
+    if (link !== undefined) {
       // Another name is another site: the first request after it brings no cookie of ours along.
-      const back = `${this.address}/signed-in?state=1&amp;iss=https:%2F%2Fidm.example&amp;code=1`;
       response.setHeader("Content-Type", "text/html");
-      response.end(`<!doctype html><title>IDM</title><a href="${back}">Go on</a>`);
+      response.end(`<!doctype html><title>${pathname}</title>${link}`);
       return;
     }
     const operation = OPERATIONS.find((each) => fits(each, request.method, pathname));
@@ -135,7 +125,8 @@ export class K01 {
     } else {
       this.#checkProof(operation, request);
       if (operation.request === null) {
-        await this.#serve(operation, response, pathname, searchParams);
+        const isLink = request.headers["sec-fetch-site"] === "cross-site";
+        await this.#serve(operation, response, pathname, searchParams, isLink);
       } else {
         await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
@@ -211,6 +202,7 @@ export class K01 {
     response: ServerResponse,
     path: string,
     query: URLSearchParams,
+    isLink: boolean,
   ): Promise<void> {
     switch (id) {
       case "openApplication":
@@ -222,8 +214,7 @@ export class K01 {
         await this.#give(response, path);
         return;
       case "signIn":
-        this.#wanted = query.get("return_to") ?? "/";
-        lead(response, `${this.address.replace("localhost", "127.0.0.1")}/idm`);
+        this.#signIn(response, query, isLink);
         return;
       case "signedIn":
         this.#renew();
@@ -260,6 +251,21 @@ export class K01 {
         return;
       default:
         refuse(response, "unavailable.not_built");
+    }
+  }
+
+  /** Leads to the IDM of a connection. A link of another site only leads to the application. */
+  #signIn(response: ServerResponse, query: URLSearchParams, isLink: boolean): void {
+    const connection = query.get("connection");
+    const named = connection === null ? "" : `?connection=${connection}`;
+    if (isLink) {
+      lead(response, `${query.get("return_to") ?? "/"}${named}`);
+    } else if (connection !== null && !this.connections.includes(connection)) {
+      response.setHeader("Content-Type", "text/html");
+      response.writeHead(400).end("<!doctype html><title>K01</title>This address is wrong.");
+    } else {
+      this.#wanted = query.get("return_to") ?? "/";
+      lead(response, `${this.elsewhere}/idm${named}`);
     }
   }
 
