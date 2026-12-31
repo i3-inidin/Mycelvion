@@ -24,6 +24,7 @@ stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] check path     checks the way of two people through the trust kernel
 stand [flags] check wiring   checks that every component reaches every operation it may call
+stand [flags] check keys     checks that every component can use its keys, and nobody else
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -103,6 +104,8 @@ func check(
 		return checks.Path(ctx, stand, units)
 	case "wiring":
 		return checks.Wired(ctx, stand, units)
+	case "keys":
+		return checks.Keys(ctx, stand, units)
 	default:
 		return fmt.Errorf("unknown check %q", name)
 	}

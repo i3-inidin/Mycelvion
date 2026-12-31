@@ -274,6 +274,9 @@ jobs:
       - name: Check every connection between two components
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check wiring'
+      - name: Check the keys of every component
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check keys'
       - name: Report the state of all containers
         if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" report'
