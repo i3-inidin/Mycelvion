@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Follower of K14's halt state, which decides from memory whether a call may start, and which lists what is halted in a scope.
 - Follower of K02's list of revocations.
 - Verification keys of K18, read again after one minute and used for at most five.
+- `Keys::since`: newer keys for a signature by a key that a component does not know yet. All calls together cause one look in a second at most.
 - Data keys of K18: sealed data that belongs to its place, and an index that finds sealed values. An open key works for at most five minutes.
 - Connections of a unit with the trust kernel, made from its settings. The conditions of readiness name the component that is missing (K02, K14).
 - `local_kernel`, stand-ins of K02, K13, K14 and K18 for tests.
+
+### Changed
+
+- Nobody whose keys still count waits for K18 while somebody else asks it.
