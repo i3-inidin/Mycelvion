@@ -1,23 +1,25 @@
 // The part of the header for people who are signed in.
 
 import type { Access, AccessState } from "../../domain/access/access.ts";
-import { filled } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
 import { TroubleNote } from "../trouble-note.tsx";
+import type { Opening } from "./area-way.tsx";
+import { Areas } from "./areas.tsx";
 
 /** What the bar needs. */
 export interface SessionBarProps {
   readonly access: Access;
   readonly state: Extract<AccessState, { readonly kind: "signed_in" }>;
+  /** How it stands with the choice of another area. */
+  readonly opening: Opening;
 }
 
-/** Says in which area the person works, if they have several, and lets them leave. */
-export function SessionBar({ access, state }: SessionBarProps) {
+/** Lets the person leave, and says in which area they work if they have several. */
+export function SessionBar({ access, opening, state }: SessionBarProps) {
   const texts = useTexts().access;
   const { session, stillIn } = state;
   return (
     <>
-      {session.areas.length > 1 && <p>{filled(texts.area, { area: session.area })}</p>}
       <button
         type="button"
         onClick={() => {
@@ -32,6 +34,7 @@ export function SessionBar({ access, state }: SessionBarProps) {
           <TroubleNote trouble={stillIn} />
         </div>
       )}
+      {session.areas.length > 1 && <Areas access={access} opening={opening} session={session} />}
     </>
   );
 }

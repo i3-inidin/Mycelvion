@@ -4,7 +4,7 @@
 
 The web application of K01: people work with the knowledge of their organisation in a browser. This unit is no program that runs in an installation, but a set of files; [`k01-access`](../k01-access/README.md) has them in its image and gives them out (`served_by` in `unit.json`). Design: [LLD](../../docs/components/K01-access/lld.md) 2.1, sign-in and session in its [part 4](../../docs/components/K01-access/lld-edge.md).
 
-Built so far: the way to the sign-in and back, the end of a session, questions with their answers, the messages for the person, and what people read when something does not work. A conversation is there until the person closes the application; opening an earlier one is not built yet, and its address says so. Tasks, incidents and requests about the own data are only told, not opened.
+Built so far: the way to the sign-in and back, the end of a session, the change to another area, questions with their answers, the messages for the person, and what people read when something does not work. A conversation is there until the person closes the application; opening an earlier one is not built yet, and its address says so. Tasks, incidents and requests about the own data are only told, not opened.
 
 | Directory | What is in it |
 |---|---|
@@ -18,7 +18,7 @@ Built so far: the way to the sign-in and back, the end of a session, questions w
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.web.v1` | 0.6 | called: `getSession`, `glanceAtSession`, `continueSession`, `signOut`; `signIn` is opened by the browser |
+| `k01.web.v1` | 0.6 | called: `getSession`, `glanceAtSession`, `continueSession`, `chooseArea`, `signOut`; `signIn` is opened by the browser |
 | `k01.api.v1` | 0.12 | called: `startConversation`, `ask` (always as a stream), `myMessages`, `seenMessages` |
 | `k01.errors.v1` | 0.4 | which text a person reads for which error |
 

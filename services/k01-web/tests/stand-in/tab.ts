@@ -21,6 +21,7 @@ export interface Refusals {
   current?: TroubleText;
   glance?: TroubleText;
   end?: TroubleText;
+  choose?: TroubleText;
 }
 
 /** A tab that only keeps what the application does with it. */
@@ -65,6 +66,7 @@ export function open(t: TestContext, refusals: Refusals): Opened {
     glance: () =>
       outcome(refusals.glance, { session: SESSION, count: { unseen: 0, elsewhere: [] } }),
     goOn: () => outcome(undefined, SESSION),
+    choose: (area) => outcome(refusals.choose, { ...SESSION, area }),
     end: () => outcome(refusals.end, undefined),
     forget: () => undefined,
     signInAddress: (page: string) => `/sign-in?return_to=${page}`,

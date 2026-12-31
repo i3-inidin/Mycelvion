@@ -8,7 +8,16 @@
   },
   "access": {
     "starting": "Einen Moment bitte.",
-    "area": "Bereich: {area}",
+    "areas": {
+      "here": "Bereich: {area}",
+      "change": "Bereich wechseln",
+      "heading": "In einem anderen Bereich weitermachen",
+      "gone": "Alles in dieser Anwendung gehört jetzt zum Bereich {area}. Wenn Sie wechseln, verschwindet es in jedem Tab, auch was Sie geschrieben und nicht gesendet haben.",
+      "go_to": "Zu {area} wechseln",
+      "moving": "Die Plattform wechselt zum Bereich {area}.",
+      "still_here": "Sie sind noch im Bereich {area} und nicht in {other}.",
+      "paused": "Wenn nur der Bereich {area} angehalten ist, können Sie in einem anderen weitermachen."
+    },
     "sign_in": "Anmelden",
     "sign_out": "Abmelden",
     "still_in": "Sie sind noch angemeldet.",

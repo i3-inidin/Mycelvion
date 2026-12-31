@@ -7,6 +7,7 @@ import type { Assistant } from "../domain/conversation/conversation.ts";
 import { Inbox, type Post } from "../domain/messages/inbox.ts";
 import { MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
 import { filled } from "../languages/languages.ts";
+import { AreaWay, useOpening } from "./access/area-way.tsx";
 import { EndingNote } from "./access/ending-note.tsx";
 import { usePlace } from "./access/place.ts";
 import { SessionBar } from "./access/session-bar.tsx";
@@ -39,6 +40,7 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
   const ending = useChanging(watch.state);
   const isHidden = ending.kind === "checking";
   const keepPlace = usePlace(watch, ending.kind);
+  const opening = useOpening(state.session);
   useEffect(() => {
     void inbox.look();
     return watch.glimpse.follow(() => {
@@ -55,10 +57,10 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
   }
   useTitle(about === undefined ? application.name : `${about} · ${application.name}`);
   return (
-    <>
+    <AreaWay value={opening.way}>
       <header hidden={isHidden}>
         <p className="name">{application.name}</p>
-        <SessionBar access={access} state={state} />
+        <SessionBar access={access} opening={opening} state={state} />
         <Navigation inbox={inbox} page={page} places={places} />
       </header>
       {ending.kind === "ending" && (
@@ -79,7 +81,7 @@ export function SignedIn({ access, assistant, places, post, state }: SignedInPro
           </>
         )}
       </main>
-    </>
+    </AreaWay>
   );
 }
 

@@ -239,6 +239,15 @@ code {
   margin-block: 0.25rem;
 }
 
+/* Buttons of which a person needs only one. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+}
+
 /* What is wrong with an input. */
 .fault {
   color: var(--alarm);
