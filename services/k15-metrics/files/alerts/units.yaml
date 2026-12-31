@@ -120,9 +120,14 @@ groups:
           summary: >-
             Lost on the way from {{ $labels.service_name }} to K15 in 15 minutes: {{ $value }} ({{ $labels.kind }})
 
-      # The collector marks what it takes away. A unit of ours leaves it out itself.
+      # The collector marks what it takes away. A unit of ours leaves it out itself. Measurements have the mark
+      # here; k15-anomaly counts it in the stores for steps and lines.
       - alert: TelemetryDropped
-        expr: count by (service_name) ({dropped!=""}) > 0
+        expr: >
+          label_replace(count by (service_name) ({dropped!=""}), "kind", "measurement", "", "")
+          or max by (service_name, kind) (
+            label_replace(mycelvion_k15_telemetry_dropped, "service_name", "$1", "caller", "(.*)")
+          ) > 0
         labels: { level: warning }
         annotations:
-          summary: "{{ $labels.service_name }} sends K15 something that the contract does not allow"
+          summary: "{{ $labels.service_name }} sends K15 something that the contract does not allow ({{ $labels.kind }})"

@@ -74,6 +74,30 @@ func TestTheLogNamesEveryDeletionWithItsStatements(t *testing.T) {
 	}
 }
 
+// Whoever keeps something about a statement that was rejected or replaced learns from the log that its source is
+// deleted later (K12 LLD 3.5).
+func TestTheLogNamesStatementsThatHadEndedBefore(t *testing.T) {
+	database, first, second := spaced(t)
+	rejected, replaced, stands := say(t, database, first), say(t, database, first, second), say(t, database, first)
+	rejected.Status, replaced.Status = knowledge.Rejected, knowledge.Invalid
+	if err := database.SaveStatements(t.Context(), rejected, replaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(t.Context(), database, first, knowledge.Erasure); err != nil {
+		t.Fatal(err)
+	}
+	found, err := database.Deletions(t.Context(), 0, 10)
+	if err != nil || len(found) != 1 {
+		t.Fatalf("the log has %+v, %v", found, err)
+	}
+	named, expected := found[0].Statements, []wire.ID{rejected.ID, replaced.ID, stands.ID}
+	slices.Sort(named)
+	slices.Sort(expected)
+	if !slices.Equal(named, expected) {
+		t.Errorf("the deletion names the statements %v, not %v", named, expected)
+	}
+}
+
 func TestSeveralDeletionsAreAllThereOrNone(t *testing.T) {
 	database, wiki := known(t)
 	made := save(t, database, wiki, item, wire.SHA256([]byte("content")))
