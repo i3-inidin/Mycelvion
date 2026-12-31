@@ -6,7 +6,8 @@
 2. It names its consumers. The catalogue of evidence types names the writers of every type instead;
    Cedar has no place for them, there only the interface catalogue names them.
 3. Every operation says how its callers prove who they are, in one of the forms of ADR-0038. At the
-   outer edge callers have no certificate of K22; there an operation only has to say something.
+   outer edge callers have no certificate of K22; there an operation only has to say something. A
+   single operation of another contract can be at the outer edge, too.
 
 Usage: tools/contracts/declarations.py   Exit code 1 if anything is missing. Licence: AGPL-3.0-only
 """
@@ -32,6 +33,8 @@ OUTER_EDGE = {
     "k01.api.v1", "k01.web.v1", "k02.scim.v1",
     "k01.external.v1", "k01.verification.v1", "k01.app-confirm.v1",
 }
+# Single operations at the outer edge: a source tells its connector that something has changed (K09 LLD).
+OUTER_OPERATIONS = {("k09.connector.v1", "receiveNotification")}
 
 
 def operations(contract: Contract) -> Iterator[tuple[str, list[dict] | None]]:
@@ -58,7 +61,9 @@ def problems(contract: Contract) -> Iterator[str]:
     for name, security in operations(contract):
         if security is None:
             yield f"{name}: does not say how a caller proves who it is"
-        elif contract.identifier not in OUTER_EDGE and [set(form) for form in security] not in FORMS.values():
+        elif contract.identifier in OUTER_EDGE or (contract.identifier, name) in OUTER_OPERATIONS:
+            continue
+        elif [set(form) for form in security] not in FORMS.values():
             yield f"{name}: its callers are none of ADR-0038: {', '.join(FORMS)}"
 
 
