@@ -12,19 +12,23 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.10.0.
+  Version 0.11.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
 allOf:
-  # Every unit has a name in its certificate; the companion has that of the program it stands before, and
-  # a program that people start themselves needs none.
-  - if: { anyOf: [{ required: [companion] }, { required: [standalone] }] }
+  # Every unit has a name in its certificate; the companion has that of the program it stands before. A
+  # program that people start themselves and files that another unit gives out need none.
+  - if: { anyOf: [{ required: [companion] }, { required: [standalone] }, { required: [served_by] }] }
     then: { properties: { workload: false } }
     else: { required: [workload] }
   - if: { required: [standalone] }
     then:
       properties: { unit: true, provides: { maxItems: 0 }, calls: { maxItems: 0 }, standalone: true }
+      additionalProperties: false
+  - if: { required: [served_by] }
+    then:
+      properties: { unit: true, provides: { maxItems: 0 }, calls: { maxItems: 0 }, served_by: true }
       additionalProperties: false
   - if: { required: [part] }
     then: { properties: { program: false, companion: false } }
@@ -147,6 +151,13 @@ properties:
       People start the program themselves, outside of the installation, as an auditor does with the
       verifier of K13. It is built and shipped like the units, but no installation runs it.
     const: true
+  served_by:
+    description: >
+      The unit is a set of files that another unit gives out, named by its directory. An example is the
+      web application of K01, which runs in the browsers of people. Its files are in the image of that
+      unit, so it has no image, no certificate and no connections of its own.
+    type: string
+    pattern: "^k[0-9]{2}(-[a-z0-9]+)+$"
 $defs:
   Contract:
     type: string

@@ -75,6 +75,30 @@ class Affected(unittest.TestCase):
         self.assertEqual(self.concerned(".go-version"), {"libs/go-a"})
 
 
+class Images(unittest.TestCase):
+    """Checks which images a change needs."""
+
+    def test_files_that_another_unit_gives_out_are_in_its_image(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            for unit, description in (
+                ("k01-access", "{}"), ("k01-web", '{"served_by": "k01-access"}'), ("k02-identity", "{}"),
+            ):  # fmt: skip
+                place = Path(directory, "services", unit)
+                place.mkdir(parents=True)
+                (place / "unit.json").write_text(description, encoding="utf-8")
+            with mock.patch.object(changed_units, "ROOT", Path(directory)):
+                needed = [
+                    changed_units.images(units)
+                    for units in (
+                        ["libs/ts-problem", "services/k01-web"],
+                        ["services/k02-identity", "services/k01-web", "services/k01-access"],
+                    )
+                ]
+        self.assertEqual(
+            needed, [["services/k01-access"], ["services/k01-access", "services/k02-identity"]]
+        )
+
+
 @unittest.skipIf(os.name == "nt", "the scripts of CI need bash")
 class Checks(unittest.TestCase):
     """Runs check-units.sh with a stand-in for the checks of a language."""

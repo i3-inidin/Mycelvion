@@ -28,6 +28,7 @@ METHODS = ("get", "put", "post", "delete", "patch", "head")
 JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
 CONSUMERS = "x-mycelvion-consumers"
 EVENTS = "x-mycelvion-events"
+PUBLIC = "x-mycelvion-public"
 
 
 def body(collector: SchemaCollector, path: Path, content: dict, name: str) -> dict:
@@ -90,6 +91,7 @@ def operation(collector: SchemaCollector, source: tuple[Path, dict], place: tupl
     declared_parameters = [*item.get("parameters", []), *node.get("parameters", [])]
     # Only an operation whose callers differ from those of the contract names its own.
     consumers = {"consumers": node[CONSUMERS]} if CONSUMERS in node else {}
+    public = {"public": True} if node.get(PUBLIC) else {}
     return {
         "id": node["operationId"],
         "method": method.upper(),
@@ -97,6 +99,7 @@ def operation(collector: SchemaCollector, source: tuple[Path, dict], place: tupl
         "summary": " ".join(node.get("summary", "").split()),
         "security": node.get("security"),
         **consumers,
+        **public,
         "parameters": parameters(collector, path, declared_parameters, f"{name}.parameter"),
         "request": request,
         "responses": responses,

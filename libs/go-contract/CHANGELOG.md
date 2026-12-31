@@ -19,3 +19,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Form`: a schema that belongs to a program and not to a contract, such as the form in which a model has to answer.
 - A file in an answer can be empty.
 - `Contract.Derive`: the operations of another component that a component passes on.
+- `Operation.Public`: what a contract gives to everybody, without any proof.

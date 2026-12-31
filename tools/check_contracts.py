@@ -213,6 +213,9 @@ def check_units() -> None:
             part = document.get("part")
             if path.name != (f"unit.{part}.json" if part else "unit.json"):
                 fail(path, f"describes another unit of the program: {part or 'the first one'}")
+            server = document.get("served_by")
+            if server and not (ROOT / "services" / server / "unit.json").is_file():
+                fail(path, f"is served by a unit that does not exist: {server}")
 
 
 def check_collector() -> None:

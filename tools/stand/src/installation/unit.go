@@ -61,6 +61,8 @@ type Unit struct {
 	Companion bool `json:"companion"`
 	// Standalone says that people start the program themselves, outside of the installation.
 	Standalone bool `json:"standalone"`
+	// ServedBy names the unit that gives out the files of this one, which runs nowhere here.
+	ServedBy string `json:"served_by"`
 }
 
 // Volume is a directory of a unit that outlives its container.

@@ -47,6 +47,9 @@ type Operation struct {
 	Parameters []Parameter                  `json:"parameters"`
 	Request    *Body                        `json:"request"`
 	Responses  map[string]map[string]string `json:"responses"`
+	// Public says that a stranger gets the answer as well, because it is the same for everybody
+	// (x-mycelvion-public).
+	Public bool `json:"public"`
 	// Events lists the schema name for each event of a stream (x-mycelvion-events).
 	Events map[string]string `json:"events"`
 
