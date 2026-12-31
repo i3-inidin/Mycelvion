@@ -150,6 +150,11 @@ tests:
         values: 0+1x25
       - series: 'mycelvion_k11_calls_duration_seconds_count{service_name="k11", instance="b", dropped="2"}'
         values: _x10 1x5
+      - series: 'mycelvion_k15_telemetry_dropped{service_name="k15-anomaly", instance="c", caller="k09-search", kind="line"}'
+        values: _x20 3x5
+      # Another instance has seen fewer of the same lines.
+      - series: 'mycelvion_k15_telemetry_dropped{service_name="k15-anomaly", instance="d", caller="k09-search", kind="line"}'
+        values: _x20 2x5
     alert_rule_test:
       - { eval_time: 18m, alertname: TelemetryLost }
       - eval_time: 22m
@@ -161,5 +166,10 @@ tests:
       - eval_time: 12m
         alertname: TelemetryDropped
         exp_alerts:
-          - exp_labels: { service_name: k11, level: warning }
-            exp_annotations: { summary: k11 sends K15 something that the contract does not allow }
+          - exp_labels: { service_name: k11, kind: measurement, level: warning }
+            exp_annotations: { summary: k11 sends K15 something that the contract does not allow (measurement) }
+      - eval_time: 24m
+        alertname: TelemetryDropped
+        exp_alerts:
+          - exp_labels: { service_name: k09-search, kind: line, level: warning }
+            exp_annotations: { summary: k09-search sends K15 something that the contract does not allow (line) }

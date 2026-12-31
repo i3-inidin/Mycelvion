@@ -29,6 +29,16 @@ func Of(part answers.Missing, err error) error {
 	return &answers.Failure{Part: part, Cause: err}
 }
 
+// Passing reports whether something does not work for now that everybody needs: another component, the database or
+// this unit is halted, away or out of time. A failure of another kind is about the one thing that was tried.
+func Passing(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	known, found := problem.As(err)
+	return found && (known.Class == problem.Halted || known.Class == problem.Unavailable)
+}
+
 // late is the reason of what has ended because the time was up, or because nobody waited any more.
 const late = "unavailable.deadline"
 

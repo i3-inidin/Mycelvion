@@ -38,7 +38,7 @@ var broken = map[string]string{
 				{"key": "kind", "value": {"stringValue": "metrics-kept"}}, ` + forbidden + `]}]}}]}]}]}`,
 	"traces": `{"resourceSpans": [{"resource": ` + sender + `, "scopeSpans": [{"scope": ` + scope + `,
 		"spans": [{"traceId": "` + brokenTrace + `", "spanId": "eee19b7ec3c1b174",
-			"name": "check", "kind": 2, "startTimeUnixNano": "NOW", "endTimeUnixNano": "NOW", "attributes": [
+			"name": "check", "kind": 2, "startTimeUnixNano": "BEFORE", "endTimeUnixNano": "NOW", "attributes": [
 				{"key": "operation", "value": {"stringValue": "a smuggled text"}},
 				{"key": "run", "value": {"stringValue": "` + brokenRun + `"}}, ` + forbidden + `],
 			"events": [{"name": "check", "timeUnixNano": "NOW", "attributes": [
@@ -76,7 +76,10 @@ var alarming = []string{"AlertsWork", "TelemetryDropped", "SeriousError"}
 // nothing of what a broken unit has smuggled in. Then the dashboards have to show it.
 func observed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	for kind, report := range broken {
-		report = strings.ReplaceAll(report, "NOW", strconv.FormatInt(time.Now().UnixNano(), 10))
+		// The store for steps counts only those that began more than half a minute ago.
+		now := time.Now()
+		report = strings.NewReplacer("NOW", strconv.FormatInt(now.UnixNano(), 10),
+			"BEFORE", strconv.FormatInt(now.Add(-time.Minute).UnixNano(), 10)).Replace(report)
 		if err := deliver(ctx, stand, units.Users(collector)[0], kind, report); err != nil {
 			return err
 		}
@@ -90,7 +93,7 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 				err = errors.Join(err, fmt.Errorf("the alert %s does not arrive", name))
 			}
 		}
-		if err = errors.Join(err, working(ctx, stand), look(ctx, stand, units)); err == nil {
+		if err = errors.Join(err, working(ctx, stand), look(ctx, stand, units), marked(ctx, stand)); err == nil {
 			empty, err = shown(ctx, stand, units)
 		}
 		return err
