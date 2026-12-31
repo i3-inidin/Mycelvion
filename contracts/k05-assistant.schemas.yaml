@@ -55,7 +55,7 @@ $defs:
     required: [class]
     properties:
       class: { type: string, enum: [helpful, wrong, incomplete, outdated] }
-      correction: { type: string, maxLength: 4000, description: What would have been right, in the words of the person }
+      correction: { type: string, maxLength: 4000, description: "What would have been right, in the person's words" }
 
   # Conversations
   Conversation:

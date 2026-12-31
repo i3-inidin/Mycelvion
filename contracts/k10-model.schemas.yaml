@@ -278,7 +278,7 @@ $defs:
     properties:
       model: { $ref: "#/$defs/ModelId" }
       provider: { $ref: "#/$defs/ProviderId" }
-      scores: { type: array, items: { type: number }, description: One score per document, in their order }
+      scores: { type: array, items: { type: number }, description: "One score per document, in their order" }
       usage: { $ref: "#/$defs/Usage" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   ModelSummary:

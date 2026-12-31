@@ -8,7 +8,8 @@ A unit lists what it needs in the file contracts.txt in its directory, one line 
 OpenAPI files become a list of operations with self-contained schemas, AsyncAPI files a list of
 event types, JSON Schemas one self-contained schema, error catalogues a list of codes together with
 the shared reasons, the catalogue of evidence types one schema per type, and any other YAML file the
-same content as JSON. The files are written in place; CI fails when they differ from what is
+same content as JSON. A file whose name ends in .ts holds the types of the operations for TypeScript
+instead (typescript.py). The files are written in place; CI fails when they differ from what is
 committed.
 
 Usage: tools/contracts/generate.py [unit directory ...]   Licence: AGPL-3.0-only
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from event_types import event_types
 from schemas import SchemaCollector
+from typescript import module
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 METHODS = ("get", "put", "post", "delete", "patch", "head")
@@ -194,8 +196,11 @@ def main() -> None:
             source, _, target = (part.strip() for part in line.partition("->"))
             output = unit / target
             output.parent.mkdir(parents=True, exist_ok=True)
-            text = json.dumps(generate(ROOT / source), indent=1, ensure_ascii=False)
-            output.write_text(f"{text}\n", encoding="utf-8", newline="\n")
+            document = generate(ROOT / source)
+            text = f"{json.dumps(document, indent=1, ensure_ascii=False)}\n"
+            if output.suffix == ".ts":
+                text = module(document)
+            output.write_text(text, encoding="utf-8", newline="\n")
             print(f"{source} -> {output.relative_to(ROOT).as_posix()}")
 
 
