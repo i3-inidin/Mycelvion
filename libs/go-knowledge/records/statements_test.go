@@ -166,6 +166,49 @@ func TestWhatADeletionLeavesOfStatements(t *testing.T) {
 	}
 }
 
+func TestAStatementThatHasEndedLeavesTheIndexes(t *testing.T) {
+	database, first, _ := spaced(t)
+	busy, idle := say(t, database, first), say(t, database, first)
+	for _, each := range []wire.ID{busy.ID, idle.ID} {
+		if err := database.Order(t.Context(), knowledge.Publish, each, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Only the two items that are still to be derived count.
+	if waiting, err := database.Backlog(t.Context(), 10); err != nil || waiting != 2 {
+		t.Errorf("%d pieces of work wait, %v", waiting, err)
+	}
+	if job := take(t, database, knowledge.Publish, true); job.Object != busy.ID || job.Revision != 1 {
+		t.Errorf("the work is %+v", job)
+	}
+	if err := database.Withdraw(t.Context(), []wire.ID{busy.ID, idle.ID}); err != nil {
+		t.Fatal(err)
+	}
+	pending(t, database, knowledge.Publish, 0, 0)
+	pending(t, database, knowledge.Remove, 2, 0)
+	if job := take(t, database, knowledge.Remove, true); job.Object != idle.ID {
+		t.Errorf("the work is %+v", job)
+	}
+	take(t, database, knowledge.Remove, false)
+}
+
+func TestWhereSomethingCanBeLeft(t *testing.T) {
+	database, first, _ := spaced(t)
+	made := say(t, database, first)
+	all := make([]knowledge.Partition, 2)
+	for index, each := range []wire.Area{"another", area} {
+		var err error
+		if all[index], err = database.Begin(t.Context(), each); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, expected := range map[wire.ID][]knowledge.Partition{first: all[1:], made.ID: all[1:], wire.NewID(): all} {
+		if left, err := database.Remains(t.Context(), id); err != nil || !slices.Equal(left.Partitions, expected) {
+			t.Errorf("of %s something can be in %+v, %v", id, left.Partitions, err)
+		}
+	}
+}
+
 func TestTheClassOfAnObjectSurvivesItsDeletion(t *testing.T) {
 	database, wiki := known(t)
 	object := save(t, database, wiki, item, wire.SHA256([]byte("content"))).object.ID

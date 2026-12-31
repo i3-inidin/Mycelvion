@@ -64,8 +64,8 @@ func (s *Service) derive(ctx context.Context, job knowledge.Job) error {
 	return s.hide(ctx, in, before.object.ID)
 }
 
-// remove takes a deleted object out of the indexes and out of the store for originals. A generation without
-// a model has no vectors.
+// remove takes a deleted object, or a statement that has ended, out of the indexes, and the object out of
+// the store for originals. A generation without a model has no vectors.
 func (s *Service) remove(ctx context.Context, object wire.ID) error {
 	left, err := s.Records.Remains(ctx, object)
 	if err != nil {

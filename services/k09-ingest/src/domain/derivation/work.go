@@ -131,6 +131,8 @@ func (s *Service) do(ctx context.Context, job knowledge.Job) (err error) {
 		return errors.New("the attempts before had no end, perhaps because the unit ended over them")
 	case job.Work == knowledge.Embed:
 		return s.embed(ctx, job)
+	case job.Work == knowledge.Publish:
+		return s.publish(ctx, job)
 	}
 	return s.derive(ctx, job)
 }
