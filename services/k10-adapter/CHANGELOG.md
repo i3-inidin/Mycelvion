@@ -8,6 +8,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - The operator names the hosts of providers in one document of the contract `k10.configuration.v1`, each with a trust anchor of its own. It takes the place of the settings `MYCELVION_K10_PROVIDER_HOSTS` and `MYCELVION_K10_PROVIDER_ANCHORS_FILE`.
 
+### Fixed
+
+- A number of tokens that a provider leaves out is unknown and no longer zero; the gateway then estimates.
+
 ### Added
 
 - The families `anthropic` and `bedrock`.

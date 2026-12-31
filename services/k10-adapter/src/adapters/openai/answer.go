@@ -3,6 +3,7 @@
 package openai
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ var ends = map[string]string{
 // piece is one message of the stream.
 type piece struct {
 	Choices []choice `json:"choices"`
-	Usage   *usage   `json:"usage"`
+	Usage   usage    `json:"usage"`
 	// Error is set when the provider fails in the middle of an answer.
 	Error any `json:"error"`
 }
@@ -55,8 +56,8 @@ type delta struct {
 
 // usage has the tokens of a call.
 type usage struct {
-	Prompt     int `json:"prompt_tokens"`
-	Completion int `json:"completion_tokens"`
+	Prompt     *int `json:"prompt_tokens"`
+	Completion *int `json:"completion_tokens"`
 }
 
 // reading is an answer of which some pieces have come.
@@ -105,13 +106,11 @@ func (r *reading) take(data []byte) (string, error) {
 	if next.Error != nil {
 		return "", fmt.Errorf("the provider reports a fault in its answer%s", calls.Reason(data))
 	}
-	if next.Usage != nil {
-		tokens, err := next.Usage.tokens()
-		if err != nil {
-			return "", err
-		}
-		r.tokens = tokens
+	counted, err := tokens(next.Usage.Prompt, next.Usage.Completion)
+	if err != nil {
+		return "", err
 	}
+	r.tokens = cmp.Or(counted, r.tokens)
 	text := ""
 	for _, each := range next.Choices {
 		if each.Index != 0 {
@@ -167,12 +166,16 @@ func (r *reading) end(send func(calls.Part) error) (calls.End, error) {
 	return calls.End{FinishReason: reason, Tokens: r.tokens}, nil
 }
 
-// tokens returns the numbers of the provider if they can be numbers of tokens.
-func (u usage) tokens() (*calls.Tokens, error) {
-	if u.Prompt < 0 || u.Completion < 0 {
+// tokens returns the numbers of the provider if they can be numbers of tokens. A number that is missing is
+// not zero: without one of them there are none, and the gateway estimates.
+func tokens(input, output *int) (*calls.Tokens, error) {
+	if input == nil || output == nil {
+		return nil, nil
+	}
+	if *input < 0 || *output < 0 {
 		return nil, errForm
 	}
-	return &calls.Tokens{Input: u.Prompt, Output: u.Completion}, nil
+	return &calls.Tokens{Input: *input, Output: *output}, nil
 }
 
 // textOf returns the text of a content.
@@ -215,7 +218,7 @@ func (f *Family) ReadVectors(answer io.Reader, inputs int) (calls.Vectors, error
 			Index     int       `json:"index"`
 			Embedding []float32 `json:"embedding"`
 		} `json:"data"`
-		Usage *usage `json:"usage"`
+		Usage usage `json:"usage"`
 	}
 	if err := json.Unmarshal(text, &read); err != nil {
 		return calls.Vectors{}, errForm
@@ -232,8 +235,6 @@ func (f *Family) ReadVectors(answer io.Reader, inputs int) (calls.Vectors, error
 		}
 		vectors.Vectors[each.Index] = each.Embedding
 	}
-	if read.Usage != nil {
-		vectors.Tokens, err = read.Usage.tokens()
-	}
+	vectors.Tokens, err = tokens(read.Usage.Prompt, new(int))
 	return vectors, err
 }

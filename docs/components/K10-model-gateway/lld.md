@@ -150,7 +150,7 @@ K10 checks what costs nothing first (3 and 5) and asks K04 and K03 only about th
 
 **Rules.** A rule applies if its area and task type are those of the call and it names no group and no user, a group the person belongs to (facts of K02, asked only if the area has rules for groups, cached ≤ 10 s), or the person. Lists add up: a model has to be in the allow-list of every rule that applies and has one, and in no deny-list. The mode comes from the most specific rule that has one (user, then group, then area; within a level the first in the list), the quality floor is the highest of all.
 
-**Estimate.** K10 knows no tokenizer of any provider. It counts one token per three bytes of text plus eight per message, which is more than usual for English and about right for German. The estimate serves the context window, the reservation, and the usage if a provider gives no numbers (`estimated`).
+**Estimate.** K10 knows no tokenizer of any provider. It counts one token per three bytes of text plus eight per message, which is more than usual for English and about right for German. The estimate serves the context window, the reservation, and the usage if a provider gives no numbers or leaves one of them out (`estimated`).
 
 ### 3.2 Phase 2: score
 

@@ -116,6 +116,9 @@ func TestAnswers(t *testing.T) {
 		{"fault in the answer", []string{
 			begin + `{"content":"a"}` + open, `{"error":{"type":"server_error","message":"Canary"}}`, "[DONE]"}, "a"},
 		{"no JSON", []string{"Canary"}, ""},
+		{"one of two numbers", []string{
+			begin + `{"content":"a"},"finish_reason":"stop"}],"usage":{"completion_tokens":2}}`, "[DONE]"},
+			"a|stop none"},
 		{"negative tokens", []string{
 			`{"usage":{"prompt_tokens":-1,"completion_tokens":2}}`, ended("stop"), "[DONE]"}, ""},
 	}
@@ -125,7 +128,8 @@ func TestAnswers(t *testing.T) {
 			if got != each.got {
 				t.Errorf("got %q with %v", got, err)
 			}
-			if complete := strings.HasSuffix(each.got, " 3 2"); complete != (err == nil) {
+			complete := strings.HasSuffix(each.got, " 3 2") || strings.HasSuffix(each.got, " none")
+			if complete != (err == nil) {
 				t.Errorf("error %v", err)
 			}
 			if err != nil && strings.Contains(err.Error(), "Canary") {
