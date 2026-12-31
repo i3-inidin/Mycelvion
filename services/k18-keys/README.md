@@ -28,6 +28,8 @@ The unit runs in a container with the other units of an installation. It needs o
 
 `cargo test` in this directory. `tests/contract` asks for every operation while everything around the unit is away. `tests/integration` runs the whole unit with PostgreSQL and OpenBao in containers, so Docker must be there.
 
+In CI the whole platform runs together, and `stand check keys` ([stand](../../tools/stand/README.md)) lets every component use its keys with the client of the Go units, certificates of K22 and tokens of K02.
+
 ## Configuration
 
 Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`), with the prefix `MYCELVION_K18_`, and:
