@@ -218,17 +218,20 @@ func (q *inquiry) mayDo(ctx context.Context) (bool, error) {
 	q.question.AmountCents = q.parameters.AmountCents()
 	decided, err := q.Rights.Decide(ctx, q.question)
 	q.access = decided
+	if !decided.Allowed() {
+		q.declaration.Decision.Rules = decided.Rules
+	}
 	return decided.Allowed(), err
 }
 
 // fits asks K16.
 func (q *inquiry) fits(ctx context.Context) (bool, error) {
-	reservation, fits, err := q.Limits.Reserve(ctx, Needs{
+	room, err := q.Limits.Reserve(ctx, Needs{
 		Quantities: q.parameters.Quantities(), Recipients: q.parameters.Recipients(),
 		Target: q.target.Name, Tool: q.target.Tool,
 	})
-	q.declaration.Reservation = reservation
-	return fits, err
+	q.declaration.Reservation, q.declaration.Decision.Rules = room.Reservation, room.Short
+	return room.Reservation != "", err
 }
 
 // obeys asks the rules in force. A referral is no denial.
