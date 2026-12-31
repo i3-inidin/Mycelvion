@@ -34,7 +34,7 @@ tags:
 - name: Verification
 - name: Agent cards
 paths:
-  "/.well-known/agent-cards/{front}.json":
+  "/.well-known/agent-cards/{card}":
     get:
       tags:
       - Agent cards
@@ -42,7 +42,13 @@ paths:
       summary: "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice"
       description: "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice."
       parameters:
-      - $ref: "#/components/parameters/Front"
+      - name: card
+        in: path
+        required: true
+        description: "The name of the front agent, followed by .json"
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{1,62}\\.json$"
       responses:
         "200":
           description: Agent card (A2A format)

@@ -11,7 +11,7 @@
   {
    "id": "getAgentCard",
    "method": "GET",
-   "path": "/.well-known/agent-cards/{front}.json",
+   "path": "/.well-known/agent-cards/{card}",
    "summary": "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice",
    "security": [
     [],
@@ -24,10 +24,10 @@
    ],
    "parameters": [
     {
-     "name": "front",
+     "name": "card",
      "in": "path",
      "required": true,
-     "schema": "op.getAgentCard.parameter.front"
+     "schema": "op.getAgentCard.parameter.card"
     }
    ],
    "request": null,
@@ -454,9 +454,9 @@
    "op.getAgentCard.503": {
     "$ref": "#/$defs/common.Problem"
    },
-   "op.getAgentCard.parameter.front": {
+   "op.getAgentCard.parameter.card": {
     "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}\\.json$"
    },
    "op.startConversation.request": {
     "type": "object",
