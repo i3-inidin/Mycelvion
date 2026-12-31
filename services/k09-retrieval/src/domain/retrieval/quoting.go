@@ -37,8 +37,8 @@ func (s *search) stands(ctx context.Context, found *hit) bool {
 }
 
 // relate adds their relations to the statements, as far as they lead to statements that the person may read
-// as well.
-func (s *search) relate(ctx context.Context, among []release) error {
+// as well. These can be in other knowledge spaces than those that somebody asked about.
+func (s *Service) relate(ctx context.Context, reader Reader, among []release) error {
 	var others []wire.ID
 	for _, each := range among {
 		if each.said != nil {
@@ -51,8 +51,12 @@ func (s *search) relate(ctx context.Context, among []release) error {
 		return nil
 	}
 	var related map[wire.ID]*said
-	err := s.Records.Read(ctx, func(ctx context.Context) (err error) {
-		related, err = s.statements(ctx, s.stock, others)
+	err := s.Records.Read(ctx, func(ctx context.Context) error {
+		reached, err := s.stock(ctx, reader, nil)
+		if err != nil {
+			return err
+		}
+		related, err = s.statements(ctx, reached, others)
 		return err
 	})
 	if err != nil {

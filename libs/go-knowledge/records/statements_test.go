@@ -4,6 +4,7 @@ package records_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -228,6 +229,47 @@ func TestTheClassOfAnObjectSurvivesItsDeletion(t *testing.T) {
 			left := expected[object]
 			left.Origin.Container = ""
 			expected[object] = left
+		}
+	}
+}
+
+func TestStatementsAreListedFromTheNewest(t *testing.T) {
+	database, first, second := spaced(t)
+	made := []wire.ID{}
+	for range 4 {
+		made = append(made, say(t, database, second).ID)
+	}
+	say(t, database, first)
+	slices.Sort(made)
+	slices.Reverse(made)
+	rejected := told(t, database, made[2])
+	rejected.Status = knowledge.Rejected
+	err := errors.Join(database.SaveStatements(t.Context(), rejected),
+		remove(t.Context(), database, first, knowledge.Erasure))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := knowledge.Selection{Area: area, Spaces: []string{"handbook", "team"}, Limit: 9}
+	change := func(change func(wanted *knowledge.Selection)) knowledge.Selection {
+		wanted := all
+		change(&wanted)
+		return wanted
+	}
+	for name, each := range map[string]struct {
+		wanted   knowledge.Selection
+		expected []wire.ID
+	}{
+		"all with a text":  {all, made},
+		"the first two":    {change(func(w *knowledge.Selection) { w.Limit = 2 }), made[:2]},
+		"those before":     {change(func(w *knowledge.Selection) { w.Before = made[1] }), made[2:]},
+		"none before":      {change(func(w *knowledge.Selection) { w.Before = made[3] }), nil},
+		"with a status":    {change(func(w *knowledge.Selection) { w.Status = knowledge.Rejected }), made[2:3]},
+		"of another space": {change(func(w *knowledge.Selection) { w.Spaces = []string{"team"} }), nil},
+		"of another area":  {change(func(w *knowledge.Selection) { w.Area = "another" }), nil},
+	} {
+		found, err := database.NewestStatements(t.Context(), each.wanted)
+		if err != nil || !slices.Equal(found, each.expected) {
+			t.Errorf("%s: %v, %v, expected %v", name, found, err, each.expected)
 		}
 	}
 }
