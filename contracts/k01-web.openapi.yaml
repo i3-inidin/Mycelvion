@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.8.0"
+  version: "0.9.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -44,6 +44,8 @@ paths:
         The page with which the application begins in the browser. It names the files of the application
         and says nothing else. What the person sees afterwards comes from the other operations of this
         contract and from k01.api.v1, over the session.
+      parameters:
+        - $ref: "#/components/parameters/Connection"
       responses:
         "200": { $ref: "#/components/responses/Application" }
         "400": { $ref: "#/components/responses/Page" }
@@ -62,6 +64,7 @@ paths:
         answer whether there is one.
       parameters:
         - { name: conversation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/Connection"
       responses:
         "200": { $ref: "#/components/responses/Application" }
         "400": { $ref: "#/components/responses/Page" }
@@ -77,6 +80,8 @@ paths:
       summary: Open the web application with the messages of the person
       description: >
         The same page as at /. Only the application asks for the messages (myMessages of k01.api.v1).
+      parameters:
+        - $ref: "#/components/parameters/Connection"
       responses:
         "200": { $ref: "#/components/responses/Application" }
         "400": { $ref: "#/components/responses/Page" }
@@ -123,8 +128,9 @@ paths:
         K01 keeps what belongs to this attempt for ten minutes and sets a cookie by which it recognises
         the browser when it comes back. A session that the browser has already stays as it is until then.
         When the browser says that a page of another site or host has sent it (Sec-Fetch-Site), no sign-in
-        begins: it goes to the page of the application (return_to), which asks for the session itself. The
-        other parameters are lost then.
+        begins: it goes to the page of the application (return_to), which asks for the session itself. It
+        takes the parameter connection along, for the sign-in that the application may begin, but not fresh.
+        If there is no such connection, the answer is k01.invalid.connection.
       parameters:
         - name: return_to
           in: query
@@ -136,12 +142,7 @@ paths:
             The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3). It has no effect
             in a link on a page of another site or host
           schema: { type: boolean, default: false }
-        - name: connection
-          in: query
-          description: >
-            Connection to the IDM, if there are several; without it, the first one. It has no effect in a link
-            on a page of another site or host, such as an intranet or a portal of the IDM
-          schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,30}$" }
+        - $ref: "#/components/parameters/Connection"
       responses:
         "303":
           description: Redirect to K02, or to the page of the application when no sign-in begins
@@ -299,6 +300,14 @@ components:
       description: >
         Proof that the web application itself sends a request that changes something: the value csrf of
         the session, which no page of another origin can read.
+  parameters:
+    Connection:
+      name: connection
+      in: query
+      description: >
+        Connection to the IDM over which the person signs in, if there are several; without it, the first
+        one. A page of the application uses it for the sign-in that it begins when there is no session
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,30}$" }
   responses:
     Application:
       description: The page of the application; a browser asks for it anew every time

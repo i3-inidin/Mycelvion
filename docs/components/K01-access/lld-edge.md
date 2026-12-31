@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.17 |
+| **Version** | 31 Dec 2026, draft 0.18 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -110,7 +110,11 @@ sequenceDiagram
 
 **A link on a page of somebody else begins no sign-in by itself.** Such a link could lead to `/sign-in`. From another site the browser sends no `Strict` cookie, so K01 would not know the session that the new one replaces: the person would find themselves in another area, and the old session would stay open. From another host of the same site it would end a session that the person wants to keep. So when the browser says that another site or host has sent it (`Sec-Fetch-Site: cross-site` or `same-site`), K01 begins nothing and leads it to the page of the application (`return_to`). The application asks for its session itself (section 3): whoever is signed in stays so, and everybody else sees the way to sign in. Such a page can still lead to the application, which goes on to the sign-in when there is no session; no session is replaced by that. A browser that does not send this header gets a sign-in, and so does a person who opens the address themselves, for example with a bookmark (`none`).
 
-A link in an intranet or a portal of the IDM is one of another host as well. Only `return_to` is left of it: `connection` and `fresh` have no effect, because the application does not know them. With several connections to IDMs the sign-in then takes the first one, until the application lets people choose.
+**A link that names a connection.** A link in an intranet, or a tile in the portal of a partner's IDM, is one of another host as well. K01 hands its `connection` on to the application in the address (`<return_to>?connection=…`), so that the sign-in leads to that IDM. The application uses it only for the sign-in that it begins itself when nobody is signed in. `fresh` is not handed on: whether somebody has to prove anew who they are is not for another page to say.
+
+- **What a page of somebody else gains:** it can choose among the IDMs that the operator has connected, and nothing else. It replaces no session, and a new one begins only for somebody whom that IDM knows. Somebody whom several of them know can get the account of the one that the page has chosen, just as they get the one of the first IDM without a name. Only a value with the form of a connection ID gets into the address, and `return_to` has no query of its own, so nothing else can come along.
+- **Whether there is such a connection** is decided at the sign-in, by K02. If there is none, the person gets the page `invalid.connection`: they check the link, or ask whoever gave it to them. Trying again would not help. K02 answers `invalid_request` and says no more, also when it does not know the redirect address of K01. Its log has the reason, in the same run.
+- **No list.** K01 has no public list of the connections, and the page does not say which ones there are, because their names can reveal who the partners of the organisation are. Whoever guesses a name learns that it exists: the sign-in leads to that IDM.
 
 **The key belongs to the attempt,** not to an instance of K01, because the browser may come back to another instance. The tokens of the session are bound to the key of the instance that asks for them. This key is only in its memory: K02 takes an id_token from every instance of the unit (K02 LLD part 4, 4).
 
@@ -119,6 +123,7 @@ A link in an intranet or a portal of the IDM is one of another host as well. Onl
 | `access_denied` | Page `forbidden.sign_in`. The reason is in K02's evidence entry, and K01 adds none: anybody can open `/signed-in` with this error |
 | `login_required` | K01 begins again with a fresh sign-in (`prompt=login`). If K02 says the same after that, the page `forbidden.sign_in` |
 | `temporarily_unavailable`, `server_error` | Page `unavailable.provider` |
+| A connection that K02 does not have (`invalid_request` before the sign-in begins) | Page `invalid.connection` |
 | A state that belongs to no attempt of this browser | Page `invalid.sign_in`; K01 does not ask K02 at all |
 
 ## 3. Sessions

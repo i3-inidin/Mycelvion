@@ -102,3 +102,16 @@ func TestWhatK02HasAgainstUsIsInTheLog(t *testing.T) {
 		t.Errorf("the error is %v", err)
 	}
 }
+
+func TestOnlyANamedConnectionCanBeWrong(t *testing.T) {
+	for connection, expected := range map[string]string{
+		"partners": "k01.invalid.connection", "": "k01.unavailable.provider",
+	} {
+		k02, _ := provider(t, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		_, _, err := k02.Begin(servicetest.Run(t), signin.Wish{Connection: connection}, "state")
+		if failure, isProblem := problem.As(err); !isProblem || failure.Code != expected ||
+			!strings.Contains(err.Error(), connection) {
+			t.Errorf("connection %q: the error is %v", connection, err)
+		}
+	}
+}
