@@ -32,8 +32,11 @@ WHERE value_hash = $1`
 	moveSession       = "UPDATE session SET area = $2 WHERE value_hash = $1"
 	removeSession     = "DELETE FROM session WHERE value_hash = $1"
 	closeSession      = "DELETE FROM session WHERE value_hash = $1 RETURNING id, run, ends"
-	endSession        = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
-	expireSessions    = `DELETE FROM session WHERE id IN (
+	// closeIfOver waits for a change of the session that is under way, and looks at what that has left.
+	closeIfOver    = "DELETE FROM session WHERE value_hash = $1 AND NOT (" + goesOn + ") RETURNING id, run, ends"
+	isThere        = "SELECT EXISTS (SELECT FROM session WHERE value_hash = $1)"
+	endSession     = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
+	expireSessions = `DELETE FROM session WHERE id IN (
   SELECT id FROM session WHERE NOT (` + goesOn + `)
   LIMIT 100 FOR UPDATE SKIP LOCKED)
 RETURNING id, run, ends`
@@ -140,6 +143,19 @@ func (s *Sessions) End(ctx context.Context, id wire.ID, how session.End) error {
 func (s *Sessions) Close(ctx context.Context, value string) error {
 	_, err := s.end(ctx, session.Expired, closeSession, hashed(value))
 	return err
+}
+
+// CloseIfOver implements session.Store. For a transaction it is the same time from its begin to its end, so a
+// session that is still there after the statement goes on.
+func (s *Sessions) CloseIfOver(ctx context.Context, value string) (still bool, err error) {
+	err = s.store.Write(ctx, func(tx pgx.Tx) error {
+		ended, err := s.endIn(ctx, tx, session.Expired, closeIfOver, hashed(value))
+		if err != nil || ended > 0 {
+			return err
+		}
+		return tx.QueryRow(ctx, isThere, hashed(value)).Scan(&still)
+	})
+	return still, err
 }
 
 // Expire implements session.Store.

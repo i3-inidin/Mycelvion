@@ -44,7 +44,7 @@ func (s *Service) publish(ctx context.Context, job knowledge.Job) error {
 	}
 	class, known := of.ClassOf(classes, of.marks, of.sources)
 	if !known {
-		return &postponed{nextTurn, s.Problems.New("invalid.label")}
+		return &postponed{pause: nextTurn, reason: s.Problems.New("invalid.label")}
 	}
 	made, err := s.ask(ctx, in, class.ID, []string{said(entries[0])})
 	if err != nil {
