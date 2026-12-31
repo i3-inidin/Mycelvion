@@ -204,7 +204,8 @@ func TestEveryUnitReportsToTheCollector(t *testing.T) {
 	content := composed(t, func(*installation.Installation) {})
 	for name, each := range content.Services {
 		_, inside := each.Networks[platform]
-		if !inside || slices.Contains([]string{databaseName, eventsName}, name) {
+		// The readiness check is a program that a person starts and that ends with its report, no unit.
+		if !inside || slices.Contains([]string{databaseName, eventsName, checker}, name) {
 			continue
 		}
 		setting := "MYCELVION_" + strings.ToUpper(name[:3]) + "_K15_COLLECTOR_ADDRESS"
@@ -224,6 +225,7 @@ func TestInstancesKnowEachOther(t *testing.T) {
 	second := content.Services["k14-2"]
 	hasSettings(t, second, map[string]string{
 		"MYCELVION_K14_INSTANCE":  "2",
+		"MYCELVION_K14_FORM":      "first-start",
 		"MYCELVION_K14_INSTANCES": "k14-1:8443,k14-2:8443,k14-3:8443",
 		"MYCELVION_K14_LOG_DIR":   "/data/log_dir",
 
