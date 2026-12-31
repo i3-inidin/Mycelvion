@@ -22,3 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).
 - Exact types: only the units that the catalogue names may write entries that somebody acts upon. The first entry of an epoch counts only when `k13` has written it, and only a release by `k14` confirms the epoch, each of this installation.
+
+### Fixed
+
+- After an emergency rotation of the key for checkpoints, the acceptor took a checkpoint by the new key for a contradiction, for up to a minute. Now it reads the keys again first.
