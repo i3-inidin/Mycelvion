@@ -24,7 +24,7 @@ func (a *Answers) startTestRun(ctx context.Context, request *server.Request) (*s
 	}
 	by := person(request.Call.Token)
 	return a.change(ctx, request, http.StatusAccepted, func(book runs.Book) (any, error) {
-		return a.runs.Start(ctx, book, by, draftID(request), wanted)
+		return a.Runs.Start(ctx, book, by, draftID(request), wanted)
 	})
 }
 
@@ -34,24 +34,24 @@ func (a *Answers) listTestRuns(ctx context.Context, request *server.Request) (*s
 	if err != nil {
 		return nil, err
 	}
-	return found(a.runs.List(ctx, draftID(request), wire.ID(request.Query.Get("before")), limit))
+	return found(a.Runs.List(ctx, draftID(request), wire.ID(request.Query.Get("before")), limit))
 }
 
 // getTestRun answers with one run.
 func (a *Answers) getTestRun(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return found(a.runs.Run(ctx, runID(request)))
+	return found(a.Runs.Run(ctx, runID(request)))
 }
 
 // stopTestRun ends a run without a verdict.
 func (a *Answers) stopTestRun(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
-		return a.runs.Stop(ctx, book, runID(request))
+		return a.Runs.Stop(ctx, book, runID(request))
 	})
 }
 
 // getCaseResult answers with what the agent did in one case.
 func (a *Answers) getCaseResult(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return found(a.runs.Case(ctx, runID(request), request.Path["case"]))
+	return found(a.Runs.Case(ctx, runID(request), request.Path["case"]))
 }
 
 // reviewCase keeps what a person decides about a case that K08 cannot decide.
@@ -62,7 +62,7 @@ func (a *Answers) reviewCase(ctx context.Context, request *server.Request) (*ser
 	}
 	by, about := person(request.Call.Token), runs.CaseOf{Run: runID(request), Case: request.Path["case"]}
 	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
-		return a.runs.Decide(ctx, book, by, about, said)
+		return a.Runs.Decide(ctx, book, by, about, said)
 	})
 }
 
@@ -74,7 +74,7 @@ func (a *Answers) publishDraft(ctx context.Context, request *server.Request) (*s
 	}
 	key := request.Header.Get("Idempotency-Key")
 	return a.change(ctx, request, http.StatusCreated, func(book runs.Book) (any, error) {
-		return a.runs.Publish(ctx, book, key, draftID(request), wanted)
+		return a.Runs.Publish(ctx, book, key, draftID(request), wanted)
 	})
 }
 
@@ -88,5 +88,5 @@ func (a *Answers) callSimulatedTool(ctx context.Context, request *server.Request
 	if err := request.Decode(&asked); err != nil {
 		return nil, err
 	}
-	return found(a.simulator.Answer(ctx, asked))
+	return found(a.Simulator.Answer(ctx, asked))
 }

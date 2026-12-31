@@ -72,14 +72,10 @@ func (b *Builder) Draft(ctx context.Context, id wire.ID) (*drafts.Draft, error) 
 
 // Drafts implements drafts.Records.
 func (b *Builder) Drafts(ctx context.Context, of []wire.ID, after wire.ID, limit int) ([]drafts.Summary, error) {
-	entries := make([]string, len(of))
-	for index, entry := range of {
-		entries[index] = string(entry)
-	}
 	var found []drafts.Summary
 	err := b.store.Read(ctx, func(tx pgx.Tx) (err error) {
 		found, err = all(ctx, tx, func(row pgx.CollectableRow) (drafts.Summary, error) { return summaryOf(row) },
-			draftsOfEntries, entries, string(after), limit)
+			draftsOfEntries, texts(of), string(after), limit)
 		return err
 	})
 	return found, err

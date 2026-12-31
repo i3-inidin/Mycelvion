@@ -353,14 +353,15 @@ $defs:
     description: >
       cases_pending: the responsible person has to name the cases, also again after a run without a
       verdict; passed: the responsible person can restore the admission in K04; failed: only a new version
-      helps
+      helps; ended: K04 does not wait for the tests any more, for instance because the admission was revoked
     type: string
-    enum: [cases_pending, running, passed, failed]
+    enum: [cases_pending, running, passed, failed, ended]
   Revalidation:
     type: object
-    required: [id, entry, version, incident, state, begun]
+    required: [id, admission, entry, version, incident, state, begun]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
+      admission: { $ref: "common.yaml#/$defs/Id", description: The admission in K04 that is blocked }
       entry: { $ref: "common.yaml#/$defs/Id" }
       version: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
       incident: { $ref: "common.yaml#/$defs/Id" }
@@ -374,7 +375,9 @@ $defs:
         required: [proposals, cases]
         properties:
           proposals:
-            description: Checks that follow from the signals of the incident; what the agent got is not known
+            description: >
+              Checks that follow from the signals of the incident, as long as the revalidation needs cases. What
+              the agent got is not known.
             type: array
             items:
               type: object

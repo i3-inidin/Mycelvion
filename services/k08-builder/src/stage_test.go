@@ -1,5 +1,5 @@
-// The stage of the tests: the running unit with a real database. K02, K03, K04, K06, K10 and K13 are stand-ins; K03
-// decides by the rules that every installation starts with (contracts/k03-policies).
+// The stage of the tests: the running unit with a real database. K02, K03, K04, K06, K10, K13 and K21 are stand-ins;
+// K03 decides by the rules that every installation starts with (contracts/k03-policies).
 
 package main
 
@@ -55,7 +55,10 @@ type stage struct {
 	directory *directory
 	runtime   *standin.Runtime
 	judge     *standin.Judge
+	reports   *standin.Reports
 	settings  map[string]string
+	// transport are the settings of the event transport, if there is one.
+	transport map[string]string
 	clients   map[string]*client.Client
 }
 
@@ -75,7 +78,8 @@ func begin(t *testing.T, kernel *trusttest.Kernel, more map[string]string) *stag
 	maps.Copy(made.settings, more)
 	made.directory, made.settings["K04_ADDRESS"] = newDirectory(t, kernel)
 	made.runtime, made.judge = standin.StartRuntime(t, kernel), standin.StartJudge(t, kernel)
-	made.settings["K10_ADDRESS"] = made.judge.Address
+	made.reports = standin.StartReports(t, kernel)
+	made.settings["K10_ADDRESS"], made.settings["K21_ADDRESS"] = made.judge.Address, made.reports.Address
 	made.settings["K06_ADDRESS"], made.settings["TESTS_AT_ONCE"] = made.runtime.Address, "50"
 	made.run()
 	return made
@@ -107,6 +111,8 @@ type request struct {
 	operation string
 	draft     wire.ID
 	run       wire.ID
+	// revalidation is the one that a request is about.
+	revalidation wire.ID
 	// about is the case that a question is about.
 	about string
 	query url.Values
@@ -126,6 +132,7 @@ func (s *stage) do(wanted request, into any) string {
 	defer cancel()
 	path := map[string]string{
 		"draft": string(wanted.draft), "testrun": string(wanted.run), "case": wanted.about,
+		"revalidation": string(wanted.revalidation),
 	}
 	input := client.Input{Path: path, Query: wanted.query, Header: http.Header{}, Body: wanted.body}
 	if !strings.HasPrefix(wanted.operation, "get") && !strings.HasPrefix(wanted.operation, "list") {

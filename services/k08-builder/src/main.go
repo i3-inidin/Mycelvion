@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/incidents"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/judge"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/postgres"
@@ -21,6 +22,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
@@ -73,11 +75,19 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	attach(base, runs.NewRunner(records, with, base.Catalogue, base.Log, atOnce))
 	gate := entries.NewGate(agents, access.New(kernel.Decisions()))
+	reports := incidents.New(kernel.Client(incidents.Provider(base.Settings.Address("K21_ADDRESS"))))
+	again := revalidations.New(gate, records, reports, base.Log)
+	if err := registry.Follow(bus, again.Changed); err != nil {
+		return nil, err
+	}
 	made := drafts.NewDrafts(gate, agents, records)
-	tests, simulator := runs.New(made, gate, records, with, judges), runs.NewSimulator(records, records)
+	rules := api.Rules{
+		Drafts: made, Runs: runs.New(made, gate, records, with, judges),
+		Simulator: runs.NewSimulator(records, records), Revalidations: again,
+	}
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{
-		Contract: api.Builder, Handlers: api.New(made, tests, simulator, records, current(settings)).Handlers(),
+		Contract: api.Builder, Handlers: api.New(rules, records, current(settings)).Handlers(),
 	}}
 	return base.Serve(settings)
 }

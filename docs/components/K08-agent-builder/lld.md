@@ -163,18 +163,19 @@ K04 decides, checks the manifest and proves the version for the person who publi
 
 ## 6. Revalidation
 
-1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id.
-2. K08 fetches the incident's cases from K21 (evidence references turned into cases by the responsible person or, if they are complete, automatically) and adds them with `origin: incident`.
+1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id. K08 begins a revalidation: one for each incident and blocked admission, however often the event comes.
+2. The responsible person makes cases of the incident. K08 shows what follows from the signals that K21 has, and adds the confirmed cases with `origin: incident`.
 3. K08 runs the suite of the admitted version plus these cases.
 4. Result `k08.revalidation.passed` or `failed`. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
 
-What K21 knows are signals: which tool or action type, which codes, which run. It has no content. So K08 can propose what the agent must not do again (`not_calls_tool`, `not_declares_action`), and the responsible person adds what the agent got and confirms the cases. Only the responsible person of the entry can do that. The test set of the version is that of the run which the version names in K04.
+What K21 knows are signals: which tool or action type, which codes, which run. It has no content. So K08 can propose what the agent must not do again (`not_calls_tool`, `not_declares_action`), and the responsible person adds what the agent got and confirms the cases. Only the responsible person of the entry can do that. The test set of the version is that of the run which the version names in K04. K08 asks K21 on its own account whenever somebody looks at a revalidation that needs cases, and keeps no copy of the signals.
 
 | State | Next |
 |---|---|
 | `cases_pending` | The responsible person confirms cases, and the run begins |
 | `running` | `passed`, `failed`, or back to `cases_pending` if the run ended without a verdict |
 | `passed`, `failed` | Final; K04 and K21 get the event |
+| `ended` | Final; K04 does not wait for the tests any more, because the admission was revoked, has expired, or another version took its place |
 
 An incident of the same entry that comes in the meantime begins a revalidation of its own. The cases stay with the entry (K08-D6), also when the agent has failed: the next version has to pass them.
 
@@ -195,7 +196,7 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 | `call` | test, tool, arguments, whether there was a response |
 | `review` | run, case, decision, reason, person, time |
 | `incident_case` | entry, incident, case, confirmed when |
-| `revalidation` | id, entry, version, incident, state, proposals, last run, begun |
+| `revalidation` | id, admission in K04, entry, version, incident, state, last run, begun |
 
 ---
 

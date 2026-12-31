@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
@@ -28,12 +29,39 @@ func startWithEvents(t *testing.T) (*stage, *heard) {
 	t.Helper()
 	kernel, listener := trusttest.New(t), &heard{}
 	carrier := eventstest.Start(t, kernel.Installation,
-		transport.Unit{Workload: "k08", Publishes: api.Events}, transport.Unit{Workload: "k15", Follows: follows})
+		transport.Unit{Workload: "k08", Publishes: api.Events, Follows: []transport.Follow{
+			{Provider: registry.Events, Subject: registry.Admissions},
+		}},
+		transport.Unit{Workload: "k04", Publishes: registry.Events},
+		transport.Unit{Workload: "k15", Follows: follows})
 	made := begin(t, kernel, carrier.Settings())
+	made.transport = carrier.Settings()
 	if _, err := unittest.Run(t, kernel.Installation, "k15", carrier.Settings(), listener.follow); err != nil {
 		t.Fatal(err)
 	}
 	return made, listener
+}
+
+// registry connects K04 with the event transport, and returns how it announces that an admission has changed.
+func (s *stage) registry() func(data members) {
+	s.t.Helper()
+	var bus *events.Bus
+	_, err := unittest.Run(s.t, s.Installation, "k04", s.transport,
+		func(_ context.Context, base *unit.Base) (err error) {
+			bus, err = events.Connect(base, registry.Events)
+			return err
+		})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return func(data members) {
+		s.t.Helper()
+		event, err := bus.New(wire.NewID(), "k04.admission.changed", data)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		s.wait("the transport takes an event", func() bool { return bus.Publish(s.t.Context(), event) == nil })
+	}
 }
 
 // heard keeps the events a consumer got.
