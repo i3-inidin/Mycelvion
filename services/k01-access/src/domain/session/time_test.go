@@ -1,4 +1,4 @@
-// How long a session goes on, and what K01 does while K02 does not answer, by a clock of the test.
+// How long a session goes on, by a clock of the test.
 
 package session_test
 
@@ -66,48 +66,6 @@ func TestAPersonGoesOnWithTheirSession(t *testing.T) {
 		if _, err := service.GoOn(t.Context(), "value"); !errors.Is(err, session.ErrOver) ||
 			!slices.Equal(kept.ended, []session.End{session.Expired}) {
 			t.Errorf("without K02 the session goes on: %v, the ends are %q", err, kept.ended)
-		}
-	})
-}
-
-func TestATokenWorksWhileK02DoesNotAnswer(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		k02 := &provider{idle: usual}
-		service, kept := started(k02)
-		open(t, service, 1)
-		end := kept.open["value"].UnusedUntil()
-		k02.failure = session.ErrAway
-		time.Sleep(4 * time.Minute)
-		open(t, service, 5)
-		if k02.asked != 2 {
-			t.Errorf("K02 was asked %d times within a moment", k02.asked)
-		}
-		if _, err := service.GoOn(t.Context(), "value"); !errors.Is(err, session.ErrAway) {
-			t.Errorf("the session goes on without K02: %v", err)
-		}
-		open(t, service, 1)
-		if now := kept.open["value"].UnusedUntil(); !now.Equal(end) || len(kept.ended) != 0 {
-			t.Errorf("the session ends at %s and no longer at %s; the ends are %q", now, end, kept.ended)
-		}
-		time.Sleep(time.Minute)
-		if _, err := service.Open(t.Context(), "value"); !errors.Is(err, session.ErrAway) {
-			t.Errorf("a token that has run out still works: %v", err)
-		}
-		k02.failure = nil
-		open(t, service, 1)
-	})
-}
-
-func TestK02CanRefuseWhileATokenIsStillGood(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		k02 := &provider{idle: usual}
-		service, kept := started(k02)
-		open(t, service, 1)
-		k02.failure = session.ErrOver
-		time.Sleep(4 * time.Minute)
-		if _, err := service.Open(t.Context(), "value"); !errors.Is(err, session.ErrOver) ||
-			!slices.Equal(kept.ended, []session.End{session.Expired}) {
-			t.Errorf("the session goes on: %v, the ends are %q", err, kept.ended)
 		}
 	})
 }

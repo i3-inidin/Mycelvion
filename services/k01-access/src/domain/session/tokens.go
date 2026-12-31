@@ -16,23 +16,29 @@ import (
 // maxHeld bounds the tokens in memory. Every one of them can be had again.
 const maxHeld = 10_000
 
-// pause is how long K01 works with the token that it has before it asks a K02 again that has not answered.
-// Otherwise every request would wait for that, one after the other.
-const pause = 10 * time.Second
-
 // tokens has the last token of each session.
 type tokens struct {
 	mu   sync.Mutex
 	held map[wire.ID]*slot
 }
 
-// slot is the place for the token of one session. The requests of one page come at the same time; they
-// wait for each other here, so that K02 is asked once and not by each of them.
+// slot is the place for the token of one session, and for the question to K02 about it.
 type slot struct {
-	mu    sync.Mutex
+	mu sync.Mutex
+	holding
+}
+
+// holding is what a slot has at a moment.
+type holding struct {
 	token *callctx.Token
-	// asked is when K01 asked for the token, and missed when K02 last did not answer to such a question.
-	asked, missed time.Time
+	// asked is when K01 asked for the token.
+	asked time.Time
+	// failure is why the last question brought no token, and failed when that was.
+	failure error
+	failed  time.Time
+	// open is the question that K02 has not answered yet, and answered how many it has.
+	open     *question
+	answered int
 }
 
 // of returns the place for a session.
@@ -73,13 +79,17 @@ func (t *tokens) clean() {
 	maps.DeleteFunc(t.held, func(_ wire.ID, each *slot) bool { return each.idle() })
 }
 
+// now returns what is there at the moment.
+func (s *slot) now() holding {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.holding
+}
+
 // idle reports whether nobody has any use for a slot.
 func (s *slot) idle() bool {
-	if !s.mu.TryLock() {
-		return false
-	}
-	defer s.mu.Unlock()
-	return s.token == nil || !lives(s.token)
+	held := s.now()
+	return held.open == nil && !held.isResting() && (held.token == nil || !lives(held.token))
 }
 
 // lives reports whether a token has not run out.
@@ -87,44 +97,63 @@ func lives(token *callctx.Token) bool {
 	return time.Until(time.Unix(token.Expires, 0)) > 0
 }
 
-// fresh reports whether at least half of the life of a token is left. A token for another component ends
-// with the one it comes from, so an old one would leave no time for the work.
-func fresh(token *callctx.Token) bool {
-	half := time.Duration(token.Expires-token.IssuedAt) * time.Second / 2
-	return time.Until(time.Unix(token.Expires, 0)) >= half
+// isDue reports whether it is time for another token although this one still works. One reason is that less
+// than half of its life is left: a token for another component ends with the one it comes from, so an old one
+// would leave no time for the work. The other is that K01 has asked for it more than a tenth of the time ago
+// for which K02 waits for the next one. K02 sees only the tokens: somebody who works all the time would lose
+// their session although they have just used it.
+func (h *holding) isDue(idle time.Duration) bool {
+	half := time.Duration(h.token.Expires-h.token.IssuedAt) * time.Second / 2
+	return time.Until(time.Unix(h.token.Expires, 0)) < half || time.Since(h.asked) > idle/10
 }
 
-// recent reports whether K01 has asked for the token within the last tenth of the time for which K02 waits
-// for the next one. K02 sees only the tokens: with an older one, somebody who works all the time would lose
-// their session although they have just used it.
-func (s *slot) recent(idle time.Duration) bool { return time.Since(s.asked) <= idle/10 }
+// isResting reports whether K02 has failed so lately that K01 does not ask it again.
+func (h *holding) isResting() bool {
+	return h.failure != nil && time.Since(h.failed) < pause
+}
 
-// token returns an access token for the area in which somebody works. It is the one of an earlier request
-// as long as that one is fresh and recent, and nothing that it names has been revoked. If K02 does not
-// answer to the wish for a new one, the earlier one works until it runs out.
+// ready returns what a request gets without another question: the token that is there, or why K02 has failed
+// just now. Without either of them K01 has to ask. Nobody who has a token that works waits for the question of
+// somebody else.
+func (h *holding) ready(works bool, idle time.Duration) (*callctx.Token, error) {
+	switch {
+	case works && (h.open != nil || !h.isDue(idle)):
+		return h.token, nil
+	case h.open != nil || !h.isResting():
+		return nil, nil
+	case !errors.Is(h.failure, ErrAway):
+		return nil, h.failure
+	case works:
+		return h.token, nil
+	}
+	return nil, nil
+}
+
+// token returns an access token for the area in which somebody works: the one that is there, or a new one.
 func (s *Service) token(ctx context.Context, value string, opened *Session) (*callctx.Token, error) {
 	place := s.tokens.of(opened.ID)
-	place.mu.Lock()
-	defer place.mu.Unlock()
-	works, err := s.works(ctx, place.token, opened.Area)
-	if err != nil {
-		return nil, err
+	for {
+		held := place.now()
+		works, err := s.works(ctx, held.token, opened.Area)
+		if err != nil {
+			return nil, err
+		}
+		if token, err := held.ready(works, opened.Idle); token != nil || err != nil {
+			return token, err
+		}
+		if !works {
+			held.token = nil
+		}
+		asked := s.ask(ctx, value, opened, place, held.answered)
+		if asked == nil {
+			continue // K02 has answered somebody else meanwhile.
+		}
+		token, err := asked.wait(ctx, held.token)
+		if asked.area == opened.Area || ctx.Err() != nil {
+			return token, err
+		}
+		// The question was from before the person came to this area.
 	}
-	if works && fresh(place.token) && place.recent(opened.Idle) {
-		return place.token, nil
-	}
-	if works && time.Since(place.missed) < pause {
-		return place.token, nil
-	}
-	err = s.ask(ctx, value, opened, place)
-	if works && errors.Is(err, ErrAway) {
-		place.missed = time.Now()
-		return place.token, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return place.token, nil
 }
 
 // works reports whether a token can be used in an area at all.
@@ -133,31 +162,4 @@ func (s *Service) works(ctx context.Context, token *callctx.Token, area wire.Are
 		return false, nil
 	}
 	return s.provider.Good(ctx, token)
-}
-
-// renew asks K02 for a new token, whatever is left of the one that is there.
-func (s *Service) renew(ctx context.Context, value string, opened *Session) error {
-	place := s.tokens.of(opened.ID)
-	place.mu.Lock()
-	defer place.mu.Unlock()
-	return s.ask(ctx, value, opened, place)
-}
-
-// ask puts a new token into its place, which is locked. Without one, everything stays as it was: also the
-// time at which the session ends.
-func (s *Service) ask(ctx context.Context, value string, opened *Session, place *slot) error {
-	identity, err := s.store.Identity(ctx, value)
-	if err != nil {
-		return err
-	}
-	asked := time.Now()
-	given, err := s.provider.Renew(ctx, identity, opened.Area)
-	if err != nil {
-		return err
-	}
-	if err := s.store.Renew(ctx, value, asked, given.Idle); err != nil {
-		return err
-	}
-	place.token, place.asked, place.missed = given.Token, asked, time.Time{}
-	return nil
 }

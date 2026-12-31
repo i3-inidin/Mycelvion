@@ -138,7 +138,9 @@ func see(t *testing.T, sessions *postgres.Sessions, value string) *session.Sessi
 }
 
 // rested returns for how many minutes nobody has used a session.
-func rested(found *session.Session) float64 { return found.Now.Sub(found.Used).Round(time.Minute).Minutes() }
+func rested(found *session.Session) float64 {
+	return found.Now.Sub(found.Used).Round(time.Minute).Minutes()
+}
 
 func TestOnlyATokenOfK02LetsASessionWaitAnew(t *testing.T) {
 	sessions, database, _ := begin(t, &ends{})
@@ -149,12 +151,15 @@ func TestOnlyATokenOfK02LetsASessionWaitAnew(t *testing.T) {
 		t.Errorf("a look has changed %+v to %+v", before, after)
 	}
 	// The time counts from when K01 has asked, also when the answer took a while or another one came first.
-	for _, ago := range []time.Duration{time.Minute, 2 * time.Minute} {
-		if err := sessions.Renew(ctx, "the value", time.Now().Add(-ago), 5*time.Minute); err != nil {
+	// Of two answers that overtake each other, both values come from the one for which K01 has asked last.
+	for _, each := range []struct{ ago, idle time.Duration }{
+		{time.Minute, 5 * time.Minute}, {2 * time.Minute, 20 * time.Minute},
+	} {
+		if err := sessions.Renew(ctx, "the value", time.Now().Add(-each.ago), each.idle); err != nil {
 			t.Fatal(err)
 		}
 		if renewed := see(t, sessions, "the value"); rested(renewed) != 1 || renewed.Idle != 5*time.Minute {
-			t.Errorf("after a token that came %s ago the session is %+v", ago, renewed)
+			t.Errorf("after a token that came %s ago the session is %+v", each.ago, renewed)
 		}
 	}
 }

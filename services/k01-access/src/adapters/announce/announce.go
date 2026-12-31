@@ -70,18 +70,15 @@ type ended struct {
 	Ends wire.Timestamp `json:"ends"`
 }
 
-// Announce implements postgres.Announcer. K02 does not know yet when a person signs out; every other end
-// comes from K02, or comes there at the same time or earlier.
+// Announce implements postgres.Announcer. K02 hears about every end, also about one by time: it may have
+// given a token meanwhile of which K01 does not know any more, and would keep the session for as long as it
+// waits for the next one. One that has ended there already is no error for it.
 func (e *Ends) Announce(ctx context.Context, tx pgx.Tx, over *session.Session, how session.End) error {
 	content, err := json.Marshal(ended{Session: over.ID, How: how, Run: over.Run, Ends: wire.At(over.Ends)})
 	if err != nil {
 		return fmt.Errorf("end of a session: %w", err)
 	}
-	kinds := []string{entryKind}
-	if how == session.Ended {
-		kinds = append(kinds, providerKind)
-	}
-	for _, kind := range kinds {
+	for _, kind := range []string{entryKind, providerKind} {
 		if err := outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: kind, Content: content}); err != nil {
 			return err
 		}

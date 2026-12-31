@@ -24,6 +24,9 @@ var (
 	ErrForeignArea = errors.New("not an area of the person")
 )
 
+// Client is what K02 and the evidence chain call the web application.
+const Client wire.Pseudonym = "s-k01"
+
 // Session is the time from a sign-in to a sign-out, or until nobody uses the application any more.
 type Session struct {
 	// ID is what K02 calls the session.
@@ -144,7 +147,7 @@ func (s *Service) GoOn(ctx context.Context, value string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.closed(ctx, found.ID, s.renew(ctx, value, found)); err != nil {
+	if err := s.renew(ctx, value, found); err != nil {
 		return nil, err
 	}
 	return s.Look(ctx, value)
@@ -156,16 +159,7 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.token(ctx, value, found)
-	return token, s.closed(ctx, found.ID, err)
-}
-
-// closed ends a session here too when K02 gives no token for it any more, and returns the error.
-func (s *Service) closed(ctx context.Context, id wire.ID, err error) error {
-	if errors.Is(err, ErrOver) {
-		return errors.Join(err, s.End(ctx, id, Expired))
-	}
-	return err
+	return s.token(ctx, value, found)
 }
 
 // ChooseArea lets the person go on in another one of their areas.

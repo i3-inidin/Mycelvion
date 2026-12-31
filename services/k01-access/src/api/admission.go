@@ -19,6 +19,8 @@ import (
 const (
 	// webCaller is what the log and the evidence chain call the web application as a caller.
 	webCaller = "outside-web"
+	// goingOn is the operation that gets a new token for a session itself.
+	goingOn = "continueSession"
 	// proofHeader has the proof that a request comes from the web application itself.
 	proofHeader = "Mycelvion-CSRF"
 )
@@ -51,7 +53,7 @@ var purposes = purposesOf(map[string][]string{
 		"signStandingOrder", "revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox",
 		"decideInboundRequest", "myAgentActivity", "myMessages", "seenMessages",
 	},
-	"system.sessions": {"getSession", "glanceAtSession", "continueSession", "signOut", "chooseArea"},
+	"system.sessions": {"getSession", "glanceAtSession", goingOn, "signOut", "chooseArea"},
 })
 
 // purposesOf turns the list around.
@@ -113,22 +115,29 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	}
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
+	if operation.ID == goingOn {
+		found, err := a.sessions.Look(ctx, value)
+		if err != nil {
+			return call, notOpen(err)
+		}
+		return call, a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation.ID)
+	}
 	token, err := a.sessions.Open(ctx, value)
 	if err != nil {
 		return call, notOpen(err)
 	}
 	call.Token = token
-	return call, a.count(ctx, token, operation.ID)
+	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
 }
 
 // count refuses the request of a person who has used up this minute.
-func (a *admission) count(ctx context.Context, token *callctx.Token, operation string) error {
+func (a *admission) count(ctx context.Context, who limit.Who, operation string) error {
 	kinds := []limit.Kind{limit.Calls}
 	if operation == "ask" {
 		kinds = append(kinds, limit.Questions)
 	}
 	for _, kind := range kinds {
-		wait, err := a.limits.Take(ctx, limit.Who{Person: token.Subject, Client: token.Client}, kind)
+		wait, err := a.limits.Take(ctx, who, kind)
 		if err != nil {
 			return err
 		}
@@ -142,7 +151,8 @@ func (a *admission) count(ctx context.Context, token *callctx.Token, operation s
 // fromElsewhere reports whether the browser says that a page of another host has sent a request. The cookie
 // of the session comes along from every host of the same site (SameSite=Strict), and also a request that
 // changes nothing can get a token, so such a page could keep a session alive. Whoever opens an address
-// themselves is not meant ("none"), nor is a browser that says nothing.
+// themselves is not meant ("none"), nor is an old browser that says nothing: for that one the cookie and the
+// proof have to do.
 func fromElsewhere(header http.Header) bool {
 	site := header.Get("Sec-Fetch-Site")
 	return site == "same-site" || site == "cross-site"
