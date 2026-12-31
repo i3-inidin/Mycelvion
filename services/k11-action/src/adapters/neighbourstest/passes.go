@@ -16,7 +16,9 @@ import (
 )
 
 // ends returns when the token of an order ends.
-func (o *Order) ends() time.Time { return o.Issued.Add(time.Duration(o.Decided.Lifetime) * time.Second) }
+func (o *Order) ends() time.Time {
+	return o.Issued.Add(time.Duration(o.Decided.Lifetime) * time.Second)
+}
 
 // says returns the content of the token of an order.
 func (o *Order) says() map[string]any {
