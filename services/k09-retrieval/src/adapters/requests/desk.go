@@ -16,7 +16,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 const (
