@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -122,6 +123,11 @@ func TestTheNewestChangeIsTheState(t *testing.T) {
 		known, _ := book.Has(t.Context(), last)
 		if other, _ := book.Has(t.Context(), wire.SHA256([]byte("another"))); len(areas) != 1 || !known || other {
 			t.Errorf("on in %v, known %t, another one %t", areas, known, other)
+		}
+		later, failed := book.Later(t.Context(), voice, 3)
+		if failed != nil || len(later) != 1 || later[0].Kind != switches.Activated ||
+			!slices.Equal(later[0].Areas, []wire.Area{"works"}) {
+			t.Errorf("from the third change on %+v, %v", later, failed)
 		}
 		return err
 	})

@@ -22,3 +22,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - After a restore, conversations that had ended before a loss in the evidence chain end again. The unit read only the epoch after the loss.
+- When the comparison with the evidence chain breaks off after a restore, or another instance starts meanwhile, no conversation is left out any more that had ended more than a day before.

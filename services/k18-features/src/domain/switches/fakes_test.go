@@ -34,7 +34,7 @@ func (c *chain) lose() {
 
 // add appends an entry.
 func (c *chain) add(entry switches.Entry, at time.Time) switches.Change {
-	place := wire.EvidenceRef{Sequence: uint64(len(c.entries) - c.first)}
+	place := wire.EvidenceRef{Sequence: uint64(len(c.entries[c.first:]))}
 	place.Hash = wire.SHA256(fmt.Appendf(nil, "%d/%s", c.epoch, place.Form()))
 	added := switches.Change{Entry: entry, Time: wire.At(at), Evidence: place}
 	c.entries = append(c.entries, added)
@@ -153,6 +153,13 @@ func (b *book) Move(_ context.Context, to switches.Position) error {
 func (b *book) Has(_ context.Context, entry wire.Hash) (bool, error) {
 	return slices.ContainsFunc(b.changes, func(change switches.Change) bool {
 		return change.Evidence.Hash == entry
+	}), nil
+}
+
+// Later implements switches.Book.
+func (b *book) Later(_ context.Context, feature string, version int64) ([]switches.Change, error) {
+	return slices.DeleteFunc(slices.Clone(b.changes), func(change switches.Change) bool {
+		return change.Feature != feature || change.StateVersion < version
 	}), nil
 }
 

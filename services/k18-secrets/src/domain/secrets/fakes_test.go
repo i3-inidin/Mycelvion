@@ -35,7 +35,7 @@ func (c *chain) lose() {
 
 // Write implements secrets.Chain. Everything that people do is done by dora.
 func (c *chain) Write(_ context.Context, entry secrets.Entry) (wire.EvidenceRef, error) {
-	place := wire.EvidenceRef{Sequence: uint64(len(c.entries)-c.first) + 1}
+	place := wire.EvidenceRef{Sequence: uint64(len(c.entries[c.first:])) + 1}
 	place.Hash = wire.SHA256(fmt.Appendf(nil, "%d/%s", c.epoch, place.Form()))
 	added := secrets.Proven{Entry: entry, Time: wire.Now(), Evidence: place}
 	if entry.ReasonHash != "" {

@@ -123,7 +123,8 @@ func TestAChangeInANewEpochTakesEffect(t *testing.T) {
 }
 
 // An activation comes to light, e.g. from an epoch that nobody has read before, after the feature was switched
-// off. The number of a change that comes later is higher, so it would switch the feature on again.
+// off. The number of a change that comes later is higher, so it would switch the feature on again. The chain can
+// even have lost the entry of the later change, which K18 has stored.
 func TestAnActivationThatIsOverStaysWithoutEffect(t *testing.T) {
 	for name, each := range map[string]struct {
 		// later is the change that K18 knows.
@@ -138,21 +139,24 @@ func TestAnActivationThatIsOverStaysWithoutEffect(t *testing.T) {
 		"off somewhere else":   {off(voice, 2, "sales"), switches.On, switches.On},
 		"on again in one area": {on(voice, 2, "works"), switches.On, switches.On},
 	} {
-		proven, stored := &chain{}, &store{}
-		proven.add(on(voice, 1, "works", "trade"), time.Now())
-		proven.lose()
-		stored.changes = []switches.Change{proven.add(each.later, time.Now())}
-		stored.position.Version = 2
-		board := switches.New(release("0.4.0", voice, agents), stored, proven)
-		for range 2 {
-			run(t, board.Compare(t.Context()), nil)
-		}
-		states := stored.states()
-		if states[voice+"@works"] != each.works || states[voice+"@trade"] != each.trade {
-			t.Errorf("%s: states %v", name, states)
-		}
-		if got := stored.numbers(); !slices.Equal(got, []int64{2, 3}) {
-			t.Errorf("%s: changes %v, the activation is not taken over once", name, got)
+		for left, what := range map[int]string{1: "lost", 2: "in the chain"} {
+			proven, stored := &chain{}, &store{}
+			proven.add(on(voice, 1, "works", "trade"), time.Now())
+			proven.lose()
+			stored.changes = []switches.Change{proven.add(each.later, time.Now())}
+			stored.position.Version = 2
+			proven.entries = proven.entries[:left]
+			board := switches.New(release("0.4.0", voice, agents), stored, proven)
+			for range 2 {
+				run(t, board.Compare(t.Context()), nil)
+			}
+			states := stored.states()
+			if states[voice+"@works"] != each.works || states[voice+"@trade"] != each.trade {
+				t.Errorf("%s, %s: states %v", name, what, states)
+			}
+			if got := stored.numbers(); !slices.Equal(got, []int64{2, 3}) {
+				t.Errorf("%s, %s: changes %v, the activation is not taken over once", name, what, got)
+			}
 		}
 	}
 }

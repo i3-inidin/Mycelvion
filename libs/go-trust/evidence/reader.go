@@ -85,8 +85,9 @@ func (m *Mark) pass(found answer, take func(entry Stored) error) error {
 
 // Since gives take every entry of a type since a time, in their order and over all epochs, and ends with the first
 // error. It is for a component that repeats what its database has lost: what it has proven before a loss of the
-// chain is still true. Only the leaf tells one entry from every other. When K13 begins an epoch during the reading,
-// the entries of that one come the next time.
+// chain is still true. The numbers of two epochs are the same, so it has to know what an entry is about by its own
+// identifiers, or the entry itself by its leaf. When K13 begins an epoch during the reading, the entries of that one
+// come the next time.
 func (r *Reader) Since(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
 	_, err := r.walk(ctx, url.Values{"type": {kind}, "from": {wire.At(since).String()}}, Mark{}, take)
 	return err

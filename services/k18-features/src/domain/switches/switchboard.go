@@ -40,6 +40,8 @@ type Book interface {
 	// Has reports whether the change is stored whose entry in the evidence chain has a hash. The number of an
 	// entry says nothing here, because numbers begin again in a new epoch of the chain.
 	Has(ctx context.Context, entry wire.Hash) (bool, error)
+	// Later returns the stored changes of a feature from a version on, each with its kind and its areas.
+	Later(ctx context.Context, feature string, version int64) ([]Change, error)
 	// Keep stores a change and announces it to the other components. An activation without an area changes
 	// nothing, so nobody has to hear of it.
 	Keep(ctx context.Context, change Change) error
@@ -145,8 +147,9 @@ func (n *session) compare(ctx context.Context) error {
 }
 
 // missing returns those changes that are not stored, in their order. An activation has only the areas in which
-// nothing stored has come after it: its number will be the highest, so it would switch the feature on again. It
-// is stored without any area as well, so that no later comparison looks at it again.
+// nothing stored has come after it: its number will be the highest, so it would switch the feature on again. The
+// chain says what has come after it, and so does the version that its entry names, because the chain can have lost
+// the later entry. It is stored without any area as well, so that no later comparison looks at it again.
 func (n *session) missing(ctx context.Context, found []Change) ([]Change, error) {
 	var missing []Change
 	after := changed{}
@@ -160,6 +163,13 @@ func (n *session) missing(ctx context.Context, found []Change) ([]Change, error)
 			continue
 		}
 		if each.Kind == Activated {
+			later, err := n.book.Later(ctx, each.Feature, each.StateVersion)
+			if err != nil {
+				return nil, err
+			}
+			for _, one := range later {
+				after.add(one)
+			}
 			each.Areas = slices.DeleteFunc(slices.Clone(each.Areas), func(area wire.Area) bool {
 				return after.has(each.Feature, area)
 			})

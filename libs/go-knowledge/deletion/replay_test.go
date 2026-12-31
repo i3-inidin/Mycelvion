@@ -263,6 +263,29 @@ func TestAProofWithoutEffectLeadsToADeletion(t *testing.T) {
 	}
 }
 
+// A unit has brought a deletion back and broken off before it came to one that was only proven. The time of the
+// first is later here than the overlap reaches back.
+func TestAReplayThatBrokeOffGoesOnWhereItBegan(t *testing.T) {
+	around := prepare(t)
+	if _, err := around.database.BeginReplay(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	left := around.prove(1, around.put(time.Now()), knowledge.Erasure).Object
+	back := around.prove(1, wire.NewID(), knowledge.Erasure)
+	back.Time = time.Now().Add(48 * time.Hour)
+	if err := around.database.Delete(t.Context(), back); err != nil {
+		t.Fatal(err)
+	}
+	gate, _ := around.run()
+	knowledgetest.Await(t, "the end of the replay", func() bool { return gate.Check(callctx.Call{}) == nil })
+	if object, err := around.database.Item(t.Context(), left); err != nil || object != nil {
+		t.Errorf("the object is still there: %+v, %v", object, err)
+	}
+	if since, err := around.database.BeginReplay(t.Context()); err != nil || since.Year() < 2000 {
+		t.Errorf("the next start begins at %s, %v", since, err)
+	}
+}
+
 func TestAMissingNumberKeepsTheUnitClosed(t *testing.T) {
 	around := prepare(t)
 	first := knowledge.Deletion{Sequence: 1, Object: wire.NewID(), Reason: knowledge.Erasure, Evidence: somewhere}
