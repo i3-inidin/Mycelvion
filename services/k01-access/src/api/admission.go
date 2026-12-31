@@ -145,16 +145,19 @@ func (a *admission) withoutToken(ctx context.Context, call callctx.Call, value, 
 		return notOpen(err)
 	}
 	if operation == goingOn {
-		if halted := haltOf(a.halts, call, found.Area); halted != nil {
-			return halted
+		if err := haltOf(a.halts, call, found.Area); err != nil {
+			return err
 		}
 	}
 	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation)
 }
 
 // haltOf returns the problem of a halt that stops a call in an area, or nil.
-func haltOf(halts Halts, call callctx.Call, area wire.Area) *problem.Problem {
-	return halts.CheckUse(call, halt.Use{Scope: halt.Area, Target: string(area)})
+func haltOf(halts Halts, call callctx.Call, area wire.Area) error {
+	if halted := halts.CheckUse(call, halt.Use{Scope: halt.Area, Target: string(area)}); halted != nil {
+		return halted
+	}
+	return nil
 }
 
 // count refuses the request of a person who has used up this minute.
@@ -195,11 +198,8 @@ func changes(operation *contract.Operation) bool {
 
 // notOpen returns the problem of a session that does not go on.
 func notOpen(err error) error {
-	switch {
-	case errors.Is(err, session.ErrOver):
+	if errors.Is(err, session.ErrOver) {
 		return Catalogue.New("forbidden.signed_out", problem.WithCause(err))
-	case errors.Is(err, session.ErrForeignArea):
-		return Catalogue.New("forbidden.denied", problem.WithCause(err))
 	}
 	return err
 }
