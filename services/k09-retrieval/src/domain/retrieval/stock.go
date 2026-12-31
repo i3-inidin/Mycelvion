@@ -23,6 +23,9 @@ type stock struct {
 	// sources are those whose items the reader can reach, all is every source of the area.
 	sources map[wire.ID]*origin
 	all     map[wire.ID]knowledge.Source
+	syncs   map[wire.ID]knowledge.Sync
+	// rooms are the knowledge spaces whose statements the reader can reach.
+	rooms   []knowledge.Space
 	classes *catalogue.Catalogue
 }
 
@@ -32,8 +35,8 @@ type origin struct {
 	sync knowledge.Sync
 }
 
-// stock returns the sources that the token of the reader and the spaces of a question leave. A source
-// that an administrator has stopped gives out nothing.
+// stock returns the sources and knowledge spaces that the token of the reader and the spaces of a question
+// leave. A source that an administrator has stopped gives out nothing.
 func (s *Service) stock(ctx context.Context, reader Reader, spaces []string) (*stock, error) {
 	classes, err := s.Classes.Catalogue()
 	if err != nil {
@@ -51,9 +54,18 @@ func (s *Service) stock(ctx context.Context, reader Reader, spaces []string) (*s
 	if err != nil {
 		return nil, err
 	}
+	rooms, err := s.Records.Spaces(ctx, reader.Area)
+	if err != nil {
+		return nil, err
+	}
 	reached := &stock{
 		in: in, reader: reader, spaces: spaces, sources: map[wire.ID]*origin{}, all: map[wire.ID]knowledge.Source{},
-		classes: classes,
+		syncs: syncs, classes: classes,
+	}
+	for _, room := range rooms {
+		if reached.leadsInto(room.ID) {
+			reached.rooms = append(reached.rooms, room)
+		}
 	}
 	for _, source := range sources {
 		reached.all[source.ID] = source
@@ -78,6 +90,16 @@ func (s *stock) indexed() []wire.ID {
 		if source.Mode != knowledge.LiveOnly {
 			ids = append(ids, id)
 		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// told returns the knowledge spaces whose statements are in the indexes.
+func (s *stock) told() []string {
+	ids := []string{}
+	for _, room := range s.rooms {
+		ids = append(ids, room.ID)
 	}
 	slices.Sort(ids)
 	return ids

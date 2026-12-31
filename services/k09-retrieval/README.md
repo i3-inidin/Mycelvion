@@ -4,13 +4,13 @@
 
 Finds passages, originals and availability; every hit has its own decision. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md).
 
-Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), statements that people write and review (LLD 2.2), and requests of people about their data (LLD 3.7). Not built yet: finding statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
+Built so far are questions by words and by meaning with passages as evidence, passages and originals for citations (LLD 4), the administration of sources and knowledge spaces (LLD 2.3 and 2.4), the deletion log with the erasures that K17 decides about (LLD 3.4), statements that people write and review and that questions find like passages (LLD 2.2 and 4.2), and requests of people about their data (LLD 3.7). Not built yet: the list of statements, live search and live checks in the sources, questions of agents (LLD 12). Every other operation answers `k09.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.16 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase`, `exportRecords` |
+| `k09.retrieval.v1` | 0.17 | provided: `retrieve`, `getPassage`, `getOriginal`, `createStatement`, `reviewStatement`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace`, `listDeletions`, `erase`, `exportRecords` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.3 | published: `k09.source.state`, `k09.statement.changed`; for erased objects `k09.original.deleted` and `k09.derivative.invalidated` |
 | `k03.decision.v1` | 0.6 | called for the rights `read`, `write` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
@@ -54,6 +54,7 @@ Health as in every unit. One log line per request, without content. The unit is 
 - An answer never tells that something was left out: no counts, no policy version without evidence, and the same time for nothing found and nothing allowed.
 - The token limits a person as well: its scope names all knowledge of the area or single knowledge spaces, for reading and for writing on their own.
 - Nobody can write a statement about something they may not read, and no answer tells why something counts as not found. Whoever may write in a space needs the right to read a statement all the same.
+- A statement is evidence only in the state it has just before the answer leaves. What was rejected, replaced or erased since the search is not given out, and relations to statements that the person may not read are left out.
 - Statements and the justifications of their reviews are sealed under `k09.data`. An erasure of one of their sources takes them away, also from the answers that are kept for repeated requests, which never have the text.
 - Originals are given out only under the purposes `answer-question`, `act-on-behalf` and `audit`.
 - Words of a question are in the evidence only as a hash, and never in the log. K10 gets them to make a vector of them, on behalf of the person and as content without a label.

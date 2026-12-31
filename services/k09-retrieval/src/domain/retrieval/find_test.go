@@ -10,8 +10,20 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
+
+// entriesOf returns what an index has of papers from the wanted sources and knowledge spaces.
+func entriesOf(papers []*paper, wanted knowledge.Question) (found []knowledge.Entry) {
+	for _, each := range papers {
+		if entry := each.entry; entry != nil &&
+			(slices.Contains(wanted.Sources, entry.Source) || slices.Contains(wanted.Spaces, entry.Space)) {
+			found = append(found, *entry)
+		}
+	}
+	return found
+}
 
 // newVectors returns an area whose items a, b, c and d have vectors.
 func newVectors(t *testing.T) (*standIns, []*paper) {
