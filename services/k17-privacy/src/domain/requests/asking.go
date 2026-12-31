@@ -79,8 +79,9 @@ func (r *Request) others() (from time.Time, known bool) {
 	return from, true
 }
 
-// Release lets the holders go on whose data no legal hold keeps any more. It says whether there are any.
-// A holder that sees a hold which K17 does not know is asked once an hour and not all the time.
+// Release lets the holders go on whose data no legal hold keeps any more, and their rings. It says whether
+// there are any. A holder that sees a hold which K17 does not know is asked once an hour and not all the
+// time.
 func (r *Request) Release(held []string, now time.Time) bool {
 	released := false
 	for index := range r.Parts {
@@ -91,10 +92,11 @@ func (r *Request) Release(held []string, now time.Time) bool {
 		part.again()
 		released = true
 	}
-	return released
+	return r.releaseKeys(held, now) || released
 }
 
-// Missing returns the holders that K17 has asked and that have not confirmed.
+// Missing returns whom the request waits for: the holders that K17 has asked and that have not confirmed,
+// or K18 when all of them have and keys are left.
 func (r *Request) Missing() []string {
 	var missing []string
 	for _, each := range r.Parts {
@@ -102,10 +104,13 @@ func (r *Request) Missing() []string {
 			missing = append(missing, each.Component)
 		}
 	}
+	if r.confirmed() && r.left() {
+		missing = append(missing, KeyService)
+	}
 	return missing
 }
 
-// Delay returns the holders that are missing for too long. It does so once for each request.
+// Delay returns who is missing for too long. It does so once for each request.
 func (r *Request) Delay(now time.Time) []string {
 	if !r.Delayed.IsZero() || now.Before(r.Opened.Add(late)) {
 		return nil

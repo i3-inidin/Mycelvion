@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k17-events.asyncapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.events.v1",
- "version": "0.3.0",
+ "version": "0.3.1",
  "consumers": [
   "k01",
   "k02",
@@ -234,7 +234,7 @@
           "$ref": "#/$defs/common.Timestamp"
          },
          "missing": {
-          "description": "Holders that K17 has asked and that have not confirmed",
+          "description": "Holders that K17 has asked and that have not confirmed. k18 if all have, and keys of the person are not destroyed yet\n",
           "type": "array",
           "minItems": 1,
           "items": {

@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
+- `keys.Certificate` says when a ring is destroyed and when no backup has it any more, and has the certificate as K18 has sent it. In tests a legal hold can keep a ring, and the key store can be slow.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
 - A component's own token for the area that a call names; before, it was always for the first one that K02 lists.
