@@ -166,7 +166,8 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	return s.token(ctx, value, found)
 }
 
-// ChooseArea lets the person go on in another one of their areas.
+// ChooseArea lets the person go on in another one of their areas, or returns ErrForeignArea or ErrOver. It
+// needs a token for that area and none for the one in which they are. Without one they stay where they are.
 func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) (*Session, error) {
 	found, err := s.Look(ctx, value)
 	if err != nil {
@@ -175,9 +176,12 @@ func (s *Service) ChooseArea(ctx context.Context, value string, area wire.Area) 
 	if !slices.Contains(found.Areas, area) {
 		return nil, ErrForeignArea
 	}
+	found.Area = area
+	if _, err := s.token(ctx, value, found); err != nil {
+		return nil, err
+	}
 	if err := s.store.Move(ctx, value, area); err != nil {
 		return nil, err
 	}
-	found.Area = area
-	return found, nil
+	return s.Look(ctx, value)
 }

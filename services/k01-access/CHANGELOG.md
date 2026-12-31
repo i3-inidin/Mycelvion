@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A link on a page of somebody else begins no sign-in; it leads to the application.
 - The end of a sign-in: a session with an entry in the evidence chain, and its cookie in the browser.
 - Requests over a session: who somebody is, in which area they work, for what purpose, and whether the request comes from the web application itself.
-- What the application may know about its session (`getSession`), and going on in another area (`chooseArea`).
+- What the application may know about its session (`getSession`), and going on in another area (`chooseArea`), also from one that is halted.
 - A look at the session in between that does not count as a use (`glanceAtSession`), and going on with it because the person wants to (`continueSession`). How long a session waits comes from K02 (`session_idle`).
 - Pages of other hosts cannot use a session, not even for reading, and signing out also ends a session whose time is over.
 - While K02 or K18 does not answer, the token that K01 has works until it runs out. Nobody whose token works for another minute waits longer than a second for a new one.

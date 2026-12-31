@@ -60,3 +60,32 @@ func TestNobodyGoesOnInAnAreaThatIsHalted(t *testing.T) {
 		t.Error("the halt of another area stops the person")
 	}
 }
+
+func TestAPersonLeavesAnAreaThatIsHalted(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.signIn("default", "works")
+	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")
+	choose := func(area string) (int, view) {
+		return entrance.ask(
+			http.MethodPut, "/web/v1/session/area", `{"area":"`+area+`"}`, "Mycelvion-CSRF", own.Proof)
+	}
+	entrance.haltOnly(halt.Halt{Scope: halt.Area, Target: "default"})
+	if status, chosen := choose("works"); status != http.StatusOK || chosen.Area != "works" {
+		t.Fatalf("the person cannot leave: status %d, %+v", status, chosen)
+	}
+	if status, found := entrance.ask(http.MethodGet, ownPath, ""); status != http.StatusNotImplemented {
+		t.Errorf("the person cannot work in the other area: status %d, %+v", status, found)
+	}
+	if status, refused := choose("default"); status != http.StatusServiceUnavailable ||
+		refused.Code != "k01.halted.halt" {
+		t.Errorf("the person gets into the halted area: status %d, %+v", status, refused)
+	}
+	entrance.halt()
+	if status, refused := choose("works"); status != http.StatusServiceUnavailable ||
+		refused.Code != "k01.halted.halt" {
+		t.Errorf("during a halt of the installation: status %d, %+v", status, refused)
+	}
+	if _, found := entrance.ask(http.MethodGet, "/web/v1/session", ""); found.Area != "works" {
+		t.Errorf("the person is in %q", found.Area)
+	}
+}

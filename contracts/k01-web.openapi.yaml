@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.7.0"
+  version: "0.8.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -262,7 +262,9 @@ paths:
       summary: Go on in another area
       description: >
         Somebody with several areas works in one of them at a time (I-15). Everything the application
-        asks for from now on belongs to the chosen one.
+        asks for from now on belongs to the chosen one. K01 gets a token from K02 for the chosen area first;
+        without it the person stays where they are. This works also when the area is halted in which they
+        are, but not when the chosen one or the installation is.
       requestBody:
         required: true
         content:
