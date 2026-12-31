@@ -10,6 +10,7 @@ mod journal;
 mod keys;
 mod openbao;
 mod operations;
+mod other_store;
 mod postgres;
 mod privacy;
 mod restore;

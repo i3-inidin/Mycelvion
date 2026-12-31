@@ -18,7 +18,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.65.0
+version: 0.67.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -186,7 +186,8 @@ types:
     fields:
       original: { type: ref }
       derivatives: { type: ref_list }
-      request: { type: id }
+      request: { type: id, note: "with erasure: the request at K17" }
+      decision: { type: ref, note: "with erasure of objects that the controller has chosen: entry k17.request about it" }
       reason: { type: code, values: [source_deleted, erasure, retention, admin] }
       deletion_sequence: { type: number }
   k09.statement:

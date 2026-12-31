@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (K17 starts before the other holders of personal data after a restore, 6.2; draft 0.2: what is destroyed stays destroyed after a restore, and a ring that the backup does not have, 6.2; draft 0.1: moved from part 1, draft 0.29, without a change) |
+| **Version** | 1 Jan 2027, draft 0.5 (one release after another, and the order when K13 has to go first, 6.1; draft 0.4: K17 compares its database with the chain while it runs, 6.2; draft 0.3: K17 starts before the other holders of personal data after a restore, 6.2; draft 0.2: what is destroyed stays destroyed after a restore, and a ring that the backup does not have, 6.2; draft 0.1: moved from part 1, draft 0.29, without a change) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 3** [lld-secrets.md](lld-secrets.md) |
 | **Decisions** | [ADR-0002](../../decisions/ADR-0002.md) (one package per customer), [ADR-0011](../../decisions/ADR-0011.md) (licences), [ADR-0036](../../decisions/ADR-0036.md) (event transport), [ADR-0043](../../decisions/ADR-0043.md) (one description per unit) |
 | **Contracts** | [`k18-unit.schema.yaml`](../../../contracts/k18-unit.schema.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml) |
@@ -114,6 +114,14 @@ Every unit answers one question of other components itself: can you do your work
 | Proof | Every update and rollback as a `k18.update.*` event in K13 |
 | Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
 
+**One release after another.** An update goes from a release to the next one only. An installation that is several releases behind goes through each of them in order, and the package refuses a jump: version n+1 may remove what n-1 still uses, in the databases as well as among the entries that K13 takes. Before each step the entries that wait for K13 have been sent.
+
+**The order of the components does not matter**, neither for the update nor for a rollback, also of a single component. K13 takes the entries of the release before, of its own and of the next one ([K13 LLD 2.2](../K13-evidence-chain/lld.md)), and a caller that meets an older provider waits ([interface catalogue 2](../../02-interface-catalog.md)).
+
+**The exception** is a release that brings a new version of an entry and writes it at once, because the change cannot wait. The release says so. Then K13 is updated first, and the others follow when its health checks are through. K13 is not rolled back alone: the whole release goes back, and K13 last. Whatever carries out the update has to be able to do that; without it there is no such release.
+
+None of this is built: neither the check of the jump nor the order of the exception, and K13 takes one version of each type (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
+
 ### 6.2 Backup and restore
 
 - Velero backs up the Kubernetes objects; each data store additionally backs up with its own method (e.g. CloudNativePG with continuous backup). All backups are encrypted with `k18.backup`.
@@ -151,7 +159,7 @@ Every unit answers one question of other components itself: can you do your work
   | Every holder of personal data that uses `libs/go-privacy` (K01, K02, K05, K09, K12, K16, K21) | It notices within a minute that its database was put back, and erases again. If the backup or the standby is not even a minute old, it does not notice; what was erased for a person since can then be read until it asks K17 again, which it does every hour (K17 LLD 3.6) |
   | Every other unit with a database | If the backup is older than the last update, tables or columns are missing: a unit brings its database to its own version only when it starts |
 
-  K03 and K18 (keys, feature switches, secrets) also compare their databases with the chain every minute while they run. The nodes of K14 are never put back from a backup (K14 LLD), and a guardian begins with an empty database (K20 LLD 2.5).
+  K03, K17 (requests of people, legal holds) and K18 (keys, feature switches, secrets) also compare their databases with the chain every minute while they run. What K17 finds missing stands in its health report, and as long as a legal hold is among it nothing is erased (K17 LLD 3.6). The nodes of K14 are never put back from a backup (K14 LLD), and a guardian begins with an empty database (K20 LLD 2.5).
 - Restore is drilled quarterly per installation: by us for site C, for A and B with a tool the customer can run.
 
 ### 6.3 Network

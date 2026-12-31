@@ -3,6 +3,7 @@
 package config_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,8 +19,8 @@ func read(values map[string]string) (config.Config, error) {
 		value, found := values[name[len("MYCELVION_K17_"):]]
 		return value, found
 	})
-	made := config.Read(reader)
-	return made, reader.Err()
+	made, err := config.Read(reader)
+	return made, errors.Join(err, reader.Err())
 }
 
 func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
@@ -47,6 +48,16 @@ func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
 		t.Error("a request goes while holders may still repeat their confirmation, and that is accepted")
 	}
 	delete(both, "KEEP_DAYS")
+	for value, taken := range map[string]bool{
+		"2026-01-14T12:00:00.123Z": true, "2026-01-14": false, "yes": false,
+		time.Now().Add(time.Hour).UTC().Format(time.RFC3339): false,
+	} {
+		both["LOSSES_HANDLED_UNTIL"] = value
+		if made, err := read(both); (err == nil) != taken || made.Handled.IsZero() == taken {
+			t.Errorf("losses handled until %s: %s, %v", value, made.Handled, err)
+		}
+	}
+	delete(both, "LOSSES_HANDLED_UNTIL")
 	both["FACTS_ADDRESS"] = "directory"
 	if _, err := read(both); err == nil {
 		t.Error("an address without https is accepted")

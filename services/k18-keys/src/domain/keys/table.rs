@@ -72,6 +72,10 @@ pub trait KeyTable: Send + Sync {
         now: Timestamp,
     ) -> Pending<'a, Result<(), Refusal>>;
 
+    /// Reports whether an instance has begun to create a version, as the journal says. It has not
+    /// when it was refused before.
+    fn has_begun<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>>;
+
     /// Reports whether this instance keeps house for all of them. It takes this duty when nobody
     /// has it, and keeps it as long as it is connected.
     fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>>;

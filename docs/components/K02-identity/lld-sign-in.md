@@ -100,7 +100,7 @@ sequenceDiagram
   B->>K01: code, state, iss
 ```
 
-**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts. A name that the configuration does not have is usually a wrong link of a person, so its refusal has a code of its own (`k02.invalid.connection`).
+**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts. A name that the configuration does not have is usually a wrong link of a person, so its refusal has a code of its own (`k02.invalid.connection`), and K01 raises no alert.
 
 **Values in the browser.** Three values pass through it: the `request_uri` (good for 60 s), the `state` for the IDM (10 min) and the code (60 s). Each is random and good once. K02's database has only their hashes, and what belongs to a value goes with its first use. So neither a second click nor a copied address continues a sign-in.
 

@@ -44,8 +44,22 @@ async fn a_refusal_that_nobody_can_write_down_is_a_failure() {
 }
 
 #[tokio::test]
-async fn a_purpose_is_served_only_with_all_its_algorithms() {
+async fn a_store_that_cannot_have_the_keys_of_the_journal_gets_no_others() {
     let bench = Bench::new(Some(Kind::Signing(Algorithm::EdDsa))).await;
+    assert_eq!(json!(bench.facade.health())["state"], "halted");
+    let session = bench.database.open().await;
+    let keys = session.query_typed("SELECT key FROM keys", &[]).await;
+    assert!(keys.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_purpose_is_served_only_with_all_its_algorithms() {
+    let bench = Bench::new(None).await;
+    // As after an update that brings a purpose with it, when the store makes no such keys any more.
+    let forget = "DELETE FROM keys WHERE purpose = 'k03.policy'";
+    bench.change(forget).await;
+    let (keys, lacks) = (bench.database.keys(), Kind::Signing(Algorithm::EdDsa));
+    let bench = Bench::start(bench.database, bench.evidence, Some(lacks), keys).await;
     let health = json!(bench.facade.health());
     assert_eq!(health["state"], "degraded");
     let reason = health["reason"].as_str().unwrap();
@@ -54,7 +68,8 @@ async fn a_purpose_is_served_only_with_all_its_algorithms() {
         "{reason}"
     );
     let capabilities = &health["adapters"][0]["capabilities"];
-    assert_eq!(capabilities, &json!(["A256GCM", "ES256", "ML-DSA-65"]));
+    let all = json!(["A256GCM", "ES256", "EdDSA", "ML-DSA-65"]);
+    assert_eq!(capabilities, &all, "the other keys work");
     bench.sign("k19", TOKEN).await.unwrap();
     let one_of_two = bench
         .sign("k03", "k03.policy/post-quantum@1")

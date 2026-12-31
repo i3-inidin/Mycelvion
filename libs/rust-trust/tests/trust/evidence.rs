@@ -177,6 +177,35 @@ async fn an_entry_of_somebody_else_ends_the_reading() {
     }
 }
 
+/// A release reads what earlier ones have written, and does not guess what a newer one has meant.
+#[tokio::test]
+async fn an_entry_of_a_newer_release_ends_the_reading() {
+    const KIND: &str = "k18.key.destroyed";
+    let kernel = LocalKernel::start().await.unwrap();
+    let (writer, call) = (writer(&kernel, "k18").await, Call::start("operations"));
+    let own = Entry::new(KIND, json!({"grade": "N2"}));
+    writer.write(&call, own).await.unwrap();
+    let start = Timestamp::now().before(Duration::from_hours(1));
+    let (reader, own) = (writer.reader(), kernel.chain.entries(KIND).remove(0));
+    let current = own.version;
+    kernel.chain.forge(Written {
+        version: current - 1,
+        ..own.clone()
+    });
+    let found = reader.since(&call, KIND, start).await.unwrap();
+    let versions: Vec<_> = found.iter().map(|entry| entry.version).collect();
+    assert_eq!(versions, [current, current - 1]);
+    kernel.chain.forge(Written {
+        version: current + 1,
+        ..own
+    });
+    let ended = reader.since(&call, KIND, start).await.unwrap_err();
+    assert_eq!(ended.code(), "k18.halted.evidence");
+    let reason = Foreign::behind(&ended).unwrap().to_string();
+    let expected = format!("this release does not know version {} of the type", current + 1);
+    assert!(reason.ends_with(&expected), "{reason}");
+}
+
 #[tokio::test]
 async fn a_part_of_the_entries_is_no_answer() {
     let kernel = LocalKernel::start().await.unwrap();
