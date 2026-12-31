@@ -1,16 +1,21 @@
-// Refusals: why a definition is not registered (K07 LLD 6).
-
-package library
+// Package refusal says why K07 does not do what somebody asks for (K07 LLD 6).
+package refusal
 
 // Reason is the <class>.<reason> of an error in the catalogue of K07.
 type Reason string
 
-// The reasons. What is wrong with a definition itself is a list of definition.Problems.
+// The reasons.
 const (
 	InvalidRequest    Reason = "invalid.request"
 	InvalidDefinition Reason = "invalid.definition"
+	// InvalidExpression ends a run: an expression gives no value that its step can use.
+	InvalidExpression Reason = "invalid.expression"
 	NotRegistered     Reason = "conflict.registered"
 	KeyReused         Reason = "conflict.idempotency"
+	TaskDone          Reason = "conflict.task_done"
+	TaskEnded         Reason = "conflict.task_ended"
+	BindingChanged    Reason = "conflict.binding_changed"
+	FourEyes          Reason = "forbidden.four_eyes"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.
@@ -22,7 +27,7 @@ type Refusal struct {
 // Error implements error.
 func (r *Refusal) Error() string { return r.Detail }
 
-// Refuse returns a refusal.
-func Refuse(reason Reason, detail string) error {
+// New returns a refusal.
+func New(reason Reason, detail string) error {
 	return &Refusal{Reason: reason, Detail: detail}
 }
