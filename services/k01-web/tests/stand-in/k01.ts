@@ -7,25 +7,25 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { extname, join } from "node:path";
 import { text } from "node:stream/consumers";
+import { setTimeout } from "node:timers/promises";
 
 import { Contract, type Operation } from "@mycelvion/contract";
-import { Catalogue } from "@mycelvion/problem";
 
 import api from "../../src/adapters/k01/generated/k01.api.v1.json" with { type: "json" };
-import errors from "../../src/adapters/k01/generated/k01.errors.v1.json" with { type: "json" };
 import web from "../../src/adapters/k01/generated/k01.web.v1.json" with { type: "json" };
+import { lead, refuse, say } from "./answers.ts";
 import { Desk } from "./desk.ts";
 import { Letterbox } from "./letterbox.ts";
 
 /** The reference of everything that this K01 answers. */
 export const RUN = "019b7000-0000-7000-8000-000000000001";
 
-const CATALOGUE = Catalogue.load("k01", errors);
 const API = Contract.load("k01.api.v1", api);
 const OPERATIONS = [...Contract.load("k01.web.v1", web).operations, ...API.operations];
 const CONVERSATION = "019b7000-0000-7000-8000-000000000002";
 const COOKIE = "session=open";
 const PROOF = "proof-".padEnd(43, "x");
+const MINUTE = 60_000;
 const TYPES: Readonly<Record<string, string>> = {
   ".css": "text/css",
   ".html": "text/html",
@@ -66,6 +66,16 @@ export class K01 {
   areas = ["estonia"];
   /** Whether the browser of the person keeps cookies. */
   hasCookies = true;
+  /** Who is signed in. */
+  person = `p-${"0".repeat(26)}`;
+  /** When the session ends if nobody uses it, in milliseconds. A sign-in sets both times. */
+  unusedUntil = 0;
+  /** When it ends in any case. */
+  ends = 0;
+  /** Operations that take their time, in milliseconds. */
+  readonly slow = new Map<string, number>();
+  /** Whether somebody has ended the session, so that nothing brings it back. */
+  #isGone = true;
   readonly #files: string;
   readonly #server: Server;
   #wanted = "/";
@@ -114,7 +124,8 @@ export class K01 {
     }
     if (this.failing.has(operation.id)) {
       refuse(response, this.failing.get(operation.id));
-    } else if (operation.security.length > 0 && request.headers.cookie !== COOKIE) {
+    } else if (operation.security.length > 0 && !this.#knows(request)) {
+      this.#isGone ||= operation.id === "signOut";
       refuse(response, "forbidden.signed_out");
     } else {
       this.#checkProof(operation, request);
@@ -124,6 +135,17 @@ export class K01 {
         this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
     }
+  }
+
+  /** Tells whether a request comes over a session that goes on. */
+  #knows({ headers }: IncomingMessage): boolean {
+    const isInTime = Date.now() < Math.min(this.unusedUntil, this.ends);
+    return headers.cookie === COOKIE && isInTime && !this.#isGone;
+  }
+
+  /** Lets the session wait for the whole time again. */
+  #renew(): void {
+    this.unusedUntil = Date.now() + 30 * MINUTE;
   }
 
   /** Takes what a person has written. */
@@ -181,20 +203,23 @@ export class K01 {
         lead(response, `${this.address.replace("localhost", "127.0.0.1")}/idm`);
         return;
       case "signedIn":
-        if (this.hasCookies) {
-          response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
-        }
-        lead(response, this.#wanted);
+        this.#begin(response);
         return;
       case "getSession":
-        response.setHeader("Content-Type", "application/json");
-        response.end(JSON.stringify(this.#session()));
+        say(response, this.#session());
+        return;
+      case "glanceAtSession":
+        say(response, { session: this.#session(), messages: this.letterbox.count() });
+        return;
+      case "continueSession":
+        await setTimeout(this.slow.get(id) ?? 0);
+        this.#goOn(response);
         return;
       case "myMessages":
-        response.setHeader("Content-Type", "application/json");
-        response.end(JSON.stringify(this.letterbox.give(query)));
+        say(response, this.letterbox.give(query));
         return;
       case "signOut":
+        this.#isGone = true;
         response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
         response.writeHead(204).end();
         return;
@@ -203,21 +228,42 @@ export class K01 {
     }
   }
 
+  /** Begins a session and leads to the page that the person wanted. */
+  #begin(response: ServerResponse): void {
+    this.#renew();
+    this.ends = Date.now() + 480 * MINUTE;
+    this.#isGone = false;
+    if (this.hasCookies) {
+      response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
+    }
+    lead(response, this.#wanted);
+  }
+
+  /** Goes on with the session, also when the time has run out while K02 worked on the answer. */
+  #goOn(response: ServerResponse): void {
+    if (this.#isGone) {
+      refuse(response, "forbidden.signed_out");
+      return;
+    }
+    this.#renew();
+    say(response, this.#session());
+  }
+
   async #give(response: ServerResponse, file: string): Promise<void> {
     response.setHeader("Content-Type", TYPES[extname(file)] ?? "");
     response.end(await readFile(join(this.#files, file)));
   }
 
   #session(): object {
-    const at = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
+    const at = (time: number): string => new Date(time).toISOString();
     return {
-      person: `p-${"0".repeat(26)}`,
+      person: this.person,
       area: this.areas[0],
       areas: this.areas,
-      signed_in: at(0),
-      unused_until: at(30),
-      ends: at(480),
-      now: at(0),
+      signed_in: at(this.ends - 480 * MINUTE),
+      unused_until: at(Math.min(this.unusedUntil, this.ends)),
+      ends: at(this.ends),
+      now: at(Date.now()),
       csrf: PROOF,
     };
   }
@@ -235,24 +281,4 @@ export class K01 {
 function fits(operation: Operation, method: string | undefined, path: string): boolean {
   const pattern = operation.path.replaceAll(/\{\w+\}/g, "[^/]+");
   return operation.method === method && new RegExp(`^${pattern}$`).test(path);
-}
-
-function lead(response: ServerResponse, address: string): void {
-  response.writeHead(303, { Location: address }).end();
-}
-
-/** Returns an error of the catalogue. */
-export function problem(code: string): { readonly status: number } {
-  return CATALOGUE.create(code).body;
-}
-
-/** Answers with an error of the catalogue, or ends the connection. */
-function refuse(response: ServerResponse, code: string | undefined): void {
-  if (code === undefined) {
-    response.destroy();
-    return;
-  }
-  const body = problem(code);
-  response.setHeader("Content-Type", "application/problem+json");
-  response.writeHead(body.status).end(JSON.stringify(body));
 }

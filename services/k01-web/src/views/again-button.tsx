@@ -13,7 +13,7 @@ export interface AgainButtonProps {
 /** Lets the person try again. If the page is out of date, only loading it anew can help. */
 export function AgainButton({ trouble, onAgain }: AgainButtonProps) {
   const texts = useTexts().trouble;
-  const isOutOfDate = trouble.text === "reload";
+  const isOutOfDate = trouble.text === "reload" || trouble.text === "other_session";
   return (
     <button
       className="first"

@@ -1,9 +1,9 @@
 // The page on which a person reads what the platform has to tell them.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Session } from "../../domain/access/access.ts";
-import type { Elsewhere, Inbox, InboxState } from "../../domain/messages/inbox.ts";
+import type { Count, Elsewhere, Inbox, InboxState } from "../../domain/messages/inbox.ts";
 import { canBeSeen } from "../../domain/messages/message.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
 import { AgainButton } from "../again-button.tsx";
@@ -24,13 +24,16 @@ export interface MessagesPageProps {
 export function MessagesPage({ inbox, session }: MessagesPageProps) {
   const texts = useTexts();
   const state = useChanging(inbox.state);
+  const [timesShown, setTimesShown] = useState(0);
   useEffect(() => {
     void inbox.look();
   }, [inbox]);
   return (
     <>
-      {/* Another key is another heading, so whoever has tried again goes on there. */}
-      <Headline key={String(state.kind === "failed")}>{texts.messages.heading}</Headline>
+      {/* Another key is another heading, so whoever has asked again goes on there. */}
+      <Headline key={`${String(state.kind === "failed")} ${String(timesShown)}`}>
+        {texts.messages.heading}
+      </Headline>
       <p>{texts.messages.introduction}</p>
       <p role="status">{sayingOf(state, texts)}</p>
       {state.kind === "failed" && (
@@ -45,7 +48,15 @@ export function MessagesPage({ inbox, session }: MessagesPageProps) {
         </>
       )}
       {state.kind === "there" && (
-        <Found inbox={inbox} showsArea={session.areas.length > 1} state={state} />
+        <Found
+          inbox={inbox}
+          showsArea={session.areas.length > 1}
+          state={state}
+          onShow={() => {
+            setTimesShown(timesShown + 1);
+            void inbox.look();
+          }}
+        />
       )}
     </>
   );
@@ -57,16 +68,27 @@ interface FoundProps {
   /** Whether a message says to which area it belongs. */
   readonly showsArea: boolean;
   readonly state: Extract<InboxState, { readonly kind: "there" }>;
+  /** Shows the messages as they are now. */
+  readonly onShow: () => void;
 }
 
-function Found({ inbox, showsArea, state }: FoundProps) {
+function Found({ inbox, showsArea, state, onShow }: FoundProps) {
   const texts = useTexts().messages;
   const { part, open, failed } = state;
+  const count = useChanging(inbox.count);
   const unseen = part.messages.filter(canBeSeen);
   const wish = failed?.wish;
   const notNoted = wish?.kind === "seen" ? wish.messages : [];
   return (
     <>
+      {count.kind === "there" && !isSame(count.count, part) && (
+        <>
+          <p role="status">{texts.changed}</p>
+          <button type="button" onClick={onShow}>
+            {texts.show}
+          </button>
+        </>
+      )}
       <OtherAreas elsewhere={part.elsewhere} />
       {unseen.length > 1 && (
         <button
@@ -180,6 +202,17 @@ function sayingOf(state: InboxState, { code, messages: { saying } }: Texts): str
       return part.messages.length === 0 ? saying.none : saying.all_seen;
     }
   }
+}
+
+/** Tells whether the same messages wait, as far as their numbers can say it. */
+function isSame(one: Count, other: Count): boolean {
+  const numberIn = (count: Count, area: string) =>
+    count.elsewhere.find((each) => each.area === area)?.unseen;
+  return (
+    one.unseen === other.unseen &&
+    one.elsewhere.length === other.elsewhere.length &&
+    one.elsewhere.every(({ area, unseen }) => unseen === numberIn(other, area))
+  );
 }
 
 function isOnly(messages: readonly string[], id: string): boolean {
