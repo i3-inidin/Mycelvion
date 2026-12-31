@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 31 Dec 2026, draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence type `k07.run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -169,7 +169,9 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 ## 7. Operations and tests
 
-Temporal service (frontend, history, matching) and workers with 2 instances each; PostgreSQL. Tests: replay determinism of the interpreter, each step kind, decision binding (change voids, later steps use bound values), four eyes, reason required, expiry never approves, "run now" passes all checks, approval timeout, delegation revoked mid-run (stops at next step), taint propagation, hook verification and de-duplication, K14 halt cancels runs in scope.
+**The engine** is the unit `k07-temporal`: Temporal, a program that is not ours, with all its services in one process ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Its companion lets in only `k07`, and the interface for administrators has no way in. Its state is in a PostgreSQL database of its own, which it reaches through the companion. The workers are part of `k07-workflow`. Both run with 2 instances.
+
+Tests: replay determinism of the interpreter, each step kind, decision binding (change voids, later steps use bound values), four eyes, reason required, expiry never approves, "run now" passes all checks, approval timeout, delegation revoked mid-run (stops at next step), taint propagation, hook verification and de-duplication, K14 halt cancels runs in scope.
 
 ---
 
@@ -179,3 +181,11 @@ Temporal service (frontend, history, matching) and workers with 2 instances each
 |---|---|---|
 | L07-1 | Graphical editor | Stage 3 in K01, writing the same YAML |
 | L07-2 | BPMN import | Not planned; templates cover the pilot cases |
+
+---
+
+## 9. Deviations
+
+| Topic | Design | Code | Reason |
+|---|---|---|---|
+| Instances of the engine | 2 (7) | 1 | The second one finds the first only through the network of the installation, in which its own protocol has no place. While the engine is away no run goes on; afterwards each goes on where it was |
