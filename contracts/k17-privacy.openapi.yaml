@@ -259,8 +259,9 @@ paths:
       description: >
         A holder asks before every step in which it acts on a request. Its database can have come back from a
         backup, and with it a request that the controller has refused since: the event about the refusal does
-        not come a second time. The purpose is system.data-requests. A component that was not asked for the
-        request gets k17.forbidden.holder.
+        not come a second time. An older event of the request can also come again after the holder has dropped
+        it. The purpose is system.data-requests. A component that was not asked for the request gets
+        k17.forbidden.holder.
       security:
         - mtls: []
       parameters:
