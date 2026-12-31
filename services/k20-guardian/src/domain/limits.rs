@@ -77,6 +77,16 @@ pub struct Count {
     pub most: u32,
 }
 
+/// Everything for which one request counts.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// The name of the key with which the indexes are made. Indexes of different keys cannot be
+    /// compared.
+    pub key: String,
+    /// What is counted. Empty when the request reaches nobody by address.
+    pub each: Vec<Count>,
+}
+
 /// Knows for what a request counts.
 pub struct Allowance {
     limits: Limits,
@@ -122,23 +132,27 @@ impl Allowance {
     pub fn reached(&self, action: &ActionType, parameters: &Parameters) -> Vec<Reached> {
         let addresses = action.recipients(parameters);
         let (internal, external) = self.domains.split(&addresses);
-        let mut reached = Vec::new();
-        for (kind, names, most) in [
-            (Kind::ExternalDomain, external, self.limits.external_domain),
-            (
-                Kind::InternalAddress,
-                internal,
-                self.limits.internal_address,
-            ),
-        ] {
-            reached.extend(names.into_iter().map(|name| Reached {
-                kind,
-                name: name.to_owned(),
-                most,
-            }));
-        }
-        reached
+        let internal: BTreeSet<_> = internal.into_iter().map(mailbox).collect();
+        let external = external.into_iter().map(|domain| Reached {
+            kind: Kind::ExternalDomain,
+            name: domain.to_owned(),
+            most: self.limits.external_domain,
+        });
+        let internal = internal.into_iter().map(|name| Reached {
+            kind: Kind::InternalAddress,
+            name,
+            most: self.limits.internal_address,
+        });
+        external.chain(internal).collect()
     }
+}
+
+/// Returns an address without what its owner has added after a `+`: many servers deliver all of
+/// these to one mailbox.
+fn mailbox(address: &str) -> String {
+    let (local, domain) = address.rsplit_once('@').unwrap_or((address, ""));
+    let owner = local.split('+').next().unwrap_or(local);
+    format!("{owner}@{domain}")
 }
 
 impl Reached {
@@ -193,7 +207,7 @@ mod tests {
     fn a_mail_counts_once_for_every_domain_outside_and_every_address_inside() {
         let mail = json!({
             "to": ["Ada@Example.org", "carl@example.com", "dora@EXAMPLE.com"],
-            "cc": ["ada@example.org", "bob@example.org", "eve@hr.example.org"],
+            "cc": ["ada+1@example.org", "bob+2+3@example.org", "eve+4@hr.example.org"],
             "subject": "s", "body": "to zoe@example.net",
         });
         let expected = [

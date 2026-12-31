@@ -60,7 +60,9 @@ properties:
   types:
     description: >
       Action types from the packages of the installation (ADR-0023) that the routes use, with the same
-      content as in the package. The guardian knows the types of the product itself.
+      content as in the package. The guardian knows the types of the product itself. A package does not
+      say which parameters are recipients, so the limits do NOT cover these types: do not approve one
+      that sends messages or invitations (K20 LLD, L20-7).
     type: object
     maxProperties: 100
     propertyNames: { $ref: "#/$defs/ActionType" }

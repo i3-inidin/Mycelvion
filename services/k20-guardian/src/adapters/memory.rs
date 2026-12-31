@@ -12,12 +12,14 @@ use tokio::time::sleep;
 use tracing::warn;
 
 use crate::domain::block::{Block, Reason};
-use crate::domain::limits::Count;
+use crate::domain::limits::Counts;
 use crate::domain::ports::{Memory, Stop};
 use crate::domain::token::{SKEW, Token};
 
 /// The error of the unit when nobody can say whether a token was used.
 pub const AWAY: &str = "halted.memory";
+/// The error of the unit without the key with which earlier requests were counted.
+pub const NO_KEY: &str = "halted.keys";
 
 /// The steps of the schema in their order.
 pub const STEPS: [Step; 2] = [
@@ -31,11 +33,13 @@ pub const STEPS: [Step; 2] = [
 /// Adds a token that nobody has added before and counts its request, in one statement. The database
 /// knows nothing about tokens that were issued before it began.
 const USE: &str = "SELECT use_token(
-    $1, to_timestamp($2), to_timestamp($3), $4, $5, $6, make_interval(hours => $7))";
+    $1, to_timestamp($2), to_timestamp($3), $4, $5, $6, $7, make_interval(hours => $8))";
 
-/// Forgets the tokens that have ended an hour ago, and what does not count any more.
+/// Forgets the tokens that have ended an hour ago, and what cannot count any more: the contract of
+/// the configuration allows 168 hours at the most. So the past is still there when somebody chooses
+/// a longer time, and no instance forgets what counts for another one.
 const FORGET: &str = "DELETE FROM used_tokens WHERE expires < now() - interval '1 hour'";
-const FORGET_SENDS: &str = "DELETE FROM sends WHERE sent < now() - make_interval(hours => $1)";
+const FORGET_SENDS: &str = "DELETE FROM sends WHERE sent < now() - interval '168 hours'";
 
 /// The time between two rounds of forgetting, and after a round that has failed.
 const ROUND: Duration = Duration::from_mins(10);
@@ -63,17 +67,18 @@ impl UsedTokens {
         }
     }
 
-    /// Adds a token and counts its request, or returns why not. An error means that nobody can say.
-    async fn add(&self, token: &Token, counts: &[Count]) -> Result<Option<Block>, Cause> {
-        let claims = &token.claims;
-        let indexes: Vec<_> = counts.iter().map(|count| count.index.as_slice()).collect();
-        let kinds: Vec<_> = counts.iter().map(|count| count.kind.word()).collect();
-        let limits: Vec<_> = counts.iter().map(|count| i64::from(count.most)).collect();
-        let values: [Parameter<'_>; 7] = [
+    /// Lets the database use up a token and count its request, and returns what it says.
+    async fn ask(&self, token: &Token, counts: &Counts) -> Result<String, Cause> {
+        let (claims, each) = (&token.claims, &counts.each);
+        let indexes: Vec<_> = each.iter().map(|count| count.index.as_slice()).collect();
+        let kinds: Vec<_> = each.iter().map(|count| count.kind.word()).collect();
+        let limits: Vec<_> = each.iter().map(|count| i64::from(count.most)).collect();
+        let values: [Parameter<'_>; 8] = [
             (&claims.id.as_str(), Type::TEXT),
             // The clocks of K19 and of the database may differ.
             (&claims.issued_at.saturating_sub(SKEW), Type::INT8),
             (&claims.expires, Type::INT8),
+            (&counts.key, Type::TEXT),
             (&indexes, Type::BYTEA_ARRAY),
             (&kinds, Type::TEXT_ARRAY),
             (&limits, Type::INT8_ARRAY),
@@ -81,15 +86,24 @@ impl UsedTokens {
         ];
         let rows = self.database.query(USE, &values).await?;
         let row = rows.first().ok_or("the memory has said nothing")?;
-        let said: &str = row.try_get(0)?;
+        Ok(row.try_get(0)?)
+    }
+
+    /// Returns why a request does not go on. Whatever nobody knows is a halt.
+    fn refusal(&self, said: &str, counts: &Counts) -> Stop {
+        let halted = |code, reason: &str| -> Stop {
+            self.catalogue.problem(code).because(reason).into()
+        };
         match said {
-            "new" => Ok(None),
-            "used" => Ok(Some(Block::new(Reason::TokenInvalid, "used"))),
-            "unknown" => Err("the token is older than the memory".into()),
+            "used" => Block::new(Reason::TokenInvalid, "used").into(),
+            "unknown" => halted(AWAY, "the token is older than the memory"),
+            "other_key" => halted(NO_KEY, "earlier requests were counted with another key"),
             other => {
-                let kind = kinds.iter().copied().find(|kind| *kind == other);
-                let kind = kind.ok_or_else(|| format!("the memory has said {other}"))?;
-                Ok(Some(Block::new(Reason::Limit, kind)))
+                let mut kinds = counts.each.iter().map(|count| count.kind.word());
+                match kinds.find(|kind| *kind == other) {
+                    Some(kind) => Block::new(Reason::Limit, kind).into(),
+                    None => halted(AWAY, "the memory has said something unknown"),
+                }
             }
         }
     }
@@ -97,8 +111,7 @@ impl UsedTokens {
     /// Forgets once what nobody needs any more.
     async fn forget_once(&self) -> Result<(), Fault> {
         self.database.execute(FORGET, &[]).await?;
-        let hours: [Parameter<'_>; 1] = [(&self.hours, Type::INT4)];
-        self.database.execute(FORGET_SENDS, &hours).await?;
+        self.database.execute(FORGET_SENDS, &[]).await?;
         Ok(())
     }
 
@@ -127,12 +140,12 @@ impl Memory for UsedTokens {
     fn use_once<'a>(
         &'a self,
         token: &'a Token,
-        counts: &'a [Count],
+        counts: &'a Counts,
     ) -> Pending<'a, Result<(), Stop>> {
         Box::pin(async move {
-            match self.add(token, counts).await {
-                Ok(None) => Ok(()),
-                Ok(Some(block)) => Err(block.into()),
+            match self.ask(token, counts).await {
+                Ok(said) if said == "new" => Ok(()),
+                Ok(said) => Err(self.refusal(&said, counts)),
                 Err(cause) => Err(self.catalogue.problem(AWAY).because(cause).into()),
             }
         })

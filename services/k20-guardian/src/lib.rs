@@ -15,7 +15,7 @@ use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
 use mycelvion_trust::keys::Keys;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
@@ -53,6 +53,10 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let document = Document::read(&config.document)?;
     let (tool, routes) = (document.tool.id.as_str(), document.rest.routes.len());
     info!(tool, routes, "the guardian knows its tool");
+    let types = document.without_limits();
+    if !types.is_empty() {
+        warn!(?types, "no limits for recipients apply to these action types");
+    }
 
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
     let database = Database::start(base, config.database, &STEPS, AWAY).await?;

@@ -14,12 +14,9 @@ use tokio::sync::{Mutex, watch};
 use tokio::time::Instant;
 use tracing::warn;
 
-use super::memory::AWAY;
-use crate::domain::limits::{Count, Reached};
+use super::memory::{AWAY, NO_KEY};
+use crate::domain::limits::{Count, Counts, Reached};
 use crate::domain::ports::Recipients;
-
-/// The error of the unit when K18 does not give the key.
-const NO_KEY: &str = "halted.keys";
 
 /// The purpose of the key at K18, and what has to be named again to open it.
 const KEY: &str = "k20.data";
@@ -33,8 +30,11 @@ const REFRESH: Duration = Duration::from_mins(1);
 /// How long nobody asks after a failure.
 const PAUSE: Duration = Duration::from_secs(2);
 
-const READ: &str = "SELECT key, wrapped FROM index_key";
-const KEEP: &str = "INSERT INTO index_key (key, wrapped) VALUES ($1, $2) ON CONFLICT DO NOTHING";
+const READ: &str = "SELECT key, wrapped, name FROM index_key";
+/// A new key would let all limits begin again, so there is one only as long as nothing is counted.
+const KEEP: &str = "INSERT INTO index_key (key, wrapped)
+    SELECT $1, $2 WHERE NOT EXISTS (SELECT FROM sends)
+    ON CONFLICT DO NOTHING RETURNING name";
 
 /// Makes an index for everybody whom a request reaches.
 pub struct HiddenRecipients {
@@ -45,11 +45,24 @@ pub struct HiddenRecipients {
     noted: watch::Sender<Option<String>>,
 }
 
+/// The key as K18 has wrapped it.
+struct Stored {
+    key: KeyRef,
+    wrapped: Vec<u8>,
+    name: String,
+}
+
+/// The open key, and the name that the database has for it.
+struct Open {
+    key: DataKey,
+    name: String,
+}
+
 /// What is known about the key.
 #[derive(Default)]
 struct Kept {
     /// The open key, and when it was asked for.
-    key: Option<(Arc<DataKey>, Instant)>,
+    key: Option<(Arc<Open>, Instant)>,
     /// Why the last attempt failed, and when it ended.
     failure: Option<(String, Instant)>,
 }
@@ -74,7 +87,7 @@ impl HiddenRecipients {
     }
 
     /// Returns the open key. Everybody who needs it at the same time waits for one attempt.
-    async fn key(&self) -> Result<Arc<DataKey>, Problem> {
+    async fn key(&self) -> Result<Arc<Open>, Problem> {
         let mut kept = self.kept.lock().await;
         if let Some(key) = kept.younger_than(REFRESH) {
             return Ok(key);
@@ -106,44 +119,60 @@ impl HiddenRecipients {
     }
 
     /// Lets K18 open the key of the database, or make it when there is none yet.
-    async fn open(&self) -> Result<DataKey, Problem> {
+    async fn open(&self) -> Result<Open, Problem> {
         let call = Call::start(PURPOSE);
-        if let Some((key, wrapped)) = self.stored().await? {
-            let opened = self.keys.open_data_key(&call, key, wrapped, BINDING);
-            return opened.await.map_err(|problem| self.without_key(problem));
+        if let Some(stored) = self.stored().await? {
+            return self.open_stored(&call, stored).await;
         }
         let new = self.keys.new_data_key(&call, KEY, BINDING).await;
-        let new = new.map_err(|problem| self.without_key(problem))?;
-        let values: [Parameter<'_>; 2] = [
-            (&new.key().as_str(), Type::TEXT),
-            (&new.wrapped(), Type::BYTEA),
-        ];
-        let kept = self.database.execute(KEEP, &values).await;
-        let kept = kept.map_err(|fault| fault.into_problem(&self.catalogue, AWAY))?;
-        if kept == 1 {
-            return Ok(new);
+        let key = new.map_err(|problem| self.without_key(problem))?;
+        if let Some(name) = self.keep(&key).await? {
+            return Ok(Open { key, name });
         }
-        // Another instance was faster, and only its key counts.
-        let stored = self.stored().await?;
-        let stored = stored.ok_or_else(|| self.catalogue.unexpected("the key has gone"));
-        let (key, wrapped) = stored?;
-        let opened = self.keys.open_data_key(&call, key, wrapped, BINDING);
-        opened.await.map_err(|problem| self.without_key(problem))
+        // Another instance was faster, and only its key counts. Or somebody has taken the key away.
+        let gone = || {
+            let problem = self.catalogue.problem(NO_KEY);
+            problem.because("the key with which earlier requests were counted has gone")
+        };
+        let stored = self.stored().await?.ok_or_else(gone)?;
+        self.open_stored(&call, stored).await
+    }
+
+    /// Lets K18 open the stored key.
+    async fn open_stored(&self, call: &Call, stored: Stored) -> Result<Open, Problem> {
+        let Stored { key, wrapped, name } = stored;
+        let opened = self.keys.open_data_key(call, key, wrapped, BINDING).await;
+        let key = opened.map_err(|problem| self.without_key(problem))?;
+        Ok(Open { key, name })
     }
 
     /// Reads the key as K18 has wrapped it.
-    async fn stored(&self) -> Result<Option<(KeyRef, Vec<u8>)>, Problem> {
+    async fn stored(&self) -> Result<Option<Stored>, Problem> {
         let rows = self.database.query(READ, &[]).await;
         let rows = rows.map_err(|fault| fault.into_problem(&self.catalogue, AWAY))?;
         let Some(row) = rows.first() else {
             return Ok(None);
         };
         let defect = |error| self.catalogue.unexpected(error);
-        let name: String = row.try_get(0).map_err(defect)?;
-        let wrapped = row.try_get(1).map_err(defect)?;
-        let name = KeyRef::parse(name);
-        let name = name.map_err(|error| self.catalogue.unexpected(error))?;
-        Ok(Some((name, wrapped)))
+        let key: String = row.try_get(0).map_err(defect)?;
+        let key = KeyRef::parse(key);
+        Ok(Some(Stored {
+            key: key.map_err(|error| self.catalogue.unexpected(error))?,
+            wrapped: row.try_get(1).map_err(defect)?,
+            name: row.try_get(2).map_err(defect)?,
+        }))
+    }
+
+    /// Keeps a new key and returns its name, or nothing when the database does not take it.
+    async fn keep(&self, new: &DataKey) -> Result<Option<String>, Problem> {
+        let values: [Parameter<'_>; 2] = [
+            (&new.key().as_str(), Type::TEXT),
+            (&new.wrapped(), Type::BYTEA),
+        ];
+        let rows = self.database.query(KEEP, &values).await;
+        let rows = rows.map_err(|fault| fault.into_problem(&self.catalogue, AWAY))?;
+        let name = rows.first().map(|row| row.try_get(0)).transpose();
+        name.map_err(|error| self.catalogue.unexpected(error))
     }
 
     /// Returns the problem of the unit when K18 gives no key. A refusal of K18 is about the
@@ -157,15 +186,16 @@ impl HiddenRecipients {
 }
 
 impl Kept {
-    fn younger_than(&self, limit: Duration) -> Option<Arc<DataKey>> {
+    fn younger_than(&self, limit: Duration) -> Option<Arc<Open>> {
         let (_, asked) = self.key.as_ref()?;
         self.usable().filter(|_| asked.elapsed() < limit)
     }
 
     /// Returns the open key as long as it works.
-    fn usable(&self) -> Option<Arc<DataKey>> {
-        let (key, _) = self.key.as_ref()?;
-        key.is_usable().then(|| Arc::clone(key))
+    fn usable(&self) -> Option<Arc<Open>> {
+        let (open, _) = self.key.as_ref()?;
+        let is_usable = open.key.is_usable();
+        is_usable.then(|| Arc::clone(open))
     }
 
     /// Returns the reason of the last failure as long as it is too early for another attempt.
@@ -189,15 +219,17 @@ impl Recipients for HiddenRecipients {
         &'a self,
         sender: &'a Pseudonym,
         reached: &'a [Reached],
-    ) -> Pending<'a, Result<Vec<Count>, Problem>> {
+    ) -> Pending<'a, Result<Counts, Problem>> {
         Box::pin(async move {
             if reached.is_empty() {
-                return Ok(Vec::new());
+                return Ok(Counts::default());
             }
-            let key = self.key().await?;
-            let counts = reached.iter().map(|each| hidden(&key, sender, each));
-            let counts = counts.collect::<Result<_, _>>();
-            counts.map_err(|error| self.catalogue.problem(NO_KEY).because(error))
+            let open = self.key().await?;
+            let each = reached.iter().map(|each| hidden(&open.key, sender, each));
+            let each = each.collect::<Result<_, _>>();
+            let each = each.map_err(|error| self.catalogue.problem(NO_KEY).because(error))?;
+            let key = open.name.clone();
+            Ok(Counts { key, each })
         })
     }
 }

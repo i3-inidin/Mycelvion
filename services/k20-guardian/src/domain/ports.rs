@@ -13,7 +13,7 @@ use mycelvion_trust::halt::Use;
 use mycelvion_wire::{EvidenceRef, Id, Pseudonym};
 
 use super::block::Block;
-use super::limits::{Count, Reached};
+use super::limits::{Counts, Reached};
 use super::rest::{Asked, Onward};
 use super::token::Token;
 
@@ -95,18 +95,19 @@ pub trait Recipients: Send + Sync {
         &'a self,
         sender: &'a Pseudonym,
         reached: &'a [Reached],
-    ) -> Pending<'a, Result<Vec<Count>, Problem>>;
+    ) -> Pending<'a, Result<Counts, Problem>>;
 }
 
 /// Remembers which tokens have reached the tool, and how often an agent has sent to whom.
 pub trait Memory: Send + Sync {
     /// Marks a token as used and counts its request, both or nothing. It is blocked when somebody
-    /// has used the token before or when one of the counts is at its limit, and halted
-    /// (`halted.memory`) when nobody can say.
+    /// has used the token before or when one of the counts is at its limit, and halted when nobody
+    /// can say: `halted.memory`, or `halted.keys` when earlier requests were counted with another
+    /// key.
     fn use_once<'a>(
         &'a self,
         token: &'a Token,
-        counts: &'a [Count],
+        counts: &'a Counts,
     ) -> Pending<'a, Result<(), Stop>>;
 }
 

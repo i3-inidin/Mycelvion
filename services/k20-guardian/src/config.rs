@@ -119,6 +119,15 @@ impl Document {
         Ok(document)
     }
 
+    /// Returns the action types from packages to which the limits do not apply, because nobody says
+    /// which of their parameters are recipients.
+    #[must_use]
+    pub fn without_limits(&self) -> Vec<&str> {
+        let types = self.types.iter();
+        let types = types.filter(|(_, description)| description.recipients.is_empty());
+        types.map(|(name, _)| name.as_str()).collect()
+    }
+
     /// Returns the translator for the requests to the tool.
     ///
     /// # Errors
@@ -200,6 +209,20 @@ mod tests {
         ] {
             assert!(read(wrong.clone()).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn it_is_known_which_types_have_no_limits() {
+        let mut document: Value = serde_json::from_str(DOCUMENT).unwrap();
+        let parameters = json!({
+            "type": "object", "properties": {}, "additionalProperties": false,
+        });
+        let kind = json!({"mode": "write", "parameters": parameters});
+        document["types"] = json!({"chat.post": kind});
+        let read = |document: &Value| Document::read(document.to_string().as_bytes());
+        assert_eq!(read(&document).unwrap().without_limits(), ["chat.post"]);
+        document["types"]["chat.post"]["recipients"] = json!(["to"]);
+        assert!(read(&document).is_err(), "nobody may think that it counts");
     }
 
     #[test]

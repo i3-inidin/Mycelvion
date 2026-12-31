@@ -57,6 +57,27 @@ async fn the_third_mail_to_the_same_recipient_in_a_day_is_blocked() {
 }
 
 #[tokio::test]
+async fn without_the_key_no_mail_goes_on() {
+    let around = Around::start().await;
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
+        unit.is_ready().await;
+        // From here on the unit has the keys with which it checks signatures.
+        forwarded(&pay(&around, &unit).await);
+        assert_eq!(around.tool.arrived().len(), 1);
+        around.keys.fail(Some("halted.halt"));
+        let told = mail(&around, &unit, &["carl@example.com"]).await;
+        stopped(told, "k20.halted.keys");
+        let entry = entry(&around);
+        assert_eq!([&entry["reason"], &entry["check"]], ["halted", "keys"]);
+        assert_eq!(around.tool.arrived(), [""; 0]);
+        // The other keys are still there: the payment gets as far as its used token.
+        let again = pay(&around, &unit).await;
+        stopped(again, "k20.forbidden.token_invalid");
+    });
+    ended.await.unwrap();
+}
+
+#[tokio::test]
 async fn the_database_shows_neither_agent_nor_recipient() {
     let around = Around::start().await;
     let ended = around.watch(&around.configuration, async |unit: Unit| {

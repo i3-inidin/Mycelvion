@@ -1,9 +1,10 @@
 //! The key that hides recipients: one for each database, and nothing goes on without it.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use k20_guardian::adapters::recipients::HiddenRecipients;
-use k20_guardian::domain::limits::{Count, Kind, Reached};
+use k20_guardian::domain::limits::{Count, Counts, Kind, Reached};
 use k20_guardian::domain::ports::Recipients;
 use mycelvion_contract::Problem;
 use mycelvion_service::local_installation::Installation;
@@ -12,8 +13,9 @@ use mycelvion_trust::keys::{Keys, provider};
 use mycelvion_trust::local_kernel::KeyService;
 use mycelvion_wire::Pseudonym;
 use tokio::join;
+use tokio::time::{advance, pause, resume};
 
-use super::memory::{catalogue, connected};
+use super::memory::{catalogue, connected, run};
 
 const AGENT: &str = "a-01h2xcejqtf2nbrexx3vqjhp41";
 
@@ -58,8 +60,9 @@ fn reached(kind: Kind, name: &str) -> Reached {
 async fn hide(by: &HiddenRecipients, agent: &str, whom: &Reached) -> Result<Count, Problem> {
     let agent = Pseudonym::parse(agent).unwrap();
     let counts = by.hide(&agent, std::slice::from_ref(whom)).await?;
-    assert_eq!(counts.len(), 1);
-    Ok(counts[0])
+    assert!(counts.key.starts_with("sha256:"));
+    assert_eq!(counts.each.len(), 1);
+    Ok(counts.each[0])
 }
 
 #[tokio::test]
@@ -100,7 +103,8 @@ async fn without_the_key_only_requests_that_reach_nobody_go_on() {
     around.service.fail(Some("halted.halt"));
     let hidden = around.instance().await;
     let agent = Pseudonym::parse(AGENT).unwrap();
-    assert_eq!(hidden.hide(&agent, &[]).await.unwrap(), []);
+    let nobody = hidden.hide(&agent, &[]).await.unwrap();
+    assert_eq!(nobody, Counts::default());
     let domain = reached(Kind::ExternalDomain, "example.com");
     let refused = hide(&hidden, AGENT, &domain).await.unwrap_err();
     assert_eq!(refused.code(), "k20.halted.keys");
@@ -122,4 +126,58 @@ async fn a_refusal_of_k18_halts_and_does_not_block() {
     let domain = reached(Kind::ExternalDomain, "example.com");
     let refused = hide(&hidden, AGENT, &domain).await.unwrap_err();
     assert_eq!(refused.code(), "k20.halted.keys");
+}
+
+/// Lets time go by. What talks to K18 and the database does so in real time again afterwards.
+async fn wait(seconds: u64) {
+    pause();
+    advance(Duration::from_secs(seconds)).await;
+    resume();
+}
+
+#[tokio::test]
+async fn the_open_key_is_renewed_after_a_minute_and_ends_after_five() {
+    let around = Around::start().await;
+    let hidden = around.instance().await;
+    let domain = reached(Kind::ExternalDomain, "example.com");
+    let first = hide(&hidden, AGENT, &domain).await.unwrap();
+
+    around.service.fail(Some("halted.halt"));
+    wait(50).await;
+    assert_eq!(hide(&hidden, AGENT, &domain).await.unwrap(), first);
+    assert_eq!(hidden.failure(), None, "nobody has asked K18 yet");
+    wait(15).await;
+    assert_eq!(hide(&hidden, AGENT, &domain).await.unwrap(), first);
+    assert!(hidden.failure().is_some(), "K18 was asked again");
+    wait(240).await;
+    let refused = hide(&hidden, AGENT, &domain).await.unwrap_err();
+    assert_eq!(refused.code(), "k20.halted.keys");
+
+    around.service.fail(None);
+    wait(3).await;
+    assert_eq!(hide(&hidden, AGENT, &domain).await.unwrap(), first);
+    assert_eq!(hidden.failure(), None);
+}
+
+#[tokio::test]
+async fn a_key_that_has_gone_is_replaced_only_when_nothing_counts() {
+    let around = Around::start().await;
+    let domain = reached(Kind::ExternalDomain, "example.com");
+    let first = hide(&around.instance().await, AGENT, &domain).await;
+    let first = first.unwrap();
+    let counted = "INSERT INTO sends (hidden, jti, key_name) SELECT '\\x01', 'a token', name
+        FROM index_key";
+    run(&around.local, counted).await;
+    run(&around.local, "DELETE FROM index_key").await;
+    let hidden = around.instance().await;
+    let refused = hide(&hidden, AGENT, &domain).await.unwrap_err();
+    assert_eq!(refused.code(), "k20.halted.keys");
+    let session = around.local.open().await.unwrap();
+    let keys = session.query_typed("SELECT name FROM index_key", &[]);
+    assert!(keys.await.unwrap().is_empty(), "nobody has made another key");
+
+    run(&around.local, "DELETE FROM sends").await;
+    let hidden = around.instance().await;
+    let other = hide(&hidden, AGENT, &domain).await.unwrap();
+    assert_ne!(other.index, first.index);
 }

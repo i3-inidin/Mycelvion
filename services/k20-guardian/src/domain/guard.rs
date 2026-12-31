@@ -154,20 +154,27 @@ impl Guard {
         let reached = own.allowance.reached(&asked.action, &asked.parameters);
         let counts = ports.recipients.hide(sender, &reached).await?;
 
-        // Everything else that can fail comes before the last step, which uses the token up and
-        // counts the request, or stops it when a limit is reached.
+        // Everything else that can fail comes before the token is used up and the request counted.
         let connection = ports.way.open().await?;
         let mut uses = uses(token);
         uses.push(tool);
-        ports.halts.check(call, &uses)?;
-        if self.time_for_tool(call) < LEAST {
-            return Err(own.catalogue.problem("unavailable.deadline").into());
-        }
+        self.may_go_on(call, &uses)?;
         ports.memory.use_once(token, &counts).await?;
+        // The database may have let the request wait. Now nothing comes between check and sending.
+        self.may_go_on(call, &uses)?;
         Ok(Passed {
             connection,
             onward: asked.onward,
         })
+    }
+
+    /// Checks that nobody has halted anything the token names, and that the tool has time enough.
+    fn may_go_on(&self, call: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
+        self.ports.halts.check(call, uses)?;
+        if self.time_for_tool(call) < LEAST {
+            return Err(self.own.catalogue.problem("unavailable.deadline"));
+        }
+        Ok(())
     }
 
     /// Returns how long the tool may take: no longer than its configuration allows, and than the

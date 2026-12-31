@@ -12,11 +12,12 @@ use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::{Scope, Use};
 use mycelvion_wire::{EvidenceRef, Hash, Id, Pseudonym};
+use tokio::time::sleep;
 
 use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
-use crate::domain::limits::{Allowance, Count, Domains, Kind, Limits, Reached};
+use crate::domain::limits::{Allowance, Count, Counts, Domains, Kind, Limits, Reached};
 use crate::domain::ports::{
     Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Recipients, Record,
     State, Stop, Way,
@@ -28,12 +29,18 @@ use crate::domain::token::{Token, Tokens, Tool};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Something that is counted.
-const COUNT: Count = Count {
-    kind: Kind::ExternalDomain,
-    index: [7; 32],
-    most: 2,
-};
+/// Returns something that is counted.
+fn counts() -> Counts {
+    let count = Count {
+        kind: Kind::ExternalDomain,
+        index: [7; 32],
+        most: 2,
+    };
+    Counts {
+        key: "the key".to_owned(),
+        each: vec![count],
+    }
+}
 
 /// Plays K13, K14, K18, K19, the rulebook, the database and the tool.
 pub(super) struct World {
@@ -47,6 +54,9 @@ pub(super) struct World {
     pub(super) is_prohibited: bool,
     /// Whether the agent has sent too much already.
     pub(super) is_full: bool,
+    /// How long the database takes, and the code of what K14 says after that.
+    pub(super) wait: Duration,
+    pub(super) meanwhile: Option<&'static str>,
     used: Mutex<HashSet<String>>,
     /// What has happened beyond the checks, in this order.
     steps: Arc<Mutex<Vec<String>>>,
@@ -68,6 +78,8 @@ impl World {
             state: State::Consumed { epoch: 1 },
             is_prohibited: false,
             is_full: false,
+            wait: Duration::ZERO,
+            meanwhile: None,
             used: Mutex::default(),
             steps: Arc::default(),
             records: Mutex::default(),
@@ -100,6 +112,10 @@ impl World {
 impl Halts for World {
     fn check(&self, _: &Call, uses: &[Use<'_>]) -> Result<(), Problem> {
         self.answers("halted.halt_state")?;
+        let is_later = !self.used.lock().unwrap().is_empty();
+        if let Some(code) = self.meanwhile.filter(|_| is_later) {
+            return Err(catalogue().problem(code));
+        }
         let is_halted = |each: &Use<'_>| Some((each.scope, each.target)) == self.halted;
         if uses.iter().any(is_halted) {
             return Err(catalogue().problem("halted.halt"));
@@ -149,11 +165,11 @@ impl Recipients for World {
         &'a self,
         sender: &'a Pseudonym,
         reached: &'a [Reached],
-    ) -> Pending<'a, Result<Vec<Count>, Problem>> {
+    ) -> Pending<'a, Result<Counts, Problem>> {
         assert_eq!(sender.as_str(), "a-01h2xcejqtf2nbrexx3vqjhp41");
         assert_eq!(reached, [], "a payment reaches nobody");
         let hidden = self.answers("internal.unexpected");
-        Box::pin(ready(hidden.map(|()| vec![COUNT])))
+        Box::pin(ready(hidden.map(|()| counts())))
     }
 }
 
@@ -161,11 +177,11 @@ impl Memory for World {
     fn use_once<'a>(
         &'a self,
         token: &'a Token,
-        counts: &'a [Count],
+        counted: &'a Counts,
     ) -> Pending<'a, Result<(), Stop>> {
-        assert_eq!(counts, [COUNT]);
+        assert_eq!(*counted, counts());
         if self.is_full {
-            let block = Block::new(Reason::Limit, COUNT.kind.word());
+            let block = Block::new(Reason::Limit, counted.each[0].kind.word());
             return Box::pin(ready(Err(block.into())));
         }
         let used = self.answers("halted.memory").map_err(Stop::from);
@@ -179,7 +195,10 @@ impl Memory for World {
             let again = Block::new(Reason::TokenInvalid, "used");
             is_new.then_some(()).ok_or_else(|| again.into())
         });
-        Box::pin(ready(used))
+        Box::pin(async move {
+            sleep(self.wait).await;
+            used
+        })
     }
 }
 
