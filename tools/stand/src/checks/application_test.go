@@ -14,15 +14,15 @@ const askingContract = `{"contract": "k01.test.v1", "version": "0.1.0", "consume
  "schemas": {"$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {"object": {"type": "object"}, "text": {"type": "string"}}}}`
 
-func TestWithoutAModelOnlyNoAnswerIsHonest(t *testing.T) {
+func TestWithoutASourceOnlyNoAnswerIsHonest(t *testing.T) {
 	operation, _ := contract.MustLoad([]byte(askingContract)).Operation("ask")
 	ending := func(answer string) string { return "event: done\ndata: " + answer + "\n\n" }
 	const step = "event: status\ndata: {\"step\":\"planning\"}\n\n"
 	for _, each := range []struct{ stream, fault string }{
 		{step + ending(`{"outcome":"unavailable","unavailable":"model"}`), ""},
-		{ending(`{"outcome":"abstained","abstention":"not_allowed_model"}`), ""},
-		{step + ending(`{"outcome":"answered"}`), "without any model"},
-		{ending(`{"outcome":"unavailable"}`), "without any model"},
+		{ending(`{"outcome":"abstained","abstention":"insufficient"}`), ""},
+		{step + ending(`{"outcome":"answered"}`), "without any source"},
+		{ending(`{"outcome":"unavailable"}`), "without any source"},
 		{step + "event: error\ndata: {\"code\":\"k01.halted.halt\"}\n\n", "the question fails"},
 		{"event: news\ndata: {}\n\n", "not in the contract"},
 		{step, "ends without an answer"},
