@@ -36,6 +36,9 @@ function hintsOf({ outcome, silent, memory, remembered }: Answer, texts: Texts):
   if (outcome.kind === "answered" && outcome.removed > 0) {
     hints.push(filled(hint.removed, { number: String(outcome.removed) }));
   }
+  if (outcome.kind === "answered" && outcome.withheld > 0) {
+    hints.push(filled(hint.withheld, { number: String(outcome.withheld) }));
+  }
   if (memory === "applied" || memory === "unavailable") {
     hints.push(hint.memory[memory]);
   }

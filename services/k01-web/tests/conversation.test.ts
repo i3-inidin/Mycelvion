@@ -21,6 +21,7 @@ const ANSWERED: Outcome = {
   status: "reviewed",
   differing: [],
   removed: 0,
+  withheld: 0,
 };
 
 /** What happens to a question: something comes, it fails, or somebody else does something. */

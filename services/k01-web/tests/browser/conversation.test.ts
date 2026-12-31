@@ -126,12 +126,14 @@ test("a person learns what is missing, what differs and what is remembered", asy
     memory: "applied",
     remembered: [{ state: "stored", text: "in Stichpunkten" }, { state: "unclear" }],
     removed_claims: 2,
+    withheld_claims: 1,
   });
   await page.getByText("Die Antwort ist vollständig.").waitFor();
   await heading(page, "Quellen, die etwas anderes sagen").waitFor();
   for (const text of [
     "Einige Quellen haben nicht geantwortet. Es kann also etwas fehlen: E-Mail, carrier-pigeon.",
     "weil ihre Quelle gelöscht wurde oder nicht mehr gilt: 2.",
+    "weil sich ihre Quelle zurzeit nicht prüfen lässt: 1.",
     "Die Form der Antwort richtet sich nach dem, was sich der Assistent über Sie merken soll.",
     "Der Assistent merkt sich ab jetzt: „in Stichpunkten“",
     "Es wurde nichts gespeichert.",

@@ -43,12 +43,14 @@ export type Outcome =
   | {
       readonly kind: "answered";
       readonly claims: readonly Claim[];
-      /** The weakest status among all sources; undefined if every part was taken out later. */
+      /** The weakest status among all sources; undefined if no part is left. */
       readonly status: Status | undefined;
       /** Sources that say something else but count less. */
       readonly differing: readonly Source[];
       /** How many parts were taken out later, because their source is gone or not valid. */
       readonly removed: number;
+      /** How many parts are held back, because nobody can check their source at the moment. */
+      readonly withheld: number;
     }
   | {
       readonly kind: "abstained";

@@ -67,6 +67,7 @@ test("an answer has its proof and everything that a person has to know about it"
     remembered: [{ state: "stored", text: "in bullet points" }, { state: "unclear" }],
     differing: [BARE],
     removed_claims: 2,
+    withheld_claims: 1,
   });
   assert.equal(answer.evidence, 42);
   assert.deepEqual(answer.silent, ["imap"]);
@@ -77,7 +78,7 @@ test("an answer has its proof and everything that a person has to know about it"
   ]);
   const { outcome } = answer;
   assert.ok(outcome.kind === "answered");
-  assert.deepEqual([outcome.status, outcome.removed], ["reviewed", 2]);
+  assert.deepEqual([outcome.status, outcome.removed, outcome.withheld], ["reviewed", 2, 1]);
   assert.deepEqual(
     outcome.differing.map(({ passage }) => passage),
     [BARE.passage],

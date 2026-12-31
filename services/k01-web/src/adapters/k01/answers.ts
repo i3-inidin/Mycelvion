@@ -35,15 +35,17 @@ export function claimOf({ text, citations }: SentClaim): Claim {
 }
 
 function outcomeOf(sent: Sent): Outcome {
-  const { claims = [], status, differing = [], removed_claims: removed = 0 } = sent;
+  const { claims = [], status, differing = [] } = sent;
+  const { removed_claims: removed = 0, withheld_claims: withheld = 0 } = sent;
   const { abstention, conflicting = [], unavailable } = sent;
-  if (sent.outcome === "answered" && claims.length + removed > 0) {
+  if (sent.outcome === "answered" && claims.length + removed + withheld > 0) {
     return {
       kind: "answered",
       claims: claims.map(claimOf),
       status,
       differing: differing.map(sourceOf),
       removed,
+      withheld,
     };
   }
   if (sent.outcome === "abstained" && abstention !== undefined) {
