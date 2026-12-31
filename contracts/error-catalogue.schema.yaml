@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:error-catalogue:0.1"
 title: "Mycelvion: error catalogue of a component"
 description: >
   Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns
-  only codes from its own catalogue and from the shared reasons. Version 0.4.0.
+  only codes from its own catalogue and from the shared reasons. Version 0.5.0.
   Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.catalogue.v1
 x-mycelvion-consumers: [all]
@@ -58,9 +58,21 @@ $defs:
         minimum: 50
         maximum: 60000
       person_message:
-        description: Key of the text a person sees; never the reason.
+        description: >
+          Key of the text a person sees; never the reason. not_supported: this browser, or the network
+          between it and the platform, does not work with it.
         type: string
-        enum: [not_allowed, check_input, paused, try_again_later, queued, being_looked_at, not_available_yet, changed_meanwhile, sign_in]
+        enum:
+          - not_allowed
+          - check_input
+          - paused
+          - try_again_later
+          - queued
+          - being_looked_at
+          - not_available_yet
+          - changed_meanwhile
+          - sign_in
+          - not_supported
       admin_message:
         description: What an administrator or operator learns, with what to check first.
         type: string

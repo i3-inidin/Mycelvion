@@ -11,7 +11,7 @@ It has no dependencies and uses only what both a browser and Node.js have.
 | Contract | Version | Role |
 |---|---|---|
 | `common.yaml` (`Problem`, `ProblemOrigin`, `ProblemHop`) | 0.4 | implemented |
-| `errors.catalogue.v1` | 0.3 | read as generated JSON; a test compares its keys with those in the code |
+| `errors.catalogue.v1` | 0.5 | read as generated JSON; a test compares its keys with those in the code |
 | `errors.reasons.v1` | 0.5 | embedded: `Catalogue.shared` is the catalogue of a program without errors of its own |
 
 ## Run locally
