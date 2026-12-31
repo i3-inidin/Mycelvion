@@ -12,7 +12,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 |---|---|---|
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.1 | the errors of the unit |
-| `k20.configuration.v1` | 0.1 | the document of the operator |
+| `k20.configuration.v1` | 0.2 | the document of the operator |
 | `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
@@ -36,7 +36,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, senders, targets and routes ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
+| `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets and routes ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
 | `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
 

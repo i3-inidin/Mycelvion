@@ -1,14 +1,17 @@
 //! The types of actions (K11 LLD 2), as far as a guardian needs them: what their parameters look
-//! like and which of them hold content.
+//! like, which of them hold content and which of them say whom the action reaches.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use mycelvion_contract::{Contract, Fault};
-use serde::Deserialize;
+use mycelvion_wire::{Malformed, canonical};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::Contradiction;
+use super::detect::Content;
+use super::parameters::Parameters;
 
 /// The generated catalogue of the types that come with the product.
 const PRODUCT: &[u8] = include_bytes!("generated/k11.action-types.v1.json");
@@ -16,11 +19,29 @@ const PRODUCT: &[u8] = include_bytes!("generated/k11.action-types.v1.json");
 /// A type as a catalogue or a package describes it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Description {
+    /// How an action changes its target.
+    pub mode: Access,
     /// The JSON Schema of the parameters.
     pub parameters: Value,
     /// The parameters with content, which the detectors read.
     #[serde(default)]
     pub content: Vec<String>,
+    /// The parameters with the addresses that an action reaches. Only types of the product have
+    /// them.
+    #[serde(default)]
+    pub recipients: Vec<String>,
+}
+
+/// How an action changes its target, by the word that rules use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    /// It adds something.
+    Write,
+    /// It changes what is there.
+    Change,
+    /// It takes something away.
+    Delete,
 }
 
 /// The form of a parameter, as far as a path has to know it.
@@ -36,8 +57,12 @@ pub enum Form {
 pub struct ActionType {
     /// The name in task plans, action tokens and receipts.
     pub name: String,
-    /// The parameters with content, which the detectors read.
-    pub content: Vec<String>,
+    /// How an action changes its target.
+    pub mode: Access,
+    content: Vec<String>,
+    recipients: Vec<String>,
+    /// The JSON Schema of the parameters.
+    form: Value,
     /// The parameters that every request has and whose value one segment of a path can hold.
     in_path: BTreeMap<String, Form>,
     schema: Contract,
@@ -56,7 +81,7 @@ impl ActionType {
         let wrong = |reason: String| Contradiction(format!("action type {name}: {reason}"));
         let members = Members::deserialize(&description.parameters);
         let members = members.map_err(|error| wrong(error.to_string()))?;
-        for member in &description.content {
+        for member in description.content.iter().chain(&description.recipients) {
             if !members.properties.contains_key(member) {
                 return Err(wrong(format!("there is no parameter {member}")));
             }
@@ -70,7 +95,10 @@ impl ActionType {
             schema: schema.map_err(|error| wrong(error.to_string()))?,
             in_path: members.in_path(),
             name: name.to_owned(),
+            mode: description.mode,
             content: description.content,
+            recipients: description.recipients,
+            form: description.parameters,
         })
     }
 
@@ -89,6 +117,59 @@ impl ActionType {
     pub fn check(&self, parameters: &[u8]) -> Result<(), Fault> {
         self.schema.check_document(parameters)
     }
+
+    /// Returns what the detectors search in parameters of this type (K11 LLD 3.2): their texts in
+    /// the order of the type, and the addresses they name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Malformed`] for a number that not every reader keeps.
+    pub fn content(&self, parameters: &Parameters) -> Result<Content, Malformed> {
+        let values = parameters.values();
+        let mut texts = Vec::new();
+        for member in &self.content {
+            if let Some(value) = values.get(member) {
+                collect(value, self.form["properties"].get(member), &mut texts)?;
+            }
+        }
+        let lists = self.recipients.iter();
+        let lists = lists.filter_map(|member| values.get(member)?.as_array());
+        let addresses = lists.flatten().filter_map(Value::as_str);
+        Ok(Content {
+            recipients: addresses.map(str::to_ascii_lowercase).collect(),
+            texts,
+        })
+    }
+}
+
+/// Collects the texts of a value in the order of its canonical form (RFC 8785). A member that the
+/// schema does not describe has a name that the agent has chosen, so the name is a text, too.
+fn collect(value: &Value, form: Option<&Value>, texts: &mut Vec<String>) -> Result<(), Malformed> {
+    match value {
+        Value::String(text) => texts.push(text.clone()),
+        Value::Number(_) => {
+            let number = canonical(value)?;
+            texts.push(String::from_utf8_lossy(&number).into_owned());
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect(item, form.and_then(|form| form.get("items")), texts)?;
+            }
+        }
+        Value::Object(members) => {
+            let mut members: Vec<_> = members.iter().collect();
+            members.sort_by(|one, other| one.0.encode_utf16().cmp(other.0.encode_utf16()));
+            for (name, value) in members {
+                let form = form.and_then(|form| form.get("properties")?.get(name));
+                if form.is_none() {
+                    texts.push(name.clone());
+                }
+                collect(value, form, texts)?;
+            }
+        }
+        Value::Null | Value::Bool(_) => {}
+    }
+    Ok(())
 }
 
 impl Members {
@@ -156,3 +237,6 @@ impl ActionTypes {
 fn space(name: &str) -> &str {
     name.split('.').next().unwrap_or(name)
 }
+
+#[cfg(test)]
+mod tests;
