@@ -26,7 +26,7 @@ $defs:
         type: string
         enum: [Document, KnowledgeSpace, KnowledgeScope, PersonalStore, Model, ModelCatalogue, Target, Group, Agent,
                ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, RuleSet,
-               AuditScope, CostScope, QualityScope, PrivacyScope, Incident, IncidentRules]
+               AuditScope, CostScope, IdentityScope, QualityScope, PrivacyScope, Incident, IncidentRules]
       id: { type: string, minLength: 1, maxLength: 256 }
       attributes: { $ref: "#/$defs/ResourceAttributes" }
   ResourceAttributes:
@@ -62,6 +62,11 @@ $defs:
       writers: { $ref: "#/$defs/GroupList" }
       person: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       source: { type: string, minLength: 1, maxLength: 256 }
+      space:
+        description: Knowledge space to which the source of a document belongs, if it belongs to one
+        type: string
+        minLength: 1
+        maxLength: 256
       kind: { type: string, minLength: 1, maxLength: 128 }
       reference: { type: string, minLength: 1, maxLength: 256 }
       location: { type: string, minLength: 1, maxLength: 64 }

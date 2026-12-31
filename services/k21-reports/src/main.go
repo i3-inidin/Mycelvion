@@ -6,12 +6,14 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/access"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/brake"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/datarequests"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/directory"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/intake"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/journal"
@@ -63,11 +65,18 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err := intake.Follow(bus, taking); err != nil {
 		return nil, err
 	}
+	requests, err := datarequests.Follow(base, privacy.Parts{
+		Calls:    kernel.Client(privacy.Provider(base.Settings.Address("K17_ADDRESS"))),
+		Database: database, Bus: bus, Own: api.Incidents,
+	}, postgres.People{}, changes)
+	if err != nil {
+		return nil, err
+	}
 	// K21 checks no halts itself (K21 LLD 5): people report what they see also while others are stopped.
 	settings := kernel.Guarded(nil)
 	work := desk.New(access.New(kernel.Decisions()), records, taking)
 	settings.Provided = []server.Provided{{
-		Contract: api.Incidents, Handlers: api.New(work, taking, records, current(settings)).Handlers(),
+		Contract: api.Incidents, Handlers: api.New(work, taking, records, requests, current(settings)).Handlers(),
 	}}
 	return base.Serve(settings)
 }

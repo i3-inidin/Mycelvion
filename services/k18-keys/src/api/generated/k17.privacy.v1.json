@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.6.1",
+ "version": "0.7.1",
  "consumers": [
   "k01",
   "k02",
@@ -10,7 +10,8 @@
   "k12",
   "k13",
   "k16",
-  "k18"
+  "k18",
+  "k21"
  ],
  "operations": [
   {
@@ -197,7 +198,8 @@
     "k09",
     "k12",
     "k13",
-    "k16"
+    "k16",
+    "k21"
    ],
    "parameters": [
     {
@@ -455,7 +457,8 @@
     "k12",
     "k13",
     "k16",
-    "k18"
+    "k18",
+    "k21"
    ],
    "parameters": [
     {
@@ -1088,6 +1091,7 @@
     "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
    },
    "k17-privacy.DestroyedKey": {
+    "description": "An order to K18 to destroy a ring of the person. A ring is there twice when something could come under the pseudonym after its first destruction (K17 LLD 3.4).\n",
     "type": "object",
     "required": [
      "purpose",
@@ -1097,6 +1101,19 @@
      "purpose": {
       "type": "string",
       "description": "Purpose of the ring in the key catalogue of K18, e.g. k12.user"
+     },
+     "year": {
+      "description": "Only for k13.person, the year of the entries in the evidence chain",
+      "type": "integer"
+     },
+     "retention": {
+      "description": "Only for k13.person, the retention class of these entries",
+      "type": "string",
+      "enum": [
+       "short",
+       "standard",
+       "long"
+      ]
      },
      "state": {
       "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",

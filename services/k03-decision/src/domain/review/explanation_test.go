@@ -38,12 +38,17 @@ func TestEveryStepHasAnOutcome(t *testing.T) {
 		"inactive person": {
 			Past{Finding: denied(3, decision.PrincipalInactive), Principal: person, Action: "read"}, "ppfsssp",
 		},
-		"agent": {
-			Past{Finding: denied(4, decision.AgentsClosed), Principal: person, Actor: agent, Action: "read"},
+		"allowed agent": {Past{Finding: allow, Principal: person, Actor: agent, Action: "read"}, "ppppppp"},
+		"component between": {
+			Past{Finding: allow, Principal: person, Actor: "s-k01-mcp", Action: "read"}, "pppsspp",
+		},
+		"agent without the scope": {
+			Past{Finding: denied(4, decision.ScopeNotCovered), Principal: person, Actor: agent, Action: "read"},
 			"pppfssp",
 		},
-		"service account": {
-			Past{Finding: denied(4, decision.AgentsClosed), Principal: account, Action: "read"}, "pppfssp",
+		"agent of an account": {
+			Past{Finding: denied(5, decision.AgentNotAdmitted), Principal: account, Actor: agent, Action: "read"},
+			"ppppfsp",
 		},
 		"unknown model": {
 			Past{Finding: denied(5, decision.ModelNotAdmitted), Principal: person, Action: "model.use"}, "pppsfsp",

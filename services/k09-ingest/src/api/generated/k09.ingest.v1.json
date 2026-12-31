@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k09-ingest.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.ingest.v1",
- "version": "0.8.0",
+ "version": "0.8.1",
  "consumers": [
   "k09-connectors"
  ],
@@ -990,7 +990,7 @@
      "left_out": {
       "type": "integer",
       "minimum": 0,
-      "description": "How many items the worker could not deliver since it began the last full sync, because it could not read them or K09 refused them. Its log says why; the next full sync tries them again\n"
+      "description": "How many items K09 does not have as they are in the source, because the worker could not read them or K09 refused them. Its log says why\n"
      },
      "open_containers": {
       "description": "Containers in which guests or anonymous links have access; everything in them counts as external (ADR-0037, 3). Every sync names all of them\n",

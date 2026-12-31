@@ -5,6 +5,7 @@ package acceptor
 import (
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"net/url"
 	"strconv"
 
@@ -40,16 +41,49 @@ func (l Log) Tree(ctx context.Context) (checkpoints.Tree, error) {
 }
 
 // Consistency implements checkpoints.Log.
-func (l Log) Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error) {
+func (l Log) Consistency(ctx context.Context, epoch, from, to uint64) ([]wire.Hash, error) {
+	return l.proof(ctx, "consistencyProof", url.Values{
+		"epoch": {number(epoch)}, "from": {number(from)}, "to": {number(to)},
+	})
+}
+
+// First implements checkpoints.Log. What the acceptor answers is the entry and its place; the place is not part
+// of the form over which the leaf is computed (StoredEntry in the contract).
+func (l Log) First(ctx context.Context, of checkpoints.Tree) (checkpoints.First, error) {
+	epoch, first := number(of.Epoch), "0"
+	var entry map[string]jsontext.Value
+	_, err := l.calls.Call(ctx, "getEntry", client.Input{
+		Path: map[string]string{"sequence": first}, Query: url.Values{"epoch": {epoch}},
+	}, &entry)
+	if err != nil {
+		return checkpoints.First{}, err
+	}
+	for _, place := range []string{"epoch", "sequence", "leaf"} {
+		delete(entry, place)
+	}
+	content, err := wire.Canonical(entry)
+	if err != nil {
+		return checkpoints.First{}, fmt.Errorf("the first entry of epoch %s: %w", epoch, err)
+	}
+	proof, err := l.proof(ctx, "inclusionProof", url.Values{
+		"epoch": {epoch}, "sequence": {first}, "size": {number(of.Size)},
+	})
+	return checkpoints.First{Content: content, Proof: proof}, err
+}
+
+// proof returns the hashes of a proof.
+func (l Log) proof(ctx context.Context, operation string, about url.Values) ([]wire.Hash, error) {
 	var proof struct {
 		Hashes []wire.Hash `json:"hashes"`
 	}
-	between := url.Values{"from": {strconv.FormatUint(from, 10)}, "to": {strconv.FormatUint(to, 10)}}
-	if _, err := l.calls.Call(ctx, "consistencyProof", client.Input{Query: between}, &proof); err != nil {
+	if _, err := l.calls.Call(ctx, operation, client.Input{Query: about}, &proof); err != nil {
 		return nil, err
 	}
 	return proof.Hashes, nil
 }
+
+// number writes a number of the contract.
+func number(value uint64) string { return strconv.FormatUint(value, 10) }
 
 // Record returns how a relay writes its messages as entries. A message that is sent again has the same key
 // and the same run, so that it is the same entry.

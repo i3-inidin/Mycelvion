@@ -318,14 +318,20 @@
     ]
    },
    "k07-definition.StructuredObject": {
+    "description": "An object with exactly these members, in which no free text fits",
     "type": "object",
     "required": [
      "type",
      "properties"
     ],
+    "additionalProperties": false,
     "properties": {
      "type": {
       "const": "object"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500
      },
      "required": {
       "type": "array",
@@ -335,13 +341,14 @@
      },
      "properties": {
       "type": "object",
+      "maxProperties": 100,
       "additionalProperties": {
        "allOf": [
         {
          "$ref": "#/$defs/k07-definition.Field"
         },
         {
-         "description": "Strings need enum, pattern or format, so that no free text passes",
+         "description": "Strings need a list, a format or a pattern for the whole text",
          "if": {
           "properties": {
            "type": {
@@ -358,13 +365,18 @@
            },
            {
             "required": [
-             "pattern"
+             "format"
             ]
            },
            {
             "required": [
-             "format"
-            ]
+             "pattern"
+            ],
+            "properties": {
+             "pattern": {
+              "pattern": "^\\^.*\\$$"
+             }
+            }
            }
           ]
          }
@@ -379,7 +391,17 @@
     "required": [
      "type"
     ],
+    "additionalProperties": false,
     "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "Label in a form"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500
+     },
      "type": {
       "enum": [
        "string",
@@ -396,11 +418,13 @@
       ]
      },
      "pattern": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 500
      },
      "enum": {
       "type": "array",
       "minItems": 1,
+      "maxItems": 200,
       "items": {
        "type": [
         "string",
@@ -417,7 +441,9 @@
       "type": "number"
      },
      "maxLength": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4000
      }
     }
    },
@@ -958,6 +984,7 @@
    },
    "k07-definition": {
     "title": "K07 workflow definition",
+    "description": "Texts called CEL are expressions of the Common Expression Language (K07-D3). They see inputs.<name> and steps.<id>.output of earlier steps, a task also steps.<id>.outcome, and nothing else.\n",
     "x-mycelvion-contract": "k07.definition.v1",
     "x-mycelvion-consumers": [
      "k04",
@@ -988,19 +1015,70 @@
      },
      "purpose": {
       "type": "string",
-      "description": "K03 purpose catalogue id"
+      "maxLength": 64,
+      "description": "Purpose of every step from k03.catalogues.v1; it has path h"
+     },
+     "trigger": {
+      "description": "Event that starts runs without a person. So far only the hand-over of a front conversation. The event gives the inputs, and there is nothing but waits and tasks for groups (K07 LLD 3.2)\n",
+      "type": "object",
+      "required": [
+       "event",
+       "front"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "event": {
+        "const": "k01.handover"
+       },
+       "front": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$",
+        "description": "Handle of the front agent"
+       }
+      }
      },
      "inputs": {
+      "description": "What a run is started with. Every input has to be given",
       "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+       "$ref": "#/$defs/k07-definition.Name"
+      },
       "additionalProperties": {
        "$ref": "#/$defs/k07-definition.Field"
       }
      },
      "schemas": {
+      "description": "What agents extract, by name; only structured fields (K06 LLD 4.1)",
       "type": "object",
-      "description": "Named schemas for extraction and task forms; only structured fields (K06 4.1)",
+      "maxProperties": 50,
+      "propertyNames": {
+       "$ref": "#/$defs/k07-definition.Key"
+      },
       "additionalProperties": {
        "$ref": "#/$defs/k07-definition.StructuredObject"
+      }
+     },
+     "forms": {
+      "description": "What people fill in, by name; they may also write a text of their own",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+       "$ref": "#/$defs/k07-definition.Key"
+      },
+      "additionalProperties": {
+       "$ref": "#/$defs/k07-definition.Form"
+      }
+     },
+     "templates": {
+      "description": "Texts of messages; they are reviewed and admitted with the definition",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+       "$ref": "#/$defs/k07-definition.Key"
+      },
+      "additionalProperties": {
+       "$ref": "#/$defs/k07-definition.Template"
       }
      },
      "steps": {
@@ -1013,16 +1091,136 @@
      }
     }
    },
+   "k07-definition.Name": {
+    "description": "Name of a step, an input or an outcome; expressions can use it as it is",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+   },
+   "k07-definition.Key": {
+    "description": "Name of a schema, a form or a template",
+    "type": "string",
+    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+    "maxLength": 64
+   },
+   "k07-definition.Form": {
+    "description": "An object with exactly these members, filled in by a person",
+    "type": "object",
+    "required": [
+     "type",
+     "properties"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "type": {
+      "const": "object"
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "required": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "properties": {
+      "type": "object",
+      "maxProperties": 100,
+      "additionalProperties": {
+       "allOf": [
+        {
+         "$ref": "#/$defs/k07-definition.Field"
+        },
+        {
+         "description": "Strings need a list, a format, a pattern or a greatest length",
+         "if": {
+          "properties": {
+           "type": {
+            "const": "string"
+           }
+          }
+         },
+         "then": {
+          "anyOf": [
+           {
+            "required": [
+             "enum"
+            ]
+           },
+           {
+            "required": [
+             "format"
+            ]
+           },
+           {
+            "required": [
+             "pattern"
+            ]
+           },
+           {
+            "required": [
+             "maxLength"
+            ]
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "k07-definition.Template": {
+    "description": "The text per language, e.g. de. {name} stands for the value that a step gives under this name; there is no other place for anything that changes\n",
+    "type": "object",
+    "minProperties": 1,
+    "maxProperties": 40,
+    "propertyNames": {
+     "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+    },
+    "additionalProperties": {
+     "type": "object",
+     "required": [
+      "subject",
+      "text"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "subject": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 4000
+      }
+     }
+    }
+   },
    "k07-definition.Step": {
+    "description": "One step. The run goes on with next, or else with the step below",
     "type": "object",
     "required": [
      "id",
      "kind"
     ],
+    "unevaluatedProperties": false,
     "properties": {
      "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9_]+$"
+      "allOf": [
+       {
+        "$ref": "#/$defs/k07-definition.Name"
+       }
+      ],
+      "not": {
+       "enum": [
+        "end",
+        "inputs"
+       ]
+      }
      },
      "kind": {
       "enum": [
@@ -1034,18 +1232,6 @@
        "notify",
        "campaign"
       ]
-     },
-     "next": {
-      "type": "string",
-      "description": "Next step id; default is the following step"
-     },
-     "retry": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 5
-     },
-     "timeout": {
-      "$ref": "#/$defs/k07-definition.Duration"
      }
     },
     "allOf": [
@@ -1058,21 +1244,21 @@
        }
       },
       "then": {
+       "allOf": [
+        {
+         "$ref": "#/$defs/k07-definition.Acting"
+        }
+       ],
        "required": [
-        "agent",
         "input"
        ],
        "properties": {
-        "agent": {
-         "type": "string",
-         "description": "K04 agent entry"
-        },
         "input": {
-         "type": "string",
-         "description": "CEL string expression or template"
+         "$ref": "#/$defs/k07-definition.Expression",
+         "description": "CEL text that the agent gets as its task"
         },
         "extraction_schema": {
-         "$ref": "#/$defs/k07-definition.Ref"
+         "$ref": "#/$defs/k07-definition.SchemaRef"
         }
        }
       }
@@ -1086,21 +1272,21 @@
        }
       },
       "then": {
+       "allOf": [
+        {
+         "$ref": "#/$defs/k07-definition.Acting"
+        },
+        {
+         "$ref": "#/$defs/k07-definition.Action"
+        }
+       ],
        "required": [
-        "action_type",
         "params"
        ],
        "properties": {
-        "action_type": {
-         "type": "string",
-         "description": "From k11.action-types.v1"
-        },
-        "target": {
-         "type": "string"
-        },
         "params": {
-         "type": "string",
-         "description": "CEL map expression"
+         "$ref": "#/$defs/k07-definition.Expression",
+         "description": "CEL map"
         }
        }
       }
@@ -1115,44 +1301,69 @@
       },
       "then": {
        "required": [
-        "assignee",
-        "form"
+        "title",
+        "assignee"
        ],
        "properties": {
+        "title": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "What the person has to do"
+        },
         "assignee": {
-         "type": "object",
-         "minProperties": 1,
-         "maxProperties": 1,
-         "properties": {
-          "person": {
-           "type": "string"
-          },
-          "group": {
-           "type": "string"
-          },
-          "run_person": {
-           "const": true
-          }
+         "$ref": "#/$defs/k07-definition.People"
+        },
+        "shows": {
+         "description": "What the person sees for it, inputs for those of the run, or the IDs of earlier steps",
+         "type": "array",
+         "maxItems": 50,
+         "uniqueItems": true,
+         "items": {
+          "$ref": "#/$defs/k07-definition.Name"
          }
         },
+        "preview": {
+         "allOf": [
+          {
+           "$ref": "#/$defs/k07-definition.Name"
+          }
+         ],
+         "description": "Later action step whose parameters the person sees"
+        },
         "form": {
-         "$ref": "#/$defs/k07-definition.Ref"
+         "$ref": "#/$defs/k07-definition.FormRef",
+         "description": "Without it the person only chooses an outcome"
         },
         "outcomes": {
          "type": "array",
+         "minItems": 1,
+         "maxItems": 10,
+         "uniqueItems": true,
          "items": {
-          "type": "string"
+          "$ref": "#/$defs/k07-definition.Name"
          },
          "default": [
           "done"
          ]
         },
+        "timeout": {
+         "$ref": "#/$defs/k07-definition.Duration"
+        },
+        "else": {
+         "$ref": "#/$defs/k07-definition.Next",
+         "description": "Way of the run when nobody decided in time; without it the run fails"
+        },
+        "next": {
+         "$ref": "#/$defs/k07-definition.Next"
+        },
         "decision": {
-         "type": "object",
          "description": "Decision task rules (K07 LLD 3.1)",
+         "type": "object",
          "additionalProperties": false,
          "properties": {
           "binds_to": {
+           "description": "Parts hashed at task creation; any change voids the decision",
            "type": "array",
            "uniqueItems": true,
            "items": {
@@ -1162,8 +1373,7 @@
              "outputs",
              "preview"
             ]
-           },
-           "description": "Parts hashed at task creation; any change voids the decision"
+           }
           },
           "four_eyes": {
            "type": "boolean",
@@ -1195,14 +1405,14 @@
        ],
        "properties": {
         "when": {
-         "type": "string",
-         "description": "CEL boolean expression"
+         "$ref": "#/$defs/k07-definition.Expression",
+         "description": "CEL boolean"
         },
         "then": {
-         "type": "string"
+         "$ref": "#/$defs/k07-definition.Next"
         },
         "else": {
-         "type": "string"
+         "$ref": "#/$defs/k07-definition.Next"
         }
        }
       }
@@ -1216,17 +1426,56 @@
        }
       },
       "then": {
+       "description": "For a time, or for an event of an app that a hook took in, at most until the timeout",
+       "oneOf": [
+        {
+         "required": [
+          "duration"
+         ],
+         "properties": {
+          "app": false,
+          "event": false,
+          "filter": false,
+          "timeout": false,
+          "else": false
+         }
+        },
+        {
+         "required": [
+          "app",
+          "event",
+          "timeout"
+         ],
+         "properties": {
+          "duration": false
+         }
+        }
+       ],
        "properties": {
         "duration": {
          "$ref": "#/$defs/k07-definition.Duration"
         },
-        "event": {
+        "app": {
          "type": "string",
-         "description": "CloudEvents type"
+         "maxLength": 64,
+         "description": "App by its name in K04"
+        },
+        "event": {
+         "$ref": "#/$defs/k07-definition.EventType"
         },
         "filter": {
-         "type": "string",
-         "description": "CEL boolean expression on the event"
+         "$ref": "#/$defs/k07-definition.Expression",
+         "description": "CEL boolean that also sees the data of the event as event"
+        },
+        "timeout": {
+         "$ref": "#/$defs/k07-definition.Duration"
+        },
+        "else": {
+         "$ref": "#/$defs/k07-definition.Next",
+         "description": "Way of the run when no event came in time; without it the run fails"
+        },
+        "next": {
+         "$ref": "#/$defs/k07-definition.Next"
         }
        }
       }
@@ -1246,22 +1495,16 @@
        ],
        "properties": {
         "to": {
-         "type": "object",
-         "properties": {
-          "person": {
-           "type": "string"
-          },
-          "group": {
-           "type": "string"
-          },
-          "run_person": {
-           "const": true
-          }
-         }
+         "$ref": "#/$defs/k07-definition.People"
         },
         "template": {
-         "type": "string",
-         "description": "Template id; values only from structured outputs"
+         "$ref": "#/$defs/k07-definition.Key"
+        },
+        "values": {
+         "$ref": "#/$defs/k07-definition.Values"
+        },
+        "next": {
+         "$ref": "#/$defs/k07-definition.Next"
         }
        }
       }
@@ -1287,16 +1530,21 @@
          "required": [
           "group"
          ],
+         "additionalProperties": false,
          "properties": {
           "group": {
            "type": "string",
+           "minLength": 1,
+           "maxLength": 128,
            "description": "IDM group object id; resolved transitively by K02"
           }
          }
         },
         "template": {
-         "type": "string",
-         "description": "Template id; no free text from agents"
+         "$ref": "#/$defs/k07-definition.Key"
+        },
+        "values": {
+         "$ref": "#/$defs/k07-definition.Values"
         },
         "channel": {
          "type": "string",
@@ -1309,24 +1557,36 @@
         "link": {
          "type": "string",
          "format": "uri",
+         "maxLength": 500,
          "description": "Optional link, e.g. to the connected survey tool (D3) or the LMS course; never carries a personal token"
         },
         "member_task": {
          "type": "object",
          "description": "Optional per-member confirmation (e.g. \"read and understood\")",
+         "additionalProperties": false,
          "properties": {
           "form": {
-           "$ref": "#/$defs/k07-definition.Ref"
+           "$ref": "#/$defs/k07-definition.FormRef"
           },
           "record_to": {
            "type": "object",
            "description": "Where confirmations go, as one action per batch, never into K15 or K16",
+           "required": [
+            "agent",
+            "scopes"
+           ],
+           "allOf": [
+            {
+             "$ref": "#/$defs/k07-definition.Action"
+            }
+           ],
+           "unevaluatedProperties": false,
            "properties": {
-            "action_type": {
-             "type": "string"
+            "agent": {
+             "$ref": "#/$defs/k07-definition.agent"
             },
-            "target": {
-             "type": "string"
+            "scopes": {
+             "$ref": "#/$defs/k07-definition.scopes"
             }
            }
           }
@@ -1347,22 +1607,168 @@
          "minimum": 10,
          "maximum": 2000,
          "default": 300
+        },
+        "next": {
+         "$ref": "#/$defs/k07-definition.Next"
         }
        }
       }
      }
     ]
    },
-   "k07-definition.Ref": {
+   "k07-definition.Acting": {
+    "description": "What a step needs that acts under a delegation of the person (K07 LLD 3)",
+    "required": [
+     "agent",
+     "scopes"
+    ],
+    "properties": {
+     "agent": {
+      "type": "string",
+      "pattern": "^a-[0-9a-z]{26}$",
+      "description": "Agent in K02 that the person has delegated to"
+     },
+     "scopes": {
+      "description": "What the step needs of the delegation, e.g. write:calendar/self (K02 LLD part 2, 3)",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
+      }
+     },
+     "retry": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "A second attempt after a failed one (ADR-0034)"
+     },
+     "timeout": {
+      "$ref": "#/$defs/k07-definition.Duration"
+     },
+     "next": {
+      "$ref": "#/$defs/k07-definition.Next"
+     }
+    }
+   },
+   "k07-definition.Next": {
+    "description": "ID of a later step, or end. There is no way back, so every run comes to its end",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-definition.Name"
+     }
+    ]
+   },
+   "k07-definition.Expression": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 4000
+   },
+   "k07-definition.SchemaRef": {
     "type": "object",
     "required": [
      "$ref"
     ],
+    "additionalProperties": false,
     "properties": {
      "$ref": {
       "type": "string",
       "pattern": "^#/schemas/[a-z0-9-]+$"
      }
+    }
+   },
+   "k07-definition.Action": {
+    "description": "What K11 has to know about an action (K11 LLD 2)",
+    "required": [
+     "action_type",
+     "tool",
+     "target"
+    ],
+    "properties": {
+     "action_type": {
+      "description": "From k11.action-types.v1 or an admitted package",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+     },
+     "tool": {
+      "description": "Tool by its name in K04; a run uses the version that is admitted then",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+     },
+     "target": {
+      "description": "Target as the configuration of K11 names it, e.g. graph:calendar/self",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+     }
+    }
+   },
+   "k07-definition.People": {
+    "description": "One person, the members of a group, or the person the run belongs to",
+    "type": "object",
+    "minProperties": 1,
+    "maxProperties": 1,
+    "additionalProperties": false,
+    "properties": {
+     "person": {
+      "type": "string",
+      "pattern": "^p-[0-9a-z]{26}$"
+     },
+     "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Group by the object ID of the IDM (K02 LLD 6.3)"
+     },
+     "run_person": {
+      "const": true
+     }
+    }
+   },
+   "k07-definition.FormRef": {
+    "type": "object",
+    "required": [
+     "$ref"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "$ref": {
+      "type": "string",
+      "pattern": "^#/forms/[a-z0-9-]+$"
+     }
+    }
+   },
+   "k07-definition.EventType": {
+    "description": "Type of the event of an app, e.g. invoice.received",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$"
+   },
+   "k07-definition.Values": {
+    "description": "CEL expression for each name in the template. The results are numbers, booleans or structured texts, never something that an agent or a person has written (K07 LLD 4)\n",
+    "type": "object",
+    "maxProperties": 50,
+    "propertyNames": {
+     "$ref": "#/$defs/k07-definition.Name"
+    },
+    "additionalProperties": {
+     "$ref": "#/$defs/k07-definition.Expression"
+    }
+   },
+   "k07-definition.agent": {
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$",
+    "description": "Agent in K02 that the person has delegated to"
+   },
+   "k07-definition.scopes": {
+    "description": "What the step needs of the delegation, e.g. write:calendar/self (K02 LLD part 2, 3)",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 20,
+    "uniqueItems": true,
+    "items": {
+     "type": "string",
+     "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
     }
    },
    "document": {

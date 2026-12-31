@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Holder of personal data (`k17.holders.v1`): K17 gets what names a person who asks for their data, and what names them is erased with its proof. Contract `k21.incidents.v1` 0.5 (`exportIncidents`), evidence type `k21.erasure`, setting `MYCELVION_K21_K17_ADDRESS`.
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
 - Contracts `k21.incidents.v1` 0.3 (one incident with its signals, revalidation asked for by a person, obligations) and `k21.report.v1` 0.2 (events of an incident; signals are events of the component that noticed them).
 - Configuration of the installation, contract `k21.configuration.v1` 0.1: rules, which take the place of those of the product, and the times until when something has to be done.

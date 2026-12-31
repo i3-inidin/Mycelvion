@@ -17,9 +17,9 @@ import (
 const (
 	insertRequest = `INSERT INTO data_request (id, kind, subject, opener, area, note, opened, due)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
-	// updateRequest leaves out what the outbox marks (Told).
-	updateRequest = `UPDATE data_request SET evidence = $2, resumed = $3, delayed = $4, ended = $5, rejected = $6
-WHERE id = $1`
+	// updateRequest leaves out what the outbox marks (Told). The note goes with the end of the request.
+	updateRequest = `UPDATE data_request SET evidence = $2, resumed = $3, delayed = $4, ended = $5, rejected = $6,
+  erased = $7, entries = $8, note = CASE WHEN $5::timestamptz IS NULL THEN note END WHERE id = $1`
 	// savePart keeps what has become of a holder's part. The parts of a new request are not there yet.
 	savePart = `INSERT INTO data_request_part
   (request, component, first, state, round, asked, confirmation, confirmed, evidence)
@@ -33,11 +33,16 @@ ON CONFLICT (request, component) DO UPDATE SET state = excluded.state, round = e
 	// that each change sees what the one before has left.
 	lockRequest = "SELECT id FROM data_request WHERE id = $1 FOR UPDATE"
 
-	selectRequests = `SELECT id::text, kind, subject, opener, area, note, opened, due, evidence, resumed, told,
-  delayed, ended, rejected,
+	selectRequests = `SELECT id::text, kind, subject, opener, area, note, opened, due, evidence, resumed, erased,
+  told, delayed, ended, rejected, entries,
   (SELECT jsonb_agg(jsonb_build_object('component', component, 'first', first, 'state', state, 'round', round,
     'asked', asked, 'confirmation', confirmation, 'confirmed', confirmed, 'evidence', evidence)
-    ORDER BY component) FROM data_request_part WHERE request = data_request.id) AS parts
+    ORDER BY component) FROM data_request_part WHERE request = data_request.id) AS parts,
+  (SELECT jsonb_agg(jsonb_build_object('purpose', purpose, 'year', year, 'class', class, 'process', process,
+    'state', state, 'asked', asked, 'certificate', certificate) ORDER BY purpose, year, class, process)
+    FROM data_request_key WHERE request = data_request.id) AS keys,
+  (SELECT jsonb_agg(jsonb_build_object('decision', decision, 'holder', holder, 'justification', justification,
+    'at', at) ORDER BY number) FROM data_request_decision WHERE request = data_request.id) AS decisions
 FROM data_request `
 	oneRequest = selectRequests + "WHERE id = $1"
 	// ofPerson and ofArea return a page and one more, which says that there is another page.
@@ -54,6 +59,11 @@ type Requests struct {
 	Records
 	// Holders are those that a new request asks: the registry of the holders.
 	Holders []requests.Holder
+	// Objects erases the objects that the controller has chosen, Keys destroys the rings of a person, and
+	// Proofs makes the proof packages.
+	Objects Eraser
+	Keys    Destroyer
+	Proofs  Maker
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
 }
@@ -83,7 +93,7 @@ func (r *Requests) Open(
 			return "", err
 		}
 		opened := requests.Step{Change: requests.WasOpened}
-		if made.Evidence, err = r.Journal.Changed(ctx, made, opened); err != nil {
+		if made.Evidence, err = r.prove(ctx, &made, opened); err != nil {
 			return "", err
 		}
 		if _, err := r.ask(ctx, tx, &made); err != nil {
@@ -105,7 +115,7 @@ func (r *Requests) ask(ctx context.Context, tx pgx.Tx, request *requests.Request
 		if !each.New || each.Round == 1 {
 			continue
 		}
-		reference, err := r.Journal.Changed(ctx, *request, requests.Step{Change: requests.WasResumed})
+		reference, err := r.prove(ctx, request, requests.Step{Change: requests.WasResumed})
 		if err != nil {
 			return false, err
 		}
@@ -121,7 +131,7 @@ func (r *Requests) ask(ctx context.Context, tx pgx.Tx, request *requests.Request
 }
 
 // Confirm records what a holder has done and returns the entry about it. The same confirmation again
-// returns the same entry. The note of the person is not read, so holders can confirm without K18.
+// returns the same entry. No sealed text is read, so holders can confirm without K18.
 func (r *Requests) Confirm(
 	ctx context.Context, id wire.ID, component string, said requests.Confirmation,
 ) (reference wire.EvidenceRef, err error) {
@@ -140,7 +150,7 @@ func (r *Requests) Confirm(
 		part := request.Part(component)
 		if changed {
 			confirmed := requests.Step{Change: requests.WasConfirmed, Holder: component, Result: said.Result}
-			if part.Evidence, err = r.Journal.Changed(ctx, *request, confirmed); err != nil {
+			if part.Evidence, err = r.prove(ctx, request, confirmed); err != nil {
 				return err
 			}
 			err = r.save(ctx, tx, *request)
@@ -151,7 +161,7 @@ func (r *Requests) Confirm(
 	return reference, err
 }
 
-// lock returns a request that nobody else can change until the transaction ends, without its note. It is
+// lock returns a request that nobody else can change until the transaction ends, without its texts. It is
 // nil if the statement has found none.
 func (r *Requests) lock(ctx context.Context, tx pgx.Tx, statement string, id wire.ID) (*requests.Request, error) {
 	locked, err := tx.Exec(ctx, statement, string(id))
@@ -169,7 +179,7 @@ func (r *Requests) lock(ctx context.Context, tx pgx.Tx, statement string, id wir
 // save keeps what has become of a request and its parts.
 func (r *Requests) save(ctx context.Context, tx pgx.Tx, request requests.Request) error {
 	_, err := tx.Exec(ctx, updateRequest, string(request.ID), filled(request.Evidence), filled(request.Resumed),
-		filled(request.Delayed), filled(request.Ended), request.Refused)
+		filled(request.Delayed), filled(request.Ended), request.Refused, filled(request.Erased), request.Entries)
 	if err != nil {
 		return err
 	}
@@ -184,10 +194,10 @@ func (r *Requests) save(ctx context.Context, tx pgx.Tx, request requests.Request
 			return err
 		}
 	}
-	return nil
+	return saveKeys(ctx, tx, request)
 }
 
-// Find returns a request with its note, or requests.ErrUnknown.
+// Find returns a request with its texts, or requests.ErrUnknown.
 func (r *Requests) Find(ctx context.Context, id wire.ID) (requests.Request, error) {
 	found, err := r.list(ctx, oneRequest, string(id))
 	if err != nil {
@@ -222,7 +232,7 @@ func cut(found []requests.Request, err error) ([]requests.Request, wire.ID, erro
 	return found[:page], found[page-1].ID, nil
 }
 
-// list returns requests with their notes.
+// list returns requests with their texts.
 func (r *Requests) list(ctx context.Context, statement string, arguments ...any) ([]requests.Request, error) {
 	var stored []requestRow
 	err := r.Database.Read(ctx, func(tx pgx.Tx) (err error) {
@@ -234,9 +244,26 @@ func (r *Requests) list(ctx context.Context, statement string, arguments ...any)
 	}
 	found := make([]requests.Request, len(stored))
 	for index, each := range stored {
-		found[index] = each.request(r.Holders)
-		if found[index].Note, err = r.open(ctx, each.Note, notePlace(each.ID)); err != nil {
+		if found[index], err = r.read(ctx, each); err != nil {
 			return nil, err
+		}
+	}
+	return found, nil
+}
+
+// read returns a request with its texts, and its keys as they are now.
+func (r *Requests) read(ctx context.Context, stored requestRow) (found requests.Request, err error) {
+	found = stored.request(r.Holders)
+	for index := range found.Keys {
+		found.Keys[index].State = found.Keys[index].StateAt(r.Now())
+	}
+	if found.Note, err = r.open(ctx, stored.Note, notePlace(found.ID)); err != nil {
+		return requests.Request{}, err
+	}
+	for index, each := range stored.Decisions {
+		place := decisionPlace(found.ID, index+1)
+		if found.Decisions[index].Justification, err = r.open(ctx, each.Justification, place); err != nil {
+			return requests.Request{}, err
 		}
 	}
 	return found, nil

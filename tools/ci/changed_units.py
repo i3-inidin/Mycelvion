@@ -12,7 +12,8 @@ Prints one line per language with its jobs, ready for $GITHUB_OUTPUT:
 go=[{"name": "1 of 2 (9 units)", "units": "libs/go-problem ..."}, ...], one that says whether the
 whole platform has to run (ADR-0043): platform=true or platform=false, and one with the services
 whose container image is needed: images=["services/k05-assistant", ...]. The platform needs the
-images of all services; a program that is not ours has no manifest and brings its own image.
+images of all services; a program that is not ours has no manifest and brings its own image. Files
+that another unit gives out, such as the web application of K01, are in the image of that unit.
 """
 
 import argparse
@@ -20,6 +21,7 @@ import json
 import math
 import re
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -116,6 +118,18 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
         marks |= dependents
 
 
+def image_of(unit: str) -> str:
+    """Return the service in whose image a service is: its own, or that of the one that serves it."""
+    description = json.loads((ROOT / unit / "unit.json").read_text(encoding="utf-8"))
+    server = description.get("served_by")
+    return f"services/{server}" if server else unit
+
+
+def images(units: Iterable[str]) -> list[str]:
+    """Return the services whose images some units need."""
+    return sorted({image_of(unit) for unit in units if unit.startswith("services/")})
+
+
 def effort(unit: str) -> int:
     """Estimate the seconds that the checks of a unit take when the shared code is compiled."""
     base = ROOT / unit
@@ -158,7 +172,7 @@ def main() -> None:
     platform = everything or any(PLATFORM.match(path) for path in changed)
     print(f"platform={json.dumps(platform)}")
     needed = units if platform else selected
-    print(f"images={json.dumps(sorted(unit for unit in needed if unit.startswith('services/')))}")
+    print(f"images={json.dumps(images(needed))}")
 
 
 if __name__ == "__main__":

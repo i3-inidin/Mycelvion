@@ -100,7 +100,7 @@ func TestWhatK13ShouldNotHaveWrittenIsFound(t *testing.T) {
 			h.change("f.question", "k05", object{}, object{"source": "spiffe://other/k05"})
 		}, notValid, "spiffe://other/k05 may not write f.question"},
 		"a unit of a component that may": {func(h *history) {
-			h.add("k13.timestamp", "k13-checkpoint", object{"size": 15, "provider": "tsa.example.org"})
+			h.add("k13.timestamp", "k13-checkpoint", object{"epoch": 1, "size": 15, "provider": "tsa.example.org"})
 		}, valid, "\nVALID."},
 		"a type that is newer than this program": {func(h *history) {
 			h.add("k05.new", "k05", object{})

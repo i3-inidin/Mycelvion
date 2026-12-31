@@ -1,9 +1,10 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k02-scim.openapi.yaml contracts/k02-scim.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.scim.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
-  "the customer's IDM"
+  "the customer's IDM",
+  "k01"
  ],
  "operations": [
   {

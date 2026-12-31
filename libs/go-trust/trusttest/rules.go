@@ -155,5 +155,5 @@ func (r *Rules) getCatalogues(_ context.Context, request *server.Request) (*serv
 func (r *Rules) place() wire.EvidenceRef {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return wire.EvidenceRef{Sequence: uint64(len(r.asked)), Hash: leaf(len(r.asked))}
+	return wire.EvidenceRef{Sequence: uint64(len(r.asked)), Hash: some(len(r.asked))}
 }

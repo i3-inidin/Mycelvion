@@ -20,7 +20,10 @@ func read(values map[string]string) (config.Config, error) {
 }
 
 func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
-	both := map[string]string{"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory"}
+	both := map[string]string{
+		"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory", "K09_ADDRESS": "https://k09",
+		"K13_CHECKPOINT_ADDRESS": "https://k13-checkpoint",
+	}
 	if made, err := read(both); err != nil || made.FactsAddress != "https://directory" {
 		t.Errorf("an own unit for the directory: %+v, %v", made, err)
 	}

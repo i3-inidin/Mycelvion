@@ -3,6 +3,7 @@
 package asking_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -23,16 +24,25 @@ import (
 
 const (
 	aPlan = `{"question": "Who takes the train?", "queries": ["train rules"], "task": "answer",
-	"data_class": "public", "earlier_sources": false}`
+	"data_class": "public", "earlier_sources": false, "remember": []}`
 	aDraft = `{"insufficient": false, "contradiction": null, "claims": [
 	{"text": "Everybody does.", "passages": ["p1"]}, {"text": "Nobody flies.", "passages": ["p9"]}]}`
 )
 
 // stage has the parts of an assistant and writes down what they get. A fault is for one part by its name:
-// catalogue, asked, recall, plan, search, draft, answered or keep.
+// catalogue, asked, recall, plan, store, search, draft, answered or keep.
 type stage struct {
-	t      *testing.T
+	t        *testing.T
+	question asking.Question
+	channel  string
+	// plan is what the model makes of the question; empty means aPlan.
+	plan   string
 	faults map[string]error
+	// takes is how long a part needs: one of those above, check for the check of a claim, or piece for each piece
+	// of the draft. It is only for tests in which the time does not pass by itself.
+	takes map[string]time.Duration
+	// draft has the pieces in which the model writes the answer.
+	draft []string
 	// holds lets a part wait until its context ends.
 	holds  string
 	hits   []passages.Passage
@@ -46,17 +56,24 @@ type stage struct {
 	kept    []conversations.Turn
 	notices []conversations.Notice
 	heard   []string
+	// stored has the wishes that the memory got, each behind its key.
+	stored []string
 }
 
 // newStage has one passage to find.
 func newStage(t *testing.T) *stage {
-	return &stage{t: t, faults: map[string]error{}, hits: []passages.Passage{{
-		ID: "p1", Original: "o1", Text: "Everybody takes the train.", Status: answers.Authoritative, Class: "internal",
-	}}}
+	return &stage{
+		t: t, question: asking.Question{Text: "Who?", Run: "r1", Direct: true}, channel: "web",
+		draft: []string{aDraft}, faults: map[string]error{}, hits: []passages.Passage{{
+			ID: "p1", Original: "o1", Text: "Everybody takes the train.", Status: answers.Authoritative,
+			Class: "internal",
+		}},
+	}
 }
 
-// at returns the fault of a part.
+// at returns the fault of a part, after the time that the part takes.
 func (s *stage) at(ctx context.Context, part string) error {
+	time.Sleep(s.takes[part])
 	if s.holds == part {
 		<-ctx.Done()
 		// The part does not say why it has no answer.
@@ -76,9 +93,9 @@ func (s *stage) Catalogue() (*catalogue.Catalogue, error) {
 	], "label_mapping": {"default_without_label": "confidential"}}`))
 }
 
-func (s *stage) Asked(ctx context.Context, asked asking.Asked) error {
+func (s *stage) Asked(ctx context.Context, asked asking.Asked) (wire.EvidenceRef, error) {
 	s.asked = append(s.asked, asked)
-	return s.at(ctx, "asked")
+	return wire.EvidenceRef{Sequence: 6}, s.at(ctx, "asked")
 }
 
 func (s *stage) Answered(ctx context.Context, result *asking.Result) (wire.EvidenceRef, error) {
@@ -102,15 +119,21 @@ func (s *stage) Preferences(ctx context.Context) ([]preferences.Preference, erro
 	return s.wishes, s.at(ctx, "recall")
 }
 
+func (s *stage) Remember(ctx context.Context, key, text string) (wire.ID, error) {
+	s.stored = append(s.stored, key+" "+text)
+	return "e9", s.at(ctx, "store")
+}
+
 func (s *stage) Ask(ctx context.Context, order models.Order, into any) error {
 	if strings.Contains(string(order.Form.Schema()), "judgement") {
+		time.Sleep(s.takes["check"])
 		return json.Unmarshal([]byte(`{"judgement": "supported"}`), into)
 	}
 	s.orders = append(s.orders, order)
 	if err := s.at(ctx, "plan"); err != nil {
 		return err
 	}
-	return json.Unmarshal([]byte(aPlan), into)
+	return json.Unmarshal([]byte(cmp.Or(s.plan, aPlan)), into)
 }
 
 func (s *stage) Listen(ctx context.Context, order models.Order, take func(string) error) error {
@@ -118,11 +141,17 @@ func (s *stage) Listen(ctx context.Context, order models.Order, take func(string
 	if err := s.at(ctx, "draft"); err != nil {
 		return err
 	}
-	return take(aDraft)
+	for _, piece := range s.draft {
+		time.Sleep(s.takes["piece"])
+		if err := take(piece); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *stage) Conversation() conversations.Conversation {
-	return conversations.Conversation{ID: "c1", Channel: "web", Language: "en", Questions: 1}
+	return conversations.Conversation{ID: "c1", Channel: s.channel, Language: "en", Questions: 1}
 }
 
 func (s *stage) Earlier() []conversations.Turn { return nil }
@@ -146,7 +175,7 @@ func (s *stage) Claim(claim answers.Claim) error {
 func (s *stage) ask(ctx context.Context) (*answers.Answer, error) {
 	s.t.Helper()
 	assistant := asking.New(asking.Parts{Models: s, Library: s, Memory: s, Classes: s, Chain: s, Reports: s, Runs: s})
-	work, err := assistant.Begin(s.t.Context(), s, asking.Question{Text: "Who?", Run: "r1"})
+	work, err := assistant.Begin(s.t.Context(), s, s.question)
 	if err != nil {
 		return nil, err
 	}

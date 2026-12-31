@@ -6,6 +6,7 @@ package trust_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,24 @@ func TestWhatAnAgentDoesNotGetIsCounted(t *testing.T) {
 	kernel.Collector.Await(t, "k09", `"mycelvion.k09.refusals"`,
 		`{"key":"agent","value":{"stringValue":"`+agent+`"}}`,
 		`{"key":"code","value":{"stringValue":"k09.forbidden.denied"}}`)
+}
+
+func TestAUnitNamesTheComponentsItWaitsFor(t *testing.T) {
+	kernel, nobody := trusttest.New(t), "https://127.0.0.1:1"
+	started := kernel.Start(component(t), map[string]string{"K02_ADDRESS": nobody, "K14_ADDRESS": nobody})
+	want := []unit.Missing{
+		{Component: "k02", Code: "k09.halted.provider"}, {Component: "k14", Code: "k09.halted.halt_state"},
+	}
+	report := started.Report()
+	for end := time.Now().Add(10 * time.Second); !slices.Equal(report.WaitsFor, want); report = started.Report() {
+		if time.Now().After(end) {
+			t.Fatalf("without K02 and K14 the unit says %+v", report)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if report.Ready {
+		t.Error("the unit is ready without K02 and K14")
+	}
 }
 
 func TestAMissingAddressEndsTheStart(t *testing.T) {

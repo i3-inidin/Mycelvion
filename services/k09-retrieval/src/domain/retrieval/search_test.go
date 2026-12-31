@@ -168,7 +168,7 @@ func TestWhatK03LearnsAboutAnItem(t *testing.T) {
 		changed, mapped := stage.add(t, files, "Trips are free."), stage.add(t, wiki, "Trips are long.")
 		changed.object.Rights = 2
 		wiki.Mode, wiki.Mapping = knowledge.Mapped, map[string][]string{"rules": {"editors"}}
-		wiki.MappingVersion = 4
+		wiki.MappingVersion, wiki.Space = 4, "handbook"
 		mapped.object.Container, mapped.object.Rights, mapped.rights = "rules", 0, knowledge.Rights{}
 		result := stage.ask(t, nil)
 		document := func(of *paper, source *knowledge.Source, own map[string]any) decision.Resource {
@@ -180,7 +180,7 @@ func TestWhatK03LearnsAboutAnItem(t *testing.T) {
 				"readers": []string{"staff"}, "reader_persons": []wire.Pseudonym{clerk}, "owner": clerk,
 			}),
 			document(mapped, wiki, map[string]any{
-				"readers": []string{"editors"}, "reader_persons": []wire.Pseudonym(nil),
+				"readers": []string{"editors"}, "reader_persons": []wire.Pseudonym(nil), "space": "handbook",
 			}),
 		}; !reflect.DeepEqual(stage.asked, expected) {
 			t.Errorf("K03 was asked\n%+v\nexpected\n%+v", stage.asked, expected)

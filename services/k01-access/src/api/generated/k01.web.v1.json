@@ -1,11 +1,100 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "web application"
  ],
  "operations": [
+  {
+   "id": "openApplication",
+   "method": "GET",
+   "path": "/",
+   "summary": "Open the web application",
+   "security": [],
+   "public": true,
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/html": "op.openApplication.200"
+    },
+    "500": {
+     "text/html": "op.openApplication.500"
+    },
+    "503": {
+     "text/html": "op.openApplication.503"
+    }
+   }
+  },
+  {
+   "id": "openConversation",
+   "method": "GET",
+   "path": "/conversations/{conversation}",
+   "summary": "Open the web application with a conversation",
+   "security": [],
+   "public": true,
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.openConversation.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/html": "op.openConversation.200"
+    },
+    "400": {
+     "text/html": "op.openConversation.400"
+    },
+    "500": {
+     "text/html": "op.openConversation.500"
+    },
+    "503": {
+     "text/html": "op.openConversation.503"
+    }
+   }
+  },
+  {
+   "id": "getAsset",
+   "method": "GET",
+   "path": "/assets/{file}",
+   "summary": "A file of the web application",
+   "security": [],
+   "public": true,
+   "parameters": [
+    {
+     "name": "file",
+     "in": "path",
+     "required": true,
+     "schema": "op.getAsset.parameter.file"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/javascript": "op.getAsset.200",
+     "text/css": "op.getAsset.200.2",
+     "image/svg+xml": "op.getAsset.200.3",
+     "text/plain": "op.getAsset.200.4"
+    },
+    "400": {
+     "text/html": "op.getAsset.400"
+    },
+    "404": {
+     "text/html": "op.getAsset.404"
+    },
+    "500": {
+     "text/html": "op.getAsset.500"
+    },
+    "503": {
+     "text/html": "op.getAsset.503"
+    }
+   }
+  },
   {
    "id": "signIn",
    "method": "GET",
@@ -194,6 +283,64 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+   "op.openApplication.200": {
+    "type": "string"
+   },
+   "op.openApplication.500": {
+    "type": "string"
+   },
+   "op.openApplication.503": {
+    "type": "string"
+   },
+   "op.openConversation.200": {
+    "type": "string"
+   },
+   "op.openConversation.400": {
+    "type": "string"
+   },
+   "op.openConversation.500": {
+    "type": "string"
+   },
+   "op.openConversation.503": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.openConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getAsset.200": {
+    "type": "string"
+   },
+   "op.getAsset.200.2": {
+    "type": "string"
+   },
+   "op.getAsset.200.3": {
+    "type": "string"
+   },
+   "op.getAsset.200.4": {
+    "type": "string"
+   },
+   "op.getAsset.400": {
+    "type": "string"
+   },
+   "op.getAsset.404": {
+    "type": "string"
+   },
+   "op.getAsset.500": {
+    "type": "string"
+   },
+   "op.getAsset.503": {
+    "type": "string"
+   },
+   "op.getAsset.parameter.file": {
+    "type": "string",
+    "maxLength": 100,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+   },
    "op.signIn.400": {
     "type": "string"
    },

@@ -26,6 +26,11 @@ type Docket interface {
 	Confirm(
 		ctx context.Context, id wire.ID, component string, said requests.Confirmation,
 	) (wire.EvidenceRef, error)
+	Decide(
+		ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
+	) (requests.Request, error)
+	// Proof returns the proof package of a complete request.
+	Proof(ctx context.Context, id wire.ID) ([]byte, error)
 }
 
 // dataRequests answers the operations about data requests.
@@ -40,6 +45,7 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	d := dataRequests{docket, rights, people}
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
+		"decideRequest": d.decide, "getProofPackage": d.proof,
 	}
 }
 
@@ -77,31 +83,51 @@ func (d dataRequests) open(ctx context.Context, request *server.Request) (*serve
 	return server.JSON(http.StatusCreated, showRequest(made, wanted.OnBehalf())), nil
 }
 
-// get returns a request about the caller, or one of the area for the data protection officer. Nobody
-// learns whether there is another one.
+// get returns a request that the caller may see.
 func (d dataRequests) get(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := personally(request); err != nil {
+	found, officer, err := d.visible(ctx, request)
+	if err != nil {
 		return nil, err
 	}
-	found, err := d.docket.Find(ctx, wire.ID(request.Path["request"]))
-	if err != nil {
-		return nil, refusal(err)
+	return server.JSON(http.StatusOK, showRequest(found, officer)), nil
+}
+
+// visible returns a request about the caller, or one of the area for the data protection officer, and which
+// of the two it is. Nobody learns whether there is another one.
+func (d dataRequests) visible(
+	ctx context.Context, request *server.Request,
+) (found requests.Request, officer bool, err error) {
+	if err := personally(request); err != nil {
+		return requests.Request{}, false, err
+	}
+	if found, err = d.docket.Find(ctx, wire.ID(request.Path["request"])); err != nil {
+		return requests.Request{}, false, refusal(err)
 	}
 	token := request.Call.Token
 	if found.Subject == token.Subject {
-		return server.JSON(http.StatusOK, showRequest(found, false)), nil
+		return found, false, nil
 	}
 	if found.Area != token.Area {
-		return nil, refusal(requests.ErrUnknown)
+		return requests.Request{}, false, refusal(requests.ErrUnknown)
 	}
 	err = require(ctx, d.rights, request, managePrivacy)
 	if denied, known := problem.As(err); known && denied.Class == problem.Forbidden {
-		return nil, refusal(requests.ErrUnknown)
+		return requests.Request{}, false, refusal(requests.ErrUnknown)
 	}
+	return found, true, err
+}
+
+// proof returns the proof package of a request that the caller may see.
+func (d dataRequests) proof(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	found, _, err := d.visible(ctx, request)
 	if err != nil {
 		return nil, err
 	}
-	return server.JSON(http.StatusOK, showRequest(found, true)), nil
+	archive, err := d.docket.Proof(ctx, found.ID)
+	if err != nil {
+		return nil, refusal(err)
+	}
+	return &server.Answer{Status: http.StatusOK, Raw: archive, MediaType: "application/zip"}, nil
 }
 
 // list returns the requests about the caller, or all of the area for the data protection officer.
@@ -150,4 +176,28 @@ func (d dataRequests) confirm(ctx context.Context, request *server.Request) (*se
 		return nil, refusal(err)
 	}
 	return server.JSON(http.StatusCreated, map[string]any{"evidence": entry}), nil
+}
+
+// decide carries out what the data protection officer has decided about a request of the area.
+func (d dataRequests) decide(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var body struct {
+		Decision      requests.Verdict `json:"decision"`
+		Holder        string           `json:"holder"`
+		Erase         []wire.ID        `json:"erase"`
+		Justification string           `json:"justification"`
+	}
+	if err := read(request, &body); err != nil {
+		return nil, err
+	}
+	if err := require(ctx, d.rights, request, managePrivacy); err != nil {
+		return nil, err
+	}
+	decided, err := d.docket.Decide(ctx, request, request.Call.Token.Area, wire.ID(request.Path["request"]),
+		requests.Decision{
+			Verdict: body.Decision, Holder: body.Holder, Erase: body.Erase, Justification: body.Justification,
+		})
+	if err != nil {
+		return nil, refusal(err)
+	}
+	return server.JSON(http.StatusOK, showRequest(decided, true)), nil
 }

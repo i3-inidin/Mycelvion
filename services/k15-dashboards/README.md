@@ -4,7 +4,7 @@
 
 Shows people what the stores of K15 hold ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1): whether the platform works, how long it takes, and what a run has done in all components.
 
-This is a program that is not ours: [Grafana](https://github.com/grafana/grafana), licence AGPL-3.0, unchanged. `unit.json` says how it runs, `files/grafana.ini` what it may do. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-dashboards` and passes its questions on to the stores.
+This is a program that is not ours: [Grafana](https://github.com/grafana/grafana), licence AGPL-3.0, unchanged. `unit.json` says how it runs, `files/grafana.ini` what it may do. The image without a shell (`distroless`) is used: in it is the program with its plugins and nothing else that could be started. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-dashboards` and passes its questions on to the stores.
 
 **People cannot open it yet.** They come in through K01, which the description names as a consumer, but K01 has no way for it so far (K15 LLD 7, L15-4).
 

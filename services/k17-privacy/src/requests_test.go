@@ -14,28 +14,53 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // others are the holders that K17 asks after K02 in an erasure.
-var others = []string{"k01", "k05", "k09", "k12", "k13", "k16"}
+var others = allBut("k02")
+
+// allBut returns the holders of the registry without some of them.
+func allBut(components ...string) []string {
+	var found []string
+	for _, each := range holders.All() {
+		if !slices.Contains(components, each.Component) {
+			found = append(found, each.Component)
+		}
+	}
+	return found
+}
 
 // words is what a person says about a request. It stays in K17.
 const words = "Mia Sample does not want to be here any more"
 
 // dataRequest is what K01 gets about a request.
 type dataRequest struct {
-	ID       wire.ID          `json:"id"`
-	Kind     string           `json:"kind"`
-	Subject  wire.Pseudonym   `json:"subject"`
-	OnBehalf bool             `json:"on_behalf"`
-	Note     string           `json:"note"`
-	State    string           `json:"state"`
-	Due      string           `json:"due"`
-	Delayed  bool             `json:"delayed"`
-	Evidence wire.EvidenceRef `json:"evidence"`
-	Holders  []struct {
+	ID        wire.ID          `json:"id"`
+	Kind      string           `json:"kind"`
+	Subject   wire.Pseudonym   `json:"subject"`
+	OnBehalf  bool             `json:"on_behalf"`
+	Note      string           `json:"note"`
+	State     string           `json:"state"`
+	Due       string           `json:"due"`
+	Delayed   bool             `json:"delayed"`
+	Evidence  wire.EvidenceRef `json:"evidence"`
+	Decisions []struct {
+		Decision      string `json:"decision"`
+		Holder        string `json:"holder"`
+		Justification string `json:"justification"`
+	} `json:"decisions"`
+	Keys []struct {
+		Purpose        string         `json:"purpose"`
+		Retention      string         `json:"retention"`
+		State          string         `json:"state"`
+		Certificate    wire.ID        `json:"certificate"`
+		Executed       wire.Timestamp `json:"executed"`
+		BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
+	} `json:"keys"`
+	Holders []struct {
 		Component   string    `json:"component"`
 		State       string    `json:"state"`
 		Export      bool      `json:"export"`

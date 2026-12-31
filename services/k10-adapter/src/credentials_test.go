@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func TestWithoutACredentialNobodyIsCalled(t *testing.T) {
 func TestARotatedCredential(t *testing.T) {
 	s := prepare(t)
 	carrier := eventstest.Start(t, s.Installation,
-		transport.Unit{Workload: "k18", Publishes: secrets.Events},
+		transport.Unit{Workload: "k18-secrets", Publishes: secrets.Events},
 		transport.Unit{Workload: "k10-adapter", Watches: []transport.Follow{
 			{Provider: secrets.Events, Subject: "mycelvion.k18.secrets"},
 		}})
@@ -93,7 +94,7 @@ func (s *stage) rotate(carrier *eventstest.Transport) {
 		}
 		return base.Await(ctx, "k18-nats", func(ctx context.Context) error { return bus.Publish(ctx, event) })
 	}
-	if _, err := unittest.Run(s.t, s.Installation, "k18", carrier.Settings(), announce); err != nil {
+	if _, err := unittest.Run(s.t, s.Installation, "k18-secrets", carrier.Settings(), announce); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -115,5 +116,20 @@ func TestVectors(t *testing.T) {
 	_, err = ask("status-503", "one")
 	if received, _ := client.Received(err); received == nil || received.Code != "k10.unavailable.provider_busy" {
 		t.Errorf("a busy provider gives %v", err)
+	}
+}
+
+func TestScores(t *testing.T) {
+	s := start(t, nil)
+	var got calls.Scores
+	body := map[string]any{
+		"target": s.target("some-model"), "query": "two words",
+		"documents": []string{"two", "none", "", "words in two"},
+	}
+	if _, err := s.gateway.Call(s.run(), "rerankAt", client.Input{Body: body}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Scores, []float64{0.5, 0, 0, 1}) || got.Tokens == nil || got.Tokens.Input != 13 {
+		t.Errorf("got %+v, tokens %+v", got.Scores, got.Tokens)
 	}
 }

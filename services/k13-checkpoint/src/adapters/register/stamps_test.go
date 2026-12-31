@@ -23,7 +23,7 @@ var noon = time.Date(2026, time.December, 30, 12, 0, 0, 0, time.UTC)
 func (r *Register) with(t *testing.T, epoch uint64, sizes ...uint64) {
 	t.Helper()
 	keys := checkpointtest.New(t, "1")
-	last, err := r.Latest(t.Context())
+	last, err := r.newest(t)
 	if err != nil && !errors.Is(err, checkpoints.ErrNotFound) {
 		t.Fatal(err)
 	}

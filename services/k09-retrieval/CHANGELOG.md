@@ -11,8 +11,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Questions by words, answered with passages that K03 allows and the evidence chain has; passages and originals for citations.
 - Questions by meaning: the vectors are searched together with the words, and both lists become one. The answer says when one of the two is missing.
 - Administrators see how many items of a source its connector could not deliver.
+- The deletions after a number, for K05, K12 and K17. Each names the statements that became invalid with it.
+- At its start the unit carries out the erasures that a restored database has lost, before it answers anything.
+- K03 learns the knowledge space of a document, so that a delegation for one space covers its documents.
+- Erasures that K17 has decided about: all objects of a request or none, each with its number, its proof and its events.
 
 ### Changed
 
 - The data class of an item follows from its label, its source and the catalogue at the moment of the question.
 - A source with a standard that nobody can ask live no longer counts as one that did not answer.
+- The reason of a denial is only in the log, no longer in the answer.
+
+### Fixed
+
+- A question no longer waits for deletions that are under way, nor for other questions.

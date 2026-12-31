@@ -8,7 +8,7 @@ info:
   tags:
     - name: k17
       description: "K17 Codetermination privacy"
-  version: "0.3.0"
+  version: "0.3.1"
   description: >
     K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data follows
     mycelvion.k17.requests and confirms through k17.privacy.v1; libs/go-privacy does that for units in Go.
@@ -136,7 +136,9 @@ components:
                   kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
                   due: { $ref: "common.yaml#/$defs/Timestamp" }
                   missing:
-                    description: Holders that K17 has asked and that have not confirmed
+                    description: >
+                      Holders that K17 has asked and that have not confirmed. k18 if all have, and keys of the
+                      person are not destroyed yet
                     type: array
                     minItems: 1
                     items: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }

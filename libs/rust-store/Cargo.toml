@@ -1,0 +1,42 @@
+[package]
+name = "mycelvion-store"
+description = "The way of a component to its own PostgreSQL database"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[features]
+# A real PostgreSQL in a container. Only tests may switch it on.
+local-database = ["mycelvion-identity/local-ca", "mycelvion-service/local-installation"]
+
+[[test]]
+name = "integration"
+required-features = ["local-database"]
+
+[dependencies]
+mycelvion-callctx = { path = "../rust-callctx" }
+mycelvion-contract = { path = "../rust-contract" }
+mycelvion-identity = { path = "../rust-identity" }
+mycelvion-service = { path = "../rust-service" }
+mycelvion-wire = { path = "../rust-wire" }
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["macros", "net", "rt", "sync", "time"] }
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["with-time-0_3"] }
+tokio-util = "0.7.20"
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+http = "1.6.0"
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["io-util"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

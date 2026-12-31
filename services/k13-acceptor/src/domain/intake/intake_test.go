@@ -41,7 +41,7 @@ func question() intake.Submission {
 // grant returns an entry that K02 may write, about a person.
 func grant(principal, actor wire.Pseudonym) intake.Submission {
 	return intake.Submission{
-		Key: "1", Type: "k02.task-grant", Version: 1, Principal: principal, Actor: actor,
+		Key: "1", Type: "k02.task-grant", Version: 2, Principal: principal, Actor: actor,
 		Fields: jsontext.Value(`{"change":"issued"}`),
 	}
 }
@@ -109,7 +109,7 @@ func TestWhatDoesNotFitTheCatalogueIsRefused(t *testing.T) {
 			s.Fields = jsontext.Value(`{"channel":"web","text":"x"}`)
 		}), intake.ErrField},
 		"foreign type": {"k09", question(), intake.ErrDenied},
-		"too large": {"k05", intake.Submission{Key: "1", Type: "f.answer", Version: 2, Fields: fullLists()},
+		"too large": {"k05", intake.Submission{Key: "1", Type: "f.answer", Version: 3, Fields: fullLists()},
 			entry.ErrTooLarge},
 		"personal part of a type without any": {"k05", change(func(s *intake.Submission) {
 			s.Persons = []intake.Person{{Pseudonym: string(person), Fields: jsontext.Value(`{}`)}}

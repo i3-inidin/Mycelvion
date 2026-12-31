@@ -73,10 +73,16 @@ type roleInArea struct {
 	Area wire.Area `json:"area"`
 }
 
+// notBuilt are the parts of the facts that come with agents. Leaving one out would say that it does not
+// belong to the principal.
+var notBuilt = []string{"delegation", "step", "runtime", "requester"}
+
 // about returns what is known about the principal of a request.
 func (f Facts) about(ctx context.Context, request *server.Request) (*principalFacts, error) {
-	if request.Query.Has("delegation") {
-		return nil, Catalogue.New("unavailable.not_built", problem.WithDetail("facts about a delegation"))
+	for _, part := range notBuilt {
+		if request.Query.Has(part) {
+			return nil, Catalogue.New("unavailable.not_built", problem.WithDetail("facts about a "+part))
+		}
 	}
 	principal := wire.Pseudonym(request.Path["principal"])
 	if service, listed := f.Services[principal]; listed {

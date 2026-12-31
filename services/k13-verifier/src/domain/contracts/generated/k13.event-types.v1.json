@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.48.0",
+ "version": "0.55.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -81,7 +81,7 @@
   },
   {
    "type": "f.answer",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k05"
    ],
@@ -241,27 +241,37 @@
   },
   {
    "type": "k02.agent",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
    "retention": "standard",
    "fields": "type.k02.agent",
-   "persons": ""
+   "persons": "persons.k02.agent"
   },
   {
-   "type": "k02.service-account",
+   "type": "k02.deployment",
    "version": 1,
    "writers": [
     "k02"
    ],
    "retention": "standard",
+   "fields": "type.k02.deployment",
+   "persons": "persons.k02.deployment"
+  },
+  {
+   "type": "k02.service-account",
+   "version": 2,
+   "writers": [
+    "k02"
+   ],
+   "retention": "standard",
    "fields": "type.k02.service-account",
-   "persons": ""
+   "persons": "persons.k02.service-account"
   },
   {
    "type": "k02.delegation",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
@@ -271,7 +281,7 @@
   },
   {
    "type": "k02.runtime",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
@@ -291,13 +301,13 @@
   },
   {
    "type": "k02.task-grant",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
    "retention": "standard",
    "fields": "type.k02.task-grant",
-   "persons": ""
+   "persons": "persons.k02.task-grant"
   },
   {
    "type": "k02.standing-order",
@@ -331,7 +341,7 @@
   },
   {
    "type": "t.plan",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
@@ -574,6 +584,16 @@
    "persons": ""
   },
   {
+   "type": "k21.erasure",
+   "version": 1,
+   "writers": [
+    "k21"
+   ],
+   "retention": "standard",
+   "fields": "type.k21.erasure",
+   "persons": ""
+  },
+  {
    "type": "k04.entry",
    "version": 1,
    "writers": [
@@ -595,7 +615,7 @@
   },
   {
    "type": "k06.session",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k06"
    ],
@@ -624,8 +644,18 @@
    "persons": ""
   },
   {
-   "type": "k07.run",
+   "type": "k07.hook",
    "version": 1,
+   "writers": [
+    "k07"
+   ],
+   "retention": "standard",
+   "fields": "type.k07.hook",
+   "persons": ""
+  },
+  {
+   "type": "k07.run",
+   "version": 2,
    "writers": [
     "k07"
    ],
@@ -645,7 +675,7 @@
   },
   {
    "type": "k13.timestamp",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k13"
    ],
@@ -865,7 +895,7 @@
   },
   {
    "type": "system.restore",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k13"
    ],
@@ -1192,6 +1222,11 @@
    "type.f.answer": {
     "type": "object",
     "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
      "answer_hash": {
       "$ref": "#/$defs/common.Hash"
      },
@@ -1215,6 +1250,7 @@
      "abstention": {
       "type": "string",
       "enum": [
+       "no_question",
        "no_evidence",
        "insufficient",
        "contradictory",
@@ -1806,6 +1842,14 @@
    "type.k02.agent": {
     "type": "object",
     "properties": {
+     "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "service_account": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
      "change": {
       "type": "string",
       "enum": [
@@ -1816,7 +1860,11 @@
        "retired",
        "review",
        "orphaned",
+       "restored",
+       "grace_ended",
        "reassignment_proposed",
+       "reassignment_rejected",
+       "reassignment_expired",
        "reassigned"
       ]
      },
@@ -1842,6 +1890,83 @@
        "supervised",
        "unattended"
       ]
+     },
+     "admission": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k02.agent": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "responsible": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k02.deployment": {
+    "type": "object",
+    "properties": {
+     "deployment": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "listed",
+       "unlisted",
+       "version_set",
+       "withdrawn"
+      ]
+     },
+     "environment": {
+      "type": "string",
+      "enum": [
+       "test",
+       "production"
+      ]
+     },
+     "personal": {
+      "type": "boolean"
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k02.deployment": {
+    "type": "object",
+    "properties": {
+     "person": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
      }
     },
     "additionalProperties": false
@@ -1857,6 +1982,7 @@
       "type": "string",
       "enum": [
        "requested",
+       "change_requested",
        "approved",
        "rejected",
        "activated",
@@ -1876,6 +2002,29 @@
      },
      "approvals": {
       "type": "number"
+     },
+     "users_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k02.service-account": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "deputy": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
      }
     },
     "additionalProperties": false
@@ -1897,6 +2046,10 @@
       ]
      },
      "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "service_account": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
      },
@@ -1941,14 +2094,26 @@
      "deployment": {
       "$ref": "#/$defs/common.Id"
      },
+     "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
      "change": {
       "type": "string",
       "enum": [
        "started",
+       "refused",
        "stopped",
        "killed",
        "expired"
       ]
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      }
     },
     "additionalProperties": false
@@ -1996,16 +2161,24 @@
      "delegation": {
       "$ref": "#/$defs/common.Id"
      },
+     "runtime": {
+      "$ref": "#/$defs/common.Id"
+     },
      "mandate": {
       "type": "string",
       "enum": [
        "user_request",
        "standing_order",
-       "workflow_step"
+       "workflow_step",
+       "agent_request"
       ]
      },
      "mandate_ref": {
       "$ref": "#/$defs/common.Id"
+     },
+     "purpose": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      },
      "change": {
       "type": "string",
@@ -2022,6 +2195,17 @@
      },
      "scope_hash": {
       "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k02.task-grant": {
+    "type": "object",
+    "properties": {
+     "instructor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
      }
     },
     "additionalProperties": false
@@ -2150,7 +2334,8 @@
       "enum": [
        "user_request",
        "standing_order",
-       "workflow_step"
+       "workflow_step",
+       "agent_request"
       ]
      },
      "change": {
@@ -3209,6 +3394,54 @@
     },
     "additionalProperties": false
    },
+   "type.k21.erasure": {
+    "type": "object",
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "reports": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "notes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "incidents": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "obligations": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "answers": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k04.entry": {
     "type": "object",
     "properties": {
@@ -3400,6 +3633,16 @@
        "ended"
       ]
      },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "isolation": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "runtime": {
+      "$ref": "#/$defs/common.Id"
+     },
      "answer_hash": {
       "$ref": "#/$defs/common.Hash"
      },
@@ -3424,8 +3667,13 @@
        "killed",
        "limit",
        "timeout",
-       "revoked"
+       "revoked",
+       "feature_off",
+       "left"
       ]
+     },
+     "steps": {
+      "type": "number"
      },
      "trigger": {
       "$ref": "#/$defs/common.Id"
@@ -3510,6 +3758,29 @@
     },
     "additionalProperties": false
    },
+   "type.k07.hook": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "event_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "event_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "content_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k07.run": {
     "type": "object",
     "properties": {
@@ -3524,19 +3795,37 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
      },
+     "definition_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "change": {
       "type": "string",
       "enum": [
        "started",
+       "step_started",
        "step_done",
+       "step_failed",
        "task_created",
        "task_completed",
+       "task_ended",
        "ended"
       ]
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "inputs_hash": {
+      "$ref": "#/$defs/common.Hash"
      },
      "step": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "attempt": {
+      "type": "number"
+     },
+     "task": {
+      "$ref": "#/$defs/common.Id"
      },
      "outcome": {
       "type": "string",
@@ -3548,6 +3837,9 @@
      "reason_hash": {
       "$ref": "#/$defs/common.Hash"
      },
+     "values_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "state": {
       "type": "string",
       "enum": [
@@ -3557,6 +3849,14 @@
        "failed",
        "cancelled"
       ]
+     },
+     "error": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "origin": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      }
     },
     "additionalProperties": false
@@ -3598,6 +3898,9 @@
    "type.k13.timestamp": {
     "type": "object",
     "properties": {
+     "epoch": {
+      "type": "number"
+     },
      "size": {
       "type": "number"
      },
@@ -4333,9 +4636,6 @@
        "backup_restore",
        "storage_loss"
       ]
-     },
-     "second_person": {
-      "type": "boolean"
      }
     },
     "additionalProperties": false

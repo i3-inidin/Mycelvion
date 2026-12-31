@@ -5,8 +5,10 @@ package api
 import (
 	"cmp"
 	"context"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -22,18 +24,22 @@ type Decisions interface {
 	Require(ctx context.Context, question decision.Question) error
 }
 
-// view is what a caller sees: a component what it has written itself, a person the entries of one area.
+// view is what a caller sees: a component what its units have written, a person the entries of one area.
 // An empty view shows nothing.
 type view struct {
-	source string
-	area   wire.Area
+	// component is the source of the unit whose name is the number of the component.
+	component string
+	area      wire.Area
 }
 
-// viewOf returns what a caller sees. A person needs the right to read the evidence of the area they ask
-// about, which is that of their token when they name none.
+// viewOf returns what a caller sees. The units of a component share its data, so they see what any of them has
+// written. A person needs the right to read the evidence of the area they ask about, which is that of their
+// token when they name none.
 func (a *API) viewOf(ctx context.Context, call callctx.Call, asked wire.Area) (view, error) {
 	if call.Token == nil {
-		return view{source: a.callerOf(call).Source}, nil
+		caller := identity.Name{Installation: a.own.Installation, Component: call.Caller}
+		caller.Component = caller.Number()
+		return view{component: caller.String()}, nil
 	}
 	if call.Purpose == ownMemory {
 		return view{}, Catalogue.New("unavailable.not_built", problem.WithDetail("reading what one's own agents did"))
@@ -50,8 +56,9 @@ func (a *API) viewOf(ctx context.Context, call callctx.Call, asked wire.Area) (v
 
 // shows reports whether an entry is in the view.
 func (v view) shows(stored entry.Entry) bool {
-	if v.source != "" {
-		return stored.Source == v.source
+	if v.component != "" {
+		unit, ofComponent := strings.CutPrefix(stored.Source, v.component)
+		return ofComponent && (unit == "" || unit[0] == '-')
 	}
 	return v.area != "" && stored.Area == v.area
 }

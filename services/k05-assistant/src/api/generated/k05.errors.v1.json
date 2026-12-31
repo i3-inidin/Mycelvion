@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k05-errors.yaml by tools/contracts/generate.py",
  "contract": "k05.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -14,6 +14,15 @@
    "person_message": "check_input",
    "admin_message": "The conversation has as many questions as the installation allows (setting QUESTIONS of K05). The person goes on in a new conversation.",
    "alert": "none"
+  },
+  {
+   "code": "internal.lost",
+   "status": 500,
+   "title": "The instance that had the question has ended",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "An instance of K05 ended without its usual stop while it worked on a question, e.g. for lack of memory. Nobody got an answer. The evidence chain has this reason in the end of the question (f.answer); nobody else gets it. Look at the last log lines of the instance.",
+   "alert": "warning"
   },
   {
    "code": "invalid.context",
@@ -131,6 +140,16 @@
    "person_message": "try_again_later",
    "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
    "alert": "warning"
+  },
+  {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
   },
   {
    "code": "unavailable.overloaded",

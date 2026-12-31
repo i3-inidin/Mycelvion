@@ -47,6 +47,8 @@ type stage struct {
 	events  *knowledgetest.Listener
 	records *records.Database
 	unit    *trusttest.Unit
+	// settings are those of the unit.
+	settings map[string]string
 	// address is that of the unit, also when it is not ready.
 	address string
 	// models are the model gateway, if the unit does the work for the search.
@@ -107,6 +109,7 @@ func start(t *testing.T, wanted wish) *stage {
 		maps.Copy(settings, made.models.Settings)
 	}
 	maps.Copy(settings, wanted.settings)
+	made.settings = settings
 	made.unit = made.Start(component(), settings)
 	made.address = made.unit.Address()
 	return made

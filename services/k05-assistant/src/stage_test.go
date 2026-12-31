@@ -46,7 +46,8 @@ type stage struct {
 	privacy   *standin.Privacy
 }
 
-// start runs the unit with an empty database.
+// start runs the unit with an empty database. Tests run side by side, except those that stop the database server or
+// in which a part has only a few seconds for its work.
 func start(t *testing.T) *stage {
 	t.Helper()
 	return startWith(t, nil)

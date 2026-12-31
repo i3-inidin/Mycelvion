@@ -11,12 +11,14 @@ import (
 // DerivativeKind says what a derivative is.
 type DerivativeKind string
 
-// The kinds of derivatives in the indexes.
+// The kinds of derivatives.
 const (
 	// FulltextIndex are the passages of a revision in the full-text index.
 	FulltextIndex DerivativeKind = "fulltext"
 	// VectorIndex are the vectors of these passages.
 	VectorIndex DerivativeKind = "vector"
+	// KnowledgeStatement is a statement that names passages of the originals as its sources.
+	KnowledgeStatement DerivativeKind = "statement"
 )
 
 // Input is a revision from which a derivative was made.

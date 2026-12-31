@@ -20,8 +20,9 @@ ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, due = now(), ti
 	// Whoever works on the object at the moment can still write to an index until its time is over, so the
 	// removal waits for that.
 	orderRemoval = `INSERT INTO job (kind, object, revision, due)
-SELECT 'remove', $1::uuid, 0, greatest(now(), max(due)) FROM job WHERE object = $1::uuid AND ticket IS NOT NULL`
-	forgetWork = "DELETE FROM job WHERE object = $1 AND kind <> 'remove'"
+SELECT 'remove', id, 0, greatest(now(), (SELECT max(due) FROM job WHERE job.object = object.id AND ticket IS NOT NULL))
+FROM object WHERE id = ANY($1::uuid[])`
+	forgetWork = "DELETE FROM job WHERE object = ANY($1::uuid[]) AND kind <> 'remove'"
 
 	backlog = "SELECT count(*) FROM (SELECT FROM job WHERE NOT given_up AND kind <> 'embed' LIMIT $1) AS waiting"
 	pending = `SELECT kind, count(*) FILTER (WHERE NOT given_up), count(*) FILTER (WHERE given_up) FROM job

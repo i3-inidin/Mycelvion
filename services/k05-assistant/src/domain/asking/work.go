@@ -5,6 +5,7 @@ package asking
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
@@ -93,8 +94,19 @@ func (w *Work) run(ctx context.Context) error {
 		return err
 	}
 	w.result.Task, w.result.QuestionClass, w.result.Class = plan.Task, plan.Class(), plan.Protection.ID
+	wishes := w.store(ctx, plan, remembered)
+	defer wishes.into(&w.result)
+	if !plan.Asks() {
+		w.result.abstain(answers.NoQuestion)
+		return nil
+	}
+	return w.answer(ctx, plan, remembered)
+}
+
+// answer finds the evidence for a plan and lets a model write from it.
+func (w *Work) answer(ctx context.Context, plan *planning.Plan, remembered *recall) error {
 	var found *searching.Evidence
-	err = w.step(Retrieval, answers.Knowledge, func() (err error) {
+	err := w.step(Retrieval, answers.Knowledge, func() (err error) {
 		found, err = searching.Search(ctx, w.with.parts.Library, plan, w.question.Spaces, w.asked.Earlier)
 		return err
 	})
@@ -139,7 +151,8 @@ func (w *Work) compose(
 	w.result.Class, w.result.Read = class.ID, found.Passages
 	brief := &composing.Brief{
 		Task: plan.Task, Class: class.ID, Question: plan.Question, Language: w.asked.Language, Today: time.Now(),
-		Earlier: w.asked.Earlier, Evidence: found.Passages,
+		// What the question says itself counts at once, whether the memory has taken it or not.
+		Preferences: slices.Clone(plan.Remember), Earlier: w.asked.Earlier, Evidence: found.Passages,
 	}
 	w.follow(remembered, brief, class)
 	verdict, err := w.with.checker.Write(ctx, brief, w.claim)

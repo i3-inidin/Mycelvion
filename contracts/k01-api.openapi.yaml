@@ -5,18 +5,20 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.7.0"
+  version: "0.10.0"
   description: >
     Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
-    translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token
+    translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K16, K17 and K21 with a token
     exchanged per audience. The web application calls it with its session (k01.web.v1), a person's own
     program with an access token. K01 sets purpose and run itself, whatever the client sends, and names
     the run of every answer in the header Mycelvion-Run: it is the reference for support. Errors have
     neither origin nor hops. Whoever has neither a session nor a token gets 401 k01.forbidden.signed_out
-    from every operation (k01-errors.yaml). Every operation serves the person only; a token with an agent
+    from every operation, and whoever has used up the calls of a minute 429 k01.unavailable.too_many with
+    Retry-After (k01-errors.yaml). Every operation serves the person only; a token with an agent
     in the actor chain is refused. The only exception are inbound agent requests (ADR-0022), the way
     another agent of the platform asks a person's agent; they carry no rights of the requester. Schemas
-    are those of the internal contracts and of k01-api.schemas.yaml.
+    are those of the internal contracts and of k01-api.schemas.yaml; what belongs to a person is in
+    k01-api.self-service.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -43,6 +45,7 @@ tags:
 - name: Assistant
 - name: Knowledge
 - name: Self-service
+- name: Incidents
 - name: Agent requests
 - name: Agents
 paths:
@@ -302,8 +305,9 @@ paths:
             application/json:
               schema:
                 $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalResult"
-        "503":
-          $ref: "#/components/responses/Halted"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/passages/{passage}":
     get:
       tags:
@@ -326,120 +330,45 @@ paths:
             application/json:
               schema:
                 $ref: "k09-retrieval.schemas.yaml#/$defs/Evidence"
-        "404":
-          $ref: "#/components/responses/Invalid"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /api/v1/me/delegations:
-    get:
-      tags:
-      - Self-service
-      operationId: myDelegations
-      security:
-      - session: []
-      - accessToken: []
-      description: "My delegations. Returns: own delegations."
-      responses:
-        "200":
-          description: Own delegations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-    post:
-      tags:
-      - Self-service
-      operationId: delegate
-      summary: "Delegate for oneself to an agent; only people, never with an agent token"
-      description: "Delegate for oneself to an agent; only people, never with an agent token."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew"
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k01-api.self-service.yaml#/me-delegations"
   "/api/v1/me/delegations/{delegation}":
-    delete:
-      tags:
-      - Self-service
-      operationId: revokeMyDelegation
-      description: "Revoke my delegation. Returns: revoked."
-      parameters:
-      - name: delegation
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      responses:
-        "204":
-          description: Revoked
+    $ref: "k01-api.self-service.yaml#/me-delegations-delegation"
+  /api/v1/me/delegations/reviews:
+    $ref: "k01-api.self-service.yaml#/me-delegations-reviews"
   /api/v1/me/budgets:
-    get:
-      tags:
-      - Self-service
-      operationId: myBudgets
-      security:
-      - session: []
-      - accessToken: []
-      description: "My budgets. Returns: budgets that apply to the caller, with own usage."
-      responses:
-        "200":
-          description: "Budgets that apply to the caller, with own usage"
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k16-budget.schemas.yaml#/$defs/Budget"
+    $ref: "k01-api.self-service.yaml#/me-budgets"
   /api/v1/me/requests:
-    post:
-      tags:
-      - Self-service
-      operationId: privacyRequest
-      summary: Request access to or erasure of own data (K17)
-      description: "Request access to or erasure of own data (K17)."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - kind
-              properties:
-                kind:
-                  type: string
-                  enum:
-                  - access
-                  - erasure
-                  - rectification
-                  - objection
-                note:
-                  type: string
-                  maxLength: 2000
-      responses:
-        "202":
-          description: Request registered
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  request:
-                    $ref: "common.yaml#/$defs/Id"
+    $ref: "k01-api.self-service.yaml#/me-requests"
+  "/api/v1/me/requests/{request}":
+    $ref: "k01-api.self-service.yaml#/me-requests-request"
+  "/api/v1/me/requests/{request}/exports/{holder}":
+    $ref: "k01-api.self-service.yaml#/me-requests-request-exports-holder"
+  "/api/v1/me/requests/{request}/proof":
+    $ref: "k01-api.self-service.yaml#/me-requests-request-proof"
+  /api/v1/me/memory:
+    $ref: "k01-api.self-service.yaml#/me-memory"
+  "/api/v1/me/memory/{entry}":
+    $ref: "k01-api.self-service.yaml#/me-memory-entry"
+  /api/v1/executions:
+    $ref: "k01-api.self-service.yaml#/executions"
+  "/api/v1/executions/{execution}":
+    $ref: "k01-api.self-service.yaml#/executions-execution"
+  "/api/v1/executions/{execution}/resolution":
+    $ref: "k01-api.self-service.yaml#/executions-execution-resolution"
+  /api/v1/reports:
+    $ref: "k01-api.self-service.yaml#/reports"
+  /api/v1/incidents:
+    $ref: "k01-api.self-service.yaml#/incidents"
+  "/api/v1/incidents/{incident}":
+    $ref: "k01-api.self-service.yaml#/incidents-incident"
+  "/api/v1/incidents/{incident}/revalidation":
+    $ref: "k01-api.self-service.yaml#/incidents-incident-revalidation"
+  /api/v1/obligations:
+    $ref: "k01-api.self-service.yaml#/obligations"
   /api/v1/me/assistant:
     get:
       tags:
@@ -600,43 +529,40 @@ paths:
                 type: array
                 items:
                   $ref: "k11-action.schemas.yaml#/$defs/Referral"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/api/v1/me/referrals/{referral}":
     post:
-      tags:
-      - Agents
+      tags: [Agents]
       operationId: decideMyReferral
       summary: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)"
-      description: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)."
+      description: >
+        Confirm or reject a referral with a justification; forwarded to K11 (I-06). A confirmation holds only
+        for a new declaration of the agent with the same values (K11 LLD 3.4).
       parameters:
-      - name: referral
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
+      - { name: referral, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - decision
-              - justification
+              required: [result, justification]
+              additionalProperties: false
               properties:
-                decision:
-                  type: string
-                  enum:
-                  - confirm
-                  - reject
-                justification:
-                  type: string
-                  minLength: 3
-                  maxLength: 2000
+                result: { type: string, enum: [confirmed, rejected] }
+                justification: { type: string, minLength: 10, maxLength: 1000 }
       responses:
-        "204":
+        "200":
           description: Recorded
-        "403":
-          $ref: "#/components/responses/Forbidden"
+          content:
+            application/json:
+              schema: { $ref: "k11-action.schemas.yaml#/$defs/Referral" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /api/v1/me/standing-orders:
     get:
       tags:
@@ -798,51 +724,6 @@ paths:
                 type: array
                 items:
                   $ref: "k01-api.schemas.yaml#/$defs/ActivityItem"
-  /api/v1/me/delegations/reviews:
-    post:
-      tags:
-      - Self-service
-      operationId: reviewMyDelegations
-      summary: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)"
-      description: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)."
-      parameters:
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - decisions
-              properties:
-                decisions:
-                  type: array
-                  minItems: 1
-                  items:
-                    type: object
-                    required:
-                    - delegation
-                    - decision
-                    properties:
-                      delegation:
-                        $ref: "common.yaml#/$defs/Id"
-                      decision:
-                        type: string
-                        enum:
-                        - confirm
-                        - end
-      responses:
-        "200":
-          description: Updated delegations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
-        "403":
-          $ref: "#/components/responses/Forbidden"
   /api/v1/directory:
     get:
       tags:
@@ -854,12 +735,11 @@ paths:
       summary: "Agents the caller may ask (K04 LLD 3.3)"
       description: "Agents the caller may ask (K04 LLD 3.3)."
       parameters:
-      - name: q
+      - { name: q, in: query, schema: { type: string, maxLength: 128 }, description: Words to look for }
+      - name: accepts
         in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 200
+        schema: { type: string, maxLength: 64 }
+        description: "Kind of request that the agent has to answer, e.g. scheduling"
       responses:
         "200":
           description: Directory entries
@@ -869,6 +749,8 @@ paths:
                 type: array
                 items:
                   $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -902,6 +784,28 @@ components:
       required: true
       schema:
         $ref: "common.yaml#/$defs/Id"
+    Request:
+      name: request
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Execution:
+      name: execution
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Incident:
+      name: incident
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
     Idempotency:
       name: Idempotency-Key
       in: header
@@ -924,12 +828,16 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Busy:
       description: Too many questions wait already, or the person has asked for too much in this minute
+      headers:
+        Retry-After:
+          description: Seconds until there is room again, if K01 knows it
+          schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
     Conflict:
-      description: Conflict with the current state or idempotency key
+      description: Conflict with the current state, which the detail names, or with the idempotency key
       content:
         application/problem+json:
           schema:

@@ -25,7 +25,7 @@ type desk struct {
 // way.
 func Calls(engine *calls.Engine, gate server.Gate) server.Handlers {
 	taker := &desk{engine, gate}
-	return server.Handlers{"generate": taker.generate, "embed": taker.embed}
+	return server.Handlers{"generate": taker.generate, "embed": taker.embed, "rerank": taker.rerank}
 }
 
 // plan chooses the models for a call of the person or agent behind it.

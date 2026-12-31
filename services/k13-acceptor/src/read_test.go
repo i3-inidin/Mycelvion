@@ -115,6 +115,30 @@ func TestASearchFindsTheEntriesOfARun(t *testing.T) {
 	}
 }
 
+// The units of a component share its data: after a restore each has to find what another one has written.
+func TestTheUnitsOfAComponentSeeEachOther(t *testing.T) {
+	unit, ctx := start(t), servicetest.Run(t)
+	passage := evidence.Entry{Type: "f.retrieval.evidence", Key: "a", Fields: map[string]any{"decision": "allowed"}}
+	if _, err := unit.writer("k09-ingest", nil).Write(ctx, passage); err != nil {
+		t.Fatal(err)
+	}
+	call, _ := callctx.From(ctx)
+	ofRun := client.Input{Query: url.Values{"run": {string(call.Run)}}}
+	for caller, expected := range map[string]int{"k09": 1, "k09-ingest": 1, "k09-library": 1, "k05": 0} {
+		calls := unit.client(caller, nil)
+		_, err := calls.Call(ctx, "getEntry", client.Input{Path: map[string]string{"sequence": "0"}}, nil)
+		if found := err == nil; found != (expected == 1) {
+			t.Errorf("%s: %v", caller, err)
+		}
+		var page struct {
+			Entries []shown `json:"entries"`
+		}
+		if _, err := calls.Call(ctx, "searchEntries", ofRun, &page); err != nil || len(page.Entries) != expected {
+			t.Errorf("%s finds %+v, %v", caller, page.Entries, err)
+		}
+	}
+}
+
 func TestAnyoneCanCheckTheTree(t *testing.T) {
 	unit, ctx := start(t), servicetest.Run(t)
 	written := unit.three(ctx, "first")

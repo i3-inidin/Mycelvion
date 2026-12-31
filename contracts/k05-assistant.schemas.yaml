@@ -55,7 +55,7 @@ $defs:
     required: [class]
     properties:
       class: { type: string, enum: [helpful, wrong, incomplete, outdated] }
-      correction: { type: string, maxLength: 4000, description: What would have been right, in the words of the person }
+      correction: { type: string, maxLength: 4000, description: "What would have been right, in the person's words" }
 
   # Conversations
   Conversation:
@@ -136,6 +136,28 @@ $defs:
         minItems: 1
         items: { $ref: "#/$defs/Citation" }
       status: { $ref: "#/$defs/Status" }
+  Remembered:
+    description: Something that the person wants to be remembered, and what came of it (K05 LLD 4)
+    type: object
+    required: [state]
+    properties:
+      text:
+        description: The words of the person, quoted from the question; missing with unclear
+        type: string
+        minLength: 1
+        maxLength: 1000
+      state:
+        description: >
+          stored: the person's own memory (K12) has it, and it applies from now on; full: the memory takes
+          no more entries until the person deletes some; failed: K12 has not confirmed that it has it;
+          not_here: it came through a channel in which programs can write for the person (mcp, rest), so
+          nothing was stored; unclear: the person wants something to be remembered, but K05 cannot tell
+          their exact words, so nothing was stored
+        type: string
+        enum: [stored, full, failed, not_here, unclear]
+      entry:
+        description: Only with stored; the entry, which the person can change and delete (K12)
+        $ref: "common.yaml#/$defs/Id"
   Answer:
     type: object
     required: [id, question, outcome, made_by_ai, evidence]
@@ -160,8 +182,11 @@ $defs:
         items: { $ref: "#/$defs/Claim" }
       status: { $ref: "#/$defs/Status", description: Only with claims }
       abstention:
+        description: >
+          The reasons of K05 LLD 2.5. no_question: the person asks nothing, for example because they only
+          say what is to be remembered
         type: string
-        enum: [no_evidence, insufficient, contradictory, outdated, not_allowed_model]
+        enum: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model]
       unavailable:
         description: >
           With the outcome unavailable, what was missing: the knowledge (K09), the models (K10), or room
@@ -190,6 +215,14 @@ $defs:
           preference that fits), or unavailable (nobody knows, because it did not answer)
         type: string
         enum: [applied, none, unavailable]
+      remembered:
+        description: >
+          What the person wants to be remembered from now on, as they say in the question. Whoever shows the
+          answer shows this too, because nobody else tells the person whether it was stored.
+        type: array
+        minItems: 1
+        maxItems: 5
+        items: { $ref: "#/$defs/Remembered" }
       removed_claims:
         description: >
           Only in a conversation: number of claims that were taken out later, because an original or a

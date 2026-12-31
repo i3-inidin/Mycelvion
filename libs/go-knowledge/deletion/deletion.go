@@ -10,6 +10,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// kind is the evidence type of a deletion.
+const kind = "w.deletion"
+
 // Records keeps the deletions.
 type Records interface {
 	// LastDeletion returns the number of the last deletion and makes the current change the only one
@@ -17,12 +20,13 @@ type Records interface {
 	LastDeletion(ctx context.Context) (int64, error)
 	// Derivatives returns what was made from an object and is valid until its deletion.
 	Derivatives(ctx context.Context, object wire.ID) ([]knowledge.Derivative, error)
-	Delete(ctx context.Context, deletion knowledge.Deletion) error
+	Delete(ctx context.Context, deletions ...knowledge.Deletion) error
 }
 
 // Chain is the evidence chain.
 type Chain interface {
-	Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceRef, error)
+	// WriteAll writes all entries or none.
+	WriteAll(ctx context.Context, entries []evidence.Entry) ([]wire.EvidenceRef, error)
 }
 
 // Journal tells the other components about a change once it is in effect.
@@ -46,42 +50,64 @@ type entry struct {
 	Sequence    int64            `json:"deletion_sequence"`
 }
 
-// Delete deletes an object that is there, as a part of the current change. Request is the request K17
-// decided about, or empty. Once the change has ended, nobody finds the object, and what was made from it
-// is invalid.
+// Delete deletes objects that are there, all or none, as a part of the current change. There can be as
+// many as the evidence chain takes at once. Request is the request K17 decided about, or empty. Once the
+// change has ended, nobody finds the objects, and what was made from them is invalid.
 func (s *Service) Delete(
-	ctx context.Context, object wire.ID, reason knowledge.Reason, request wire.ID,
-) (*knowledge.Deletion, error) {
+	ctx context.Context, objects []wire.ID, reason knowledge.Reason, request wire.ID,
+) ([]knowledge.Deletion, error) {
 	last, err := s.Records.LastDeletion(ctx)
 	if err != nil {
 		return nil, err
 	}
-	made, err := s.Records.Derivatives(ctx, object)
+	count, now := len(objects), wire.Now().Time
+	deletions, made := make([]knowledge.Deletion, count), make([][]knowledge.Derivative, count)
+	entries := make([]evidence.Entry, count)
+	for index, object := range objects {
+		if made[index], err = s.Records.Derivatives(ctx, object); err != nil {
+			return nil, err
+		}
+		all, statements := named(made[index])
+		number := last + int64(index) + 1
+		deletions[index] = knowledge.Deletion{
+			Sequence: number, Object: object, Reason: reason, Request: request, Time: now, Statements: statements,
+		}
+		entries[index] = evidence.Entry{Type: kind, Fields: entry{object, all, reason, request, number}}
+	}
+	places, err := s.Chain.WriteAll(ctx, entries)
 	if err != nil {
 		return nil, err
 	}
-	derivatives := make([]wire.ID, len(made))
-	for index, derivative := range made {
-		derivatives[index] = derivative.ID
+	for index, place := range places {
+		deletions[index].Evidence = place
 	}
-	deletion := &knowledge.Deletion{
-		Sequence: last + 1, Object: object, Reason: reason, Request: request, Time: wire.Now().Time,
-	}
-	deletion.Evidence, err = s.Chain.Write(ctx, evidence.Entry{
-		Type: "w.deletion", Fields: entry{object, derivatives, reason, request, deletion.Sequence},
-	})
-	if err != nil {
+	if err := s.Records.Delete(ctx, deletions...); err != nil {
 		return nil, err
 	}
-	if err := s.Records.Delete(ctx, *deletion); err != nil {
-		return nil, err
+	for index, deletion := range deletions {
+		if err := announce(ctx, s.Journal, deletion, made[index]); err != nil {
+			return nil, err
+		}
 	}
-	return deletion, s.announce(ctx, *deletion, made)
+	return deletions, nil
+}
+
+// named returns the IDs of derivatives, and those of the statements among them.
+func named(made []knowledge.Derivative) (all, statements []wire.ID) {
+	for _, each := range made {
+		all = append(all, each.ID)
+		if each.Kind == knowledge.KnowledgeStatement {
+			statements = append(statements, each.ID)
+		}
+	}
+	return all, statements
 }
 
 // announce tells the others which object is deleted, and what is invalid with it.
-func (s *Service) announce(ctx context.Context, deletion knowledge.Deletion, made []knowledge.Derivative) error {
-	err := s.Journal.Announce(ctx, "k09.original.deleted", map[string]any{
+func announce(
+	ctx context.Context, journal Journal, deletion knowledge.Deletion, made []knowledge.Derivative,
+) error {
+	err := journal.Announce(ctx, "k09.original.deleted", map[string]any{
 		"object": deletion.Object, "deletion_sequence": deletion.Sequence, "reason": deletion.Reason,
 		"evidence": deletion.Evidence,
 	})
@@ -89,7 +115,7 @@ func (s *Service) announce(ctx context.Context, deletion knowledge.Deletion, mad
 		if err != nil {
 			break
 		}
-		err = s.Journal.Announce(ctx, "k09.derivative.invalidated", map[string]any{
+		err = journal.Announce(ctx, "k09.derivative.invalidated", map[string]any{
 			"derivative": derivative.ID, "kind": derivative.Kind, "cause": deletion.Object,
 			"evidence": deletion.Evidence,
 		})

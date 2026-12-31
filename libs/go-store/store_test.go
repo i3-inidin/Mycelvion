@@ -146,6 +146,7 @@ func TestAnOutageIsReportedAndEnds(t *testing.T) {
 // A unit that needs its database is not ready without it; one that goes on says so in a notice.
 func TestAnOutageIsAReasonOrANotice(t *testing.T) {
 	installation, units := servicetest.New(t), map[string]*unit.Health{}
+	database := unit.Missing{Component: "k18-database", Code: "k09.unavailable.provider"}
 	for name, options := range map[string][]store.Option{"needed": nil, "dispensable": {store.Dispensable}} {
 		_, err := unittest.Run(t, installation, "k09", storetest.Settings(t, installation),
 			func(ctx context.Context, base *unit.Base) error {
@@ -165,6 +166,9 @@ func TestAnOutageIsAReasonOrANotice(t *testing.T) {
 			report := health.Report()
 			if named(report.Reasons) != (name == "needed") || named(report.Notices) != (name == "dispensable") {
 				t.Errorf("%s: reasons %v, notices %v", name, report.Reasons, report.Notices)
+			}
+			if name == "needed" && !slices.Contains(report.WaitsFor, database) {
+				t.Errorf("the unit waits for %v", report.WaitsFor)
 			}
 		}
 	})

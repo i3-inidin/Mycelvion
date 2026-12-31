@@ -158,8 +158,3 @@ func (r *reading) count(so *usage) error {
 	r.tokens = &calls.Tokens{Input: so.Input + so.Stored + so.Reused, Output: so.Written}
 	return nil
 }
-
-// ReadVectors implements calls.Family.
-func (Family) ReadVectors(io.Reader, int) (calls.Vectors, error) {
-	return calls.Vectors{}, errNoVectors
-}

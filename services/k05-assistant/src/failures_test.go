@@ -56,6 +56,8 @@ func (s *stage) expect(provider, code string, part answers.Missing) {
 		want, cause = "abstained not_allowed_model", ""
 	case code == "forbidden.budget":
 		want = "unavailable budget"
+	case code == "unavailable.deadline":
+		cause = "k05." + code // It is the time of the answer that was over.
 	case class == "forbidden":
 		want = "forbidden.denied"
 	case class == "invalid" || class == "conflict":
@@ -67,6 +69,7 @@ func (s *stage) expect(provider, code string, part answers.Missing) {
 }
 
 func TestEveryErrorOfK09AndK10HasItsEnd(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	for _, entry := range stage.knowledge.Errors.Entries() {
@@ -85,6 +88,7 @@ func TestEveryErrorOfK09AndK10HasItsEnd(t *testing.T) {
 
 // Whatever went out before, an answer that breaks off is none.
 func TestAnAnswerThatBreaksOff(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."), standin.Original("Book early."))
 	stage.models.Set(standin.Draft, func(order standin.Order) standin.Reply {
@@ -111,6 +115,7 @@ func TestAnAnswerThatBreaksOff(t *testing.T) {
 }
 
 func TestWithoutTheTrustKernelThereIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	operation, input := asked("", question)
@@ -141,22 +146,28 @@ func TestWithoutTheTrustKernelThereIsNoAnswer(t *testing.T) {
 	}
 }
 
+// Nobody works on an answer that could not be kept.
 func TestWithoutTheDatabaseThereIsNoAnswer(t *testing.T) {
 	stage := start(t)
-	operation, input := asked(stage.begin(anna), question)
+	id := stage.begin(anna)
 	// The unit is not ready without its database, but it answers.
 	calls := stage.as(callctx.Token{Subject: anna})
 	storetest.Outage(t, func() {
-		if _, code := stage.send(calls, operation, input, nil); code != "unavailable.provider" {
-			t.Errorf("the question gets %q", code)
+		for _, each := range []wire.ID{id, ""} {
+			operation, input := asked(each, question)
+			if _, code := stage.send(calls, operation, input, nil); code != "unavailable.provider" {
+				t.Errorf("%s gets %q", operation, code)
+			}
 		}
 	})
-	if questions := stage.Chain.Entries("f.question"); len(questions) != 0 {
-		t.Errorf("the chain has %d questions", len(questions))
+	questions, orders := stage.Chain.Entries("f.question"), stage.models.Orders(standin.Plan)
+	if len(questions) != 0 || len(orders) != 0 {
+		t.Errorf("the chain has %d questions, the models got %d orders", len(questions), len(orders))
 	}
 }
 
 func TestWithoutCataloguesThereIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	if err := stage.unit.Stop(); err != nil {
@@ -183,6 +194,7 @@ func TestWithoutCataloguesThereIsNoAnswer(t *testing.T) {
 }
 
 func TestAHaltEndsAnswersInWork(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	id := stage.begin(anna)
@@ -236,6 +248,7 @@ func TestNobodyWaitsAnyMore(t *testing.T) {
 
 // A unit that is told to stop leaves no question without its end.
 func TestAStopEndsAnswersInWork(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	stopped := make(chan error, 1)

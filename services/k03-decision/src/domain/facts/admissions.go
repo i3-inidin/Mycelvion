@@ -28,6 +28,14 @@ type Admission struct {
 	Admitted bool
 	// DataClasses are the classes of content for which something is admitted. No other is.
 	DataClasses []string
+
+	// The rest is about agents. Manifest is the hash of the manifest that is admitted.
+	Manifest  wire.Hash
+	RiskClass string
+	// Models and ActionTypes are all that the agent may use.
+	Models, ActionTypes []string
+	// Ceiling is the highest autonomy; empty if the admission does not limit it.
+	Ceiling string
 }
 
 // Covers reports whether something is admitted for content of a class.

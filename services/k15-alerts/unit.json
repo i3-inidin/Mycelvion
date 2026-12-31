@@ -4,7 +4,7 @@
   "provides": [],
   "calls": [],
   "program": {
-    "image": "prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+    "image": "prom/alertmanager:v0.35.1-distroless@sha256:7c19e38c427d0106cb556435547e2802bec1188b0193efadbf20424358f46b3c",
     "user": "65534:65534",
     "port": 9093,
     "health": "/-/ready",

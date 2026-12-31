@@ -3,8 +3,6 @@
 package decision
 
 import (
-	"context"
-	"slices"
 	"strings"
 	"time"
 
@@ -28,10 +26,12 @@ type trial struct {
 	circumstances policy.Circumstances
 	// contexts has the circumstances per data class, because only the class differs between items.
 	contexts map[string]cedar.Record
-	// entities are the principal, the purpose and the people the rules have looked for.
+	// entities are the principal, the purpose, who acts, and the people the rules have looked for.
 	entities cedar.EntityMap
 	// people are the principals K02 was asked about; nil for one it does not know.
 	people map[wire.Pseudonym]*facts.Principal
+	// acting is what K02 says about the agent that acts; zero without one.
+	acting facts.Acting
 	// asked is when the oldest facts were asked for.
 	asked time.Time
 }
@@ -78,35 +78,17 @@ func (t *trial) deny(step Step, reason Reason) {
 
 // setPurpose fixes the circumstances that are the same for every resource.
 func (t *trial) setPurpose(purpose catalogue.Purpose) {
-	entity := policy.Purpose{
+	t.show(policy.Purpose{
 		ID: purpose.ID, DataClasses: purpose.DataClasses, Paths: purpose.Paths, AgentsAllowed: purpose.AgentsAllowed,
-	}.Entity()
-	t.entities[entity.UID] = entity
+	}.Entity())
 	t.circumstances = policy.Circumstances{
 		Area: string(t.call.Token.Area), Purpose: purpose.ID, Path: purpose.Path(t.call.Caller), Autonomy: byPerson,
 		Channel: t.question.Channel, ActionType: t.question.ActionType, AmountCents: t.question.AmountCents,
 		SecondPerson: t.question.SecondPerson, Session: t.question.Session,
 	}
-}
-
-// learn asks for the facts about principals and keeps them for the rest of the question.
-func (t *trial) learn(ctx context.Context, source Facts, ids ...wire.Pseudonym) error {
-	answer, err := source.About(ctx, ids...)
-	if err != nil {
-		return err
+	if actor := t.call.Token.Actor; actor != nil && !actor.Subject.IsAgent() {
+		t.circumstances.Intermediary = string(actor.Subject)
 	}
-	for _, id := range ids {
-		found := answer.Principals[id]
-		t.people[id] = found
-		if found != nil {
-			entity := entityOf(found)
-			t.entities[entity.UID] = entity
-		}
-	}
-	if t.asked.IsZero() || answer.Asked.Before(t.asked) {
-		t.asked = answer.Asked
-	}
-	return nil
 }
 
 // class returns the data class that counts for one resource: its own when the question has none.
@@ -114,8 +96,7 @@ func (t *trial) class(index int) string {
 	if t.question.DataClass != "" {
 		return t.question.DataClass
 	}
-	class, _ := t.question.Resources[index].Attributes["data_class"].(string)
-	return class
+	return t.question.Resources[index].text("data_class")
 }
 
 // context returns the circumstances for one resource.
@@ -173,74 +154,29 @@ func (t *trial) decision() Decision {
 
 // isReading reports whether an allow may be used again for a few seconds (K03 LLD 7).
 func isReading(action string) bool {
-	return action == "read" || action == "personal.read"
-}
-
-// kindOf returns the type of a principal in the entity model.
-func kindOf(subject wire.Pseudonym) string {
-	switch {
-	case subject.IsPerson():
-		return "Person"
-	case subject.IsServiceAccount():
-		return "ServiceAccount"
-	case subject.IsAgent():
-		return "Agent"
-	}
-	return "Service"
-}
-
-// entityOf returns a principal as the rules see it.
-func entityOf(principal *facts.Principal) cedar.Entity {
-	id := string(principal.ID)
-	if principal.ID.IsPerson() {
-		return policy.Person{
-			ID: id, State: principal.State, Areas: principal.Areas, Groups: principal.Groups,
-			Manager: string(principal.Manager),
-		}.Entity()
-	}
-	return policy.Service{ID: id, Component: strings.TrimPrefix(id, "s-"), Areas: principal.Areas}.Entity()
+	return action == read || action == personalRead
 }
 
 // agrees reports whether the ID of a resource says the same as its attributes, for the types whose
 // ID repeats one (K03 LLD 4.1). The evidence names only the ID.
 func (r Resource) agrees() bool {
-	text := func(name string) string {
-		value, _ := r.Attributes[name].(string)
-		return value
-	}
 	kind, name, _ := strings.Cut(r.ID, "/")
 	switch r.Type {
-	case "AuditScope", "CostScope", "PrivacyScope", "RuleSet":
-		return r.ID == text("area")
+	case "AuditScope", "CostScope", "IdentityScope", "PrivacyScope", "RuleSet":
+		return r.ID == r.text("area")
 	case "Feature":
-		return strings.HasSuffix(r.ID, "@"+text("area"))
+		return strings.HasSuffix(r.ID, "@"+r.text("area"))
 	case "HaltScope":
-		return kind == text("scope") && (kind != "area" || name == text("area"))
+		return kind == r.text("scope") && (kind != "area" || name == r.text("area"))
 	case "KnowledgeScope":
-		return kind != "area" || name == text("area")
+		return kind != "area" || name == r.text("area")
 	case "ModelCatalogue":
 		// The ID "installation" goes with no area.
-		return name == text("area")
+		return name == r.text("area")
 	case "PersonalStore":
-		return r.ID == text("owner")
+		return r.ID == r.text("owner")
 	case "Secret":
-		return strings.HasPrefix(r.ID, text("owner")+"/")
+		return strings.HasPrefix(r.ID, r.text("owner")+"/")
 	}
 	return true
-}
-
-// news returns the people nobody has asked K02 about yet.
-func (t *trial) news(missing []string) []wire.Pseudonym {
-	var found []wire.Pseudonym
-	for _, name := range missing {
-		// A rule can name somebody who cannot exist; there is nothing to learn about them.
-		id, err := wire.ParsePseudonym(name)
-		if err != nil {
-			continue
-		}
-		if _, asked := t.people[id]; !asked && !slices.Contains(found, id) {
-			found = append(found, id)
-		}
-	}
-	return found
 }

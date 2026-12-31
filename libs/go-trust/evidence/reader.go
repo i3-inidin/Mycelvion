@@ -30,6 +30,7 @@ func NewReader(calls *client.Client) *Reader {
 // Stored is an entry in the chain.
 type Stored struct {
 	Sequence uint64         `json:"sequence"`
+	Run      wire.ID        `json:"run"`
 	Leaf     wire.Hash      `json:"leaf"`
 	Time     wire.Timestamp `json:"time"`
 	// Area, Principal and Actor are those of the token with which the entry was written.

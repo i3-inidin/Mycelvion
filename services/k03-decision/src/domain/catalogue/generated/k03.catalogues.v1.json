@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.18.0",
+ "version": "0.22.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.18.0",
+  "version": "0.22.0",
   "data_classes": [
    {
     "id": "public",
@@ -279,7 +279,11 @@
    },
    {
     "id": "system.provisioning",
-    "description": "Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)\n"
+    "description": "Take over people and groups from the customer's IDM, keep the connection to it (K02 LLD 6), and ask K03 whether the rules that give a service account its rights are in force (K02 LLD part 3)\n"
+   },
+   {
+    "id": "system.agent-sessions",
+    "description": "Run the session of an agent: K06 and K07 register its runtime, get its task grant, file and close its plan, and read the agent, delegation or plan it is about (K02 LLD part 5, 3)\n"
    },
    {
     "id": "system.checkpoint",
@@ -308,10 +312,12 @@
     "pattern": "space/<id>",
     "covers": {
      "entity": [
+      "Document",
       "KnowledgeSpace"
      ],
      "id": "<id>"
-    }
+    },
+    "note": "The space itself, and the documents whose source belongs to it"
    },
    {
     "pattern": "model",

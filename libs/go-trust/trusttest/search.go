@@ -62,24 +62,6 @@ func (c *Chain) isWanted(place int, request *server.Request) bool {
 		(query.Get("type") == "" || query.Get("type") == entry.Type)
 }
 
-// stored returns the entry at a place as K13 shows it.
-func (c *Chain) stored(place int) map[string]any {
-	entry := c.entries[place]
-	shown := map[string]any{
-		"sequence": place, "leaf": leaf(place), "previous": leaf(place - 1), "type": entry.Type,
-		"version": entry.Version, "time": c.times[place], "source": entry.Source, "run": entry.Run,
-		"purpose": entry.Purpose, "fields": entry.Fields,
-	}
-	for name, value := range map[string]string{
-		"area": string(entry.Area), "principal": string(entry.Principal), "actor": string(entry.Actor),
-	} {
-		if value != "" {
-			shown[name] = value
-		}
-	}
-	return shown
-}
-
 // component returns the number in the name of a workload, e.g. k09 for k09-ingest.
 func component(workload string) string {
 	number, _, _ := strings.Cut(workload, "-")

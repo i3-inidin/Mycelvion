@@ -34,7 +34,7 @@ legal-holds:
   get:
     tags: [Legal holds]
     operationId: checkLegalHolds
-    x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18]
+    x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18, k21]
     summary: Holds that keep data of a person; a holder asks before it deletes, K18 before a destruction
     description: >
       Holds in force that name a person. A holder asks before it deletes data of the person, for a request

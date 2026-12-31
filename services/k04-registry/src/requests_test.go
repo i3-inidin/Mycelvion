@@ -47,6 +47,14 @@ func (s *stage) addVersion(by wire.Pseudonym, id wire.ID, wanted members) string
 	return s.do(request{by: by, operation: "registerVersion", entry: id, body: wanted}, nil)
 }
 
+// ofClient returns the manifest of an agent that runs outside the platform.
+func ofClient() members {
+	return members{
+		"description": "Assistant on the desk", "provider": "Example Inc.", "client_id": "desk",
+		"tools": []string{"ask", "search"}, "data_classes": []string{"public"},
+	}
+}
+
 // ofModel returns the manifest of a model that may receive public and internal data.
 func ofModel() members {
 	return members{

@@ -23,10 +23,10 @@ Built so far: writing entries, also about people, reading them as the component 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.6 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.47 | decides which entries are taken |
+| `k13.evidence.v1` | 0.8 | provided, except for audit packages (`k13-package`) |
+| `k13.event-types.v1` | 0.48 | decides which entries are taken |
 | `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
-| `k13.checkpoints.v1` | 0.3 | called once after every start: the last checkpoint |
+| `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
 | `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) and the public keys of checkpoints |
@@ -72,7 +72,7 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 - An entry's source is the name in the caller's certificate, its principal and actor are those of the forwarded token. Only K02 and K14 may name people without one.
 - Reasons for a refusal name fields, never their values.
 - A component that may not write a type, or that names a person without that person's token, is refused, and K13 records that as `system.refused` in its own chain. If it cannot, it answers with a halt.
-- A component finds only its own entries; those of others are not there for it (404). To find them without a run it names one type and a time.
+- A component finds only the entries of its own units, `k09-ingest` for example also those of `k09`; those of others are not there for it (404). To find them without a run it names one type and a time.
 - With a person's token K03 decides about the area before anything is read. The answer has only entries of that area and does not mention others, nor entries without an area (LLD, L13-5).
 - Tree and proofs hold only hashes. Proofs need no certificate, the unsigned tree only `k13-checkpoint` gets.
 - An entry that no longer fits the tree stops the chain as soon as somebody reads it, at the latest the patrol, and is not shown. So does a row of the index that says something else than its entry. So does a tree that does not contain the one before it, and at the start one that does not contain the tree of the last checkpoint. That checkpoint counts only with both its signatures, so whoever changes log and database of the checkpoints together still needs the keys in K18.

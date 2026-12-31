@@ -39,6 +39,10 @@ fn a_component_may_do_only_what_its_rule_names() {
         ("k18.journal", Operation::Sign, "k18", false),
         ("k18.data", Operation::Unwrap, "k18-features", true),
         ("k18.data", Operation::Unwrap, "k18-package", false),
+        ("k18.secret", Operation::Wrap, "k18-secrets", true),
+        ("k18.secret", Operation::Unwrap, "k18-secrets", true),
+        ("k18.secret", Operation::Unwrap, "k18-features", false),
+        ("k18.secret", Operation::Unwrap, "k10-adapter", false),
     ] {
         let rule = rules.of(purpose).unwrap();
         let found = rule.allows(operation, caller);
@@ -69,7 +73,6 @@ fn the_rules_say_which_keys_there_are() {
         "k13.person",
         "k18.backup",
         "k18.pq-wrap",
-        "k18.secret",
     ];
     assert_eq!(created, expected);
 }
@@ -82,6 +85,7 @@ fn what_ends_a_halt_goes_on_during_it() {
     assert!(!continues("k14.release", Stop::Evidence));
     assert!(continues("k13.checkpoint", Stop::Evidence));
     assert!(!continues("k19.action-token", Stop::Halt));
+    assert!(!continues("k18.secret", Stop::Halt));
 }
 
 #[test]

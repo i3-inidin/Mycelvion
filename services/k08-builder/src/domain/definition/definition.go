@@ -49,6 +49,48 @@ func Read(manifest jsontext.Value) (Definition, error) {
 	return found, nil
 }
 
+// Known returns what a manifest says already that somebody is still working on. A member that is missing or
+// not as the contract says is empty; Problems names it.
+func Known(manifest jsontext.Value) Definition {
+	var known Definition
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(manifest, &members); err != nil {
+		return known
+	}
+	for name, value := range members {
+		alone, err := json.Marshal(map[string]jsontext.Value{name: value})
+		if err != nil || !fits(alone, name) {
+			continue
+		}
+		if read := known; json.Unmarshal(alone, &read) == nil {
+			known = read
+		}
+	}
+	return known
+}
+
+// fits reports whether the contract allows the value of a member that is alone in a manifest.
+func fits(manifest jsontext.Value, member string) bool {
+	var fault *contract.Fault
+	if err := check(manifest); !errors.As(err, &fault) {
+		return err == nil
+	}
+	place := "/manifest/" + member
+	return !slices.ContainsFunc(fault.Fields, func(field string) bool {
+		after, about := strings.CutPrefix(field, place)
+		return about && (after == "" || strings.ContainsAny(after[:1], "/ "))
+	})
+}
+
+// check compares a manifest with the contract. What it finds is a contract.Fault.
+func check(manifest jsontext.Value) error {
+	whole, err := json.Marshal(map[string]any{"kind": "agent", "origin": "human", "manifest": manifest})
+	if err != nil {
+		return err
+	}
+	return document.CheckDocument(whole)
+}
+
 // Problems returns what is missing or wrong in a manifest, and nothing for one that K04 takes.
 func Problems(manifest jsontext.Value) []string {
 	_, problems := read(manifest)
@@ -57,15 +99,11 @@ func Problems(manifest jsontext.Value) []string {
 
 // read reads a manifest and says what is wrong with it.
 func read(manifest jsontext.Value) (Definition, []string) {
-	whole, err := json.Marshal(map[string]any{"kind": "agent", "origin": "human", "manifest": manifest})
-	if err != nil {
-		return Definition{}, []string{"it is not valid JSON"}
-	}
 	var fault *contract.Fault
-	if err := document.CheckDocument(whole); errors.As(err, &fault) {
+	if err := check(manifest); errors.As(err, &fault) {
 		return Definition{}, inWords(fault.Fields)
 	} else if err != nil {
-		return Definition{}, []string{err.Error()}
+		return Definition{}, []string{"it is not valid JSON"}
 	}
 	var found Definition
 	if err := json.Unmarshal(manifest, &found); err != nil {
