@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.15 (which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 31 Dec 2026, draft 0.16 (who has data of people and is not asked 2; which keys go when, and when a second time 3.4; what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -34,10 +34,13 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 | K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Index of the person removed. Rings `k13.person/<pseudonym>/<year>/<class>` (3.4) |
 | K16 | Usage records, reservations, counters | Own usage | Rows deleted at once; sums without a person stay |
 
-Two components are not asked:
+Three components have data of people and are not asked. The registry names them under `not_asked`, each with the reason:
 
 - **K18** holds keys only. K17 has it destroy the rings of the person after all holders have confirmed; its destruction certificates are the proof (3.4).
 - **K17** itself keeps the requests of a person with their notes, and the legal holds that name them. A person sees their requests in K01. The note is deleted when a request ends; the request with its confirmations is the controller's proof that it has answered, and is deleted three years after the end (setting `KEEP_DAYS`, L17-8).
+- **K19** keeps every action token in its ledger until a day after its end, with the pseudonym of the person for whom the action was authorised, hashes, and names of tools and targets (K19 LLD 7). The rows go by themselves, long before a request is due; without them a step could get a second token.
+
+A component in neither list keeps no data of people. For some of them that is not true yet (L17-10).
 
 From stage 2 (each new LLD adds its row here in the same pull request):
 
@@ -191,3 +194,4 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-7 | A person in several areas is erased in all of them, although only one controller was asked | Data protection officers of all areas of the person agree first |
 | L17-8 | How long K17 keeps its own requests and proof packages | Three years, like the class `standard` of the evidence chain; the operator can change it |
 | L17-9 | K02 takes all groups, and with them the areas, from people who leave. So every area can hold their data and open requests for them | K02 keeps the areas that a person had last until it erases them |
+| L17-10 | K03 (versions of the policies), K04 (owners of agents, versions, admissions) and K18 (feature switches) keep who has proposed, approved or changed something, and are not in the registry yet | Under `not_asked`: these pseudonyms belong to an office and prove who has decided; after the erasure in K02 they have no name any more |
