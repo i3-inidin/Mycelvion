@@ -111,6 +111,15 @@ func (i inForce) InForce(wire.Area) (*policy.Combination, error) {
 	return i.rules, i.world.noRules
 }
 
+// Shipped implements Rules.
+func (i inForce) Shipped() (*policy.Combination, error) {
+	product, err := policy.ReadShipped()
+	if err != nil {
+		return nil, err
+	}
+	return combine(i.world.t, product), nil
+}
+
 // About implements Facts.
 func (w *world) About(_ context.Context, ids ...wire.Pseudonym) (facts.Answer, error) {
 	w.asked = append(w.asked, ids...)
@@ -195,7 +204,7 @@ func reading(resources ...Resource) Question {
 	return Question{Action: "read", Batch: len(resources) > 1, Resources: resources}
 }
 
-// decide asks the engine and fails the test on an error.
+// decide asks the engine and fails the test on an error. The helpers that return both call and question fit.
 func (w *world) decide(call callctx.Call, question Question) Decision {
 	w.t.Helper()
 	decision, err := w.engine.Decide(w.t.Context(), call, question)
