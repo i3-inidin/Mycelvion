@@ -180,9 +180,9 @@ func (a *admission) count(ctx context.Context, who limit.Who, operation string) 
 
 // fromElsewhere reports whether the browser says that a page of another host has sent a request. The cookie
 // of the session comes along from every host of the same site (SameSite=Strict), and also a request that
-// changes nothing can get a token, so such a page could keep a session alive. Whoever opens an address
-// themselves is not meant ("none"), nor is an old browser that says nothing: for that one the cookie and the
-// proof have to do.
+// changes nothing can get a token, so such a page could keep a session alive. An address from outside the browser
+// is not meant ("none"), nor is an old browser that says nothing: for that one the cookie and the proof have to
+// do. A sign-in begins under a stricter rule (fromHere).
 func fromElsewhere(header http.Header) bool {
 	site := header.Get("Sec-Fetch-Site")
 	return site == "same-site" || site == "cross-site"

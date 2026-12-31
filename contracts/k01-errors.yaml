@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.6.0
+version: 0.7.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -47,6 +47,17 @@ errors:
       A browser came back from K02 with a sign-in that it had not begun here, that is older than ten
       minutes, or that was completed already. The person begins again. If this happens to everybody,
       compare the redirect address in the configuration of K02 with the address of the outer edge.
+    alert: none
+  - code: invalid.browser
+    status: 400
+    title: This browser cannot sign in here
+    reaction: abort
+    person_message: not_supported
+    admin_message: >
+      A browser asked for a sign-in without the header Sec-Fetch-Site, so K01 cannot see whether its own page
+      or a link of somebody else has begun it. If it happens to everybody, the TLS proxy in front of K01
+      takes the headers Sec-Fetch-* away: let it pass them on unchanged. Otherwise the browser of this person
+      is too old.
     alert: none
   - code: invalid.connection
     status: 400
