@@ -16,7 +16,7 @@ What every connector worker of the knowledge layer does the same way ([K09 LLD, 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.connector.v1` | 0.5 | provided: `startSync` and `health`; the other operations answer `k09.unavailable.not_built` |
+| `k09.connector.v1` | 0.6 | provided: `startSync` and `health`; the other operations answer `k09.unavailable.not_built` |
 | `k09.ingest.v1` | 0.8 | called: the source of the worker, items, rights, deletions, state of the syncs |
 | `k09.errors.v1` | 0.2 | errors |
 

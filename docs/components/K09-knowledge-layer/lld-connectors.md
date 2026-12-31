@@ -98,7 +98,8 @@ A worker never invents rights, a class or a content, and never reports a sync as
 
 ## 6. Security
 
-- Only K09 may call a worker. Its certificate opens `k09.ingest.v1` for one source and nothing else, and it reaches the outside only at its source.
+- Only K09 may call a worker, also for its health. The one exception is a notification of the source, which proves itself with the secret of its subscription and only says that something has changed.
+- The certificate of a worker opens `k09.ingest.v1` for one source and nothing else, and it reaches the outside only at its source.
 - The log has neither names nor content of items, only hashes.
 - Whoever connects to a source over the network trusts only the authority that the configuration names. TLS 1.3 with X25519MLKEM768; a source that cannot do that is an exception in the register (ADR-0018).
 

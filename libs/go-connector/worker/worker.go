@@ -93,7 +93,5 @@ func (c Connector) build(ctx context.Context, base *unit.Base) (unit.Handler, er
 			lag.Set(time.Since(synced).Seconds())
 		}
 	})
-	return base.Serve(kernel.Guarded(halts, server.Provided{
-		Contract: Contract, Handlers: handlers(worker), DuringHalt: []string{"health"},
-	}))
+	return base.Serve(kernel.Guarded(halts, server.Provided{Contract: Contract, Handlers: handlers(worker)}))
 }

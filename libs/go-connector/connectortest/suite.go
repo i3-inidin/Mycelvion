@@ -136,7 +136,7 @@ func (s *Stage) State() string {
 	var answer struct {
 		State string `json:"state"`
 	}
-	ctx, end := callctx.With(s.t.Context(), callctx.NewCall("operations"))
+	ctx, end := callctx.With(s.t.Context(), callctx.NewCall("system.ingest"))
 	defer end()
 	if _, err := s.calls.Call(ctx, "health", client.Input{}, &answer); err != nil {
 		s.t.Fatal(err)
@@ -161,7 +161,6 @@ func checkContract(t *testing.T, open Open) {
 	maps.Copy(settings, subject.Settings)
 	contracttest.Check(t, contracttest.Unit{
 		Component: subject.Connector.Unit(subject.Connector.Workload), Settings: settings,
-		DuringHalt: []string{"health"},
 	})
 }
 
