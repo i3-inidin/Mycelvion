@@ -59,16 +59,17 @@ func hear(t *testing.T) *hearing {
 	return made
 }
 
-// sessions returns how many sessions of somebody the unit keeps.
-func (h *hearing) sessions(who wire.Pseudonym) (count int) {
+// has reports whether the unit keeps something about somebody.
+func (h *hearing) has(who wire.Pseudonym) (found bool) {
 	h.t.Helper()
 	err := h.database.Read(h.t.Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(h.t.Context(), "SELECT count(*) FROM session WHERE person = $1", string(who)).Scan(&count)
+		return tx.QueryRow(h.t.Context(), `SELECT EXISTS (SELECT FROM session WHERE person = $1)
+  OR EXISTS (SELECT FROM recipient WHERE person = $1)`, string(who)).Scan(&found)
 	})
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return count
+	return found
 }
 
 // K01 passes what every component with data of people has to.
@@ -79,17 +80,20 @@ func TestRequestsOfPeople(t *testing.T) {
 		Give: func(_ *testing.T, who wire.Pseudonym) {
 			hearing.anotherBrowser()
 			hearing.signInAs(who)
+			hearing.sends(told(who), string(wire.NewID()))
 		},
-		Has: func(_ *testing.T, who wire.Pseudonym) bool { return hearing.sessions(who) > 0 },
+		Has: func(_ *testing.T, who wire.Pseudonym) bool { return hearing.has(who) },
 	})
 }
 
-// A person gets when and where they are signed in, and nothing that could open the session.
+// A person gets when and where they are signed in, and what they were told. Nothing could open the session.
 func TestWhatAPersonGets(t *testing.T) {
 	hearing := hear(t)
 	hearing.signIn("default", "works")
 	hearing.anotherBrowser()
 	hearing.signInAs(other)
+	hearing.sends(told(person), "one")
+	hearing.sends(told(other), "two")
 	request := hearing.privacy.Open(t, privacy.Access, person)
 	hearing.privacy.Confirmed(t, request, 1)
 	officer := hearing.kernel.Client("k17", client.Provider{
@@ -104,18 +108,24 @@ func TestWhatAPersonGets(t *testing.T) {
 	if _, err := officer.Call(ctx, "exportRecords", input, &page); err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Records) != 1 {
+	members := [][]string{
+		{"area", "areas", "id", "record", "time", "until", "used"},
+		{"area", "id", "kind", "language", "record", "texts", "time", "until", "workflow"},
+	}
+	if len(page.Records) != len(members) {
 		t.Fatalf("K17 gets %d records: %v", len(page.Records), page.Records)
 	}
-	names := slices.Sorted(maps.Keys(page.Records[0]))
-	if !slices.Equal(names, []string{"area", "areas", "id", "record", "time", "until", "used"}) {
-		t.Errorf("K17 gets %q", names)
-	}
-	for _, each := range []string{"id", "time", "until", "used"} {
-		delete(page.Records[0], each)
+	for index, each := range page.Records {
+		if names := slices.Sorted(maps.Keys(each)); !slices.Equal(names, members[index]) {
+			t.Errorf("K17 gets %q", names)
+		}
+		for _, member := range []string{"id", "time", "until", "used", "texts"} {
+			delete(each, member)
+		}
 	}
 	found, err := json.Marshal(page.Records, json.Deterministic(true))
-	if err != nil || string(found) != `[{"area":"default","areas":["default","works"],"record":"session"}]` {
+	if err != nil || string(found) != `[{"area":"default","areas":["default","works"],"record":"session"},`+
+		`{"area":"default","kind":"message","language":"en","record":"message","workflow":"onboarding"}]` {
 		t.Errorf("K17 gets %s, %v", found, err)
 	}
 }
