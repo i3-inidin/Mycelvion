@@ -72,6 +72,8 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `EvidenceRefForm` | The same as one string `<sequence>@<hash>`, for form fields and headers (ADR-0038) |
 | `Problem` | Errors per RFC 9457 (see 5), with `ProblemOrigin` and `ProblemHop` for errors that were passed on |
 
+**Open:** the pattern of `Hash`, and of the hash in `EvidenceRefForm`, takes any number of digits, e.g. `sha256:a`. The libraries take only the length that belongs to the algorithm, so a value can fit the contract and still be refused. The pattern should fix the length for each algorithm. That changes `common.yaml` and every generated copy of it.
+
 ## 5. Errors and denials
 
 - Errors are returned as `application/problem+json` per RFC 9457, with the additional fields `code` (stable, machine-readable, form `<component>.<class>.<reason>`), `evidence` (reference to the K13 entry) and `retryable` (true or false).
