@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -135,6 +136,42 @@ func TestOnlyTheTypeOfK14ConfirmsAnEpoch(t *testing.T) {
 		write(t, running, other)
 		waits(t, running, "a", true)
 	})
+}
+
+// Neither can another unit of K14, or the K14 of another installation, although the entry is of that type. A start
+// that reads the entry in the log sees that, too.
+func TestNobodyElseConfirmsAnEpochForK14(t *testing.T) {
+	for _, source := range []string{"spiffe://test/k14-console", "spiffe://other/k14"} {
+		t.Run(source, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				over, _ := three(t)
+				next := over.restored(t, 2, truth)
+				running, stop := start(t, next)
+				time.Sleep(time.Second)
+				foreign := released(t, "a", nil)
+				foreign.Entry.Source = source
+				write(t, running, foreign)
+				waits(t, running, "a", true)
+				names(t, running, source)
+				stop()
+				running, stop = start(t, next)
+				defer stop()
+				waits(t, running, "b", true)
+				names(t, running, source)
+				time.Sleep(time.Second)
+				write(t, running, released(t, "b", nil))
+				waits(t, running, "c", false)
+			})
+		})
+	}
+}
+
+// names checks whether the health report of a chain that waits says who has written a release that does not count.
+func names(t *testing.T, running *chain.Chain, source string) {
+	t.Helper()
+	if notice := running.Confirmed(); notice == nil || !strings.Contains(notice.Error(), source) {
+		t.Errorf("an administrator reads %v, which does not name %s", notice, source)
+	}
 }
 
 // The confirmation of one epoch says nothing about the next one.

@@ -65,6 +65,13 @@ func TestADeclarationThatIsNotValidIsDenied(t *testing.T) {
 			func(w *world, _ *declaration.Wish) { w.admission.Manifest.Guarded = true },
 			declaration.StepValidation, declaration.GuardianUnknown, nil,
 		},
+		"a ticket whose requester the tool does not learn": {
+			func(w *world, wish *declaration.Wish) {
+				wish.Action, wish.Parameters = "ticket.create", []byte(ticket)
+				w.admission.ActionTypes = []string{"ticket.create"}
+				w.admission.Manifest.ActionTypes = w.admission.ActionTypes
+			}, declaration.StepValidation, declaration.RequesterUnknown, nil,
+		},
 	})
 }
 

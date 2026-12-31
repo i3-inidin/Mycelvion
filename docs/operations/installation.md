@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.4 (connections of the database server, R-03; results of the readiness check, event transport and R-16, section 3; operator feature switches: R-15, step 9) |
+| **Version** | 31 Dec 2026, draft 0.5 (one order from the empty installation to the first decision, with who does what and how they see that it has worked, section 2; what is still open, 2.3; connections of the database server, R-03; roles, R-09; package and machines, R-17, R-18; results of the readiness check, event transport and R-16, section 3) |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
-| **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld.md)) |
+| **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld-operations.md)) |
 
-This guide lists what a customer must bring, the order of steps, who does each step and where its result is evidenced. It is a checklist, not a tutorial: details live in the component LLDs it links.
+This guide lists what a customer must bring, the one order of the steps, who does each step and how they see that it has worked. It is a checklist, not a tutorial: details live in the documents it links. It does not depend on what runs the units.
 
 Owners: **C** customer IT, **S** customer security officer, **I** INIDIN OÜ (site C, or support at A and B), **P** partner if one installs for the customer.
 
@@ -26,7 +26,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-06 | Contract with a qualified time-stamping service on the EU Trusted List | all | C | K13 LLD, ADR-0006 |
 | R-07 | Model access: provider contracts with keys in the key store, or GPU nodes for local models | all | C | K10 LLD |
 | R-08 | IdP that speaks OIDC or SAML; SCIM 2.0 where available; AD or LDAP through the bundled Keycloak | all | C | K02 LLD 6.1, 6.2 |
-| R-09 | IdP groups: departments and teams as groups, areas only for strict partitions such as legal entities (ADR-0024); first administrator group per area, group-to-area mapping by group object id, group "standing orders enabled" (stage 2) | all | C | K02 LLD 6.3, 7.3 |
+| R-09 | IdP groups: departments and teams as groups, areas only for strict partitions such as legal entities (ADR-0024); a group with members for every role that somebody needs (2.2), and the mapping of groups to roles and areas by group object id; group "standing orders enabled" (stage 2) | all | C | K02 LLD 3.4, 6.3, 7.3 |
 | R-10 | Microsoft 365 (if used): app registrations of K09 and K11, admin consent, `Sites.Selected` grants per site | all with M365 | C | K09 LLD, K02 LLD 5.6 |
 | R-11 | Exchange Online RBAC for Applications: management scope built from the group "standing orders enabled" (stage 2, scheduled work) | all with M365 | C | K02 LLD 5.6 |
 | R-12 | Air-gapped machine and two people for the installation root ceremony | A, B (I at C) | S | K22 LLD |
@@ -34,26 +34,72 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-14 | Works council or employee representatives informed; DPIA started (K17 templates) | all | C | K17 LLD |
 | R-15 | IdP group for `feature-admins` per area (operator feature switches, ADR-0028); the operator knows that every switchable feature starts off and who decides on it | all | C | K18 LLD part 2 |
 | R-16 | No credential in the configuration of a unit; K18 keeps every one of them (ADR-0038) | all | C | K18 LLD part 3 |
+| R-17 | The signatures of the package are checked before anything of it runs | all | C (I at C) | K18 LLD 5.2, 5.3 |
+| R-18 | Every machine gets its time from a time server; the volumes of K13, K14 and the data stores are encrypted, because these units do not encrypt what they keep there | all | C (I at C) | K13 LLD, K14 LLD (deviations), K15 LLD |
 
 ## 2. Steps
 
-| Step | What | Owner | Evidence |
-|---|---|---|---|
-| 1 | Download the signed package or the offline package; verify cosign signatures and SBOM | C (I at C) | `k18.update` (phase `completed`) on first start |
-| 2 | Root ceremony offline; certify the component issuing CA | S, two people | ceremony record (paper, signed by both); `k22.trust-bundle` on first start |
-| 3 | Create single-use enrolment credentials per component, and one for the readiness check (`k18-installer`); install the chart with profile, site and customer values | C | `k22.certificate` (`issued`) per component |
-| 4 | Cold start in the order K22, K18, K13, K02, then the rest; each component enrols and gets its certificate. No component needs a token before K02 runs | automatic | `k22.certificate` per component; first `k13.timestamp` |
-| 5 | Configure the IdP connection: pinned channel, capability class, group-to-area mapping by object id, first administrator groups | C | commit in the GitOps repository; first `k02.reconcile` |
-| 6 | Configure sources (K09), models and routing (K10), budgets (K16), the time-stamping provider (K13) | C | commits in the GitOps repository; `k10.catalogue` |
-| 7 | Run the readiness check (section 3) | C | `k18.readiness` |
-| 8 | First administrator signs in through the IdP; a test person asks a test question | C | `k02.sign-in`, `f.question` |
-| 9 | A member of `feature-admins` opens the administration view "Features" per area, reads the catalogue with its legal points and hard limits, and either leaves the features off or activates the ones the operator has decided on (K18 LLD part 2, 4.3) | C | `k18.feature` (`activated`) for each activation; `k18.readiness` records the review |
+There is one order. Each step says how whoever does it sees that it has worked, and which item of the readiness check (section 3) names it as long as it is not done. The other items are prerequisites: they are there before step 1. Do not go on when a step has not worked.
 
-**First administrator.** There is no built-in super-admin. Administrator roles come only from IdP groups mapped per area (K02 LLD 7.3). Until a mapping exists, nobody can administer the installation; a mistaken mapping is fixed in the GitOps repository, never in the running system. Break-glass is K14 with four eyes.
+### 2.1 The order
+
+| Step | Who | What | It has worked when | Item |
+|---|---|---|---|---|
+| 1 | C (I at C) | Download the signed package or the offline package. Check the signatures of images, SBOM and package | The verification accepts every signature. Keep its output | R-17 |
+| 2 | S | Set up the key store with one partition for K18 and another one for K22, each with its own login, and with its audit log on ([k18-keys](../../services/k18-keys/README.md), "Operations") | The key store is unsealed, and each login reaches only its own partition | R-02 |
+| 3 | S, two people | Hold the root ceremony without a network and certify the authority that issues the certificates of the components (K22 LLD 3) | Both have signed the record | R-12 |
+| 4 | C | Set up database server, event transport and object storage. Each unit with a database gets one database and one login of its own, also a program that is not ours; the event transport gets its rights and streams from the descriptions of the units (K18 LLD 5.1, [go-events](../../libs/go-events/README.md)) | The servers run, show certificates with the names `k18-database` and `k18-nats`, and let nobody in without one | R-03, `events` |
+| 5 | C | Write the settings of all units: addresses, the public address as `ISSUER`, and the documents of K02, K10 and K13, with the time-stamping service. They go through a review into the repository and contain no credential | A unit does not start with a setting that it cannot use; its log names the setting | R-04, R-06, R-13, R-16 |
+| 6 | S | Have K22 issue a credential for the first certificate: one for **each instance** of each unit, for the companion of each program that is not ours, for the two servers of step 4, and for the check (`k18-installer`). Each one is valid once, for one name and for a week at most. Every unit also gets the bundle key from the package, never from K22 | There is a credential for every name. Each is gone after its first use | R-01 |
+| 7 | C | Start everything (2.4). Give all instances of K14 `FORM=first-start` and the same `FORM_UNTIL`, at most 24 hours ahead, and take both settings away afterwards ([k14-halt](../../services/k14-halt/README.md), "Operations") | Every unit is ready. One that is not says for whom it waits. `k22.certificate` (`issued`) for each component, the first checkpoint of K13 | R-01, `chain` |
+| 8 | C | First readiness check | R-01 to R-06, `chain` and `events` are not `fail`. R-07 to R-11, R-15 and `question-path` still wait for the steps below | – |
+| 9 | C, administrator of the IdP | Register Mycelvion at the IdP with the address `<ISSUER>/v1/callback/<connection>`; the IdP reads the keys of K02 at `<ISSUER>/v1/client-keys`. Then enter the connection, its trust anchor and the groups for roles and areas in the document of K02, with a review, and start K02 again ([k02-identity](../../services/k02-identity/README.md)) | The health of K02 has no notice about the connection; first `k02.reconcile` | R-08, R-09 |
+| 10 | A member of `model-admins` | Sign in through the IdP and add the first model provider. This is **the first decision**: K03 allows it for the role, and the evidence chain has it | In one run: `k02.sign-in` (`success`), `f.access` (`model.manage`, `allowed`), `k10.catalogue` (`added`). A member of `auditors` finds them | R-08, `chain` |
+| 11 | People with the role | Store the credentials of model providers and sources (`secret-admins`, with a sign-in that is at most 5 minutes old). Then enter the models and the routing rules (`model-admins`), have the models admitted (`registry-admins`), set the budgets (`cost-admins`) and connect the sources (`knowledge-admins`). For each area, a member of `feature-admins` reads the list of features with its legal points and leaves them off or activates what the operator has decided on (K18 LLD part 2, 4.3) | `k18.secret` (`created`), `k10.catalogue`, `k18.feature` for each activation | R-07, R-10, R-11, R-15 |
+| 12 | C, a test person | Ask a test question. Then run the readiness check again | An answer with citations; `f.question`. The check names nothing that is still to do | `question-path` |
+
+**The name of the installation** is `INSTALLATION` in the settings of every unit (step 5). It stays the same for good: an installation that is restored on other machines or at another site has to have the name it had before. The name is in every checkpoint and in the source of every entry of the evidence chain, and nothing can change it there. Under another name K13 halts with `consistency`, although nothing was changed. If `k13-checkpoint` has lost its database as well and the chain is in its first epoch, nothing halts: then no unit finds its own entries, and deletions, features that were switched off and secrets that were destroyed are not carried out again. So compare the name before the first start ([k13-acceptor](../../services/k13-acceptor/README.md), "Operations").
+
+**First administrator.** There is no built-in super-admin. Administrator roles come only from IdP groups (K02 LLD 3.4, 7.3). Until step 9 is done, nobody can sign in or administer anything; that is why credentials, models, budgets and sources come after it. A mistaken mapping is fixed in the repository, never in the running system.
+
+### 2.2 Roles that need people
+
+The shipped rules of K03 know these roles. A role without a member means that nobody can do its work.
+
+| When | Roles |
+|---|---|
+| From step 9 on | `halt-operators`; `halt-installation` with at least two people, because a release of the whole installation needs two; `auditors`; `policy-admins`; `secret-admins`; `model-admins` |
+| From step 11 on | `knowledge-admins`, `cost-admins`, `feature-admins`, `area-admins`, `incident-admins`, `privacy-officers`, `registry-admins` |
+| When the function is used | `reviewers`, `quality-admins`, `rule-admins`, `action-approvers`, `payment-approvers`, `legal-hold-officers` |
+
+### 2.3 What is still open
+
+No design or no program answers these points yet. Until then, an installation outside of development cannot go through the whole order.
+
+- **What runs the units** is under discussion. The steps hold for every answer.
+- **Enrolment through Catenarch** (step 6): only the stand-in of K22 for development creates credentials and issues certificates.
+- **Certificates that nobody renews by itself:** those of the database server and the event transport (step 4), and those with which the key store and K22 show who they are before K22 issues any (step 2).
+- **Databases, logins and streams** (step 4): so far only the test stand creates them from the descriptions of the units. The installer will do it, and make a password of its own for each login. How somebody changes such a password later is not designed yet.
+- **Key stores** (step 2): built are OpenBao and one for development.
+- **The IdP and browsers** have to accept the certificate of the public address, and K02 that of the IdP. Where one side cannot do ML-DSA, a TLS proxy of the operator stands between them ([K02 LLD part 4](../components/K02-identity/lld-sign-in.md), "Deviations").
+- **Administration in K01** (steps 10 and 11): the views do not exist yet. The operations are there, in the contracts of K04, K09, K10, K16 and K18, for whoever has a token.
+
+### 2.4 What becomes ready when
+
+All processes can start at the same time: each waits for the ones it needs (HLD 5.2). They become ready in this order, so look at the first one that does not.
+
+1. **K22**, with its key store and its database. Without it nobody has a name.
+2. **K18** (`k18-keys`), with the key store. Without it nobody signs.
+3. **K13.** Without proof, nothing passes a crossing.
+4. **K14.** If K13 is missing 30 seconds after its start or K18 after 60, it begins with a halt of the system, which ends by itself after an observation.
+5. **K02.** It starts without a connection to an IdP.
+6. **K03**, then all others.
+
+A unit that stood still for more than 24 hours, or whose certificate was revoked, needs a new credential (step 6).
 
 ## 3. Readiness check
 
-`mycelvion-installer readiness` (K18 LLD 5.5) runs after step 6 and on demand. A person starts it. It repairs nothing. Its report names every item with one of three results, never a single "ready" without the list:
+`mycelvion-installer readiness` (K18 LLD 5.5) runs in steps 8 and 12 and on demand. A person starts it. It repairs nothing. Its report names every item with one of three results, never a single "ready" without the list:
 
 - **pass**: everything that belongs to the item was seen and is right;
 - **fail**: something is wrong or missing, with the place and the exact cause;
@@ -68,9 +114,9 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-05 | Every allow-listed host resolves and answers |
 | R-06 | A K13 checkpoint carries a qualified time stamp |
 | R-07 | Each configured model answers a test prompt through K10 |
-| R-08, R-09 | Discovery and trust anchor match the pin; each mapped group object id exists at the IdP; at least one administrator group has a member |
+| R-08, R-09 | Discovery and trust anchor match the pin; each mapped group object id exists at the IdP; every role of 2.2 that a new installation needs has a member |
 | R-10, R-11 | Each app registration has the consent it needs and no more (Graph permissions compared with the expected list); the RBAC scope exists (stage 2) |
-| R-12 to R-14 | A person confirms them and says where the record is; the check cannot see them |
+| R-12 to R-14, R-17, R-18 | A person confirms them and says where the record is; the check cannot see them |
 | R-15 | The `feature-admins` group object id exists and has a member in every area; the feature list was opened per area after installation (review recorded). Passes whether features stay off or are on |
 | R-16 | No configuration of a unit contains a text that looks like a credential |
 | `chain` | K13 writes, a new checkpoint contains what it wrote, and no gap in the time stamps is open |

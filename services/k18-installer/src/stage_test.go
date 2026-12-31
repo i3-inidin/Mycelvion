@@ -206,6 +206,7 @@ type report struct {
 	Items  []struct {
 		ID       string              `json:"id"`
 		Result   string              `json:"result"`
+		ToDo     string              `json:"to_do"`
 		Findings []map[string]string `json:"findings"`
 	} `json:"items"`
 
