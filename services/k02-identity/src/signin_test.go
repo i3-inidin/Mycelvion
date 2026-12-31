@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -156,7 +157,8 @@ func TestAWrongLinkIsNoFaultOfK01(t *testing.T) {
 		_, err := provider.Call(ctx, "pushAuthorization", client.Input{
 			Raw: door.wish(change), MediaType: "application/x-www-form-urlencoded",
 		}, nil)
-		if received, answered := client.Received(err); !answered || received.Code != code {
+		var declared *client.Declared
+		if !errors.As(err, &declared) || declared.Problem == nil || declared.Problem.Code != code {
 			t.Errorf("K01 reads %v instead of %s", err, code)
 		}
 	}
