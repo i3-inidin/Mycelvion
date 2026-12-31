@@ -48,6 +48,14 @@ func TestOnlyThePersonOpensTheirRing(t *testing.T) {
 	}
 }
 
+// isRefused checks that K18 has refused something for a reason.
+func isRefused(t *testing.T, what string, err error, reason string) {
+	t.Helper()
+	if received, answered := client.Received(err); !answered || !received.HasReason(reason) {
+		t.Errorf("%s gives %v instead of %s", what, err, reason)
+	}
+}
+
 func TestADestroyedRingOpensNothing(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k13", kernel.Vault.Address)
@@ -69,9 +77,7 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = own.OpenDataKey(ctx, key.Key, key.Wrapped, "1")
-	if received, answered := client.Received(err); !answered || !received.HasReason("forbidden.destroyed") {
-		t.Errorf("the data key gives %v", err)
-	}
+	isRefused(t, "the data key", err, "forbidden.destroyed")
 	if first.State != keys.Executed || !strings.Contains(first.Text, string(first.ID)) {
 		t.Errorf("certificate %+v", first)
 	}
@@ -80,9 +86,7 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	}
 	order.Request = wire.NewID()
 	_, err = own.DestroyRing(ctx, ring, order)
-	if received, answered := client.Received(err); !answered || !received.HasReason("invalid.not_found") {
-		t.Errorf("a ring that is gone gives %v", err)
-	}
+	isRefused(t, "a ring that is gone", err, "invalid.not_found")
 	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
@@ -106,9 +110,7 @@ func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 	order := keys.Destruction{Reason: "retention_end", Request: wire.NewID(), Checked: time.Now()}
 	kernel.Vault.Hold(ring, true)
 	_, err = own.DestroyRing(ctx, ring, order)
-	if received, answered := client.Received(err); !answered || !received.HasReason("conflict.legal_hold") {
-		t.Errorf("a ring that a legal hold keeps gives %v", err)
-	}
+	isRefused(t, "a ring that a legal hold keeps", err, "conflict.legal_hold")
 	kernel.Vault.Hold(ring, false)
 	kernel.Vault.Delay(true)
 	made, err := own.DestroyRing(ctx, ring, order)
@@ -116,9 +118,7 @@ func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 		t.Errorf("before the key store has answered: %+v, %v", made, err)
 	}
 	_, err = own.OpenDataKey(ctx, key.Key, key.Wrapped, "1")
-	if received, answered := client.Received(err); !answered || !received.HasReason("forbidden.state") {
-		t.Errorf("a key that is only locked gives %v", err)
-	}
+	isRefused(t, "a key that is only locked", err, "forbidden.state")
 	kernel.Vault.Delay(false)
 	done, err := own.DestroyRing(ctx, ring, order)
 	if err != nil || done.ID != made.ID || done.State != keys.Executed ||
