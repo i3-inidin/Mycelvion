@@ -26,12 +26,16 @@ func TestTheReportNamesEveryItem(t *testing.T) {
 	report.says("R-01", "pass", "Other units that have proved their names and are ready: 2.")
 	report.says("R-05", "unknown", "This version of the program does not look at it.")
 	report.says("R-12", "unknown", "nobody has confirmed it")
-	if report.Result != "unknown" || len(report.Items) != 19 {
+	report.says("R-17", "unknown", "nobody has confirmed it")
+	if report.Result != "unknown" || len(report.Items) != 21 {
 		t.Errorf("%d items with the result %s", len(report.Items), report.Result)
 	}
 	for _, item := range report.Items {
 		if passed := item.Result == "pass"; passed != (item.ID == "R-01") {
 			t.Errorf("%s has the result %s", item.ID, item.Result)
+		}
+		if named := item.ToDo != ""; named == (item.Result == "pass") {
+			t.Errorf("%s with the result %s says to do %q", item.ID, item.Result, item.ToDo)
 		}
 	}
 	if !strings.Contains(report.text, "\nResult: unknown. Nothing wrong was seen") {
@@ -168,7 +172,7 @@ func TestTheCommandLineHasToBeUnderstood(t *testing.T) {
 		"the option -bundle-key is missing": {command, right},
 		"the check needs a credential":      {command, "-bundle-key", s.key, right},
 		"bundle key is not PEM":             {command, "-bundle-key", s.credential, right},
-		"only R-12, R-13 and R-14 are":      {command, "-confirm", "R-01=all good", right},
+		"R-12, R-13, R-14, R-17, R-18":      {command, "-confirm", "R-01=all good", right},
 		"say where the record for R-12 is":  {command, "-confirm", "R-12", right},
 		"flag provided but not defined":     {command, "-repair", right},
 		"make a file for the report: ":      append(append([]string{command, "-report", kept}, whole...), right),
