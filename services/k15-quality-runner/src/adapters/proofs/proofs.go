@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
@@ -159,11 +160,11 @@ func (c *Chain) latest(ctx context.Context) (signed, bool, error) {
 	if err != nil {
 		return signed{}, false, err
 	}
-	published, err := c.from.Keys.KeySet(ctx, signing)
-	if err != nil {
+	origin := checkpoint.Origin(c.installation, last.Epoch)
+	said, _, err := checkpoint.OpenWith(ctx, c.from.Keys.Published(signing), []byte(last.Note), origin)
+	if errors.Is(err, jose.ErrNoKeys) {
 		return signed{}, false, err
 	}
-	said, err := checkpoint.Open([]byte(last.Note), checkpoint.Origin(c.installation, last.Epoch), published.All()...)
 	if err != nil {
 		return signed{}, false, c.catalogue.New("internal.bad_response",
 			problem.WithCause(fmt.Errorf("the last checkpoint of K13: %w", err)))
