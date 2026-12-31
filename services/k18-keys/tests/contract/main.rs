@@ -19,6 +19,9 @@ use serde_json::Value;
 /// Nothing is answered without the table of keys and the journal.
 const NO_JOURNAL: &str = "k18.halted.journal";
 
+/// Keys that can end are not given out before it is known which of them are destroyed.
+const NOT_COMPARED: &str = "k18.halted.evidence";
+
 /// One request for every operation of the contract, and what it is answered with.
 const REQUESTS: [(&str, &str, &str, &str); 11] = [
     (
@@ -62,7 +65,7 @@ const REQUESTS: [(&str, &str, &str, &str); 11] = [
     ),
     ("GET", "/v1/health", "", "halted"),
     ("GET", "/v1/jwks/k19.action-token", "", NO_JOURNAL),
-    ("GET", "/.well-known/jwks.json", "", NO_JOURNAL),
+    ("GET", "/.well-known/jwks.json", "", NOT_COMPARED),
 ];
 
 /// Returns the server of the unit without anything around it.

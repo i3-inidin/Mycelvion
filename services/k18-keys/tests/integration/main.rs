@@ -3,6 +3,7 @@
 
 mod bench;
 mod caller;
+mod chain;
 mod destruction;
 mod facade;
 mod journal;
@@ -11,6 +12,8 @@ mod openbao;
 mod operations;
 mod postgres;
 mod privacy;
+mod restore;
+mod returned;
 mod rotation;
 mod running;
 mod schema;

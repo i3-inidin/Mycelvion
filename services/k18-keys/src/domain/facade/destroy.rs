@@ -112,7 +112,7 @@ impl Facade {
     }
 
     /// Locks the versions that the record names, for good.
-    async fn begin(
+    pub(super) async fn begin(
         &self,
         order: &DestroyOrder,
         record: &mut Record,
@@ -137,9 +137,10 @@ impl Facade {
             evidence: None,
         };
         self.destructions.begin(&begun).await?;
-        // When the same process asks twice at the same time, the first call counts.
+        // When the same process asks twice at the same time, the first call counts. The certificate
+        // says which versions that were.
         let known = self.destructions.asked(&order.subject, &order.request);
-        let missing = || Refusal::Defect(format!("no destruction of {}", order.subject).into());
+        let missing = || Refusal::Defect(format!("no destruction for {}", order.request).into());
         known.await?.ok_or_else(missing)
     }
 

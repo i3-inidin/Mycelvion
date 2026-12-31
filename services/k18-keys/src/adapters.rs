@@ -1,7 +1,7 @@
 //! Connects the domain with the programs around it.
 
 pub mod database;
-mod evidence;
+pub mod evidence;
 mod halts;
 pub mod holds;
 pub mod openbao;

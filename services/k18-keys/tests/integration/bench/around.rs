@@ -9,6 +9,7 @@ use k18_keys::api::ERRORS;
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::destruction::{Destruction, LegalHolds};
+use k18_keys::domain::destruction_list::{Found, Proven};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::journal::{Journal, JournalRef, Record};
 use k18_keys::domain::keys::{KeyVersion, Kind};
@@ -16,7 +17,7 @@ use k18_keys::domain::sections::Section;
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
-use mycelvion_wire::{EvidenceRef, Hash, KeyRef};
+use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
 
 /// The journal of the database, as long as it takes entries.
@@ -136,6 +137,10 @@ pub struct Taken {
     pub sections: Mutex<Vec<Section>>,
     /// The destructions that it has.
     pub destroyed: Mutex<Vec<Destruction>>,
+    /// Since when it was asked for them the last time.
+    pub since: Mutex<Option<Timestamp>>,
+    /// The certificates of which it does not know what was destroyed.
+    pub nameless: Mutex<Vec<Id>>,
 }
 
 impl Taken {
@@ -168,6 +173,22 @@ impl Evidence for Taken {
     ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         let hash = Hash::sha256(&destruction.content.statement().unwrap());
         Box::pin(ready(self.add(&self.destroyed, destruction, hash)))
+    }
+
+    fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>> {
+        if *self.is_away.lock().unwrap() {
+            let away = Refusal::Problem(problem("halted.provider"));
+            return Box::pin(ready(Err(away)));
+        }
+        *self.since.lock().unwrap() = since;
+        let destroyed = self.destroyed.lock().unwrap();
+        let proven = destroyed.iter().map(|one| Proven::new(&one.content));
+        let proven: Result<Vec<_>, _> = proven.collect();
+        let found = Found {
+            proven: proven.unwrap(),
+            nameless: self.nameless.lock().unwrap().clone(),
+        };
+        Box::pin(ready(Ok(found)))
     }
 }
 

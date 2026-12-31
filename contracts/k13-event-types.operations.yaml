@@ -127,11 +127,19 @@ types:
       to: { type: number }
       last_hash: { type: hash }
   k18.key.destroyed:
-    version: 1
+    version: 2
     writers: [k18]
     exact: true
     fields:
-      certificate: { type: id }
+      certificate: { type: id, note: "twice when a restore came between; the later entry has the later dates" }
+      subject: { type: code, values: [ring, key], note: "the whole ring, or one version of a key" }
+      keys:
+        type: ref_list
+        note: >
+          SHA-256 of the reference (<purpose>/<name>@<version>) of every destroyed version. The name of
+          a ring has the pseudonym of its holder and entries stay for good, so the names are not here.
+          After a restore K18 finds by them what has to stay destroyed (K18 LLD 6.2).
+      reason: { type: code, values: [data_subject_erasure, retention_end, compromise, replacement] }
       grade: { type: code, values: [N1, N2] }
       backup_free_from: { type: timestamp }
   k18.update:

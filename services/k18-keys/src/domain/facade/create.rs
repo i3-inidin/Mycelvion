@@ -10,7 +10,7 @@ use super::{Description, Facade};
 use crate::domain::Refusal;
 use crate::domain::admission::Target;
 use crate::domain::journal::{Outcome, Record};
-use crate::domain::keys::{KeyVersion, Kind, State, reference};
+use crate::domain::keys::{KeyVersion, Kind, State};
 use crate::domain::rings::Ring;
 use crate::domain::rules::Operation;
 
@@ -74,15 +74,15 @@ impl Facade {
     ) -> Result<KeyVersion, Refusal> {
         let now = Timestamp::now();
         let last = self.table.current(key, now).await?;
-        let version = match last.map(|last| (last.state(now), last.reference.version())) {
-            None => reference(key, 1),
-            Some((State::Destroyed, Some(number))) => reference(key, number + 1),
+        let number = match last.map(|last| (last.state(now), last.reference.version())) {
+            None => 1,
+            Some((State::Destroyed, Some(number))) => number + 1,
             Some((State::Locked, _)) => {
                 return Err(Refusal::State(format!("{key} is locked")));
             }
             Some(_) => return Err(Refusal::Exists(key.to_owned())),
         };
-        let version = version.map_err(|error| Refusal::Defect(error.into()))?;
+        let version = self.unused(key, number).await?;
         record.keys.push(version.clone());
         self.write(record, Outcome::Requested).await?;
         let created = self.add(version, kind, at_once()).await?;

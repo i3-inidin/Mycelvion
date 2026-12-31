@@ -1092,6 +1092,7 @@ dependencies = [
  "http",
  "mycelvion-callctx",
  "mycelvion-contract",
+ "mycelvion-identity",
  "mycelvion-jose-pq",
  "mycelvion-service",
  "mycelvion-wire",

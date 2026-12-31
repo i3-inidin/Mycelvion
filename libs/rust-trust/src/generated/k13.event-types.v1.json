@@ -863,7 +863,7 @@
   },
   {
    "type": "k18.key.destroyed",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k18"
    ],
@@ -4358,6 +4358,31 @@
     "properties": {
      "certificate": {
       "$ref": "#/$defs/common.Id"
+     },
+     "subject": {
+      "type": "string",
+      "enum": [
+       "ring",
+       "key"
+      ]
+     },
+     "keys": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "data_subject_erasure",
+       "retention_end",
+       "compromise",
+       "replacement"
+      ]
      },
      "grade": {
       "type": "string",
