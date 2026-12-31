@@ -90,6 +90,14 @@ type Program struct {
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
 	Checks  [][]string        `json:"checks"`
+	// Prepares is what makes the tables of the program before it starts.
+	Prepares *Preparation `json:"prepares"`
+}
+
+// Preparation is an image and its commands that bring the database of a program to its version.
+type Preparation struct {
+	Image    string     `json:"image"`
+	Commands [][]string `json:"commands"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.

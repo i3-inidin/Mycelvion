@@ -157,7 +157,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
 | `k06.runtime.v1` | K06 | K01, K07, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |
 | `k06.events.v1` | K06 | K01, K07, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k06-events.asyncapi.yaml) |
-| `k07.workflow.v1` | K07 | K01, K06, K08, K15, apps (hooks) | OpenAPI | draft (stage 2), [file](../contracts/k07-workflow.openapi.yaml) |
+| `k07.workflow.v1` | K07 | K01, K08, apps (hooks) | OpenAPI | draft (stage 2), [file](../contracts/k07-workflow.openapi.yaml) |
 | `k07.definition.v1` | K07 | K04, K07, K08 | JSON Schema | draft (stage 2), [file](../contracts/k07-definition.schema.yaml) |
 | `k07.events.v1` | K07 | K01, K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k07-events.asyncapi.yaml) |
 | `k08.builder.v1` | K08 | K01, K04, K06 | OpenAPI | draft (stage 2), [file](../contracts/k08-builder.openapi.yaml) |

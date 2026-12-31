@@ -100,7 +100,7 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 		t.Error("the companion or its contract is missing")
 	}
 	other := `{"unit": "k06-controller", "workload": "k06", "provides": [], "calls": [], "programs": ["k05-cache"]}`
-	open := strings.Replace(cache, `"calls": []`, `"calls": [], "database": true`, 1)
+	open := strings.Replace(cache, `"calls": []`, `"calls": [], "outside": "its supplier"`, 1)
 	second := strings.Replace(before, "k18-companion", "k18-second", 1)
 	for fault, units := range map[string]map[string]string{
 		"no unit may use the program k05-cache":               {"k18-companion": before, "k05-cache": cache},
@@ -168,6 +168,31 @@ func TestAProgramCallsOnlyWhatItsDescriptionNames(t *testing.T) {
 	units["k05-index"] = strings.Replace(index, "k14.halt.v1", "k05.assistant.v1", 1)
 	if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), "k05-index is not a consumer") {
 		t.Errorf("a call that no contract allows: %v", err)
+	}
+}
+
+func TestAProgramCanHaveADatabaseAndMakesItsTables(t *testing.T) {
+	const image = "example.org/cache-tools:1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	preparing := strings.Replace(cache, `"memory"`,
+		`"prepares": {"image": "`+image+`", "commands": [["/bin/setup", "tables"]]}, "memory"`, 1)
+	keeping := strings.Replace(preparing, `"calls": []`, `"calls": [], "database": true`, 1)
+	units := map[string]string{"k18-companion": before, "k05-cache": keeping, "k05-assistant": usesCache}
+	loaded, err := load(t, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unit := range loaded.Units {
+		if unit.Program == nil {
+			continue
+		}
+		prepares := unit.Program.Prepares
+		if unit.Keeper != "k05-cache" || prepares == nil || prepares.Image != image || len(prepares.Commands) != 1 {
+			t.Errorf("the program is %+v, prepared by %+v", unit, prepares)
+		}
+	}
+	units["k05-cache"] = preparing
+	if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), "k05-cache/unit.json") {
+		t.Errorf("tables without a database: %v", err)
 	}
 }
 

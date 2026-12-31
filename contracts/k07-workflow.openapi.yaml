@@ -5,288 +5,287 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
-  description: "Workflow definitions, runs, person tasks and inbound app hooks (K07 LLD). A run belongs\
-    \ to one person; approvals are the approver's own decisions (I-06).\n"
+  version: "0.4.0"
+  description: >
+    Workflow definitions, runs, tasks for people and the hooks of apps (K07 LLD). A run belongs to one
+    person. What somebody decides in a task is their own decision in their own session and never that of
+    an agent (I-06). A run that cannot go on says why, with the first cause (ADR-0042). Data types:
+    k07-workflow.schemas.yaml; definitions: k07-definition.schema.yaml; errors: k07-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k07.workflow.v1
-  x-mycelvion-consumers:
-  - k01
-  - k06
-  - k08
-  - k15
+  x-mycelvion-consumers: [k01, k08]
 servers:
-- url: "https://k07-workflows.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k07-workflow.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Definitions
-- name: Runs
-- name: Tasks
-- name: Hooks
+  - name: Definitions
+  - name: Runs
+  - name: Tasks
+  - name: Hooks
 paths:
   /v1/definitions:
     get:
-      tags:
-      - Definitions
+      tags: [Definitions]
       operationId: listDefinitions
-      description: "List definitions. Returns: admitted definitions visible to the caller."
+      summary: Definitions that the caller may start (K03 workflow.start)
+      description: >
+        The definitions that are admitted in the area of the caller and that K03 lets the caller start
+        (workflow.start), by their names, with what a run needs to be started.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Admitted definitions visible to the caller
+          description: Definitions with the version that a new run would use
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/DefinitionInfo"
+                maxItems: 1000
+                items: { $ref: "k07-workflow.schemas.yaml#/$defs/DefinitionInfo" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Definitions
+      tags: [Definitions]
       operationId: registerDefinition
-      summary: Validates and registers a version in K04 (kind workflow); admission follows there
-      description: "Validates and registers a version in K04 (kind workflow); admission follows there."
+      summary: Check a definition and register it as a version in K04 (kind workflow)
+      description: >
+        Checks a definition completely (K07 LLD 2.1), registers it in K04 and asks for its admission in the
+        area of the caller, all with the rights of the caller (K03 registry.manage). Somebody else admits
+        it there. The first version of a name also makes the entry; the caller owns it and answers for it.
+        The same Idempotency-Key goes on where an attempt has stopped.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+        - name: risk_class
+          in: query
+          description: Risk class of the entry; required for the first version of a name, ignored later
+          schema: { $ref: "k04-registry.schemas.yaml#/$defs/RiskClass" }
       requestBody:
         required: true
         content:
           application/yaml:
-            schema:
-              $ref: k07-definition.schema.yaml
+            schema: { $ref: "k07-definition.schema.yaml" }
       responses:
         "201":
-          description: "Registered, admission pending"
+          description: >
+            Registered. The state is proposed, or admitted when nothing but the description has changed and
+            the version took over the admission of the one before it (K04 LLD 2.2)
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/DefinitionInfo"
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+              schema: { $ref: "k07-workflow.schemas.yaml#/$defs/DefinitionInfo" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/runs:
     post:
-      tags:
-      - Runs
+      tags: [Runs]
       operationId: startRun
-      description: "Start run. Returns: started."
+      x-mycelvion-consumers: [k01]
+      summary: Start a run of an admitted definition (K03 workflow.start)
+      description: >
+        Starts a run that belongs to the caller. Before that, everything is checked that every way of
+        starting checks: the admission of the version, halts, the right of the person, the inputs, and the
+        delegations that the steps need (K07 LLD 3).
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - definition
-              - inputs
-              properties:
-                definition:
-                  type: string
-                version:
-                  type: string
-                inputs:
-                  type: object
+            schema: { $ref: "k07-workflow.schemas.yaml#/$defs/RunNew" }
       responses:
         "201":
-          description: Started
+          description: Started and evidenced
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRun"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { $ref: "k07-workflow.schemas.yaml#/$defs/WorkflowRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
     get:
-      tags:
-      - Runs
+      tags: [Runs]
       operationId: listRuns
-      description: "List runs. Returns: runs of the caller."
+      x-mycelvion-consumers: [k01]
+      summary: Runs that belong to the caller, the newest first
+      description: >
+        Runs that belong to the caller, the newest first, without their steps. Runs that have ended are
+        there for 30 days.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: definition
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: state
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - running
-          - waiting
-          - completed
-          - failed
-          - cancelled
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: definition, in: query, schema: { $ref: "k07-definition.schema.yaml#/$defs/Key" } }
+        - { name: state, in: query, schema: { $ref: "k07-workflow.schemas.yaml#/$defs/RunState" } }
+        - $ref: "#/components/parameters/Before"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Runs of the caller
+          description: Runs; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/WorkflowRun"
-  "/v1/runs/{run}":
+                items: { $ref: "k07-workflow.schemas.yaml#/$defs/WorkflowRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{run}:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowRun"
     get:
-      tags:
-      - Runs
+      tags: [Runs]
       operationId: getRun
-      description: "Get run. Returns: run with step states."
+      x-mycelvion-consumers: [k01]
+      summary: One run of the caller with its steps
+      description: One run of the caller with every step of its definition and, if it stands still, the reason.
       parameters:
-      - name: run
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Run with step states
+          description: Run with its steps
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRun"
-  "/v1/runs/{run}/cancel":
+              schema: { $ref: "k07-workflow.schemas.yaml#/$defs/WorkflowRun" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{run}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowRun"
     post:
-      tags:
-      - Runs
+      tags: [Runs]
       operationId: cancelRun
-      description: "Cancel run. Returns: cancelling."
+      x-mycelvion-consumers: [k01]
+      summary: End a run before its time; only the person it belongs to
+      description: >
+        Ends a run of the caller. No further step begins and its open tasks end. What a step has set going
+        elsewhere is told to stop; what has been done stays done. Cancelling twice is the same as once.
       parameters:
-      - name: run
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
-        "202":
-          description: Cancelling
+        "202": { description: Cancelled and evidenced; what runs elsewhere is stopping }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/tasks:
     get:
-      tags:
-      - Tasks
+      tags: [Tasks]
       operationId: listMyTasks
-      summary: Open tasks for the caller (directly or through a group)
-      description: "Open tasks for the caller (directly or through a group)."
+      x-mycelvion-consumers: [k01]
+      summary: Open tasks that the caller may complete, themselves or as a member of a group
+      description: >
+        Open tasks for the caller, those due first in front. Tasks for a group are there when K03 lets the
+        caller complete them (task.complete), but not when four eyes keep the caller out of them. What a
+        task is about is only in getTask.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Tasks
+          description: Open tasks
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/Task"
-  "/v1/tasks/{task}/complete":
-    post:
-      tags:
-      - Tasks
-      operationId: completeTask
-      summary: "Only by the assignee, as a person (no agent token)"
-      description: "Only by the assignee, as a person (no agent token)."
+                maxItems: 200
+                items: { $ref: "k07-workflow.schemas.yaml#/$defs/Task" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/tasks/{task}:
+    parameters:
+      - $ref: "#/components/parameters/Task"
+    get:
+      tags: [Tasks]
+      operationId: getTask
+      x-mycelvion-consumers: [k01]
+      summary: A task with everything that the person sees for it
+      description: >
+        A task that the caller may complete, or that the caller has completed, with its form, the content
+        that belongs to it and the binding of a decision.
       parameters:
-      - name: task
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Task with its content
+          content:
+            application/json:
+              schema: { $ref: "k07-workflow.schemas.yaml#/$defs/TaskDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/tasks/{task}/complete:
+    parameters:
+      - $ref: "#/components/parameters/Task"
+    post:
+      tags: [Tasks]
+      operationId: completeTask
+      x-mycelvion-consumers: [k01]
+      summary: Decide or fill in a task, as a person and never as an agent
+      description: >
+        Completes a task as the person in whose session the call is made. The first one who completes a task
+        of a group has done it for all. A decision counts only for the binding that the person has seen.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - outcome
-              properties:
-                outcome:
-                  type: string
-                reason:
-                  type: string
-                  maxLength: 2000
-                  description: Required when the task's decision has reason_required
-                binding:
-                  $ref: "common.yaml#/$defs/Hash"
-                  description: The binding hash the decider saw; must match the task's current binding
-                values:
-                  type: object
-                  description: "Validated against the task's form schema"
+            schema: { $ref: "k07-workflow.schemas.yaml#/$defs/TaskResult" }
       responses:
         "200":
-          description: Completed
+          description: Completed and evidenced
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/Task"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  "/v1/hooks/{app}":
+              schema: { $ref: "k07-workflow.schemas.yaml#/$defs/Task" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/hooks/{app}:
     post:
-      tags:
-      - Hooks
+      tags: [Hooks]
       operationId: receiveHook
       summary: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id"
       description: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id."
       security: []
       parameters:
-      - name: app
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: Mycelvion-Signature
-        in: header
-        required: false
-        schema:
-          type: string
+        - name: app
+          in: path
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - name: Mycelvion-Signature
+          in: header
+          required: false
           description: "HMAC-SHA256 over the body, as t=<unix>,v1=<hex>"
+          schema: { type: string, maxLength: 200 }
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
+            schema: { type: object }
           application/cloudevents+json:
-            schema:
-              type: object
+            schema: { type: object }
       responses:
-        "202":
-          description: Accepted
-        "401":
-          description: Signature invalid
-        "409":
-          description: Duplicate event
+        "202": { description: Accepted }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -298,183 +297,30 @@ components:
       bearerFormat: JWT
       description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
   parameters:
-    Purpose:
-      name: Mycelvion-Purpose
-      in: header
-      required: true
-      schema:
-        type: string
-    Run:
-      name: Mycelvion-Run
-      in: header
-      required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
-    Idempotency:
-      name: Idempotency-Key
-      in: header
-      required: true
-      schema:
-        type: string
-        maxLength: 128
+    Purpose: { name: Mycelvion-Purpose, in: header, required: true, schema: { type: string } }
+    Run: { name: Mycelvion-Run, in: header, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    Idempotency: { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 128 } }
+    WorkflowRun: { name: run, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    Task: { name: task, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    Before:
+      name: before
+      in: query
+      description: Go on after this run, the last one of the page before
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
   responses:
     Invalid:
-      description: Invalid request or not found
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+      description: Invalid request
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
+    NotFound:
+      description: "Not there, or the caller may not know that it is"
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Conflict:
       description: Conflict with the current state or idempotency key
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    DefinitionInfo:
-      type: object
-      required:
-      - name
-      - version
-      - state
-      properties:
-        name:
-          type: string
-        version:
-          type: string
-        purpose:
-          type: string
-        registry_entry:
-          $ref: "common.yaml#/$defs/Id"
-        state:
-          type: string
-          enum:
-          - proposed
-          - admitted
-          - suspended
-          - revoked
-    WorkflowRun:
-      type: object
-      required:
-      - id
-      - definition
-      - version
-      - state
-      - person
-      - started
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        definition:
-          type: string
-        version:
-          type: string
-        state:
-          type: string
-          enum:
-          - running
-          - waiting
-          - completed
-          - failed
-          - cancelled
-        person:
-          type: string
-          description: Pseudonym of the person the run belongs to
-        trigger:
-          $ref: "common.yaml#/$defs/Id"
-        steps:
-          type: array
-          items:
-            type: object
-            required:
-            - id
-            - state
-            properties:
-              id:
-                type: string
-              state:
-                type: string
-                enum:
-                - pending
-                - running
-                - waiting
-                - done
-                - skipped
-                - failed
-              session:
-                $ref: "common.yaml#/$defs/Id"
-              action:
-                $ref: "common.yaml#/$defs/Id"
-              task:
-                $ref: "common.yaml#/$defs/Id"
-              flags:
-                type: object
-                properties:
-                  untrusted_input:
-                    type: boolean
-                  sensitive_data:
-                    type: boolean
-                  external_effect:
-                    type: boolean
-        started:
-          $ref: "common.yaml#/$defs/Timestamp"
-        ended:
-          $ref: "common.yaml#/$defs/Timestamp"
-    Task:
-      type: object
-      required:
-      - id
-      - run
-      - step
-      - state
-      - form
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        run:
-          $ref: "common.yaml#/$defs/Id"
-        step:
-          type: string
-        title:
-          type: string
-        form:
-          type: object
-          description: JSON Schema of the input form
-        outcomes:
-          type: array
-          items:
-            type: string
-        binding:
-          $ref: "common.yaml#/$defs/Hash"
-          description: Hash of the bound content for decision tasks (K07 LLD 3.1)
-        four_eyes:
-          type: boolean
-        reason_required:
-          type: boolean
-        context:
-          type: array
-          description: "References the assignee may open (K09 passages, K11 action previews)"
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-          - open
-          - done
-          - timed_out
-          - cancelled
-        due:
-          $ref: "common.yaml#/$defs/Timestamp"
+      description: Halted, or a dependency (K13, K03, K04, K14) unavailable; the caller must halt, not retry blindly
+      content: { application/problem+json: { schema: { $ref: "common.yaml#/$defs/Problem" } } }

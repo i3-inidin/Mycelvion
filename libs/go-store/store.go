@@ -26,6 +26,8 @@ import (
 const (
 	connectTimeout = 5 * time.Second
 	pingTimeout    = time.Second
+	// unitConnections is how many connections a unit uses when no setting says otherwise.
+	unitConnections = 10
 	// lastTimeout bounds what is done at the end of a unit.
 	lastTimeout = 5 * time.Second
 	// serverLimit ends a statement or an open transaction that its unit has forgotten.
@@ -76,7 +78,7 @@ func Open(
 	if failure == "" {
 		failure = "unavailable.provider"
 	}
-	settings, err := configure(base)
+	settings, err := configure(base, unitConnections)
 	if err != nil {
 		return nil, err
 	}
@@ -147,14 +149,14 @@ func (s *Store) end(ctx context.Context, log *slog.Logger) {
 	}
 }
 
-// configure reads the settings of the connection. Nothing comes from the variables that PostgreSQL
-// clients read by themselves.
-func configure(base *unit.Base) (*pgxpool.Config, error) {
+// configure reads the settings of the connection; standard is the number of connections without a setting.
+// Nothing comes from the variables that PostgreSQL clients read by themselves.
+func configure(base *unit.Base, standard int) (*pgxpool.Config, error) {
 	address := base.Settings.Endpoint("DATABASE_ADDRESS")
 	name, user := base.Settings.Text("DATABASE_NAME"), base.Settings.Text("DATABASE_USER")
 	password := strings.TrimSpace(string(base.Settings.File("DATABASE_PASSWORD_FILE")))
 	server := base.Settings.Optional("DATABASE_SERVER", "k18-database")
-	connections := base.Settings.Number("DATABASE_CONNECTIONS", 10, 1, 200)
+	connections := base.Settings.Number("DATABASE_CONNECTIONS", standard, 1, 200)
 	if err := base.Settings.Err(); err != nil {
 		return nil, err
 	}

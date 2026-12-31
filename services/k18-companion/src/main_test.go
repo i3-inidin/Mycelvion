@@ -1,20 +1,28 @@
 // Tests of the running companion: a program in the test process, units that call it over real
-// connections, and the stand-in of K13.
+// connections, the stand-in of K13, and a database in a container.
 
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
+
+func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // program is a program that is not ours.
 func program(t *testing.T) *httptest.Server {
@@ -124,6 +132,28 @@ func TestNobodyElseGetsTheCertificateOfAProgram(t *testing.T) {
 	settings["PROGRAM_OUTBOUND_LISTEN"] = "0.0.0.0:0"
 	if err := kernel.Start(component("k09-search"), settings).Wait(); !errors.Is(err, errOpenToAll) {
 		t.Errorf("a listener for everyone gives %v", err)
+	}
+	settings = settingsOf(program(t))
+	settings["DATABASE_ADDRESS"], settings["PROGRAM_DATABASE_LISTEN"] = "k18-database:5432", "0.0.0.0:0"
+	if err := kernel.Start(component("k09-search"), settings).Wait(); !errors.Is(err, errOpenToAll) {
+		t.Errorf("a database for everyone gives %v", err)
+	}
+}
+
+func TestAProgramFindsItsDatabaseAtItsCompanion(t *testing.T) {
+	kernel, settings := trusttest.New(t), settingsOf(program(t))
+	maps.Copy(settings, storetest.Settings(t, kernel.Installation))
+	settings["PROGRAM_DATABASE_LISTEN"] = "127.0.0.1:0"
+	started := kernel.Start(component("k09-search"), settings)
+	started.Address()
+	address := started.Log.Attribute(t, "the program has a database", "address")
+	connection, err := pgx.Connect(t.Context(), "postgres://anybody@"+address+"/index?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = connection.Close(context.WithoutCancel(t.Context())) }()
+	if _, err := connection.Exec(t.Context(), "CREATE TABLE document (id integer PRIMARY KEY)"); err != nil {
+		t.Errorf("the program cannot use its database: %v", err)
 	}
 }
 
