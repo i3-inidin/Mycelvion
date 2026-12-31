@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 |
+| **Version** | 31 Dec 2026, draft 0.6 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -31,6 +31,7 @@ The operation says what somebody wants, so it has the purpose:
 | Purpose | Operations of `k01.api.v1` and `k01.web.v1` |
 |---|---|
 | `answer-question` | Conversations, questions, search, passages |
+| `learn` | What a person thinks of an answer (`giveFeedback`) |
 | `act-on-behalf` | Tasks of the personal assistant, requests to agents |
 | `personal-memory` | What belongs to the person: delegations, budgets, assistant, referrals, standing orders, inbox, activity, and the directory of agents |
 | `audit` | Requests about the person's own data (`privacyRequest`) |
