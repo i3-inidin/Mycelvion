@@ -151,6 +151,7 @@ func (r *release) follow(
 	database.Last(instance.Leave)
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
+	base.Health.AddNotice("rules without effect", r.book.Overruled)
 	base.Health.AddNotice("comparison with the evidence chain", r.book.Uncompared)
 	r.administration.Store, r.administration.Proofs = kept, history
 	r.administration.Instances, r.administration.Signer = instance, signer
@@ -187,8 +188,8 @@ func unpack(switched *switches.Switches) (*release, error) {
 	}}, nil
 }
 
-// state says in one word how the unit is: a unit that is not ready halts every question, and one with
-// a notice, e.g. without the event transport, still decides.
+// state says in one word how the unit is. One that is not ready halts, and decides at most what the shipped rules
+// decide alone. One with a notice, e.g. without the event transport, still decides everything.
 func state(report unit.Report) string {
 	switch {
 	case !report.Ready:

@@ -11,7 +11,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
 // Instances are the running instances of the unit. Each of them answers questions, so the rules change
@@ -87,52 +86,52 @@ func (a *Administration) switchTo(
 		if err := a.Instances.Confirm(ctx, preparation); err != nil {
 			return Step{}, err
 		}
-		found, sets, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
-		if err != nil {
-			return Step{}, err
-		}
-		rules, err := sets.Apply(a.Switches.On(version.Area))
+		found, rules, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
 		if err != nil {
 			return Step{}, err
 		}
 		version = found
 		version.State, version.Signature = Active, signature
-		return a.prove(ctx, change, version, rules.Version)
+		return a.prove(ctx, change, version, rules)
 	})
 	return version, err
 }
 
-// consider returns a version and the sets of its area with it in force, or why the step is not possible.
-// Its checks run again, because the other sets of the area may have changed since the proposal. That two
-// people stand behind these rules says the evidence chain and not the store.
+// consider returns a version and the name of the rules in its area with it in force, or why the step is not
+// possible. Its checks run again, because the other sets of the area may have changed since the proposal.
+// That two people stand behind these rules says the evidence chain and not the store. An area that contradicts
+// the chain can be put right one set after the other: while another set is wrong, the area goes on halting, so
+// the rules have no name.
 func (a *Administration) consider(
 	ctx context.Context, area wire.Area, set string, number int, change Change,
-) (*Version, *policy.Sets, error) {
+) (*Version, string, error) {
 	version, err := a.Store.Find(ctx, set, number)
 	if err != nil {
-		return nil, nil, err
+		return nil, "", err
 	}
 	if version == nil || version.Area != area {
-		return nil, nil, ErrUnknown
+		return nil, "", ErrUnknown
 	}
-	others, err := a.Store.Active(ctx, area)
+	others, disputed, err := a.Proofs.Proven(ctx, area, a.Store.Active)
 	if err != nil {
-		return nil, nil, err
+		return nil, "", err
 	}
-	replaced := 0
-	for _, other := range others {
-		if other.Set == set {
-			replaced = other.Number
-		}
-	}
-	if err := version.canCome(change, replaced); err != nil {
-		return nil, nil, err
+	if err := version.canCome(change, inForce(set, others, disputed)); err != nil {
+		return nil, "", err
 	}
 	if err := a.Proofs.Approved(ctx, *version); err != nil {
-		return nil, nil, err
+		return nil, "", err
 	}
 	sets, err := a.Checker.Check(*version, others)
-	return version, sets, err
+	delete(disputed, set)
+	if err != nil || len(disputed) > 0 {
+		return version, "", err
+	}
+	rules, err := sets.Apply(a.Switches.On(area))
+	if err != nil {
+		return nil, "", err
+	}
+	return version, rules.Version, nil
 }
 
 // canCome returns an error unless the version can take the place of the one that is in force, or show
@@ -142,7 +141,7 @@ func (v Version) canCome(change Change, replaced int) error {
 		return ErrState
 	}
 	if change != ToRollBack && v.BasedOn != replaced {
-		return ErrVersion
+		return WrongBase{replaced}
 	}
 	return nil
 }
