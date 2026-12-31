@@ -13,8 +13,8 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.2 | the errors of the unit |
 | `k20.events.v1` | 0.6 | published: `k20.blocked`; `k20.probe.failed` is not built yet |
-| `k20.configuration.v1` | 0.6 | the document of the operator |
-| `k11.action-types.v1` | 0.8 | the parameters of the action types of the product; compiled in |
+| `k20.configuration.v1` | 0.5 | the document of the operator |
+| `k11.action-types.v1` | 0.7 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
 | `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |

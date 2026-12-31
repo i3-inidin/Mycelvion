@@ -22,7 +22,7 @@
 # Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 x-mycelvion-consumers: [k03, k06, k16, k20]
-version: 0.8.0
+version: 0.7.0
 addresses:
   # Only the plain form: no display name, quoted part, comment or address of a machine, because two
   # programs could read those differently. Domains with other letters are in their ASCII form.
