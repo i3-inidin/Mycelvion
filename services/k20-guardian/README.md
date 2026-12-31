@@ -50,7 +50,7 @@ The unit reads the document once, when it starts. A document that does not match
 
 ## Operations
 
-**An installation can have only one guardian for now**, and so only one tool behind it: all guardians would share a name and the subject of their events, and one could report for another that nothing was sent ([LLD](../../docs/components/K20-guardians/lld.md) 5.1, L20-10). Nothing checks this yet. Several instances of the one guardian are no problem.
+**An installation can have only one guardian for now**, and so only one tool behind it: all guardians would share a name and the subject of their events, and one could report for another that nothing was sent ([LLD](../../docs/components/K20-guardians/lld.md) 5.1, L20-10). K11 does not start with a second one in its configuration. Several instances of the one guardian are no problem.
 
 Health as in every unit; without a current halt state, prohibitions that count, or its database the unit is not ready. One log line for each request, without content; requests to the tool have the operation `forward` there and in the measurements, and questions about the routes `routes`. `refusals` counts what an agent wanted and did not get, by agent, tool, type of the action and code, when the signature of the action token is valid. The header `Mycelvion-Guardian` of an answer says whether the tool has given it.
 

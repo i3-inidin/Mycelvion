@@ -21,7 +21,7 @@
 | Memory | Which tokens were used here (2.5); what each agent has sent to each recipient domain (external) or recipient address (internal) in 24 h | Rust, PostgreSQL of its own |
 | Prober | Sends forbidden test actions to canary targets every 15 min | Rust job |
 
-A guardian stands before exactly one tool and has one translator (K20-D5). They all are the same unit, `k20-guardian`, with different configurations (5.1). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several.
+A guardian stands before exactly one tool and has one translator (K20-D5). They all are the same unit, `k20-guardian`, with different configurations (5.1). Its certificate carries the name `k20`. Later, when an installation can have several (5.1), it will be `k20-<name>`.
 
 ---
 
@@ -229,7 +229,7 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 
 The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; a target whose resource cannot be in a path (2.1); two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself. Two resources that differ only in upper and lower case are two targets here, although a tool may take them for one; whoever writes the document has to know that.
 
-**Only one guardian for now.** An installation can have only one guardian, and so only one tool behind a guardian, until each of them has a subject of its own for its events (2.8, L20-10). The unit has the fixed name `k20` in its certificate, so nobody could tell a second one from the first. Nothing checks this yet; whoever sets up the installation has to keep to it.
+**Only one guardian for now.** An installation can have only one guardian, and so only one tool behind a guardian, until each of them has a subject of its own for its events (2.8, L20-10). The unit has the fixed name `k20` in its certificate, so nobody could tell a second one from the first. K11, which believes the events, refuses a second guarded tool and any other name at its start (K11 LLD 2.5).
 
 The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
 
