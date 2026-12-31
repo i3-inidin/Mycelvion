@@ -19,6 +19,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -42,6 +43,9 @@ type Visitor struct {
 	Areas []wire.Area
 	// Failure is the error with which K02 sends the browser back instead, such as access_denied.
 	Failure string
+	// Halted says that a halt stops the sign-in: the browser comes back with temporarily_unavailable and
+	// the class of the error.
+	Halted bool
 }
 
 // signIn is what K02 knows about a sign-in, from the pushed request to the end of the session.
@@ -157,9 +161,13 @@ func (i *Issuer) callback(_ context.Context, request *server.Request) (*server.A
 	begun.visitor = i.visitor
 	i.mu.Unlock()
 	back := url.Values{"state": {begun.request.Get("state")}, "iss": {i.Address}}
-	if begun.visitor.Failure != "" {
+	switch {
+	case begun.visitor.Halted:
+		back.Set("error", unavailable)
+		back.Set("error_class", string(problem.Halted))
+	case begun.visitor.Failure != "":
 		back.Set("error", begun.visitor.Failure)
-	} else {
+	default:
 		begun.at, begun.session = time.Now(), wire.NewID()
 		back.Set("code", i.next(begun))
 	}
