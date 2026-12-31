@@ -258,12 +258,12 @@ $defs:
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       unchecked:
         description: >
-          What K11 could not check yet, by the names of its dry run, e.g. autonomy; empty when there is
-          nothing. If it names something, the action can still be denied for it after the decision, and K01
-          says so to the person. It is no part of the binding
+          What K11 could not check yet, by the names of its dry run (K11 LLD 3.6); empty when there is
+          nothing. If it names something, the action can still be denied for it after the decision, or be
+          referred to a person, and K01 says so. It is no part of the binding
         type: array
         uniqueItems: true
-        items: { type: string, pattern: "^[a-z][a-z_]{0,31}$" }
+        items: { type: string, enum: [autonomy, access, time, data_class] }
   TaskResult:
     type: object
     required: [outcome]

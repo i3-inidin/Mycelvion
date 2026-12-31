@@ -47,20 +47,25 @@ func TestAPersonSeesWhatK11HasAnswered(t *testing.T) {
 
 func TestAPersonLearnsWhatK11CouldNotCheck(t *testing.T) {
 	expected := bind(t, open(t), sight())
-	for _, unchecked := range [][]string{nil, {"autonomy"}} {
-		answer := said(task.Allow)
-		answer.Unchecked = unchecked
+	for unchecked, result := range map[task.Gap]task.Verdict{
+		"": task.Allow, task.Autonomy: task.Refer, task.Access: task.Allow, task.Time: task.Allow,
+		task.DataClass: task.Refer,
+	} {
+		answer := said(result)
+		if unchecked != "" {
+			answer.Unchecked = []task.Gap{unchecked}
+		}
 		preview, err := task.Previewed(planned, "2.1.0", answer)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if preview.Unchecked == nil || !slices.Equal(preview.Unchecked, unchecked) {
-			t.Errorf("K11 could not check %v, and the person sees %#v", unchecked, preview.Unchecked)
+		if preview.Unchecked == nil || !slices.Equal(preview.Unchecked, answer.Unchecked) {
+			t.Errorf("K11 could not check %q, and the person sees %#v", unchecked, preview.Unchecked)
 		}
 		seen := sight()
 		seen.Preview = preview
 		if bound := bind(t, open(t), seen); bound != expected {
-			t.Errorf("%v: the binding is %s, and what is unchecked is no part of it", unchecked, bound)
+			t.Errorf("%q: the binding is %s, and what is unchecked is no part of it", unchecked, bound)
 		}
 	}
 }
@@ -68,6 +73,7 @@ func TestAPersonLearnsWhatK11CouldNotCheck(t *testing.T) {
 func TestNobodyDecidesAboutADeniedAction(t *testing.T) {
 	byRule := said(task.Deny)
 	byRule.Denial = task.Denial{Step: "rulebook", Rules: []string{"orders@1"}}
+	byRule.Unchecked = []task.Gap{task.Autonomy}
 	for name, answer := range map[string]task.Answer{
 		"by a rule":         byRule,
 		"by the validation": {Result: task.Deny, Denial: task.Denial{Step: "validation", Reason: "tool_not_admitted"}},
@@ -94,6 +100,7 @@ func TestAnAnswerWithAGapIsNoPreview(t *testing.T) {
 		"not complete":      func(answer *task.Answer) { answer.Complete = false },
 		"no parameters":     func(answer *task.Answer) { answer.Parameters = nil },
 		"no hash":           func(answer *task.Answer) { answer.Hash = "" },
+		"an unknown gap":    func(answer *task.Answer) { answer.Unchecked = []task.Gap{task.Time, "weather"} },
 	} {
 		answer := said(task.Allow)
 		change(&answer)

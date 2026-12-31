@@ -22,6 +22,23 @@ const (
 	Deny  Verdict = "deny"
 )
 
+// Gap names something that K11 could not look at in a dry run, although it counts.
+type Gap string
+
+// The gaps: how far the agent goes alone, what K03 decides, the time of the declaration, and the data
+// class.
+const (
+	Autonomy  Gap = "autonomy"
+	Access    Gap = "access"
+	Time      Gap = "time"
+	DataClass Gap = "data_class"
+)
+
+// isKnown reports whether K01 has words for it.
+func (g Gap) isKnown() bool {
+	return g == Autonomy || g == Access || g == Time || g == DataClass
+}
+
 // Answer is what K11 says about an action (DryRunResult in its contract).
 type Answer struct {
 	Result Verdict `json:"result"`
@@ -29,8 +46,8 @@ type Answer struct {
 	Complete   bool           `json:"complete"`
 	Parameters jsontext.Value `json:"parameters"`
 	Hash       wire.Hash      `json:"params_hash"`
-	// Unchecked names what K11 could not look at, because nobody knows it before the action is declared.
-	Unchecked []string `json:"unchecked"`
+	// Unchecked names what K11 could not look at.
+	Unchecked []Gap `json:"unchecked"`
 	// Denial is there after Deny. K11 denies only what it would deny whatever Unchecked turns out to be.
 	Denial
 }
@@ -68,14 +85,15 @@ type Preview struct {
 	// Hash is that of the parameters, from the same answer. K07 never works it out itself.
 	Hash wire.Hash `json:"params_hash"`
 	// Unchecked is what K11 could not look at. It is never nil, so the page always gets an answer. As long as
-	// it names something, the action can still be denied for it, and the person has to know that.
-	Unchecked []string `json:"unchecked"`
+	// it names something, the action can still be denied for it or referred to a person, and whoever decides
+	// has to know that.
+	Unchecked []Gap `json:"unchecked"`
 }
 
 // Previewed returns the preview of an action with the version of its tool about which K11 was asked. When K11
 // denies the action, there is nothing to decide about, so nobody gets a task; the error is then Denied. What
-// K11 could not check is no denial: the preview says so. K07 always gives the parameters, so an answer that is
-// not complete is a fault and no preview.
+// K11 could not check is no denial: the preview says so, and a name that nobody could explain is a fault. K07
+// always gives the parameters, so an answer that is not complete is a fault and no preview.
 func Previewed(planned definition.Planned, version string, said Answer) (*Preview, error) {
 	if said.Result == Deny {
 		return nil, &Denied{said.Denial}
@@ -83,9 +101,12 @@ func Previewed(planned definition.Planned, version string, said Answer) (*Previe
 	preview := &Preview{
 		Result: said.Result, ActionType: planned.ActionType, Tool: planned.Tool + "@" + version,
 		Target: planned.Target, Parameters: said.Parameters, Hash: said.Hash,
-		Unchecked: append([]string{}, said.Unchecked...),
+		Unchecked: append([]Gap{}, said.Unchecked...),
 	}
 	known := said.Result == Allow || said.Result == Refer
+	for _, gap := range said.Unchecked {
+		known = known && gap.isKnown()
+	}
 	if !known || !said.Complete || !preview.isWhole() {
 		return nil, fmt.Errorf("K11 has not said everything about %s with %s", preview.ActionType, preview.Tool)
 	}
