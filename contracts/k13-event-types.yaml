@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.58.0
+version: 0.59.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -134,11 +134,11 @@ types:
     fields:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
-      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
-      reason: { type: code, values: [person, retention, erasure, source_deleted] }
+      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on an original or a statement that nobody can cite any more (I-09)" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended, source_unknown], note: "with claims_removed: source_deleted: the original is deleted, or the statement ended with one; statement_ended: K09 says that the statement is not in force any more, e.g. rejected or replaced; source_unknown: K09 does not know what the claims rested on, e.g. after a restore" }
       questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
-      original: { type: id, note: "with source_deleted: the object or statement of K09" }
+      original: { type: id, note: "with claims_removed: the object or statement of K09" }
       claims: { type: number, note: "with claims_removed: how many were taken out" }
   w.ingest:
     version: 1
