@@ -24,8 +24,19 @@ pub struct Stored {
     pub time: Timestamp,
     /// The version of its type.
     pub version: u32,
+    /// The name in the certificate of the unit that wrote it: `spiffe://<installation>/<unit>`.
+    pub source: String,
     /// The fields of the type as a JSON object.
     pub fields: Value,
+}
+
+impl Stored {
+    /// Returns the unit that wrote it, e.g. `k18-installer`. K13 shows a component the entries of
+    /// all its units, so whoever acts on one looks at this first.
+    #[must_use]
+    pub fn unit(&self) -> &str {
+        self.source.rsplit('/').next().unwrap_or_default()
+    }
 }
 
 /// What K13 finds in an epoch.
@@ -43,7 +54,7 @@ struct Search<'a> {
     from: Timestamp,
 }
 
-/// Finds entries of a component. With its certificate alone it finds only its own.
+/// Finds entries of a component. With its certificate alone it finds only those of its units.
 pub struct Reader {
     calls: Arc<Client>,
     catalogue: Arc<Catalogue>,
@@ -61,8 +72,9 @@ impl Reader {
     ///
     /// # Errors
     ///
-    /// Every error is a problem of the component's catalogue, normally `halted.evidence`. What was
-    /// found until then is not returned, because it is not everything.
+    /// Every error is a problem of the component's catalogue: `halted.evidence` when K13 gives no
+    /// entries, `internal.bad_response` when its answers do not fit together. What was found until
+    /// then is not returned, because it is not everything.
     pub async fn since(
         &self,
         call: &Call,
@@ -97,7 +109,8 @@ impl Reader {
             let goes_on = page.next_after.is_none_or(|next| Some(next) > after);
             if page.epoch != epoch || !goes_on {
                 let reason = format!("k13 answers something else than epoch {epoch}");
-                return Err(self.catalogue.problem("halted.evidence").because(reason));
+                let problem = self.catalogue.problem("internal.bad_response");
+                return Err(problem.because(reason));
             }
             found.extend(page.entries);
             after = page.next_after;

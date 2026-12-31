@@ -7,7 +7,7 @@ use mycelvion_callctx::Call;
 use mycelvion_contract::Problem;
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_service::{Input, Parts, Provided, Server};
-use mycelvion_trust::evidence::{self, Entry, Writer};
+use mycelvion_trust::evidence::{self, Entry, Stored, Writer};
 use mycelvion_trust::halt;
 use mycelvion_trust::local_kernel::{LocalKernel, parts};
 use mycelvion_wire::Timestamp;
@@ -17,11 +17,12 @@ use crate::HALTS;
 
 const KIND: &str = "k18.journal.section";
 
-/// Returns the evidence writer of a component.
+/// Returns the evidence writer of a unit.
 async fn writer(kernel: &LocalKernel, component: &str) -> Writer {
     let provider = evidence::provider(kernel.chain.address()).unwrap();
     let calls = kernel.installation.client(component, provider).await;
-    Writer::new(component, calls.unwrap(), catalogue(component).unwrap()).unwrap()
+    let number = component.split('-').next().unwrap();
+    Writer::new(component, calls.unwrap(), catalogue(number).unwrap()).unwrap()
 }
 
 /// Returns an entry about a section of K18's journal.
@@ -124,6 +125,24 @@ async fn a_component_finds_its_own_entries_of_all_epochs() {
     assert!(leaves.eq(written));
     let later = start.after(Duration::from_hours(1));
     assert!(reader.since(&call, KIND, later).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_entry_says_which_unit_has_written_it() {
+    let kernel = LocalKernel::start().await.unwrap();
+    let (own, call) = (writer(&kernel, "k18").await, Call::start("operations"));
+    let other = Entry::new("system.refused", json!({"code": "k18.forbidden.edge"}));
+    let of_k13 = Entry::new("system.refused", json!({"code": "k13.forbidden.edge"}));
+    let units = [("k18-installer", other), ("k13", of_k13)];
+    for (unit, entry) in units {
+        let writer = writer(&kernel, unit).await;
+        writer.write(&call, entry).await.unwrap();
+    }
+    let start = Timestamp::now().before(Duration::from_hours(1));
+    let found = own.reader().since(&call, "system.refused", start).await;
+    let found = found.unwrap();
+    let units: Vec<_> = found.iter().map(Stored::unit).collect();
+    assert_eq!(units, ["k18-installer"]);
 }
 
 #[tokio::test]

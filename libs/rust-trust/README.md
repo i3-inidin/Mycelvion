@@ -7,7 +7,7 @@ What a Rust component needs from the trust kernel, so that failing closed exists
 | Part | What it does |
 |---|---|
 | `Kernel` | Connects a unit with the parts below, from its settings |
-| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `rust-service`. `Reader` finds the component's own entries of a type since a time, over all epochs, for a component whose database was put back |
+| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `rust-service`. `Reader` finds the entries of a type that the units of the component have written since a time, over all epochs and with the unit of each, for a component whose database was put back |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `revocations` | Follows K02's cut-off list, with which `rust-callctx` checks access tokens |
 | `keys` | Keeps the verification keys of K18 for the purposes that a component names; data keys that K18 wraps and opens, with which a component seals its data and finds sealed values by an index |

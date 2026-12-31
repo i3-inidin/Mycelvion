@@ -167,7 +167,8 @@ impl Kept {
         Ok(Answer::json(StatusCode::CREATED, &accepted))
     }
 
-    /// Finds the entries of a type that the caller has written since a time, in one epoch.
+    /// Finds the entries of a type that the units of the caller's component have written since a
+    /// time, in one epoch.
     fn find(&self, request: &Request) -> Outcome {
         let problem = |code| self.catalogue.problem(code);
         let book = self.book();
@@ -185,7 +186,8 @@ impl Kept {
         let lines = lines.ok_or_else(|| problem("invalid.not_found"))?;
         let caller = request.call.caller.as_deref().unwrap_or_default();
         let is_wanted = |line: &Line| {
-            line.entry.kind == kind && line.time >= from && line.entry.source == caller
+            let is_own = number_of(&line.entry.source) == number_of(caller);
+            line.entry.kind == kind && line.time >= from && is_own
         };
         let behind = number("after").map_or(0, |after: usize| after + 1);
         let hits = lines.iter().enumerate().skip(behind);
@@ -222,7 +224,7 @@ impl Line {
             "type": entry.kind,
             "version": entry.version,
             "time": self.time,
-            "source": entry.source,
+            "source": format!("spiffe://test/{}", entry.source),
             "purpose": entry.purpose,
             "run": entry.run,
             "fields": entry.fields,
@@ -230,4 +232,9 @@ impl Line {
             "previous": Hash::sha256(b""),
         })
     }
+}
+
+/// Returns the number of the component to which a unit belongs, e.g. `k09` for `k09-ingest`.
+fn number_of(unit: &str) -> &str {
+    unit.split('-').next().unwrap_or(unit)
 }
