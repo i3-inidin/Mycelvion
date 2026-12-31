@@ -19,7 +19,11 @@ import (
 var shipped embed.FS
 
 // Product has the rules of the product in force in every area. No area can have rules of its own yet.
-type Product struct{ book *Book }
+type Product struct {
+	Rules []*Rule
+
+	book *Book
+}
 
 // NewProduct returns the shipped rules. An error is a fault of the build.
 func NewProduct() (*Product, error) {
@@ -28,7 +32,7 @@ func NewProduct() (*Product, error) {
 		return nil, err
 	}
 	book, err := NewBook(rules)
-	return &Product{book}, err
+	return &Product{rules, book}, err
 }
 
 // InForce returns the rules in force in an area.

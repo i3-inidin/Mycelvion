@@ -8,6 +8,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/actiontype"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
 
 // refusals has the code of the contract for what the domain refuses. The cause is in the log; the caller
@@ -24,6 +25,8 @@ var refusals = []struct {
 	{declaration.ErrOtherRequest, "conflict.idempotency"},
 	{declaration.ErrUnknown, "invalid.not_found"},
 	{declaration.ErrNotBuilt, "unavailable.not_built"},
+	{rulebook.ErrNotAllowed, "forbidden.denied"},
+	{rulebook.ErrNoDocument, "invalid.not_found"},
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is. When the
