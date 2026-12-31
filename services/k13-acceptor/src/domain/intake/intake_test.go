@@ -80,15 +80,16 @@ func TestWhoStandsBehindAnEntry(t *testing.T) {
 	}
 }
 
+// The type is one that any unit of K02 may write, so the name of the unit is not that of the component.
 func TestADraftCarriesTheContextOfTheCall(t *testing.T) {
-	from := signed("k05-worker")
-	draft, err := intake.NewRules(evidence.Types).Check(from, question())
+	from := signed("k02-directory")
+	draft, err := intake.NewRules(evidence.Types).Check(from, grant(person, agent))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := draft.Entry
-	if got.Source != "spiffe://test/k05-worker" || got.Run != from.Run || got.Purpose != from.Purpose ||
-		got.Area != from.Area || draft.Component != "k05" {
+	if got.Source != "spiffe://test/k02-directory" || got.Run != from.Run || got.Purpose != from.Purpose ||
+		got.Area != from.Area || draft.Component != "k02" {
 		t.Errorf("entry %+v of %s", got, draft.Component)
 	}
 }
