@@ -22,12 +22,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `fulltext` returns the entries of several passages at once.
 - `records` lists what K09 has of a source, page by page, and keeps how many items a connector left out.
 - `Source.AsksLive`: only sources of some standards can be asked in the name of a person.
+- `records` returns the deletions after a number and those of given objects, with the statements that became invalid, and the number of the last one without waiting for a change.
 
 ### Changed
 
 - An item keeps its sensitivity label instead of a data class. The class follows from the source and the catalogue of the moment, so a change of them applies to every item at once.
 - Every kind of work is taken on its own, so that what one of them waits for holds up no other. Vectors do not count for the bound of the backlog.
 - A deletion names the derivatives that are invalid with it, in its proof and with an event for each.
+- `deletion` deletes several objects at once, all or none.
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 
