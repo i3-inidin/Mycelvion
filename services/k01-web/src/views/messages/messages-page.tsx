@@ -6,6 +6,7 @@ import type { Session } from "../../domain/access/access.ts";
 import type { Count, Elsewhere, Inbox, InboxState } from "../../domain/messages/inbox.ts";
 import { canBeSeen } from "../../domain/messages/message.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
+import { AreaButton } from "../access/area-way.tsx";
 import { AgainButton } from "../again-button.tsx";
 import { takeOver } from "../focus.ts";
 import { Headline } from "../headline.tsx";
@@ -180,6 +181,7 @@ function OtherAreas({ elsewhere }: { readonly elsewhere: readonly Elsewhere[] })
           </li>
         ))}
       </ul>
+      <AreaButton />
     </>
   );
 }

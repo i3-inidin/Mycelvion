@@ -21,7 +21,8 @@ import { Letterbox } from "./letterbox.ts";
 export const RUN = "019b7000-0000-7000-8000-000000000001";
 
 const API = Contract.load("k01.api.v1", api);
-const OPERATIONS = [...Contract.load("k01.web.v1", web).operations, ...API.operations];
+const WEB = Contract.load("k01.web.v1", web);
+const OPERATIONS = [...WEB.operations, ...API.operations];
 const CONVERSATION = "019b7000-0000-7000-8000-000000000002";
 const COOKIE = "session=open";
 const PROOF = "proof-".padEnd(43, "x");
@@ -64,6 +65,10 @@ export class K01 {
   readonly failing = new Map<string, string | undefined>();
   /** The areas of the person. */
   areas = ["estonia"];
+  /** The area in which they work. */
+  area = "estonia";
+  /** Whether K02 refuses a token for another area, because the person has lost it. */
+  refusesAreas = false;
   /** Whether the browser of the person keeps cookies. */
   hasCookies = true;
   /** Who is signed in. */
@@ -132,7 +137,7 @@ export class K01 {
       if (operation.request === null) {
         await this.#serve(operation, response, pathname, searchParams);
       } else {
-        this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
+        await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
     }
   }
@@ -149,7 +154,12 @@ export class K01 {
   }
 
   /** Takes what a person has written. */
-  #take({ id }: Operation, response: ServerResponse, path: string, body: unknown): void {
+  async #take(
+    { id }: Operation,
+    response: ServerResponse,
+    path: string,
+    body: unknown,
+  ): Promise<void> {
     switch (id) {
       case "startConversation": {
         const conversation = { id: CONVERSATION, created: new Date().toISOString() };
@@ -163,6 +173,17 @@ export class K01 {
         }
         this.desk.take(body as { readonly question: string }, response);
         return;
+      case "chooseArea":
+        await setTimeout(this.slow.get(id) ?? 0);
+        if (this.refusesAreas) {
+          this.#isGone = true;
+          refuse(response, "forbidden.signed_out");
+          return;
+        }
+        ({ area: this.area } = body as { readonly area: string });
+        this.#renew();
+        say(response, this.#session());
+        return;
       case "seenMessages":
         this.letterbox.note(body as { readonly messages: readonly string[] });
         response.writeHead(204).end();
@@ -173,10 +194,12 @@ export class K01 {
   }
 
   /** Returns what a request holds. What the contract does not allow is a fault. */
-  async #bodyOf({ id, request }: Operation, message: IncomingMessage): Promise<unknown> {
+  async #bodyOf(operation: Operation, message: IncomingMessage): Promise<unknown> {
+    const { id, request } = operation;
     const body: unknown = JSON.parse(await text(message));
     try {
-      API.check(request?.content["application/json"] ?? "", body, id);
+      const contract = [...WEB.operations].includes(operation) ? WEB : API;
+      contract.check(request?.content["application/json"] ?? "", body, id);
     } catch (error) {
       this.faults.push(String(error));
     }
@@ -258,7 +281,7 @@ export class K01 {
     const at = (time: number): string => new Date(time).toISOString();
     return {
       person: this.person,
-      area: this.areas[0],
+      area: this.area,
       areas: this.areas,
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),

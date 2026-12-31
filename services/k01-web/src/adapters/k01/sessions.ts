@@ -57,6 +57,13 @@ export class K01Sessions implements Sessions {
     return this.#take(body, asked);
   }
 
+  /** Goes on with the session in another area of the person. */
+  async choose(area: string): Promise<Session> {
+    const asked = this.#ask();
+    const { body } = await answered(this.#client.call("chooseArea", { body: { area } }));
+    return this.#take(body, asked);
+  }
+
   /** Ends the session. */
   async end(): Promise<void> {
     await answered(this.#client.call("signOut", {}));

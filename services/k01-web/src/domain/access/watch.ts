@@ -71,7 +71,8 @@ interface Round {
   isLooking: boolean;
   /** Whether something has happened since the look began, so that its answer can be out of date. */
   hasNews: boolean;
-  isGoingOn: boolean;
+  /** How many answers are still to come that let the session go on. */
+  open: number;
   /** Until when another tab may wait for the answer to the same wish. */
   othersUntil: number;
   /** Why the person could not go on the last time. */
@@ -97,7 +98,7 @@ export class Watch {
   /** Begins to watch over a session that K01 has just described. */
   begin(session: Session): void {
     this.stop();
-    const round = { session, isLooking: false, hasNews: false, isGoingOn: false, othersUntil: 0 };
+    const round = { session, isLooking: false, hasNews: false, open: 0, othersUntil: 0 };
     this.#round = round;
     this.#show(round);
     this.#wait(round);
@@ -134,32 +135,47 @@ export class Watch {
     }
   }
 
-  /**
-   * Goes on with the session, because the person wants to. Until K01 has answered, nothing else
-   * ends the watch: K01 may have asked for the new token in time and still wait for it.
-   */
+  /** Goes on with the session, because the person wants to. */
   async goOn(): Promise<void> {
     const round = this.#round;
-    if (round === undefined || round.isGoingOn || this.state.now().kind !== "ending") {
+    if (round === undefined || round.open > 0 || this.state.now().kind !== "ending") {
       return;
     }
-    round.isGoingOn = true;
     round.trouble = undefined;
+    const trouble = await this.waitFor(() => this.#sessions.goOn());
+    if (trouble !== undefined && this.#round === round) {
+      round.trouble = trouble;
+      this.#show(round);
+    }
+  }
+
+  /**
+   * Waits for something that lets the session go on, and goes by what K01 says then. Until K01 has
+   * answered, nothing else ends the watch: it may have asked for the new token in time and still
+   * wait for it. Returns why it did not work.
+   */
+  async waitFor(work: () => Promise<Session>): Promise<Trouble | undefined> {
+    const round = this.#round;
+    if (round === undefined) {
+      return undefined;
+    }
+    let trouble: Trouble | undefined;
+    round.open += 1;
     this.#show(round);
     this.#guard.tell("going_on");
     try {
-      const session = await this.#sessions.goOn();
-      round.isGoingOn = false;
+      const session = await work();
+      round.open -= 1;
       round.hasNews = round.isLooking;
       this.#take(round, session);
     } catch (thrown) {
-      const trouble = troubleIn(thrown);
-      round.isGoingOn = false;
-      round.trouble = trouble;
+      trouble = troubleIn(thrown);
+      round.open -= 1;
       this.#miss(round, trouble);
     }
     // The others wait for this, whatever has come of it.
     this.#guard.tell("changed");
+    return trouble;
   }
 
   /** Does what is due now. */
@@ -259,10 +275,10 @@ export class Watch {
     if (left > WARNING) {
       this.state.set({ kind: "quiet" });
     } else if (left > 0) {
-      const { isGoingOn, trouble } = round;
+      const { open, trouble } = round;
       const { at, isFinal } = round.session.end;
       const why = trouble !== undefined && { trouble };
-      this.state.set({ kind: "ending", at, isFinal, isGoingOn, ...why });
+      this.state.set({ kind: "ending", at, isFinal, isGoingOn: open > 0, ...why });
     }
   }
 
@@ -289,6 +305,6 @@ function leftOf({ session }: Round): number {
 }
 
 /** Tells whether K01 still has to answer the wish to go on, in this tab or in another one. */
-function isAwaited({ isGoingOn, othersUntil }: Round): boolean {
-  return isGoingOn || Date.now() < othersUntil;
+function isAwaited({ open, othersUntil }: Round): boolean {
+  return open > 0 || Date.now() < othersUntil;
 }

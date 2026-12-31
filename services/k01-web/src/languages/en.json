@@ -8,7 +8,16 @@
   },
   "access": {
     "starting": "One moment, please.",
-    "area": "Area: {area}",
+    "areas": {
+      "here": "Area: {area}",
+      "change": "Change the area",
+      "heading": "Go on in another area",
+      "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
+      "go_to": "Go to {area}",
+      "moving": "The platform is changing to the area {area}.",
+      "still_here": "You are still in the area {area}, not in {other}.",
+      "paused": "If only the area {area} is paused, you can go on in another one."
+    },
     "sign_in": "Sign in",
     "sign_out": "Sign out",
     "still_in": "You are still signed in.",
