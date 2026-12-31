@@ -4,6 +4,7 @@
 
 mod account;
 mod encoded;
+mod money;
 mod numeral;
 mod page;
 mod plain;
@@ -13,9 +14,14 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 
 use account::Form;
+use money::Amount;
 
 /// How often a text can be hidden in Base64 in another one.
 const LAYERS: u8 = 3;
+
+/// What stands in the place of an account number for the other detectors: its parts are neither
+/// amounts nor telephone numbers.
+const TAKEN: char = '\u{fffc}';
 
 /// What leaves with a request.
 #[derive(Debug, Default)]
@@ -31,6 +37,7 @@ pub struct Content {
 pub struct Facts {
     recipients: Recipients,
     ibans: Accounts,
+    amounts: Amounts,
 }
 
 /// Whom the request reaches.
@@ -48,6 +55,14 @@ struct Recipients {
 struct Accounts {
     count: usize,
     forms: BTreeSet<Form>,
+}
+
+/// How many different amounts of money there are, and how much the largest one is.
+#[derive(Debug, Serialize)]
+struct Amounts {
+    count: usize,
+    /// In hundredths of its currency.
+    largest_cents: u64,
 }
 
 /// Finds the facts for one organisation.
@@ -72,15 +87,20 @@ impl Detector {
     pub fn facts(&self, content: &Content) -> Facts {
         let text = content.texts.join("\n");
         let mut found = Findings::default();
-        found.search(&plain::signs(&text));
+        found.search(&text);
         if let Some(seen) = page::seen(&text) {
-            found.search(&plain::signs(&seen));
+            found.search(&seen);
         }
+        let largest = found.amounts.last();
         Facts {
             recipients: self.recipients(&content.recipients),
             ibans: Accounts {
                 count: found.accounts.len(),
                 forms: found.forms,
+            },
+            amounts: Amounts {
+                count: found.amounts.len(),
+                largest_cents: largest.map_or(0, |amount| amount.hundredths),
             },
         }
     }
@@ -102,18 +122,22 @@ impl Detector {
 struct Findings {
     accounts: BTreeSet<String>,
     forms: BTreeSet<Form>,
+    amounts: BTreeSet<Amount>,
 }
 
 impl Findings {
-    fn search(&mut self, signs: &[char]) {
-        for found in account::find(signs) {
+    fn search(&mut self, text: &str) {
+        let mut signs = plain::signs(text);
+        self.search_hidden(&signs, LAYERS);
+        for found in account::find(&signs) {
+            signs[found.place].fill(TAKEN);
             self.accounts.insert(found.number);
             self.forms.insert(found.form);
         }
-        self.search_hidden(signs, LAYERS);
+        self.amounts.extend(money::find(&signs));
     }
 
-    /// Searches what is hidden in a text, and in what was hidden there.
+    /// Searches what is hidden in a text for account numbers, and what is hidden in that.
     fn search_hidden(&mut self, signs: &[char], layers: u8) {
         for text in encoded::texts(signs) {
             let signs = plain::signs(&text);

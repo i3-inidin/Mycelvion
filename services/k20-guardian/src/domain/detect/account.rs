@@ -2,6 +2,7 @@
 //! matter what stands around it or between its signs.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use serde::Serialize;
 
@@ -31,6 +32,8 @@ pub struct Found {
     pub number: String,
     /// How it is written.
     pub form: Form,
+    /// Where it stands.
+    pub place: Range<usize>,
 }
 
 /// Returns the account numbers in a text.
@@ -56,16 +59,19 @@ fn at(signs: &[char], start: usize) -> Option<Found> {
         seen: HashSet::new(),
     };
     if let Some(end) = reader.read(next + 1) {
-        let number = reader.number;
-        let form = as_written(&signs[start..end]);
-        return Some(Found { number, form });
+        return Some(Found {
+            number: reader.number,
+            form: as_written(&signs[start..end]),
+            place: start..end,
+        });
     }
     country.clone_into(&mut reader.number);
     reader.words = true;
-    reader.read(next + 1)?;
+    let end = reader.read(next + 1)?;
     Some(Found {
         number: reader.number,
         form: Form::Words,
+        place: start..end,
     })
 }
 

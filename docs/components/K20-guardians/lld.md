@@ -131,6 +131,7 @@ Published per version (API `GET /v1/profile` and in the documentation):
 |---|---|---|
 | IBAN | Plain, with separators, split over lines, Base64, spelled out as words (DE, EN) | Paraphrases, images, references ("as in the last mail"), encrypted attachments |
 | Recipients | How many, how many of them inside the organisation, the domains of the others | Forwarding rules in the target |
+| Amounts | A number and the sign, code or name of a currency in the same line, in German, English or Swiss form, also in thousands, millions and billions. If it can be read in two ways, the larger amount counts | In words, without a currency, currencies that are not listed in the code |
 | Attachments | Types, sizes, known sensitive file names | Content of password-protected archives |
 | Personal data classes | E-mail, phone, IBAN, national IDs (patterns) | Free-text descriptions of people |
 
@@ -228,7 +229,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. Of the detectors (3) those for account numbers and recipients exist. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. Of the detectors (3) those for account numbers, recipients and amounts exist. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 | Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
 | The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |

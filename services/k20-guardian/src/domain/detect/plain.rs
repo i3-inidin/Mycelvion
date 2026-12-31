@@ -41,6 +41,23 @@ pub fn following(signs: &[char], from: usize) -> Option<usize> {
     (marks <= MOST_MARKS && place < signs.len()).then_some(place)
 }
 
+/// Returns the place from which on all signs before another place are of a kind.
+pub fn back(signs: &[char], place: usize, kind: impl Fn(char) -> bool) -> usize {
+    let other = signs[..place].iter().rposition(|sign| !kind(*sign));
+    other.map_or(0, |other| other + 1)
+}
+
+/// Returns the place up to which all signs from another place on are of a kind.
+pub fn on(signs: &[char], place: usize, kind: impl Fn(char) -> bool) -> usize {
+    let other = signs[place..].iter().position(|sign| !kind(*sign));
+    other.map_or(signs.len(), |other| place + other)
+}
+
+/// Whether a sign is one of the plain digits. Those of other scripts were made plain.
+pub fn is_digit(sign: char) -> bool {
+    sign.is_ascii_digit()
+}
+
 /// Returns the plain form of a digit. The ten digits of a script follow each other, zero first.
 fn digit(sign: char) -> char {
     let is_digit = |each: &char| each.general_category() == GeneralCategory::DecimalNumber;
