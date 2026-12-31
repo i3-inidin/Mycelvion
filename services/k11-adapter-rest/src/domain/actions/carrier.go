@@ -33,6 +33,9 @@ type Carrier struct {
 
 // Check does everything that Perform does before it sends.
 func (c *Carrier) Check(ctx context.Context, planned Planned) error {
+	if err := planned.isBuilt(); err != nil {
+		return c.refusal(err)
+	}
 	_, err := c.prepare(ctx, planned)
 	return err
 }
@@ -40,9 +43,11 @@ func (c *Carrier) Check(ctx context.Context, planned Planned) error {
 // Perform sends an action once. An error means that nothing has left the unit; whatever the tool may have seen
 // has an outcome.
 func (c *Carrier) Perform(ctx context.Context, decided Decided) (Outcome, error) {
+	if err := decided.isBuilt(); err != nil {
+		return Outcome{}, c.refusal(err)
+	}
 	if len(decided.Bodies) > 0 {
-		return Outcome{}, c.Catalogue.New("unavailable.not_built",
-			problem.WithCause(errors.New("a request to a REST tool has no contents beside its parameters")))
+		return Outcome{}, c.refusal(noContents)
 	}
 	if decided.Token == "" || decided.Receipt == "" {
 		return Outcome{}, c.Catalogue.New("invalid.request",
@@ -127,13 +132,14 @@ func (c *Carrier) refusal(err error) error {
 
 // outcome says what an answer means.
 func (c *Carrier) outcome(ctx context.Context, decided Decided, answer Answer) (Outcome, error) {
-	switch answer.Kind {
-	case Forwarded:
+	switch {
+	case answer.Kind == Forwarded:
 		if answer.Status == http.StatusUnauthorized {
 			c.Credentials.Refused(c.credential(decided.Connection))
 		}
-		return Outcome{State: stateOf(answer.Status), Status: strconv.Itoa(answer.Status)}, nil
-	case Stopped:
+		state := stateOf(answer.Status, decided.Connection.IdempotencyHeader != "")
+		return Outcome{State: state, Status: strconv.Itoa(answer.Status)}, nil
+	case answer.Kind == Stopped && answer.Problem != nil:
 		if answer.Token == decided.Correlation && isBlock(answer.Problem) {
 			return Outcome{State: Blocked, Block: &Block{Reason: reasonOf(answer.Problem), Token: answer.Token}}, nil
 		}
@@ -145,11 +151,13 @@ func (c *Carrier) outcome(ctx context.Context, decided Decided, answer Answer) (
 }
 
 // stateOf says what the status of a tool means. Only a success that is complete confirms an action. A 5xx can
-// come from a proxy after the tool has acted, 202 says that the work comes later, and 207 that a part of it
-// may have failed.
-func stateOf(status int) State {
+// come from a proxy after the tool has acted, 202 says that the work comes later, 207 that a part of it may have
+// failed, and 408 that somebody has lost patience. A tool with an idempotency key says 409 also while an earlier
+// request with the same key is still at work, so it does not mean that nothing happens.
+func stateOf(status int, keyed bool) State {
 	switch {
-	case status == http.StatusAccepted, status == http.StatusMultiStatus:
+	case status == http.StatusAccepted, status == http.StatusMultiStatus, status == http.StatusRequestTimeout,
+		keyed && status == http.StatusConflict:
 		return Unresolved
 	case status >= 200 && status < 300:
 		return Done

@@ -98,10 +98,11 @@ type Answer struct {
 	// Status is that of the tool.
 	Status int
 	// Problem says why the guardian has stopped the request, and Token names the action token that came with
-	// it, if the guardian could read one.
+	// it, if the guardian could read one. Without a problem nobody knows what became of the request.
 	Problem *problem.Problem
 	Token   wire.ID
-	// Cause is the reason of a lost answer, for the log.
+	// Cause is the reason of a lost answer, for the log. It never has the address of the request, because that
+	// can hold parameters.
 	Cause error
 }
 

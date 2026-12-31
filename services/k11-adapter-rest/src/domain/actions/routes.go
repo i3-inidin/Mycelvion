@@ -57,6 +57,33 @@ type mismatch string
 
 func (m mismatch) Error() string { return string(m) }
 
+// What this unit cannot carry yet. It says so before it asks anybody.
+const (
+	noGuardian = mismatch("there is no guardian before the tool")
+	noPerson   = mismatch("the unit does not learn whose target this is")
+	noContents = mismatch("a request to a REST tool has no contents beside its parameters")
+)
+
+// isBuilt returns an error for an action that the unit cannot carry yet. Without a guardian the tool itself would
+// say which requests it takes. A target of the principal's own needs the person, whom k11.tool.v1 does not name.
+func (p Planned) isBuilt() error {
+	switch contents := p.Parameters["attachments"]; {
+	case p.Connection.Guardian == "":
+		return noGuardian
+	case strings.HasSuffix(p.Target, "/self"):
+		return noPerson
+	case contents != nil && !isEmpty(contents):
+		return noContents
+	}
+	return nil
+}
+
+// isEmpty reports whether a JSON value is a list without entries.
+func isEmpty(value jsontext.Value) bool {
+	var entries []jsontext.Value
+	return value.Kind() == '[' && json.Unmarshal(value, &entries) == nil && len(entries) == 0
+}
+
 // unfit is a parameter that no request to this tool can hold. The text never has its value.
 type unfit struct{ name, reason string }
 
@@ -129,8 +156,10 @@ func (r Route) goesToTarget(planned Planned) error {
 	if r.Place == "" {
 		return nil
 	}
-	text, isText := textOf(planned.Parameters[r.Place])
-	if !isText || planned.Resource == "" || text != planned.Resource {
+	if planned.Resource == "" {
+		return mismatch("the gateway does not say what the tool calls the target")
+	}
+	if text, isText := textOf(planned.Parameters[r.Place]); !isText || text != planned.Resource {
 		return unfit{r.Place, "is not the target of the action"}
 	}
 	return nil

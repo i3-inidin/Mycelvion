@@ -81,7 +81,17 @@ func TestWhatCannotBeSentIsRefusedBeforeTheTokenIsUsed(t *testing.T) {
 		"another version": {func(_ *world, p *actions.Planned) { p.Connection.Version = "4.0.0" }, notBuilt},
 		"no idempotency":  {func(_ *world, p *actions.Planned) { p.Connection.IdempotencyHeader = "" }, notBuilt},
 		"no correlation":  {func(_ *world, p *actions.Planned) { p.Connection.CorrelationField = "" }, notBuilt},
-		"no route":        {func(_ *world, p *actions.Planned) { p.Action = "calendar.write" }, notBuilt},
+		"no guardian before the tool": {func(w *world, p *actions.Planned) {
+			p.Connection.Guardian, w.unguided = "", down
+		}, notBuilt},
+		"an own target": {func(w *world, p *actions.Planned) {
+			p.Target, w.unguided = "files:drive/self", down
+		}, notBuilt},
+		"a content beside the parameters": {func(w *world, p *actions.Planned) {
+			p.Parameters["attachments"], w.unguided = jsontext.Value(`[{"id": "one"}]`), down
+		}, notBuilt},
+		"a place without a resource": {func(_ *world, p *actions.Planned) { p.Resource = "" }, notBuilt},
+		"no route":                   {func(_ *world, p *actions.Planned) { p.Action = "calendar.write" }, notBuilt},
 		"route for another target": {func(_ *world, p *actions.Planned) {
 			*p = approval(`"7"`).Planned
 			p.Target = "erp:two"
@@ -161,7 +171,9 @@ func TestWithoutItsProofsAnActionIsNotSent(t *testing.T) {
 func TestWhatTheToolSays(t *testing.T) {
 	for status, wanted := range map[int]actions.State{
 		200: actions.Done, 201: actions.Done, 204: actions.Done, 202: actions.Unresolved, 207: actions.Unresolved,
-		301: actions.Unresolved, 400: actions.Failed, 401: actions.Failed, 409: actions.Failed, 422: actions.Failed,
+		301: actions.Unresolved, 400: actions.Failed, 401: actions.Failed, 422: actions.Failed,
+		// The first request with the same key may still be at work.
+		408: actions.Unresolved, 409: actions.Unresolved,
 		500: actions.Unresolved, 502: actions.Unresolved, 503: actions.Unresolved,
 	} {
 		w := newWorld(t)
@@ -176,12 +188,40 @@ func TestWhatTheToolSays(t *testing.T) {
 	}
 }
 
+// Without a key no other request of the step can be behind the answer.
+func TestAConflictWithoutAnIdempotencyKeyIsARefusal(t *testing.T) {
+	for status, wanted := range map[int]actions.State{408: actions.Unresolved, 409: actions.Failed} {
+		w, decided := newWorld(t), note()
+		w.routes.IdempotencyHeader, decided.Connection.IdempotencyHeader = "", ""
+		w.answer.Status = status
+		outcome, err := w.carrier.Perform(t.Context(), decided)
+		if err != nil || outcome.State != wanted || len(w.sent) != 1 {
+			t.Errorf("%d: %+v, %v, sent %d", status, outcome, err, len(w.sent))
+		}
+	}
+}
+
+// A tool without a guardian gets no proofs, so the unit must not ask for them first.
+func TestAToolWithoutAGuardianIsNotBuilt(t *testing.T) {
+	w, decided := newWorld(t), note()
+	decided.Connection.Guardian, decided.Token, decided.Receipt = "", "", ""
+	_, err := w.carrier.Perform(t.Context(), decided)
+	if code, _ := codeOf(err); code != "k11.unavailable.not_built" || w.asked != 0 || len(w.sent) != 0 {
+		t.Errorf("%v, asked %d times, sent %d", err, w.asked, len(w.sent))
+	}
+}
+
 func TestALostAnswerIsUnresolved(t *testing.T) {
-	w := newWorld(t)
-	w.answer = actions.Answer{Kind: actions.Lost, Cause: errors.New("the connection ended")}
-	outcome, err := w.carrier.Perform(t.Context(), note())
-	if err != nil || outcome != (actions.Outcome{State: actions.Unresolved}) || len(w.sent) != 1 {
-		t.Errorf("%+v, %v, sent %d", outcome, err, len(w.sent))
+	for name, answer := range map[string]actions.Answer{
+		"no answer":                {Kind: actions.Lost, Cause: errors.New("the connection ended")},
+		"stopped without a reason": {Kind: actions.Stopped, Token: used},
+	} {
+		w := newWorld(t)
+		w.answer = answer
+		outcome, err := w.carrier.Perform(t.Context(), note())
+		if err != nil || outcome != (actions.Outcome{State: actions.Unresolved}) || len(w.sent) != 1 {
+			t.Errorf("%s: %+v, %v, sent %d", name, outcome, err, len(w.sent))
+		}
 	}
 }
 
