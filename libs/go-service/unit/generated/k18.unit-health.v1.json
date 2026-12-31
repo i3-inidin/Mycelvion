@@ -1,0 +1,241 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k18-unit-health.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k18.unit-health.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "k15",
+  "k18-installer"
+ ],
+ "operations": [
+  {
+   "id": "getUnitHealth",
+   "method": "GET",
+   "path": "/v1/unit-health",
+   "summary": "Whether the unit can do its work",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getUnitHealth.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getUnitHealth.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getUnitHealth.200"
+    },
+    "403": {
+     "application/problem+json": "op.getUnitHealth.403"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k18-unit-health.UnitHealth": {
+    "type": "object",
+    "required": [
+     "ready",
+     "since"
+    ],
+    "properties": {
+     "ready": {
+      "description": "Whether the unit has started and nothing is missing that it needs for its work",
+      "type": "boolean"
+     },
+     "since": {
+      "description": "Since when that is so, by the clock of the unit. The unit looks every ten seconds and whenever somebody asks, so the change itself can be a little older. A unit that starts is not ready since the beginning of its process.\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "waits_for": {
+      "description": "The components without which the unit is not ready. Absent when it is ready. Absent too when the reason is its own, such as a program behind it that does not answer; its log says it then.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+       "$ref": "#/$defs/k18-unit-health.Missing"
+      }
+     }
+    }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k18-unit-health.Missing": {
+    "type": "object",
+    "required": [
+     "component",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Name of the component from its certificate, e.g. k13 or k18-database",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "code": {
+      "description": "How the unit answers its own callers because of that, from its error catalogue, e.g. k05.halted.evidence\n",
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "op.getUnitHealth.200": {
+    "$ref": "#/$defs/k18-unit-health.UnitHealth"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.getUnitHealth.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getUnitHealth.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.getUnitHealth.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

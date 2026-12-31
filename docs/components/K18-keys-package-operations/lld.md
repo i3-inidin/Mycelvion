@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.21 (programs that are called with gRPC, and programs with a database, 5.1; programs with consumers in other components, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; how the readiness check looks at an installation, its results and its report, 5.5; several units of one program, programs that people start, 5.1; calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; calls of programs that are not ours and checks of their files, 5.1; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 31 Dec 2026, draft 0.22 (how a unit says that it can do its work, 5.6; programs that are called with gRPC, and programs with a database, 5.1; programs with consumers in other components, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; how the readiness check looks at an installation, its results and its report, 5.5; several units of one program, programs that people start, 5.1; calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; calls of programs that are not ours and checks of their files, 5.1; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
-| **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`common.yaml`](../../../contracts/common.yaml) |
+| **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
 ---
 
@@ -346,7 +346,7 @@ A person starts `mycelvion-installer readiness`. It goes through the items of th
 
 | Item | What the check looks at |
 |---|---|
-| R-01 | Every address of every unit: the unit proves its name with a valid certificate, and it is ready |
+| R-01 | Every address of every unit: the unit proves its name with a valid certificate, and it is ready (5.6) |
 | R-02 | K18 serves all purposes. The signatures of a checkpoint made during the check are valid, so the key store has just signed |
 | R-03 | The database proves its name and lets nobody in without a password; the object storage can be written |
 | R-04 | The public address shows a certificate for its name from an authority that counts for this installation, valid for at least 30 more days |
@@ -355,6 +355,16 @@ A person starts `mycelvion-installer readiness`. It goes through the items of th
 | `chain` | The first entry of the check is in the tree of a new checkpoint with valid signatures; K13 signs without delay, and no gap in the time stamps is open |
 | `events` | The event transport proves its name, and refuses a stranger as well as a certificate without rights there, such as the one of the check; every unit has the rights of its contracts and no others (5.1) |
 | Others | What the guide says |
+
+### 5.6 Health of a unit
+
+Every unit answers one question of other components itself: can you do your work, since when, and if not, for whom do you wait ([`k18.unit-health.v1`](../../../contracts/k18-unit-health.openapi.yaml))? The frame of the units answers, so no component has code for it; for a program that is not ours, its companion does.
+
+- **Ready** is a unit that has started and lacks nothing it needs: a current certificate and revocation list (K22), the halt state (K14), the cut-off list of tokens (K02), its database, and what its component adds. It looks at all of this every ten seconds and whenever somebody asks.
+- **For whom it waits:** the name of each missing component and the code with which the unit answers its own callers meanwhile, no addresses and no texts of errors. A reason of its own, such as a program behind it that does not answer, names nobody. The whole reason is in the log of the unit and in the health report on its machine.
+- **At any time:** a unit answers as soon as it has its certificate, also while it starts, during a halt and without the trust kernel, because then somebody wants to know. Until its component is there, everything else gets `unavailable.starting`; the callers report that to K15, not the unit.
+- **Who may ask:** the readiness check (5.5) and K15. Everyone else gets `forbidden.edge`. That is in the log and raises an alert, but it is no entry in the evidence chain: the answer must not depend on K13.
+- **K22** does not have the operation. Whoever has got a certificate has seen that it works.
 
 ---
 
@@ -454,5 +464,6 @@ A person starts `mycelvion-installer readiness`. It goes through the items of th
 
 | Design | Code | Reason |
 |---|---|---|
-| R-01 shows whether every unit is ready (5.5) | `k18-installer` sees that a unit proves its name. Whether it is ready is `unknown` | A unit says it only on its own machine and to K15; no contract has an operation for it |
+| R-01 shows whether every unit is ready (5.5) | `k18-installer` sees that a unit proves its name. Whether it is ready is `unknown` | The check does not ask the units yet (5.6) |
+| Every unit says whether it can do its work (5.6) | The units in Rust (K18 key service, K20) do not | Follows with their frame, `rust-service` |
 | The other items of the readiness check (5.5) | Only what people confirm (R-12 to R-14); everything else is `unknown` | Not built yet |

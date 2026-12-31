@@ -57,6 +57,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reaction | Reaktion | The one predefined behaviour a caller shows for an error code: abort, halt, wait once, queue or person (ADR-0042) |
 | Readiness check | Bereitschaftsprüfung | Goes through the items of the installation guide and says for each one what is missing; a person starts it, it repairs nothing, and what it could not see is unknown (K18 LLD 5.5) |
+| Ready (of a unit) | Bereit | A unit that has started and lacks nothing it needs for its work; each one says so itself, and since when, or for which components it waits (K18 LLD 5.6) |
 | Registry entry | Registereintrag | An agent, model, tool, skill, knowledge space, app or workflow that K04 knows, with the people who answer for it, its risk class and its versions |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
