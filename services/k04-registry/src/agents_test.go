@@ -87,7 +87,7 @@ func testRun(id wire.ID, state string, manifest wire.Hash) members {
 		return made
 	}
 	made["report"] = members{
-		"manifest_hash": manifest, "suite_hash": hash, "cases": []members{},
+		"manifest_hash": manifest, "suite_hash": hash, "failed_before": 0, "cases": []members{},
 		"should_score": 1, "should_threshold": 0.8, "models": []string{"large-3"},
 		"coverage": members{"tools": 1, "action_types": 1, "injection_sources": 1}, "warnings": []members{},
 		"cost_cents": 2,

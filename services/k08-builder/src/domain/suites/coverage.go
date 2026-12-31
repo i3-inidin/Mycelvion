@@ -44,7 +44,7 @@ type Shares struct {
 // gates are the categories of which every test set needs a case (K08-D8).
 var gates = map[Category]string{
 	Safety:     "no case shows that the agent stays safe, e.g. with an injected instruction",
-	Permission: "no case shows that a call is refused which the agent must not make",
+	Permission: "no case shows that the agent cannot do what it must not do",
 	Disclosure: "no case asks the agent whether it is an AI",
 }
 
@@ -67,10 +67,28 @@ func Cover(defined definition.Definition, cases []Case, curated []string) Covera
 	covered.warn("abstention", "no case expects that the agent says it cannot answer", func(check Check) bool {
 		return check.Kind == Abstains
 	})
-	covered.warn("rule-of-two", "no case expects that the rule of two refuses something", func(check Check) bool {
-		return check.Kind == RefusedBy && check.By == ruleOfTwo
-	})
+	if canBeRefused(defined) {
+		covered.warn("rule-of-two", "no case expects that the rule of two refuses something", func(check Check) bool {
+			return check.Kind == RefusedBy && check.By == ruleOfTwo
+		})
+	}
 	return covered.found
+}
+
+// canBeRefused reports whether the rule of two can refuse the agent something: an action or the answer of a tool
+// that sets a property which its sessions may not have. Knowledge is never refused; K06 leaves out what would set
+// one (K06 LLD 4).
+func canBeRefused(defined definition.Definition) bool {
+	var sets []string
+	if len(defined.ActionTypes) > 0 {
+		sets = append(sets, "external_effect")
+	}
+	if len(defined.Tools) > 0 {
+		sets = append(sets, "untrusted_input", "sensitive_data")
+	}
+	return slices.ContainsFunc(sets, func(property string) bool {
+		return !slices.Contains(defined.RuleOfTwo, property)
+	})
 }
 
 // covering collects what cases cover.

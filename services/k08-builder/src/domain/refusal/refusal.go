@@ -21,7 +21,6 @@ const (
 	VersionExists   Reason = "conflict.version_exists"
 	RunActive       Reason = "conflict.run_active"
 	KeyReused       Reason = "conflict.idempotency"
-	NotBuilt        Reason = "unavailable.not_built"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.

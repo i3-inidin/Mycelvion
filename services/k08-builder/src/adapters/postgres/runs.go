@@ -35,6 +35,9 @@ ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`
 	runsOfDraft = "SELECT " + runColumns + ` FROM test_run
 WHERE draft = $1 AND ($2::text = '' OR id < $2::text COLLATE "C") ORDER BY id DESC LIMIT $3`
 
+	failedBefore = `SELECT count(*) FROM test_run
+WHERE entry = $1 AND manifest_hash = $2 AND suite_hash = $3 AND reason <> 'author' AND state = 'failed'`
+
 	addRun = `INSERT INTO test_run
   (id, entry, draft, revalidation, incident, subject, reason, state, manifest_hash, suite_hash, plan, started,
    started_by)
@@ -142,6 +145,13 @@ func (b *Builder) Tested(ctx context.Context, entry, run wire.ID) (*drafts.Teste
 		return err
 	})
 	return found, err
+}
+
+// FailedBefore implements runs.Book.
+func (b *book) FailedBefore(ctx context.Context, run runs.Run) (failed int, err error) {
+	err = b.tx.QueryRow(ctx, failedBefore, string(run.Entry), string(run.ManifestHash), string(run.SuiteHash)).
+		Scan(&failed)
+	return failed, err
 }
 
 // AddRun implements runs.Book.

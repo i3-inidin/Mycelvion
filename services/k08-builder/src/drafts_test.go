@@ -74,7 +74,7 @@ func TestADraftBeginsWithAVersion(t *testing.T) {
 		"tests that nobody knows":     {members{"entry": entry, "version": "1.1.0"}, "invalid.request"},
 		"that of an AI client":        {members{"entry": entry, "version": "2.0.0"}, "invalid.request"},
 		"a version that is not there": {members{"entry": entry, "version": "3.0.0"}, "invalid.request"},
-		"a template":                  {members{"entry": entry, "template": "knowledge"}, "unavailable.not_built"},
+		"an unknown template":         {members{"entry": entry, "template": "poetry"}, "invalid.request"},
 	} {
 		if code := stage.do(request{by: owner, operation: "createDraft", body: each.body}, nil); code != each.want {
 			t.Errorf("%s: %q", name, code)

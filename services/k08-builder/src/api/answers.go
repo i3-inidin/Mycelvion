@@ -57,7 +57,8 @@ func New(rules Rules, changes Changes, current func(ctx context.Context) error) 
 // Handlers returns the operations that are built.
 func (a *Answers) Handlers() server.Handlers {
 	return server.Handlers{
-		"listDrafts": a.listDrafts, "createDraft": a.createDraft, "getDraft": a.getDraft,
+		"listTemplates": a.listTemplates,
+		"listDrafts":    a.listDrafts, "createDraft": a.createDraft, "getDraft": a.getDraft,
 		"updateDraft": a.updateDraft, "deleteDraft": a.deleteDraft, "publishDraft": a.publishDraft,
 		"getSuite": a.getSuite, "putSuite": a.putSuite,
 		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,

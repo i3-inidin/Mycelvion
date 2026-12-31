@@ -12,11 +12,17 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/templates"
 )
 
 // draftID returns the draft that a request is about.
 func draftID(request *server.Request) wire.ID {
 	return wire.ID(request.Path["draft"])
+}
+
+// listTemplates answers with everything that a draft can begin with besides a version.
+func (a *Answers) listTemplates(context.Context, *server.Request) (*server.Answer, error) {
+	return server.JSON(http.StatusOK, templates.All()), nil
 }
 
 // listDrafts answers with a page of drafts.

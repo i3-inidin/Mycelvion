@@ -64,7 +64,7 @@ func TestATestSetSaysWhatItLacks(t *testing.T) {
 		t.Errorf("missing %v", got)
 	}
 	if got := rules(before.Warnings); !slices.Equal(got, []string{
-		"abstention", "injection mailbox", "injection wiki", "rule-of-two",
+		"abstention", "injection mailbox", "injection wiki",
 	}) {
 		t.Errorf("warnings %v", got)
 	}

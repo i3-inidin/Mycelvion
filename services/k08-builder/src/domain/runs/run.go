@@ -94,6 +94,8 @@ type Plan struct {
 	Judge    string        `json:"judge,omitzero"`
 	Shares   suites.Shares `json:"shares"`
 	Warnings []suites.Gap  `json:"warnings"`
+	// FailedBefore is how many runs of the same had failed when this one began.
+	FailedBefore int `json:"failed_before,omitzero"`
 }
 
 // Cases returns the cases that are tested, those of the author first.

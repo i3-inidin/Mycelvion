@@ -80,7 +80,7 @@ func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error
 // Version returns a version of an agent for new tests, with the test set that it was tested with. It is like a draft
 // that nobody has begun.
 func (d *Drafts) Version(ctx context.Context, book Book, entry entries.Entry, number string) (Ready, error) {
-	manifest, tests, err := d.content(ctx, entry.ID, New{Version: number})
+	manifest, tests, err := d.ofVersion(ctx, entry.ID, number)
 	if err != nil {
 		return Ready{}, err
 	}
