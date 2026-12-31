@@ -102,6 +102,22 @@ class Messages(Installation):
         found = compare(known, ["k03", "k09"], exact=True)
         self.assertEqual(found, ["f.access: only k03, k09 may write it, and no other unit"])
 
+    def test_a_version_of_a_type_stays_known(self) -> None:
+        def types(node: dict, versions: list[dict]) -> dict[str, dict]:
+            head = {"contract": "k13.event-types.v1", "version": "0.1.0", "retention_classes": {}}
+            return {
+                "k13-event-types.yaml": {**head, "types": {"f.access": node}},
+                "k13-event-types.operations.yaml": {"version": "0.1.0", "types": {}},
+                "k13-event-types.released.yaml": {"released": {"f.access": versions}},
+            }
+
+        first = {"version": 1, "writers": ["k03"], "fields": {"step": {"type": "number"}}}
+        second = {**first, "version": 2, "fields": {}}
+        old = types({**first, "next": second}, [])
+        for versions, breaks in (([], ["f.access version 1 is gone"]), ([{**first, "until": "1.0.0"}], [])):
+            result = self.compare(old, types(second, versions))["k13.event-types.v1"]
+            self.assertEqual(result.breaking, breaks)
+
     def test_error_codes_keep_what_they_ask_the_caller_to_do(self) -> None:
         entry = {"code": "invalid.name", "status": 400, "reaction": "abort", "title": "A", "admin_message": "B"}
         old = {"x-mycelvion-contract": "k03.errors.v1", "version": "0.1.0", "errors": [entry]}

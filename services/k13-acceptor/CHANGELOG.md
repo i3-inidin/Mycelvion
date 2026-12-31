@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).
 - Exact types: only the units that the catalogue names may write entries that somebody acts upon. The first entry of an epoch counts only when `k13` has written it, and only a release by `k14` confirms the epoch, each of this installation.
+- K13 takes the entries of three releases: what the one before wrote, its own, and what the next one will write (K13 LLD 2.2). Each entry is checked against the version that it names. So the units of an installation can be updated and rolled back one by one.
 
 ### Fixed
 

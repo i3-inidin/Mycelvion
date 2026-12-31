@@ -1,2 +1,3 @@
 contracts/k13-audit-package.schema.yaml -> src/domain/contracts/generated/k13.audit-package.v1.json
 contracts/k13-event-types.yaml -> src/domain/contracts/generated/k13.event-types.v1.json
+contracts/k13-event-types.released.yaml -> src/domain/contracts/generated/k13.event-types.released.v1.json

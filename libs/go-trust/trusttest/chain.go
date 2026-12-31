@@ -261,8 +261,8 @@ func attribute(call callctx.Call, entry *Entry) string {
 
 // check returns what is wrong with an entry, or an empty text.
 func check(source string, entry Entry) string {
-	kind, known := evidence.Types.EvidenceType(entry.Type)
-	if !known || kind.Version != entry.Version {
+	kind, known := evidence.Types.EvidenceVersion(entry.Type, entry.Version)
+	if !known {
 		return "unknown type or version"
 	}
 	if !kind.AllowsWriter(source) {

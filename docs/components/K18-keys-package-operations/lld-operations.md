@@ -120,7 +120,7 @@ Every unit answers one question of other components itself: can you do your work
 
 **The exception** is a release that brings a new version of an entry and writes it at once, because the change cannot wait. The release says so. Then K13 is updated first, and the others follow when its health checks are through. K13 is not rolled back alone: the whole release goes back, and K13 last. Whatever carries out the update has to be able to do that; without it there is no such release.
 
-None of this is built: neither the check of the jump nor the order of the exception, and K13 takes one version of each type (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
+K13 takes the entries of three releases, and CI compares the catalogue with that of the last one (K13 LLD 2.2). Neither the check of the jump nor the order of the exception is built (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
 
 ### 6.2 Backup and restore
 

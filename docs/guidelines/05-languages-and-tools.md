@@ -48,6 +48,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - OpenAPI and AsyncAPI: linted with Spectral using the repository ruleset [`.spectral.yaml`](../../.spectral.yaml) (`tools/lint-contracts.sh`; errors fail CI); Protobuf with `buf lint`.
 - All contracts: `tools/check_contracts.py` parses every file, validates JSON Schemas, resolves every `$ref` and Markdown link, refuses patterns that not every language can check, and checks the component and ADR indexes; the K03 policy cases run with `contracts/k03-policies/tests/run.sh`. `tools/contracts/declarations.py` checks that every contract names its identifier, version and consumers and how the callers of every operation prove who they are (ADR-0038). CI runs all of them (`.github/workflows/contracts.yml`).
 - A change to a contract is compared with the `main` that the pull request is merged into: `tools/contracts/check-compatibility.sh <commit>` lists what breaks (`oasdiff`, `buf breaking` and a comparison of our own for events, documents and catalogues) and fails when the version does not say so ([interface catalogue](../02-interface-catalog.md), section 2).
+- The versions of evidence types are also compared with those of the last release: `tools/contracts/released.py` keeps the file of the earlier ones, and with `--check` it says what an update or a rollback would break ([K13 LLD 2.2](../components/K13-evidence-chain/lld.md)).
 - Markdown: `markdownlint` with default rules except line length.
 - Shell scripts: `shellcheck`; `set -euo pipefail` at the top.
 
