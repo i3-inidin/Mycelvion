@@ -197,7 +197,7 @@ func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
 		Directory:  p.kernel.Client(api.DirectoryProvider(settings.Address("K02_DIRECTORY_ADDRESS"))),
 		Components: components(p.base, p.kernel),
 		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(p.database, p.box), sessions),
-		Sessions:   sessions, Limits: limits, Messages: p.messages,
+		Sessions:   sessions, Limits: limits, Messages: p.messages, Refusals: p.kernel.Evidence(),
 	}, nil
 }
 

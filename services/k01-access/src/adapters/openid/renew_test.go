@@ -56,9 +56,13 @@ func TestWhatAFailureOfK02SaysAboutASession(t *testing.T) {
 			return server.JSON(status, map[string]string{"error": code}), nil
 		}
 	}
-	silent := func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-		<-ctx.Done()
-		return nil, ctx.Err()
+	// K02 or K01 can be the first to notice that the time is over.
+	late := func(context.Context, *server.Request) (*server.Answer, error) {
+		return nil, servicetest.Catalogue(t, "k02").New("unavailable.deadline")
+	}
+	silent := func(_ context.Context, request *server.Request) (*server.Answer, error) {
+		<-request.Original.Context().Done() // K01 has left
+		return nil, errors.New("nobody waits for this")
 	}
 	broken := func(context.Context, *server.Request) (*server.Answer, error) {
 		return nil, errors.New("a fault of k02")
@@ -80,6 +84,7 @@ func TestWhatAFailureOfK02SaysAboutASession(t *testing.T) {
 		"it has ended":     {refuses(400, "invalid_grant"), session.ErrOver, ""},
 		"it is halted":     {refuses(503, "temporarily_unavailable"), session.ErrAway, "k01.unavailable.provider"},
 		"no answer":        {silent, session.ErrAway, "k01.halted.provider"},
+		"no time left":     {late, session.ErrAway, "k01.halted.provider"},
 		"status 500":       {broken, session.ErrAway, "k01.halted.provider"},
 		"K01 is not known": {refuses(401, "invalid_client"), nil, "k01.unavailable.provider"},
 		"no token":         {unreadable, nil, "k01.internal.bad_response"},
