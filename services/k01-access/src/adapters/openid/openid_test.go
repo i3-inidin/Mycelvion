@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -48,7 +49,7 @@ func connect(
 ) *openid.Provider {
 	t.Helper()
 	made, err := openid.New(
-		tokens.Endpoint{Calls: calls, Address: address}, verifier, servicetest.Catalogue(t, "k01"))
+		tokens.Endpoint{Calls: calls, Address: address}, verifier, api.Catalogue)
 	if err != nil {
 		t.Fatal(err)
 	}
