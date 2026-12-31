@@ -48,3 +48,4 @@ Only the settings of every unit ([go-service](../../libs/go-service/README.md)),
 - Credentials are only in memory and go only into the header that the guardian names.
 - Action token and receipt go to the guardian and nowhere else.
 - What a tool answers stays unread, except for its status.
+- No log line has the address of a request, because its path can hold parameters.

@@ -103,7 +103,16 @@ func (g *Guardians) Send(
 	case !connected.Load():
 		return actions.Answer{}, g.unreachable(ctx, connection, err)
 	}
-	return actions.Answer{Kind: actions.Lost, Cause: err}, nil
+	return actions.Answer{Kind: actions.Lost, Cause: withoutAddress(err)}, nil
+}
+
+// withoutAddress leaves out the address that net/url and net/http name in an error. Its path can hold parameters
+// of the action, e.g. a mailbox, which no log may have.
+func withoutAddress(err error) error {
+	if named, is := errors.AsType[*url.Error](err); is {
+		return named.Err
+	}
+	return err
 }
 
 // unreachable returns the problem for a guardian that nothing has reached.
@@ -115,7 +124,7 @@ func (g *Guardians) unreachable(ctx context.Context, connection actions.Connecti
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		reason = "unavailable.deadline"
 	}
-	return g.catalogue.New(reason, problem.WithCause(err), problem.WithProvider(connection.Guardian))
+	return g.catalogue.New(reason, problem.WithCause(withoutAddress(err)), problem.WithProvider(connection.Guardian))
 }
 
 // exchange sends one request, reads its answer and tells K15 how it went.
@@ -174,7 +183,7 @@ func (g *Guardians) request(
 	}
 	if err != nil {
 		return nil, g.catalogue.New("unavailable.not_built",
-			problem.WithCause(fmt.Errorf("way to the tool %s: %w", connection.Tool, err)))
+			problem.WithCause(fmt.Errorf("way to the tool %s: %w", connection.Tool, withoutAddress(err))))
 	}
 	var body io.Reader
 	if content.Body != nil {
@@ -183,8 +192,10 @@ func (g *Guardians) request(
 	address := "https://" + base.Host + content.Path
 	request, err := http.NewRequestWithContext(ctx, content.Method, address, body)
 	if err != nil {
-		return nil, g.catalogue.New("internal.unexpected", problem.WithCause(err))
+		return nil, g.catalogue.New("internal.unexpected", problem.WithCause(withoutAddress(err)))
 	}
+	// Without it net/http cannot write the body a second time, whatever it thinks of the connection.
+	request.GetBody = nil
 	if content.Header != nil {
 		request.Header = content.Header.Clone()
 	}
@@ -194,8 +205,9 @@ func (g *Guardians) request(
 	return request, nil
 }
 
-// once sends a request on a connection of its own. net/http repeats a request only when the connection was
-// used before, so this one is never sent twice. It follows no redirect either.
+// once sends a request on a connection of its own. net/http repeats a request with an Idempotency-Key by itself
+// when the server closes a connection that was used before (shouldRetryRequest in its transport.go). A new one
+// for each request, and only HTTP/1.1, rule that out. It follows no redirect either.
 func (g *Guardians) once(guardian string, request *http.Request, read func(*http.Response) error) error {
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)

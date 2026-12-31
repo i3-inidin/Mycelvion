@@ -342,7 +342,7 @@ The same action can then be executed later, as long as its action token lasts. O
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
 
-**REST** (`k11-adapter-rest`): the adapter has no routes of its own. Before every check and every action it asks the guardian which requests it takes ([`k20.routes.v1`](../../../contracts/k20-routes.schema.yaml), K20 LLD 2.3), so there is one place where they are written down. It sends nothing unless
+**REST** (`k11-adapter-rest`): the adapter has no routes of its own. Before every check and every action it asks the guardian which requests it takes ([`k20.routes.v1`](../../../contracts/k20-routes.schema.yaml), K20 LLD 2.3), so there is one place where they are written down. For a tool without a guardian it answers `not_built` before it asks anybody, because a tool must not say itself what it may get. It sends nothing unless
 
 - the guardian is that of the same tool and knows the declared version, and its headers for the idempotency key and the correlation are those of the manifest;
 - exactly one route is for this action type and target;
@@ -357,7 +357,8 @@ Every other parameter is a member of the JSON object in the body; `DELETE` has n
 | Answer | Outcome |
 |---|---|
 | `forwarded` with 2xx, except 202 and 207 | `done` |
-| `forwarded` with 4xx | `failed`. After 401 the credential is read again from K18 |
+| `forwarded` with 408, and with 409 when the tool takes an idempotency key | `unresolved`: 408 does not say how far the tool has come, and the second attempt has the key of the first one (2.4), so 409 can mean that the first one is still at work |
+| `forwarded` with any other 4xx | `failed`. After 401 the credential is read again from K18 |
 | `forwarded` with anything else | `unresolved` |
 | `stopped` with a block that names this action token | `blocked` |
 | `stopped` for another reason, e.g. a halt, a tool that is down, or a token the guardian cannot read | An error: nothing was sent |

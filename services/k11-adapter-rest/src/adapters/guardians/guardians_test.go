@@ -183,6 +183,43 @@ func TestARequestIsSentOnce(t *testing.T) {
 	}
 }
 
+// net/http would repeat a request with an Idempotency-Key when the server closes a connection that was used before.
+func TestAnEarlierRequestDoesNotCauseASecondOne(t *testing.T) {
+	var before atomic.Bool
+	way, connection, requests := play(t, "k20", func(w http.ResponseWriter, r *http.Request) {
+		if before.Swap(true) {
+			breakOff(w, r)
+		}
+		saying(said{"forwarded", "text/plain", "", http.StatusCreated})(w, r)
+	})
+	for i, wanted := range []actions.Kind{actions.Forwarded, actions.Lost} {
+		answer, err := way.Send(servicetest.Run(t), connection, request())
+		if err != nil || answer.Kind != wanted || int(requests.Load()) != i+1 {
+			t.Fatalf("request %d: %+v, %v after %d requests", i+1, answer, err, requests.Load())
+		}
+	}
+}
+
+// The path of a request can hold parameters, so no error may name it.
+func TestNoErrorHasTheAddress(t *testing.T) {
+	way, connection, _ := play(t, "k20", breakOff)
+	sent := request()
+	sent.Path = "/mailboxes/ada%40example.org/files"
+	answer, err := way.Send(servicetest.Run(t), connection, sent)
+	if err != nil || answer.Cause == nil || strings.Contains(answer.Cause.Error(), "ada") {
+		t.Errorf("a lost answer: %v, %v", answer.Cause, err)
+	}
+	broken := sent
+	broken.Path = "/mailboxes/ada%zz"
+	for endpoint, each := range map[string]actions.Request{"https://127.0.0.1:1": sent, connection.Endpoint: broken} {
+		connection.Endpoint = endpoint
+		_, err := way.Send(servicetest.Run(t), connection, each)
+		if err == nil || strings.Contains(err.Error(), "ada") {
+			t.Errorf("%s: %v", endpoint, err)
+		}
+	}
+}
+
 // Without a connection to the right guardian nothing has left the unit.
 func TestWithoutAConnectionNothingIsSent(t *testing.T) {
 	way, reachable, requests := play(t, "k20-web", saying(said{"forwarded", "text/plain", "", 201}))
