@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.21.0",
+ "version": "0.23.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.21.0",
+  "version": "0.23.0",
   "data_classes": [
    {
     "id": "public",
@@ -252,6 +252,10 @@
    {
     "id": "system.data-requests",
     "description": "Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask for legal holds before anything is deleted (K17 LLD 3)\n"
+   },
+   {
+    "id": "system.messages",
+    "description": "Hand K01 what people are to be told, ask how far it is, and take it back (K01 LLD 5.1)"
    },
    {
     "id": "system.admissions",

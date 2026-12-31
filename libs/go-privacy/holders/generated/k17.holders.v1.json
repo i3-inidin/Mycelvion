@@ -1,20 +1,24 @@
 {
  "$comment": "@generated from contracts/k17-holders.yaml by tools/contracts/generate.py",
  "contract": "k17.holders.v1",
- "version": "0.2.1",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
  "content": {
   "x-mycelvion-contract": "k17.holders.v1",
-  "version": "0.2.1",
+  "version": "0.4.0",
   "description": "The components that keep personal data. K17 asks each of the holders in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change, as a holder, or under not_asked with the reason why no request has to ask it; without that K17 would forget it.\n",
   "holders": [
    {
     "component": "k01",
-    "holds": "Sessions",
-    "access": "Active sessions",
-    "erasure": "Sessions are deleted"
+    "holds": "Sessions in the web application, and messages to the person",
+    "access": "Active sessions, and the messages that are still there",
+    "erasure": "The sessions end; the pseudonym is removed from the messages, so that only numbers stay",
+    "export": {
+     "contract": "k01.internal.v1",
+     "operation": "exportRecords"
+    }
    },
    {
     "component": "k02",

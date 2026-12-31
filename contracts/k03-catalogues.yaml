@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.21.0
+version: 0.23.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -148,6 +148,8 @@ system_purposes:
     description: >
       Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask
       for legal holds before anything is deleted (K17 LLD 3)
+  - id: system.messages
+    description: Hand K01 what people are to be told, ask how far it is, and take it back (K01 LLD 5.1)
   - id: system.admissions
     description: Ask what is admitted, and read entries and manifests (K04)
   - id: system.incidents
