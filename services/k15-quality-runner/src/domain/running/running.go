@@ -58,7 +58,19 @@ var (
 	// ErrEnded says that a run does not take place any more: it was silent for so long that it counts as
 	// interrupted.
 	ErrEnded = errors.New("the quality run has ended already")
+	// ErrUnknown says that an area has no such test set or run.
+	ErrUnknown = errors.New("the area has no such test set or run")
 )
+
+// Page says which runs somebody wants to see.
+type Page struct {
+	Area wire.Area
+	// TestSet is empty for those of all test sets.
+	TestSet string
+	// Before is the last run of the page before, or empty for the first page.
+	Before wire.ID
+	Limit  int
+}
 
 // Assistant answers the test people.
 type Assistant interface {

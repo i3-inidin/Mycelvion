@@ -13,3 +13,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A look for gaps in the evidence chain: an entry counts only when an inclusion proof leads to a checkpoint with both signatures.
 - The configuration of an installation, and the course of a run: every night, after an update and by hand, one at a time.
 - Runs take place. The unit has a database of its own, which keeps them for 13 months, and ends runs that were interrupted. What has got worse goes out as `k15.quality.regression`. As long as K02 has no tokens for test people, every run fails.
+- The operations of `k15.quality.v1`: the runs of an area, one run with what went wrong, a run started by hand, and the pilot targets with their last values.
