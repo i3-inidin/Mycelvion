@@ -28,16 +28,17 @@ func (p *Provider) Renew(ctx context.Context, identity string, area wire.Area) (
 		Access string `json:"access_token"`
 		Idle   int    `json:"session_idle"`
 	}
+	asked := time.Now()
 	err := p.endpoint.Ask(ctx, p.key, url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:token-exchange"}, "audience": {p.verifier.Audience},
 		"subject_token": {identity}, "subject_token_type": {"urn:ietf:params:oauth:token-type:id_token"},
 		"area": {string(area)},
 	}, &given)
 	if tokens.Refusal(err) == "invalid_grant" {
-		return nil, fmt.Errorf("k02 gives no token: %w", session.ErrOver)
+		return nil, fmt.Errorf("k02 gives no token: %w: %w", session.ErrOver, p.denied(err))
 	}
 	if err != nil {
-		return nil, unanswered(p.refused(err), tokens.Refusal(err))
+		return nil, unanswered(p.refused(ctx, asked, err), tokens.Refusal(err))
 	}
 	token, err := p.verifier.VerifyText(ctx, given.Access)
 	if errors.Is(err, callctx.ErrRevoked) {

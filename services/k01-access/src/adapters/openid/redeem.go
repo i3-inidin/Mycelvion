@@ -57,10 +57,10 @@ func (p *Provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		"code": {code}, "code_verifier": {proof.Verifier},
 	}, &given)
 	if tokens.Refusal(err) == "invalid_grant" {
-		return nil, fmt.Errorf("k02 does not take the code: %w", signin.ErrStale)
+		return nil, fmt.Errorf("k02 does not take the code: %w: %w", signin.ErrStale, p.denied(err))
 	}
 	if err != nil {
-		return nil, p.refused(err)
+		return nil, p.refused(ctx, asked, err)
 	}
 	arrival, err := p.receive(ctx, given.Identity, given.Access, proof.Nonce)
 	if errors.Is(err, callctx.ErrRevoked) {

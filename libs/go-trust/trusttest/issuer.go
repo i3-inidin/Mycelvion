@@ -290,15 +290,6 @@ func (i *Issuer) read(text, holder string) (callctx.Token, error) {
 	return claims, nil
 }
 
-// refuse returns an error of OAuth. As that of K02, it has the problem as well.
-func refuse(status int, reason string) *server.Answer {
-	failure := problem.Shared("k02").New("forbidden.denied")
-	if status == http.StatusServiceUnavailable {
-		failure = problem.Shared("k02").New("halted.evidence", problem.WithProvider("k13"))
-	}
-	return server.JSON(status, map[string]any{"error": reason, "problem": failure})
-}
-
 // keys returns the verification keys: the own one, and that of the K02 under test as soon as it has one.
 func (i *Issuer) keys(context.Context) (jose.KeySet, error) {
 	i.mu.Lock()

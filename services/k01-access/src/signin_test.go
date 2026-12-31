@@ -162,7 +162,7 @@ func TestNobodySignsInWithoutK02(t *testing.T) {
 	if response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", response.StatusCode)
 	}
-	for _, expected := range []string{"einigen Minuten", "in a few minutes", `href=""`} {
+	for _, expected := range []string{"angehalten", "is paused", `href=""`} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("the page does not have %q:\n%s", expected, text)
 		}
@@ -175,19 +175,25 @@ func TestNobodySignsInWithoutK02(t *testing.T) {
 // Trying again does not help: only another link does.
 func TestAWrongConnectionIsAWrongAddress(t *testing.T) {
 	entrance := enter(t, nil)
-	entrance.kernel.Issuer.Fail("invalid_request")
 	for path, status := range map[string]int{
-		"/sign-in?connection=partners": http.StatusBadRequest, // K02 does not have it
+		"/sign-in?connection=partnres": http.StatusBadRequest, // K02 does not have it
 		"/sign-in?connection=Partners": http.StatusBadRequest, // no connection is called like this
 		"/?connection=//example.com":   http.StatusBadRequest,
-		"/sign-in":                     http.StatusServiceUnavailable,
 	} {
 		response, text := entrance.open(http.MethodGet, path)
 		if response.StatusCode != status {
 			t.Errorf("%s: status %d", path, response.StatusCode)
 		}
-		if strings.Contains(text, "check the link") != (status == http.StatusBadRequest) {
+		if !strings.Contains(text, "check the link") {
 			t.Errorf("%s: the page says:\n%s", path, text)
+		}
+	}
+	// A redirect address that K02 does not know is a fault of the installation, whatever the link says.
+	entrance.kernel.Issuer.Fail("invalid_request")
+	for _, path := range []string{"/sign-in", "/sign-in?connection=partners"} {
+		response, text := entrance.open(http.MethodGet, path)
+		if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(text, "in a few minutes") {
+			t.Errorf("%s: status %d, the page says:\n%s", path, response.StatusCode, text)
 		}
 	}
 	if written := entrance.kernel.Chain.Entries(""); len(written) != 0 {

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.7.0",
+ "version": "0.7.1",
  "consumers": [
   "all"
  ],
@@ -57,7 +57,7 @@
    "title": "No such way to sign in",
    "reaction": "person",
    "person_message": "check_input",
-   "admin_message": "The address of a sign-in names a connection to an IDM that K02 does not have, e.g. in an old link or a tile of a portal. Compare the name with the connections in the configuration of K02, and correct the link. The log of K02 has the reason in the same run. If it is the redirect address, sign-ins without a connection fail as well.",
+   "admin_message": "The address of a sign-in names a connection to an IDM that K02 does not have, e.g. in an old link or a tile of a portal. Compare the name with the connections in the configuration of K02, and correct the link. If many people are concerned, look for the page with this link.",
    "alert": "none"
   },
   {
