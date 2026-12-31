@@ -34,8 +34,7 @@ export interface Post {
 
 /** What the person wants with the messages that are there: older ones, or to have seen some. */
 export type Wish =
-  | { readonly kind: "older" }
-  | { readonly kind: "seen"; readonly messages: readonly string[] };
+  { readonly kind: "older" } | { readonly kind: "seen"; readonly messages: readonly string[] };
 
 /** What there is to show. That messages could not be read is something else than none at all. */
 export type InboxState =
