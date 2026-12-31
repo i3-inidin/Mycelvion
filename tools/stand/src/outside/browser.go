@@ -4,6 +4,7 @@
 package outside
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -120,7 +121,14 @@ func (b *Browser) Login(ctx context.Context, name, password string) (*url.URL, e
 
 // Fetch sends a request as the script of a page does, with the cookies of the browser. Only the context
 // bounds its time, because an answer can be a stream. The caller closes the body.
-func (b *Browser) Fetch(request *http.Request) (*http.Response, error) {
+func (b *Browser) Fetch(
+	ctx context.Context, method, address string, header http.Header, body []byte,
+) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	request.Header = header
 	unbounded := *b.client
 	unbounded.Timeout = 0
 	return unbounded.Do(request)

@@ -3,7 +3,6 @@
 package checks
 
 import (
-	"bytes"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -36,12 +35,8 @@ type wish struct {
 
 // gets opens an address of the platform and returns what comes back with the expected status.
 func (v *visitor) gets(ctx context.Context, path, accept string, status int) (http.Header, []byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+outside.PlatformHost+path, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	request.Header.Set("Accept", accept)
-	response, err := v.browser.Fetch(request)
+	response, err := v.browser.Fetch(ctx, http.MethodGet, "https://"+outside.PlatformHost+path,
+		http.Header{"Accept": {accept}}, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -85,19 +80,15 @@ func (v *visitor) sends(ctx context.Context, what wish) (*http.Response, *contra
 		}
 	}
 	home := "https://" + outside.PlatformHost
-	request, err := http.NewRequestWithContext(ctx, operation.Method, home+path, bytes.NewReader(body))
-	if err != nil {
-		return nil, nil, err
-	}
-	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	header := http.Header{"Sec-Fetch-Site": {"same-origin"}}
 	if operation.Method != http.MethodGet {
-		request.Header.Set("Origin", home)
-		request.Header.Set(proofHeader, v.proof)
+		header.Set("Origin", home)
+		header.Set(proofHeader, v.proof)
 	}
 	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
+		header.Set("Content-Type", "application/json")
 	}
-	response, err := v.browser.Fetch(request)
+	response, err := v.browser.Fetch(ctx, operation.Method, home+path, header, body)
 	return response, operation, err
 }
 
