@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -79,7 +80,7 @@ func Path(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	if err := stand.Ready(ctx); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
 	}
-	calls := callers{stand, units}
+	calls := callers{stand: stand, units: units}
 	run, err := calls.asked(ctx, "model-admins-1", "")
 	if err != nil {
 		return fmt.Errorf("somebody who may add a provider: %w", err)
@@ -188,13 +189,22 @@ func entriesOf(ctx context.Context, calls *client.Client, run wire.ID) ([]entry,
 		ctx, end = callctx.With(ctx, callctx.NewCall("audit"))
 		defer end()
 	}
-	var answer struct {
-		Entries []entry `json:"entries"`
+	query := url.Values{"run": {string(run)}, "limit": {"1000"}}
+	var all []entry
+	for {
+		var page struct {
+			Entries []entry `json:"entries"`
+			Next    *int64  `json:"next_after"`
+		}
+		if _, err := calls.Call(ctx, "searchEntries", client.Input{Query: query}, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Entries...)
+		if page.Next == nil {
+			return all, nil
+		}
+		query.Set("after", strconv.FormatInt(*page.Next, 10))
 	}
-	_, err := calls.Call(ctx, "searchEntries", client.Input{
-		Query: url.Values{"run": {string(run)}, "limit": {"1000"}},
-	}, &answer)
-	return answer.Entries, err
 }
 
 // compared prints what happened in a run. It returns an error if something expected is missing or in
