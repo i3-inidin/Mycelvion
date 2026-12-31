@@ -103,6 +103,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.key-rules.v1` (purposes, who may use them, life of their keys) | K18 | K18, all users of keys | YAML catalogue | draft, [file](../contracts/k18-key-rules.yaml) |
 | `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K10, K11, K13, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.unit.v1` (what a unit provides and needs, ADR-0043) | each service, in its `unit.json` | K18 package | JSON Schema | draft, [file](../contracts/k18-unit.schema.yaml) |
+| `k18.installation.v1` (where the units of an installation answer) | whoever runs the units | K18 (`mycelvion-installer`) | JSON Schema | draft, [file](../contracts/k18-installation.schema.yaml) |
+| `k18.readiness.v1` (report of the readiness check) | K18 (`mycelvion-installer`) | people of the operator, K18 | JSON Schema | draft, [file](../contracts/k18-readiness.schema.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
 | `k18.secrets.v1` (credentials held by components, ADR-0038) | K18 | K01 (`k01-front`, voice adapters, administration view), K09 connector workers, K10, K11 adapters | OpenAPI | draft, [file](../contracts/k18-secrets.openapi.yaml) |
 | `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01 (also administration), K03, K04, K06, K09, K11, K20 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |

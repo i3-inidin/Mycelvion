@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `latestCheckpoint`, `getCheckpoint` and `health`, with an entry for every call that is refused.
 - The events `k13.checkpoint.created` and `k13.halted`.
 - Time stamps by RFC 3161 every 15 minutes, from one authority or a second one, with the entries `k13.timestamp` and `system.timestamp.gap` and the event `k13.timestamp.received`.
+- `health` names the checkpoint with the last time stamp, so that whoever checks the installation can read it, and says since when time stamps are missing.
 - The configuration of an installation, one document of the contract `k13.configuration.v1`: which authorities are asked, whose certificates count, and how often.
 - Checkpoints that were kept outside of the installation (`known_checkpoints`): after a restore of log and register from the same backup they show whether entries are lost.
 - `latestCheckpoint` can also return the last checkpoint that has a time stamp of its own (`stamped`).

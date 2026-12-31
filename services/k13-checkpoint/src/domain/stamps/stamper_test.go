@@ -23,11 +23,13 @@ func TestTheLastCheckpointGetsATimeStampEvery15Minutes(t *testing.T) {
 		}
 		of.expect("stamp 1", "stamp 16", "stamp 31", "stamp 46")
 		_, kept, heard := of.seen()
-		if came := kept[3].Received.Sub(of.begin); came != 45*time.Minute+soon || stamper.Last() != kept[3].Time {
-			t.Errorf("the last time stamp came after %s; the stamper says %s", came, stamper.Last())
+		last, gap := stamper.Report()
+		came := kept[3].Received.Sub(of.begin)
+		if came != 45*time.Minute+soon || last.Time != kept[3].Time || gap != nil {
+			t.Errorf("the last time stamp came after %s; the stamper says %s and a gap %v", came, last.Time, gap)
 		}
 		event := fmt.Sprintf(`k13.timestamp.received {"epoch":1,"size":46,"provider":"authority",`+
-			`"time":%q,"added_later":false}`, stamper.Last())
+			`"time":%q,"added_later":false}`, last.Time)
 		if len(heard) != 4 || heard[3] != event {
 			t.Errorf("heard %q", heard)
 		}
@@ -39,7 +41,8 @@ func TestACheckpointGetsOneTimeStamp(t *testing.T) {
 		stamper, end := of.start()
 		defer end()
 		time.Sleep(time.Hour)
-		if asked, _, _ := of.seen(); asked != 0 || stamper.Fault() != nil || !stamper.Last().IsZero() {
+		last, _ := stamper.Report()
+		if asked, _, _ := of.seen(); asked != 0 || stamper.Fault() != nil || !last.Time.IsZero() {
 			t.Errorf("asked %d times without a checkpoint, fault %v", asked, stamper.Fault())
 		}
 		of.sign(1)
@@ -90,14 +93,23 @@ func TestAMissingTimeStampIsAGap(t *testing.T) {
 			if asked, _, _ := of.seen(); asked != 17 || stamper.Fault() == nil {
 				t.Errorf("asked %d times in 17 minutes, fault %v", asked, stamper.Fault())
 			}
+			if _, gap := stamper.Report(); gap != nil {
+				t.Errorf("a gap since %s after 17 minutes", gap.From)
+			}
 			grow(10)
 			of.expect("gap 2s open " + reason)
+			if _, gap := stamper.Report(); gap == nil || gap.From.Sub(of.begin) != between {
+				t.Errorf("the stamper says the gap %v", gap)
+			}
 			of.fail("authority", nil)
 			grow(1)
 			of.expect("gap 2s open "+reason, "stamp 28", "gap 2s 27m5s "+reason)
 			_, _, heard := of.seen()
 			if len(heard) != 1 || !strings.HasSuffix(heard[0], `"added_later":true}`) || stamper.Fault() != nil {
 				t.Errorf("heard %q, fault %v", heard, stamper.Fault())
+			}
+			if _, gap := stamper.Report(); gap != nil {
+				t.Errorf("the gap since %s has not ended", gap.From)
 			}
 			grow(30)
 			of.expect("gap 2s open "+reason, "stamp 28", "gap 2s 27m5s "+reason, "stamp 43", "stamp 58")

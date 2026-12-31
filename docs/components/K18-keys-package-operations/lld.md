@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.19 (programs with consumers in other components, 5.1; several units of one program, programs that people start, 5.1; calls of programs that are not ours and checks of their files, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 30 Dec 2026, draft 0.20 (programs with consumers in other components, 5.1; OpenBao as key store, 4.4; whom a legal hold concerns, how far a certificate is and what is signed, versions that nobody needs any more, and no destruction during a halt, 4.3 and 4.8; key `k18.data`, 3; what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; how the readiness check looks at an installation, its results and its report, 5.5; several units of one program, programs that people start, 5.1; calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; calls of programs that are not ours and checks of their files, 5.1; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
-| **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), [`common.yaml`](../../../contracts/common.yaml) |
+| **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
 ---
 
@@ -333,7 +333,27 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 
 ### 5.5 Readiness check
 
-The installer command `mycelvion-installer readiness` checks the prerequisites of the [installation guide](../../operations/installation.md) (R-01 to R-11, R-15 feature review, evidence chain, question path) and reports pass or fail per item with the reason. It runs read-only with the installer's own enrolment, writes its report as `k18.readiness` to K13 (when K13 runs) and never changes configuration. Items a program cannot see (ceremony, works council) are confirmed by a person in the report. The check is re-run after every IdP or Microsoft 365 change and before each update of a `fast` channel installation.
+A person starts `mycelvion-installer readiness`. It goes through the items of the [installation guide](../../operations/installation.md) and says for each one whether something is missing, where, and why. It repairs nothing, changes no configuration and does not know what runs the units: it asks the units, the database and the event transport over their contracts.
+
+- **Results.** `pass`: everything that belongs to the item was seen and is right. `fail`: something is wrong or missing. `unknown`: nothing wrong was seen, but not everything could be looked at. The worst finding is the result of an item, the worst item that of the report. What the check cannot see never counts as passed.
+- **Report.** Every item with its findings, in plain words and with the exact cause: as text for people and as a document ([`k18.readiness.v1`](../../../contracts/k18-readiness.schema.yaml)).
+- **Where the installation answers** is in a document that whoever runs the units makes from their descriptions (5.1): [`k18.installation.v1`](../../../contracts/k18-installation.schema.yaml). They also open the way to all units for the time of the check; no unit has such a way (6.3).
+- **Identity.** The program has a certificate of its own with the name `k18-installer` (K22 LLD 3), and no other rights: no access token, no purpose in the key service, no user of the database or of the event transport.
+- **People** confirm what no program sees: R-12 to R-14. What they say about it is in the report; the evidence chain gets only the numbers of these items.
+- **Evidence.** Two entries `k18.readiness` in one run. The first one comes before everything else and shows that K13 takes entries; the second one has the results and the hash of the report. When K13 does not take one of them, `chain` fails and the report says so.
+- **When.** After the installation, after every change at the IdP or in Microsoft 365, and before each update of an installation in the channel `fast`.
+
+| Item | What the check looks at |
+|---|---|
+| R-01 | Every address of every unit: the unit proves its name with a valid certificate, and it is ready |
+| R-02 | K18 serves all purposes. The signatures of a checkpoint made during the check are valid, so the key store has just signed |
+| R-03 | The database proves its name and lets nobody in without a password; the object storage can be written |
+| R-04 | The public address shows a certificate for its name from an authority that counts for this installation, valid for at least 30 more days |
+| R-06 | The checkpoint with the last time stamp. The stamp must be valid with one of the certificates that the person has taken from the trusted list of the EU |
+| R-08, R-09 | What K02 says about its connection to the IdP and about the groups there |
+| `chain` | The first entry of the check is in the tree of a new checkpoint with valid signatures; K13 signs without delay, and no gap in the time stamps is open |
+| `events` | The event transport proves its name, and refuses a stranger as well as a certificate without rights there, such as the one of the check; every unit has the rights of its contracts and no others (5.1) |
+| Others | What the guide says |
 
 ---
 
@@ -426,3 +446,12 @@ The installer command `mycelvion-installer readiness` checks the prerequisites o
 | L18-7 | ML-DSA verification of JWS in every language | Rust `aws-lc-rs`, Go `crypto/mldsa` (Go 1.27); Python and TypeScript via one shared Rust library with bindings, decided by ADR before the first Python or TypeScript verifier |
 | L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
 | L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |
+
+---
+
+## 10. Deviations
+
+| Design | Code | Reason |
+|---|---|---|
+| R-01 shows whether every unit is ready (5.5) | `k18-installer` sees that a unit proves its name. Whether it is ready is `unknown` | A unit says it only on its own machine and to K15; no contract has an operation for it |
+| The other items of the readiness check (5.5) | Only what people confirm (R-12 to R-14); everything else is `unknown` | Not built yet |

@@ -99,7 +99,7 @@ Notices in the readiness report about time stamps:
 | `time stamps` | No authority is set, or the last question brought no time stamp. The notice has the answer of each authority | Look at the authority, at the way to it, and at the certificates in the configuration. The unit asks again every minute |
 | `entries` | `k13-acceptor` does not take the entries about time stamps | Look at `k13-acceptor`. They wait in the database and are sent as soon as it takes them |
 
-In normal operation there are 96 time stamps a day, because the entry about each one is a new entry in the tree. A warning in the log says when the clock of an authority and ours are more than a minute apart.
+In normal operation there are 96 time stamps a day, because the entry about each one is a new entry in the tree. For the same reason the latest checkpoint mostly has none; `health` names the one with the last time stamp, and `getCheckpoint` returns it with the token. `health` also says since when a gap is open. A warning in the log says when the clock of an authority and ours are more than a minute apart.
 
 The register has one row for each checkpoint, at most half a million a year with 5 KB each, and one for each time stamp, about 35,000 a year with 8 KB each. Nothing is deleted. Back up this database apart from that of the acceptor: whoever restores both together loses the comparison between them. Two instances may run at the same time, for example during an update; the register takes only one successor of each checkpoint.
 

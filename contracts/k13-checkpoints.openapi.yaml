@@ -156,6 +156,21 @@ components:
         last_timestamp:
           description: Time of the latest time stamp, by the clock of its authority; absent as long as none is known
           $ref: "common.yaml#/$defs/Timestamp"
+        last_timestamp_epoch:
+          description: Epoch of the checkpoint that has the latest time stamp
+          type: integer
+          minimum: 1
+        last_timestamp_size:
+          description: >
+            Size of the tree that this checkpoint is about. With both numbers getCheckpoint returns the
+            checkpoint with its time stamp; the latest checkpoint mostly has none yet.
+          type: integer
+          minimum: 1
+        timestamp_gap_since:
+          description: >
+            Since when checkpoints have waited too long for a time stamp (K13 LLD 4.2); absent if none
+            does. While the store does not answer it is what was known last, and signing is delayed.
+          $ref: "common.yaml#/$defs/Timestamp"
         epoch: { type: integer, minimum: 1 }
         size:
           description: Size of the tree the latest checkpoint is about
