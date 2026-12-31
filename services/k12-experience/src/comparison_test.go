@@ -92,3 +92,32 @@ func TestAStrangerBetweenTwoComparisonsIsReportedAtOnce(t *testing.T) {
 		t.Error("the store of a stranger is gone")
 	}
 }
+
+// The clock of K02 was years ahead when Anna and Ben left. For Anna K02 has the right time again, for Ben not.
+func TestANoteFromTheFutureHidesNobody(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.give(t, ben)
+	left, ahead := o.now(), o.now().AddDate(10, 0, 0)
+	o.hears(t, anna, ahead)
+	o.hears(t, ben, ahead)
+	o.noted("2")
+	o.directory.know(anna, "deprovisioned", left)
+	o.directory.know(ben, "deprovisioned", ahead)
+	o.passes(0, 8)
+	o.wait("the note of anna waits for years", func() bool {
+		return o.text("SELECT coalesce(string_agg(person, ' '), '') FROM personal.leaver WHERE since <= $1", o.now()) ==
+			string(anna)
+	})
+	o.wait("nobody hears of ben", func() bool { return o.noticed("unknown people") })
+	o.passes(0, 31)
+	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "1" })
+	if stays := o.text("SELECT person FROM personal.store"); stays != string(ben) {
+		t.Errorf("the store of %s is left", stays)
+	}
+	o.directory.know(ben, "deprovisioned", left)
+	o.passes(0, 1)
+	o.wait("the notice stays", func() bool { return !o.noticed("unknown people") })
+	o.passes(0, 31)
+	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "0" })
+}
