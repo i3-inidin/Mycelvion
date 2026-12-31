@@ -37,3 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A value in a path has no semicolon, question mark or number sign, because some servers cut off what follows them. A target whose resource cannot be in a path ends the start.
 - A document with two routes for the same action type and target ends the start (`k20.configuration.v1` 0.4), because a sender would have to guess.
 - A block uses up its action token. A later request with the same token is blocked as well.
+
+### Fixed
+
+- After an emergency rotation of the key of K19 or K11, the guardian blocked requests by the new key and used up their tokens, for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.

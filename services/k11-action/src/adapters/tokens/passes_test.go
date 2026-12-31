@@ -95,6 +95,36 @@ func TestOnlyWhatK19HasSignedIsAToken(t *testing.T) {
 	}
 }
 
+// K19 signs at once with a new key when the old one is locked. K11 reads the keys again before it refuses such a
+// token, and a token by the locked key counts no more.
+func TestATokenByANewKeyIsRead(t *testing.T) {
+	s := open(t, 1)
+	order, before := s.given()
+	ctx := neighbourstest.Within(t, s.token)
+	if _, err := s.tokens.Read(ctx, before.Text); err != nil {
+		t.Fatal(err)
+	}
+	s.kernel.Vault.Lock("k19.action-token", "halted.halt")
+	s.kernel.Vault.Renew("k19.action-token")
+	after, err := s.issue(order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.kernel.Vault.Fail("halted.provider")
+	_, err = s.tokens.Read(ctx, after.Text)
+	if code := codeOf(t, err); code != "k11.halted.keys" || errors.Is(err, execution.ErrToken) {
+		t.Errorf("while K18 is silent: %v", err)
+	}
+	s.kernel.Vault.Fail("")
+	time.Sleep(2 * time.Second) // K18 is asked again two seconds after it has not answered
+	if read, err := s.tokens.Read(ctx, after.Text); err != nil || read.ID != after.ID {
+		t.Errorf("by the new key: %+v, %v", read, err)
+	}
+	if _, err := s.tokens.Read(ctx, before.Text); !errors.Is(err, execution.ErrToken) {
+		t.Errorf("by the locked key: %v", err)
+	}
+}
+
 func TestWithoutKeysNoTokenIsRead(t *testing.T) {
 	s := open(t, 1)
 	s.kernel.Vault.Fail("halted.provider")

@@ -191,3 +191,19 @@ fn the_correlation_value_is_the_id_of_the_token() {
     let checked = check(|claims| claims["jti"] = json!("019413b1-8a40-7000-8000-000000000002"));
     assert_eq!(checked, Err((Reason::UnsupportedRequest, "header")));
 }
+
+#[test]
+fn only_a_newer_key_is_a_reason_for_newer_keys() {
+    let sample = Sample::new();
+    let (old, before) = (sample.headers(), sample.renew());
+    let new = sample.headers();
+    for (headers, keys, needs_keys) in [
+        (&new, &before[PURPOSE], true),
+        (&old, &sample.published(PURPOSE), false),
+        (&Sample::new().headers(), &before[PURPOSE], false),
+    ] {
+        let block = Tokens::new().unwrap().read(headers, keys).unwrap_err();
+        assert_eq!(block.check, "signature");
+        assert_eq!(block.needs_keys, needs_keys, "{block}");
+    }
+}

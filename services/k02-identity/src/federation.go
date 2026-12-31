@@ -96,12 +96,13 @@ func (p *parts) provider() *signin.Provider {
 	})
 }
 
-// clientKeys returns the keys by which an IDM recognises K02.
+// clientKeys returns the keys by which an IDM recognises K02, as K18 publishes them now: an IDM asks when it does not
+// know the key of a statement.
 func (p *parts) clientKeys(ctx context.Context) (jose.KeySet, error) {
 	if len(p.idms) == 0 {
 		return jose.KeySet{}, nil
 	}
-	set, err := p.keys.KeySet(ctx, clientPurpose)
+	set, err := p.keys.KeySetSince(ctx, clientPurpose, time.Now())
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
 		return jose.KeySet{}, api.Catalogue.New("halted.keys", problem.WithCause(errNoKeyYet))
 	}

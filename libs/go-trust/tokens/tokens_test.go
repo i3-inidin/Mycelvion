@@ -178,7 +178,7 @@ func TestARevokedTokenIsRefused(t *testing.T) {
 	list := revocations(t, kernel)
 	verifier := &callctx.Verifier{
 		Issuer: kernel.Issuer.Address, Audience: "k09", Cutoffs: list,
-		Keys: tokens.Keys(calls(t, kernel, "k09")).KeySet,
+		Keys: tokens.Keys(calls(t, kernel, "k09")).Check,
 	}
 	session := kernel.Issuer.Session(callctx.Token{Subject: person})
 	verify := func() error {

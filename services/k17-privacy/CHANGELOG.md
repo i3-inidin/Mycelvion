@@ -21,3 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A holder can ask whether it may still act on a request (`checkRequest`), because one that came back with a backup can have been refused since.
 - Only the unit whose name is the number of a component confirms, checks and lists for it, no connector and no other unit.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).
+
+### Fixed
+
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).

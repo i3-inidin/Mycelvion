@@ -35,7 +35,7 @@ var (
 
 // Keys has the keys with which other components sign; keys.Service does.
 type Keys interface {
-	KeySet(ctx context.Context, purpose string) (jose.KeySet, error)
+	Published(purpose string) jose.Keys
 }
 
 // Halts knows what is halted; halt.Follower does.
@@ -145,11 +145,7 @@ func (i *Issuer) Issue(ctx context.Context, call callctx.Call, request Request) 
 
 // examine returns the decision of K11 if it counts for this call and nothing it needs is halted.
 func (i *Issuer) examine(ctx context.Context, call callctx.Call, request Request) (decisions.Decision, error) {
-	keys, err := i.Keys.KeySet(ctx, decisions.Purpose)
-	if err != nil {
-		return decisions.Decision{}, err
-	}
-	decided, err := decisions.Read(request.Decision, keys, i.Now())
+	decided, err := decisions.Read(ctx, request.Decision, i.Keys.Published(decisions.Purpose), i.Now())
 	if err != nil {
 		return decisions.Decision{}, err
 	}
