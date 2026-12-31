@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.67.0",
+ "version": "0.68.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -870,6 +870,17 @@
    "exact": true,
    "retention": "standard",
    "fields": "type.k18.key.destroyed",
+   "persons": ""
+  },
+  {
+   "type": "k18.key.locked",
+   "version": 1,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.key.locked",
    "persons": ""
   },
   {
@@ -4413,6 +4424,24 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k18.key.locked": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "halt"
+      ]
      }
     },
     "additionalProperties": false
