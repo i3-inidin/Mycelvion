@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -88,8 +87,12 @@ func (s signer) active(ctx context.Context, algorithms ...jose.Algorithm) (jose.
 	if key, found := firstActive(set, algorithms); found {
 		return key, nil
 	}
-	return jose.KeyInfo{}, s.service.catalogue.New("halted.keys", problem.WithProvider("k18"),
-		problem.WithCause(fmt.Errorf("%s has no active key for %v", s.purpose, algorithms)))
+	return jose.KeyInfo{}, s.keyless(fmt.Errorf("%s has no active key for %v", s.purpose, algorithms))
+}
+
+// keyless is the halt of a purpose for which K18 has no key that signs.
+func (s signer) keyless(cause error) error {
+	return s.service.catalogue.New("halted.keys", problem.WithProvider("k18"), problem.WithCause(cause))
 }
 
 // firstActive returns the active key for the first of the algorithms that has one.
@@ -106,7 +109,8 @@ func firstActive(set jose.KeySet, algorithms []jose.Algorithm) (jose.KeyInfo, bo
 // signs no more, the set in memory can be from before an emergency rotation. The keys are read again then, and the
 // error is jose.ErrKeyReplaced if others sign now. A key is halted as long as somebody looks into the matter, and
 // locked afterwards, so K18 gives one of two reasons. It gives the first one for every other halt as well, and
-// then the keys are the same as before.
+// then the keys are the same as before. If no key has taken the place of a named one, the component halts: K18
+// refuses the key and not the component, also when the halt of the key has ended.
 func (s signer) refused(ctx context.Context, err error, named ...jose.PublicKey) error {
 	reason, answered := client.Received(err)
 	if !answered || reason.Code != "k18.halted.halt" && reason.Code != "k18.forbidden.state" {
@@ -116,10 +120,15 @@ func (s signer) refused(ctx context.Context, err error, named ...jose.PublicKey)
 	if failure != nil {
 		return failure
 	}
-	if slices.ContainsFunc(named, func(key jose.PublicKey) bool {
+	replaced := false
+	for _, key := range named {
 		now, found := set.Active(key.Algorithm)
-		return found && now.KeyID != key.KeyID
-	}) {
+		if !found {
+			return s.keyless(fmt.Errorf("%s has no active key for %s: %w", s.purpose, key.Algorithm, err))
+		}
+		replaced = replaced || now.KeyID != key.KeyID
+	}
+	if replaced {
 		return fmt.Errorf("%w: %w", jose.ErrKeyReplaced, err)
 	}
 	return err

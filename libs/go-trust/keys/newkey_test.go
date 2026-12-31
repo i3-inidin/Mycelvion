@@ -189,9 +189,16 @@ func TestASignatureChangesToTheNewKey(t *testing.T) {
 	}
 }
 
-// Without a new version there is nothing to sign with. That is a halt while the key is halted, and K18 is asked
-// for one signature only.
+// Without a new version there is nothing to sign with. That is a halt while the key is halted and also when the
+// halt has ended before K18 could make the new version. K18 is asked for one signature only.
 func TestAHaltedKeyWithoutASuccessorIsAHalt(t *testing.T) {
+	for _, reason := range []string{"halted.halt", "forbidden.state"} {
+		t.Run(reason, func(t *testing.T) { haltsWithoutASuccessor(t, reason) })
+	}
+}
+
+func haltsWithoutASuccessor(t *testing.T, reason string) {
+	t.Helper()
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k19", kernel.Vault.Address)
 	sign := func() error {
@@ -201,7 +208,7 @@ func TestAHaltedKeyWithoutASuccessorIsAHalt(t *testing.T) {
 	if err := sign(); err != nil {
 		t.Fatal(err)
 	}
-	kernel.Vault.Lock(tokens, "halted.halt")
+	kernel.Vault.Lock(tokens, reason)
 	for attempt := range 2 { // the second one begins with a key set that has no key
 		if found := code(t, sign()); found != "k19.halted.keys" {
 			t.Errorf("attempt %d: %s", attempt, found)
