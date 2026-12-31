@@ -55,6 +55,8 @@ type Vault struct {
 	locked    map[string]string
 	renewed   map[string]int
 	destroyed map[destruction]map[string]any
+	// ended has the certificate of every key whose ring is destroyed.
+	ended map[string]map[string]any
 	// held are the rings that a legal hold keeps, and late says that the key store does not answer.
 	held    map[string]bool
 	late    bool
@@ -90,7 +92,7 @@ func startVault(kernel *Kernel) *Vault {
 		catalogue: problem.MustLoad("k18", errorsOfK18),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
 		locked:    map[string]string{}, renewed: map[string]int{},
-		destroyed: map[destruction]map[string]any{}, held: map[string]bool{},
+		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,

@@ -133,8 +133,15 @@ func (s *stage) joins(
 // publish sends an event of another component.
 func publish(t *testing.T, bus *events.Bus, kind string, data map[string]any) {
 	t.Helper()
+	publishAt(t, bus, time.Now(), kind, data)
+}
+
+// publishAt sends an event about something that became true at a time.
+func publishAt(t *testing.T, bus *events.Bus, moment time.Time, kind string, data map[string]any) {
+	t.Helper()
 	data["evidence"] = place
 	event, err := bus.New(wire.NewID(), kind, data)
+	event.Time = wire.At(moment)
 	if err == nil {
 		err = bus.Publish(t.Context(), event)
 	}
