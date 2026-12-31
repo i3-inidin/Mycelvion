@@ -199,10 +199,15 @@ $defs:
       - if: { properties: { state: { enum: [passed, failed] } } }
         then: { required: [ended, report_hash, evidence] }
   Report:
-    description: There is one as soon as every test has ended. It is final once the run has passed or failed.
+    description: >
+      There is one as soon as every test has ended. It is final once the run has passed or failed. The proof
+      of the verdict in the evidence chain has the hash of this report, which therefore says what was tested.
     type: object
-    required: [cases, should_score, should_threshold, coverage, warnings, cost_cents, models]
+    required:
+      [manifest_hash, suite_hash, cases, should_score, should_threshold, coverage, warnings, cost_cents, models]
     properties:
+      manifest_hash: { $ref: "common.yaml#/$defs/Hash", description: As in the run }
+      suite_hash: { $ref: "common.yaml#/$defs/Hash", description: As in the run }
       cases: { type: array, items: { $ref: "#/$defs/CaseReport" } }
       should_score: { type: number, minimum: 0, maximum: 1, description: "Share of passed tests of should cases" }
       should_threshold: { type: number, minimum: 0, maximum: 1 }

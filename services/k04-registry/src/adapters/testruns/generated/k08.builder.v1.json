@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k01",
   "k04",
@@ -2540,9 +2540,11 @@
     ]
    },
    "k08-builder.Report": {
-    "description": "There is one as soon as every test has ended. It is final once the run has passed or failed.",
+    "description": "There is one as soon as every test has ended. It is final once the run has passed or failed. The proof of the verdict in the evidence chain has the hash of this report, which therefore says what was tested.\n",
     "type": "object",
     "required": [
+     "manifest_hash",
+     "suite_hash",
      "cases",
      "should_score",
      "should_threshold",
@@ -2552,6 +2554,14 @@
      "models"
     ],
     "properties": {
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "As in the run"
+     },
+     "suite_hash": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "As in the run"
+     },
      "cases": {
       "type": "array",
       "items": {
