@@ -5,6 +5,8 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -213,4 +215,35 @@ func TestWithoutTheOthers(t *testing.T) {
 	i.expect(bert, "releaseHalt", second, consent, "k14.halted.keys")
 	i.kernel.Vault.Fail("")
 	i.expect(bert, "releaseHalt", second, consent, "observation")
+}
+
+// People learn what they may halt and release, and get their halts page by page.
+func TestLooking(t *testing.T) {
+	i := newInstallation(t, nil)
+	var scopes orders.Scopes
+	if code := i.ask(anna, "listHaltScopes", "", nil, &scopes); code != "" || !scopes.Decided ||
+		!slices.Equal(scopes.Order, halts.Orderable) || !slices.Equal(scopes.Release, halts.Orderable) {
+		t.Errorf("scopes %+v, %s", scopes, code)
+	}
+	if code := i.ask(cleo, "listHaltScopes", "", nil, nil); code != "k14.forbidden.denied" {
+		t.Errorf("the scopes for whoever may do nothing: %q", code)
+	}
+
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
+	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active").ID
+	page := func(before wire.ID) (found []halts.Halt) {
+		t.Helper()
+		query := url.Values{"before": {string(before)}, "state": {"active"}, "limit": {"1"}}
+		_, err := i.people[anna].Call(i.signedIn(anna), "listHalts", client.Input{Query: query}, &found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if older := page(second); len(older) != 1 || older[0].ID != first {
+		t.Errorf("after the second halt: %+v", older)
+	}
+	if none := page(first); len(none) != 0 {
+		t.Errorf("after the first halt: %+v", none)
+	}
 }

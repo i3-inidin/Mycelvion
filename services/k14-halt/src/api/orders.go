@@ -20,14 +20,24 @@ const usualLimit = 100
 
 // listHalts returns the halts that a person may see.
 func (s *Service) listHalts(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	limit := usualLimit
+	page := orders.Page{
+		Phase:  halts.Phase(request.Query.Get("state")),
+		Before: wire.ID(request.Query.Get("before")),
+		Limit:  usualLimit,
+	}
 	if text := request.Query.Get("limit"); text != "" {
 		var err error
-		if limit, err = strconv.Atoi(text); err != nil {
+		if page.Limit, err = strconv.Atoi(text); err != nil {
 			return nil, err // the contract allows numbers only
 		}
 	}
-	found, err := s.people.List(ctx, request.Call, halts.Phase(request.Query.Get("state")), limit)
+	found, err := s.people.List(ctx, request.Call, page)
+	return answer(http.StatusOK, found, err)
+}
+
+// listHaltScopes returns what a person may halt and release.
+func (s *Service) listHaltScopes(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	found, err := s.people.Scopes(ctx, request.Call)
 	return answer(http.StatusOK, found, err)
 }
 

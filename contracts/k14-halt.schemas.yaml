@@ -13,6 +13,46 @@ $defs:
       cover the whole installation, need no second person and end when their signal returns.
     type: string
     enum: [installation, area, agent, tool, action_type, task, token, key, system]
+  OrderableScope:
+    description: A scope that people can halt
+    type: string
+    enum: [installation, area, agent, tool, action_type, task, token, key]
+  HaltScopes:
+    description: What a person may do. The scope area means only the area in which they are.
+    type: object
+    required: [decided, order, release]
+    properties:
+      decided:
+        description: >
+          Whether K03 has decided this. If not, the scopes to halt come from remembered roles, and nobody
+          can release anything at the moment.
+        type: boolean
+      order:
+        description: What they may halt; they may also confirm a halt of the installation if it is here
+        type: array
+        uniqueItems: true
+        items: { $ref: "#/$defs/OrderableScope" }
+      release:
+        type: array
+        uniqueItems: true
+        items: { $ref: "#/$defs/OrderableScope" }
+    additionalProperties: false
+  HaltRelease:
+    description: What a person says when they release a halt.
+    type: object
+    required: [justification]
+    properties:
+      justification:
+        description: Why the halt can end; stays in K14, only its hash is signed and proved
+        type: string
+        minLength: 10
+        maxLength: 1000
+      observation_minutes:
+        description: Without it, the time the operator has set for the scope
+        type: integer
+        minimum: 1
+        maximum: 1440
+    additionalProperties: false
   Target:
     description: >
       What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run
@@ -44,9 +84,7 @@ $defs:
     type: object
     required: [scope, effect, reason]
     properties:
-      scope:
-        type: string
-        enum: [installation, area, agent, tool, action_type, task, token, key]
+      scope: { $ref: "#/$defs/OrderableScope" }
       target: { $ref: "#/$defs/Target" }
       effect: { $ref: "#/$defs/Effect" }
       reason:

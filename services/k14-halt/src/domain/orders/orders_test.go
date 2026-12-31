@@ -182,6 +182,6 @@ func TestNoMajority(t *testing.T) {
 	f.fails("release", err, halts.ErrNoMajority)
 	_, err = f.Get(ctx, call, id)
 	f.fails("get", err, halts.ErrNoMajority)
-	_, err = f.List(ctx, call, "", 10)
+	_, err = f.List(ctx, call, Page{Limit: 10})
 	f.fails("list", err, halts.ErrNoMajority)
 }
