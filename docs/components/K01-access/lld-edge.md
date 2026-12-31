@@ -121,7 +121,7 @@ sequenceDiagram
 
 **The cookie** `__Host-k01-session` has 256 random bits, `HttpOnly`, `Secure` and `SameSite=Strict`. No script can read it, no other site can send it. It ends with the browser.
 
-**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`), and what the page is made of (`getAsset`).
+**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`), and what the page is made of (`getAsset`).
 
 ### 3.1 How the application gets into the browser
 

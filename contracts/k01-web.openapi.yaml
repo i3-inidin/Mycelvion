@@ -68,6 +68,21 @@ paths:
         "429": { $ref: "#/components/responses/Page" }
         "500": { $ref: "#/components/responses/Page" }
         "503": { $ref: "#/components/responses/Page" }
+  /messages:
+    get:
+      tags: [Application]
+      operationId: openMessages
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with the messages of the person
+      description: >
+        The same page as at /. Only the application asks for the messages (myMessages of k01.api.v1).
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "400": { $ref: "#/components/responses/Page" }
+        "429": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
   /assets/{file}:
     get:
       tags: [Application]

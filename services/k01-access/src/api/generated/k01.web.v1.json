@@ -68,6 +68,33 @@
    }
   },
   {
+   "id": "openMessages",
+   "method": "GET",
+   "path": "/messages",
+   "summary": "Open the web application with the messages of the person",
+   "security": [],
+   "public": true,
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/html": "op.openMessages.200"
+    },
+    "400": {
+     "text/html": "op.openMessages.400"
+    },
+    "429": {
+     "text/html": "op.openMessages.429"
+    },
+    "500": {
+     "text/html": "op.openMessages.500"
+    },
+    "503": {
+     "text/html": "op.openMessages.503"
+    }
+   }
+  },
+  {
    "id": "getAsset",
    "method": "GET",
    "path": "/assets/{file}",
@@ -332,6 +359,21 @@
    },
    "op.openConversation.parameter.conversation": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.openMessages.200": {
+    "type": "string"
+   },
+   "op.openMessages.400": {
+    "type": "string"
+   },
+   "op.openMessages.429": {
+    "type": "string"
+   },
+   "op.openMessages.500": {
+    "type": "string"
+   },
+   "op.openMessages.503": {
+    "type": "string"
    },
    "op.getAsset.200": {
     "type": "string"

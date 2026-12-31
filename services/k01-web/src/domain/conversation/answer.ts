@@ -87,8 +87,3 @@ export function sourcesOf(claims: readonly Claim[]): readonly Source[] {
   const all = claims.flatMap(({ sources }) => sources);
   return [...new Map(all.map((source) => [source.passage, source])).values()];
 }
-
-/** Tells whether a browser can open an address. A source could also name a script. */
-export function canBeOpened(address: string): boolean {
-  return /^https?:\/\//i.test(address);
-}

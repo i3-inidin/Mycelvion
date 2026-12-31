@@ -23,6 +23,16 @@ export interface Operations {
     };
   };
 
+  /** Open the web application with the messages of the person */
+  readonly openMessages: {
+    readonly input: {
+      readonly [name: string]: never;
+    };
+    readonly answers: {
+      readonly 200: string;
+    };
+  };
+
   /** A file of the web application */
   readonly getAsset: {
     readonly input: {
