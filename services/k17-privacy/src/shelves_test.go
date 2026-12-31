@@ -54,7 +54,7 @@ func startShelves(t *testing.T, kernel *trusttest.Kernel, more map[string]server
 		maps.Copy(handlers, more[each.Component])
 		made.addresses[each.Component] = kernel.Serve(each.Component, server.Settings{
 			Catalogue: catalogue, Verifier: kernel.Issuer.Verifier(each.Component),
-			Provided:  []server.Provided{{Contract: contracts[each.Export.Contract], Handlers: handlers}},
+			Provided: []server.Provided{{Contract: contracts[each.Export.Contract], Handlers: handlers}},
 		})
 	}
 	return made

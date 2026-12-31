@@ -5,6 +5,7 @@ package main
 import (
 	"maps"
 	"net/url"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -110,22 +111,50 @@ func TestAPersonGetsWhatK09HasAboutThem(t *testing.T) {
 	if len(found) != 23 {
 		t.Fatalf("handed over are %d records: %+v", len(found), found)
 	}
+	size := len("A letter.")
 	for index, each := range found[:21] {
-		if each.ID != wanted[index] || each.Kind != "object" || each.Source != "files" || each.Area != area ||
-			each.Title != "Travel rules" || each.MediaType != "text/plain" || each.Size == nil || *each.Size != 9 ||
-			each.Modified.IsZero() || each.Time.IsZero() {
-			t.Errorf("object %+v", each)
+		same(t, each, requests.Record{
+			ID: wanted[index], Kind: "object", Area: area, Source: "files", MediaType: "text/plain", Size: &size,
+			Description: knowledge.Description{Title: "Travel rules", Link: "https://files.example.org/travel"},
+		})
+		if each.Modified.IsZero() {
+			t.Errorf("nobody learns how old %s is", each.ID)
 		}
 	}
-	written, reviewed := found[21], found[22]
-	if written.ID != own.ID || written.Kind != "statement" || written.Text != "Nobody pays." ||
-		!slices.Equal(written.Roles, []string{"author", "owner"}) || written.Space != "handbook" {
-		t.Errorf("the statement of the person is %+v", written)
+	same(t, found[21], requests.Record{
+		ID: own.ID, Kind: "statement", Area: area, Space: "handbook", Status: own.Status,
+		Roles: []string{"author", "owner"}, Text: "Nobody pays.",
+	})
+	same(t, found[22], requests.Record{
+		ID: foreign.ID, Kind: "statement", Area: area, Space: "handbook", Status: knowledge.Reviewed,
+		Roles: []string{"reviewer"}, Justification: "I agree.",
+	})
+}
+
+// same compares a record with the wanted one. The times are those of the test, so they only have to be
+// there.
+func same(t *testing.T, found, wanted requests.Record) {
+	t.Helper()
+	if found.Time.IsZero() {
+		t.Errorf("%s has no time", found.ID)
 	}
-	if reviewed.ID != foreign.ID || reviewed.Justification != "I agree." || reviewed.Text != "" ||
-		!slices.Equal(reviewed.Roles, []string{"reviewer"}) || reviewed.Status != knowledge.Reviewed {
-		t.Errorf("the statement of somebody else is %+v", reviewed)
+	wanted.Time, wanted.Modified = found.Time, found.Modified
+	if !reflect.DeepEqual(found, wanted) {
+		t.Errorf("handed over is %+v instead of %+v", found, wanted)
 	}
+}
+
+// erased returns the objects whose deletion is in the evidence chain; all of them are for one request.
+func (o *office) erased(t *testing.T, request wire.ID) (all []wire.ID) {
+	t.Helper()
+	for _, entry := range o.Chain.Entries("w.deletion") {
+		fields := decode[deletionEntry](t, entry.Fields)
+		if fields.Reason != knowledge.Erasure || fields.Request != request {
+			t.Errorf("proven is %+v", fields)
+		}
+		all = append(all, fields.Original)
+	}
+	return all
 }
 
 // An erasure takes the objects of the person in every area, with a proof for each, and nothing else. Every
@@ -142,20 +171,14 @@ func TestAnErasureTakesWhatBelongsToThePerson(t *testing.T) {
 	o.writer(employee).must(learning, "createStatement", saying("Few travel.", nil, passage), &stays)
 	request := o.k17.Open(t, privacy.Erasure, employee)
 	said := o.k17.Confirmed(t, request, 1)
-	entries := o.Chain.Entries("w.deletion")
-	if said.Result != "partial" || len(said.Evidence) != 2 || len(said.Objects) != 0 || len(entries) != 2 {
-		t.Fatalf("confirmed is %+v, proven %+v", said, entries)
+	if said.Result != "partial" || said.Note == "" || len(said.Evidence) != 2 || len(said.Objects) != 0 {
+		t.Errorf("confirmed is %+v", said)
 	}
-	var erased []wire.ID
-	for _, entry := range entries {
-		fields := decode[deletionEntry](t, entry.Fields)
-		if fields.Reason != knowledge.Erasure || fields.Request != request {
-			t.Errorf("proven is %+v", fields)
-		}
-		erased = append(erased, fields.Original)
-	}
-	if !slices.Equal(erased, []wire.ID{own, elsewhere}) || len(o.objects(t, employee)) != 0 {
+	if erased := o.erased(t, request); !slices.Equal(erased, []wire.ID{own, elsewhere}) {
 		t.Errorf("erased are %v", erased)
+	}
+	if left := o.objects(t, employee); len(left) != 0 {
+		t.Errorf("the person still has %v", left)
 	}
 	if left := o.objects(t, colleague); !slices.Equal(left, []wire.ID{kept}) {
 		t.Errorf("the colleague has %v", left)

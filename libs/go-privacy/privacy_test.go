@@ -56,7 +56,7 @@ func play(t *testing.T, simulation *privacytest.Simulation) *stage {
 
 func TestAHolderCarriesOutWhatK17Asks(t *testing.T) {
 	for name, open := range map[string]string{
-		"which finds everything":      "",
+		"which finds everything":       "",
 		"which cannot look for a part": "nobody has looked for the person in letters",
 	} {
 		t.Run(name, func(t *testing.T) {
