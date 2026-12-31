@@ -55,7 +55,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory. The tests need Docker for a real PostgreSQL server ([go-store](../../libs/go-store/README.md)); the other components are stand-ins that keep their contracts and fail as a test wants.
+`go test ./...` in this directory. The tests need Docker for a real PostgreSQL server ([go-store](../../libs/go-store/README.md)); the other components are stand-ins that keep their contracts and fail as a test wants. Most tests of the unit run side by side; one that stops the server, or in which a part has only a few seconds, runs alone.
 
 ## Configuration
 

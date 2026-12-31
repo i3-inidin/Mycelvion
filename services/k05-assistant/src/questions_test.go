@@ -100,6 +100,7 @@ func (s *stage) written(kind string, person wire.Pseudonym) map[string]any {
 }
 
 func TestAQuestionIsAnsweredFromWhatIsThere(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	document := standin.Original("Take the train.")
 	stage.knowledge.Release(document)
@@ -168,6 +169,7 @@ func (s *stage) sameAsKept(id wire.ID, answer answers.Answer) {
 }
 
 func TestAStreamHasStepsClaimsAndTheAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."), standin.Original("Book early."))
 	stage.models.Set(standin.Draft, func(order standin.Order) standin.Reply {
@@ -198,6 +200,7 @@ func TestAStreamHasStepsClaimsAndTheAnswer(t *testing.T) {
 }
 
 func TestAQuestionUnderstandsItsConversation(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	document := standin.Original("Take the train.")
 	stage.knowledge.Release(document)
@@ -229,6 +232,7 @@ func TestAQuestionUnderstandsItsConversation(t *testing.T) {
 }
 
 func TestWhatSourcesDidNotSay(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Find(func(standin.Search) standin.Hits {
 		passages := []standin.Passage{standin.Original("Take the train.")}

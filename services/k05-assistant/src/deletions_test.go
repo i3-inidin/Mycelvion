@@ -38,6 +38,7 @@ func (s *stage) loses(id wire.ID) {
 }
 
 func TestAClaimGoesWithItsOriginal(t *testing.T) {
+	t.Parallel()
 	stage := startWith(t, quick)
 	train, early := standin.Original("Take the train."), standin.Original("Book early.")
 	stage.knowledge.Release(train, early)
@@ -62,6 +63,7 @@ func TestAClaimGoesWithItsOriginal(t *testing.T) {
 }
 
 func TestWithoutK09AClaimStaysUntilItAnswers(t *testing.T) {
+	t.Parallel()
 	stage := startWith(t, quick)
 	train := standin.Original("Take the train.")
 	stage.knowledge.Release(train)
@@ -100,6 +102,7 @@ func (o *office) invalidates(kind string, derivative wire.ID) {
 
 // K09 names invalid statements only in an event.
 func TestAClaimGoesWithItsStatement(t *testing.T) {
+	t.Parallel()
 	o := opens(t)
 	statement := standin.Kept("reviewed", "Book early.")
 	o.knowledge.Release(statement)

@@ -69,6 +69,7 @@ func (s *stage) expect(provider, code string, part answers.Missing) {
 }
 
 func TestEveryErrorOfK09AndK10HasItsEnd(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	for _, entry := range stage.knowledge.Errors.Entries() {
@@ -87,6 +88,7 @@ func TestEveryErrorOfK09AndK10HasItsEnd(t *testing.T) {
 
 // Whatever went out before, an answer that breaks off is none.
 func TestAnAnswerThatBreaksOff(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."), standin.Original("Book early."))
 	stage.models.Set(standin.Draft, func(order standin.Order) standin.Reply {
@@ -113,6 +115,7 @@ func TestAnAnswerThatBreaksOff(t *testing.T) {
 }
 
 func TestWithoutTheTrustKernelThereIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	operation, input := asked("", question)
@@ -164,6 +167,7 @@ func TestWithoutTheDatabaseThereIsNoAnswer(t *testing.T) {
 }
 
 func TestWithoutCataloguesThereIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	if err := stage.unit.Stop(); err != nil {
@@ -190,6 +194,7 @@ func TestWithoutCataloguesThereIsNoAnswer(t *testing.T) {
 }
 
 func TestAHaltEndsAnswersInWork(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	id := stage.begin(anna)
@@ -243,6 +248,7 @@ func TestNobodyWaitsAnyMore(t *testing.T) {
 
 // A unit that is told to stop leaves no question without its end.
 func TestAStopEndsAnswersInWork(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."))
 	stopped := make(chan error, 1)
