@@ -264,19 +264,25 @@ func TestUnitsOfOneComponentCanShareADatabase(t *testing.T) {
 	}
 }
 
-func TestAProgramForPeopleIsNotPartOfAnInstallation(t *testing.T) {
-	const verifier = `{"unit": "k13-verifier", "provides": [], "calls": [], "standalone": true}`
-	loaded, err := load(t, map[string]string{"k13-verifier": verifier})
-	if err != nil || len(loaded.Units) != 0 {
-		t.Errorf("units %+v, %v", loaded.Units, err)
-	}
-	for _, wrong := range []string{
-		strings.Replace(verifier, `"calls": []`, `"calls": ["k14.halt.v1"]`, 1),
-		strings.Replace(verifier, `"calls": []`, `"calls": [], "database": true`, 1),
-		strings.Replace(verifier, `"calls": []`, `"calls": [], "workload": "k13-verifier"`, 1),
+func TestWhatPeopleRunThemselvesIsNotPartOfAnInstallation(t *testing.T) {
+	for name, text := range map[string]string{
+		"k13-verifier": `{"unit": "k13-verifier", "provides": [], "calls": [], "standalone": true}`,
+		"k01-web":      `{"unit": "k01-web", "provides": [], "calls": [], "served_by": "k01-access"}`,
 	} {
-		if _, err := load(t, map[string]string{"k13-verifier": wrong}); err == nil {
-			t.Errorf("an installation takes %s", wrong)
+		loaded, err := load(t, map[string]string{name: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(loaded.Units) != 0 {
+			t.Errorf("%s: units %+v", name, loaded.Units)
+		}
+		for _, more := range []string{
+			`"calls": ["k14.halt.v1"]`, `"calls": [], "database": true`, `"calls": [], "workload": "` + name + `"`,
+		} {
+			wrong := strings.Replace(text, `"calls": []`, more, 1)
+			if _, err := load(t, map[string]string{name: wrong}); err == nil {
+				t.Errorf("an installation takes %s", wrong)
+			}
 		}
 	}
 }
