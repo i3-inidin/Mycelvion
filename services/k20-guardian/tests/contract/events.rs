@@ -65,7 +65,7 @@ async fn a_payment_that_was_sent_is_not_called_blocked_when_it_comes_again() {
     let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         forwarded(&pay(&around, &unit).await);
-        assert!(waiting(&around).await.is_empty());
+        assert_eq!(waiting(&around).await, [] as [Value; 0]);
         // Without the transport a block stays a block.
         stopped(pay(&around, &unit).await, "k20.forbidden.token_invalid");
         assert_eq!(waiting(&around).await, [json!(false)]);

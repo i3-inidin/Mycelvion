@@ -111,7 +111,8 @@ async fn it_never_says_so_when_something_was_sent_or_nobody_knows() {
     }
 
     let younger = LocalDatabase::new("k20").await.unwrap();
-    tell(&announcer(&younger).await, Some(&issued().claims)).await;
+    let early = announcer(&younger).await;
+    tell(&early, Some(&issued().claims)).await;
     assert_eq!(events(&younger).await[0]["nothing_sent"], false);
 }
 
@@ -146,7 +147,8 @@ async fn a_block_and_a_request_with_the_same_token_agree_who_was_first() {
 #[tokio::test]
 async fn a_block_without_a_valid_token_names_none() {
     let local = older().await;
-    tell(&announcer(&local).await, None).await;
+    let announcer = announcer(&local).await;
+    tell(&announcer, None).await;
     let events = events(&local).await;
     assert_eq!(events.len(), 1);
     for member in ["token", "action", "agent", "nothing_sent"] {
@@ -199,12 +201,8 @@ async fn an_event_whose_answer_was_lost_comes_again_with_the_same_id() {
         tell(&announcer, Some(&token.claims)).await;
         assert!(start.elapsed() < Duration::from_secs(4), "a sender waits");
         busy.batch_execute("COMMIT").await.unwrap();
-        let arrival = async {
-            while events(&local).await.is_empty() {
-                sleep(Duration::from_millis(50)).await;
-            }
-        };
-        timeout(Duration::from_secs(10), arrival).await.unwrap();
+        let limit = Duration::from_secs(10);
+        timeout(limit, arrival(&local)).await.unwrap();
         assert_eq!(events(&local).await[0]["nothing_sent"], true);
         let first = id(&local).await;
         if is_sent {
@@ -215,6 +213,13 @@ async fn an_event_whose_answer_was_lost_comes_again_with_the_same_id() {
         let events = events(&local).await;
         assert_eq!(events.len(), 1);
         assert_eq!(events[0]["nothing_sent"], !is_sent);
+    }
+}
+
+/// Waits until the database has an event.
+async fn arrival(local: &LocalDatabase) {
+    while events(local).await.is_empty() {
+        sleep(Duration::from_millis(50)).await;
     }
 }
 

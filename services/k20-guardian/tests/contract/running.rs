@@ -24,12 +24,13 @@ use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
 use mycelvion_wire::Id;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::join;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
+use tokio::select;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use super::neighbours::{Neighbour, prohibition};
+use super::reserved::Reserved;
 use super::target::{Proof, Target};
 
 /// The document of the test installation.
@@ -107,19 +108,21 @@ impl Around {
         }
     }
 
-    /// Runs the unit with its settings from the environment while the test looks at it.
+    /// Runs the unit with its settings from the environment while the test looks at it. A unit that
+    /// ends before the test does is an error, and the reason is its own if it has one.
     pub async fn watch(
         &self,
         configuration: &str,
         look: impl AsyncFnOnce(Unit),
     ) -> Result<(), Cause> {
-        let [contracts, tool, health] = free().await?;
+        let (contracts, tool) = (Reserved::new()?, Reserved::new()?);
+        let health = Reserved::new()?;
         let own = [
             ("INSTALLATION", "test"),
             ("PROFILE", "development"),
-            ("LISTEN", &contracts),
-            ("TOOL_LISTEN", &tool),
-            ("HEALTH_LISTEN", &health),
+            ("LISTEN", &contracts.address),
+            ("TOOL_LISTEN", &tool.address),
+            ("HEALTH_LISTEN", &health.address),
             ("CONFIGURATION_FILE", configuration),
             ("EVENTS_ADDRESS", &self.events),
             ("K11_ADDRESS", &self.rulebook.address),
@@ -143,21 +146,25 @@ impl Around {
             let authority = Arc::clone(&authority);
             Box::pin(async move { authority.identity(name.component()).await })
         });
-        let provider = Provider::new("k20", &format!("https://{contracts}"), api::CONTRACT)?;
+        let address = format!("https://{}", contracts.address);
+        let provider = Provider::new("k20", &address, api::CONTRACT)?;
         let seen = Unit {
             calls: installation.client("k04", provider).await?,
-            sender: Sender::new(installation, "k11-adapter-rest", &tool).await?,
-            stranger: Sender::new(installation, "k06", &tool).await?,
-            health,
+            sender: Sender::new(installation, "k11-adapter-rest", &tool.address).await?,
+            stranger: Sender::new(installation, "k06", &tool.address).await?,
+            health: health.address.clone(),
         };
         let stop = CancellationToken::new();
-        let looking = async {
-            look(seen).await;
-            stop.cancel();
-        };
-        let running = Box::pin(run(unit, settings, stop.clone()));
-        let (ended, ()) = join!(running, looking);
-        ended
+        let mut running = Box::pin(run(unit, settings, stop.clone()));
+        select! {
+            biased;
+            ended = &mut running => {
+                ended?;
+                return Err("the unit ended before the test did".into());
+            }
+            () = look(seen) => stop.cancel(),
+        }
+        running.await
     }
 }
 
@@ -189,17 +196,6 @@ fn document(tool: &Target) -> String {
     let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     fs::write(&file, document.to_string()).unwrap();
     file.to_str().unwrap().to_owned()
-}
-
-/// Returns three addresses where nobody listens yet.
-async fn free() -> Result<[String; 3], Cause> {
-    let open = || TcpListener::bind("127.0.0.1:0");
-    let listeners = [open().await?, open().await?, open().await?];
-    let mut addresses = <[String; 3]>::default();
-    for (address, listener) in addresses.iter_mut().zip(&listeners) {
-        *address = listener.local_addr()?.to_string();
-    }
-    Ok(addresses)
 }
 
 impl Unit {
