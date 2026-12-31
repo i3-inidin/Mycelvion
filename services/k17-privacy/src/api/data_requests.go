@@ -26,6 +26,9 @@ type Docket interface {
 	Confirm(
 		ctx context.Context, id wire.ID, component string, said requests.Confirmation,
 	) (wire.EvidenceRef, error)
+	Decide(
+		ctx context.Context, request *server.Request, area wire.Area, id wire.ID, decision requests.Decision,
+	) (requests.Request, error)
 }
 
 // dataRequests answers the operations about data requests.
@@ -40,6 +43,7 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	d := dataRequests{docket, rights, people}
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
+		"decideRequest": d.decide,
 	}
 }
 
@@ -150,4 +154,28 @@ func (d dataRequests) confirm(ctx context.Context, request *server.Request) (*se
 		return nil, refusal(err)
 	}
 	return server.JSON(http.StatusCreated, map[string]any{"evidence": entry}), nil
+}
+
+// decide carries out what the data protection officer has decided about a request of the area.
+func (d dataRequests) decide(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var body struct {
+		Decision      requests.Verdict `json:"decision"`
+		Holder        string           `json:"holder"`
+		Erase         []wire.ID        `json:"erase"`
+		Justification string           `json:"justification"`
+	}
+	if err := read(request, &body); err != nil {
+		return nil, err
+	}
+	if err := require(ctx, d.rights, request, managePrivacy); err != nil {
+		return nil, err
+	}
+	decided, err := d.docket.Decide(ctx, request, request.Call.Token.Area, wire.ID(request.Path["request"]),
+		requests.Decision{
+			Verdict: body.Decision, Holder: body.Holder, Erase: body.Erase, Justification: body.Justification,
+		})
+	if err != nil {
+		return nil, refusal(err)
+	}
+	return server.JSON(http.StatusOK, showRequest(decided, true)), nil
 }

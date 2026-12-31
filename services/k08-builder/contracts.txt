@@ -3,3 +3,6 @@ contracts/k08-events.asyncapi.yaml -> src/api/generated/k08.events.v1.json
 contracts/k08-errors.yaml -> src/api/generated/k08.errors.v1.json
 contracts/k04-manifest.schema.yaml -> src/domain/definition/generated/k04.manifest.v1.json
 contracts/k08-test-case.schema.yaml -> src/domain/suites/generated/k08.test-case.v1.json
+contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
+contracts/k06-runtime.openapi.yaml -> src/adapters/runtime/generated/k06.runtime.v1.json
+contracts/k06-errors.yaml -> tests/standin/generated/k06.errors.v1.json

@@ -14,7 +14,7 @@ import (
 // The unit keeps its contracts, whether an operation is built or not. The event transport is not
 // there, which must not stop the unit. Without a model in the catalogue nobody asks the neighbours.
 func TestContracts(t *testing.T) {
-	settings := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": undecided(t)}
+	settings := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": configured(t, "{}")}
 	for _, address := range []string{
 		"K04_ADDRESS", "K16_ADDRESS", "K10_ADAPTER_ADDRESS", "K10_MASKING_ADDRESS",
 	} {
@@ -24,11 +24,11 @@ func TestContracts(t *testing.T) {
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings})
 }
 
-// undecided returns the file of an operator who leaves everything in the configuration as it comes.
-func undecided(t *testing.T) string {
+// configured returns the file with the configuration of an operator.
+func configured(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "configuration.json")
-	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path

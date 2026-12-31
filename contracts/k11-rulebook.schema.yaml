@@ -154,7 +154,7 @@ $defs:
     additionalProperties: false
     properties:
       name: { type: string, minLength: 1, maxLength: 200 }
-      expected: { type: boolean, description: Whether the rule speaks (denies, refers or relaxes) in this case }
+      expected: { type: boolean, description: "Whether the rule speaks (denies, refers or relaxes) in this case" }
       input: { $ref: "#/$defs/RuleInput" }
   RuleDocument:
     description: A version of a rule document. Its tests are only in the answer for a single version.

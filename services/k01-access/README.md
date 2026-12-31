@@ -7,27 +7,31 @@ Lets people and their programs into the platform: the web application, MCP clien
 Built so far:
 
 - the two doors: one for components of the platform, one for everybody outside;
-- the way of browsers and of the customer's IDM to K02;
+- the way of browsers and of the customer's IDM to K02, also when the IDM pushes its people and groups;
 - errors that tell somebody outside what they can do, and nothing about the inside;
 - the sign-in over K02, which begins a session;
 - requests over a session, with an access token for the area in which the person works;
+- conversations with the assistant, questions with their answers in one piece or as a stream, feedback, search and passages: K05 and K09 answer, K01 hands on;
 - the end of a session: the person signs out or signs in anew, nobody uses it, or K02 gives no token any more.
 
-What is not there yet: access tokens of people's own programs, and everything behind `k01.api.v1`.
+What is not there yet: access tokens of people's own programs, and the other operations of `k01.api.v1`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.6 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.8 | provided at both doors: outside for people, inside for K06. Built are the operations on conversations, `ask`, `giveFeedback`, `search` and `cite`; every other one answers `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.2 | provided at the outer door |
 | `k02.identity.v1` | 0.22 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
+| `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
+| `k05.assistant.v1` | 0.6 | called: conversations, `ask` (always as a stream), `giveFeedback` |
+| `k09.retrieval.v1` | 0.13 | called: `retrieve`, `getPassage` |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K13, K14, K18, a PostgreSQL database of its own, and a certificate for the outside.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K13, K14, K18, a PostgreSQL database of its own, and a certificate for the outside. K05 and K09 answer what people ask, and K02's unit `directory` what the IDM pushes; without them the unit runs, and those operations fail.
 
 ## Test
 
@@ -42,12 +46,15 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K01_ISSUER` | – | Address of the outer door for people and the customer's IDM, e.g. `https://mycelvion.example.org`. K02 has the same setting with the same value |
 | `MYCELVION_K01_OUTSIDE_LISTEN` | `:8444` | Where the outer door is open |
 | `MYCELVION_K01_OUTSIDE_CERTIFICATE_FILE` | – | Certificate for the outer door with the ones above it and its key, in PEM form |
+| `MYCELVION_K01_K02_DIRECTORY_ADDRESS` | – | Address of K02's unit `directory` |
+| `MYCELVION_K01_K05_ADDRESS` | – | Address of the assistant |
+| `MYCELVION_K01_K09_ADDRESS` | – | Address of the knowledge layer |
 | `MYCELVION_K01_CALLS_PER_MINUTE` | `600` | Calls that a person can make in a minute with one client, 1 to 100,000 |
 | `MYCELVION_K01_QUESTIONS_PER_MINUTE` | `60` | Questions to the assistant among them, 1 to 10,000 |
 
 K02's configuration names K01 in `clients` as `k01`, with the redirect address `<ISSUER>/signed-in`.
 
-**Browsers do not accept the certificate that this version needs.** It has to be signed with ML-DSA. Until K01 can show another one, a TLS proxy of the operator stands in front of the outer door. Part 4 of the LLD, section "Deviations", says why, how, and until when.
+**Browsers do not accept the certificate that this version needs.** It has to be signed with ML-DSA. Until K01 can show another one, a TLS proxy of the operator stands in front of the outer door. Part 4 of the LLD, section "Deviations", says why, how, and until when. The proxy must not collect the events of a stream, and must allow answers that take several minutes.
 
 ## Operations
 
@@ -57,6 +64,8 @@ When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 
 
 K01 needs K02 every two to three minutes for each session. When K02 does not answer, the sessions stay, but requests that need a new token fail with 503 until K02 is back.
 
+When people get no answers, the log lines of `ask` say in `origin` which component has ended the question and why. `the stream is silent` means that K05 has let a question wait for more than three minutes, or has said nothing for 15 seconds.
+
 The health report has two notices about sessions that have ended: `evidence of ended sessions` when K13 does not take the entries, and `ended sessions at k02` when K02 cannot be told. Both say since when something waits. Nothing has to be done by hand; it leaves in its order as soon as the other side answers.
 
 Somebody who reports an error has a reference, which is the run. It is on the page they saw or in the header `Mycelvion-Run`, and it leads to the log lines and evidence entries of all components.
@@ -64,9 +73,11 @@ Somebody who reports an error has a reference, which is the run. It is on the pa
 ## Security notes
 
 - What comes in at the outer door never reaches what is meant for components, and the other way round.
-- Errors leave without their origin, the components they passed, and the reference to their evidence entry. The log has all of it.
+- Errors leave without their origin, the components they passed, and the reference to their evidence entry, also inside a stream. The log has all of it.
+- Another component gets only what the contract of K01 names and has checked, and the token of the person for that component.
 - An operation for people refuses strangers without an evidence entry, so that nobody outside can fill the evidence chain.
 - K02 gets only its own cookie from the browser. The cookies of K01 never leave K01.
+- The token of the customer's IDM goes to K02 and nowhere else. K01 cannot check it, and nothing of it is in the log.
 - What K01 has to remember of a sign-in is in the database for ten minutes, sealed with a key of K18. The values that lead to it are there only as hashes.
 - A sign-in is good once and only in the browser that has begun it. The code of K02 is bound to a key of this one sign-in.
 - The database has the value of a session's cookie only as a hash, and the id_token behind it sealed. Nobody gets a cookie before the evidence chain has the begin of the session. Access tokens are only in memory.

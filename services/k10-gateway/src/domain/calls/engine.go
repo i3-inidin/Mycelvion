@@ -39,7 +39,7 @@ type Engine struct {
 	Steps     steps.Tokens
 	Router    *routing.Router
 	Health    *health.Providers
-	Finder    masking.Finder
+	Masking   masking.Guard
 	Carrier   Carrier
 	Budgets   Budgets
 	Chain     Chain
@@ -176,7 +176,7 @@ func (r *run) mask(ctx context.Context) bool {
 	if r.masked == nil {
 		bounded, end := context.WithDeadline(ctx, r.until)
 		defer end()
-		r.masked = new(r.task.mask(bounded, r.Finder) == nil)
+		r.masked = new(r.task.mask(bounded, r.Masking.In(r.call.Area)) == nil)
 	}
 	return *r.masked
 }

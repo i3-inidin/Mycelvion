@@ -47,6 +47,8 @@ var refusals = []struct {
 	{requests.ErrHolder, "forbidden.holder", false},
 	{requests.ErrConfirmed, "conflict.confirmed", false},
 	{requests.ErrUnfit, "invalid.request", true},
+	{requests.ErrPart, "invalid.holder", false},
+	{requests.ErrState, "conflict.state", false},
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is.

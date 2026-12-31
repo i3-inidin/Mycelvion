@@ -40,6 +40,9 @@ func Wired(ctx context.Context, stand *containers.Stand, units *installation.Ins
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
 	}
 	calls := callers{stand, units}
+	if err := calls.released(ctx); err != nil {
+		return err
+	}
 	signing, end := callctx.With(ctx, callctx.NewCall("operations"))
 	defer end()
 	who, err := calls.signIn(signing, "staff-1")

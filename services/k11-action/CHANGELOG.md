@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The decision about a declaration in its fixed order: validation, K03, K16, rulebook, person, K19. The first one that says no ends it, and whoever cannot answer leaves it open and nothing allowed. No operation uses it yet.
 - The database for attempts, declarations and referrals, with the events `k11.referral.changed` and `k11.content.rejected`. The unit does not open it yet.
 - A declaration can be withdrawn. Attempts and referrals end with their time and are proven, and everything is deleted after 30 days. No operation uses it yet.
+- The questions to K04, K16 and K19, the decision that K11 signs for K19, and the entries about declarations and decisions, with stand-ins for all three components. No operation uses them yet.
 
 ### Changed
 

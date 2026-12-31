@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Questions of people, in a conversation or as the beginning of one: a plan by a small model of K10, evidence from K09, and an answer whose every claim is checked against its passages, as one document or as a stream of claims. Without enough evidence there is an abstention with its reason, and without a part that works an answer that says which one is missing.
 - Entries for every question and its end, an event for every answer, measurements for the targets of ADR-0040, and limits for the length of a question, the questions of a conversation, the answers at a time and the time of one answer.
 - Preferences: an answer follows what its person has told K12 about the form of answers, and says when nobody knows it.
+- Remembering: a person can say in a question what is to be remembered; K12 gets their own words, and the answer says what came of it. A message that asks nothing gets the abstention `no_question`.
 - Runs: K12 gets to know how each run has ended and which passages were read in it, by reference.
 - Feedback: people rate and correct their answers; it counts when K12 has taken it.
 - Requests about personal data: K17 gets all conversations of a person for an access request, and an erasure deletes them with an entry in the evidence chain. Legal holds and halts keep them until they end.

@@ -1,4 +1,5 @@
-// Stand-ins of the stage: what K02 knows about people, and a consumer of K17's events.
+// Stand-ins of the stage: what K02 knows about people, K09 that erases objects, and a consumer of K17's
+// events.
 
 package main
 
@@ -20,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/objects"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 )
 
@@ -86,6 +88,68 @@ func (d *directory) fail(reason string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.failure = reason
+}
+
+// knowledge erases objects as K09 does.
+type knowledge struct {
+	address   string
+	catalogue *problem.Catalogue
+
+	mu      sync.Mutex
+	erased  []string
+	failure string
+}
+
+// startKnowledge starts a K09 that has every object.
+func startKnowledge(t *testing.T, kernel *trusttest.Kernel) *knowledge {
+	t.Helper()
+	made := &knowledge{catalogue: servicetest.Catalogue(t, "k09")}
+	made.address = kernel.Serve("k09", server.Settings{
+		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k09"),
+		Provided: []server.Provided{{
+			Contract: objects.Contract, Handlers: server.Handlers{"erase": made.erase},
+		}},
+	})
+	return made
+}
+
+// erase answers the operation of the same name and remembers who has had what erased.
+func (k *knowledge) erase(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var order struct {
+		Request wire.ID   `json:"request"`
+		Objects []wire.ID `json:"objects"`
+	}
+	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.failure != "" {
+		return nil, k.catalogue.New(k.failure)
+	}
+	done := []map[string]any{}
+	for _, each := range order.Objects {
+		k.erased = append(k.erased, fmt.Sprintf("%s %s %s", request.Call.Token.Subject, order.Request, each))
+		done = append(done, map[string]any{
+			"object": each, "sequence": len(k.erased),
+			"evidence": wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256([]byte(each))},
+		})
+	}
+	return server.JSON(http.StatusAccepted, map[string]any{"erased": done, "unknown": []wire.ID{}}), nil
+}
+
+// fail lets every erasure fail with a reason; an empty one ends that.
+func (k *knowledge) fail(reason string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.failure = reason
+}
+
+// orders returns what was erased, as "<person> <request> <object>".
+func (k *knowledge) orders() []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return slices.Clone(k.erased)
 }
 
 // followed are the events that the consumer follows.
