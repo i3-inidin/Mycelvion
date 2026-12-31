@@ -39,6 +39,7 @@ func New(t *testing.T) *Kernel {
 	kernel.Chain = startChain(kernel)
 	kernel.Halts = startHalts(kernel)
 	kernel.Vault = startVault(kernel)
+	kernel.Issuer.trust(kernel.Vault)
 	kernel.Collector, _ = kernel.StartCollector()
 	return kernel
 }
