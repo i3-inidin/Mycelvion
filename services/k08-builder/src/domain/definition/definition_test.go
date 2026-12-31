@@ -44,6 +44,15 @@ func TestReadingADefinition(t *testing.T) {
 	}
 }
 
+func TestReadingWhatIsThereAlready(t *testing.T) {
+	found := definition.Known([]byte(`{"tools":["crm.search"],"people_related":true,"models":"large-3",
+		"knowledge_spaces":["hand book"],"max_runtime":"PT","other":1}`))
+	if !slices.Equal(found.Tools, []string{"crm.search"}) || !found.PeopleRelated || found.Models != nil ||
+		found.KnowledgeSpaces != nil || found.MaxRuntime != 0 {
+		t.Errorf("definition %+v", found)
+	}
+}
+
 func TestWhatIsWrongWithAManifest(t *testing.T) {
 	for name, one := range map[string]struct {
 		changes map[string]any
