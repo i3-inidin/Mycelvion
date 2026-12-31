@@ -35,7 +35,6 @@ tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 [dev-dependencies]
 mycelvion-store = { path = "../rust-store", features = ["local-database"] }
 tokio = { version = "1.55.1", features = ["macros", "rt"] }
-tokio-util = "0.7.20"
 
 [lints.rust]
 missing_docs = "deny"

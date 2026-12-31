@@ -24,9 +24,10 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now() - make_interval(secs
 	goesOn      = "ends > now() AND used > now() - make_interval(secs => idle_seconds)"
 	findSession = `SELECT id, person, areas, area, signed_in, used, ends, run, idle_seconds, now()
 FROM session WHERE value_hash = $1 AND ` + goesOn
-	// renewSession takes the newest token: answers of K02 can overtake each other.
-	renewSession = `UPDATE session SET idle_seconds = $3,
-  used = greatest(used, now() - make_interval(secs => $2)) WHERE value_hash = $1`
+	// renewSession takes both values from the newest token: answers of K02 can overtake each other.
+	renewSession = `UPDATE session SET used = greatest(used, now() - make_interval(secs => $2)),
+  idle_seconds = CASE WHEN used <= now() - make_interval(secs => $2) THEN $3 ELSE idle_seconds END
+WHERE value_hash = $1`
 	identityOfSession = "SELECT id, identity_key, identity_wrapped, identity FROM session WHERE value_hash = $1"
 	moveSession       = "UPDATE session SET area = $2 WHERE value_hash = $1"
 	removeSession     = "DELETE FROM session WHERE value_hash = $1"

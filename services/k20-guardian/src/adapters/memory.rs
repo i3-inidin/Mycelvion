@@ -1,4 +1,4 @@
-//! The tokens that have reached the tool and what counts for the limits, in the guardian's own
+//! The tokens that are used up and what counts for the limits, in the guardian's own
 //! database (K20 LLD 2.5).
 
 use std::sync::Arc;
@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use mycelvion_callctx::Pending;
 use mycelvion_contract::{Catalogue, Cause, with_causes};
+use mycelvion_events::TABLE;
 use mycelvion_store::{Database, Fault, Parameter, Step, Type};
 use tokio::sync::watch;
 use tokio::time::sleep;
@@ -24,12 +25,14 @@ const OTHER_KEY: &str = "earlier requests were counted with another key";
 pub const NO_KEY: &str = "halted.keys";
 
 /// The steps of the schema in their order.
-pub const STEPS: [Step; 2] = [
+pub const STEPS: [Step; 4] = [
     (
         "0001_used_tokens.sql",
         include_str!("memory/0001_used_tokens.sql"),
     ),
     ("0002_sends.sql", include_str!("memory/0002_sends.sql")),
+    ("0003_outbox.sql", TABLE),
+    ("0004_blocks.sql", include_str!("memory/0004_blocks.sql")),
 ];
 
 /// Adds a token that nobody has added before and counts its request, in one statement. The database
@@ -47,7 +50,7 @@ const FORGET_SENDS: &str = "DELETE FROM sends WHERE sent < now() - interval '168
 const ROUND: Duration = Duration::from_mins(10);
 const AGAIN: Duration = Duration::from_secs(30);
 
-/// Remembers which tokens have reached the tool, and how often agents have sent to whom. All
+/// Remembers which tokens are used up, and how often agents have sent to whom. All
 /// instances of a guardian share the database.
 pub struct UsedTokens {
     database: Arc<Database>,

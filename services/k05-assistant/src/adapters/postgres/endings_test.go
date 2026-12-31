@@ -83,10 +83,10 @@ func TestTheStoreKnowsWhichEndingsAreInTheChain(t *testing.T) {
 		t.Errorf("known until %s, before %s, %v", known, before, err)
 	}
 	stage.execute("UPDATE conversation SET closed = NULL, reason = '', recorded = false")
-	if found, err := stage.Repeat(stage.ctx, ending); !found || err != nil {
+	if found, err := stage.Repeat(stage.ctx, ending, false); !found || err != nil {
 		t.Errorf("found %v, %v", found, err)
 	}
-	if again, err := stage.Repeat(stage.ctx, ending); again || err != nil {
+	if again, err := stage.Repeat(stage.ctx, ending, false); again || err != nil {
 		t.Errorf("found twice: %v, %v", again, err)
 	}
 	if ended, err := stage.Ended(stage.ctx, "", 5); err != nil || len(ended) != 1 || !ended[0].Recorded {

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mycelvion_contract::Cause;
+use mycelvion_events::Outbox;
 use mycelvion_service::{Base, Component, Name, Parts, Server};
 use mycelvion_store::Database;
 use mycelvion_trust::Kernel;
@@ -18,6 +19,7 @@ use mycelvion_trust::keys::Keys;
 use mycelvion_wire::Timestamp;
 use tracing::{info, warn};
 
+use crate::adapters::blocks::{self, Announcer};
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
 use crate::adapters::memory::{AWAY, STEPS, UsedTokens};
@@ -30,7 +32,7 @@ use crate::domain::detect::Detector;
 use crate::domain::guard::{Guard, Knowledge, Ports};
 use crate::domain::limits::{Allowance, Domains};
 use crate::domain::receipt::Receipts;
-use crate::domain::token::Tokens;
+use crate::domain::token::{Tokens, Tool};
 
 /// The version of the program; the build of the image sets it.
 const VERSION: &str = match option_env!("MYCELVION_VERSION") {
@@ -50,6 +52,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let mut kernel = Kernel::new(base);
     let (evidence, halts) = (Arc::new(kernel.evidence()?), kernel.halts(true)?);
     let keys = kernel.keys()?;
+    let outbox = Outbox::new(base, blocks::CONTRACT)?;
     base.settings.check()?;
     let document = Document::read(&config.document)?;
     let (tool, routes) = (document.tool.id.as_str(), document.rest.routes.len());
@@ -70,9 +73,10 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         ledger: Arc::new(TokenStates::new(tokens)),
         prohibitions: prohibitions(base, &config.rulebook, keys.clone(), &document).await?,
         recipients: recipients(base, Arc::clone(&database), keys),
-        memory: memory(base, database, document.limits.hours),
+        memory: memory(base, Arc::clone(&database), document.limits.hours),
         way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
+        blocks: announcer(base, database, outbox, document.tool.clone())?,
     };
     let proxy = proxy(base, document, ports, evidence.clone())?;
     base.listen(&config.listen, Arc::new(proxy)).await?;
@@ -129,6 +133,24 @@ fn memory(base: &Base, database: Arc<Database>, hours: i32) -> Arc<UsedTokens> {
     base.health
         .add_notice("limits", move || watched.other_key());
     memory
+}
+
+/// Sends the events about blocks. The unit works without the event transport, and they wait in the
+/// database then.
+fn announcer(
+    base: &Base,
+    database: Arc<Database>,
+    outbox: Outbox,
+    tool: Tool,
+) -> Result<Arc<Announcer>, Cause> {
+    let (source, guardian) = (base.name.to_string(), base.name.component());
+    let announcer = Announcer::new(Arc::clone(&database), source, guardian, tool)?;
+    let announcer = Arc::new(announcer);
+    base.run("blocks", Arc::clone(&announcer).follow());
+    let watched = Arc::clone(&announcer);
+    base.health.add_notice("blocks", move || watched.notice());
+    outbox.start(base, database);
+    Ok(announcer)
 }
 
 /// Prepares the way to the tool. Every connection that is not post-quantum throughout is counted

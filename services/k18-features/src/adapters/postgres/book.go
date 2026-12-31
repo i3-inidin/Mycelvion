@@ -24,7 +24,9 @@ const (
 	movePosition  = "UPDATE switchboard SET catalogue_version = $1, known_features = $2, compared = $3"
 	newestVersion = "SELECT coalesce(max(version), 0) FROM switch_change"
 	isStored      = "SELECT EXISTS (SELECT FROM switch_change WHERE evidence_hash = $1)"
-	insertChange  = `INSERT INTO switch_change
+	changedLater  = `SELECT kind, ARRAY(SELECT area FROM switch_state WHERE version = change.version)
+FROM switch_change change WHERE feature = $1 AND version >= $2`
+	insertChange = `INSERT INTO switch_change
 (version, evidence_sequence, evidence_hash, kind, feature, changed, warning_hash, jurisdictions,
  changed_by, confirmed_by, reason_hash, reason)
 VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), $8, nullif($9, ''), nullif($10, ''), nullif($11, ''), $12)`
@@ -121,6 +123,24 @@ func (b *book) Has(ctx context.Context, entry wire.Hash) (bool, error) {
 	return stored, err
 }
 
+// Later implements switches.Book.
+func (b *book) Later(ctx context.Context, feature string, version int64) ([]switches.Change, error) {
+	rows, err := b.tx.Query(ctx, changedLater, feature, version)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (switches.Change, error) {
+		var kind string
+		var areas []string
+		err := row.Scan(&kind, &areas)
+		found := switches.Change{Entry: switches.Entry{Feature: feature, Kind: switches.Kind(kind)}}
+		for _, area := range areas {
+			found.Areas = append(found.Areas, wire.Area(area))
+		}
+		return found, err
+	})
+}
+
 // Keep implements switches.Book.
 func (b *book) Keep(ctx context.Context, change switches.Change) error {
 	_, err := b.tx.Exec(ctx, insertChange, change.StateVersion, change.Evidence.Sequence,
@@ -132,7 +152,7 @@ func (b *book) Keep(ctx context.Context, change switches.Change) error {
 	}
 	_, err = b.tx.Exec(ctx, insertStates,
 		change.StateVersion, change.Feature, string(change.Kind.State()), texts(change.Areas))
-	if err != nil {
+	if err != nil || change.Kind == switches.Activated && len(change.Areas) == 0 {
 		return err
 	}
 	return b.announcer.Announce(ctx, b.tx, change)

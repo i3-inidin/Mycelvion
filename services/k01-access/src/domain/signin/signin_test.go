@@ -3,6 +3,7 @@ package signin_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -100,7 +101,7 @@ func (s *sessions) Started(ctx context.Context, _ *session.Session) error {
 
 // newService returns the service with stand-ins for everything around it.
 func newService(k02 *provider, kept attempts, begun *sessions) *signin.Service {
-	return signin.New("https://k02", k02, kept, session.New(begun, nil, begun))
+	return signin.New("https://k02", k02, kept, session.New(begun, nil, begun, slog.New(slog.DiscardHandler)))
 }
 
 func TestASignInRemembersWhatItNeeds(t *testing.T) {

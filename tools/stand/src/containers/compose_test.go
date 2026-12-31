@@ -92,6 +92,9 @@ func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
 	if len(provider.Networks) != 1 || !content.Networks[outside.ProviderName].Internal {
 		t.Errorf("Keycloak is in %v", provider.Networks)
 	}
+	if len(provider.Settings) != 1 || !strings.HasSuffix(provider.Settings[0], outside.AdministratorFile) {
+		t.Errorf("Keycloak reads the settings %q", provider.Settings)
+	}
 	if aliases := customer.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"idm.example.org"}) {
 		t.Errorf("the program before Keycloak is known as %q", aliases)
 	}

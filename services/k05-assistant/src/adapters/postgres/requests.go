@@ -27,8 +27,8 @@ func (s *Store) Has(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) (has 
 	return has, err
 }
 
-// Next returns the oldest conversation of a person after the given one. The transaction that reads it also
-// says who the person is.
+// Next returns the oldest conversation of a person after the given one, with everything that is stored in it.
+// The transaction that reads it also says who the person is.
 func (s *Store) Next(
 	ctx context.Context, after wire.ID, whose func(ctx context.Context, tx pgx.Tx) (wire.Pseudonym, error),
 ) (conversations.Export, error) {
@@ -49,7 +49,7 @@ func (s *Store) Next(
 	if err != nil || len(found) == 0 {
 		return conversations.Export{}, err
 	}
-	turns, err := s.content(ctx, &found[0], sealed)
+	turns, err := s.content(ctx, &found[0], sealed, (*lock).openStored)
 	if err != nil {
 		return conversations.Export{}, err
 	}

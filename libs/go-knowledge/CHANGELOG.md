@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `records` finds what belongs to a person and the proofs of what was erased for a request, and takes part in a transaction that a library has begun (`Within`).
 - Statements are entries of both indexes, found by their knowledge space; new work (`Publish`) puts them there, and one that has ended leaves them. An index that an earlier version has created learns the new member of its entries.
 - `Statement.TrustOf`: a statement of a model is only as trustworthy as the least trusted of its sources. `Mark` has what that needs.
+- `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.
 
 ### Changed
@@ -44,3 +45,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A mail counts as external also when its media type has parameters.
+- After a restore, deletions from before a loss in the evidence chain are carried out again. The units read only the epoch after the loss, and logged that no deletion is missing.
+- A replay of deletions that breaks off begins at the same place again, also after another start. A deletion that was only proven could be left out before.

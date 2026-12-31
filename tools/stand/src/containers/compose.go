@@ -53,6 +53,7 @@ type service struct {
 	Entry       []string              `json:"entrypoint,omitzero"`
 	Command     []string              `json:"command,omitzero"`
 	Environment map[string]string     `json:"environment,omitzero"`
+	Settings    []string              `json:"env_file,omitzero"`
 	Volumes     []volume              `json:"volumes,omitzero"`
 	Networks    map[string]attachment `json:"networks,omitzero"`
 	NetworkMode string                `json:"network_mode,omitzero"`

@@ -26,20 +26,34 @@ export function Hints({ answer }: { readonly answer: Answer }) {
   );
 }
 
-function hintsOf({ outcome, silent, memory, remembered }: Answer, texts: Texts): string[] {
+function hintsOf(answer: Answer, texts: Texts): string[] {
+  const { silent, memory, remembered } = answer;
   const { hint } = texts;
   const hints: string[] = [];
   if (silent !== undefined) {
     const kinds = silent.map((kind) => nameOf(kind, texts.kind)).join(", ");
     hints.push(kinds === "" ? hint.partial : filled(hint.partial_named, { kinds }));
   }
-  if (outcome.kind === "answered" && outcome.removed > 0) {
-    hints.push(filled(hint.removed, { number: String(outcome.removed) }));
-  }
+  hints.push(...gapsOf(answer, hint));
   if (memory === "applied" || memory === "unavailable") {
     hints.push(hint.memory[memory]);
   }
   return [...hints, ...remembered.map((each) => sayingOf(each, texts))];
+}
+
+/** Says what the answer had once and does not show now. */
+function gapsOf(answer: Answer, hint: Texts["hint"]): string[] {
+  const { outcome, removedContradictions, withheldContradictions } = answer;
+  const { removed, withheld } = outcome.kind === "answered" ? outcome : { removed: 0, withheld: 0 };
+  const gaps: readonly (readonly [string, number])[] = [
+    [hint.removed, removed],
+    [hint.withheld, withheld],
+    [hint.removed_contradictions, removedContradictions],
+    [hint.withheld_contradictions, withheldContradictions],
+  ];
+  return gaps
+    .filter(([, number]) => number > 0)
+    .map(([text, number]) => filled(text, { number: String(number) }));
 }
 
 /** Returns the name of a kind of sources. One that is newer than this page keeps its own name. */

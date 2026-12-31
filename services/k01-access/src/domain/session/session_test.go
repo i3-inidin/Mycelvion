@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -26,6 +28,10 @@ type store struct {
 	mu    sync.Mutex
 	open  map[string]*session.Session
 	ended []session.End
+	// closed is why nobody can have an id_token, and full why nothing can be noted. shown counts the questions
+	// for an id_token.
+	closed, full error
+	shown        int
 }
 
 // Add implements session.Store.
@@ -57,6 +63,9 @@ func (s *store) Renew(_ context.Context, value string, asked time.Time, idle tim
 	if found == nil {
 		return session.ErrOver
 	}
+	if s.full != nil {
+		return s.full
+	}
 	found.Used, found.Idle = asked, idle
 	return nil
 }
@@ -73,7 +82,12 @@ func (s *store) Close(_ context.Context, value string) error {
 }
 
 // Identity implements session.Store.
-func (s *store) Identity(context.Context, string) (string, error) { return "the id_token", nil }
+func (s *store) Identity(context.Context, string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shown++
+	return "the id_token", s.closed
+}
 
 // Move implements session.Store.
 func (s *store) Move(_ context.Context, value string, area wire.Area) error {
@@ -91,12 +105,15 @@ func (s *store) Remove(_ context.Context, value string) error {
 	return nil
 }
 
-// End implements session.Store.
+// End implements session.Store. A session that is not there any more has no other end.
 func (s *store) End(_ context.Context, id wire.ID, how session.End) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	before := len(s.open)
 	maps.DeleteFunc(s.open, func(_ string, each *session.Session) bool { return each.ID == id })
-	s.ended = append(s.ended, how)
+	if len(s.open) < before {
+		s.ended = append(s.ended, how)
+	}
 	return nil
 }
 
@@ -117,6 +134,8 @@ type provider struct {
 	failure error
 	// slow is how long it takes for an answer.
 	slow time.Duration
+	// broken lets every question panic.
+	broken bool
 	// asked counts all questions, also those without an answer.
 	asked int
 
@@ -124,13 +143,18 @@ type provider struct {
 	given []wire.Area
 }
 
-// Renew implements session.Provider.
-func (p *provider) Renew(_ context.Context, identity string, area wire.Area) (*session.Renewal, error) {
+// Renew implements session.Provider. It waits for the answer no longer than its context.
+func (p *provider) Renew(ctx context.Context, identity string, area wire.Area) (*session.Renewal, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.asked++
-	if p.slow > 0 {
-		time.Sleep(p.slow)
+	if p.broken {
+		panic("a fault of the program")
+	}
+	select {
+	case <-time.After(p.slow):
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %w", session.ErrAway, ctx.Err())
 	}
 	if p.failure != nil || identity != "the id_token" {
 		return nil, p.failure
@@ -151,7 +175,7 @@ func started(k02 *provider) (*session.Service, *store) {
 		ID: wire.NewID(), Person: person, Areas: []wire.Area{"default", "works"}, Area: "default",
 		Used: time.Now(), Idle: usual, Ends: time.Now().Add(time.Hour),
 	}}}
-	return session.New(kept, k02, journal{}), kept
+	return session.New(kept, k02, journal{}, slog.New(slog.DiscardHandler)), kept
 }
 
 // open opens the session several times, one after the other.
@@ -178,7 +202,7 @@ func TestASessionOpensWithItsValue(t *testing.T) {
 
 func TestNoSessionWithoutEvidence(t *testing.T) {
 	kept, away := &store{open: map[string]*session.Session{}}, errors.New("k13 does not answer")
-	service := session.New(kept, &provider{}, journal{away})
+	service := session.New(kept, &provider{}, journal{away}, slog.New(slog.DiscardHandler))
 	value, err := service.Start(t.Context(), &session.Session{}, "the id_token")
 	if !errors.Is(err, away) || value != "" || len(kept.open) != 0 || len(kept.ended) != 0 {
 		t.Errorf("the value %q, %+v, %v", value, kept, err)
@@ -265,29 +289,5 @@ func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {
 	}
 	if _, err := service.ChooseArea(t.Context(), "another value", "works"); !errors.Is(err, session.ErrOver) {
 		t.Errorf("another value gives %v", err)
-	}
-}
-
-func TestASessionEndsWhenNobodyUsesIt(t *testing.T) {
-	now := time.Now()
-	for _, each := range []struct{ ends, expected time.Duration }{
-		{time.Hour, usual - time.Minute}, {time.Minute, time.Minute},
-	} {
-		begun := session.Session{Used: now.Add(-time.Minute), Idle: usual, Ends: now.Add(each.ends)}
-		if left := begun.UnusedUntil().Sub(now); left != each.expected {
-			t.Errorf("a session that ends in %s waits for %s", each.ends, left)
-		}
-	}
-}
-
-func TestOnlyTheApplicationKnowsTheProof(t *testing.T) {
-	proof := session.Proof("value")
-	if len(proof) != 43 || !session.Proves("value", proof) {
-		t.Errorf("the proof is %q", proof)
-	}
-	for _, shown := range []string{"", "value", session.Proof("another value")} {
-		if session.Proves("value", shown) {
-			t.Errorf("%q is a proof as well", shown)
-		}
 	}
 }

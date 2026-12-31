@@ -37,6 +37,7 @@ func opens(t *testing.T) *office {
 		transport.Unit{Workload: "k05", Publishes: api.Events, Follows: []transport.Follow{
 			{Provider: privacy.Events, Subject: privacy.Subject},
 			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
+			{Provider: knowledge.Events, Subject: knowledge.Statements},
 		}})
 	made.K17 = privacytest.Start(t, made.Installation, made.carrier, "k05")
 	maps.Copy(made.settings, made.carrier.Settings())

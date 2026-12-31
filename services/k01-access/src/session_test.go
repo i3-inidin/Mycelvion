@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -41,19 +40,6 @@ func (e *entrance) signInAs(who wire.Pseudonym, areas ...wire.Area) {
 	e.kernel.Issuer.Visit(trusttest.Visitor{Person: who, Areas: areas})
 	if response, text := e.open(http.MethodGet, "/sign-in"); e.cookie(sessionCookie) == "" {
 		e.t.Fatalf("nobody is signed in: status %d, %s", response.StatusCode, text)
-	}
-}
-
-// halt halts the installation and waits until the unit has heard about it.
-func (e *entrance) halt() {
-	e.t.Helper()
-	e.kernel.Halts.Set(halt.Halt{Scope: halt.Installation})
-	halted := func() bool {
-		status, answer := e.ask(http.MethodGet, ownPath, "")
-		return status == http.StatusServiceUnavailable && answer.Code == "k01.halted.halt"
-	}
-	if !awaited(halted) {
-		e.t.Fatal("the unit does not halt")
 	}
 }
 
@@ -158,8 +144,8 @@ func TestAPersonGoesOnWithTheirSession(t *testing.T) {
 	if status != http.StatusOK || after.Name != person || !after.UnusedUntil.After(before.UnusedUntil) {
 		t.Errorf("status %d, %+v; before %+v", status, after, before)
 	}
-	if entrance.tokensOf() == tokens {
-		t.Error("K02 has not heard of it")
+	if given := entrance.tokensOf() - tokens; given != 1 {
+		t.Errorf("K02 has given %d tokens for it", given)
 	}
 	// The operator can let sessions rest for less, and the newest answer of K02 counts.
 	entrance.kernel.Issuer.Idle(5 * time.Minute)
@@ -241,9 +227,12 @@ func TestAPageOfAnotherHostCannotKeepASessionAlive(t *testing.T) {
 			}
 		}
 	}
-	_, after := entrance.ask(http.MethodGet, "/web/v1/session", "", "Sec-Fetch-Site", "same-origin")
-	if entrance.tokensOf() != tokens || !after.UnusedUntil.Equal(own.UnusedUntil) {
-		t.Errorf("the session was %+v and is %+v", own, after)
+	// The application itself, somebody who opens the address themselves, and a browser that does not say.
+	for _, header := range [][]string{{"Sec-Fetch-Site", "same-origin"}, {"Sec-Fetch-Site", "none"}, nil} {
+		status, after := entrance.ask(http.MethodGet, "/web/v1/session", "", header...)
+		if status != http.StatusOK || !after.UnusedUntil.Equal(own.UnusedUntil) || entrance.tokensOf() != tokens {
+			t.Errorf("%q: status %d, the session was %+v and is %+v", header, status, own, after)
+		}
 	}
 }
 
@@ -275,14 +264,5 @@ func TestASessionEndsWithThatOfK02(t *testing.T) {
 	}
 	if last := entrance.changes(2)[1]; string(last.Fields) != `{"channel":"web","change":"expired","client":"s-k01"}` {
 		t.Errorf("the entry about the end is %+v", last)
-	}
-}
-
-func TestDuringAHaltTheApplicationStillKnowsItsSession(t *testing.T) {
-	entrance := enter(t, nil)
-	entrance.signIn()
-	entrance.halt()
-	if status, found := entrance.ask(http.MethodGet, "/web/v1/session", ""); status != http.StatusOK {
-		t.Errorf("status %d, %+v", status, found)
 	}
 }

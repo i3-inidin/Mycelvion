@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.6 (K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -67,7 +67,7 @@ The administrator gives the operator the issuer, the name of the client and the 
 Keycloak has a SCIM service for the reconciler (checked with 26.8):
 
 - "SCIM API" is switched on in the settings of the realm. The address is `<issuer>/scim/v2`.
-- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else.
+- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else. The client does not get the scope `kc-admin-api`, which Keycloak has asked for since 26.8.2 at its interface for administrators: K02 does not use that interface.
 - The service knows a group only by the ID that Keycloak has given it. So the attribute behind the claim `groups` has this ID, also for a group from Active Directory or LDAP. Only the groups that K02's configuration names need the attribute.
 - It lists people from Active Directory and LDAP once Keycloak has imported them. For them `externalId` is mapped to the attribute with `objectGUID` or `entryUUID`, and the configuration says `"subject_attribute": "externalId"`.
 - It does not say about people with an administrative role in Keycloak whether they are active. K02 compares them with nothing and reports how many there are. Whoever administers Keycloak therefore does so with another account than the one they use Mycelvion with.
@@ -146,7 +146,7 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 
 | When | How |
 |---|---|
-| The person signs out | K01 calls `endSession` and forgets its tokens |
+| It has ended at K01: the person signs out or signs in anew, or its time is over there | K01 calls `endSession` for every end and forgets its tokens. A question of K01 can still be under way when the time is over there; without the call, its token would keep the session here |
 | K01 has needed no token for 30 min | K02 counts from the last token |
 | 8 h after its begin | However much it is used |
 | The person is suspended, has left, or was cut off | K01 gets no token any more; after a cut-off the person signs in again |

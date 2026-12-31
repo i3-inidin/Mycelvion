@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A piece of evidence names its source, not only the standard of it.
 - Requests of people from K17: a person gets a list of what belongs to them and the statements they had a part in; an erasure deletes their objects in every area with proof. K09 says every time that it cannot look for them in objects of others.
 - Questions find statements as well, with their status, validity, relations and the second person who has decided about them. `min_status` leaves out what is worth less, and `getPassage` returns a cited statement with the status that it has now.
+- Whether objects and statements can still be cited, for holders of answers and entries that rest on them.
 - The list of statements: the newest first, or those with some words. Neither its pages nor its time tell that something is left out.
 
 ### Changed
@@ -32,3 +33,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A question no longer waits for deletions that are under way, nor for other questions.
+- After a restore, deletions from before a loss in the evidence chain are carried out again. The unit read only the epoch after the loss, and logged that no deletion is missing.

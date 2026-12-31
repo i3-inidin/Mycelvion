@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -18,11 +19,15 @@ import (
 var (
 	// ErrOver means that there is no such session, or that it has ended.
 	ErrOver = errors.New("the session is over")
-	// ErrAway means that K02 has not said whether the session goes on: it cannot be reached, or cannot answer.
-	ErrAway = errors.New("k02 does not answer")
+	// ErrAway means that nobody can say now whether the session goes on: K02, or what K01 needs to ask it, cannot
+	// be reached or cannot answer.
+	ErrAway = errors.New("no answer about the session")
 	// ErrForeignArea means that the person does not belong to the area they have chosen.
 	ErrForeignArea = errors.New("not an area of the person")
 )
+
+// Client is what K02 and the evidence chain call the web application.
+const Client wire.Pseudonym = "s-k01"
 
 // Session is the time from a sign-in to a sign-out, or until nobody uses the application any more.
 type Session struct {
@@ -103,13 +108,15 @@ type Service struct {
 	store    Store
 	provider Provider
 	journal  Journal
+	log      *slog.Logger
 	tokens   *tokens
 }
 
 // New returns the service.
-func New(store Store, provider Provider, journal Journal) *Service {
+func New(store Store, provider Provider, journal Journal, log *slog.Logger) *Service {
 	return &Service{
-		store: store, provider: provider, journal: journal, tokens: &tokens{held: map[wire.ID]*slot{}},
+		store: store, provider: provider, journal: journal, log: log,
+		tokens: &tokens{held: map[wire.ID]*slot{}},
 	}
 }
 
@@ -144,7 +151,7 @@ func (s *Service) GoOn(ctx context.Context, value string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.closed(ctx, found.ID, s.renew(ctx, value, found)); err != nil {
+	if err := s.renew(ctx, value, found); err != nil {
 		return nil, err
 	}
 	return s.Look(ctx, value)
@@ -156,16 +163,7 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.token(ctx, value, found)
-	return token, s.closed(ctx, found.ID, err)
-}
-
-// closed ends a session here too when K02 gives no token for it any more, and returns the error.
-func (s *Service) closed(ctx context.Context, id wire.ID, err error) error {
-	if errors.Is(err, ErrOver) {
-		return errors.Join(err, s.End(ctx, id, Expired))
-	}
-	return err
+	return s.token(ctx, value, found)
 }
 
 // ChooseArea lets the person go on in another one of their areas.

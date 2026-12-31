@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.15 |
+| **Version** | 31 Dec 2026, draft 0.16 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -123,6 +123,19 @@ sequenceDiagram
 
 **The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`), and what the page is made of (`getAsset`).
 
+### 3.1 How the application gets into the browser
+
+The build of `k01-access` makes the files of the application from the unit `k01-web` and puts them into the same image. So a version of K01 always has the application that belongs to it, and the bill of materials and the provenance of the image (K18 LLD 5) cover both.
+
+- **The files belong to the program.** The program has the digest over all files and their names. At its start it reads them, compares, and keeps them in memory. If one is missing, damaged, changed or too many, K01 does not start and says which digest it found. The build of the image lets the program do the same check, so an image with files that the program refuses is never made. Nobody ever gets an empty page or a page without its script.
+- **No browser keeps the page** (`Cache-Control: no-store`), so after an update everybody gets the new one. It is the same at each of its addresses.
+- **A browser keeps the files that the page names for a year** (`public, max-age=31536000, immutable`). The name of a file has a digest of its content, so a file with another content has another name.
+- **During an update** the page of one version can ask an instance with another one for its files. It gets 404, which no browser keeps, and the page asks the person to load it again.
+- **Where nothing is,** somebody who opens the address in a browser gets the page for errors with status 404 and a link to the application (section 4). Every other request, such as that of a script or one that is no `GET`, gets the problem `invalid.not_found`. A file that is not there, under `/assets/`, is always answered with the page, whatever the request accepts: the operation has no other form of errors. Each of these answers has a run as the reference for support, but none an entry in the evidence chain. K01 never answers with the application there: it would look as if there were something.
+- **During a halt** the application still opens, because it has to say what is going on.
+
+### 3.2 What a session is
+
 **What K01 stores:**
 
 | Value | Form | For |
@@ -135,24 +148,27 @@ sequenceDiagram
 
 There is no name, no address and no description of the browser, and no access token.
 
-**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left, or when it is older than a tenth of the time that the session may rest ("Rest" below). K01 checks its token against the cut-off list with every request, as every component does with the tokens of its callers. If something it names was revoked, K01 asks for a new one. Two things can go wrong with that, and K01 keeps them apart:
+**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left, or when it is older than a tenth of the time that the session may rest ("Rest" below). K01 checks its token against the cut-off list with every request, as every component does with the tokens of its callers. If something it names was revoked, K01 asks for a new one. Three things can go wrong with that, and K01 keeps them apart:
 
 - **K02 gives none any more** (`invalid_grant`, or a token that is revoked already). The session is over at once, whatever the token that K01 still has would allow.
-- **K02 does not answer**, or says that it cannot at the moment. The session stays. The token that K01 has works until it runs out, and K01 asks K02 again after ten seconds at the earliest. The last use does not move, so `unused_until` stays the true end. Without a token that still works the call fails with `halted.provider` or `unavailable.provider`. Going on with the session always needs a new token, so it fails as well.
+- **There is no answer**: K02 cannot be reached, fails (5xx), or says that it cannot at the moment (`temporarily_unavailable`, `server_error`). It is the same when K01 cannot ask or cannot note the answer, because K18 or its own database fails. The session stays, and the token that K01 has works until it runs out. The last use does not move, so `unused_until` stays the true end. Without a token that still works the call fails with the error of whoever has failed, such as `halted.provider` or `unavailable.provider`. Going on with the session always needs a new token, so it fails as well.
+- **Every other answer** is a fault of the configuration or of K02: K02 does not know K01 (`invalid_client`), its answer cannot be read, or it does not say how long the session waits. K01 hides none of them behind the token that it still has. When another token is due, the request fails with `unavailable.provider` or `internal.bad_response`, and the log says why. The session stays.
 
-**During a halt** nothing works that needs a token, but the application can still say what is going on: `getSession`, `glanceAtSession` and `signOut` need nobody but K01.
+**Nobody waits long.** All requests of a session share one question to K02 in each instance. Whoever has a token that works for another minute does not wait for the question of somebody else, and whoever asks with such a token waits for one second. The question goes on without them, for at most 20 seconds, and its token is for the next request. The minute is the time that K05 has for an answer (K05 LLD 6), the longest work that K01 begins with a token. With less than that somebody waits for the answer like a person without a token, and goes on with the old one only if there is none. Where the operator gives K05 more than a minute, a long answer can still outlive its token. The log has every failure of a question, also when nobody needs its answer any more. After a failure of the second or third kind K01 asks again after ten seconds at the earliest; until then the second kind leaves the token in use, and the third gives the same error. The pause of the second kind holds back nobody who has no token that works, and neither kind holds back somebody who wants to go on with the session.
+
+**During a halt**, of the installation or of the area in which somebody works, nothing works that needs a token, and nobody can go on with their session (`continueSession`), but the application can still say what is going on: `getSession`, `glanceAtSession` and `signOut` need nobody but K01.
 
 **Rest.** K02 ends a session for which nobody has asked for a token for a time that the operator chooses, 5 to 30 minutes (K02 LLD part 4, 4). K02 says it with every token (`session_idle`, in seconds), and K01 has no value of its own: an answer without it is an error.
 
-- K01 counts from the moment when it asked for the last token, so it is never later than K02. The newest answer counts. All times of a session are by the clock of the database, also the `now` that the application gets with them. If the operator chooses a shorter time, K01 learns it with the next token; when K02 refuses a token before that, the session is over, whatever K01 has worked out.
+- K01 counts from the moment when it asked for the last token, so it is never later than K02. The newest answer counts, for the last use and for the time to wait alike, even if an older one arrives after it. All times of a session are by the clock of the database, also the `now` that the application gets with them. If the operator chooses a shorter time, K01 learns it with the next token; when K02 refuses a token before that, the session is over, whatever K01 has worked out.
 - **Somebody who works does not lose their session.** K02 sees tokens and no requests. With a request K01 therefore gets a new token as soon as the one it has is older than a tenth of the time. With 5 minutes that is every 30 seconds, and after the last request the session goes on for at least 4 minutes and 30 seconds. Every instance has tokens of its own, which can only make this more often.
 - **A look in between** (`glanceAtSession`) is for the application while the person does nothing. K01 answers from its database, reads the session without changing it, and asks K02 for nothing. It is an operation of its own, so no page can say of another request that it does not count, and none can use this one to keep a session alive. It says until when the session goes on and how many messages wait. Without the cookie of a session it says nothing, like everything else.
-- **Going on** (`continueSession`) is for a person who says that they want to. It needs the proof that the application sends it, and always gets a new token. If K02 answers after the time is over, that is still in time, because K01 had asked before; but not if somebody has ended the session meanwhile. K01 cannot know whether a person has pressed the button; that the application calls it only then is a rule for the application (LLD 2.1), and its tests check it.
+- **Going on** (`continueSession`) is for a person who says that they want to. It needs the proof that the application sends it, and always gets a new token, one for each call; if a question is open already, its token is that one. The limit of calls for each person (part 1, 5) counts it before K01 asks K02. If K02 answers after the time is over, that is still in time, because K01 had asked before; but not if somebody has ended the session meanwhile. K01 cannot know whether a person has pressed the button; that the application calls it only then is a rule for the application (LLD 2.1), and its tests check it.
 - **During an update** a version of K01 that does not know these times yet works beside the new one on the same database (K18 LLD 6.1). It counts 30 minutes from the last request. The sessions that it begins get these 30 minutes as well, and so do those that were there before, until K01 gets their next token. If K02 has ended one of them earlier, it refuses that token.
 
 **Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. Without a choice it is the first one in alphabetical order, as in K02.
 
-**Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. All of this is `forbidden.foreign_page`.
+**Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. An address that somebody opens themselves (`none`) is let through, and so is a request without this header: a browser that is too old to send it has only the `Strict` cookie and the proof. All of this is `forbidden.foreign_page`.
 
 **End.** A session ends with the first of these:
 
@@ -164,9 +180,9 @@ There is no name, no address and no description of the browser, and no access to
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
 
-K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
+K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. A session whose time was over before the person, or the page for them, signed out is `expired` as well: it had ended by time. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
 
-**What follows from an end** is part of the same change in the database: the entry and the message to K02 wait in the outbox until they are taken. So nobody needs K13 or K02 to sign out, not even during a halt, and nothing is lost. The entry is in the run of the sign-in, but without the token of the person, who may have none any more; `started` in the same run names the person. Tokens that instances of K01 still have in memory are of no use without the session, and run out within 5 minutes.
+**What follows from an end** is part of the same change in the database: the entry and the message to K02 wait in the outbox until they are taken. K02 gets the message for every end, not only when somebody signs out: a question of K01 can still be under way when the time is over here, and K02 would keep the session for as long as it waits for the next token. If it has ended there already, the message changes nothing. So nobody needs K13 or K02 to sign out, not even during a halt, and nothing is lost. The entry is in the run of the sign-in, but without the token of the person, who may have none any more; `started` in the same run names the person. Tokens that instances of K01 still have in memory are of no use without the session, and run out within 5 minutes.
 
 ## 4. What leaves the installation
 
@@ -174,7 +190,7 @@ K01 writes `k01.session` with `ended` for the first two, with `expired` for the 
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 
-**Pages.** For the paths that a browser opens by itself, an error is a page with the text for the person and the reference. It is in German and in English at the same time, because an error can come before anybody knows which one the person reads.
+**Pages.** For the paths that a browser opens by itself, an error is a page with the text for the person and the reference. It is in German and in English at the same time, because an error can come before anybody knows which one the person reads. If the address itself is wrong, or a file is not there, the page has a link to where the application begins. This also holds for an address that no contract has, when the browser asks for a page (`Accept` with `text/html`).
 
 **Headers** of every answer: `Content-Security-Policy` with `default-src 'self'`, without inline scripts and with `frame-ancestors 'none'`; `Strict-Transport-Security`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
 

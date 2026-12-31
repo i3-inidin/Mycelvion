@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,6 +20,14 @@ func without(original wire.ID) func(answers.Answer) (answers.Answer, error) {
 		after, _ := before.Without(original)
 		return after, nil
 	}
+}
+
+// lost returns losses for one reason.
+func lost(reason deletions.Reason, sources ...wire.ID) (gone []deletions.Loss) {
+	for _, each := range sources {
+		gone = append(gone, deletions.Loss{Source: each, Reason: reason})
+	}
+	return gone
 }
 
 // cites returns a number of answers that cite something that is gone, those after one.
@@ -37,14 +46,15 @@ func TestAnAnswerThatCitesWhatIsGoneIsFound(t *testing.T) {
 	_, second := stage.ask(anna, id, "Two?")
 	stage.ask(anna, id, "Three?")
 	gone := []wire.ID{first.Originals()[0], second.Originals()[0]}
-	if err := stage.Learn(stage.ctx, append(gone, wire.NewID(), gone[0]), 12); err != nil {
+	all := lost(deletions.SourceDeleted, append(gone, wire.NewID(), gone[0])...)
+	if err := stage.Learn(stage.ctx, all, 12); err != nil {
 		t.Fatal(err)
 	}
 	if reached, err := stage.Reached(stage.ctx); reached != 12 || err != nil {
 		t.Errorf("reached is %d, %v", reached, err)
 	}
 	found := stage.cites("", 5, 2)
-	if found[0].Conversation != id || len(found[0].Gone) != 1 {
+	if found[0].Conversation != id || len(found[0].Gone) != 1 || !slices.Contains(all, found[0].Gone[0]) {
 		t.Errorf("cited in %+v", found)
 	}
 	if next := stage.cites(found[0].Answer, 1, 1); !reflect.DeepEqual(next, found[1:]) {
@@ -52,15 +62,40 @@ func TestAnAnswerThatCitesWhatIsGoneIsFound(t *testing.T) {
 	}
 }
 
+func TestWhatAnswersCiteIsListedPageByPage(t *testing.T) {
+	stage := open(t)
+	id, first := stage.ask(anna, "", "One?")
+	_, second := stage.ask(anna, id, "Two?")
+	_, third := stage.ask(ben, "", "Three?")
+	stage.execute("UPDATE turn SET originals = '{}' WHERE answer = $1", string(second.ID))
+	want := []wire.ID{first.ID, third.ID}
+	slices.Sort(want)
+	var found []wire.ID
+	for after := wire.ID(""); ; {
+		cited, err := stage.Cited(stage.ctx, after, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cited) == 0 {
+			break
+		}
+		after = cited[0].Answer
+		found = append(found, after)
+	}
+	if !slices.Equal(found, want) {
+		t.Errorf("listed are %v, not %v", found, want)
+	}
+}
+
 func TestAnAnswerIsChangedWhereItIs(t *testing.T) {
 	stage := open(t)
 	id, first := stage.ask(anna, "", "One?")
 	stage.ask(anna, id, "Two?")
-	if err := stage.Note(stage.ctx, first.Originals()[0]); err != nil {
+	if err := stage.Note(stage.ctx, lost(deletions.StatementEnded, first.Originals()...)...); err != nil {
 		t.Fatal(err)
 	}
 	which := stage.cites("", 5, 1)[0]
-	if err := stage.Change(stage.ctx, which, without(which.Gone[0])); err != nil {
+	if err := stage.Change(stage.ctx, which, without(which.Gone[0].Source)); err != nil {
 		t.Fatal(err)
 	}
 	stage.cites("", 5, 0)
@@ -78,18 +113,22 @@ func TestAnAnswerIsChangedWhereItIs(t *testing.T) {
 func TestWhatIsGoneIsForgottenInTheEnd(t *testing.T) {
 	stage := open(t)
 	id, answer := stage.ask(anna, "", "One?")
-	statement := answer.Originals()[0]
+	statement := lost(deletions.StatementEnded, answer.Originals()...)
 	begun := time.Now()
 	stage.Now = func() time.Time { return begun.Add(-time.Hour) }
-	if err := stage.Note(stage.ctx, statement); err != nil {
+	if err := stage.Note(stage.ctx, statement...); err != nil {
 		t.Fatal(err)
 	}
-	// It is deleted again, so the time counts anew.
+	// Somebody says so again, so the time counts anew; the first reason stays.
 	stage.Now = time.Now
-	if err := errors.Join(stage.Note(stage.ctx, statement), stage.Forget(stage.ctx, begun)); err != nil {
+	again := lost(deletions.SourceDeleted, answer.Originals()...)
+	if err := errors.Join(stage.Note(stage.ctx, again...), stage.Forget(stage.ctx, begun)); err != nil {
 		t.Fatal(err)
 	}
 	which := stage.cites("", 5, 1)[0]
+	if !slices.Equal(which.Gone, statement) {
+		t.Errorf("gone is %+v", which.Gone)
+	}
 	if err := stage.Forget(stage.ctx, time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}

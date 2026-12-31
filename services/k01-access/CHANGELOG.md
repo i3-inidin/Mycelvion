@@ -15,7 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What the application may know about its session (`getSession`), and going on in another area (`chooseArea`).
 - A look at the session in between that does not count as a use (`glanceAtSession`), and going on with it because the person wants to (`continueSession`). How long a session waits comes from K02 (`session_idle`).
 - Pages of other hosts cannot use a session, not even for reading, and signing out also ends a session whose time is over.
-- While K02 does not answer, the token that K01 has works until it runs out.
+- While K02 or K18 does not answer, the token that K01 has works until it runs out. Nobody whose token works for another minute waits longer than a second for a new one.
+- K02 hears of every end of a session, also of one by time.
 - Limits for the calls and questions of a person in a minute.
 - Conversations with the assistant, questions with their answers in one piece or as a stream, feedback on answers, search and passages.
 - The way of the customer's IDM to K02: what it pushes over SCIM 2.0 goes through the outer door.
@@ -26,4 +27,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Notices from events: people learn of incidents about something for which they answer or, with the role `incident-admins`, of those of their area (K21), and how their requests about their own data have ended (K17).
 - Nothing waits any more for people who have left the organisation (K02).
 - After an erasure the words of a message go as soon as nobody is left for whom they are.
+- The web application: it is in the image, the program checks it at the start and gives it out. Somebody who opens an address where nothing is gets a page with the way back.
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.

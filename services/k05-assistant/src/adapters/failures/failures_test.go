@@ -36,3 +36,20 @@ func TestEveryCauseHasACode(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatPassesIsNotAboutOneThing(t *testing.T) {
+	own := servicetest.Catalogue(t, "k05")
+	for want, causes := range map[bool][]error{
+		true: {
+			own.New("halted.provider"), fmt.Errorf("answer: %w", own.New("unavailable.provider")),
+			fmt.Errorf("the unit ends: %w", context.Canceled), context.DeadlineExceeded,
+		},
+		false: {own.New("internal.unexpected"), own.New("forbidden.denied"), errors.New("sealed for another place")},
+	} {
+		for _, cause := range causes {
+			if failures.Passing(cause) != want {
+				t.Errorf("%q passes: %t", cause, !want)
+			}
+		}
+	}
+}

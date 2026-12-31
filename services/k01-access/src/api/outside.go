@@ -1,5 +1,5 @@
-// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, what
-// browsers and the customer's IDM need of K02, and the place of the web application.
+// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, with the
+// web application, and what browsers and the customer's IDM need of K02.
 
 package api
 
@@ -37,22 +37,29 @@ type Services struct {
 	SignIns  *signin.Service
 	Sessions *session.Service
 	Limits   *limit.Service
+	// Halts says whether the area is halted in which somebody wants to go on with their session.
+	Halts Halts
 	// Messages is what people are to be told.
 	Messages Messages
+	// Application is the web application.
+	Application Application
 }
 
 // Outside returns the contracts of the outer door.
 func Outside(services Services) []server.Provided {
 	forms := door.Problems(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
-	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
-	signIn, own := &signInWay{services.SignIns}, &sessionWay{services.Sessions, services.Messages}
+	handlers, own := givenOut(services.Application)
+	maps.Copy(forms, own)
+	admitted := &admission{sessions: services.Sessions, limits: services.Limits, halts: services.Halts}
+	signIn, sessions := &signInWay{services.SignIns}, &sessionWay{services.Sessions, services.Messages}
+	maps.Copy(handlers, server.Handlers{
+		"signIn": signIn.begin, "signedIn": signIn.finish,
+		"getSession": sessions.show, "glanceAtSession": sessions.glance, "continueSession": sessions.goOn,
+		"chooseArea": sessions.choose, "signOut": sessions.leave,
+	})
 	return []server.Provided{
-		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
-			"signIn": signIn.begin, "signedIn": signIn.finish,
-			"getSession": own.show, "glanceAtSession": own.glance, "continueSession": own.goOn,
-			"chooseArea": own.choose, "signOut": own.leave,
-		}},
+		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers},
 		{Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), Handlers: answered(services)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": door.Problem,
@@ -61,18 +68,10 @@ func Outside(services Services) []server.Provided {
 	}
 }
 
-// Front is what callers from outside meet first. It protects every answer with headers, and it stands
-// where the web application will be, which is not part of this version.
-func Front(rest http.Handler) http.Handler {
+// Protected gives every answer to callers from outside the headers that protect it in a browser.
+func Protected(rest http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		maps.Copy(w.Header(), protection)
-		if r.URL.Path != "/" {
-			rest.ServeHTTP(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", pageType)
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusNotImplemented)
-		_, _ = w.Write(rendered(page, shown{message: messages["not_available_yet"]}))
+		rest.ServeHTTP(w, r)
 	})
 }
