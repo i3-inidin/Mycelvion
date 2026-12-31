@@ -1,0 +1,1241 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k05-assistant.openapi.yaml contracts/k05-assistant.schemas.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k05.assistant.v1",
+ "version": "0.6.1",
+ "consumers": [
+  "k01",
+  "k06",
+  "k07",
+  "k15"
+ ],
+ "operations": [
+  {
+   "id": "listConversations",
+   "method": "GET",
+   "path": "/v1/conversations",
+   "summary": "The caller's own conversations, newest first",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listConversations.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listConversations.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listConversations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listConversations.400"
+    },
+    "403": {
+     "application/problem+json": "op.listConversations.403"
+    },
+    "503": {
+     "application/problem+json": "op.listConversations.503"
+    }
+   }
+  },
+  {
+   "id": "startConversation",
+   "method": "POST",
+   "path": "/v1/conversations",
+   "summary": "Start a conversation",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.startConversation.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.startConversation.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": false,
+    "content": {
+     "application/json": "op.startConversation.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.startConversation.201"
+    },
+    "400": {
+     "application/problem+json": "op.startConversation.400"
+    },
+    "403": {
+     "application/problem+json": "op.startConversation.403"
+    },
+    "503": {
+     "application/problem+json": "op.startConversation.503"
+    }
+   }
+  },
+  {
+   "id": "getConversation",
+   "method": "GET",
+   "path": "/v1/conversations/{conversation}",
+   "summary": "One own conversation with its questions and answers",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.getConversation.parameter.conversation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getConversation.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getConversation.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getConversation.200"
+    },
+    "403": {
+     "application/problem+json": "op.getConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.getConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.getConversation.503"
+    }
+   }
+  },
+  {
+   "id": "deleteConversation",
+   "method": "DELETE",
+   "path": "/v1/conversations/{conversation}",
+   "summary": "Delete an own conversation",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteConversation.parameter.conversation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteConversation.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteConversation.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "202": {},
+    "204": {},
+    "403": {
+     "application/problem+json": "op.deleteConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteConversation.503"
+    }
+   }
+  },
+  {
+   "id": "ask",
+   "method": "POST",
+   "path": "/v1/conversations/{conversation}/questions",
+   "summary": "Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.ask.parameter.conversation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.ask.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.ask.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.ask.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.ask.200",
+     "text/event-stream": "op.ask.200.2"
+    },
+    "400": {
+     "application/problem+json": "op.ask.400"
+    },
+    "403": {
+     "application/problem+json": "op.ask.403"
+    },
+    "404": {
+     "application/problem+json": "op.ask.404"
+    },
+    "409": {
+     "application/problem+json": "op.ask.409"
+    },
+    "429": {
+     "application/problem+json": "op.ask.429"
+    },
+    "503": {
+     "application/problem+json": "op.ask.503"
+    }
+   },
+   "events": {
+    "status": "op.ask.event.status",
+    "claim": "op.ask.event.claim",
+    "done": "op.ask.event.done",
+    "error": "op.ask.event.error"
+   }
+  },
+  {
+   "id": "askNew",
+   "method": "POST",
+   "path": "/v1/questions",
+   "summary": "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.askNew.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.askNew.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.askNew.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.askNew.201"
+    },
+    "400": {
+     "application/problem+json": "op.askNew.400"
+    },
+    "403": {
+     "application/problem+json": "op.askNew.403"
+    },
+    "409": {
+     "application/problem+json": "op.askNew.409"
+    },
+    "429": {
+     "application/problem+json": "op.askNew.429"
+    },
+    "503": {
+     "application/problem+json": "op.askNew.503"
+    }
+   }
+  },
+  {
+   "id": "giveFeedback",
+   "method": "POST",
+   "path": "/v1/answers/{answer}/feedback",
+   "summary": "Rate or correct an own answer",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k06",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "answer",
+     "in": "path",
+     "required": true,
+     "schema": "op.giveFeedback.parameter.answer"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.giveFeedback.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.giveFeedback.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.giveFeedback.request"
+    }
+   },
+   "responses": {
+    "202": {},
+    "400": {
+     "application/problem+json": "op.giveFeedback.400"
+    },
+    "403": {
+     "application/problem+json": "op.giveFeedback.403"
+    },
+    "404": {
+     "application/problem+json": "op.giveFeedback.404"
+    },
+    "503": {
+     "application/problem+json": "op.giveFeedback.503"
+    }
+   }
+  },
+  {
+   "id": "exportConversations",
+   "method": "GET",
+   "path": "/v1/data-requests/{request}/conversations",
+   "summary": "Conversations of the person of an access request, only for K17",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.exportConversations.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportConversations.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportConversations.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.exportConversations.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.exportConversations.200"
+    },
+    "400": {
+     "application/problem+json": "op.exportConversations.400"
+    },
+    "403": {
+     "application/problem+json": "op.exportConversations.403"
+    },
+    "404": {
+     "application/problem+json": "op.exportConversations.404"
+    },
+    "503": {
+     "application/problem+json": "op.exportConversations.503"
+    }
+   }
+  },
+  {
+   "id": "health",
+   "method": "GET",
+   "path": "/v1/health",
+   "summary": "",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.health.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k05-assistant.Conversation": {
+    "type": "object",
+    "required": [
+     "id",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "title": {
+      "type": "string",
+      "description": "Beginning of the first question; missing until there is one"
+     },
+     "channel": {
+      "$ref": "#/$defs/k05-assistant.Channel"
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "last_activity": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k05-assistant.Channel": {
+    "description": "Where the person writes",
+    "type": "string",
+    "enum": [
+     "web",
+     "teams",
+     "mcp",
+     "rest",
+     "slack"
+    ]
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.listConversations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k05-assistant.Conversation"
+    }
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.listConversations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listConversations.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listConversations.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listConversations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "k05-assistant.ConversationNew": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "$ref": "#/$defs/k05-assistant.Channel"
+     },
+     "language": {
+      "$ref": "#/$defs/k05-assistant.Language"
+     }
+    }
+   },
+   "k05-assistant.Language": {
+    "description": "Language the person works in. An answer has the language of its question; this one counts when the question does not show it.\n",
+    "type": "string",
+    "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+   },
+   "op.startConversation.request": {
+    "$ref": "#/$defs/k05-assistant.ConversationNew"
+   },
+   "op.startConversation.201": {
+    "$ref": "#/$defs/k05-assistant.Conversation"
+   },
+   "op.startConversation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.startConversation.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.ConversationWithTurns": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k05-assistant.Conversation"
+     },
+     {
+      "type": "object",
+      "required": [
+       "turns"
+      ],
+      "properties": {
+       "turns": {
+        "description": "Questions with their answers, oldest first",
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k05-assistant.Answer"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k05-assistant.Answer": {
+    "type": "object",
+    "required": [
+     "id",
+     "question",
+     "outcome",
+     "made_by_ai",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "made_by_ai": {
+      "description": "Always there. Whoever shows the answer to a person says with it that an AI has made it (EU AI Act Art. 50(1); hard limit H-04 in k18-feature-catalogue.yaml).\n",
+      "type": "boolean",
+      "const": true
+     },
+     "question": {
+      "type": "string"
+     },
+     "asked": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "outcome": {
+      "description": "answered: with claims; abstained: the assistant does not answer, for the reason in abstention; unavailable: it could not find out, because a part it needs did not work\n",
+      "type": "string",
+      "enum": [
+       "answered",
+       "abstained",
+       "unavailable"
+      ]
+     },
+     "claims": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Claim"
+      }
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status",
+      "description": "Only with claims"
+     },
+     "abstention": {
+      "type": "string",
+      "enum": [
+       "no_evidence",
+       "insufficient",
+       "contradictory",
+       "outdated",
+       "not_allowed_model"
+      ]
+     },
+     "unavailable": {
+      "description": "With the outcome unavailable, what was missing: the knowledge (K09), the models (K10), or room in a budget for them (K16). The exact error is in the evidence entry.\n",
+      "type": "string",
+      "enum": [
+       "knowledge",
+       "model",
+       "budget"
+      ]
+     },
+     "conflicting": {
+      "description": "With contradictory, the sources that contradict each other",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "differing": {
+      "description": "Sources that contradict the answer but rank lower (K05 LLD 2.3); shown with status and date",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "completeness": {
+      "description": "Whether every source that was asked has answered",
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "unavailable"
+      ]
+     },
+     "missing_source_types": {
+      "description": "Only with partial; source standards that did not answer, without counts",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "memory": {
+      "description": "What the person's own memory (K12) did for the form of the answer: applied, none (it has no preference that fits), or unavailable (nobody knows, because it did not answer)\n",
+      "type": "string",
+      "enum": [
+       "applied",
+       "none",
+       "unavailable"
+      ]
+     },
+     "removed_claims": {
+      "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
+      "type": "integer",
+      "minimum": 1
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef",
+      "description": "Entry f.answer"
+     }
+    }
+   },
+   "k05-assistant.Claim": {
+    "description": "One verified sentence or paragraph of an answer",
+    "type": "object",
+    "required": [
+     "text",
+     "citations",
+     "status"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "citations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Citation"
+      }
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status"
+     }
+    }
+   },
+   "k05-assistant.Citation": {
+    "description": "A passage K09 released for this answer",
+    "type": "object",
+    "required": [
+     "passage",
+     "status"
+    ],
+    "properties": {
+     "passage": {
+      "description": "K09 gives out the passage again under this ID, after a new check of the person's rights",
+      "$ref": "#/$defs/common.Id"
+     },
+     "original": {
+      "description": "The object of K09 the passage is from; for a statement the statement itself",
+      "$ref": "#/$defs/common.Id"
+     },
+     "title": {
+      "type": "string",
+      "description": "Missing when the source gives none"
+     },
+     "link": {
+      "type": "string",
+      "format": "uri"
+     },
+     "quote": {
+      "description": "The passage or its beginning. Only in the answer to the question itself; a conversation keeps no text of sources.\n",
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/$defs/k05-assistant.Status"
+     },
+     "route": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live"
+      ]
+     },
+     "modified": {
+      "description": "When the original was last changed, or the statement was written",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "valid_until": {
+      "description": "End of the validity of a statement; it can be over",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "Entry with which K09 released the passage",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k05-assistant.Status": {
+    "description": "The weakest status among the evidence behind it (K05 LLD 2.4)",
+    "type": "string",
+    "enum": [
+     "authoritative",
+     "reviewed",
+     "proven",
+     "proposal"
+    ]
+   },
+   "op.getConversation.200": {
+    "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
+   },
+   "op.getConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getConversation.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getConversation.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteConversation.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.deleteConversation.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Question": {
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "properties": {
+     "question": {
+      "$ref": "#/$defs/k05-assistant.QuestionText"
+     },
+     "stream": {
+      "type": "boolean",
+      "default": false,
+      "description": "Answer with a stream of events"
+     },
+     "spaces": {
+      "$ref": "#/$defs/k05-assistant.Spaces"
+     }
+    }
+   },
+   "k05-assistant.QuestionText": {
+    "description": "The question, with at least one character that is not a space",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 8000,
+    "pattern": "\\S"
+   },
+   "k05-assistant.Spaces": {
+    "description": "Only knowledge of these knowledge spaces (K09); they must be within the token's scope",
+    "type": "array",
+    "maxItems": 50,
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.SpaceId"
+    }
+   },
+   "k09-retrieval.SpaceId": {
+    "description": "Short name of a knowledge space, unique in its area. A token can be narrowed to it with the scope read:space/<id>.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "op.ask.request": {
+    "$ref": "#/$defs/k05-assistant.Question"
+   },
+   "op.ask.200": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.ask.200.2": {
+    "type": "string"
+   },
+   "k05-assistant.Progress": {
+    "$ref": "#/$defs/k05-assistant.Progress-2"
+   },
+   "k05-assistant.Progress-2": {
+    "description": "Event status; what the assistant does from now on",
+    "type": "object",
+    "required": [
+     "step"
+    ],
+    "properties": {
+     "step": {
+      "type": "string",
+      "enum": [
+       "planning",
+       "retrieval",
+       "composition"
+      ]
+     }
+    }
+   },
+   "op.ask.event.status": {
+    "$ref": "#/$defs/k05-assistant.Progress"
+   },
+   "k05-assistant.Claim-2": {
+    "$ref": "#/$defs/k05-assistant.Claim"
+   },
+   "op.ask.event.claim": {
+    "$ref": "#/$defs/k05-assistant.Claim-2"
+   },
+   "k05-assistant.Answer-2": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.ask.event.done": {
+    "$ref": "#/$defs/k05-assistant.Answer-2"
+   },
+   "k05-assistant.Problem": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.event.error": {
+    "$ref": "#/$defs/k05-assistant.Problem"
+   },
+   "op.ask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.ask.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.ask.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.FirstQuestion": {
+    "description": "A question that starts a conversation",
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "properties": {
+     "question": {
+      "$ref": "#/$defs/k05-assistant.QuestionText"
+     },
+     "channel": {
+      "$ref": "#/$defs/k05-assistant.Channel"
+     },
+     "language": {
+      "$ref": "#/$defs/k05-assistant.Language"
+     },
+     "spaces": {
+      "$ref": "#/$defs/k05-assistant.Spaces"
+     }
+    }
+   },
+   "op.askNew.request": {
+    "$ref": "#/$defs/k05-assistant.FirstQuestion"
+   },
+   "op.askNew.201": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.askNew.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.askNew.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.askNew.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.askNew.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.askNew.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.askNew.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.askNew.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Feedback": {
+    "type": "object",
+    "required": [
+     "class"
+    ],
+    "properties": {
+     "class": {
+      "type": "string",
+      "enum": [
+       "helpful",
+       "wrong",
+       "incomplete",
+       "outdated"
+      ]
+     },
+     "correction": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "What would have been right",
+      "in the words of the person": null
+     }
+    }
+   },
+   "op.giveFeedback.request": {
+    "$ref": "#/$defs/k05-assistant.Feedback"
+   },
+   "op.giveFeedback.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.parameter.answer": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.giveFeedback.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.giveFeedback.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.ConversationExport": {
+    "description": "One conversation of the person of an access request; empty when there is none (left)",
+    "type": "object",
+    "properties": {
+     "conversation": {
+      "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
+     },
+     "closed": {
+      "description": "When the conversation ended for the person. It is kept only until K17 has said that no legal hold covers it.\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "next": {
+      "description": "The parameter after for the next conversation; missing with the last one",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "op.exportConversations.200": {
+    "$ref": "#/$defs/k05-assistant.ConversationExport"
+   },
+   "op.exportConversations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportConversations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportConversations.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportConversations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportConversations.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportConversations.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.exportConversations.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportConversations.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.health.200": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "halted",
+       "degraded"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

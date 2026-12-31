@@ -1,3 +1,4 @@
 contracts/k15-quality.openapi.yaml -> src/api/generated/k15.quality.v1.json
 contracts/k15-events.asyncapi.yaml -> src/api/generated/k15.events.v1.json
 contracts/k15-errors.yaml -> src/api/generated/k15.errors.v1.json
+contracts/k05-assistant.openapi.yaml -> src/adapters/assistant/generated/k05.assistant.v1.json
