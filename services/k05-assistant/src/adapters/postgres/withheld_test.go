@@ -227,7 +227,7 @@ func TestWhatIsNotCitedDoesNotCountAsHeldBack(t *testing.T) {
 }
 
 // K13 does not answer while an answer is locked. The person does not notice, and what deletes the conversation
-// waits only until the call is over.
+// waits only until the call is over: no other answer of it is locked meanwhile.
 func TestNobodyWaitsForTheEvidenceChainButADeletion(t *testing.T) {
 	stage := open(t)
 	id, first := stage.ask(anna, "", "One?")
@@ -248,7 +248,7 @@ func TestNobodyWaitsForTheEvidenceChainButADeletion(t *testing.T) {
 	if got := stage.questions(anna, id); len(got) != 1 {
 		t.Errorf("the person reads %v", got)
 	}
-	stage.ask(anna, id, "Two?")
+	_, second := stage.ask(anna, id, "Two?")
 	if _, err := stage.Close(stage.ctx, anna, id); err != nil {
 		t.Errorf("the person cannot close the conversation: %v", err)
 	}
@@ -263,6 +263,13 @@ func TestNobodyWaitsForTheEvidenceChainButADeletion(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if destroyed.Load() {
 		t.Error("the conversation goes although an answer of it is locked")
+	}
+	err := stage.Withhold(stage.ctx, id, second.ID, func(answers.Answer, []wire.ID) ([]wire.ID, error) {
+		t.Error("another answer is locked while the conversation is being deleted")
+		return nil, nil
+	})
+	if err == nil {
+		t.Error("nobody says that the other answer was left alone")
 	}
 	close(over)
 	others.Wait()
