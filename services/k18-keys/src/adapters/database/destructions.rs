@@ -3,14 +3,12 @@
 use mycelvion_callctx::Pending;
 use mycelvion_contract::Cause;
 use mycelvion_jose_pq::SignatureSet;
+use mycelvion_store::{Database, Parameter, Row, Type, answered};
 use mycelvion_wire::{EvidenceRef, Id, Timestamp};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use time::OffsetDateTime;
-use tokio_postgres::types::Type;
-use tokio_postgres::{Error, Row};
 
-use super::{Database, Parameter, answered};
 use crate::domain::Refusal;
 use crate::domain::destruction::{Content, Destruction, Destructions, GRADE, Reason, Subject};
 
@@ -111,7 +109,7 @@ impl Destructions for Database {
                 (&executed.time(), Type::TIMESTAMPTZ),
                 (&backup_free_from.time(), Type::TIMESTAMPTZ),
             ];
-            self.mark(EXECUTED, &named).await
+            mark(self, EXECUTED, &named).await
         })
     }
 
@@ -123,7 +121,7 @@ impl Destructions for Database {
         Box::pin(async move {
             let text = to_json(signature)?;
             let named: [Parameter<'_>; 2] = [(&id.as_str(), Type::TEXT), (&text, Type::TEXT)];
-            self.mark(SIGNED, &named).await
+            mark(self, SIGNED, &named).await
         })
     }
 
@@ -135,7 +133,7 @@ impl Destructions for Database {
         Box::pin(async move {
             let text = to_json(evidence)?;
             let named: [Parameter<'_>; 2] = [(&id.as_str(), Type::TEXT), (&text, Type::TEXT)];
-            self.mark(PROVEN, &named).await
+            mark(self, PROVEN, &named).await
         })
     }
 
@@ -149,14 +147,16 @@ impl Destructions for Database {
     }
 }
 
-impl Database {
-    /// Notes something about a destruction and returns what is known then.
-    async fn mark(&self, statement: &str, named: &[Parameter<'_>]) -> Result<Destruction, Refusal> {
-        let session = self.session().await?;
-        let noted = answered(session.query_typed_opt(statement, named)).await?;
-        let missing = || Refusal::Defect("a destruction is not in its table".into());
-        read(&noted.ok_or_else(missing)?)
-    }
+/// Notes something about a destruction and returns what is known then.
+async fn mark(
+    database: &Database,
+    statement: &str,
+    named: &[Parameter<'_>],
+) -> Result<Destruction, Refusal> {
+    let session = database.session().await?;
+    let noted = answered(session.query_typed_opt(statement, named)).await?;
+    let missing = || Refusal::Defect("a destruction is not in its table".into());
+    read(&noted.ok_or_else(missing)?)
 }
 
 /// Reads a row. What does not fit was not written by this program.
@@ -186,11 +186,11 @@ fn parse(row: &Row) -> Result<Destruction, Cause> {
     })
 }
 
-fn text<'a>(row: &'a Row, name: &str) -> Result<&'a str, Error> {
-    row.try_get(name)
+fn text<'a>(row: &'a Row, name: &str) -> Result<&'a str, Cause> {
+    Ok(row.try_get(name)?)
 }
 
-fn time_if_any(row: &Row, name: &str) -> Result<Option<Timestamp>, Error> {
+fn time_if_any(row: &Row, name: &str) -> Result<Option<Timestamp>, Cause> {
     let time: Option<OffsetDateTime> = row.try_get(name)?;
     Ok(time.map(Timestamp::at))
 }

@@ -2,12 +2,10 @@
 
 use mycelvion_callctx::Pending;
 use mycelvion_contract::Cause;
+use mycelvion_store::{Database, Fault, Parameter, Row, Type, answered};
 use mycelvion_wire::{KeyRef, Timestamp};
 use time::OffsetDateTime;
-use tokio_postgres::Row;
-use tokio_postgres::types::Type;
 
-use super::{Database, Parameter, answered, refusal};
 use crate::domain::Refusal;
 use crate::domain::keys::{KeyTable, KeyVersion, Kind, Published, reference};
 
@@ -145,7 +143,7 @@ impl KeyTable for Database {
                 (&version.active_from.time(), Type::TIMESTAMPTZ),
             ];
             let added = answered(session.query_typed_one(ADD, &values)).await?;
-            let count: i64 = added.try_get(0).map_err(refusal)?;
+            let count: i64 = added.try_get(0).map_err(Fault::from)?;
             Ok(count == 1)
         })
     }
@@ -154,7 +152,7 @@ impl KeyTable for Database {
         &'a self,
         latest: &'a [(&'a str, Timestamp)],
     ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
-        Box::pin(self.older(DUE, latest))
+        Box::pin(older(self, DUE, latest))
     }
 
     fn left<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
@@ -170,7 +168,7 @@ impl KeyTable for Database {
         &'a self,
         latest: &'a [(&'a str, Timestamp)],
     ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
-        Box::pin(self.older(EXPIRED, latest))
+        Box::pin(older(self, EXPIRED, latest))
     }
 
     fn lock<'a>(
@@ -194,28 +192,26 @@ impl KeyTable for Database {
         Box::pin(async move {
             let session = self.session().await?;
             let answer = answered(session.query_typed_one(KEEP_HOUSE, &[])).await?;
-            answer.try_get(0).map_err(refusal)
+            Ok(answer.try_get(0).map_err(Fault::from)?)
         })
     }
 }
 
-impl Database {
-    /// Lists versions by a time that every purpose has of its own.
-    async fn older(
-        &self,
-        statement: &str,
-        latest: &[(&str, Timestamp)],
-    ) -> Result<Vec<KeyVersion>, Refusal> {
-        let latest = latest.iter().map(|(purpose, time)| (*purpose, time.time()));
-        let (purposes, times): (Vec<&str>, Vec<OffsetDateTime>) = latest.unzip();
-        let session = self.session().await?;
-        let named: [Parameter<'_>; 2] = [
-            (&purposes, Type::TEXT_ARRAY),
-            (&times, Type::TIMESTAMPTZ_ARRAY),
-        ];
-        let found = answered(session.query_typed(statement, &named)).await?;
-        found.iter().map(read).collect()
-    }
+/// Lists versions by a time that every purpose has of its own.
+async fn older(
+    database: &Database,
+    statement: &str,
+    latest: &[(&str, Timestamp)],
+) -> Result<Vec<KeyVersion>, Refusal> {
+    let latest = latest.iter().map(|(purpose, time)| (*purpose, time.time()));
+    let (purposes, times): (Vec<&str>, Vec<OffsetDateTime>) = latest.unzip();
+    let session = database.session().await?;
+    let named: [Parameter<'_>; 2] = [
+        (&purposes, Type::TEXT_ARRAY),
+        (&times, Type::TIMESTAMPTZ_ARRAY),
+    ];
+    let found = answered(session.query_typed(statement, &named)).await?;
+    found.iter().map(read).collect()
 }
 
 /// Returns the number of a version as the table has it.

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
+
 ### Added
 
 - The key `k18.secret` for the unit that keeps the credentials of components. K18 creates it itself, and it stops during a halt.

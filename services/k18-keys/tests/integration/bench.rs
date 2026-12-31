@@ -5,7 +5,7 @@ mod around;
 use std::sync::Arc;
 use std::time::Duration;
 
-use k18_keys::adapters::database::{Database, Entries};
+use k18_keys::adapters::database::Entries;
 use k18_keys::adapters::test_store::TestStore;
 use k18_keys::api::RULES;
 use k18_keys::domain::Refusal;
@@ -45,9 +45,8 @@ impl Bench {
     /// Connects the facade, and lets the key store show what it can do.
     pub async fn new(lacks: Option<Kind>) -> Self {
         let database = TestDatabase::new().await;
-        let access = database.access(database.sign_in()).await;
-        let table = Arc::new(Database::open(Arc::clone(&access)).await.unwrap());
-        let (entries, writer) = Entries::new(access);
+        let table = Arc::new(database.tables().await);
+        let (entries, writer) = Entries::new(Arc::clone(table.access()));
         tokio::spawn(async { drop(writer.await) });
         let store = TestStore::open(database.directory.join("keys.json")).unwrap();
         let store = Arc::new(Counted::new(store, lacks));
