@@ -45,10 +45,8 @@ func (v *visitor) create(name string, responsible wire.Pseudonym) agents.Definit
 // change changes an agent and returns it with the code of the refusal.
 func (v *visitor) change(agent agents.Definition, wanted map[string]any) (agents.Definition, string) {
 	v.stage.t.Helper()
-	input := request(agent, wanted)
-	input.MediaType = "application/merge-patch+json"
 	var changed agents.Definition
-	code := v.do("changeAgent", input, &changed)
+	code := v.do("changeAgent", v.patch(agent, wanted), &changed)
 	return changed, code
 }
 
@@ -207,8 +205,7 @@ func TestADecisionTakesEffectOnceAndOnlyWithItsProof(t *testing.T) {
 	stage := start(t)
 	owner := stage.somebody("ada")
 	made := owner.create("travel-costs", owner.id)
-	input := request(made, map[string]any{"name": "travel"})
-	input.MediaType = "application/merge-patch+json"
+	input := owner.patch(made, map[string]any{"name": "travel"})
 	stage.Chain.Fail("halted.provider")
 	if code := owner.do("changeAgent", input, nil); code != "k02.halted.evidence" {
 		t.Errorf("without K13: %q", code)
@@ -224,8 +221,9 @@ func TestADecisionTakesEffectOnceAndOnlyWithItsProof(t *testing.T) {
 	if entries := stage.Chain.Entries("k02.agent"); len(entries) != 2 {
 		t.Errorf("%d entries about one agent that was created and changed", len(entries))
 	}
-	input.Body = map[string]any{"name": "costs"}
-	if code := owner.do("changeAgent", input, nil); code != "k02.conflict.idempotency" {
+	other := owner.patch(made, map[string]any{"name": "costs"})
+	other.Header = input.Header
+	if code := owner.do("changeAgent", other, nil); code != "k02.conflict.idempotency" {
 		t.Errorf("another request with the same key: %q", code)
 	}
 	if _, code := owner.change(made, map[string]any{"name": "costs"}); code != "k02.conflict.changed_meanwhile" {
