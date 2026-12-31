@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,22 +46,31 @@ type Signer struct {
 	ports        Ports
 	log          *slog.Logger
 
-	// proven is the last checkpoint whose signatures this process has made or checked itself, and silent
-	// says that the last event could not be sent. Only Run uses them.
+	// known is what was kept outside of the installation and is not proven to be in the tree yet. proven is
+	// the last checkpoint whose signatures this process has made or checked itself, and silent says that the
+	// last event could not be sent. Only Run uses them.
+	known  []Known
 	proven Signed
 	silent bool
 
 	mu    sync.Mutex
 	last  Signed
 	state State
-	fault error
+	// fault is why the tree is not signed, and missing why the register is not complete.
+	fault, missing error
 }
 
-// New returns a signer that looks at the tree as soon as it runs.
-func New(installation string, ports Ports, log *slog.Logger) *Signer {
-	return &Signer{
-		installation: installation, ports: ports, log: log, fault: errors.New("nobody has looked at the tree yet"),
+// New returns a signer that looks at the tree as soon as it runs. It compares the tree also with the
+// checkpoints that were kept outside of the installation; there may be none.
+func New(installation string, ports Ports, known []Known, log *slog.Logger) *Signer {
+	made := &Signer{
+		installation: installation, ports: ports, known: slices.Clone(known), log: log,
+		fault: errors.New("nobody has looked at the tree yet"),
 	}
+	if len(known) > 0 {
+		made.missing = errUnread
+	}
+	return made
 }
 
 // Report returns how the signing goes and the last checkpoint; the size of its tree is zero as long as

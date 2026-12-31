@@ -26,7 +26,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | `k13.evidence.v1` | 0.6 | provided, except for audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.42 | decides which entries are taken |
 | `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
-| `k13.checkpoints.v1` | 0.2 | called once after every start: the last checkpoint |
+| `k13.checkpoints.v1` | 0.3 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
 | `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) and the public keys of checkpoints |
@@ -62,7 +62,7 @@ The volume of the log has one directory for each epoch (`epoch-1`), a file `lock
 
 The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
-After a restore, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If the log halts with `consistency` and the readiness report says that it has fewer entries than the last checkpoint, or others, look for a newer backup of the volume. Do not delete the checkpoints; starting a new epoch (LLD 6.1) is not built yet.
+After a restore, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If both come from the same backup, give `k13-checkpoint` the checkpoints that were kept outside of the installation before the acceptor starts ([its README](../k13-checkpoint/README.md#operations)). If the log halts with `consistency` and the readiness report says that it has fewer entries than the last checkpoint, or others, look for a newer backup of the volume. Do not delete the checkpoints; starting a new epoch (LLD 6.1) is not built yet.
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 

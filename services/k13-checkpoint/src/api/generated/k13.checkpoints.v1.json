@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-checkpoints.openapi.yaml by tools/contracts/generate.py",
  "contract": "k13.checkpoints.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k13",
   "k14",
@@ -17,11 +17,21 @@
    "path": "/v1/checkpoints/latest",
    "summary": "The checkpoint that was signed last",
    "security": [],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "stamped",
+     "in": "query",
+     "required": false,
+     "schema": "op.latestCheckpoint.parameter.stamped"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.latestCheckpoint.200"
+    },
+    "400": {
+     "application/problem+json": "op.latestCheckpoint.400"
     },
     "404": {
      "application/problem+json": "op.latestCheckpoint.404"
@@ -268,11 +278,17 @@
      }
     }
    },
+   "op.latestCheckpoint.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.latestCheckpoint.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.latestCheckpoint.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.latestCheckpoint.parameter.stamped": {
+    "type": "boolean"
    },
    "op.getCheckpoint.200": {
     "$ref": "#/$defs/k13-checkpoints.Checkpoint"

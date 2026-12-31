@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.2.0
+  version: 0.3.0
   description: >
     The signed checkpoints of the evidence chain (K13 LLD 4.1). The unit k13-checkpoint answers. It
     signs the tree that k13-acceptor reports, after it has proved that the tree contains the one it
@@ -36,14 +36,22 @@ paths:
       summary: The checkpoint that was signed last
       description: >
         The checkpoint that was signed last, with its time stamp if it has one. Not found as long as
-        none was signed.
+        none was signed. Whoever keeps this answer outside of the installation can show after a restore
+        whether entries are lost (known_checkpoints of k13.configuration.v1).
       security: []
+      parameters:
+        - name: stamped
+          in: query
+          required: false
+          description: With true the last checkpoint that has a time stamp of its own
+          schema: { type: boolean }
       responses:
         "200":
           description: The checkpoint
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Checkpoint" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /v1/checkpoints/{size}:
@@ -165,7 +173,9 @@ components:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Unavailable:
-      description: The store of the checkpoints does not answer
+      description: >
+        The store of the checkpoints does not answer, or it does not have yet what the configuration
+        knows from outside
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

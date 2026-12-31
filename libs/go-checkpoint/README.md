@@ -15,7 +15,7 @@ The checkpoints of the evidence chain: signed notes in the form of C2SP [`tlog-c
 
 | Contract | Version | Role |
 |---|---|---|
-| [`k13.checkpoints.v1`](../../contracts/k13-checkpoints.openapi.yaml) (`Checkpoint.note`) | 0.2 | the form of the note |
+| [`k13.checkpoints.v1`](../../contracts/k13-checkpoints.openapi.yaml) (`Checkpoint.note`) | 0.3 | the form of the note |
 | [`k13.evidence.v1`](../../contracts/k13-evidence.openapi.yaml) (`Proof`) | 0.6 | the hashes of a proof |
 
 ## Run locally
