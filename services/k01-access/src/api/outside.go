@@ -1,5 +1,5 @@
-// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, a few
-// operations of K02, and the place of the web application.
+// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, what
+// browsers and the customer's IDM need of K02, and the place of the web application.
 
 package api
 
@@ -29,8 +29,9 @@ var protection = http.Header{
 
 // Services are what the outer door works with.
 type Services struct {
-	// Identity calls K02, Assistant K05 and Knowledge K09, for what is passed on.
-	Identity, Assistant, Knowledge *client.Client
+	// Identity and Directory call the two units of K02, Assistant K05 and Knowledge K09, for what is
+	// passed on.
+	Identity, Directory, Assistant, Knowledge *client.Client
 	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
 	SignIns  *signin.Service
 	Sessions *session.Service
@@ -52,6 +53,7 @@ func Outside(services Services) []server.Provided {
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
+		provisioned(services.Directory),
 	}
 }
 

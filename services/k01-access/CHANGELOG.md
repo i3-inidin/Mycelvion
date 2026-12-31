@@ -15,4 +15,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What the application may know about its session (`getSession`), and going on in another area (`chooseArea`).
 - Limits for the calls and questions of a person in a minute.
 - Conversations with the assistant, questions with their answers in one piece or as a stream, feedback on answers, search and passages.
+- The way of the customer's IDM to K02: what it pushes over SCIM 2.0 goes through the outer door.
 - The end of a session: signing out (`signOut`), a new sign-in in the same browser, 30 minutes without a request, 8 hours, or no more tokens from K02. The evidence chain and K02 hear about it as soon as they answer.
