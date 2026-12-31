@@ -28,6 +28,8 @@ const (
 	programWait = 60 * time.Second
 	// readyWait bounds how long it may take until every unit has heard from all others that it needs.
 	readyWait = 2 * time.Minute
+	// searchEngine is the full-text index of K09.
+	searchEngine = "k09-search"
 	// streamSize is the size of a stream; the default would reserve too much on a CI machine.
 	streamSize = 16 << 20
 )
@@ -38,8 +40,7 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.prepare(); err != nil {
 		return err
 	}
-	// Keycloak takes longest, and it needs nobody.
-	if err := s.compose(ctx, "up", "--detach", outside.ProviderName); err != nil {
+	if err := s.startSlow(ctx); err != nil {
 		return err
 	}
 	if err := s.checkFiles(ctx); err != nil {
@@ -67,6 +68,18 @@ func (s *Stand) Start(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(s.await(ctx, s.installation.Units), s.awaitOutside(ctx))
+}
+
+// startSlow starts the programs that take longest and need nobody: Keycloak, and the search engine of K09.
+// Together with everything else, the search engine needs up to three times as long.
+func (s *Stand) startSlow(ctx context.Context) error {
+	slow := []string{outside.ProviderName}
+	for _, unit := range s.installation.Units {
+		if unit.Workload == searchEngine {
+			slow = append(slow, unit.Workload+"-program")
+		}
+	}
+	return s.compose(ctx, append([]string{"up", "--detach"}, slow...)...)
 }
 
 // Pause ends units, as if their machines were gone, while everything else goes on.
