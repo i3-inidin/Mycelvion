@@ -167,6 +167,8 @@ The declaration is stored and in K13 before the first question, and the decision
 | `default.payment.second-person` | `referral` | A second person confirms a payment above 1,000.00, whatever its currency |
 | `default.run.tried-again` | `condition` | What a rule, a person or a guardian has refused is not tried again in the same run with other parameters. A limit or a missing right says nothing about the content, so it does not count |
 
+**In an installation.** When K11 starts, it brings the rules of the product into force: each new version is signed once, gets its entry `k11.rule-document` and takes the place of the older one. The unit is not ready before that, and a program that is older than a rule in force does not start, because it would decide by another rule than the guardians. `listRuleDocuments` gives a guardian every rule in force or an error, never a part, since it could not see that a prohibition is missing. A halt stops this operation like every other one. A guardian that has forgotten its rules by the end of the halt reads them again within a minute (K20 LLD 2).
+
 **What detectors find.** The texts of the content are searched as one text: the members the action type lists, in its order, with an end of line between them; below a member in the order of the normal form; where the type leaves an object to the agent, with the names of its members. The text is searched as it is and, if it has markup, also as a reader of the page sees it: without tags and comments, with characters that stand there by name or number. Letters and digits of another shape and digits of other scripts count as plain ones, marks nobody sees as nothing.
 
 | Facts | Found | Not found |
@@ -320,12 +322,13 @@ K11 has a database of its own. People and agents are in it as pseudonyms, and wh
 | Declaration | What was declared with the hash of the parameters, the decision, the reservation of K16 | The action token, so that the same request gets the same answer |
 | Referral | What a confirmation is bound to, the rules that ask for it | Parameters and facts, for the person who decides |
 | Execution | When it began, the hash of what was sent, its receipt, the outcome with the ID and the status that the tool gave | The parameters, only as long as a person may have to find out what became of the action (`unverifiable` tools, 4) |
+| Version of a rule document | What it says, its tests, its state, both signatures and the entry about it | – |
 
 The ID that a tool gave can hold an address, and it stands in the clear all the same: the outcome of an action has to be stored also when K18 does not answer.
 
-K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`, `k11.execution.done`, `k11.execution.unresolved`), and so do the entries about what ends without a call (3.5) and about outcomes (4), and what K16 has to know of these.
+K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`, `k11.execution.done`, `k11.execution.unresolved`), and so do the entries about what ends without a call (3.5), about outcomes (4) and about rules that come into force (3.2), and what K16 has to know of the outcomes.
 
-Everything stays for 30 days, so that people and workflows can look at what came of an action. Then K11 deletes it, except an attempt whose outcome nobody knows yet. The evidence chain keeps what has happened.
+Everything about actions stays for 30 days, so that people and workflows can look at what came of one. Then K11 deletes it, except an attempt whose outcome nobody knows yet. The evidence chain keeps what has happened. Every version of a rule stays, because the evidence names the rules by their versions.
 
 ---
 
@@ -358,8 +361,8 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle and the dry run of rules | Built part by part, the decision before what follows it |
-| The rules of an area (3.2) | Only the shipped rules are in force, in every area. Nothing waits for a person yet: the only one of them that refers is about payments, and those are denied for now | Nobody can propose a rule yet |
+| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5), and rule documents can be read (3.2). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle and the dry run of rules | Built part by part, the decision before what follows it |
+| The rules of an area (3.2) | Only the shipped rules are in force, in every area, and K11 itself takes them from its program. Nothing waits for a person yet: the only one of them that refers is about payments, and those are denied for now | Nobody can propose a rule yet, so the program and the database have the same ones |
 | The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |

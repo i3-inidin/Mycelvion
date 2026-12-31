@@ -1,4 +1,4 @@
-// Package journal tells other components what happens to declarations, referrals and executions: everybody
+// Package journal tells other components what happens to declarations, executions and rules: everybody
 // who follows the events (contract k11.events.v1), the evidence chain what ends without a call or while
 // nobody can call it off, and K16 what an action has used of its limits. All of it waits in the outbox of the
 // unit's database, so it cannot come apart from the change, whatever fails in between.
@@ -56,6 +56,7 @@ type Limits interface {
 type Notes interface {
 	End(ctx context.Context, tx pgx.Tx, at declaration.Attempt, entry wire.EvidenceRef) error
 	Outcome(ctx context.Context, tx pgx.Tx, id wire.ID, entry wire.EvidenceRef) error
+	Rule(ctx context.Context, tx pgx.Tx, id string, version int, entry wire.EvidenceRef) error
 }
 
 // Others are those whom the journal writes to.

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
@@ -45,23 +46,33 @@ func component() unit.Component {
 	return unit.Component{Workload: "k11", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
+// parts are what the operations of the unit work with.
+type parts struct {
+	desk    *declaration.Desk
+	library *rulebook.Library
+}
+
 // build connects the unit.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	desk, err := open(ctx, base, kernel)
+	made, err := open(ctx, base, kernel)
 	if err != nil {
 		return nil, err
 	}
-	return serve(base, kernel, desk)
+	return serve(base, kernel, made)
 }
 
-// open connects the desk with everybody whom it asks. Errors in the settings are found before the unit waits
-// for its database.
-func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*declaration.Desk, error) {
+// open connects the parts with everybody whom they ask. Errors in the settings are found before the unit waits
+// for its database, and then for its rules to be in force.
+func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, error) {
 	bus, err := events.Connect(base, api.Events)
+	if err != nil {
+		return nil, err
+	}
+	product, err := rulebook.NewProduct()
 	if err != nil {
 		return nil, err
 	}
@@ -69,23 +80,37 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*declarat
 	limits := budget.New(
 		kernel.Client(budget.Provider(base.Settings.Address("K16_ADDRESS"))), base.Catalogue, base.Log)
 	desk := &declaration.Desk{
-		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(), Limits: limits,
+		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(), Books: product,
+		Limits: limits, Proofs: proofs.New(chain), Log: base.Log, Now: time.Now,
 		Tokens: tokens.New(kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))),
 			keys.Signer(tokens.Purpose), base.Catalogue),
-		Proofs: proofs.New(chain), Log: base.Log, Now: time.Now,
 	}
 	tools := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))), base.Catalogue)
 	if err := tools.Watch(bus); err != nil {
 		return nil, err
 	}
 	desk.Tools = tools
-	if desk.Books, err = rulebook.NewProduct(); err != nil {
-		return nil, err
-	}
 	if desk.Installation, err = config.Read(base.Settings); err != nil {
 		return nil, err
 	}
 	desk.Detector = detect.New(desk.Installation.Domains)
+	records, err := keep(ctx, base, keys.Box(keptWith),
+		journal.Others{Bus: bus, Chain: chain, Limits: limits, Notes: postgres.Notes{}})
+	if err != nil {
+		return nil, err
+	}
+	desk.Records = records
+	library := &rulebook.Library{
+		Product: product.Rules, Shelf: postgres.NewRules(records), Rights: kernel.Decisions(),
+		Signer: keys.DualSigner(rulebook.SignedFor), Now: time.Now,
+	}
+	return &parts{desk, library}, base.Await(ctx, "rules in force", library.Adopt)
+}
+
+// keep opens the database of the unit, and does there what no call asks for.
+func keep(
+	ctx context.Context, base *unit.Base, box postgres.Box, others journal.Others,
+) (*postgres.Records, error) {
 	steps, err := postgres.Migrations()
 	if err != nil {
 		return nil, err
@@ -94,22 +119,20 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*declarat
 	if err != nil {
 		return nil, err
 	}
-	told := journal.New(database,
-		journal.Others{Bus: bus, Chain: chain, Limits: limits, Notes: postgres.Notes{}}, base.Log)
+	told := journal.New(database, others, base.Log)
 	told.Attach(base)
-	records := postgres.NewRecords(database, keys.Box(keptWith), told)
+	records := postgres.NewRecords(database, box, told)
 	upkeep.Attach(base, records)
-	desk.Records = records
-	return desk, nil
+	return records, nil
 }
 
 // serve answers the contract. An operation without a handler answers that it is not built yet.
-func serve(base *unit.Base, kernel *trust.Kernel, desk *declaration.Desk) (unit.Handler, error) {
+func serve(base *unit.Base, kernel *trust.Kernel, made *parts) (unit.Handler, error) {
 	// A halt in observation stops actions too (K14 LLD 3.4).
 	halts := kernel.Halts(true)
-	settings := kernel.Guarded(halts, server.Provided{
-		Contract: api.Action, Handlers: api.Declarations(desk, halts),
-	})
+	handlers := api.Declarations(made.desk, halts)
+	maps.Copy(handlers, api.Rules(made.library))
+	settings := kernel.Guarded(halts, server.Provided{Contract: api.Action, Handlers: handlers})
 	settings.BodyLimit = bodyLimit
 	return base.Serve(settings)
 }

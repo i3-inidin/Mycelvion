@@ -52,12 +52,13 @@ type stage struct {
 	clock time.Time
 	// broken lets the journal fail.
 	broken error
-	// changed, refused, undecided, over and settled are what the journal has told.
+	// changed, refused, undecided, over, settled and adopted are what the journal has told.
 	changed   []referral.Referral
 	refused   []declaration.Declaration
 	undecided []wire.ID
 	over      []over
 	settled   []execution.Execution
+	adopted   []rulebook.Document
 	// sealed is what the box has encrypted, by its place.
 	sealed map[string][]byte
 }
