@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.64.0
+version: 0.65.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -89,10 +89,10 @@ types:
     fields:
       request: { type: id }
       kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected] }
+      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected, repeated], note: "repeated: what has become of data that came back with a backup after a holder had erased it" }
       due: { type: timestamp }
-      holder: { type: code, note: "for confirmed and settled" }
-      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed" }
+      holder: { type: code, note: "for confirmed, settled and repeated" }
+      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed and repeated" }
       missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
       reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
       proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }

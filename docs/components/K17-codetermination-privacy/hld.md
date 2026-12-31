@@ -57,4 +57,4 @@ K17 gives employee representatives, data protection officers and data subjects w
 |---|---|
 | Incomplete erasure | Registry of the holders, in which every component has to be that keeps personal data; request stays open until all confirm; deadline alert |
 | Review role sees individual data | Baseline policy forbids it; views aggregated with minimum group size |
-| Backups keep erased data | Destruction certificate states `backup_free_from` (K18); restore replays erasures |
+| Backups keep erased data | Destruction certificate states `backup_free_from` (K18); after a restore a holder erases again what it has confirmed, unless the controller has refused the request, and learns from K17 only its own erasures (LLD 3.6) |

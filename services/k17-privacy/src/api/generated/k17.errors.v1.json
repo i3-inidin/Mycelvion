@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k17-errors.yaml by tools/contracts/generate.py",
  "contract": "k17.errors.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "all"
  ],
@@ -31,7 +31,7 @@
    "reaction": "abort",
    "evidence": true,
    "person_message": "not_allowed",
-   "admin_message": "A component confirmed a request in which K17 did not ask it. Requests ask the holders that were in the registry when they were opened; check the versions of K17 and of the component.",
+   "admin_message": "A component confirmed a request in which K17 did not ask it. Requests ask the holders that were in the registry when they were opened; check the versions of K17 and of the component. It can also be a unit that does not speak for its component, such as a connector: then look at what runs there.",
    "alert": "warning"
   },
   {

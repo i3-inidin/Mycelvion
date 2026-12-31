@@ -99,7 +99,7 @@ func (j *Journal) Changed(
 				Pseudonym: request.Subject, Fields: map[string]any{"on_behalf": true},
 			}}
 		}
-	case requests.WasConfirmed:
+	case requests.WasConfirmed, requests.WasRepeated:
 		fields["holder"], fields["result"] = step.Holder, step.Result
 	case requests.WasDelayed:
 		fields["missing"] = step.Missing

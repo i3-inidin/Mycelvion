@@ -49,8 +49,14 @@ func play(t *testing.T, kernel *trusttest.Kernel, unit string, provided *contrac
 	return played
 }
 
+// compared is what the unit asks K17 by itself, whatever a test is about: which erasures its database lacks.
+const compared = "listErasures"
+
 // answer answers every operation as the test has said.
 func (p *provider) answer(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if request.Operation.ID == compared {
+		return server.JSON(http.StatusOK, map[string]any{"erasures": []any{}}), nil
+	}
 	p.mu.Lock()
 	p.requests = append(p.requests, request)
 	handler := p.handlers[request.Operation.ID]

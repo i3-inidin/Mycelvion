@@ -71,6 +71,11 @@ type dataRequest struct {
 		ObjectsOpen int       `json:"objects_open"`
 		Objects     []wire.ID `json:"objects"`
 		Note        string    `json:"note"`
+		Repetition  struct {
+			At     wire.Timestamp `json:"at"`
+			Result string         `json:"result"`
+			Note   string         `json:"note"`
+		} `json:"repetition"`
 	} `json:"holders"`
 }
 
