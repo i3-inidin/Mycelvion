@@ -202,7 +202,7 @@ impl Proxy {
     {
         let body = match collect(body).await {
             Ok(body) => body,
-            Err(block) => return self.guard.block(call, block).await,
+            Err(block) => return self.guard.block(call, &head.headers, block).await,
         };
         let arrived = Arrived {
             method: &head.method,

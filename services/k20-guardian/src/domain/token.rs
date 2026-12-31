@@ -164,6 +164,24 @@ impl Tokens {
 }
 
 impl Token {
+    /// Returns everything the token names that a halt can cover. The run comes with the call.
+    #[must_use]
+    pub fn in_halts(&self) -> Vec<Use<'_>> {
+        let Self { claims, key } = self;
+        let agents = claims
+            .actors()
+            .map(|actor| (Scope::Agent, actor.subject.as_str()));
+        let others = [
+            (Scope::Area, claims.area.as_str()),
+            (Scope::Tool, claims.tool.as_str()),
+            (Scope::ActionType, claims.action.as_str()),
+            (Scope::Token, claims.id.as_str()),
+            (Scope::Key, key.as_str()),
+        ];
+        let all = agents.chain(others);
+        all.map(|(scope, target)| Use { scope, target }).collect()
+    }
+
     /// Checks that the token is valid now, for this tool and for what the request asks for.
     ///
     /// # Errors

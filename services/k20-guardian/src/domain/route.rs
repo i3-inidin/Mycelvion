@@ -93,6 +93,10 @@ impl Routes {
                 let reason = format!("target {} or its resource is there twice", target.name);
                 return Err(Contradiction(reason));
             }
+            if value(&encode(&target.resource)).is_none() {
+                let reason = "its resource cannot be in a path (K20 LLD 2.1)";
+                return Err(Contradiction(format!("target {}: {reason}", target.name)));
+            }
         }
         let mut routes: Vec<Route> = Vec::with_capacity(described.len());
         for each in described {
@@ -231,10 +235,10 @@ impl Segment {
 }
 
 /// Reads a text in a path. Each has one spelling only, and none could lead a reader to another path,
-/// also one that decodes it twice.
+/// also one that decodes it twice or cuts off what follows a semicolon (RFC 3986, 3.3).
 fn value(text: &str) -> Option<String> {
     let value = decode(text)?;
-    let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%') || letter.is_control();
+    let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%' | ';') || letter.is_control();
     let is_plain = !matches!(value.as_str(), "" | "." | "..") && !value.contains(leads_away);
     (is_plain && encode(&value) == text).then_some(value)
 }

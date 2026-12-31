@@ -53,6 +53,10 @@ fn a_value_has_one_spelling_and_leads_nowhere_else() {
         "/company%2001/leave/a%5Cb/2027",
         "/company%2001/leave/a%00b/2027",
         "/company%2001/leave/a%252Fb/2027",
+        "/company%2001/leave/..%3B/2027",
+        "/company%2001/leave/.%3Bb/2027",
+        "/company%2001/leave/a%3Bb/2027",
+        "/company%2001/leave/a;b/2027",
         "/company%2001/leave/../2027",
         "/company%2001/leave/%2E%2E/2027",
         "/company%2001/leave/./2027",
@@ -172,6 +176,17 @@ fn a_target_is_there_once() {
         let targets = json!([{"name": "hr:one", "resource": "1"}, second]);
         let targets = serde_json::from_value(targets).unwrap();
         assert!(Routes::new(&[], &types(), targets).is_err(), "{second}");
+    }
+}
+
+#[test]
+fn a_target_whose_resource_cannot_be_in_a_path_is_refused() {
+    for resource in [".", "..", "..;", "a;b", "a%2Fb", "50%", "a/b", "a\\b", ""] {
+        let targets = json!([{"name": "hr:one", "resource": resource}]);
+        let targets = serde_json::from_value(targets).unwrap();
+        let reason = Routes::new(&[], &types(), targets).err();
+        let reason = reason.unwrap().to_string();
+        assert!(reason.starts_with("target hr:one: its"), "{reason}");
     }
 }
 

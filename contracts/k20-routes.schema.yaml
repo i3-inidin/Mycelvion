@@ -10,8 +10,9 @@ description: >
   Only the senders in the configuration get the answer. It has status 200, the media type
   application/json and the header Mycelvion-Guardian with the value routes. Anything else, also during
   a halt, is k20.stop.v1.
-  The answer says nothing about where the tool is and has no credential. It does not list the targets
-  either: what the tool calls a target K11 knows from its own operator, and the guardian compares.
+  The answer says nothing about where the tool is and has no credential. It names a target only where a
+  route is for this one alone. What the tool calls the target of any other route K11 knows from its own
+  operator, and the guardian compares.
   Version 0.1.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.routes.v1
 x-mycelvion-consumers: [k11]

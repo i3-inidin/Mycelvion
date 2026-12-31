@@ -26,7 +26,7 @@
       "$ref": "#/$defs/k20-configuration.TargetName"
      },
      "resource": {
-      "description": "What the tool calls the target. In a path it stands percent-encoded, so it has no slash, backslash or control character, and is neither . nor ..\n",
+      "description": "What the tool calls the target. In a path it stands percent-encoded, so it has no slash, backslash, percent sign, semicolon or control character, and is neither . nor .. The guardian does not start with another one, because no request could reach it.\n",
       "type": "string",
       "minLength": 1,
       "maxLength": 255,

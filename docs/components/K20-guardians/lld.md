@@ -56,7 +56,7 @@ A guardian and its target must never read the same request differently (parser d
 
 | Part of the request | Rule |
 |---|---|
-| Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash, a percent sign or a control character, and `.` and `..`, cannot be in a path |
+| Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash, a percent sign, a semicolon or a control character, and `.` and `..`, cannot be in a path. Some servers cut off what follows a semicolon, so `..;` would lead them one level up |
 | Query | None |
 | Body | One JSON object, `application/json` in UTF-8, with all other parameters as members, at most 1 MB. `DELETE` has none |
 | Credential | In the configured header, `Authorization` by default. Forwarded unchanged, never stored or logged |
@@ -94,7 +94,7 @@ From the answer of a target the guardian also removes what concerns only their c
 **Which requests the guardian takes.** The adapter of K11 has no routes to a tool of its own. It asks the guardian with `GET /` on the listener for the tool ([`k20.routes.v1`](../../../contracts/k20-routes.schema.yaml)). No route has the method `GET` or an empty path, so nobody can take the question for a request to the tool.
 
 - Only the senders in the configuration get the answer, and a halt of the tool or an unknown halt state stops it. It needs no action token, because it says nothing about the content of the tool and changes nothing. There is no entry in K13 for it, only for a refusal.
-- It has the tool with the versions of the configuration, the names of the headers and the routes. It has neither the address of the tool nor the list of targets nor a credential.
+- It has the tool with the versions of the configuration, the names of the headers and the routes. It has neither the address of the tool nor a credential. It names a target only where a route is for this one alone; such a route can also have what the tool calls it as a fixed part of its path. For any other route K11 knows this from its own configuration.
 - The adapter chooses the route by action type and target. If there is none, or if the version of the tool is another one, it sends nothing. For action types from packages it also compares the routes with those of the package (K11 LLD 2.3).
 - Instances can have different configurations for a moment. A request with a route that the other one does not know is blocked (`route`).
 
@@ -118,6 +118,8 @@ The entry `h.guardian` has the reason and the exact check behind it; so has the 
 | `internal` | An error of the guardian itself |
 
 The `jti` stands in entry, event and answer only when the signature of the token is valid. Everybody can write an ID into a token that nobody has signed, and K11 would take the execution with this ID for blocked.
+
+A request can be blocked before its token is looked at: because of its body, its route or a header. The guardian then reads the token all the same, so that K11 learns which execution has ended and that nothing was sent (2.8). Otherwise a changed route would be enough to leave an execution behind whose end nobody knows. Reason and check stay those of the request, whatever is wrong with the token. If its signature is not valid, or K18 gives no keys, there is no `jti`.
 
 ### 2.5 One use
 
@@ -223,7 +225,7 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 }
 ```
 
-The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself.
+The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; a target whose resource cannot be in a path (2.1); two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself.
 
 The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
 
@@ -275,7 +277,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | Somebody changes the prohibitions on their way from K11 | Hash and both signatures of every document, and no list without a shipped prohibition (2.6) | Every signed member changed, foreign and missing signature, empty list |
 | A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
 | A route in the configuration belongs to another action than it says. K11 has no second list, so both use it, and no comparison shows it | The document has approvers of its own (5), who check each route against the documentation of the tool; types from packages are compared with their package. Target, parameters and hashes are still compared with what K11 and K19 have decided | Two routes for one action type and target; a route whose path does not fit the parameters of its type |
-| Somebody learns from the guardian how to reach the tool | Only senders get the routes, and nobody the address of the tool or its targets (2.3) | Foreign sender; answer compared with the configuration |
+| Somebody learns from the guardian how to reach the tool | Only senders get the routes, and nobody the address of the tool. A target is named only where a route is for it alone (2.3) | Foreign sender; answer compared with the configuration |
 | A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event (2.8) | Target that sends the header itself |
 | Somebody blocks the execution of another by its ID | The `jti` counts only with a valid signature (2.4) | Forged token with the ID of another |
 | The guardian leaks the credential of the target | It never stores or logs it and sends it only to a server with the configured trust anchor | Log of a whole run searched for it |
