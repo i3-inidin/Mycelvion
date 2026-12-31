@@ -133,7 +133,8 @@ func (h *Holds) Decide(ctx context.Context, request *server.Request, order holds
 	return h.Find(ctx, order.Area, id)
 }
 
-// keepStep adds the last change of a hold to its history and proves it.
+// keepStep adds the last change of a hold to its history and proves it. If it was a review, others hear of
+// its outcome.
 func (h *Holds) keepStep(ctx context.Context, tx pgx.Tx, hold holds.Hold) error {
 	number, last := len(hold.Steps), hold.Last()
 	sealed, err := h.seal(ctx, last.Justification, stepPlace(hold.ID, number))
@@ -144,7 +145,11 @@ func (h *Holds) keepStep(ctx context.Context, tx pgx.Tx, hold holds.Hold) error 
 	if err != nil {
 		return err
 	}
-	return h.Journal.Held(ctx, hold)
+	entry, err := h.Journal.Held(ctx, hold)
+	if err != nil || !hold.Reviewed() {
+		return err
+	}
+	return h.Journal.Reviewed(ctx, tx, hold, entry)
 }
 
 // Find returns a hold of an area, or holds.ErrUnknown.

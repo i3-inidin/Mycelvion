@@ -136,7 +136,7 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 | Messages | What the platform has to tell the person (5.1), and in which other areas something waits | K01 |
 | My budget | Own consumption against budgets | K16 |
 | My data | Request access, erasure, rectification or objection; read what each component has, and the proof; see, add, change and delete personal memory | K17, K12 |
-| Reports and incidents | Report what an agent or a tool has done; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
+| Reports and incidents | Report what an agent or a tool has done, or that something is wrong with a component of the platform; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
 | Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
 | Administration | Policy sets, catalogues, sources, routing rules, budgets, halts, for authorised roles | K03, K09, K10, K16, K14 |
 

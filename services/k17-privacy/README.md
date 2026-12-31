@@ -19,7 +19,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | Contract | Version | Role |
 |---|---|---|
 | `k17.privacy.v1` | 0.8 | provided |
-| `k17.events.v1` | 0.3 | published |
+| `k17.events.v1` | 0.4 | published |
 | `k17.holders.v1` | 0.3 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
 | `k09.retrieval.v1` | 0.13 | called: erases the objects that the controller has chosen |

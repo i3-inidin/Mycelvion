@@ -53,8 +53,9 @@ func (j *Journal) Attach(base *unit.Base) {
 	base.Go("events of data protection", j.events.Run)
 }
 
-// Held proves the last change of a legal hold. The case, the persons and the words stay in K17.
-func (j *Journal) Held(ctx context.Context, hold holds.Hold) error {
+// Held proves the last change of a legal hold and returns the entry. The case, the persons and the words
+// stay in K17.
+func (j *Journal) Held(ctx context.Context, hold holds.Hold) (wire.EvidenceRef, error) {
 	last := hold.Last()
 	fields := map[string]any{
 		"hold": hold.ID, "change": last.Change, "holders": hold.Holders, "persons_count": len(hold.Persons),
@@ -62,14 +63,24 @@ func (j *Journal) Held(ctx context.Context, hold holds.Hold) error {
 	if last.Justification != "" {
 		fields["reason_hash"] = wire.SHA256([]byte(last.Justification))
 	}
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: "k17.legal-hold", Fields: fields})
-	return err
+	return j.chain.Write(ctx, evidence.Entry{Type: "k17.legal-hold", Fields: fields})
 }
 
 // ReviewDue tells that somebody has to look whether a hold is still needed.
 func (j *Journal) ReviewDue(ctx context.Context, tx pgx.Tx, hold holds.Hold) error {
 	return j.tell(ctx, tx, "k17.legal-hold.review-due", map[string]any{
 		"hold": hold.ID, "area": hold.Area, "due": wire.At(hold.ReviewDue),
+	})
+}
+
+// Reviewed tells that people have decided whether a hold is still needed.
+func (j *Journal) Reviewed(ctx context.Context, tx pgx.Tx, hold holds.Hold, entry wire.EvidenceRef) error {
+	result := "kept"
+	if hold.State == holds.Released {
+		result = "released"
+	}
+	return j.tell(ctx, tx, "k17.legal-hold.reviewed", map[string]any{
+		"hold": hold.ID, "area": hold.Area, "result": result, "evidence": entry,
 	})
 }
 

@@ -1,0 +1,325 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k10-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k10.events.v1",
+ "version": "0.3.0",
+ "consumers": [
+  "k05",
+  "k09",
+  "k14",
+  "k15",
+  "k16",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k10.provider.state",
+   "subject": "mycelvion.k10.providers",
+   "schema": "event.providers.state"
+  },
+  {
+   "message": "k10.provider.changed",
+   "subject": "mycelvion.k10.providers",
+   "schema": "event.providers.changed"
+  },
+  {
+   "message": "k10.model.changed",
+   "subject": "mycelvion.k10.models",
+   "schema": "event.models.changed"
+  },
+  {
+   "message": "k10.model.quality",
+   "subject": "mycelvion.k10.models",
+   "schema": "event.models.quality"
+  },
+  {
+   "message": "k10.step.refused",
+   "subject": "mycelvion.k10.findings",
+   "schema": "event.findings.stepRefused"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k10-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k10\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "event.providers.state": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "provider",
+         "state"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "closed",
+           "half_open",
+           "open"
+          ]
+         },
+         "error_rate": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.providers.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "provider",
+         "state",
+         "evidence"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "available",
+           "withdrawn"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.models.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "model",
+         "state"
+        ],
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "measuring",
+           "available",
+           "withdrawn"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.models.quality": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "model",
+         "test_set",
+         "scores"
+        ],
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "test_set": {
+          "type": "string"
+         },
+         "scores": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "number"
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k02-identity.StepRefusal": {
+    "description": "Data of the event <crossing>.step.refused (K02 LLD part 2, 4): somebody has shown the step token of an agent a second time, or for something that its step does not name. A crossing does not tell it about a token that K05 has derived (4.1), because the agent has never had that one.\n",
+    "type": "object",
+    "required": [
+     "agent",
+     "step",
+     "reason",
+     "evidence"
+    ],
+    "properties": {
+     "agent": {
+      "description": "The agent to whose step the token belongs, by its pseudonym",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       {
+        "pattern": "^a-"
+       }
+      ]
+     },
+     "step": {
+      "$ref": "#/$defs/k02-identity.PlanStepRef"
+     },
+     "reason": {
+      "description": "In the words of t.step. token_consumed: the token was used before. step_mismatch: the request is not what the step names\n",
+      "type": "string",
+      "enum": [
+       "token_consumed",
+       "step_mismatch"
+      ]
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "evidence": {
+      "description": "The entry t.step, or system.refused if the attempt goes on after the refusal",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      ]
+     }
+    }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-identity.PlanStepRef": {
+    "description": "One step of a task plan, form <plan id>/<step number>.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.findings.stepRefused": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k02-identity.StepRefusal"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

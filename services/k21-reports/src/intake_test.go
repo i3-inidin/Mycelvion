@@ -157,6 +157,26 @@ func TestRepeatedSignalsRaiseTheSeverityAndTellPeopleAgain(t *testing.T) {
 	}
 }
 
+// K02 and every crossing refuse step tokens. What an agent does with them is one matter, whoever noticed it.
+func TestRefusedStepTokensOfAnAgentAreOneIncident(t *testing.T) {
+	stage, traffic := startWithEvents(t)
+	refused := identity(signals.StepRefused, rules.Medium, map[string]any{"agent": agent})
+	traffic.tell(refused.from, refused.event, refused.data)
+	for _, crossing := range []string{"k09", "k11"} {
+		traffic.tell(crossing, crossing+".step.refused", map[string]any{
+			"agent": agent, "step": some + "/2", "reason": "step_mismatch", "evidence": proof,
+		})
+	}
+	want := []string{
+		"opened medium", "consequence medium notify requested", "escalated high",
+		"consequence high notify requested",
+	}
+	stage.wait("the escalation", func() bool { return len(stage.changes(signals.StepRefused)) == len(want) })
+	if found := stage.changes(signals.StepRefused); !slices.Equal(found, want) {
+		t.Errorf("proven %q", found)
+	}
+}
+
 func TestNothingIsLostWhileTheDatabaseIsAway(t *testing.T) {
 	stage, traffic := startWithEvents(t)
 	stage.rules()

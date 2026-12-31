@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -197,9 +198,14 @@ func (h *heard) add(_ context.Context, event events.Event) error {
 	return nil
 }
 
-// expect waits until exactly these events have come.
+// expect waits until exactly these events have come. The transport keeps their order only within a subject,
+// so each subject is compared by itself.
 func (s *stage) expect(wanted ...string) {
 	s.t.Helper()
+	bySubject := func(one, other string) int {
+		return strings.Compare(strings.Split(one, ".")[1], strings.Split(other, ".")[1])
+	}
+	slices.SortStableFunc(wanted, bySubject)
 	var got []string
 	s.wait(fmt.Sprintf("the events %q", wanted), func() bool {
 		s.heard.mu.Lock()
@@ -207,6 +213,7 @@ func (s *stage) expect(wanted ...string) {
 		got = slices.Clone(s.heard.events)
 		return len(got) >= len(wanted)
 	})
+	slices.SortStableFunc(got, bySubject)
 	if !slices.Equal(got, wanted) {
 		s.t.Errorf("events %q instead of %q", got, wanted)
 	}

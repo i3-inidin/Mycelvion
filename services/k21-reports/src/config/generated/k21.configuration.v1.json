@@ -55,7 +55,12 @@
         "$ref": "#/$defs/k21-incidents.Kind"
        },
        "source": {
-        "$ref": "#/$defs/k21-incidents.Source"
+        "description": "Goes without saying, because signals of a kind come from one component. A kind that several components notice (step_refused) takes none: a rule counts their signals together.\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-incidents.Source"
+         }
+        ]
        },
        "threshold": {
         "description": "Number of signals about the same agent or tool from which the rule applies; default 1",
@@ -184,6 +189,12 @@
         "$ref": "#/$defs/k21-configuration.Hours"
        }
       ]
+     },
+     "review_legal_hold_days": {
+      "description": "From the review date of a legal hold until people have decided at K17 whether it is still needed; default 14\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
      }
     },
     "additionalProperties": false
@@ -195,7 +206,7 @@
    },
    "document": {
     "title": "K21 configuration of an installation (contract k21.configuration.v1)",
-    "description": "What the operator decides for K21 (K21 LLD 2.1 and 2.3): what follows from which signals, and until when something has to be done. One JSON document per installation, kept in version control and read when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration. It never contains a secret and names no person. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K21 (K21 LLD 2.1 and 2.3): what follows from which signals, and until when something has to be done. One JSON document per installation, kept in version control and read when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration. It never contains a secret and names no person. Version 0.2.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k21.configuration.v1",
     "x-mycelvion-consumers": [
      "k21"

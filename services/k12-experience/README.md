@@ -15,7 +15,7 @@ Built so far: run records of the components, the feedback of a person about the 
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k09.retrieval.v1` | 0.14 | called: `listDeletions` |
 | `k02.events.v1` | 0.3 | followed: people who have left, and who is back |
-| `k09.events.v1` | 0.2 | followed: deleted originals and invalidated statements |
+| `k09.events.v1` | 0.3 | followed: deleted originals and invalidated statements |
 | `k17.privacy.v1`, `k17.events.v1` | 0.5, 0.2 | requests of people and legal holds, through [go-privacy](../../libs/go-privacy/README.md) |
 
 ## Run locally

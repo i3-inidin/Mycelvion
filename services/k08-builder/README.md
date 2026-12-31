@@ -17,7 +17,7 @@ An agent begins as a draft: empty, with a [template](src/domain/templates), or w
 | `k10.model.v1` | 0.5 | called: `generate`, for the judge |
 | `k04.registry.v1` | 0.8 | called: `registerEntry` for a new agent, `registerVersion` for a tested draft, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |
 | `k04.events.v1` | 0.2 | followed: `k04.admission.changed`, for agents that have to be tested again |
-| `k21.incidents.v1` | 0.4 | called: `getIncident`, for what was noticed in an incident |
+| `k21.incidents.v1` | 0.6 | called: `getIncident`, for what was noticed in an incident |
 | `k04.manifest.v1` | 0.2 | says what a definition still lacks |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
