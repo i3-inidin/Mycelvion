@@ -146,7 +146,8 @@ impl Around {
             look(seen).await;
             stop.cancel();
         };
-        let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
+        let running = Box::pin(run(unit, settings, stop.clone()));
+        let (ended, ()) = join!(running, looking);
         ended
     }
 }

@@ -131,10 +131,7 @@ async fn a_prohibition_stops_a_request_before_the_tool_sees_a_connection() {
 async fn a_limit_that_is_reached_blocks_and_leaves_the_token() {
     let world = World::new(|world| world.is_full = true);
     assert_eq!(stopped(&world).await, "k20.forbidden.limit");
-    assert_eq!(
-        world.records(),
-        ["limit/external_domain of the token []"]
-    );
+    assert_eq!(world.records(), ["limit/external_domain of the token []"]);
     assert_eq!(world.steps(), ["opened"], "nothing is sent or used up");
 }
 

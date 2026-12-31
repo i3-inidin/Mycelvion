@@ -157,7 +157,8 @@ fn domain(number: u8) -> Count {
 fn address(number: u8) -> Count {
     Count {
         kind: Kind::InternalAddress,
-        index: [number; 32],
+        // As with the real key, a domain and an address never have the same index.
+        index: [!number; 32],
         most: 1,
     }
 }
