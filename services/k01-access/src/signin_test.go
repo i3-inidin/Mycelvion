@@ -90,9 +90,13 @@ func TestAPageOfSomebodyElseBeginsNoSignIn(t *testing.T) {
 	if entrance.cookie(sessionCookie) != before || after != entries {
 		t.Errorf("the browser has another session, or there are %d entries more", after-entries)
 	}
-	response, _ := entrance.send(http.MethodGet, "/sign-in?return_to=/messages", "", "Sec-Fetch-Site", "same-origin")
-	if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == before {
-		t.Errorf("the application itself begins no sign-in: status %d", response.StatusCode)
+	// The application itself, and a person who opens the address, for example with a bookmark.
+	for _, site := range []string{"same-origin", "none"} {
+		earlier := entrance.cookie(sessionCookie)
+		response, _ := entrance.send(http.MethodGet, "/sign-in?return_to=/messages", "", "Sec-Fetch-Site", site)
+		if response.StatusCode != http.StatusOK || entrance.cookie(sessionCookie) == earlier {
+			t.Errorf("%s begins no sign-in: status %d", site, response.StatusCode)
+		}
 	}
 }
 
