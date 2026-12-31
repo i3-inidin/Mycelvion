@@ -7,8 +7,8 @@ use mycelvion_trust::local_kernel::LocalKeys;
 use serde_json::json;
 
 use super::neighbours::prohibition;
-use super::proxy::{TOKEN, entry, pay, pay_while, stopped};
-use super::running::{Around, Unit};
+use super::proxy::{TOKEN, entry, forwarded, pay, pay_until, stopped};
+use super::running::{Around, Told, Unit};
 
 #[tokio::test]
 async fn a_payment_that_a_prohibition_speaks_about_is_blocked() {
@@ -99,8 +99,8 @@ async fn the_guardian_asks_until_k11_has_its_rules() {
         stopped(pay(&around, &unit).await, "k20.halted.rules");
         let silent = prohibition(&around.keys.keys, "baseline.silent", "deny := false");
         around.rulebook.says(Ok(json!([silent])));
-        let told = pay_while("k20.halted.rules", &around, &unit).await;
-        stopped(told, "k20.unavailable.not_built");
+        let goes_on = |told: &Told| told.body["code"] != "k20.halted.rules";
+        forwarded(&pay_until(&around, &unit, goes_on).await);
     });
     ended.await.unwrap();
 }

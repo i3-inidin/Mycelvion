@@ -70,7 +70,10 @@ pub struct Claims {
     /// The ID of the token.
     #[serde(rename = "jti")]
     pub id: Id,
-    /// Who acts for the person.
+    /// For whom it was issued: a person or a service account.
+    #[serde(rename = "sub")]
+    pub subject: Pseudonym,
+    /// Who acts for them.
     #[serde(rename = "act")]
     pub actor: Option<Actor>,
     /// The area in which the action takes place.
@@ -157,7 +160,7 @@ impl Token {
     ///
     /// Returns a [`Block`] with the first thing that does not fit.
     pub fn check(&self, asked: &Asked, tool: &Tool, now: Timestamp) -> Result<(), Block> {
-        self.check_times(now.time().unix_timestamp())?;
+        self.check_times(now)?;
         let (claims, target) = (&self.claims, &asked.target);
         let step = claims.step.target.as_ref();
         let area = target.area.as_ref();
@@ -181,7 +184,13 @@ impl Token {
         Ok(())
     }
 
-    fn check_times(&self, now: i64) -> Result<(), Block> {
+    /// Checks that the token has begun and has not ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Block`] for a token that is not valid at this time.
+    pub fn check_times(&self, now: Timestamp) -> Result<(), Block> {
+        let now = now.time().unix_timestamp();
         let Claims {
             issued_at, expires, ..
         } = self.claims;
@@ -211,6 +220,13 @@ impl Claims {
     pub fn agent(&self) -> Option<&Pseudonym> {
         let mut subjects = self.actors().map(|actor| &actor.subject);
         subjects.find(|subject| subject.is_agent())
+    }
+
+    /// Returns whose sends are counted together (K20 LLD 2, step 6): those of the agent, or of whom
+    /// the token was issued for when no agent is involved.
+    #[must_use]
+    pub fn sender(&self) -> &Pseudonym {
+        self.agent().unwrap_or(&self.subject)
     }
 }
 

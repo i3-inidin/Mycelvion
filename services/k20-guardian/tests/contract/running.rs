@@ -8,6 +8,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use http::{Request as Sent, StatusCode};
 use http_body_util::{BodyExt, Full};
+use k20_guardian::adapters::memory::STEPS;
 use k20_guardian::api::{self, proxy};
 use k20_guardian::domain::rulebook::PURPOSE;
 use mycelvion_callctx::Call;
@@ -16,6 +17,7 @@ use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
 use mycelvion_service::local_installation::{Collector, Installation};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
+use mycelvion_store::Database;
 use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
 use mycelvion_wire::Id;
@@ -66,10 +68,10 @@ pub struct Unit {
 }
 
 impl Around {
-    /// Starts all of them. There are no halts, K11 has consumed the token of the payment, and its
-    /// only prohibition is silent about it.
+    /// Starts all of them. There are no halts, K11 has consumed every token, its only prohibition
+    /// is silent about the payment, and the database of the unit is older than every token.
     pub async fn start() -> Self {
-        let database = LocalDatabase::new("k20").await.unwrap();
+        let database = older().await;
         let kernel = LocalKernel::start_in(database.installation()).await;
         let kernel = kernel.unwrap();
         let keys = KeyService::start(&kernel.installation).await.unwrap();
@@ -144,14 +146,34 @@ impl Around {
             look(seen).await;
             stop.cancel();
         };
-        let (ended, ()) = join!(run(unit, settings, stop.clone()), looking);
+        let running = Box::pin(run(unit, settings, stop.clone()));
+        let (ended, ()) = join!(running, looking);
         ended
     }
 }
 
-/// Writes the document of a guardian before the tool, and returns the name of the file.
+/// Returns a database with the tables of the unit that has begun an hour ago.
+async fn older() -> LocalDatabase {
+    let local = LocalDatabase::new("k20").await.unwrap();
+    let access = local.access(local.sign_in()).await.unwrap();
+    Database::open(access, &STEPS).await.unwrap();
+    let earlier = "UPDATE beginning SET began = began - interval '1 hour'";
+    let session = local.open().await.unwrap();
+    session.batch_execute(earlier).await.unwrap();
+    local
+}
+
+/// Writes the document of a guardian before the tool, and returns the name of the file. This tool
+/// also sends mail.
 fn document(tool: &Target) -> String {
     let mut document: Value = serde_json::from_str(CONFIGURATION).unwrap();
+    let mailbox = json!({"name": "mail:support", "resource": "support", "area": "default"});
+    document["targets"].as_array_mut().unwrap().push(mailbox);
+    let route = json!({
+        "action": "mail.send", "method": "POST", "path": "/mailboxes/{$target}/messages",
+    });
+    let routes = document["rest"]["routes"].as_array_mut();
+    routes.unwrap().push(route);
     document["rest"]["address"] = json!(format!("https://{}/api/v2", tool.address));
     document["rest"]["trust_anchor"] = json!(tool.anchor);
     let name = format!("{}.json", Id::generate());

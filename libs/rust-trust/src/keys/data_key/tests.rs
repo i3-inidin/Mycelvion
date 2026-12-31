@@ -99,10 +99,12 @@ async fn after_five_minutes_a_data_key_does_nothing() {
     let stored = opened(keys, &new, BINDING).await.unwrap();
     pause();
     advance(Duration::from_secs(290)).await;
+    assert!(new.is_usable());
     let sealed = new.seal(b"text", "place").unwrap();
     assert!(stored.open(&sealed, "place").is_ok());
     advance(Duration::from_secs(10)).await;
     for key in [&new, &stored] {
+        assert!(!key.is_usable());
         assert_eq!(key.seal(b"text", "place"), Err(SealError::Expired));
         assert_eq!(key.index("text", "place"), Err(SealError::Expired));
         let outcome = key.open(&sealed, "place");

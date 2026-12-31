@@ -138,6 +138,12 @@ impl DataKey {
         &self.wrapped
     }
 
+    /// Reports whether the key still works. A component that keeps one asks before it uses it.
+    #[must_use]
+    pub fn is_usable(&self) -> bool {
+        self.current().is_ok()
+    }
+
     /// Encrypts data. The place, e.g. table, row and field, is not secret but must be the same when
     /// the data is opened, so that nobody can move sealed data to another place.
     ///
