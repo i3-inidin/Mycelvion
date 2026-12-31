@@ -29,7 +29,7 @@ type Changes interface {
 	// Once runs the work of a request, everything of it or nothing. When the same request comes again, it
 	// returns the first answer.
 	Once(
-		ctx context.Context, request *server.Request, work func(book runs.Book) (*server.Answer, error),
+		ctx context.Context, request *server.Request, work func(book revalidations.Book) (*server.Answer, error),
 	) (*server.Answer, error)
 }
 
@@ -63,7 +63,7 @@ func (a *Answers) Handlers() server.Handlers {
 		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,
 		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult, "reviewCase": a.reviewCase,
 		"callSimulatedTool": a.callSimulatedTool, "listRevalidations": a.listRevalidations,
-		"getRevalidation": a.getRevalidation,
+		"getRevalidation": a.getRevalidation, "confirmIncidentCases": a.confirmIncidentCases,
 	}
 }
 
@@ -74,9 +74,9 @@ func person(token *callctx.Token) entries.Person {
 
 // change carries out a request that changes something and answers with what the work returns.
 func (a *Answers) change(
-	ctx context.Context, request *server.Request, status int, work func(book runs.Book) (any, error),
+	ctx context.Context, request *server.Request, status int, work func(book revalidations.Book) (any, error),
 ) (*server.Answer, error) {
-	answer, err := a.changes.Once(ctx, request, func(book runs.Book) (*server.Answer, error) {
+	answer, err := a.changes.Once(ctx, request, func(book revalidations.Book) (*server.Answer, error) {
 		made, err := work(book)
 		if err != nil {
 			return nil, err

@@ -4,15 +4,15 @@
 
 Builds agents and tests them before they are published. Design: [HLD](../../docs/components/K08-agent-builder/hld.md), [LLD](../../docs/components/K08-agent-builder/lld.md).
 
-Built so far: drafts of agents, each with a definition and a test set, what a complete test set still lacks, test runs with their verdict, a judge for rubrics, the decisions of people about cases that K08 cannot decide, and publishing: what has passed its tests becomes a version in K04. When K04 blocks an agent because of an incident, K08 keeps that it has to be tested again; the cases of the incident cannot be named yet. Every other operation answers `k08.unavailable.not_built`. So does a draft that begins with a template.
+Built so far: drafts of agents, each with a definition and a test set, what a complete test set still lacks, test runs with their verdict, a judge for rubrics, the decisions of people about cases that K08 cannot decide, and publishing: what has passed its tests becomes a version in K04. When K04 blocks an agent because of an incident, the responsible person names cases for it, and K08 tests the version again. Every other operation answers `k08.unavailable.not_built`. So does a draft that begins with a template.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k08.builder.v1` | 0.7 | provided: `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation` |
+| `k08.builder.v1` | 0.7 | provided: `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
 | `k08.test-case.v1` | 0.2 | checked when a test set is saved |
-| `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published` |
+| `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published`, `k08.revalidation.passed`, `k08.revalidation.failed` |
 | `k06.runtime.v1` | 0.6 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |
 | `k10.model.v1` | 0.5 | called: `generate`, for the judge |
 | `k04.registry.v1` | 0.8 | called: `registerEntry` for a new agent, `registerVersion` for a tested draft, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |
@@ -66,6 +66,7 @@ The notices `tests of agents` and `verdicts of test runs` in the health report s
 - A call needs the certificate of a consumer of the contract, and the token of the person behind it. Agents read and change nothing here.
 - K08 has no rights of its own. Who may read a draft is who may read its entry in K04, asked with the token of the person; who may change it is who may manage the entry, which K03 decides about the entry as K04 knows it at that moment. Everybody else gets "not found".
 - A definition can be wrong or incomplete in a draft. K04 checks it again before it becomes a version.
+- Only the responsible person of an agent names the cases of an incident. They are gates, nobody can take them out of a later test, and K04 gives the agent back only after that person has confirmed the run there.
 - A version comes only from a run that has passed with every case and with exactly this definition and test set. K04 asks K08 for the run again before it admits the version, and nothing runs before that.
 - Conditions in test cases are compiled when a test set is saved, see no more than one value, and have a limit for their cost.
 - Agents in tests reach nothing but the data of the case: K06 runs them without a delegation, K08 answers their tools, and K10 is the only component that they really call.
