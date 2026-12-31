@@ -51,6 +51,23 @@ impl TestDatabase {
         self.local.open().await.unwrap()
     }
 
+    /// Makes a copy of the database and of what the key store for development keeps.
+    pub async fn back_up(&self) {
+        self.local.back_up().await.unwrap();
+        fs::copy(self.keys(), self.keys().with_extension("copy")).unwrap();
+    }
+
+    /// Puts both copies back.
+    pub async fn put_back(&self) {
+        self.local.put_back().await.unwrap();
+        fs::copy(self.keys().with_extension("copy"), self.keys()).unwrap();
+    }
+
+    /// Returns the file of the key store for development.
+    pub fn keys(&self) -> PathBuf {
+        self.directory.join("keys.json")
+    }
+
     /// Ends all connections and lets nobody in, as during an outage of the server.
     pub async fn lock_out(&self) {
         self.local.lock_out().await.unwrap();

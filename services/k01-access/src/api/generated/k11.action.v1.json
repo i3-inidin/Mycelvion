@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.11.0",
+ "version": "0.12.0",
  "consumers": [
   "k01",
   "k02",
@@ -764,6 +764,7 @@
     "k01",
     "k02",
     "k06",
+    "k07",
     "k08"
    ],
    "parameters": [
@@ -945,6 +946,26 @@
        "refer"
       ]
      },
+     "step": {
+      "description": "The step that ended the decision; missing when the action is allowed. This, reason and rules are only for K07, which shows them to the people who answer for a workflow and never to an agent (K11 LLD 3.1)\n",
+      "type": "string",
+      "enum": [
+       "validation",
+       "k03",
+       "k16",
+       "rulebook"
+      ]
+     },
+     "reason": {
+      "$ref": "#/$defs/k11-action.DenialReason"
+     },
+     "rules": {
+      "description": "What had a say at this step: rules of K03, limits of K16, or rules as <id>@<version>\n",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
      "referral": {
       "$ref": "#/$defs/common.Id"
      },
@@ -967,6 +988,22 @@
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
+   },
+   "k11-action.DenialReason": {
+    "description": "What was wrong for the step validation. A denial by another step has the rules or limits that said no instead\n",
+    "type": "string",
+    "enum": [
+     "unknown_action",
+     "unknown_target",
+     "unknown_purpose",
+     "unknown_data_class",
+     "tool_not_of_target",
+     "tool_not_admitted",
+     "action_not_admitted",
+     "autonomy_too_high",
+     "guardian_unknown",
+     "requester_unknown"
+    ]
    },
    "common.Signature": {
     "description": "JWS per RFC 7515, compact or detached (empty payload).",
@@ -2054,6 +2091,7 @@
       "maxLength": 64
      },
      "data_class": {
+      "description": "Class of the data, that of the target if it is higher. In a dry run that does not know it, no rule that looks at it is asked, and none with data_classes\n",
       "type": "string",
       "maxLength": 64
      },
@@ -2068,12 +2106,12 @@
       "description": "Pseudonym"
      },
      "autonomy": {
+      "description": "Effective autonomy of the run, e.g. supervised; missing in a dry run that does not know it, and then no rule that looks at it is asked either\n",
       "type": "string",
-      "maxLength": 32,
-      "description": "Effective autonomy of the run, e.g. supervised"
+      "maxLength": 32
      },
      "access": {
-      "description": "What K03 decided about the same declaration",
+      "description": "What K03 decided about the same declaration; missing in a dry run, which does not ask it, and then no rule that looks at it is asked either\n",
       "type": "object",
       "required": [
        "policy_version",
@@ -2326,6 +2364,7 @@
     "type": "object",
     "required": [
      "action",
+     "tool",
      "target"
     ],
     "additionalProperties": false,
@@ -2344,11 +2383,12 @@
       "description": "Missing while a plan does not know them yet"
      },
      "data_class": {
+      "description": "Class of what goes into the action, as the declaration will name it; that of the target counts if it is higher. Missing when nobody knows it yet: the answer then names data_class in unchecked if a rule about this action is only for some classes or looks at the class\n",
       "type": "string",
       "maxLength": 64
      },
      "on_behalf": {
-      "description": "Whom the action would be for; needed from a component without an access token, refused with one\n",
+      "description": "Whom the action would be for. K02, K07 and K08 need it, because they ask without an access token (purpose system.action-check); refused beside a token\n",
       "type": "object",
       "required": [
        "principal",
@@ -2358,14 +2398,18 @@
       "additionalProperties": false,
       "properties": {
        "principal": {
-        "type": "string",
-        "maxLength": 64,
-        "description": "Pseudonym"
+        "$ref": "#/$defs/k02-access-token.Pseudonym"
        },
        "agent": {
-        "type": "string",
-        "maxLength": 64,
-        "description": "Pseudonym"
+        "description": "Missing when the person acts without one; K07 always has one, because its steps do. Without a token K11 does not know the other agents of the chain, so of the halts of agents only one of this agent stops the dry run. A declaration stops for each of them, and so does a dry run with a token\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-access-token.Pseudonym"
+         },
+         {
+          "pattern": "^a-"
+         }
+        ]
        },
        "area": {
         "$ref": "#/$defs/common.Area"
@@ -2375,8 +2419,12 @@
         "maxLength": 64
        },
        "autonomy": {
-        "type": "string",
-        "maxLength": 32
+        "description": "How far the agent goes alone. Only with agent; missing when nobody knows it yet, and then the answer names it in unchecked\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Autonomy"
+         }
+        ]
        }
       }
      },
@@ -2399,6 +2447,19 @@
      }
     }
    },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-identity.Autonomy": {
+    "type": "string",
+    "enum": [
+     "assist",
+     "supervised",
+     "unattended"
+    ]
+   },
    "op.evaluateDeclaration.request": {
     "$ref": "#/$defs/k11-action.DryRun"
    },
@@ -2418,7 +2479,7 @@
       ]
      },
      "complete": {
-      "description": "Whether the rulebook was evaluated; false without parameters",
+      "description": "Whether the rulebook was evaluated; false without parameters and after a denial by the validation\n",
       "type": "boolean"
      },
      "step": {
@@ -2429,6 +2490,9 @@
        "rulebook"
       ]
      },
+     "reason": {
+      "$ref": "#/$defs/k11-action.DenialReason"
+     },
      "rules": {
       "type": "array",
       "items": {
@@ -2436,12 +2500,35 @@
       },
       "description": "Rules that had a say, as <id>@<version>"
      },
+     "unchecked": {
+      "description": "What the dry run did not know although it counts, so that only the declaration can be checked for it. autonomy: the request did not name it, and the tool or a rule can ask for it. access: a rule about this action looks at what K03 decides, and K03 is not asked here. time: a rule about this action looks at the time, and it is declared at another one. data_class: the request did not name it, and a rule about this action is only for some classes or looks at it. Such a rule is not asked, so deny holds for every value of what is missing. With allow or refer the declaration can still be denied for what is named here, or be referred to a person for it; whoever shows the answer says so. When nothing is named here, that does not mean that K03 and K16 agree: nobody has asked them. Nor does it mean that the answer stays the same: what is refused later in the same run counts when the action is declared (rule default.run.tried-again)\n",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "enum": [
+        "autonomy",
+        "access",
+        "time",
+        "data_class"
+       ]
+      }
+     },
      "rulebook": {
       "type": "string",
       "description": "Version of the rulebook that was applied"
      },
+     "parameters": {
+      "description": "The parameters in their normal form (K11 LLD 2.2), as a person has to see them. Whoever declares these gets the same params_hash. This and the members below are there when complete is true\n",
+      "type": "object"
+     },
      "params_hash": {
-      "$ref": "#/$defs/common.Hash"
+      "description": "Hash of the normal form; what a decision about the action binds to",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
      },
      "facts": {
       "$ref": "#/$defs/k11-rulebook.Facts"

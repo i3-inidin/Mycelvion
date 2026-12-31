@@ -48,8 +48,8 @@ pub trait KeyTable: Send + Sync {
     fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>>;
 
     /// Lists the newest versions that need a successor: of each purpose those that took over
-    /// before a time, and those that are locked. They are sorted by purpose and age; of many only
-    /// the first ones are there.
+    /// before a time, and those that are locked, but none of a ring whose destruction has begun.
+    /// They are sorted by purpose and age; of many only the first ones are there.
     fn due<'a>(
         &'a self,
         latest: &'a [(&'a str, Timestamp)],

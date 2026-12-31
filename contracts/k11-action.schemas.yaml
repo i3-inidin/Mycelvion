@@ -69,6 +69,19 @@ $defs:
         description: The decision, as soon as there is one
         type: string
         enum: [allow, deny, refer]
+      step:
+        description: >
+          The step that ended the decision; missing when the action is allowed. This, reason and rules are
+          only for K07, which shows them to the people who answer for a workflow and never to an agent
+          (K11 LLD 3.1)
+        type: string
+        enum: [validation, k03, k16, rulebook]
+      reason: { $ref: "#/$defs/DenialReason" }
+      rules:
+        description: >
+          What had a say at this step: rules of K03, limits of K16, or rules as <id>@<version>
+        type: array
+        items: { type: string }
       referral: { $ref: "common.yaml#/$defs/Id" }
       token: { $ref: "common.yaml#/$defs/Signature", description: "Action token; only in the answer to declare" }
       token_expires: { $ref: "common.yaml#/$defs/Timestamp" }
@@ -81,6 +94,11 @@ $defs:
           The entry t.step, as soon as the attempt of the plan step has ended. A second attempt cites it
           in retry_of (K11 LLD 3.5).
         $ref: "common.yaml#/$defs/EvidenceRef"
+  DeclarationResultForAgents:
+    description: >
+      The same for the program of an agent. It never learns what has ended its action (K11 LLD 3.1).
+    allOf: [{ $ref: "#/$defs/DeclarationResult" }]
+    not: { anyOf: [{ required: [step] }, { required: [reason] }, { required: [rules] }] }
   Referral:
     description: >
       A declaration that waits for a person. The person sees the normalised parameters, what the
@@ -162,28 +180,61 @@ $defs:
         description: "Where the person checked, as a code (no free text); not_checkable only with unknown"
         enum: [target_system, recipient, not_checkable]
       target_ref: { type: string, maxLength: 512, description: "Id in the target, if the person found the action" }
+  DenialReason:
+    description: >
+      What was wrong for the step validation. A denial by another step has the rules or limits that said no
+      instead
+    type: string
+    enum:
+      - unknown_action
+      - unknown_target
+      - unknown_purpose
+      - unknown_data_class
+      - tool_not_of_target
+      - tool_not_admitted
+      - action_not_admitted
+      - autonomy_too_high
+      - guardian_unknown
+      - requester_unknown
   DryRun:
     type: object
-    required: [action, target]
+    required: [action, tool, target]
     additionalProperties: false
     properties:
       action: { $ref: "#/$defs/ActionType" }
       tool: { $ref: "#/$defs/ToolRef" }
       target: { $ref: "#/$defs/Target" }
       parameters: { type: object, description: "Missing while a plan does not know them yet" }
-      data_class: { type: string, maxLength: 64 }
+      data_class:
+        description: >
+          Class of what goes into the action, as the declaration will name it; that of the target counts if it
+          is higher. Missing when nobody knows it yet: the answer then names data_class in unchecked if a
+          rule about this action is only for some classes or looks at the class
+        type: string
+        maxLength: 64
       on_behalf:
         description: >
-          Whom the action would be for; needed from a component without an access token, refused with one
+          Whom the action would be for. K02, K07 and K08 need it, because they ask without an access token
+          (purpose system.action-check); refused beside a token
         type: object
         required: [principal, area, purpose]
         additionalProperties: false
         properties:
-          principal: { type: string, maxLength: 64, description: Pseudonym }
-          agent: { type: string, maxLength: 64, description: Pseudonym }
+          principal: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+          agent:
+            description: >
+              Missing when the person acts without one; K07 always has one, because its steps do. Without a
+              token K11 does not know the other agents of the chain, so of the halts of agents only one of
+              this agent stops the dry run. A declaration stops for each of them, and so does a dry run with
+              a token
+            allOf: [{ $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }, { pattern: "^a-" }]
           area: { $ref: "common.yaml#/$defs/Area" }
           purpose: { type: string, maxLength: 64 }
-          autonomy: { type: string, maxLength: 32 }
+          autonomy:
+            description: >
+              How far the agent goes alone. Only with agent; missing when nobody knows it yet, and then the
+              answer names it in unchecked
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }]
       rule_document:
         description: Evaluate with this version in place of the active one of the same document
         type: object
@@ -198,13 +249,37 @@ $defs:
     properties:
       result: { type: string, enum: [allow, deny, refer] }
       complete:
-        description: Whether the rulebook was evaluated; false without parameters
+        description: >
+          Whether the rulebook was evaluated; false without parameters and after a denial by the validation
         type: boolean
       step:
         description: What ended it, for a denial
         type: string
         enum: [validation, rulebook]
+      reason: { $ref: "#/$defs/DenialReason" }
       rules: { type: array, items: { type: string }, description: "Rules that had a say, as <id>@<version>" }
+      unchecked:
+        description: >
+          What the dry run did not know although it counts, so that only the declaration can be checked for
+          it. autonomy: the request did not name it, and the tool or a rule can ask for it. access: a rule
+          about this action looks at what K03 decides, and K03 is not asked here. time: a rule about this
+          action looks at the time, and it is declared at another one. data_class: the request did not name
+          it, and a rule about this action is only for some classes or looks at it. Such a rule is not
+          asked, so deny holds for every value of what is missing. With allow or refer the declaration can
+          still be denied for what is named here, or be referred to a person for it; whoever shows the
+          answer says so. When nothing is named here, that does not mean that K03 and K16 agree: nobody has
+          asked them. Nor does it mean that the answer stays the same: what is refused later in the same
+          run counts when the action is declared (rule default.run.tried-again)
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [autonomy, access, time, data_class] }
       rulebook: { type: string, description: Version of the rulebook that was applied }
-      params_hash: { $ref: "common.yaml#/$defs/Hash" }
+      parameters:
+        description: >
+          The parameters in their normal form (K11 LLD 2.2), as a person has to see them. Whoever declares
+          these gets the same params_hash. This and the members below are there when complete is true
+        type: object
+      params_hash:
+        description: Hash of the normal form; what a decision about the action binds to
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       facts: { $ref: "k11-rulebook.schema.yaml#/$defs/Facts" }

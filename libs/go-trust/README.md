@@ -26,7 +26,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k18.key-service.v1` | 0.6 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
-| `k03.catalogues.v1` | 0.27 | read from K03; the shipped file is what the stand-in for K03 answers |
+| `k03.catalogues.v1` | 0.28 | read from K03; the shipped file is what the stand-in for K03 answers |
 | `k18.errors.v1` | 0.3 | what the stand-in for K18 returns |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
@@ -66,7 +66,7 @@ The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 
 
 ## An entry of somebody else
 
-Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their entries, so only the units that the catalogue names may write them. K13 refuses all others, and `evidence.Reader` looks again. When an entry of such a type has another source, every way of reading ends with `evidence.ErrWriter`, and none of the entries in that answer is given back. The error names the number, the epoch and the source. Do not go around it: keep the unit closed, or the last state, and log the error. What administrators do is in the [README of `k13-acceptor`](../../services/k13-acceptor/README.md#operations).
+Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their entries, so only the units that the catalogue names may write them. K13 refuses all others, and `evidence.Reader` looks again. When an entry of such a type has another source, every way of reading ends with `evidence.ErrWriter`, and none of the entries in that answer is given back. The error names the number, the epoch, the source and the hash. Do not go around it: keep the unit closed, or the last state, and log the error. What administrators do is in the [README of `k13-acceptor`](../../services/k13-acceptor/README.md#operations).
 
 `Stored.Source` has the whole name, `spiffe://<installation>/<workload>`. In tests `Chain.Forge` keeps an entry that K13 would refuse.
 

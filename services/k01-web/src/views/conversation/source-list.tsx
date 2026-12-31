@@ -1,9 +1,9 @@
 // Sources: where they are, how far people can rely on them, and what they say.
 
-import { canBeOpened } from "../../domain/address.ts";
 import type { Source } from "../../domain/conversation/answer.ts";
 import { filled } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
+import { isLink } from "../links.ts";
 
 /** What a list of sources needs. */
 export interface SourceListProps {
@@ -20,7 +20,7 @@ export function SourceList({ heading, sources, anchor }: SourceListProps) {
     return null;
   }
   const List = anchor === undefined ? "ul" : "ol";
-  const opens = sources.some(({ address }) => address !== undefined && canBeOpened(address));
+  const opens = sources.some(({ address }) => address !== undefined && isLink(address));
   return (
     <>
       <h3>{heading}</h3>
@@ -67,7 +67,7 @@ function SourceEntry({ source }: { readonly source: Source }) {
   );
 }
 
-/** The title of an original. It is a link only if a browser can open the address. */
+/** The title of an original. It is a link only if the address may become one. */
 function Original({ source: { title, address } }: { readonly source: Source }) {
   const texts = useTexts().source;
   const name =
@@ -81,7 +81,7 @@ function Original({ source: { title, address } }: { readonly source: Source }) {
   if (address === undefined) {
     return <p>{name}</p>;
   }
-  if (canBeOpened(address)) {
+  if (isLink(address)) {
     return (
       <p>
         <a href={address} rel="noreferrer" target="_blank">

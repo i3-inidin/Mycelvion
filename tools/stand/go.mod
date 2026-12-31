@@ -17,6 +17,7 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-standins v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
 	github.com/jackc/pgx/v5 v5.11.0
@@ -44,6 +45,7 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq => ../../libs/go-jose-pq
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../../libs/go-problem
 	github.com/i3-inidin/Mycelvion/libs/go-service => ../../libs/go-service
+	github.com/i3-inidin/Mycelvion/libs/go-standins => ../../libs/go-standins
 	github.com/i3-inidin/Mycelvion/libs/go-trust => ../../libs/go-trust
 	github.com/i3-inidin/Mycelvion/libs/go-wire => ../../libs/go-wire
 )

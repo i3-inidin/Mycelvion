@@ -86,6 +86,11 @@ func TestAcceptedParametersHaveOneForm(t *testing.T) {
 			if found.Hash() != each.Params {
 				t.Errorf("hash %s, wanted %s", found.Hash(), each.Params)
 			}
+			// Whoever declares what a dry run has shown gets the same hash.
+			if again, err := kind(t, each.Action).Normalise(found.JSON(), each.Target); err != nil ||
+				again.Hash() != each.Params {
+				t.Errorf("the normal form gets the hash %s: %v", again.Hash(), err)
+			}
 			var bodies []wire.Hash
 			for _, body := range each.Bodies {
 				bodies = append(bodies, wire.SHA256([]byte(body)))

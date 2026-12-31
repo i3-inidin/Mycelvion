@@ -1,5 +1,5 @@
-//! The evidence chain of K13 as K18 needs it (K18 LLD 4.6 and 4.8): what it takes over, and what
-//! stops when it does not.
+//! The evidence chain of K13 as K18 needs it (K18 LLD 4.6, 4.8 and 6.2): what it takes over, what
+//! stops when it does not, and what K18 finds there.
 
 use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
@@ -9,13 +9,14 @@ use mycelvion_wire::{EvidenceRef, Timestamp};
 
 use super::Refusal;
 use super::destruction::Destruction;
+use super::destruction_list::Found;
 use super::sections::Section;
 
 /// How long an entry of the journal waits for K13 at most. After that no key is used, because
 /// nobody but K18 itself could prove it (I-03).
 const PATIENCE: Duration = Duration::from_mins(15);
 
-/// Takes into the evidence chain what K18 has to prove there.
+/// Takes into the evidence chain what K18 has to prove there, and finds it again.
 pub trait Evidence: Send + Sync {
     /// Writes a section of the journal and returns its place in the chain. A repeat is harmless.
     fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>>;
@@ -25,6 +26,10 @@ pub trait Evidence: Send + Sync {
         &'a self,
         destruction: &'a Destruction,
     ) -> Pending<'a, Result<EvidenceRef, Refusal>>;
+
+    /// Finds everything that was destroyed since a time or, without one, ever. Nothing is left out
+    /// silently.
+    fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>>;
 }
 
 /// What an instance knows about the entries that K13 has not taken over.

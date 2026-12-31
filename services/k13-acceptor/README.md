@@ -67,6 +67,8 @@ The volume of the log has one directory for each epoch (`epoch-1`, `epoch-2`), a
 
 The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. With the reason `epoch` it says that a new epoch waits for two people; then it takes entries, but not from everybody. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
+**After a halt of the key `k13.checkpoint` do not start this unit again.** It would halt with `consistency` and say that the last checkpoint is not valid, because K18 publishes the locked key no more. Nothing was changed, and what to do is in the [README of k13-checkpoint](../k13-checkpoint/README.md#operations).
+
 **An installation keeps its name when it is restored elsewhere.** `INSTALLATION` in the settings of every unit has to be what it was before, on other machines and at another site, too. The name is in every checkpoint and in the source of every entry, and nothing can change it there. This is what somebody sees who restores under another name:
 
 - The acceptor halts with `consistency` and says that the last checkpoint is not valid, and `k13-checkpoint` says `halted` and that a note was changed. Nothing was changed. In a later epoch the acceptor says that the first entry `is by "spiffe://customer-a/k13", and only "spiffe://customer-b/k13" may write it`; the two names show it.
@@ -89,12 +91,12 @@ Stop all units, give them the old name, and start them again. If they have writt
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 
-**A unit stops at an entry, and its log says `this unit may not write the type`.** The unit has found an entry that it would act upon, such as a deletion, and somebody else has written it. The message names the number of the entry, its epoch and the source, for example `entry 4711 of epoch 1, type w.deletion, by "spiffe://customer-a/k09-connector-files"`. This unit takes no such entry, so either it comes from a release that still took it, or this unit is not what it should be. Treat it as a security incident:
+**A unit stops at an entry, and its log says `this unit may not write the type`.** The unit has found an entry that it would act upon, such as a deletion, and somebody else has written it. The message names the number of the entry, its epoch, the source and the hash, for example `entry 4711 of epoch 1, type w.deletion, by "spiffe://customer-a/k09-connector-files", hash sha256:…`. This unit takes no such entry, so either it comes from a release that still took it, or this unit is not what it should be. Treat it as a security incident:
 
-1. Leave the unit closed. It has acted upon nothing. There is no setting that lets it pass the entry.
+1. Leave the unit closed. It has acted upon nothing. There is no setting that lets it pass the entry, because with one somebody could have a true entry skipped, too. If the unit is `k18-keys`, do not restart the instances that still work: one that starts stays closed for tokens, signatures and rings ([its README](../k18-keys/README.md#operations)).
 2. Stop the program that the source names (`k09-connector-files` in the example), and let it enrol for no new certificate. Whoever wrote one such entry can have done more with that name. Its last certificate holds for up to 24 hours: K22 can revoke one, but no unit of the platform asks it to yet.
 3. Have an audit package made for the time of the entry and check it with [`k13-verifier`](../k13-verifier/README.md). It lists every entry whose writer may not write it.
-4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it.
+4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it, by its hash: the number comes again in another epoch.
 
 ## Security notes
 

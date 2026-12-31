@@ -17,9 +17,9 @@ const (
 	sharedFolder = "team-notes"
 )
 
-// draft is what somebody wants to have written. Location is the folder once more, because whoever asks
+// note is what somebody wants to have written. Location is the folder once more, because whoever asks
 // for permission names it there.
-type draft struct {
+type note struct {
 	Location  string  `json:"location"`
 	Name      string  `json:"name"`
 	Content   *string `json:"content"`
@@ -70,7 +70,7 @@ func (f *folder) list(w http.ResponseWriter, _ *http.Request) {
 
 // write makes a file, or a new content for one if the request says so.
 func (f *folder) write(w http.ResponseWriter, r *http.Request) {
-	var wanted draft
+	var wanted note
 	if err := take(w, r, &wanted); err != nil {
 		refuse(w, http.StatusBadRequest, err.Error())
 		return

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.11.0"
+  version: "0.12.0"
   description: >
     Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5) and the
     rulebook (K11 LLD). Agents call with the step token of their plan step (audience k11, DPoP with the
@@ -37,10 +37,10 @@ paths:
       summary: Declare a typed action; runs K03, K16, the rulebook and, on allow, K19
       description: >
         Declare a typed action for one attempt of a plan step. The step token names the step, so its
-        target has to be the declared one. A denial is an answer (result deny) without a reason and ends
-        the step; after a referral the agent declares again once a person has confirmed (K11 LLD 3.4). A
-        halt or a lost dependency is an error and leaves the step open. The same Idempotency-Key gets the
-        same answer.
+        target has to be the declared one. A denial is an answer (result deny) and ends the step; only
+        K07 learns the reason, never an agent (K11 LLD 3.1); after a referral the agent declares
+        again once a person has confirmed (K11 LLD 3.4). A halt or a lost dependency is an error and leaves
+        the step open. The same Idempotency-Key gets the same answer.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

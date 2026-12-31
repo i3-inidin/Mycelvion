@@ -1,7 +1,9 @@
 //! What the key service decides, without any input or output (K18 LLD 2 to 4).
 
 pub mod admission;
+pub mod comparison;
 pub mod destruction;
+pub mod destruction_list;
 pub mod evidence;
 pub mod facade;
 pub mod journal;

@@ -42,21 +42,21 @@ func Declarations(desk Desk, halts Halts) server.Handlers {
 			if err != nil {
 				return nil, err
 			}
-			if halted := halts.CheckUse(request.Call, usesOf(wish)...); halted != nil {
+			if halted := halts.CheckUse(request.Call, usesOf(wish.Action, wish.Tool)...); halted != nil {
 				return nil, halted
 			}
 			declared, err := desk.Declare(ctx, wish)
 			if err != nil {
 				return nil, refusal(err)
 			}
-			return server.JSON(http.StatusOK, describe(declared)), nil
+			return server.JSON(http.StatusOK, describe(declared, request.Call)), nil
 		},
 		"getDeclaration": func(ctx context.Context, request *server.Request) (*server.Answer, error) {
 			found, err := desk.Find(ctx, wire.ID(request.Path["declaration"]), request.Call.Token)
 			if err != nil {
 				return nil, refusal(err)
 			}
-			return server.JSON(http.StatusOK, describe(found)), nil
+			return server.JSON(http.StatusOK, describe(found, request.Call)), nil
 		},
 		"withdrawDeclaration": func(ctx context.Context, request *server.Request) (*server.Answer, error) {
 			err := desk.Withdraw(ctx, wire.ID(request.Path["declaration"]), request.Call.Token)
@@ -122,29 +122,40 @@ func (s *stepRef) UnmarshalText(text []byte) error {
 }
 
 // usesOf returns what a halt can cover besides the call itself. A halt of a tool covers all its versions.
-func usesOf(wish declaration.Wish) []halt.Use {
-	tool, _, _ := strings.Cut(wish.Tool, "@")
-	return []halt.Use{{Scope: halt.ActionType, Target: wish.Action}, {Scope: halt.Tool, Target: tool}}
+func usesOf(action, tool string) []halt.Use {
+	id, _, _ := strings.Cut(tool, "@")
+	return []halt.Use{{Scope: halt.ActionType, Target: action}, {Scope: halt.Tool, Target: id}}
 }
 
-// result is a declaration as those see it who have declared it. At which step it was denied, and why, is
-// only in the evidence chain.
+// workflows is the component that declares the actions of workflows. It shows the people who answer for one why
+// an action was denied. All others that declare do it for the program of an agent.
+const workflows = "k07"
+
+// result is a declaration as those see it who have declared it.
 type result struct {
-	ID           wire.ID           `json:"id"`
-	State        declaration.State `json:"state"`
-	Result       rulebook.Result   `json:"result,omitzero"`
-	Referral     wire.ID           `json:"referral,omitzero"`
-	Token        string            `json:"token,omitzero"`
-	TokenExpires wire.Timestamp    `json:"token_expires,omitzero"`
-	Evidence     wire.EvidenceRef  `json:"evidence,omitzero"`
-	StepEvidence wire.EvidenceRef  `json:"step_evidence,omitzero"`
+	ID     wire.ID           `json:"id"`
+	State  declaration.State `json:"state"`
+	Result rulebook.Result   `json:"result,omitzero"`
+	// Step, Reason and Rules are only for workflows. An agent that knew them could try its way around a rule.
+	Step         declaration.Step   `json:"step,omitzero"`
+	Reason       declaration.Reason `json:"reason,omitzero"`
+	Rules        []string           `json:"rules,omitzero"`
+	Referral     wire.ID            `json:"referral,omitzero"`
+	Token        string             `json:"token,omitzero"`
+	TokenExpires wire.Timestamp     `json:"token_expires,omitzero"`
+	Evidence     wire.EvidenceRef   `json:"evidence,omitzero"`
+	StepEvidence wire.EvidenceRef   `json:"step_evidence,omitzero"`
 }
 
-// describe returns the answer about a declaration.
-func describe(about declaration.Declaration) result {
-	return result{
+// describe returns the answer about a declaration for who has asked.
+func describe(about declaration.Declaration, call callctx.Call) result {
+	told := result{
 		ID: about.ID, State: about.State, Result: about.Decision.Result, Referral: about.Decision.Referral,
 		Token: about.Token.Text, TokenExpires: wire.At(about.Token.Expires),
 		Evidence: about.Decision.Evidence, StepEvidence: about.Decision.StepEvidence,
 	}
+	if component, _, _ := strings.Cut(call.Caller, "-"); component == workflows {
+		told.Step, told.Reason, told.Rules = about.Decision.Step, about.Decision.Reason, about.Decision.Rules
+	}
+	return told
 }

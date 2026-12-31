@@ -11,6 +11,9 @@ import (
 	"strings"
 )
 
+// attestation is the only purpose for which records of confirmations leave the platform (K07 LLD 5.1).
+const attestation = "compliance-attestation"
+
 // gap is where a value goes in a template.
 var gap = regexp.MustCompile(`\{([a-z][a-z0-9_]{0,63})\}`)
 
@@ -23,6 +26,7 @@ func (d *Definition) check() Problems {
 	for _, step := range d.Steps {
 		d.checkNames(step, &found)
 		step.checkTimes(&found)
+		d.checkCampaign(step, &found)
 	}
 	for _, name := range names(d.Templates) {
 		d.Templates[name].check("/templates/"+name, &found)
@@ -133,6 +137,22 @@ func (s *Step) checkTimes(found *Problems) {
 	}
 	if s.Kind == TaskStep && s.Else != "" && s.Timeout == 0 {
 		found.add(s.place+"/else", "without a timeout the run never goes there")
+	}
+}
+
+// checkCampaign checks that every reminder comes before the end of a campaign, and what the confirmations of
+// its members are recorded for (K07 LLD 5.1).
+func (d *Definition) checkCampaign(step *Step, found *Problems) {
+	if len(step.Reminders) > 0 && step.Deadline == 0 {
+		found.add(step.place+"/reminders", "without a deadline they have no end")
+	}
+	for index, after := range step.Reminders {
+		if step.Deadline > 0 && after >= step.Deadline {
+			found.add(step.place+"/reminders/"+strconv.Itoa(index), "comes only when the deadline is over")
+		}
+	}
+	if len(step.MemberTask.RecordTo) > 0 && d.Purpose != attestation {
+		found.add(step.place+"/member_task/record_to", "is only for the purpose "+attestation)
 	}
 }
 
