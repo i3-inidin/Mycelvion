@@ -37,7 +37,7 @@ ON CONFLICT (request, component) DO UPDATE SET state = excluded.state, round = e
   told, delayed, ended, rejected, entries,
   (SELECT jsonb_agg(jsonb_build_object('component', component, 'first', first, 'state', state, 'round', round,
     'asked', asked, 'confirmation', confirmation, 'confirmed', confirmed, 'evidence', evidence,
-    'repeated', repeated, 'repetition', repeated_evidence)
+    'repetition', repetition)
     ORDER BY component) FROM data_request_part WHERE request = data_request.id) AS parts,
   (SELECT jsonb_agg(jsonb_build_object('purpose', purpose, 'year', year, 'class', class, 'process', process,
     'state', state, 'asked', asked, 'certificate', certificate) ORDER BY purpose, year, class, process)

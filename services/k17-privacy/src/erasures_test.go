@@ -75,34 +75,87 @@ func TestAHolderLearnsWhatItHasErased(t *testing.T) {
 	s.silent()
 }
 
-// What a holder has erased again is in the evidence chain once and stands in the request, whose result it does not
-// change.
+// What the controller has refused is not named any more, also to a holder that had erased already: the person goes
+// on. What K17 waits for in a new round still is, because the holder had erased it before.
+func TestWhatAHolderHasToEraseAgain(t *testing.T) {
+	s := start(t)
+	begin := s.now()
+	refused := s.opens(mia, "erasure")
+	s.done(refused.ID, 1, "done", "k02")
+	if found := s.confirmedBy("k02", begin); !slices.Equal(found, []wire.ID{refused.ID}) {
+		t.Errorf("before the refusal K02 learns of %q", found)
+	}
+	reject := verdict(refused.ID, map[string]any{"decision": "reject"})
+	if code := s.call(dora, "decideRequest", reject, nil); code != "" {
+		t.Fatalf("Dora refuses it: %q", code)
+	}
+	if found := s.confirmedBy("k02", begin); len(found) != 0 {
+		t.Errorf("after the refusal K02 learns of %q", found)
+	}
+	waits := s.opens(mats, "erasure")
+	s.done(waits.ID, 1, "refused_legal_hold", "k02")
+	s.wait("K12 is asked", func() bool { return s.round(waits.ID, "k12") == 1 })
+	s.done(waits.ID, 1, "done", "k12")
+	s.pass(time.Hour)
+	s.reaches(mats, waits.ID, "k02", "waiting")
+	s.done(waits.ID, 2, "done", "k02")
+	s.pass(time.Hour)
+	s.wait("K12 is asked again", func() bool { return s.round(waits.ID, "k12") == 2 })
+	if found := s.confirmedBy("k12", begin); !slices.Equal(found, []wire.ID{waits.ID}) {
+		t.Errorf("as long as K17 waits for the second round K12 learns of %q", found)
+	}
+	again := map[string]any{"result": "done", "round": 1, "repeated": wire.At(s.now())}
+	if code := s.confirms("k12", waits.ID, again); code != "" {
+		t.Errorf("K12 has repeated the first round: %q", code)
+	}
+	if found := s.sees(mats, waits.ID).part("k12"); found != "waiting" {
+		t.Errorf("after the repetition K12 is %q", found)
+	}
+}
+
+// round returns how often K17 has asked a holder for something new.
+func (s *stage) round(request wire.ID, component string) int {
+	s.t.Helper()
+	return s.count("SELECT round FROM data_request_part WHERE request = $1 AND component = $2",
+		string(request), component)
+}
+
+// What a holder says about data that came back is in the evidence chain once and stands in the request, whose
+// result it does not change. A legal hold can keep the data for a time.
 func TestAnErasureThatWasCarriedOutAgain(t *testing.T) {
 	s := start(t)
 	made := s.opens(mia, "erasure")
 	at := wire.At(s.now().Add(time.Hour))
+	kept := map[string]any{"result": "refused_legal_hold", "round": 1, "repeated": at, "note": "It is there again."}
 	again := map[string]any{"result": "done", "round": 1, "repeated": at}
 	if code := s.confirms("k12", made.ID, again); code != "forbidden.holder" {
 		t.Errorf("a holder that was not asked erases again: %q", code)
 	}
 	s.done(made.ID, 1, "done", "k02")
-	for range 2 {
-		if code := s.confirms("k02", made.ID, again); code != "" {
-			t.Fatalf("K02 has erased again: %q", code)
+	for _, said := range []map[string]any{kept, kept, again, again} {
+		if code := s.confirms("k02", made.ID, said); code != "" {
+			t.Fatalf("K02 says %v: %q", said, code)
+		}
+		for _, each := range s.sees(mia, made.ID).Holders {
+			found, wanted := each.Repetition, said["result"]
+			if each.Component != "k02" {
+				wanted = ""
+			}
+			if found.Result != wanted || found.At.Equal(at.Time) != (wanted != "") ||
+				(found.Note != "") != (wanted == kept["result"]) {
+				t.Errorf("%s has said %+v instead of %q", each.Component, found, wanted)
+			}
 		}
 	}
-	wanted := []string{"opened", "confirmed k02 done", "repeated k02 done"}
+	wanted := []string{
+		"opened", "confirmed k02 done", "repeated k02 refused_legal_hold", "repeated k02 done",
+	}
 	if found := s.proofs(); !slices.Equal(found, wanted) {
 		t.Errorf("evidence %q", found)
 	}
 	found := s.sees(mia, made.ID)
 	if found.State != "waiting_for_holders" || found.part("k02") != "done" {
 		t.Errorf("after the repetition: %+v", found)
-	}
-	for _, each := range found.Holders {
-		if repeated := each.Repeated.Equal(at.Time); repeated != (each.Component == "k02") {
-			t.Errorf("%s has erased again at %s", each.Component, each.Repeated)
-		}
 	}
 	code := s.confirms("k02", made.ID, map[string]any{"result": "partial", "round": 1})
 	if code != "conflict.confirmed" {

@@ -50,9 +50,8 @@ type Part struct {
 	Said      Confirmation
 	Confirmed time.Time
 	Evidence  wire.EvidenceRef
-	// Repeated is when the holder last learned that it had to erase again, and Repetition is the entry about it.
-	Repeated   time.Time
-	Repetition wire.EvidenceRef
+	// Repetition is what the holder last said about data that had come back; zero if none ever had.
+	Repetition Repetition
 }
 
 // Confirmation is what a holder says about its part, as the contract has it.

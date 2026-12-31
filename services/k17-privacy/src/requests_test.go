@@ -65,13 +65,17 @@ type dataRequest struct {
 		BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
 	} `json:"keys"`
 	Holders []struct {
-		Component   string         `json:"component"`
-		State       string         `json:"state"`
-		Export      bool           `json:"export"`
-		ObjectsOpen int            `json:"objects_open"`
-		Objects     []wire.ID      `json:"objects"`
-		Note        string         `json:"note"`
-		Repeated    wire.Timestamp `json:"repeated"`
+		Component   string    `json:"component"`
+		State       string    `json:"state"`
+		Export      bool      `json:"export"`
+		ObjectsOpen int       `json:"objects_open"`
+		Objects     []wire.ID `json:"objects"`
+		Note        string    `json:"note"`
+		Repetition  struct {
+			At     wire.Timestamp `json:"at"`
+			Result string         `json:"result"`
+			Note   string         `json:"note"`
+		} `json:"repetition"`
 	} `json:"holders"`
 }
 

@@ -13,15 +13,15 @@ import (
 )
 
 const (
-	// confirmedErasures leaves out what a legal hold has kept, and what K17 still waits for. What the holder had
-	// done before the controller refused the request stays done, so that is there.
-	confirmedErasures = `SELECT id::text, subject, due, round
+	// confirmedErasures goes by what the holder has confirmed and not by the state of its part, because K17 can
+	// wait for a new round already. It leaves out what a legal hold has kept, and every request that the
+	// controller has refused: the person goes on, and what they have made since is theirs.
+	confirmedErasures = `SELECT id::text, subject, due, (confirmation->>'round')::integer
 FROM data_request_part JOIN data_request ON id = request
-WHERE component = $1 AND confirmed >= $2 AND state IN ('done', 'nothing_held', 'partial', 'settled')
-  AND kind = 'erasure' AND ($3 = '' OR id > nullif($3, '')::uuid)
+WHERE component = $1 AND confirmed >= $2 AND confirmation->>'result' <> 'refused_legal_hold'
+  AND kind = 'erasure' AND NOT rejected AND ($3 = '' OR id > nullif($3, '')::uuid)
 ORDER BY id LIMIT $4`
-	saveRepetition = `UPDATE data_request_part SET repeated = $3, repeated_evidence = $4
-WHERE request = $1 AND component = $2`
+	saveRepetition = "UPDATE data_request_part SET repetition = $3 WHERE request = $1 AND component = $2"
 )
 
 // Erasures returns the erasures that a holder has confirmed since a time, from the one after the given ID on. The
@@ -48,20 +48,22 @@ func (r *Requests) Erasures(
 	return found[:page], found[page-1].Request, nil
 }
 
-// repeated proves that a holder has erased again and returns the entry. The same repetition has one entry.
+// repeated proves what a holder says about data that had come back, and returns the entry. Whoever says the same
+// again gets the entry that there is.
 func (r *Requests) repeated(
 	ctx context.Context, tx pgx.Tx, request *requests.Request, component string, said requests.Confirmation,
 ) (wire.EvidenceRef, error) {
 	part := request.Part(component)
 	if !part.Repeat(said) {
-		return part.Repetition, nil
+		return part.Repetition.Evidence, nil
 	}
 	step := requests.Step{Change: requests.WasRepeated, Holder: component, Result: said.Result}
 	entry, err := r.prove(ctx, request, step)
 	if err != nil {
 		return wire.EvidenceRef{}, err
 	}
-	if _, err := tx.Exec(ctx, saveRepetition, string(request.ID), component, part.Repeated, entry); err != nil {
+	part.Repetition.Evidence = entry
+	if _, err := tx.Exec(ctx, saveRepetition, string(request.ID), component, part.Repetition); err != nil {
 		return wire.EvidenceRef{}, err
 	}
 	return entry, r.save(ctx, tx, *request)

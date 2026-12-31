@@ -41,7 +41,24 @@ func TestWhatIsARepetition(t *testing.T) {
 	}
 }
 
-// The same repetition counts once, and the next restore is another one.
+// K17 can already wait for a new round, or have the confirmation of one, when a holder repeats the round before.
+func TestARepetitionBesideANewRound(t *testing.T) {
+	again := Confirmation{Result: Done, Round: 1, Repeated: wire.At(noon.Add(day))}
+	request := opened(Erasure)
+	request.Ask(noon)
+	request.says(t, "k02", Done, noon)
+	part := request.Part("k02")
+	part.again()
+	if part.Round = 2; !request.Repeats("k02", again) {
+		t.Error("what the holder had confirmed before the new round is no repetition")
+	}
+	if again.Round = 2; request.Repeats("k02", again) {
+		t.Error("the answer to the new round is a repetition")
+	}
+}
+
+// The same repetition counts once, unless its result has changed, and the next restore is another one. What comes
+// late about one before does not count.
 func TestARepetitionCountsOnce(t *testing.T) {
 	request := opened(Erasure)
 	request.Ask(noon)
@@ -49,10 +66,15 @@ func TestARepetitionCountsOnce(t *testing.T) {
 	part := request.Part("k02")
 	for _, each := range []struct {
 		at     time.Time
+		result Result
 		wanted bool
-	}{{noon.Add(day), true}, {noon.Add(day), false}, {noon.Add(2 * day), true}} {
-		if found := part.Repeat(Confirmation{Result: Done, Repeated: wire.At(each.at)}); found != each.wanted {
-			t.Errorf("the repetition of %s counts: %t", each.at, found)
+	}{
+		{noon.Add(day), RefusedHold, true}, {noon.Add(day), RefusedHold, false},
+		{noon.Add(day), Done, true}, {noon.Add(day), Done, false},
+		{noon.Add(2 * day), Done, true}, {noon.Add(day), RefusedHold, false},
+	} {
+		if found := part.Repeat(Confirmation{Result: each.result, Repeated: wire.At(each.at)}); found != each.wanted {
+			t.Errorf("%s of %s counts: %t", each.result, each.at, found)
 		}
 	}
 	if part.State != PartState(Done) || !part.Confirmed.Equal(noon) {

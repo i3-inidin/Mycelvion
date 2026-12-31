@@ -13,20 +13,32 @@ type Erased struct {
 	Round   int            `json:"round"`
 }
 
-// Repeats says whether a confirmation is about something that the holder has confirmed before. If K17 still waits
-// for the holder, it is a confirmation like any other.
-func (r *Request) Repeats(component string, said Confirmation) bool {
-	part := r.Part(component)
-	return !said.Repeated.IsZero() && r.Kind == Erasure && part != nil && part.Round > 0 &&
-		part.State != PartWaiting && part.State != PartRefused
+// Repetition is what a holder has said about data that had come back with a backup.
+type Repetition struct {
+	// At is when the holder has learned that it had to erase again.
+	At     wire.Timestamp `json:"at"`
+	Result Result         `json:"result"`
+	Note   string         `json:"note,omitzero"`
+	// Evidence is the entry about it.
+	Evidence wire.EvidenceRef `json:"evidence"`
 }
 
-// Repeat notes that the holder has erased again. It changes nothing about the request, which can be over for a
-// long time. It returns false when the holder only says again what is known.
+// Repeats says whether a confirmation is about something that the holder has confirmed before, also if K17 has to
+// ask it again since. Everything else is a confirmation like any other.
+func (r *Request) Repeats(component string, said Confirmation) bool {
+	part := r.Part(component)
+	return !said.Repeated.IsZero() && r.Kind == Erasure && part != nil && !part.Confirmed.IsZero() &&
+		part.Said.Result != RefusedHold && part.Said.Round == said.Round
+}
+
+// Repeat notes what the holder says now. It changes nothing about the request, which can be over for a long
+// time. It returns false when the holder only says again what is known, or something older.
 func (p *Part) Repeat(said Confirmation) bool {
-	if p.Repeated.Equal(said.Repeated.Time) {
+	last := p.Repetition
+	if said.Repeated.Before(last.At.Time) ||
+		said.Repeated.Equal(last.At.Time) && said.Result == last.Result && said.Note == last.Note {
 		return false
 	}
-	p.Repeated = said.Repeated.Time
+	p.Repetition = Repetition{At: said.Repeated, Result: said.Result, Note: said.Note}
 	return true
 }
