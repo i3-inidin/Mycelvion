@@ -29,13 +29,16 @@ WHERE principal IS NULL AND recorded < $1 ORDER BY record.id LIMIT 1000`
 	deleteHashKeys = `DELETE FROM hash_key WHERE year <= $1 AND NOT EXISTS (
   SELECT FROM holder WHERE holder.area = hash_key.area AND holder.year = hash_key.year)`
 
-	addLeaver = `INSERT INTO personal.leaver AS known (person, since, process)
+	newLeaver = `INSERT INTO personal.leaver AS known (person, since, process)
 SELECT person, $2::timestamptz, $3::uuid FROM personal.store WHERE person = $1
-ON CONFLICT (person) DO UPDATE SET since = greatest(known.since, EXCLUDED.since)`
+ON CONFLICT (person) DO UPDATE SET since = `
+	addLeaver    = newLeaver + "greatest(known.since, EXCLUDED.since)"
+	missLeaver   = newLeaver + "EXCLUDED.since"
 	deleteLeaver = "DELETE FROM personal.leaver WHERE person = $1 AND since <= $2"
 	dropLeaver   = "DELETE FROM personal.leaver WHERE person = $1 AND since = $2"
 	findLeavers  = "SELECT person, since, process::text FROM personal.leaver WHERE since < $1 ORDER BY person"
-	findOwners   = `SELECT person, EXISTS (SELECT FROM personal.leaver WHERE leaver.person = store.person)
+	findOwners   = `SELECT person, EXISTS (
+  SELECT FROM personal.leaver WHERE leaver.person = store.person AND since <= $1)
 FROM personal.store ORDER BY person`
 
 	endStore = `DELETE FROM personal.store WHERE person = $1 AND EXISTS (
@@ -50,7 +53,8 @@ type Leaver struct {
 	Process wire.ID
 }
 
-// Owner is somebody with a personal store. Noted says that K12 has heard that they have left.
+// Owner is somebody with a personal store. Noted says that K12 has heard that they have left, at a time that
+// has come already.
 type Owner struct {
 	Person wire.Pseudonym
 	Noted  bool
@@ -109,6 +113,12 @@ func (s *Store) Leave(ctx context.Context, person wire.Pseudonym, at time.Time) 
 	return err
 }
 
+// Miss notes that K12 has found out only now that a person has left. The time of an older note is dropped.
+func (s *Store) Miss(ctx context.Context, person wire.Pseudonym, now time.Time) error {
+	_, err := s.changes(ctx, missLeaver, string(person), now, string(wire.NewID()))
+	return err
+}
+
 // Return forgets that a person has left, unless that was after the time at which they were there.
 func (s *Store) Return(ctx context.Context, person wire.Pseudonym, at time.Time) error {
 	_, err := s.changes(ctx, deleteLeaver, string(person), at)
@@ -135,9 +145,9 @@ func (s *Store) Leavers(ctx context.Context, before time.Time) (found []Leaver, 
 }
 
 // Owners returns everybody who has a personal store.
-func (s *Store) Owners(ctx context.Context) (found []Owner, err error) {
+func (s *Store) Owners(ctx context.Context, now time.Time) (found []Owner, err error) {
 	err = s.database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, findOwners)
+		rows, err := tx.Query(ctx, findOwners, now)
 		if err != nil {
 			return err
 		}

@@ -65,7 +65,7 @@ What the callers get when something is missing:
 
 After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
 
-**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. If K02 knows them but its answer is not clear, look at the state of these people in K02. Otherwise usually K02 has an older database than this unit, because only one of them was put back from a backup.
+**`unknown people`:** the unit destroys nothing because K02 does not know somebody, and it asks again every night. If K02 knows them but its answer is not clear, look at the state of these people in K02. Its clock can also have been ahead when they left: then it names a time that has not come yet, and nothing is destroyed until 30 days after it. Check the clock of its database. Otherwise usually K02 has an older database than this unit, because only one of them was put back from a backup.
 
 1. Find out whether that is so, and put K02 back to a state that is at least as new as that of this unit (K18 LLD 6.2). A new import from the IDM does not help: whoever K02 does not know gets a new pseudonym, and their old store stays closed for everybody.
 2. If the people are gone for good, their stores stay. Nobody can open them, but they are still personal data. No operation ends them yet (LLD 7, L12-7): tell the data protection officer.
