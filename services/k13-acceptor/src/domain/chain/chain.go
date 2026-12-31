@@ -1,7 +1,8 @@
 // Package chain is the only writer of the evidence chain (K13 LLD 3). It gives every entry its place,
 // records it in the index and appends it to the log, and confirms it when both hold it durably. An
 // entry that is not confirmed did not happen for its writer: nothing is kept here to be written later.
-// Those who want something written wait outside (write.go), readers work beside the writer (read.go).
+// Those who want something written wait outside (write.go), readers and the patrol work beside the writer
+// (read.go, patrol.go).
 package chain
 
 import (
@@ -76,15 +77,20 @@ type Place struct {
 
 // Chain takes entries one round after the other.
 type Chain struct {
-	index Index
-	tree  Tree
-	keys  personal.Keys
-	log   *slog.Logger
-	queue chan *submission
+	epoch       uint64
+	index       Index
+	tree        Tree
+	keys        personal.Keys
+	checkpoints Checkpoints
+	log         *slog.Logger
+	queue       chan *submission
 	// doubts takes what readers find wrong with log or index.
 	doubts chan error
-	// suspect repeats the check that found a contradiction, or is nil. Only the writer uses it.
-	suspect check
+	// suspect is what was found wrong and has to be right before anything is taken, or nil. noted says that
+	// the index remembers it, recalled that the index was asked for that of the process before, identified
+	// that the log is the one that was signed last. Only the writer uses them.
+	suspect                     *Spot
+	noted, recalled, identified bool
 
 	mu   sync.RWMutex
 	head Head
@@ -93,12 +99,16 @@ type Chain struct {
 	halt    *Halt
 	since   time.Time
 	stopped chan struct{}
+	// fault is what keeps the patrol from going on, or nil.
+	fault error
 }
 
-// New returns a chain that takes nothing until Run has brought index and log together.
-func New(index Index, tree Tree, keys personal.Keys, log *slog.Logger) *Chain {
+// New returns the chain of an epoch. It takes nothing until Run has compared the log with the last
+// checkpoint and brought index and log together.
+func New(epoch uint64, with Ports, log *slog.Logger) *Chain {
 	return &Chain{
-		index: index, tree: tree, keys: keys, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
+		epoch: epoch, index: with.Index, tree: with.Tree, keys: with.Keys, checkpoints: with.Checkpoints, log: log,
+		queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
 }
@@ -152,11 +162,12 @@ func (c *Chain) Run(ctx context.Context) error {
 		}
 		// The comparison after a failure looks at the last entries only. It must not let the chain go on
 		// while something further back is wrong.
-		if found, isDoubt := errors.AsType[*doubt](err); isDoubt {
-			c.suspect = found.again
-		}
+		c.suspected(err)
 		if halt := haltFor(err); c.stop(halt) {
 			c.log.Error("no entries are taken", "reason", string(halt.Reason), "error", halt.Cause)
+			if err := c.note(ctx); err != nil {
+				c.log.Warn("a restart would forget what is wrong", "error", err)
+			}
 		}
 		select {
 		case <-ctx.Done():

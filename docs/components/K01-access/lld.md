@@ -81,7 +81,7 @@ The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a pers
 
 ### 2.4 REST
 
-`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01` (part 4, 1).
+`k01.api.v1` exposes the same functions as the web app for programs: ask (one answer, or the events of K05 as a stream), own conversations, feedback on own answers, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01` (part 4, 1).
 
 ### 2.5 Slack (stage 2) and A2A (stage 3)
 

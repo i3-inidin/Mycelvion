@@ -25,6 +25,9 @@ func During(area wire.Area, moment time.Time) Period {
 // Hash stands for a person or a service account in the tables of run records.
 type Hash []byte
 
+// Known is how run records know a person: by another hash in each period.
+type Known map[Period]Hash
+
 // Holder names the place where the pseudonym behind a hash is sealed.
 func (p Period) Holder(hash Hash) string {
 	return fmt.Sprintf("holder/%s/%d/%s", p.Area, p.Year, hex.EncodeToString(hash))

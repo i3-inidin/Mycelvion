@@ -20,6 +20,8 @@ type delivery struct {
 	object   knowledge.Object
 	revision knowledge.Revision
 	readers  readers
+	// class is the data class that the item has now.
+	class string
 	// isNew says that the content is new; the store has its original already.
 	isNew bool
 }
@@ -36,7 +38,7 @@ type itemEntry struct {
 }
 
 // next returns the object and the revision of an item as they will be after its delivery.
-func (s state) next(item Item, class string, isNew bool) (knowledge.Object, knowledge.Revision) {
+func (s state) next(item Item, isNew bool) (knowledge.Object, knowledge.Revision) {
 	object := knowledge.Object{ID: wire.NewID(), Source: s.source.ID, Area: s.source.Area, Name: item.Name}
 	revision := knowledge.Revision{}
 	if s.object != nil {
@@ -47,7 +49,7 @@ func (s state) next(item Item, class string, isNew bool) (knowledge.Object, know
 	} else {
 		revision = *s.revision
 	}
-	object.Container, object.DataClass, object.ExternalAuthor = item.Container, class, item.ExternalAuthor
+	object.Container, object.Label, object.ExternalAuthor = item.Container, item.Label, item.ExternalAuthor
 	revision.Object, revision.Number = object.ID, object.Revision
 	revision.MediaType, revision.Language = item.MediaType, item.Language
 	revision.SourceVersion, revision.Modified = item.SourceVersion, item.Modified.Time
@@ -67,7 +69,7 @@ func (d *delivery) changed() bool {
 		return true
 	}
 	old, now := d.before.object.ExternalAuthor, d.object.ExternalAuthor
-	return d.before.object.Container != d.object.Container || d.before.object.DataClass != d.object.DataClass ||
+	return d.before.object.Container != d.object.Container || d.before.object.Label != d.object.Label ||
 		(old == nil) != (now == nil) || (old != nil && *old != *now)
 }
 
@@ -87,7 +89,7 @@ func (s *Service) apply(ctx context.Context, connector string, next *delivery) (
 	}
 	taken := &Taken{
 		Object: next.object.ID, Revision: next.object.Revision, Rights: version(now.source, rights),
-		DataClass: next.object.DataClass, Indexed: knowledge.HasText(next.revision.MediaType),
+		DataClass: next.class, Indexed: knowledge.HasText(next.revision.MediaType),
 		Unknown: next.readers.unknown, New: next.isNew,
 	}
 	var added *knowledge.Rights
@@ -110,7 +112,7 @@ func (s *Service) prove(
 	if changed {
 		entries = append(entries, evidence.Entry{Type: "w.ingest", Fields: itemEntry{
 			next.object.Source, next.object.ID, next.object.Revision, next.revision.Content, next.before.source.Mode,
-			version, next.object.DataClass,
+			version, next.class,
 		}})
 	}
 	if added != nil {

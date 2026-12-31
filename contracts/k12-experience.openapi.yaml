@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.5.0
+  version: 0.6.0
   description: >
     Run records, feedback, recall, personal memory, reports and the review of shared entries (K12 LLD).
     Nobody but the person, and agents acting for them, reads the personal store (I-13): K18 opens it
@@ -266,8 +266,9 @@ paths:
       description: >
         Run records of the person of an access request (GDPR Art. 15) with their feedback, oldest first
         and at most 500 at a time. K12 knows the request from the event k17.request.opened; the
-        certificate names K17, the purpose is system.data-requests. Of the personal store it names only
-        the number of entries: nobody but the person can open them (K12 LLD 3.6).
+        certificate names K17, the purpose is system.data-requests. A request that K17 has not sent, or
+        that is not one for access, is answered like one that does not exist. Of the personal store it
+        names only the number of entries: nobody but the person can open them (K12 LLD 3.6).
       security:
         - mtls: []
       parameters:
@@ -290,6 +291,7 @@ paths:
               schema: { $ref: "k12-experience.schemas.yaml#/$defs/RunExport" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/entries:
     get:

@@ -54,7 +54,8 @@ func everySignal() []finding {
 			"guardian": "mail", "protocol": "smtp", "probe": "p1", "result": "passed", "action": "mail.send",
 		}, signals.ProbeFailed, rules.Critical},
 		{"k20", "k20.blocked", map[string]any{
-			"guardian": "mail", "protocol": "smtp", "reason": "no_token", "action": "mail.send", "agent": agent,
+			"guardian": "mail", "protocol": "smtp", "reason": "token_invalid", "action": "mail.send", "agent": agent,
+			"evidence": proof,
 		}, signals.GuardianBlock, rules.Medium},
 		{"k11", "k11.content.rejected", map[string]any{
 			"declaration": some, "agent": agent, "action": "mail.send", "rules": []string{"no-prices"},
@@ -132,10 +133,7 @@ func TestEverySignalOpensAnIncidentWithItsSeverity(t *testing.T) {
 func TestRepeatedSignalsRaiseTheSeverityAndTellPeopleAgain(t *testing.T) {
 	stage, traffic := startWithEvents(t)
 	for _, action := range []string{"mail.send", "file.write", "mail.send"} {
-		traffic.tell("k20", "k20.blocked", map[string]any{
-			"guardian": "mail", "protocol": "smtp", "reason": "no_token", "action": action, "agent": agent,
-			"evidence": proof,
-		})
+		traffic.tell("k20", "k20.blocked", blocked(action))
 	}
 	want := []string{
 		"opened medium", "consequence medium notify requested", "escalated high",
@@ -147,7 +145,7 @@ func TestRepeatedSignalsRaiseTheSeverityAndTellPeopleAgain(t *testing.T) {
 	}
 	stage.wait("both notifications", func() bool { return len(traffic.told("k21.incident.consequence")) == 2 })
 	told := traffic.told("k21.incident.consequence")[1]
-	if told["severity"] != "high" || told["operations"] != true || told["agent"] != agent ||
+	if told["severity"] != "high" || told["operations"] != false || told["agent"] != agent ||
 		told["action_type"] != nil || told["evidence"] == nil {
 		t.Errorf("told %v", told)
 	}

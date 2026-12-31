@@ -81,6 +81,11 @@ impl Proofs {
         self.known.write().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reports whether the store has given its last sign of life.
+    pub(super) fn store_answers(&self) -> bool {
+        self.read().outage.is_none()
+    }
+
     /// Lets the uses of a purpose pass when the store serves it.
     pub(super) fn check(&self, rule: &Rule) -> Result<(), Refusal> {
         match self.read().unserved.get(&rule.purpose) {
@@ -177,6 +182,8 @@ impl Facade {
             ("halted", Some("the journal cannot be written".to_owned()))
         } else if known.outage().is_some() {
             ("halted", Some("the key store serves nothing".to_owned()))
+        } else if let Err(refusal) = self.admission.backlog().check() {
+            ("halted", Some(refusal.to_string()))
         } else if unserved.is_empty() {
             ("ready", None)
         } else {
@@ -277,7 +284,7 @@ impl Facade {
 }
 
 /// Starts a call of K18 itself.
-fn own_call() -> Call {
+pub(super) fn own_call() -> Call {
     Call {
         caller: Some("k18".to_owned()),
         ..Call::start("system.key-catalogue")

@@ -93,6 +93,8 @@ type Record struct {
 	Code string
 	// Origin is the code of the first cause when the error came from another component.
 	Origin string
+	// Agent is the agent whose request it was, if its token is valid.
+	Agent string
 	// Duration is the time until the answer was there; a stream can stay open much longer.
 	Duration time.Duration
 
@@ -173,11 +175,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.report(record, nil)
 		return
 	}
+	if run := earlierRun(answer, failure); run != "" {
+		record.Run, record.call.Run = string(run), run
+	}
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
 		answer = s.inOwnForm(record, failure)
 	}
 	record.Duration = time.Since(record.Started)
+	if record.Run != "" && record.Run != r.Header.Get(callctx.HeaderRun) {
+		// Whoever has not named a run learns which one the call has got, as a reference for support.
+		w.Header().Set(callctx.HeaderRun, record.Run)
+	}
 	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
 	switch {
 	case answer == nil:
@@ -197,7 +206,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.report(record, failure)
 }
 
-// process takes a request through all checks to its handler. Exactly one result is set.
+// process takes a request through all checks to its handler. Exactly one result is set. The answer has
+// a place among the streams if it is one.
 func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
@@ -225,22 +235,33 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	if !built {
 		return nil, s.settings.Catalogue.New("unavailable.not_built")
 	}
+	// Streams have their own limit, so that they cannot take the places of ordinary requests.
+	request.place = &place{streams: s.streams, full: func() *problem.Problem {
+		return s.settings.Catalogue.New("unavailable.overloaded")
+	}}
 	ctx, cancel := callctx.With(r.Context(), call)
 	defer cancel()
+	answer, failure := s.answer(ctx, handler, request)
+	if failure != nil || answer.Stream == nil {
+		request.place.giveBack()
+		return answer, failure
+	}
+	answer.call, answer.gate = call, s.gate(provided, operation)
+	return answer, nil
+}
+
+// answer runs a handler and checks what it returns.
+func (s *Server) answer(ctx context.Context, handler Handler, request *Request) (*Answer, *problem.Problem) {
 	answer, err := s.run(ctx, handler, request)
 	if err != nil {
 		return nil, s.failure(ctx, err)
 	}
-	if err := answer.prepare(operation); err != nil {
+	if err := answer.prepare(request.Operation); err != nil {
 		return nil, s.settings.Catalogue.New("internal.unexpected", problem.WithCause(err))
 	}
 	if answer.Stream != nil {
-		// Streams have their own limit, so that they cannot take the places of ordinary requests.
-		select {
-		case s.streams <- struct{}{}:
-			answer.call, answer.gate = call, s.gate(provided, operation)
-		default:
-			return nil, s.settings.Catalogue.New("unavailable.overloaded")
+		if failure := request.place.take(); failure != nil {
+			return nil, failure
 		}
 	}
 	return answer, nil
@@ -383,6 +404,10 @@ func (s *Server) report(record Record, failure *problem.Problem) {
 		if failure.Class == problem.Internal {
 			level = slog.LevelError
 		}
+	}
+	if token := record.call.Token; token != nil {
+		agent, _ := token.Agent()
+		record.Agent = string(agent)
 	}
 	s.settings.Log.Log(context.Background(), level, message, attributes...)
 	if s.settings.Observe != nil {

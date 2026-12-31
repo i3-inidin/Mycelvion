@@ -1,0 +1,175 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k15-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k15.events.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k14",
+  "k17",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k15.anomaly",
+   "subject": "mycelvion.k15.findings",
+   "schema": "event.findings.anomaly"
+  },
+  {
+   "message": "k15.quality.regression",
+   "subject": "mycelvion.k15.findings",
+   "schema": "event.findings.regression"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k15-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k15\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "event.findings.anomaly": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k15-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "dimension",
+         "subject",
+         "metric",
+         "z",
+         "window"
+        ],
+        "properties": {
+         "dimension": {
+          "type": "string",
+          "enum": [
+           "agent",
+           "tool",
+           "action_type",
+           "component"
+          ]
+         },
+         "subject": {
+          "description": "Pseudonym of the agent, name of the tool or of the type of actions, or name of the component in its certificate\n",
+          "type": "string"
+         },
+         "metric": {
+          "description": "refused: a component has refused what somebody wanted. failed: a component, or something behind it, could not do it\n",
+          "type": "string"
+         },
+         "code": {
+          "description": "The error code that came most often",
+          "allOf": [
+           {
+            "$ref": "#/$defs/common.ProblemCode"
+           }
+          ]
+         },
+         "value": {
+          "description": "Number of such errors in the window",
+          "type": "number"
+         },
+         "baseline": {
+          "description": "Average of the same time on the days before",
+          "type": "number"
+         },
+         "z": {
+          "description": "By how many standard deviations the value is above the baseline. The standard deviation counts as at least the root of the baseline and as at least one error\n",
+          "type": "number"
+         },
+         "window": {
+          "description": "Length of the time that was compared, as a duration of ISO 8601: PT60M, or less after an earlier event\n",
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.findings.regression": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k15-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "run",
+         "metric",
+         "before",
+         "after"
+        ],
+        "properties": {
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "metric": {
+          "type": "string"
+         },
+         "before": {
+          "type": "number"
+         },
+         "after": {
+          "type": "number"
+         },
+         "rights_violation": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

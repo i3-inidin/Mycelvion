@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
@@ -16,6 +17,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
+
+// page is how many items a page has when the caller does not say it.
+const page = 1000
 
 // Once carries out a request with an Idempotency-Key one time; a repeat gets the first answer.
 type Once func(
@@ -26,6 +30,11 @@ type Once func(
 type deliveries struct {
 	service *ingest.Service
 	once    Once
+}
+
+// held is a page of the items that K09 has.
+type held struct {
+	Items []knowledge.Held `json:"items"`
 }
 
 // deleted is the answer to a deletion.
@@ -39,9 +48,37 @@ type deleted struct {
 func Deliveries(service *ingest.Service, once Once) server.Handlers {
 	each := deliveries{service, once}
 	return server.Handlers{
-		"ingestItem": each.ingestItem, "deleteItem": each.deleteItem, "updateRights": each.updateRights,
+		"getOwnSource": each.getOwnSource, "listItems": each.listItems, "ingestItem": each.ingestItem,
+		"deleteItem": each.deleteItem, "updateRights": each.updateRights,
 		"getSyncState": each.getSyncState, "putSyncState": each.putSyncState,
 	}
+}
+
+// getOwnSource says which source the caller delivers for.
+func (d deliveries) getOwnSource(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	own, err := d.service.Own(ctx, request.Call.Caller)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusOK, own), nil
+}
+
+// listItems lists what K09 has of a source.
+func (d deliveries) listItems(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	limit := page
+	if wanted := request.Query.Get("limit"); wanted != "" {
+		number, err := strconv.Atoi(wanted)
+		if err != nil {
+			return nil, fmt.Errorf("limit of a page: %w", err)
+		}
+		limit = number
+	}
+	source, _ := addressed(request)
+	items, err := d.service.Held(ctx, request.Call.Caller, source, wire.ID(request.Query.Get("after")), limit)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusOK, held{items}), nil
 }
 
 // ingestItem takes in an item with its content.

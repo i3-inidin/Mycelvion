@@ -3,6 +3,7 @@
 package register
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/hex"
@@ -77,11 +78,7 @@ func (r *Register) Find(ctx context.Context, epoch, size uint64) (checkpoints.Si
 
 // Add implements checkpoints.Register.
 func (r *Register) Add(ctx context.Context, after checkpoints.Tree, next checkpoints.Signed) error {
-	root, err := next.Root.Bytes()
-	if err != nil {
-		return fmt.Errorf("root: %w", err)
-	}
-	err = r.store.Write(ctx, func(tx pgx.Tx) error {
+	err := r.store.Write(ctx, func(tx pgx.Tx) error {
 		// Whoever comes second waits here and then finds the checkpoint of the first.
 		if _, err := tx.Exec(ctx, "LOCK TABLE checkpoints IN SHARE ROW EXCLUSIVE MODE"); err != nil {
 			return err
@@ -93,19 +90,57 @@ func (r *Register) Add(ctx context.Context, after checkpoints.Tree, next checkpo
 		if last.Tree != after {
 			return checkpoints.ErrOvertaken
 		}
-		names, err := name(ctx, tx, next.Keys)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO checkpoints (epoch, size, root, note, created, classical, post_quantum)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			next.Epoch, next.Size, root, next.Note, next.Created.Time, names[0], names[1])
-		return err
+		return insert(ctx, tx, next, "")
 	})
 	if err != nil {
 		return fmt.Errorf("add the checkpoint of size %d: %w", next.Size, err)
 	}
 	return nil
+}
+
+// Keep implements checkpoints.Register. A time stamp is one over a note, so it is only added to the note it
+// came with.
+func (r *Register) Keep(ctx context.Context, known checkpoints.Known) error {
+	err := r.store.Write(ctx, func(tx pgx.Tx) error {
+		if err := insert(ctx, tx, known.Signed, " ON CONFLICT DO NOTHING"); err != nil {
+			return err
+		}
+		kept, err := read(ctx, tx, "WHERE c.epoch = $1 AND c.size = $2", known.Epoch, known.Size)
+		if err != nil {
+			return err
+		}
+		if kept.Root != known.Root {
+			return fmt.Errorf("%w: another tree of that size was signed as well", checkpoints.ErrContradiction)
+		}
+		if known.Token == nil || !bytes.Equal(kept.Note, known.Note) {
+			return nil
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO stamps (epoch, size, provider, token, stamped, received)
+			VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT DO NOTHING`,
+			known.Epoch, known.Size, known.Provider, known.Token, known.Stamped.Time)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("keep the checkpoint of size %d: %w", known.Size, err)
+	}
+	return nil
+}
+
+// insert writes a checkpoint and its keys into the tables. The end of the statement says what happens when
+// there is one of that size.
+func insert(ctx context.Context, tx pgx.Tx, next checkpoints.Signed, otherwise string) error {
+	root, err := next.Root.Bytes()
+	if err != nil {
+		return fmt.Errorf("root: %w", err)
+	}
+	names, err := name(ctx, tx, next.Keys)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO checkpoints (epoch, size, root, note, created, classical, post_quantum)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`+otherwise,
+		next.Epoch, next.Size, root, next.Note, next.Created.Time, names[0], names[1])
+	return err
 }
 
 // name keeps the two keys of a checkpoint and returns their names in the table.

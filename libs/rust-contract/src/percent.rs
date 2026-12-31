@@ -16,7 +16,8 @@ pub fn query(text: &str) -> Option<Vec<(String, String)>> {
 }
 
 /// Decodes a text. The result is `None` when an escape is incomplete or the text is not UTF-8.
-pub(crate) fn decode(text: &str) -> Option<String> {
+#[must_use]
+pub fn decode(text: &str) -> Option<String> {
     let mut decoded = Vec::with_capacity(text.len());
     let mut octets = text.bytes();
     while let Some(octet) = octets.next() {
@@ -29,8 +30,9 @@ pub(crate) fn decode(text: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
-/// Encodes everything but the unreserved characters.
-pub(crate) fn encode(text: &str) -> String {
+/// Encodes everything but the unreserved characters, with capital letters in the escapes.
+#[must_use]
+pub fn encode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for octet in text.bytes() {
         if octet.is_ascii_alphanumeric() || b"-._~".contains(&octet) {

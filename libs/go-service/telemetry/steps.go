@@ -28,6 +28,8 @@ type Step struct {
 	// Alert is what K15 does with the code of a request that the unit answered: none, warning or page.
 	// The error catalogue says it.
 	Alert string
+	// Agent is the agent whose request it was, empty for anybody else.
+	Agent string
 }
 
 // Served reports a request that the unit answered.
@@ -35,7 +37,17 @@ func (r *Reporter) Served(step Step) {
 	code, alert := step.result()
 	taken := r.Timer("requests.duration", Operation, Caller, Code, Alert)
 	taken.Record(step.Duration, step.Operation, step.Peer, code, alert)
+	if step.Agent != "" && step.Code != "" {
+		r.Refused(step.Agent, "", "", step.Code)
+	}
 	r.keep(step, servedKind, Caller)
+}
+
+// Refused counts what an agent wanted and did not get. A request that ends with an error is counted
+// without the unit. A unit calls it for a refusal inside an answer, e.g. of a declared action, with the tool
+// and the type of the action as far as it knows them.
+func (r *Reporter) Refused(agent, tool, actionType, code string) {
+	r.Counter("refusals", "{refusal}", Agent, Tool, ActionType, Code).Add(1, agent, tool, actionType, code)
 }
 
 // Called reports a request that the unit sent to another component. What K15 does with an error of the

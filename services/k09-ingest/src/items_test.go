@@ -115,7 +115,7 @@ func TestEveryChangeIsProvenAndNothingElse(t *testing.T) {
 		stage.follow(step, content, own, revision, entries)
 	}
 	object, last, _ := stage.stored()
-	if object.Container != "sites/8" || object.DataClass != "public" || !*object.ExternalAuthor {
+	if object.Container != "sites/8" || object.Label != "Public" || !*object.ExternalAuthor {
 		t.Errorf("object %+v", object)
 	}
 	if last.Language != "en" || last.SourceVersion != "8" {

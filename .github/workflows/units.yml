@@ -17,8 +17,9 @@ defaults:
   run:
     shell: bash
 
+# A newer run of a pull request ends the one before; on main every commit has its own.
 concurrency:
-  group: units-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -27,6 +28,8 @@ env:
   GOVULNCHECK_VERSION: v1.11.0
   CARGO_DENY_VERSION: 0.22.3
   CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  PNPM_VERSION: 12.31.0
+  PNPM_SHA256: d944b01e5fd762fef32b70e8ffcfbf52ff59d3c4d68f3c0b0122a4d24ca07c6a
 
 jobs:
   plan:
@@ -35,8 +38,10 @@ jobs:
     outputs:
       go: ${{ steps.plan.outputs.go }}
       rust: ${{ steps.plan.outputs.rust }}
+      typescript: ${{ steps.plan.outputs.typescript }}
       images: ${{ steps.plan.outputs.images }}
       platform: ${{ steps.plan.outputs.platform }}
+      others: ${{ steps.others.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +53,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 tools/ci/changed_units.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
+      - id: others
+        name: List what this change takes from others
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/supply-chain/targets.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   go:
     name: go ${{ matrix.job.name }}
@@ -108,15 +118,21 @@ jobs:
       # All crates of the job compile into one directory, so that they share what they depend on.
       CARGO_TARGET_DIR: /tmp/target
       CARGO_INCREMENTAL: 0
+      # Enough for the lines in a backtrace, and a quarter less to write and to keep.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install && rustc --version
-      # Some crates test against the Go implementation of the same contract or protocol.
+      # Some crates test against other implementations of the same contract or protocol.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .go-version
           cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Restore the crates of others that an earlier run compiled
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
@@ -157,6 +173,47 @@ jobs:
         if: failure()
         with:
           name: fixes-rust-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/fixes
+          if-no-files-found: ignore
+          retention-days: 3
+
+  typescript:
+    name: typescript ${{ matrix.job.name }}
+    needs: plan
+    if: needs.plan.outputs.typescript != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.typescript) }}
+    env:
+      UNITS: ${{ matrix.job.units }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install the pinned package manager
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/pnpm.tar.gz" \
+            "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-x64.tar.gz"
+          echo "${PNPM_SHA256}  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir -p "$HOME/pnpm"
+          tar -xzf "$RUNNER_TEMP/pnpm.tar.gz" -C "$HOME/pnpm"
+          echo "$HOME/pnpm" >> "$GITHUB_PATH"
+      - name: Install the contract generator's dependency
+        run: python3 -m pip install --user --quiet pyyaml==6.0.3
+      - name: Run the TypeScript checks
+        run: tools/ci/check-units.sh typescript $UNITS
+      - name: Offer corrected files as a patch
+        if: failure()
+        run: tools/ci/collect-fixes.sh $UNITS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fixes-typescript-${{ strategy.job-index }}
           path: ${{ runner.temp }}/fixes
           if-no-files-found: ignore
           retention-days: 3
@@ -210,6 +267,13 @@ jobs:
         run: '"$RUNNER_TEMP/stand" -tag "$IMAGE_TAG" start'
       - name: Check that nothing works without the trust kernel
         run: '"$RUNNER_TEMP/stand" check closed'
+      - name: Check the way of two people through the trust kernel
+        # Also after a fault in the check before: a run of the whole platform is worth all it can say.
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check path'
+      - name: Check every connection between two components
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check wiring'
       - name: Report the state of all containers
         if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" report'
@@ -217,21 +281,28 @@ jobs:
         if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" stop'
 
+  others:
+    # Lock files, actions, base images and programs that are not ours (guideline 6.4).
+    name: supply chain
+    needs: plan
+    if: needs.plan.outputs.others != ''
+    uses: ./.github/workflows/supply-chain.yml
+    with:
+      base: ${{ github.event.pull_request.base.sha || github.event.before }}
+
   result:
-    # One stable check name for branch protection, whatever units a change affects.
+    # One stable check name for branch protection, whatever units a change affects. It runs only when
+    # a job failed or ran out of time: GitHub takes a skipped check for a passed one, and a job that
+    # says that everything is fine would wait for a runner longer than most checks take.
     name: units result
-    needs: [plan, go, rust, images, platform]
-    if: always()
+    needs: [plan, go, rust, typescript, images, platform, others]
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any job failed or was cancelled
+      - name: Name the jobs that failed or ran out of time
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do
-            case "$result" in
-              success|skipped) ;;
-              *) exit 1 ;;
-            esac
-          done
+          jq -r 'to_entries[] | select(.value.result | . != "success" and . != "skipped")
+            | "::error::\(.key): \(.value.result)"' <<<"$NEEDS"
+          exit 1

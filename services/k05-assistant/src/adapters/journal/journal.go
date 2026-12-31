@@ -1,5 +1,5 @@
 // Package journal tells the evidence chain what the assistant does (K13), and reads back what it has
-// written about the end of conversations.
+// written about the end of conversations. An entry has hashes, references and classes, never a text.
 package journal
 
 import (
@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
@@ -15,29 +16,34 @@ import (
 
 const (
 	conversationType = "k05.conversation"
-	// The changes of a conversation.
-	closed    = "closed"
-	destroyed = "destroyed"
+	// The changes of a conversation, and the reason of the last one.
+	closed        = "closed"
+	destroyed     = "destroyed"
+	claimsRemoved = "claims_removed"
+	sourceDeleted = "source_deleted"
 )
 
 // Journal writes and reads the entries of K05.
 type Journal struct {
-	chain   *evidence.Writer
-	written *evidence.Reader
+	chain     *evidence.Writer
+	written   *evidence.Reader
+	catalogue *problem.Catalogue
 }
 
-// New returns a journal for the chain.
-func New(chain *evidence.Writer, written *evidence.Reader) *Journal {
-	return &Journal{chain, written}
+// New returns a journal for the chain. The catalogue has the errors of K05.
+func New(chain *evidence.Writer, written *evidence.Reader, catalogue *problem.Catalogue) *Journal {
+	return &Journal{chain, written, catalogue}
 }
 
-// conversationFields are those of k05.conversation.
+// conversationFields are those of k05.conversation. An erasure has several conversations and its request, every
+// other change has one.
 type conversationFields struct {
-	Conversation wire.ID        `json:"conversation"`
-	Change       string         `json:"change"`
-	Reason       endings.Reason `json:"reason"`
-	Questions    int            `json:"questions"`
-	Request      wire.ID        `json:"request,omitzero"`
+	Conversation  wire.ID        `json:"conversation,omitzero"`
+	Conversations []wire.ID      `json:"conversations,omitempty"`
+	Change        string         `json:"change"`
+	Reason        endings.Reason `json:"reason"`
+	Questions     int            `json:"questions"`
+	Request       wire.ID        `json:"request,omitzero"`
 }
 
 // Closed implements endings.Chain.
@@ -54,7 +60,35 @@ func (j *Journal) Destroyed(ctx context.Context, ending endings.Ending) error {
 // it is another run.
 func (j *Journal) end(ctx context.Context, change string, ending endings.Ending) error {
 	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: conversationFields{
-		ending.Conversation, change, ending.Reason, ending.Questions, ending.Request,
+		Conversation: ending.Conversation, Change: change, Reason: ending.Reason, Questions: ending.Questions,
+	}})
+	return err
+}
+
+// Erased writes that the content of conversations goes because K17 has asked for it. One entry names all of
+// them, at most 200.
+func (j *Journal) Erased(ctx context.Context, request wire.ID, gone []endings.Ending) (wire.EvidenceRef, error) {
+	fields := conversationFields{Change: destroyed, Reason: endings.Erasure, Request: request}
+	for _, each := range gone {
+		fields.Conversations = append(fields.Conversations, each.Conversation)
+		fields.Questions += each.Questions
+	}
+	return j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
+}
+
+// removedFields are those of k05.conversation when claims go because an original is gone.
+type removedFields struct {
+	Conversation wire.ID `json:"conversation"`
+	Change       string  `json:"change"`
+	Reason       string  `json:"reason"`
+	Original     wire.ID `json:"original"`
+	Claims       int     `json:"claims"`
+}
+
+// ClaimsRemoved implements deletions.Chain.
+func (j *Journal) ClaimsRemoved(ctx context.Context, conversation, original wire.ID, claims int) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: removedFields{
+		conversation, claimsRemoved, sourceDeleted, original, claims,
 	}})
 	return err
 }
@@ -71,9 +105,16 @@ func (j *Journal) Endings(
 		if fields.Change != closed && fields.Change != destroyed {
 			return nil
 		}
-		return take(endings.Ending{
-			Conversation: fields.Conversation, Reason: fields.Reason, Request: fields.Request,
-			Questions: fields.Questions, Recorded: true,
-		}, fields.Change == destroyed)
+		ended := fields.Conversations
+		if fields.Conversation != "" {
+			ended = []wire.ID{fields.Conversation}
+		}
+		for _, each := range ended {
+			ending := endings.Ending{Conversation: each, Reason: fields.Reason, Recorded: true}
+			if err := take(ending, fields.Change == destroyed); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k11-action-types.yaml by tools/contracts/generate.py",
  "contract": "k11.action-types.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k03",
   "k06",
@@ -10,7 +10,7 @@
  ],
  "content": {
   "contract": "k11.action-types.v1",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "addresses": {
    "type": "string",
    "maxLength": 254,
@@ -365,7 +365,9 @@
     "token_lifetime_s": 60,
     "approve": true,
     "content": [],
-    "limits": {},
+    "limits": {
+     "payments.approvals-per-day": 1
+    },
     "parameters": {
      "type": "object",
      "required": [

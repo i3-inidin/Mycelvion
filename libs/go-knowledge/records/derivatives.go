@@ -12,7 +12,8 @@ import (
 )
 
 const (
-	generation      = "SELECT number FROM generation WHERE area = $1 AND state = 'active'"
+	generations     = "SELECT area, number, model, dimensions FROM generation WHERE "
+	active          = generations + "area = $1 AND state = 'active'"
 	firstGeneration = "INSERT INTO generation (area, number, state) VALUES ($1, 1, 'active') ON CONFLICT DO NOTHING"
 
 	derivatives = `SELECT id, kind, area, generation, generator, complete, evidence,
@@ -41,8 +42,7 @@ ON CONFLICT (id, generation) DO UPDATE SET position = excluded.position, page = 
 	retire   = `UPDATE passage SET state = 'retired'
 WHERE object = $1 AND generation = $2 AND state = 'replaced' AND id = ANY($3::uuid[])`
 
-	partitions = `SELECT area, number FROM generation WHERE area = (SELECT area FROM object WHERE id = $1)
-ORDER BY number`
+	partitions     = generations + "area = (SELECT area FROM object WHERE id = $1) ORDER BY number"
 	places         = "SELECT place FROM revision WHERE object = $1 AND place <> '' ORDER BY number"
 	forgetPlaces   = "UPDATE revision SET place = '' WHERE object = $1"
 	forgetPassages = "DELETE FROM passage WHERE object = $1"
@@ -53,10 +53,10 @@ ORDER BY number`
 func (d *Database) Partition(ctx context.Context, area wire.Area) (knowledge.Partition, error) {
 	found := knowledge.Partition{Area: area}
 	err := d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, _ := tx.Query(ctx, generation, string(area))
-		number, err := one(pgx.CollectExactlyOneRow(rows, pgx.RowTo[int]))
-		if number != nil {
-			found.Generation = *number
+		rows, _ := tx.Query(ctx, active, string(area))
+		used, err := one(pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[knowledge.Partition]))
+		if used != nil {
+			found = *used
 		}
 		return err
 	})

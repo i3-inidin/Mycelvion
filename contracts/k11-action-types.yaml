@@ -6,7 +6,8 @@
 #   recipient_domain of K16's limits and the recipients of the detectors.
 # amount: parameter with the amount K03 and the rules look at.
 # derived: defaults that follow from the declaration; a declared value has to be the same.
-# limits: quantities reported to K16, a number or the parameter that holds it.
+# limits: quantities reported to K16, a number or the parameter that holds it. Every type has one at
+#   least: K16 counts every action, and K19 gives no token without a reservation.
 # Parameters are normalised once at declaration (defaults applied, unknown fields rejected, optional
 # members without content left out, NFC strings) before hashing; see K11 LLD 2.2 and the cases in
 # k11-parameter-corpus.yaml. Texts that become headers or names have no control characters, so that
@@ -15,7 +16,7 @@
 # Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 x-mycelvion-consumers: [k03, k06, k16, k20]
-version: 0.5.0
+version: 0.6.0
 addresses:
   # Only the plain form: no display name, quoted part, comment or address of a machine, because two
   # programs could read those differently. Domains with other letters are in their ASCII form.
@@ -180,7 +181,8 @@ types:
     token_lifetime_s: 60
     approve: true
     content: []
-    limits: {}
+    limits:
+      payments.approvals-per-day: 1
     parameters:
       type: object
       required: [payment]

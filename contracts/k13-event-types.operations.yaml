@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.43.0
+version: 0.48.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -90,6 +90,7 @@ types:
       missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
       reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
       proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }
+    persons:
       on_behalf: { type: boolean, personal: true, note: "somebody else opened it for this person" }
   k17.legal-hold:
     version: 1
@@ -131,13 +132,19 @@ types:
       phase: { type: code, values: [started, completed, rolled_back] }
       from: { type: short_text }
       to: { type: short_text }
+  # Two entries of one run for every readiness check (K18 LLD 5.5). The first one also shows that the
+  # evidence chain takes entries. The second one has the results: the items of the installation guide by their
+  # numbers, e.g. R-08 or chain. A check without it was broken off.
   k18.readiness:
-    version: 1
+    version: 2
     writers: [k18]
     fields:
-      result: { type: code, values: [pass, fail] }
-      failed: { type: ref_list, note: "IDs of failed checks, e.g. R-08 (installation guide)" }
-      confirmed_by_person: { type: ref_list, note: "IDs a person confirmed, e.g. R-12" }
+      phase: { type: code, values: [started, completed] }
+      result: { type: code, values: [pass, fail, unknown], note: "completed; the worst of all items" }
+      failed: { type: ref_list, note: "completed" }
+      unknown: { type: ref_list, note: "completed; items the check could not see completely" }
+      confirmed_by_person: { type: ref_list, note: "completed; never who it was, that is in the report" }
+      report_hash: { type: hash, note: "completed; over the report (k18.readiness.v1) as it was written" }
   k18.restore:
     version: 1
     writers: [k18]

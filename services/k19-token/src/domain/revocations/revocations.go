@@ -3,6 +3,7 @@
 package revocations
 
 import (
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -10,6 +11,9 @@ import (
 
 // Scope says what the tokens have in common that a revocation ends.
 type Scope string
+
+// Purpose is that of the runs in which K19 revokes on its own account (k03.catalogues.v1).
+const Purpose = "system.revocations"
 
 // The scopes of the evidence type h.token.revoked. A task is a run, as in k14.halt.v1.
 const (
@@ -52,6 +56,12 @@ type Reach struct {
 // String is the form in which the ledger finds the tokens, e.g. area:finance.
 func (r Reach) String() string { return string(r.Scope) + ":" + r.Target }
 
+// ParseReach reads the form of String.
+func ParseReach(text string) Reach {
+	scope, target, _ := strings.Cut(text, ":")
+	return Reach{Scope: Scope(scope), Target: target}
+}
+
 // Forever is the cut-off for something that never comes back, such as a closed plan: every access token
 // that names it is from before.
 var Forever = time.Date(9999, time.January, 1, 0, 0, 0, 0, time.UTC)
@@ -67,6 +77,8 @@ type Revocation struct {
 	Event wire.ID
 	// Number is its place in the order of all revocations; the ledger gives it.
 	Number int64
+	// Epoch is the one that begins with it, if it ends all tokens because the ledger was restored.
+	Epoch int64
 }
 
 // Basis is what counts for a revocation about a token.

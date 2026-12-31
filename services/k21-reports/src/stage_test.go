@@ -1,4 +1,4 @@
-// The stage of the tests: the running unit with a real database. K02, K03, K13 and K14 are stand-ins;
+// The stage of the tests: the running unit with a real database. K02, K03, K04, K13 and K14 are stand-ins;
 // K03 decides by the rules that every installation starts with (contracts/k03-policies).
 
 package main
@@ -62,6 +62,8 @@ type stage struct {
 	address  string
 	settings map[string]string
 	database *store.Store
+	register *register
+	brakes   *brakes
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -78,9 +80,14 @@ func start(t *testing.T) *stage {
 func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
 	kernel.Rules.Allow(decide)
-	all := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": configuration}
+	register, all := startRegister(t, kernel)
+	brakes, address := startBrakes(t, kernel)
+	all["EVENTS_ADDRESS"], all["CONFIGURATION_FILE"] = "127.0.0.1:1", configuration
+	maps.Copy(all, address)
 	maps.Copy(all, settings)
-	made := &stage{Kernel: kernel, t: t, settings: all, clients: map[string]*client.Client{}}
+	made := &stage{
+		Kernel: kernel, t: t, settings: all, register: register, brakes: brakes, clients: map[string]*client.Client{},
+	}
 	made.unit = kernel.Start(component(), all)
 	made.address = made.unit.Address()
 	return made
@@ -127,13 +134,15 @@ func (s *stage) do(wanted request, into any) string {
 	call, caller := callctx.NewCall("operations"), "k01"
 	if wanted.by == "" {
 		call.Purpose, caller = "system.incidents", wanted.component
+	} else {
+		call.Token = &callctx.Token{Subject: wanted.by, Area: areas[wanted.by]}
 	}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()
 	input := client.Input{
 		Path: map[string]string{"incident": string(wanted.incident)}, Query: wanted.query, Body: wanted.body,
 	}
-	if wanted.body != nil {
+	if wanted.body != nil || wanted.key != "" {
 		key := wanted.key
 		if key == "" {
 			key = string(wire.NewID())
@@ -197,8 +206,8 @@ func (s *stage) said() string {
 	return strings.Join(messages, "\n")
 }
 
-// count returns a number from the database of the unit.
-func (s *stage) count(query string) (found int64) {
+// own returns the database of the unit.
+func (s *stage) own() *store.Store {
 	s.t.Helper()
 	if s.database == nil {
 		steps, err := postgres.Migrations()
@@ -209,13 +218,31 @@ func (s *stage) count(query string) (found int64) {
 			s.t.Fatal(err)
 		}
 	}
-	err := s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+	return s.database
+}
+
+// count returns a number from the database of the unit.
+func (s *stage) count(query string) (found int64) {
+	s.t.Helper()
+	err := s.own().Read(s.t.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(s.t.Context(), query).Scan(&found)
 	})
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	return found
+}
+
+// change changes the database of the unit, for what would otherwise take days.
+func (s *stage) change(statement string) {
+	s.t.Helper()
+	err := s.own().Write(s.t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(s.t.Context(), statement)
+		return err
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // fields returns the fields of an entry of the evidence chain.

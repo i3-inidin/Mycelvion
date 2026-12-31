@@ -1,9 +1,11 @@
-//! Stand-ins for K02, K13 and K14 inside one process, so that tests can let a component write
-//! evidence and follow halts and revocations over real connections. The module exists only behind
-//! the feature `local-kernel`; a running installation has the real ones.
+//! Stand-ins for K02, K13, K14 and K18 inside one process, so that tests can let a component write
+//! evidence, follow halts and revocations and check signatures over real connections. The module
+//! exists only behind the feature `local-kernel`; a running installation has the real ones.
 
 mod chain;
 mod halts;
+mod key_service;
+mod local_keys;
 mod revoked;
 
 use std::sync::Arc;
@@ -16,9 +18,12 @@ use mycelvion_service::{Parts, Provided};
 
 pub use chain::{Chain, Written};
 pub use halts::Halts;
+pub use key_service::KeyService;
+pub use local_keys::LocalKeys;
 pub use revoked::Revoked;
 
-/// The stand-ins of one installation: no entries, no halts, nothing revoked.
+/// The stand-ins of one installation: no entries, no halts, nothing revoked. A component that
+/// checks signatures starts a [`KeyService`] of its own.
 pub struct LocalKernel {
     /// Where they run and every other component can join.
     pub installation: Installation,

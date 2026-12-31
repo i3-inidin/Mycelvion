@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/signed/signedtest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree/treetest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
@@ -36,8 +37,10 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type acceptor struct {
 	*trusttest.Unit
 
-	t        *testing.T
-	kernel   *trusttest.Kernel
+	t      *testing.T
+	kernel *trusttest.Kernel
+	// signed stands in for k13-checkpoint.
+	signed   *signedtest.Register
 	settings map[string]string
 }
 
@@ -48,7 +51,9 @@ func prepare(t *testing.T) *acceptor {
 	settings := storetest.Settings(t, kernel.Installation)
 	settings["LOG_DIR"] = treetest.Volume(t)
 	settings["EVENTS_ADDRESS"] = "127.0.0.1:1" // nobody: entries are taken without the event transport
-	return &acceptor{t: t, kernel: kernel, settings: settings}
+	register := signedtest.New(t, kernel)
+	settings["K13_CHECKPOINT_ADDRESS"] = register.Address
+	return &acceptor{t: t, kernel: kernel, signed: register, settings: settings}
 }
 
 // start returns a unit that is ready.
@@ -270,32 +275,6 @@ func TestWithoutDatabaseOrVolumeNothingIsConfirmed(t *testing.T) {
 	until(t, "written", write("b"))
 	unit.end()
 	chained(t, unit.entries(), 2)
-}
-
-func TestAChangedEntryHaltsTheUnit(t *testing.T) {
-	unit, ctx := start(t), servicetest.Run(t)
-	if _, err := unit.writer("k05", nil).Write(ctx, question("a", "web")); err != nil {
-		t.Fatal(err)
-	}
-	unit.end()
-	const bundle = "epoch-1/tile/entries/000.p/1"
-	content, err := unit.volume().ReadFile(bundle)
-	if err != nil {
-		t.Fatal(err)
-	}
-	changed := strings.Replace(string(content), `"web"`, `"wep"`, 1)
-	if err := unit.volume().WriteFile(bundle, []byte(changed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	unit.run()
-	writer := unit.writer("k05", nil)
-	until(t, "k13.halted.consistency", func() string {
-		_, err := writer.Write(ctx, question("b", "web"))
-		return codeOf(err)
-	})
-	if report := unit.Report(); report.Ready || !strings.Contains(strings.Join(report.Reasons, " "), "consistency") {
-		t.Errorf("report %+v", report)
-	}
 }
 
 func TestTheUnitStartsAndWorksWithoutK02(t *testing.T) {

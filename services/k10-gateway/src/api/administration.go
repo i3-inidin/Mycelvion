@@ -92,8 +92,8 @@ func (a *administration) changeProvider(ctx context.Context, request *server.Req
 	})
 }
 
-// listModels returns all models. K15 and K16 read them on their own account; K01 only shows them to a
-// person who has the right.
+// listModels returns all models. K15, K16 and the quality runner read them on their own account; K01
+// only shows them to a person who has the right.
 func (a *administration) listModels(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	switch {
 	case request.Call.Token != nil:

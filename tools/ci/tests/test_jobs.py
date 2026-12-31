@@ -48,6 +48,33 @@ class Jobs(unittest.TestCase):
         self.assertEqual([job["units"] for job in jobs], ["services/long"])
 
 
+class Affected(unittest.TestCase):
+    """Checks which units a change concerns."""
+
+    NEEDS = {
+        "libs/go-a": set(),
+        "libs/ts-a": {"contracts/a.yaml"},
+        "services/ts-b": {"libs/ts-a"},
+        "services/ts-c": set(),
+    }
+
+    def concerned(self, *changed: str) -> set[str]:
+        """Return the affected units of a small repository."""
+        units = {unit: "go" if "go-" in unit else "typescript" for unit in self.NEEDS}
+        with mock.patch.object(changed_units, "dependencies", self.NEEDS.__getitem__):
+            return changed_units.affected(units, list(changed))
+
+    def test_a_contract_concerns_its_units_and_what_is_built_on_them(self) -> None:
+        self.assertEqual(self.concerned("contracts/a.yaml"), {"libs/ts-a", "services/ts-b"})
+        self.assertEqual(self.concerned("contracts/b.yaml"), set())
+
+    def test_the_tools_of_a_language_concern_all_its_units(self) -> None:
+        typescript = {unit for unit in self.NEEDS if "ts-" in unit}
+        self.assertEqual(self.concerned("tools/typescript/pnpm-lock.yaml"), typescript)
+        self.assertEqual(self.concerned(".nvmrc"), typescript)
+        self.assertEqual(self.concerned(".go-version"), {"libs/go-a"})
+
+
 @unittest.skipIf(os.name == "nt", "the scripts of CI need bash")
 class Checks(unittest.TestCase):
     """Runs check-units.sh with a stand-in for the checks of a language."""

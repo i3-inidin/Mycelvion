@@ -19,7 +19,7 @@ func composed(t *testing.T, change func(units *installation.Installation)) file 
 		t.Fatal(err)
 	}
 	change(units)
-	text, err := New(units, "/stand", "test", []string{"k01"}).composeFile()
+	text, err := New(units, "/stand", "test", []string{"k01-front"}).composeFile()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 			if units.Units[index].Workload == "k10" {
 				units.Units[index].Outside = "model providers"
 			}
-			outward[units.Units[index].Workload] = units.Units[index].Outside != ""
+			outward[units.Units[index].Workload] = units.Units[index].Outside != "" || units.Units[index].Door != ""
 		}
 	})
 	if !content.Networks[platform].Internal {
@@ -68,7 +68,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 		if !inside || !each.ReadOnly {
 			t.Errorf("%s is not closed or not in the network of the platform: %+v", name, each)
 		}
-		if _, reaches := each.Networks[openNetwork]; reaches != (outward[name] || name == edgeName) {
+		if _, reaches := each.Networks[openNetwork]; reaches != outward[name] {
 			t.Errorf("%s reaches the outside: %v", name, reaches)
 		}
 		address := each.Networks[platform].Address
@@ -82,7 +82,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 // foreign reports whether a container has no place in the network of the platform.
 func foreign(name string) bool {
 	return strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner") ||
-		name == outside.CustomerName || name == outside.ProviderName
+		slices.Contains([]string{outside.CustomerName, outside.ProviderName, supplierName}, name)
 }
 
 func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
@@ -94,12 +94,30 @@ func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
 	if aliases := customer.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"idm.example.org"}) {
 		t.Errorf("the program before Keycloak is known as %q", aliases)
 	}
-	edge := content.Services[edgeName]
-	if aliases := edge.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"mycelvion.example.org"}) {
-		t.Errorf("the edge of K01 is known as %q", aliases)
+	if aliases := content.Services[supplierName].Networks[openNetwork].Aliases; !slices.Equal(
+		aliases, []string{"tsa.example.org"},
+	) {
+		t.Errorf("those from whom the operator buys are known as %q", aliases)
 	}
-	if last := edge.Entry[len(edge.Entry)-1]; last != "edge" || edge.Volumes[0].Target != "/stand" {
-		t.Errorf("the edge runs %q from %+v", edge.Entry, edge.Volumes)
+	if last := customer.Entry[len(customer.Entry)-1]; last != "customer" || customer.Volumes[0].Target != "/stand" {
+		t.Errorf("the program before Keycloak runs %q from %+v", customer.Entry, customer.Volumes)
+	}
+}
+
+func TestAnOuterDoorHasAHostAndItsCertificate(t *testing.T) {
+	content := composed(t, func(*installation.Installation) {})
+	entrance := content.Services["k01"]
+	if aliases := entrance.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"mycelvion.example.org"}) {
+		t.Errorf("K01 is known outside as %q", aliases)
+	}
+	hasSettings(t, entrance, map[string]string{
+		"MYCELVION_K01_OUTSIDE_LISTEN":           ":443",
+		"MYCELVION_K01_OUTSIDE_CERTIFICATE_FILE": "/run/door/identity.pem",
+		"MYCELVION_K01_ISSUER":                   "https://mycelvion.example.org",
+	})
+	last := entrance.Volumes[len(entrance.Volumes)-1]
+	if last.Target != "/run/door" || !last.ReadOnly || !strings.HasSuffix(last.Source, "outside/doors/people") {
+		t.Errorf("K01 finds the certificate in %+v", last)
 	}
 }
 
@@ -178,7 +196,7 @@ func TestEveryUnitReportsToTheCollector(t *testing.T) {
 	content := composed(t, func(*installation.Installation) {})
 	for name, each := range content.Services {
 		_, inside := each.Networks[platform]
-		if !inside || slices.Contains([]string{databaseName, eventsName, edgeName}, name) {
+		if !inside || slices.Contains([]string{databaseName, eventsName}, name) {
 			continue
 		}
 		setting := "MYCELVION_" + strings.ToUpper(name[:3]) + "_K15_COLLECTOR_ADDRESS"

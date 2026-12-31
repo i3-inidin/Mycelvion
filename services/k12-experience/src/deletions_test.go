@@ -4,8 +4,6 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,20 +11,12 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
-	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 )
-
-// place is an entry of somebody else in the evidence chain.
-var place = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
 
 // layer stands for K09.
 type layer struct {
@@ -52,20 +42,7 @@ func (l *layer) serves(s *stage, settings map[string]string) {
 
 // speaks connects K09 and the unit with a real event transport.
 func (l *layer) speaks(s *stage, settings map[string]string) {
-	carrier := eventstest.Start(s.t, s.Installation,
-		transport.Unit{Workload: "k12", Publishes: api.Events, Follows: []transport.Follow{
-			{Provider: knowledge.Events, Subject: knowledge.Originals},
-			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
-		}},
-		transport.Unit{Workload: "k09-ingest", Publishes: knowledge.Events})
-	maps.Copy(settings, carrier.Settings())
-	connect := func(_ context.Context, base *unit.Base) (err error) {
-		l.bus, err = events.Connect(base, knowledge.Events)
-		return err
-	}
-	if _, err := unittest.Run(s.t, s.Installation, "k09-ingest", carrier.Settings(), connect); err != nil {
-		s.t.Fatal(err)
-	}
+	l.bus = s.joins(s.carry(settings), "k09-ingest", knowledge.Events)
 }
 
 // list answers from the deletion log, two deletions at a time.
@@ -98,14 +75,7 @@ func (l *layer) deletes(failure string, gone ...wire.ID) {
 // says publishes an event of K09.
 func (l *layer) says(t *testing.T, kind string, data map[string]any) {
 	t.Helper()
-	data["evidence"] = place
-	event, err := l.bus.New(wire.NewID(), kind, data)
-	if err == nil {
-		err = l.bus.Publish(t.Context(), event)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	publish(t, l.bus, kind, data)
 }
 
 // uses records a run that has used passages of some originals, with a correction by the person.
@@ -232,7 +202,7 @@ func TestEveryNightTheDeletionsAreCompared(t *testing.T) {
 func TestSomebodyHearsThatNothingIsCompared(t *testing.T) {
 	k09 := &layer{}
 	s := start(t, k09.serves)
-	noticed := func() bool { return strings.Contains(fmt.Sprint(s.unit.Report().Notices), "deletions") }
+	noticed := func() bool { return s.noticed("deletions") }
 	if noticed() {
 		t.Error("a notice on the first day")
 	}

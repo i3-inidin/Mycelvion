@@ -108,6 +108,29 @@ func (j *Journal) Changed(
 	return put(ctx, tx, entryKind, wire.NewID(), entry)
 }
 
+// Prove writes what a person did with an incident into the evidence chain at once, because nothing of it
+// may take effect without its proof. The event follows after the transaction.
+func (j *Journal) Prove(
+	ctx context.Context, tx pgx.Tx, incident incidents.Incident, change incidents.Change,
+) (wire.EvidenceRef, error) {
+	reference, err := j.chain.Write(ctx, evidence.Entry{Type: incidentEntry, Fields: fieldsOf(incident, change)})
+	if err != nil {
+		return reference, err
+	}
+	if err := j.notes.Proven(ctx, tx, incident.ID, reference); err != nil {
+		return reference, err
+	}
+	about := newsOf(incident, change)
+	if about == nil {
+		return reference, nil
+	}
+	event, err := j.event(*about, reference)
+	if err != nil {
+		return reference, err
+	}
+	return reference, put(ctx, tx, eventKind, event.ID, ready{Event: event})
+}
+
 // check reports whether an entry and its event will be taken.
 func (j *Journal) check(entry waiting) error {
 	written, err := json.Marshal(entry.Fields)

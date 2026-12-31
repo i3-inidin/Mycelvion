@@ -93,6 +93,9 @@ type Book interface {
 	// SaveAdmission keeps an admission, proves what happened to it and announces it. It returns the
 	// admission with its proof.
 	SaveAdmission(ctx context.Context, happened Event, admission Admission) (Admission, error)
+	// NamespaceTaken says whether an application besides an entry has a namespace and is in force in some
+	// area. Nobody else can take the namespace before this change has ended.
+	NamespaceTaken(ctx context.Context, namespace string, entry wire.ID) (bool, error)
 	// AddRevalidation keeps that an incident has an admission tested again. It returns false when the
 	// incident has done that before.
 	AddRevalidation(ctx context.Context, admission, incident wire.ID) (bool, error)

@@ -15,12 +15,15 @@ type Work string
 const (
 	// Derive makes text and passages of a revision.
 	Derive Work = "derive"
+	// Embed gives the passages of a revision their vectors.
+	Embed Work = "embed"
 	// Remove takes a deleted object out of every store.
 	Remove Work = "remove"
 )
 
-// Works are all kinds of work.
-var Works = []Work{Derive, Remove}
+// Works are all kinds of work. Each has workers of its own, so that what one of them waits for does not hold
+// up the others.
+var Works = []Work{Derive, Embed, Remove}
 
 // Job is work that a worker has taken on. Its ticket is only good until the work is given to somebody
 // else or is no longer needed.

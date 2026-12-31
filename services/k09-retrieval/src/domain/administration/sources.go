@@ -51,6 +51,7 @@ type Configured struct {
 	Trust    knowledge.Trust `json:"trust"`
 	State    knowledge.State `json:"state"`
 	LastSync wire.Timestamp  `json:"last_sync,omitzero"`
+	LeftOut  int             `json:"left_out,omitzero"`
 }
 
 // sourceEntry has the fields of the evidence type k09.source. The hash covers all settings of the
@@ -69,6 +70,7 @@ func Describe(source knowledge.Source, sync knowledge.Sync, classes *catalogue.C
 	class, _ := source.DefaultClass(classes)
 	described := Configured{
 		Source: source, Trust: source.Trust(), State: source.StateAt(time.Now(), sync, source.MaxAge(class)),
+		LeftOut: sync.LeftOut,
 	}
 	if !sync.Reported.IsZero() {
 		described.LastSync = wire.At(sync.Reported)

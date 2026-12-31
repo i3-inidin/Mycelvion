@@ -1,0 +1,69 @@
+# Texts in English for the masking (K10 LLD 4). [KIND:value] marks what the program has to find.
+# Persons are invented; numbers and addresses are invented or published as examples.
+
+[PERSON:Anna Schmidt] has signed the contract with the supplier.
+Please send the minutes to [PERSON:Thomas Becker] and [PERSON:Maria Rossi] before Friday.
+[PERSON:Peter Johnson] told [PERSON:Laura Miller] that the delivery would be late.
+The complaint of [PERSON:Michael Brown] was answered by [PERSON:Sarah Wilson] on Monday.
+According to [PERSON:Emma Thompson], the budget for next year is not approved yet.
+[PERSON:Jürgen Müller] works in our office in Hamburg and reports to [PERSON:Claudia Weber].
+We met [PERSON:Pierre Dubois] and [PERSON:Sophie Martin] at the fair in Lyon.
+[PERSON:Carlos García] asked for a new laptop because the old one is broken.
+The new head of sales is [PERSON:Elena Petrova], who joined us from a competitor.
+[PERSON:Kristjan Tamm] and [PERSON:Liis Kask] prepare the training in Tallinn.
+Dear Mr [PERSON:Anderson], thank you for your letter.
+Dear Ms [PERSON:Novak], your order has been shipped.
+The doctor, Dr. [PERSON:Hoffmann], has confirmed the date.
+[PERSON:David Smith] cancelled his subscription and wants the money back.
+Can you ask [PERSON:Julia Fischer] whether she has the signed offer?
+[PERSON:Robert Taylor] is ill until Wednesday; [PERSON:Karen White] takes over his customers.
+The interview with [PERSON:Ahmed Hassan] is moved to Thursday.
+[PERSON:Olivia Harris] complained that nobody had called her back.
+Our contact at the bank is [PERSON:Stefan Wagner], and his assistant is [PERSON:Nina Koch].
+Hi [PERSON:Daniel], could you look at the attached invoice?
+[PERSON:Isabella Conti] has been an employee of the company since 2019.
+The accident was reported by [PERSON:James O'Connor] and [PERSON:Mark Davis].
+[PERSON:Hannah Lewis] would like to change her working hours from March on.
+[PERSON:William Clark] approved the travel expenses of [PERSON:Alice Walker].
+Regards, [PERSON:Martin Schulz]
+
+You can reach me at [EMAIL:anna.schmidt@example.org] or [EMAIL:a.schmidt+orders@mail.example.com].
+The old address [EMAIL:o'brien@firma.local] does not work any more.
+Write to [EMAIL:JUERGEN_MUELLER@EXAMPLE.DE] if the link has expired.
+Contact: [EMAIL:info-2026@bücher.example], open from 9 to 5.
+
+Her number is [PHONE:+49 30 23125 014], but she is in a meeting.
+Call us at [PHONE:030 23125 099] during office hours.
+The office in London has the number [PHONE:+44 20 7946 0018].
+Phone: [PHONE:(212) 555-0142], extension 7.
+My mobile is [PHONE:+372 5555 0100] and I am in Tallinn.
+Fax: [PHONE:0043 1 234567890]
+
+Transfer the amount to [IBAN:DE89 3704 0044 0532 0130 00] within ten days.
+The account [IBAN:EE382200221020145685] belongs to the foundation.
+The refund went to [IBAN:GB82 WEST 1234 5698 7654 32] last week.
+IBAN: [IBAN:FR14 2004 1010 0505 0001 3M02 606]
+Their IBAN is [IBAN:NL91 ABNA 0417 1643 01], but the bank rejects it.
+
+He lives at [ADDRESS:12 Main Street, Springfield, IL 62704] with his family.
+Send the parcel to [ADDRESS:221B Baker Street, London NW1 6XE], please.
+The flat is at [ADDRESS:4 Elm Road] near the station.
+Our customer moved to [ADDRESS:Hauptstraße 5, 10115 Berlin] in May.
+The new address is [ADDRESS:Unter den Linden 77, 10117 Berlin] from June on.
+She has an apartment at [ADDRESS:Pärnu mnt 10, 10148 Tallinn] and rents it out.
+The workshop at [ADDRESS:Goethestr. 12a] is closed.
+
+Her passport number is [ID:C01X00T47] and expires next year.
+The tax ID [ID:12 345 678 901] is missing on the form.
+His social security number is [ID:078-05-1120], as he told us.
+Driving licence no. [ID:B072RRE2I55] was issued in Berlin.
+The personal code [ID:38001085718] is needed for the signature.
+Insurance number: [ID:A123456780]
+The payment with the card [ID:4111 1111 1111 1111] was declined.
+
+The quarterly report is due on Friday.
+Delivery takes 14 days and costs 250 euros.
+Spring 2026 was warm in Berlin.
+Release 4.3.0 needs 2,048 MB of memory.
+Dear customer, the shop is closed on Monday.
+The tax for 2025 was 12,400 euros, 3 percent more than the year before.

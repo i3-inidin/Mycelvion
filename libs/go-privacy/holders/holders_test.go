@@ -35,6 +35,14 @@ func TestAHolderIsFoundByItsUnits(t *testing.T) {
 	}
 }
 
+func TestOnlyTheDirectoryIsAskedFirst(t *testing.T) {
+	for _, each := range All() {
+		if each.First != (each.Component == "k02") {
+			t.Errorf("%s is asked first: %t", each.Component, each.First)
+		}
+	}
+}
+
 func TestTheChainHasARingForEveryYear(t *testing.T) {
 	chain, _ := Find("k13")
 	if len(chain.Rings) != 1 || chain.Rings[0] != (Ring{"k13.person", PerYearAndClass}) {

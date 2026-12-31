@@ -4,17 +4,17 @@
 
 Keeps what may run on the platform: agents, models, tools, skills, knowledge spaces, apps and workflows, with their versions and with their admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
 
-Built so far: the entries, with who answers for them, their versions, admissions by two people, what happens to an admission after that, the block of an agent because of an incident until K08 has tested it again, and the check with which components ask whether something may run. Every other operation answers `k04.unavailable.not_built`. So does a request for the admission of a people-related agent, because K17 is not connected yet.
+Built so far: the entries, with who answers for them, their versions, admissions by two people, what happens to an admission after that, the block of an agent because of an incident until K08 has tested it again, and the check with which components ask whether something may run. Not built are the directory of agents, the list of external agents, `getSkill`, and the admission of people-related agents; all of them answer `k04.unavailable.not_built`. The [LLD](../../docs/components/K04-registry-marketplace/lld.md) says in section 9 what each of them waits for.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.7 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
+| `k04.registry.v1` | 0.10 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
 | `k04.manifest.v1` | 0.2 | checked when a version is registered |
 | `k04.events.v1` | 0.2 | published: `k04.entry.changed`, `k04.admission.changed` |
-| `k08.builder.v1` | 0.3 | called: `getTestRun`, for agents of the platform |
-| `k08.events.v1` | 0.2 | followed: results of revalidations |
+| `k08.builder.v1` | 0.4 | called: `getTestRun`, for agents of the platform |
+| `k08.events.v1` | 0.3 | followed: results of revalidations |
 | `k21.report.v1` | 0.2 | followed: consequences of incidents, for `revalidate` |
 | `k02.identity.v1`, `k03.decision.v1`, `k03.catalogues.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

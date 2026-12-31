@@ -1,0 +1,306 @@
+{
+ "$comment": "@generated from contracts/error-reasons.yaml contracts/k20-errors.yaml by tools/contracts/generate.py",
+ "contract": "k20.errors.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "all"
+ ],
+ "errors": [
+  {
+   "code": "forbidden.token_invalid",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The request has no valid action token: missing, forged, expired, revoked, of an earlier epoch, not consumed at K19, or used here before. K11 checks and consumes a token before it sends, so this points to a fault in K11, to a replay, or to somebody who goes around K11.",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.token_mismatch",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The action token is valid, but for something else: action type, tool, target, plan step or area differ from what the request does. Compare the declaration in K11 with the routes and targets in the configuration of the guardian, first of all after a new version of the tool.",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.receipt_invalid",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The execution receipt of K11 is missing, one of its two signatures is not valid, or it belongs to another token, action or target. Check whether the sender really is K11.",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.content_mismatch",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The content of the request is not the one that was decided: the hash the guardian computed from it is not that of the action token or of the receipt. Either something changed it after the decision, or adapter and guardian read a parameter differently (K20 LLD 2.1).",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.prohibited_content",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "The guardian's own detectors found something that a prohibition of the rulebook forbids; the entry h.guardian names the rules. K11 has let it pass, so also check why its detectors did not find it.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.limit",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "The agent has sent as much to this recipient or domain in 24 hours as the guardian allows. If more is intended, change the limits in the configuration of the guardian; many people at once are reached with a campaign of K07 and not with single messages.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.unsupported_request",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The guardian does not know this request, or it can be read in more than one way: route, query, header, content type or body. The log names what it was. Compare the routes in the configuration of the guardian with those of the adapter in K11.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.template_mismatch",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "A message with a one-time code differs from its template, has more than one recipient or came too often to one address (K20 LLD 2.2). Compare the template in the configuration of the guardian with the version of k01-front.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.rules",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The guardian has no prohibitions it can rely on: K11 did not give its rule documents, a signature of one is not valid, or one cannot be evaluated. It lets nothing pass without them. Check K11 and the rule document that the log names.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.memory",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The database of the guardian does not answer, so it cannot tell whether a token was used before or a limit is reached. Nothing passes until it does. Check the database, then the way to it.",
+   "alert": "page"
+  },
+  {
+   "code": "unavailable.target",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The target could not be reached, or it did not prove who it is with the trust anchor in the configuration of the guardian. Nothing was forwarded. Check the target, its certificate and the way from the guardian to it.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.no_answer",
+   "status": 502,
+   "title": "No answer",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The guardian has forwarded the request, but no complete answer of the target came back in time. Nobody knows whether the target has acted. K11 keeps the execution as unresolved and finds out (K11 LLD 2.4); do not send it again by hand.",
+   "alert": "warning"
+  },
+  {
+   "code": "invalid.context",
+   "status": 400,
+   "title": "The mandatory context of the call is missing or malformed",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The caller sent no or a malformed purpose, run or trace header (interface catalogue 3). Check the version of the calling component.",
+   "alert": "warning"
+  },
+  {
+   "code": "invalid.request",
+   "status": 400,
+   "title": "The request does not match the contract",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The body, a parameter or a header does not match the contract; the field path is in the detail. Check that caller and provider run versions that fit together.",
+   "alert": "warning"
+  },
+  {
+   "code": "invalid.not_found",
+   "status": 404,
+   "title": "Not found",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The object does not exist, or the caller may not know that it exists.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.identity",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "The certificate or the access token did not pass the checks. The exact check is in the log and the evidence entry of the refusing component.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.edge",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The calling component is not a consumer of this operation (contract, x-mycelvion-consumers). Either the package is wired wrongly or a component is misused.",
+   "alert": "page"
+  },
+  {
+   "code": "forbidden.denied",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "A right, a rule or a decision does not allow this. The exact reason is in the evidence entry of the refusing component; the caller learns only the class.",
+   "alert": "none"
+  },
+  {
+   "code": "halted.halt",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "A halt of the kill switch covers this call. See the active halts in K14.",
+   "alert": "none"
+  },
+  {
+   "code": "halted.halt_state",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "There has been no fresh halt state from K14 for 30 seconds, so the component halted itself. Check K14 and the network path to it.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.evidence",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The evidence chain (K13) did not confirm the entry in time, so nothing took effect (I-03). Check K13 first, then the network path.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.keys",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "The key service (K18) did not answer or is halted. Check K18 and its key store.",
+   "alert": "page"
+  },
+  {
+   "code": "halted.provider",
+   "status": 503,
+   "title": "Halted",
+   "retryable": true,
+   "reaction": "halt",
+   "person_message": "paused",
+   "admin_message": "A component this one depends on is halted, or something needed to check a call is missing, e.g. the verification keys or the list of revoked identities. The origin is in the error itself.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.provider",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.overloaded",
+   "status": 429,
+   "title": "Busy",
+   "retryable": true,
+   "reaction": "wait_once",
+   "wait_ms": 1000,
+   "person_message": "try_again_later",
+   "admin_message": "The queue of the component is full; the request was refused at once instead of waiting. Check load, queue length and the number of instances.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.deadline",
+   "status": 503,
+   "title": "Not enough time left",
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The remaining time of the run was too short for this operation, so it was not started. Look for the slow step earlier in the same run.",
+   "alert": "warning"
+  },
+  {
+   "code": "unavailable.not_built",
+   "status": 501,
+   "title": "Not available yet",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_available_yet",
+   "admin_message": "The operation is part of the contract, but this version of the component does not contain it yet.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.idempotency",
+   "status": 409,
+   "title": "The same key was used for something else",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The caller sent an Idempotency-Key it had already used for a request with another content. The first request stands, the second had no effect. This is a fault of the calling component.",
+   "alert": "warning"
+  },
+  {
+   "code": "internal.bad_response",
+   "status": 502,
+   "title": "An answer inside the platform was not valid",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "A provider's answer did not match its contract and was not used. Provider, operation and field path are in the log. Check that the versions of both components fit together.",
+   "alert": "page"
+  },
+  {
+   "code": "internal.unexpected",
+   "status": 500,
+   "title": "Unexpected error",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "An error the component does not know by name. Its text is in the component's log under the same run ID; please report it.",
+   "alert": "page"
+  }
+ ]
+}

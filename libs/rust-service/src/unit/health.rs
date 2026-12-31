@@ -154,6 +154,12 @@ impl Health {
         }
     }
 
+    /// Reports whether the unit is ready, and the number of its notices.
+    pub(super) fn summary(&self) -> (bool, usize) {
+        let report = self.report();
+        (report.ready, report.notices.len())
+    }
+
     /// Answers `/livez`, `/readyz` and `/version`.
     fn answer(&self, path: &str) -> Response<Full<Bytes>> {
         match path {

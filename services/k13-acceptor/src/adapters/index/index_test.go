@@ -2,7 +2,6 @@ package index
 
 import (
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -82,8 +81,8 @@ func TestARoundIsRecordedWithItsContent(t *testing.T) {
 	if err != nil || len(found) != 2 || found[chain.Key{Source: source, Key: "e"}] != 4 {
 		t.Errorf("found %v, %v", found, err)
 	}
-	if leaf, err := index.Leaf(t.Context(), 4); err != nil || leaf != second[1].Leaf {
-		t.Errorf("leaf %s, %v", leaf, err)
+	if at, differs, err := index.Differs(t.Context(), append(first, second...)); differs || err != nil {
+		t.Errorf("the index says something else about entry %d, %v", at, err)
 	}
 }
 
@@ -117,12 +116,6 @@ func TestRestoredEntriesHaveNoKeys(t *testing.T) {
 	}
 	if contents, err := index.Contents(t.Context(), 0); err != nil || len(contents) != 0 {
 		t.Errorf("content %q, %v", contents, err)
-	}
-}
-
-func TestAMissingEntryIsAContradiction(t *testing.T) {
-	if _, err := open(t, 1).Leaf(t.Context(), 7); !errors.Is(err, chain.ErrContradiction) {
-		t.Errorf("error %v", err)
 	}
 }
 

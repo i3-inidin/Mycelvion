@@ -8,18 +8,24 @@ What is built:
 
 - **Rules:** those of the configuration come into force with their proof, and people read them and propose others.
 - **Signals:** the unit follows the events of K02, K06, K11, K12, K13, K15 and K20, makes signals of them and groups them into incidents with their severity. Every incident is proven, and other components hear of it. A notification is handed to K01.
-
-Not built yet: who answers for an agent or a tool (every incident says `owners_unknown` and goes to operations), and halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
+- **Responsibility:** K02 says who answers for an agent, K04 for a tool. When they do not answer, the incident opens all the same, operations is told, and the unit asks again.
+- **Halts:** when a rule asks for one, K14 is ordered to halt the agent, the tool or the action type. The halt counts as done when K14 has answered. An order that K14 does not take is an incident of its own, and is repeated until K14 answers.
+- **Incidents for people:** those who answer for an agent or a tool see its incidents, operations and auditors those of their area, and K03 decides about each. They acknowledge and close incidents. K08 reads the signals of an incident for a revalidation.
+- **Reports:** everybody who is signed in reports the behaviour of an agent or a tool. The report is a signal like the others, takes effect only with its proof, and the answer does not say whether the agent or tool exists.
+- **Revalidation:** by rule, or because somebody who handles the incident asks for it, K04 is asked to block the agent until it has passed its tests again. The incident is `revalidating` when K04 has reported the block, and `acknowledged` when the agent runs again. If K04 does not report it in time, the revalidation has failed, which is an incident of its own. An agent that is not admitted, or that runs outside the platform and has no tests, is not blocked: the incident says so, and nothing else follows.
+- **Obligations:** somebody has to acknowledge an incident, K11 has to find out how an execution ended, an agent needs a new responsible person, a passed revalidation has to be confirmed, and an admission has to be renewed before its last day. Those who answer for it see until when. What nobody has done in time is an incident.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k21.incidents.v1` | 0.3 | provided |
+| `k21.incidents.v1` | 0.4 | provided |
 | `k21.report.v1` | 0.2 | published |
 | `k21.configuration.v1` | 0.1 | read at the start |
-| `k02.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
-| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k02.events.v1`, `k04.events.v1`, `k06.events.v1`, `k08.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
+| `k04.registry.v1` | 0.10 | called for those who answer for a tool or another entry, and for the admission of an agent |
+| `k14.halt.v1` | 0.5 | called to order halts, and followed |
+| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
@@ -27,7 +33,7 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. They speak as the components whose events the unit follows. K02, K03, K13 and K14 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. They speak as the components whose events the unit follows. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with. The tests themselves play K04, K14 and what K02 knows of agents.
 
 ## Configuration
 
@@ -36,6 +42,8 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K21_CONFIGURATION_FILE` | – | File with the configuration of the installation |
+| `MYCELVION_K21_K04_ADDRESS` | – | Address of the registry |
+| `MYCELVION_K21_FACTS_ADDRESS` | `K02_ADDRESS` | Address of K02's directory, if the installation runs it apart |
 
 The configuration is a JSON document of the contract [`k21.configuration.v1`](../../contracts/k21-configuration.schema.yaml). It says what follows from which signals. The product brings a rule for every signal ([`product.json`](src/config/product.json)), so `{}` is enough to begin with. An installation writes only what it wants to have otherwise:
 
@@ -76,6 +84,10 @@ Health as in every unit. One log line per request, without content.
 | Notice in the health report | Meaning |
 |---|---|
 | `rules of the configuration` | New or changed rules are not in force yet, because the evidence chain does not have them. The rules of before count, and the unit tries again every 5 seconds. A new installation takes signals only when its first rules are in force; until then they wait at the event transport |
+| `work that is due: owners` | K02 or K04 cannot say who answers for some incidents. Only operations was told of them; the unit asks again, at first after seconds and then every 5 minutes |
+| `work that is due: halts` | K14 has not taken orders to halt something. **What should be halted still runs**, and there is a critical incident about it. The unit repeats the orders every few seconds for up to 24 hours. Halt it at K14 as soon as a node there answers |
+| `work that is due: revalidations` | K02 does not say which entry of the registry an agent has, so K04 has not been asked to block it. **The agent still runs.** After the time of the configuration there is a critical incident about it |
+| `work that is due: renewals` | K04 does not say who answers for an entry whose admission ends soon, so nobody has been reminded yet. The unit asks again |
 | `evidence of incidents` | Entries wait because K13 does not take them. Incidents open all the same; their events wait for the entries |
 | `events of incidents` | Events wait because the event transport does not take them, so K01 has not told anybody yet |
 | `events` | The unit cannot follow the events of others, or has refused one that does not match its contract |
@@ -84,9 +96,10 @@ A signal that names something in a form that no contract can carry counts withou
 
 | What does not answer | What the unit does |
 |---|---|
-| K02, K03 | Requests answer `halted.provider` |
-| K13 | No rule changes: `halted.evidence`. Signals go on, see the notice above |
-| K14 | Requests answer `halted.halt_state`, and the unit is not ready |
+| K02, K03 | Requests answer `halted.provider`: nobody sees or changes incidents and rules. Signals go on |
+| K13 | No rule changes, and nobody reports something or handles an incident: `halted.evidence`. Signals go on, see the notice above |
+| K14 | Signals and reports go on; halts wait, see the notice above. K03 decides nothing without K14, so nobody sees or changes incidents after some seconds |
+| K02, K04 | An incident opens without its owners, and no agent is blocked for its tests, see the notices above |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
 | Event transport | Signals wait there, up to 7 days |
 
@@ -95,4 +108,9 @@ A signal that names something in a form that no contract can carry counts withou
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - K03 decides who reads the rules (`incident.read`) and who proposes one (`incident.manage`). A proposal only watches; it counts when the operator has put it into the configuration.
 - No rule and no version of a rule is in force without its entry in the evidence chain.
+- Only K08 reads an incident without a person behind the call, and never what people wrote.
+- Somebody who may not read an incident gets the same answer as for one that does not exist.
+- K21 keeps who reported something or wrote a note, only for requests of these people about their own data, and shows it to nobody.
+- The unit checks no halts itself: people have to be able to report something while everything else stands still.
+- K21 orders halts only by a rule that is in force, on its own account and never for the whole installation. It cannot release one.
 - No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.

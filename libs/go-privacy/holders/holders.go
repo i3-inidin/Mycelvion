@@ -52,6 +52,9 @@ type Holder struct {
 	// confirm then that it has data of a person who asks for access.
 	Export *Export `json:"export"`
 	Rings  []Ring  `json:"rings"`
+	// First says that K17 asks this one before all others in an erasure, because nobody can act under the
+	// pseudonym any more after it.
+	First bool `json:"first"`
 }
 
 // All returns every holder.

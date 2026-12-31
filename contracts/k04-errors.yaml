@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k04.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.2
+version: 0.3.0
 description: >
   Errors of the registry (K04 LLD 6). Codes that every component has are in error-reasons.yaml.
 errors:
@@ -51,6 +51,16 @@ errors:
     admin_message: >
       Another active entry of the same kind and area stands for the same subject. Register a version
       there, or retire that entry first.
+    alert: none
+  - code: conflict.namespace_taken
+    status: 409
+    title: Another application uses these names already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The names of action types have one meaning in the whole installation, so only one admitted
+      application can have the namespace of a package. Its author chooses another one, or the admission of
+      the other application is revoked first.
     alert: none
   - code: conflict.state
     status: 409

@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -41,8 +40,7 @@ type Identity interface {
 
 // Ways implements calls.Ways.
 type Ways struct {
-	hosts     []string
-	outside   *http.Client
+	hosts     map[string]*http.Client
 	identity  Identity
 	catalogue *problem.Catalogue
 
@@ -61,11 +59,14 @@ type way struct {
 
 // New returns the ways to some hosts and to every model server of the installation. A host is written
 // in lower case and with a port only if that is not 443. Its certificate has to come from one of the
-// given authorities; those of the operating system do not count.
-func New(hosts []string, anchors *x509.CertPool, identity Identity, catalogue *problem.Catalogue) *Ways {
-	return &Ways{
-		hosts: hosts, identity: identity, catalogue: catalogue, programs: map[string]*http.Client{},
-		outside: clientWith(&http.Transport{
+// authorities given for it. They are never nil, because then those of the operating system would count.
+func New(hosts map[string]*x509.CertPool, identity Identity, catalogue *problem.Catalogue) *Ways {
+	made := &Ways{
+		identity: identity, catalogue: catalogue,
+		hosts: map[string]*http.Client{}, programs: map[string]*http.Client{},
+	}
+	for host, anchors := range hosts {
+		made.hosts[host] = clientWith(&http.Transport{
 			DialContext:            (&net.Dialer{Timeout: connectTime}).DialContext,
 			TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: anchors},
 			TLSHandshakeTimeout:    connectTime,
@@ -75,8 +76,9 @@ func New(hosts []string, anchors *x509.CertPool, identity Identity, catalogue *p
 			MaxIdleConnsPerHost:    idlePerHost,
 			MaxResponseHeaderBytes: maxHeader,
 			DisableCompression:     true,
-		}),
+		})
 	}
+	return made
 }
 
 // clientWith returns a client that never lets a provider send it to another place.
@@ -96,13 +98,13 @@ func (w *Ways) To(target calls.Target) (calls.Way, error) {
 	host := strings.TrimSuffix(strings.ToLower(address.Host), ":443")
 	found := &way{
 		endpoint: strings.TrimRight(target.Endpoint, "/"), host: host, program: target.Program,
-		client: w.outside, catalogue: w.catalogue,
+		client: w.hosts[host], catalogue: w.catalogue,
 	}
 	if target.Program != "" {
 		found.client = w.programClient(target.Program)
 		return found, nil
 	}
-	if !slices.Contains(w.hosts, host) {
+	if found.client == nil {
 		return nil, w.catalogue.New("forbidden.provider_host",
 			problem.WithCause(fmt.Errorf("%s is not on the list of the operator", host)))
 	}

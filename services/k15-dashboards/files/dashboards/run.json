@@ -1,0 +1,38 @@
+{
+  "uid": "run", "title": "Run", "tags": ["k15"],
+  "description": "Everything that one run has caused in all components",
+  "schemaVersion": 41, "editable": false, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-24h", "to": "now"},
+  "links": [{"type": "dashboards", "title": "Dashboards", "tags": ["k15"], "keepTime": true}],
+  "templating": { "list": [
+    {"name": "run", "label": "Run", "type": "textbox", "query": ""},
+    {"name": "trace", "label": "Trace", "type": "textbox", "query": ""}
+  ] },
+  "panels": [
+    {
+      "id": 1, "type": "logs", "title": "Log lines",
+      "description": "Lines of all units that belong to the run, the first one on top",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 12}, "datasource": {"type": "loki", "uid": "logs"},
+      "targets": [
+        {"refId": "A", "expr": "{service_name=~\".+\"} | run=\"$run\" | run!=\"\" | line_format \"{{.service_name}}  {{__line__}}  {{.operation}} {{.code}} {{.error}}\""}
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Ascending"}
+    },
+    {
+      "id": 2, "type": "table", "title": "Traces of the run",
+      "description": "A click on a trace shows its steps below",
+      "gridPos": {"x": 0, "y": 12, "w": 24, "h": 6}, "datasource": {"type": "tempo", "uid": "traces"},
+      "targets": [
+        {"refId": "A", "queryType": "traceql", "query": "{ span.run = \"$run\" }", "tableType": "traces", "limit": 50}
+      ],
+      "fieldConfig": {"overrides": [{"matcher": {"id": "byName", "options": "traceID"}, "properties": [{"id": "links", "value": [{"title": "Show the steps", "url": "/d/run?var-run=${run}&var-trace=${__value.raw}"}]}]}]}
+    },
+    {
+      "id": 3, "type": "traces", "title": "Steps",
+      "description": "All steps of one trace: who called whom, how long it took, and where it failed first",
+      "gridPos": {"x": 0, "y": 18, "w": 24, "h": 16}, "datasource": {"type": "tempo", "uid": "traces"},
+      "targets": [
+        {"refId": "A", "queryType": "traceId", "query": "$trace"}
+      ]
+    }
+  ]
+}

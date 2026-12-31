@@ -38,7 +38,7 @@ func component() unit.Component {
 // build opens the register and lets signer and stamper work as long as the unit runs. The unit is ready with
 // its register alone: the acceptor asks it for the last checkpoint before it is ready itself.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
-	settings, err := config.Read(base.Settings)
+	chosen, err := config.Read(base.Settings)
 	if err != nil {
 		return nil, err
 	}
@@ -58,10 +58,10 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	signer := checkpoints.New(base.Name.Installation, checkpoints.Ports{
 		Log: acceptor.New(calls), Register: kept, Keys: vault.New(keys), Publish: sender(bus),
-	}, base.Log)
-	stamper := stamps.New(settings.Interval, stamps.Ports{
+	}, chosen.Known, base.Log)
+	stamper := stamps.New(chosen.Stamps.Interval, stamps.Ports{
 		Register: kept.Stamps(), Publish: sender(bus),
-		Authority: authorities.New(settings.Authorities, settings.Trusted),
+		Authority: authorities.New(chosen.Stamps.Authorities, chosen.Stamps.Trusted),
 	}, base.Log)
 	writer := evidence.NewWriter(workload, calls, base.Catalogue)
 	entries := kept.Stamps().Relay(base.Log, acceptor.Record(writer))

@@ -1,6 +1,6 @@
-// Package endings ends conversations: at the wish of the person, after the time of retention, or for an
-// erasure request. The content goes only when no legal hold covers the person, and never without an
-// entry in the evidence chain (K05 LLD 3.2).
+// Package endings ends conversations, at the wish of the person or after the time of retention. The content
+// goes only when no legal hold covers the person, and never without an entry in the evidence chain (K05
+// LLD 3.2). After a restore it repeats what the chain says has ended, erasures included.
 package endings
 
 import (
@@ -35,8 +35,6 @@ type Ending struct {
 	Conversation wire.ID
 	Person       wire.Pseudonym
 	Reason       Reason
-	// Request is the request of K17 behind an erasure.
-	Request wire.ID
 	// Questions is how many the conversation had.
 	Questions int
 	// Recorded says that the evidence chain knows of the ending.
@@ -60,9 +58,9 @@ type Store interface {
 	Known(ctx context.Context) (time.Time, error)
 }
 
-// Holds knows whom legal holds cover (K17).
+// Holds knows whether a legal hold keeps what the assistant has about a person (K17).
 type Holds interface {
-	Cover(ctx context.Context, person wire.Pseudonym) (bool, error)
+	Keep(ctx context.Context, person wire.Pseudonym) (bool, error)
 }
 
 // Chain is the evidence chain (K13).
@@ -243,7 +241,7 @@ func (i *inquiry) frees(ctx context.Context, person wire.Pseudonym) bool {
 	if known || i.failure != nil {
 		return known && !covered
 	}
-	covered, err := i.holds.Cover(ctx, person)
+	covered, err := i.holds.Keep(ctx, person)
 	if err != nil {
 		i.failure = err
 		return false

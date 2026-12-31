@@ -1,5 +1,6 @@
 //! The contract `k18.key-service.v1` and the operations behind it.
 
+mod destructions;
 mod keys;
 mod publishing;
 mod refusals;
@@ -55,8 +56,7 @@ impl Api {
     }
 }
 
-/// Returns the contract with what is built of it. An operation without a handler answers that it is
-/// not built yet.
+/// Returns the contract with the handlers of its operations.
 ///
 /// # Errors
 ///
@@ -68,6 +68,9 @@ pub fn provided(api: &Arc<Api>) -> Result<Provided, Unusable> {
         .handle("unwrap", api, wrapping::unwrap)
         .handle("createKey", api, keys::create)
         .handle("getKey", api, keys::describe)
+        .handle("rotateKey", api, keys::rotate)
+        .handle("destroy", api, destructions::destroy)
+        .handle("getDestructionCertificate", api, destructions::certificate)
         .handle("health", api, |api, _| ready(Ok(publishing::health(&api))))
         .handle("jwksForPurpose", api, publishing::keys_of_purpose)
         .handle("jwksAll", api, publishing::all_keys);

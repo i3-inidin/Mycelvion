@@ -39,14 +39,40 @@ func (a *API) Provided() server.Provided {
 	}}
 }
 
-// latestCheckpoint returns the checkpoint that was signed last.
-func (a *API) latestCheckpoint(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-	found, err := a.Checkpoints.Latest(ctx)
+// latestCheckpoint returns the checkpoint that was signed last, or the last one that has a time stamp.
+func (a *API) latestCheckpoint(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if err := a.complete(); err != nil {
+		return nil, err
+	}
+	if request.Query.Get("stamped") != "true" {
+		found, err := a.Checkpoints.Latest(ctx)
+		return a.shown(ctx, found, err)
+	}
+	state, err := a.Stamps.State(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if state.Stamp.Size == 0 {
+		return nil, Catalogue.New("invalid.not_found", problem.WithCause(stamps.ErrNotFound))
+	}
+	found, err := a.Checkpoints.Find(ctx, state.Stamp.Epoch, state.Stamp.Size)
 	return a.shown(ctx, found, err)
+}
+
+// complete refuses to answer as long as the register does not have what was kept outside of the
+// installation. Whoever compares something with the last checkpoint must not get an older one.
+func (a *API) complete() error {
+	if err := a.Signer.Complete(); err != nil {
+		return Catalogue.New("halted.provider", problem.WithCause(err))
+	}
+	return nil
 }
 
 // getCheckpoint returns the checkpoint of a tree size.
 func (a *API) getCheckpoint(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if err := a.complete(); err != nil {
+		return nil, err
+	}
 	size, err := number("size", request.Path["size"])
 	if err != nil {
 		return nil, err
@@ -105,11 +131,19 @@ func (a *API) shown(ctx context.Context, found checkpoints.Signed, err error) (*
 // health says how the signing goes. What this instance does not know is absent.
 func (a *API) health(context.Context, *server.Request) (*server.Answer, error) {
 	state, last := a.Signer.Report()
+	stamp, gap := a.Stamper.Report()
+	var since wire.Timestamp
+	if gap != nil {
+		since = gap.From
+	}
 	return server.JSON(http.StatusOK, struct {
-		Signing checkpoints.State `json:"signing"`
-		Last    wire.Timestamp    `json:"last_checkpoint,omitzero"`
-		Stamped wire.Timestamp    `json:"last_timestamp,omitzero"`
-		Epoch   uint64            `json:"epoch,omitzero"`
-		Size    uint64            `json:"size,omitzero"`
-	}{state, last.Created, a.Stamper.Last(), last.Epoch, last.Size}), nil
+		Signing      checkpoints.State `json:"signing"`
+		Last         wire.Timestamp    `json:"last_checkpoint,omitzero"`
+		Epoch        uint64            `json:"epoch,omitzero"`
+		Size         uint64            `json:"size,omitzero"`
+		Stamped      wire.Timestamp    `json:"last_timestamp,omitzero"`
+		StampedEpoch uint64            `json:"last_timestamp_epoch,omitzero"`
+		StampedSize  uint64            `json:"last_timestamp_size,omitzero"`
+		Gap          wire.Timestamp    `json:"timestamp_gap_since,omitzero"`
+	}{state, last.Created, last.Epoch, last.Size, stamp.Time, stamp.Epoch, stamp.Size, since}), nil
 }

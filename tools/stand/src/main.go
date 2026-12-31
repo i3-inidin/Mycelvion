@@ -22,13 +22,15 @@ import (
 const usage = `stand [flags] edges          shows who calls and follows whom, from the descriptions of the units
 stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
+stand [flags] check path     checks the way of two people through the trust kernel
+stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
 Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
-stand [flags] edge           answers as the outer edge of K01
+stand [flags] supplier       answers as the time-stamping authority of the operator
 `
 
 func main() {
@@ -59,10 +61,10 @@ func run(ctx context.Context, arguments []string) error {
 		return err
 	}
 	switch flags.Arg(0) {
-	case "customer":
+	case outside.CustomerName:
 		return outside.Customer(ctx, place)
-	case "edge":
-		return containers.Edge(ctx, place)
+	case "supplier":
+		return outside.Supplier(ctx, place)
 	}
 	units, err := installation.Load(os.DirFS(*repository))
 	if err != nil {
@@ -97,6 +99,10 @@ func check(
 	switch name {
 	case "closed":
 		return checks.Closed(ctx, stand, units)
+	case "path":
+		return checks.Path(ctx, stand, units)
+	case "wiring":
+		return checks.Wired(ctx, stand, units)
 	default:
 		return fmt.Errorf("unknown check %q", name)
 	}

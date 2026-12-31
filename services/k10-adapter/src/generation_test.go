@@ -10,20 +10,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-standins/models"
+	"github.com/i3-inidin/Mycelvion/libs/go-standins/site"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
-	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/providertest"
 )
 
 func TestAnAnswerComesFromTheProvider(t *testing.T) {
 	s := start(t, nil)
-	for _, family := range []string{"openai-compatible", "mistral"} {
+	for _, family := range []string{"openai-compatible", "mistral", "anthropic", "bedrock"} {
 		t.Run(family, func(t *testing.T) {
-			call := s.question("some-model", "What does the adapter do?")
-			target := s.target("some-model")
-			target["family"] = family
-			call["target"] = target
-			got := s.ask(s.run(), call, nil)
+			got := s.ask(s.run(), s.over(family, "some-model", "What does the adapter do?"), nil)
 			if got.text != "You said: What does the adapter do?" || got.end.FinishReason != calls.Stop {
 				t.Errorf("answer %+v", got)
 			}
@@ -32,7 +29,10 @@ func TestAnAnswerComesFromTheProvider(t *testing.T) {
 			}
 		})
 	}
-	expected := []string{"Accept-Encoding", "Authorization", "Content-Length", "Content-Type", "User-Agent"}
+	expected := []string{
+		"Accept-Encoding", "Anthropic-Version", "Authorization", "Content-Length", "Content-Type", "User-Agent",
+		"X-Api-Key",
+	}
 	for _, question := range s.provider.Questions() {
 		for name := range question.Header {
 			if !slices.Contains(expected, name) {
@@ -45,17 +45,20 @@ func TestAnAnswerComesFromTheProvider(t *testing.T) {
 
 func TestAToolCallLeavesAsAWhole(t *testing.T) {
 	s := start(t, nil)
-	call := s.question(providertest.CallsTool, "Look it up.")
-	call["tools"] = []map[string]any{{"name": "lookup", "parameters": map[string]any{
-		"type": "object", "required": []string{"word"},
-		"properties": map[string]any{"word": map[string]any{"type": "string", "minLength": 6}},
-	}}}
-	got := s.ask(s.run(), call, nil)
-	if len(got.tools) != 1 || got.tools[0].Name != "lookup" || string(got.tools[0].Arguments) != `{"word":"textxx"}` {
-		t.Errorf("proposed %+v", got.tools)
-	}
-	if got.text != "" || got.end.FinishReason != calls.ToolCalls {
-		t.Errorf("answer %+v", got)
+	for _, family := range []string{"openai-compatible", "anthropic", "bedrock"} {
+		call := s.over(family, models.CallsTool, "Look it up.")
+		call["tools"] = []map[string]any{{"name": "lookup", "parameters": map[string]any{
+			"type": "object", "required": []string{"word"},
+			"properties": map[string]any{"word": map[string]any{"type": "string", "minLength": 6}},
+		}}}
+		got := s.ask(s.run(), call, nil)
+		if len(got.tools) != 1 || got.tools[0].Name != "lookup" ||
+			string(got.tools[0].Arguments) != `{"word":"textxx"}` {
+			t.Errorf("%s proposes %+v", family, got.tools)
+		}
+		if got.text != "" || got.end.FinishReason != calls.ToolCalls {
+			t.Errorf("%s: answer %+v", family, got)
+		}
 	}
 }
 
@@ -70,7 +73,7 @@ func TestWhatComesInsteadOfAnAnswer(t *testing.T) {
 		"status-402": "k10.unavailable.provider_busy", "status-429": "k10.unavailable.provider_busy",
 		"status-529": "k10.unavailable.provider_busy", "status-504": "k10.unavailable.provider_timeout",
 		"status-404": "k10.unavailable.provider_failed", "status-500": "k10.unavailable.provider_failed",
-		"status-302": "k10.unavailable.provider_failed", providertest.BreaksOff: "k10.unavailable.provider_failed",
+		"status-302": "k10.unavailable.provider_failed", models.BreaksOff: "k10.unavailable.provider_failed",
 	} {
 		t.Run(model, func(t *testing.T) {
 			got := s.ask(s.run(), s.question(model, canary), nil)
@@ -82,14 +85,21 @@ func TestWhatComesInsteadOfAnAnswer(t *testing.T) {
 			}
 		})
 	}
+	if got := s.ask(s.run(), s.over("bedrock", "status-400", canary), nil); got.code() != "k10.invalid.model_input" {
+		t.Errorf("over the interface of Bedrock the code is %q", got.code())
+	}
 	s.Collector.Await(t, "k10-adapter", "answered with status 400 (refused_for_test, messages[0].content)")
+	s.Collector.Await(t, "k10-adapter", "answered with status 400 (RefusedForTest)")
 	if strings.Contains(s.Collector.Reported("k10-adapter"), canary) {
 		t.Error("the question is in what the unit tells K15")
 	}
 }
 
 func TestOnlyHostsOfTheOperatorAreCalled(t *testing.T) {
-	s := start(t, map[string]string{"PROVIDER_HOSTS": "models.example.org, api.example.org:8443"})
+	s := prepare(t)
+	s.begin(allowing(t, map[string][]byte{
+		"models.example.org": s.site.Anchor, "api.example.org:8443": s.site.Anchor,
+	}))
 	got := s.ask(s.run(), s.question("some-model", "Hello"), nil)
 	if got.code() != "k10.forbidden.provider_host" || got.refusal.Evidence == nil {
 		t.Errorf("refused with %+v", got.refusal)
@@ -99,9 +109,10 @@ func TestOnlyHostsOfTheOperatorAreCalled(t *testing.T) {
 	}
 }
 
+// An authority counts only for the host it is named with.
 func TestAProviderNeedsATrustedCertificate(t *testing.T) {
-	other := providertest.Start(t, providertest.New(""))
-	s := start(t, map[string]string{"PROVIDER_ANCHORS_FILE": file(t, other.Anchor)})
+	s, other := prepare(t), site.Start(t, models.New(""))
+	s.begin(allowing(t, map[string][]byte{s.site.Host: other.Anchor, other.Host: s.site.Anchor}))
 	got := s.ask(s.run(), s.question("some-model", "Hello"), nil)
 	if got.code() != "k10.unavailable.provider_failed" || len(s.provider.Questions()) != 0 {
 		t.Errorf("code %q after %d questions", got.code(), len(s.provider.Questions()))
@@ -111,8 +122,8 @@ func TestAProviderNeedsATrustedCertificate(t *testing.T) {
 // A model server of the installation stands behind a companion. It needs neither the list of the
 // operator nor a credential.
 func TestModelServersOfTheInstallation(t *testing.T) {
-	s := start(t, map[string]string{"PROVIDER_HOSTS": ""})
-	model := httptest.NewServer(providertest.New(""))
+	s := start(t, allowing(t, nil))
+	model := httptest.NewServer(models.New(""))
 	defer model.Close()
 	target := map[string]any{
 		"provider": "local", "family": "openai-compatible", "model": "some-model", "program": "k10-vllm",
@@ -136,13 +147,13 @@ func TestModelServersOfTheInstallation(t *testing.T) {
 
 func TestAHaltEndsARunningAnswer(t *testing.T) {
 	s := start(t, nil)
-	got := s.ask(s.run(), s.question(providertest.Silent, "Hello"), func() {
+	got := s.ask(s.run(), s.question(models.Silent, "Hello"), func() {
 		s.Halts.Set(halt.Halt{Scope: halt.Installation})
 	})
 	if got.text != "You " || got.code() != "k10.halted.halt" {
 		t.Errorf("answer %+v", got)
 	}
-	if model := <-s.provider.Left; model != providertest.Silent {
+	if model := <-s.provider.Left; model != models.Silent {
 		t.Errorf("the call to %s has ended", model)
 	}
 }
@@ -151,9 +162,9 @@ func TestAHaltEndsARunningAnswer(t *testing.T) {
 // begun.
 func TestACallEndsWithItsCaller(t *testing.T) {
 	s := start(t, nil)
-	for _, model := range []string{providertest.Hesitates, providertest.Silent} {
+	for _, model := range []string{models.Hesitates, models.Silent} {
 		ctx, leave := context.WithCancel(s.run())
-		if model == providertest.Hesitates {
+		if model == models.Hesitates {
 			go func() {
 				for len(s.provider.Questions()) == 0 {
 					time.Sleep(10 * time.Millisecond)

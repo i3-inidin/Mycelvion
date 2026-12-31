@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.43.0
+version: 0.48.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -127,10 +127,11 @@ types:
     version: 1
     writers: [k05]
     fields:
-      conversation: { type: id }
+      conversation: { type: id, note: "missing with erasure" }
+      conversations: { type: ref_list, note: "with erasure: those that went together" }
       change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
       reason: { type: code, values: [person, retention, erasure, source_deleted] }
-      questions: { type: number, note: "with closed and destroyed: how many it had" }
+      questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
       original: { type: id, note: "with source_deleted: the object or statement of K09" }
       claims: { type: number, note: "with claims_removed: how many were taken out" }
@@ -222,7 +223,7 @@ types:
     fields:
       cause: { type: code, values: [original_deleted, statement_invalidated, erasure, retention, left] }
       object: { type: id, note: "the original or statement K09 has deleted" }
-      request: { type: id, note: "the request of K17" }
+      request: { type: id, note: "the request of K17, or the process with which K18 destroys the ring of somebody who has left" }
       records: { type: number, note: "run records that lost references or were deleted" }
       personal_store: { type: boolean, note: "the personal store of the person went as well" }
   l.entry:
@@ -572,16 +573,17 @@ types:
       change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
       document_hash: { type: hash }
   h.guardian:
-    version: 3
+    version: 4
     writers: [k20]
     fields:
-      guardian: { type: short_text }
-      protocol: { type: code, values: [graph, smtp, rest, ext_authz] }
+      guardian: { type: short_text, note: "name of the guardian in its certificate" }
+      protocol: { type: code, values: [graph, smtp, rest, ext_authz, library], note: "library: check of a typed action (K20-D3)" }
       source: { type: code, values: [k11, k01-code], note: "k01-code: one-time code message from k01-front without an action token (ADR-0030)" }
       result: { type: code, values: [block] }
       reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, template_mismatch, internal] }
-      jti: { type: id }
-      rules: { type: short_text }
+      check: { type: code, note: "the exact check of the reason, e.g. expired or used for token_invalid (K20 LLD 2.4)" }
+      jti: { type: id, note: "only when the signature of the action token is valid" }
+      rules: { type: ref_list, note: "prohibitions that have spoken, as id@version" }
   k21.incident:
     version: 2
     writers: [k21]

@@ -1,0 +1,52 @@
+{
+  "id": "default.text.recipient-outside",
+  "tier": "default",
+  "type": "condition",
+  "title": "A mail or an invitation goes to another organisation only where an exception of the area allows it",
+  "reason_code": "recipient_outside",
+  "owner": "mycelvion",
+  "source": "Mycelvion, K11 LLD 3.2",
+  "action_types": ["mail.send", "calendar.write"],
+  "tests": [
+    { "name": "one of three outside", "expected": true, "input": {
+      "action": "mail.send",
+      "facts": {
+        "recipients": {"count": 3, "internal": 2, "external_domains": ["example.com"]},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } },
+    { "name": "an invitation", "expected": true, "input": {
+      "action": "calendar.write",
+      "facts": {
+        "recipients": {"count": 1, "internal": 0, "external_domains": ["example.com"]},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } },
+    { "name": "colleagues only", "expected": false, "input": {
+      "action": "mail.send",
+      "facts": {
+        "recipients": {"count": 3, "internal": 3, "external_domains": []},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } },
+    { "name": "a meeting without guests", "expected": false, "input": {
+      "action": "calendar.write",
+      "facts": {
+        "recipients": {"count": 0, "internal": 0, "external_domains": []},
+        "ibans": {"count": 0, "forms": []},
+        "attachments": {"count": 0, "bytes": 0, "types": [], "signs": []},
+        "amounts": {"count": 0, "largest_cents": 0},
+        "personal_data": {"count": 0, "classes": []}
+      }
+    } }
+  ]
+}

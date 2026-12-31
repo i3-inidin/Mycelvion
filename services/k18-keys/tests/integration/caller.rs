@@ -2,7 +2,8 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use http::{Method, Request};
+use http::header::LOCATION;
+use http::{HeaderMap, Method, Request};
 use http_body_util::{BodyExt, Full};
 use mycelvion_callctx::Call;
 use mycelvion_callctx::local_issuer::{LocalKey, claims, header};
@@ -61,16 +62,39 @@ impl Caller {
 
     /// Asks for something and returns the answer, or the code of the problem.
     pub async fn get(&self, path: &str) -> Result<Value, String> {
-        self.send(Method::GET, path, String::new()).await
+        let answer = self.send(Method::GET, path, String::new()).await;
+        answer.map(|(_, body)| body)
     }
 
     /// Orders something and returns the answer, or the code of the problem.
     pub async fn post(&self, path: &str, order: &Value) -> Result<Value, String> {
-        self.send(Method::POST, path, order.to_string()).await
+        let answer = self.send(Method::POST, path, order.to_string()).await;
+        answer.map(|(_, body)| body)
     }
 
-    async fn send(&self, method: Method, path: &str, body: String) -> Result<Value, String> {
+    /// Orders something that goes on after the answer, and returns also where to ask for it.
+    pub async fn accepted(&self, path: &str, order: &Value) -> Result<(String, Value), String> {
+        let answer = self.send(Method::POST, path, order.to_string()).await;
+        answer.map(|(headers, body)| {
+            let place = headers[LOCATION].to_str().unwrap().to_owned();
+            (place, body)
+        })
+    }
+
+    /// Starts something that needs no order, and returns the answer or the code of the problem.
+    pub async fn start(&self, path: &str) -> Result<Value, String> {
+        let answer = self.send(Method::POST, path, String::new()).await;
+        answer.map(|(_, body)| body)
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        body: String,
+    ) -> Result<(HeaderMap, Value), String> {
         let address = format!("{}{path}", self.address);
+        let has_body = !body.is_empty();
         let mut request = Request::new(Full::from(body));
         *request.uri_mut() = address.parse().unwrap();
         let headers = request.headers_mut();
@@ -79,7 +103,7 @@ impl Caller {
             ..Call::start("operations")
         };
         call.write(headers).unwrap();
-        if method == Method::POST {
+        if has_body {
             headers.insert("content-type", "application/json".parse().unwrap());
         }
         if let Some((token, key)) = &self.token {
@@ -87,13 +111,13 @@ impl Caller {
         }
         *request.method_mut() = method;
         let answer = self.transport.request(request).await.unwrap();
-        let is_done = answer.status().is_success();
-        let body = answer.into_body().collect().await.unwrap().to_bytes();
-        let answer: Value = serde_json::from_slice(&body).unwrap();
-        if is_done {
-            Ok(answer)
+        let (head, body) = answer.into_parts();
+        let body = body.collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        if head.status.is_success() {
+            Ok((head.headers, body))
         } else {
-            Err(answer["code"].as_str().unwrap().to_owned())
+            Err(body["code"].as_str().unwrap().to_owned())
         }
     }
 }

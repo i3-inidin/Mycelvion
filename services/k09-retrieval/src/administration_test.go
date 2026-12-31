@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
 )
@@ -149,6 +150,20 @@ func TestAChangeKeepsWhatItDoesNotName(t *testing.T) {
 	}
 	if !reflect.DeepEqual(kinds, []string{"configured", "mapping_changed", "stopped", "started"}) {
 		t.Errorf("entries %v", kinds)
+	}
+}
+
+func TestAnAdministratorSeesWhatIsMissing(t *testing.T) {
+	stage := furnish(t)
+	stage.Rules.Allow(func(asked trusttest.Asked) bool { return asked.Action == "knowledge.manage" })
+	report := knowledge.Sync{LastFullSync: wire.Now(), LeftOut: 2}
+	if err := stage.records.SaveSync(t.Context(), stage.source.ID, report); err != nil {
+		t.Fatal(err)
+	}
+	var listed []administration.Configured
+	stage.as(administrator, area).must(operations, "listSources", client.Input{}, &listed)
+	if len(listed) != 1 || listed[0].LeftOut != 2 || listed[0].State != knowledge.Ready {
+		t.Errorf("listed %+v", listed)
 	}
 }
 

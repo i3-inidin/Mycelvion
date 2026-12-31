@@ -7,7 +7,21 @@ use super::{Session, refusal};
 use crate::domain::Refusal;
 
 /// The steps in their order. One that has run anywhere never changes.
-const STEPS: [(&str, &str); 1] = [("0001_keys.sql", include_str!("migrations/0001_keys.sql"))];
+const STEPS: [(&str, &str); 4] = [
+    ("0001_keys.sql", include_str!("migrations/0001_keys.sql")),
+    (
+        "0002_rotation.sql",
+        include_str!("migrations/0002_rotation.sql"),
+    ),
+    (
+        "0003_sections.sql",
+        include_str!("migrations/0003_sections.sql"),
+    ),
+    (
+        "0004_destructions.sql",
+        include_str!("migrations/0004_destructions.sql"),
+    ),
+];
 
 /// Keeps instances that start together from changing the schema together. The lock ends with the
 /// connection.

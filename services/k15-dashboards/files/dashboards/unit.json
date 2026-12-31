@@ -1,0 +1,136 @@
+{
+  "uid": "unit", "title": "Unit", "tags": ["k15"],
+  "description": "One unit: its state, its requests, its calls and its log",
+  "schemaVersion": 41, "editable": false, "graphTooltip": 1, "refresh": "30s", "time": {"from": "now-1h", "to": "now"},
+  "links": [{"type": "dashboards", "title": "Dashboards", "tags": ["k15"], "keepTime": true}],
+  "templating": { "list": [
+    {"name": "unit", "label": "Unit", "type": "query", "datasource": {"type": "prometheus", "uid": "metrics"}, "query": {"query": "label_values({__name__=~'mycelvion_k.._ready'}, service_name)", "refId": "unit"}, "refresh": 2, "sort": 1}
+  ] },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Instances ready",
+      "description": "Instances of the unit that are ready",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum({__name__=~'mycelvion_k.._ready', service_name='$unit'})", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}}
+    },
+    {
+      "id": 2, "type": "stat", "title": "Notices",
+      "description": "Faults in the health report that need an administrator",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max({__name__=~'mycelvion_k.._notices', service_name='$unit'})", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}}
+    },
+    {
+      "id": 3, "type": "stat", "title": "Certificate",
+      "description": "Time until the first certificate of the unit ends",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "min({__name__=~'mycelvion_k.._certificate_remaining_seconds', service_name='$unit'})", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 10800}, {"color": "green", "value": 27000}]}}}
+    },
+    {
+      "id": 4, "type": "stat", "title": "Error of the clock",
+      "description": "Largest error that the clock of the machine can have",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max({__name__=~'mycelvion_k.._clock_error_seconds', service_name='$unit'})", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}}
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Requests per second",
+      "description": "Requests that the unit answers, by operation",
+      "gridPos": {"x": 0, "y": 4, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (operation) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_count', service_name='$unit'}[$__rate_interval]))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Time to answer",
+      "description": "95 of 100 requests are answered in this time",
+      "gridPos": {"x": 8, "y": 4, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (operation, le) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_bucket', service_name='$unit'}[$__rate_interval])))", "legendFormat": "{{operation}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Answers with an error",
+      "description": "Every code but ok, and who got it",
+      "gridPos": {"x": 16, "y": 4, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (code, caller) (rate({__name__=~'mycelvion_k.._requests_duration_seconds_count', service_name='$unit', code!='ok'}[$__rate_interval]))", "legendFormat": "{{code}} to {{caller}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Calls per second",
+      "description": "Requests that the unit sends to others",
+      "gridPos": {"x": 0, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (provider) (rate({__name__=~'mycelvion_k.._calls_duration_seconds_count', service_name='$unit'}[$__rate_interval]))", "legendFormat": "{{provider}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Time of calls",
+      "description": "95 of 100 calls are answered in this time",
+      "gridPos": {"x": 8, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (provider, le) (rate({__name__=~'mycelvion_k.._calls_duration_seconds_bucket', service_name='$unit'}[$__rate_interval])))", "legendFormat": "{{provider}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Calls that fail",
+      "description": "Every code but ok, and who gave it",
+      "gridPos": {"x": 16, "y": 12, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (code, provider) (rate({__name__=~'mycelvion_k.._calls_duration_seconds_count', service_name='$unit', code!='ok'}[$__rate_interval]))", "legendFormat": "{{code}} from {{provider}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Events handled",
+      "description": "Events of other units per second, by what became of them",
+      "gridPos": {"x": 0, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (subject, outcome) (rate({__name__=~'mycelvion_k.._events_handled_total', service_name='$unit'}[$__rate_interval]))", "legendFormat": "{{subject}} {{outcome}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}}
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Waiting messages",
+      "description": "How long the oldest message waits that could not be sent",
+      "gridPos": {"x": 8, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (kind) ({__name__=~'mycelvion_k.._outbox_age_seconds', service_name='$unit'})", "legendFormat": "{{kind}}"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Database connections",
+      "description": "In use, and how many there can be, for each instance",
+      "gridPos": {"x": 16, "y": 20, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max by (kind) ({__name__=~'mycelvion_k.._database_connections', service_name='$unit'})", "legendFormat": "{{kind}}"}
+      ]
+    },
+    {
+      "id": 14, "type": "logs", "title": "Warnings and errors",
+      "description": "Log lines of the unit; a click shows their attributes",
+      "gridPos": {"x": 0, "y": 28, "w": 24, "h": 10}, "datasource": {"type": "loki", "uid": "logs"},
+      "targets": [
+        {"refId": "A", "expr": "{service_name=\"$unit\"} | severity_text=~\"WARN|ERROR\""}
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending"}
+    }
+  ]
+}

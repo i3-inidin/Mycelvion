@@ -3,6 +3,7 @@
   "workload": "k15-metrics",
   "provides": [],
   "calls": [],
+  "programs": ["k15-alerts"],
   "program": {
     "image": "prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9",
     "user": "65534:65534",
@@ -12,6 +13,7 @@
       "--config.file=/etc/prometheus/prometheus.yml",
       "--storage.tsdb.path=/prometheus",
       "--web.enable-otlp-receiver",
+      "--web.external-url=https://k15-metrics:8443",
       "--log.format=json"
     ],
     "data": "/prometheus",

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,8 +29,13 @@ func (d *Declared) Error() string {
 	return fmt.Sprintf("answer with status %d", d.Status)
 }
 
-// unreachable reports a provider that did not answer, or time that ran out.
+// unreachable reports a provider that did not answer, or time that ran out. It leaves out the address
+// that net/http names, because the query of a request can hold values that no log may have.
 func (c *Client) unreachable(ctx context.Context, err error) error {
+	var sent *url.Error
+	if errors.As(err, &sent) {
+		err = sent.Err
+	}
 	if call, inRun := callctx.From(ctx); inRun && !call.Deadline.IsZero() && !time.Now().Before(call.Deadline) {
 		return c.catalogue.New("unavailable.deadline", problem.WithCause(err))
 	}

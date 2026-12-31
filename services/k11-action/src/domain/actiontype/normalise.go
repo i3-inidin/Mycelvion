@@ -8,11 +8,13 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"math/big"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -187,6 +189,33 @@ func (s *shape) members(object map[string]any) {
 			delete(object, name)
 		}
 	}
+}
+
+// texts adds every text below a value to those already found.
+func (s *shape) texts(value any, found []string) []string {
+	switch value := value.(type) {
+	case string:
+		found = append(found, value)
+	case float64:
+		found = append(found, jsontext.Float(value).String())
+	case []any:
+		for index, item := range value {
+			found = s.member(strconv.Itoa(index)).texts(item, found)
+		}
+	case map[string]any:
+		for _, name := range slices.SortedFunc(maps.Keys(value), inUTF16) {
+			if s == nil || s.Properties[name] == nil {
+				found = append(found, name)
+			}
+			found = s.member(name).texts(value[name], found)
+		}
+	}
+	return found
+}
+
+// inUTF16 compares two names the way RFC 8785 sorts them.
+func inUTF16(first, second string) int {
+	return slices.Compare(utf16.Encode([]rune(first)), utf16.Encode([]rune(second)))
 }
 
 // empty reports whether a value is a text or a list without content.

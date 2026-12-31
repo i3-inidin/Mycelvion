@@ -8,9 +8,16 @@
   "calls": [
     "k02.identity.v1",
     "k03.decision.v1",
+    "k10.model.v1",
     "k13.evidence.v1",
-    "k14.halt.v1"
+    "k14.halt.v1",
+    "k18.key-service.v1"
   ],
   "publishes": "k09.events.v1",
-  "database": true
+  "database": true,
+  "programs": [
+    "k09-originals",
+    "k09-search",
+    "k09-vectors"
+  ]
 }

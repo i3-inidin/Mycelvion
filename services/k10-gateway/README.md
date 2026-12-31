@@ -4,29 +4,33 @@
 
 Sends every model call to a model that is allowed for its data class, within the budget. Design: [HLD](../../docs/components/K10-model-gateway/hld.md), [LLD](../../docs/components/K10-model-gateway/lld.md).
 
-Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for vectors (`embed`) with budget, circuit breakers and evidence. What is missing is listed in section 11 of the LLD.
+Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for text (`generate`, also as a stream) and vectors (`embed`) with budget, circuit breakers and evidence. A call of an agent is a step of its task plan: K10 uses the token once and writes what became of the step. A model that must not have personal data gets placeholders in their place, and the caller gets an answer with the values put back. What is missing is listed in section 11 of the LLD.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `embed` and `health`; every other operation answers `k10.unavailable.not_built` |
+| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed` and `health`; every other operation answers `k10.unavailable.not_built` |
+| `k10.configuration.v1` | 0.2 | read at the start |
 | `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality` |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
-| `k04.registry.v1` | 0.7 | called: `checkAdmission` for models |
+| `k04.registry.v1` | 0.10 | called: `checkAdmission` for models |
 | `k04.events.v1` | 0.2 | watched: changes of admissions and entries, which end kept answers early |
-| `k02.identity.v1` | 0.21 | called: `getFacts` for the groups of a person, if an area has rules for groups |
-| `k10.provider.v1` | 0.2 | called: `embedAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
+| `k02.identity.v1` | 0.22 | called: `getFacts` for the groups of a person, if an area has rules for groups |
+| `k10.provider.v1` | 0.2 | called: `generateAt` and `embedAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
 | `k16.budget.v1` | 0.3 | called: `reserve`, `commit`, `release` |
+| – | – | called: the interface of the Presidio analyzer, [k10-masking](../k10-masking/README.md), a program that is not ours |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K04, K13, K14, K16, `k10-adapter`, a PostgreSQL database of its own and the event transport.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K04, K13, K14, K16, `k10-adapter`, `k10-masking`, a PostgreSQL database of its own and the event transport.
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. The trust kernel are the stand-ins of [go-trust](../../libs/go-trust/README.md); those of K04 and of the facts of K02 are in `src/neighbours_test.go`, those of K16 and `k10-adapter` in `src/providers_test.go`. No provider is ever called.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS and the Presidio analyzer in containers. The trust kernel are the stand-ins of [go-trust](../../libs/go-trust/README.md); those of K04 and of the facts of K02 are in `src/neighbours_test.go`, those of K16 and `k10-adapter` in `src/providers_test.go`. No provider is ever called.
+
+How much personal data the analyzer finds is measured in `src/adapters/presidio` with the texts in `testdata/`: at least 95 percent of every kind have to be found.
 
 ## Configuration
 
@@ -38,6 +42,10 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `MYCELVION_K10_FACTS_ADDRESS` | that of K02 | https address where K02 answers for its directory, if that runs apart |
 | `MYCELVION_K10_K16_ADDRESS` | – | https address of K16 |
 | `MYCELVION_K10_K10_ADAPTER_ADDRESS` | – | https address of `k10-adapter` |
+| `MYCELVION_K10_K10_MASKING_ADDRESS` | – | https address of `k10-masking` |
+| `MYCELVION_K10_CONFIGURATION_FILE` | – | File with the configuration of the installation |
+
+The configuration is a JSON document of the contract [`k10.configuration.v1`](../../contracts/k10-configuration.schema.yaml), the same that `k10-adapter` reads. The gateway takes `masking.languages` from it: the languages of the texts, as ISO 639-1 has them, without it German and English. The analyzer has to know each of them; without that, calls that need a mask are refused. `{}` is a configuration.
 
 Providers, models and rules are not settings. A person with the right `model.manage` enters them through K01 (LLD 5.1).
 
@@ -49,11 +57,15 @@ Each instance has a circuit breaker of its own for every provider. The operation
 
 The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did not take. The caller has got its answer; the amount is in the entry `f.model` of the run that the log line names, and is missing in the budgets and reports of K16.
 
+The notice `masking` in the health report says why personal data cannot be masked: the analyzer does not answer, or it does not find everything in every language. Until that is repaired, only models work that may have personal data as it is; a call without such a model is refused with `k10.unavailable.masking`. The timer `mycelvion.k10.masking.duration` shows how long the search takes.
+
 ## Security notes
 
 - A change of the catalogue takes effect only with its entry in the evidence chain. If the transaction fails after the entry was written, the entry stands for a change without effect, and its revision comes a second time.
 - An entry in the catalogue lets nothing through by itself: K04 has to admit the model, and K03 decides about each call.
 - A provider gets a text only after K03 and K04 have allowed its model for the data class of the call (I-19), and the caller an answer only after K13 has the entry about it (I-03).
+- Personal data leaves the installation only to models that may have it (LLD 4). Placeholders and their values are only in the memory of a call. A search like this one finds most names, never all: what must not leave at all belongs into a data class that no model outside is allowed for.
+- The token for the step of an agent counts once for all instances together; the database decides which of several uses is the first. A call that is not what the step names is refused, and the token is used all the same.
 - Without an answer of K02, K03 or K04 there is no model for a call. An answer of K04 is used for at most 60 seconds, one of K02 for as long as K02 allows.
 - Nothing is ever deleted, because evidence refers to it.
 - The database holds no personal data except the pseudonyms in rules for one person, and no credential.

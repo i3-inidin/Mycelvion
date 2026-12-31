@@ -49,7 +49,8 @@ func fieldsOf(incident incidents.Incident, change incidents.Change) map[string]a
 // newsOf returns the event about a change, or nil if there is none.
 func newsOf(incident incidents.Incident, change incidents.Change) *news {
 	kind, told := eventTypes[change.What]
-	if !told {
+	taken := change.Taken
+	if !told || taken.State == incidents.Requested && !asks(taken) {
 		return nil
 	}
 	made := &news{Type: kind, Data: map[string]any{}}
@@ -58,13 +59,13 @@ func newsOf(incident incidents.Incident, change incidents.Change) *news {
 	if change.What == incidents.WasClosed {
 		made.Data["resolution"] = incident.Resolution
 	}
-	taken := change.Taken
 	if change.What != incidents.HadConsequence {
 		return made
 	}
 	made.Data["id"], made.Data["consequence"], made.Data["state"] = taken.ID, taken.Consequence, taken.State
 	add(made.Data, "scope", string(taken.Scope))
 	add(made.Data, "target", taken.Target)
+	add(made.Data, "entry", string(taken.Entry))
 	add(made.Data, "halt", string(taken.Halt))
 	if taken.Consequence == rules.Notify {
 		made.Notification = taken.ID
@@ -72,6 +73,12 @@ func newsOf(incident incidents.Incident, change incidents.Change) *news {
 		made.Data["operations"] = incident.ForOperations()
 	}
 	return made
+}
+
+// asks reports whether an event asks somebody for a consequence: K01 for a notification, and K04 for a
+// revalidation as soon as it is known which entry it is about. A halt is ordered at K14 by a call.
+func asks(taken incidents.Taken) bool {
+	return taken.Consequence == rules.Notify || taken.Consequence == rules.Revalidate && taken.Entry != ""
 }
 
 // about adds what an incident is about.

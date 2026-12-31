@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Version** | 30 Dec 2026, draft 0.3 (operator features among the interfaces, ADR-0028) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K06, I-07, I-16; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0019](../../decisions/ADR-0019.md); [K02 LLD](../K02-identity/lld.md) 5.3 and 5.5, [K03 LLD](../K03-access-decision/lld.md), [K04 LLD](../K04-registry-marketplace/lld.md), [K11 LLD](../K11-action-gateway/lld.md), [K14 LLD](../K14-kill-switch/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -37,7 +37,8 @@ K06 runs agent sessions. Every session runs **isolated**, on behalf of exactly o
 | Used | Admission and limits | `k04.registry.v1` |
 | Used | Knowledge, models, actions, memory | `k09.retrieval.v1`, `k10.model.v1`, `k11.action.v1`, `k12.experience.v1` |
 | Used | Budget reservation | `k16.budget.v1` |
-| Consumed | Halts, admission changes, delegation revocations | `k14.events.v1`, `k04.events.v1`, `k02.events.v1` |
+| Used | Which operator features are on (ADR-0028) | `k18.features.v1` |
+| Consumed | Halts, admission changes, delegation revocations, switched features | `k14.events.v1`, `k04.events.v1`, `k02.events.v1`, `k18.events.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 
 ## 5. Key design decisions

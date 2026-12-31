@@ -202,6 +202,10 @@
     "description": "Follow the halt state of K14"
    },
    {
+    "id": "system.halt",
+    "description": "Halt the installation when the evidence chain or the keys are missing, end such a halt, and write both into the evidence chain; for this K14 asks K13 and K18 how they are (K14 LLD 3.5)\n"
+   },
+   {
     "id": "system.verification-keys",
     "description": "Get the public keys that tokens and signatures are checked with (K02, K18)"
    },
@@ -258,6 +262,10 @@
     "description": "Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)\n"
    },
    {
+    "id": "system.agent-test",
+    "description": "Run an agent in a test: K08 starts it at K06, and K06 gets from K08 what a tool answers there (K08 LLD 4). Everything in it is test data, and nothing it does has an effect\n"
+   },
+   {
     "id": "system.action-check",
     "description": "Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed change (K08); nothing is decided or executed\n"
    },
@@ -276,6 +284,14 @@
    {
     "id": "system.checkpoint",
     "description": "Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)"
+   },
+   {
+    "id": "system.sign-in",
+    "description": "Let a person sign in, from the first request to the begin of the session (K01 LLD part 4, 2)"
+   },
+   {
+    "id": "system.sessions",
+    "description": "Tell a person about their session in the web application, change it and end it (K01 LLD part 4, 3)"
    }
   ],
   "scope_patterns": [

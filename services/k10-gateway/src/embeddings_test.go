@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -44,15 +43,7 @@ func (s *stage) embed(class, model string) (*vectors, string) {
 }
 
 // called returns the entries about calls to models.
-func (s *stage) called() []calls.Entry {
-	s.t.Helper()
-	written := s.Chain.Entries("f.model")
-	found := make([]calls.Entry, len(written))
-	for index, entry := range written {
-		found[index] = decode[calls.Entry](s.t, entry.Fields)
-	}
-	return found
-}
+func (s *stage) called() []calls.Entry { return fieldsOf[calls.Entry](s, "f.model") }
 
 func TestTextsBecomeVectors(t *testing.T) {
 	stage := start(t)
@@ -191,20 +182,5 @@ func TestAHaltEndsACallToAModel(t *testing.T) {
 	}
 	if state := stage.purse.only(); state.State != "released" {
 		t.Errorf("K16 has %+v", state)
-	}
-}
-
-// A call of an agent is a step of a task plan, which K10 cannot check yet.
-func TestAgentsHaveToWait(t *testing.T) {
-	stage := start(t)
-	stage.stock()
-	agent := stage.with("k09", callctx.Token{
-		Subject: employee, Area: area, Delegation: wire.NewID(), Autonomy: "supervised",
-		Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"},
-		Step:  &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1, Target: "k10:embed/internal/default"},
-	})
-	request := client.Input{Body: map[string]any{"inputs": []string{"a"}, "data_class": "internal"}}
-	if _, code := agent.call("embed", request, nil); code != "k10.unavailable.not_built" {
-		t.Errorf("ends with %q", code)
 	}
 }

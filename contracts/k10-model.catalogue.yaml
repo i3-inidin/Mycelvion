@@ -88,9 +88,9 @@ admin-models:
     operationId: listModels
     summary: All models with their prices and scores, also withdrawn ones
     description: >
-      All models with their prices and scores, also withdrawn ones. K15 and K16 read them with
-      their certificate; a person needs the K03 right model.manage.
-    x-mycelvion-consumers: [k01, k15, k16]
+      All models with their prices and scores, also withdrawn ones. K15, K16 and the quality runner
+      read them with their certificate; a person needs the K03 right model.manage.
+    x-mycelvion-consumers: [k01, k10-quality-runner, k15, k16]
     security:
       - mtls: []
       - mtls: []

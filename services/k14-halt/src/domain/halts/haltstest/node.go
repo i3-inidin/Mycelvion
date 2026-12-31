@@ -110,7 +110,13 @@ func (n *Node) Order(t *testing.T, scope halts.Scope, target string) halts.Halt 
 	return n.carryOut(t, order(scope, target))
 }
 
-// Release lets a person release a halt, so that its observation begins.
+// Confirm lets another person confirm a halt of the installation.
+func (n *Node) Confirm(t *testing.T, id wire.ID) halts.Halt {
+	t.Helper()
+	return n.carryOut(t, halts.Command{Confirm: &halts.Confirm{Halt: id, Cause: cause(another)}})
+}
+
+// Release lets a person release a halt. Its observation begins, unless a second person has to agree.
 func (n *Node) Release(t *testing.T, id wire.ID, minutes int) halts.Halt {
 	t.Helper()
 	return n.carryOut(t, approve(n.Halt(id), person, minutes, wire.Now()))

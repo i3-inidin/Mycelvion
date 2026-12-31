@@ -52,13 +52,13 @@ impl Facade {
     }
 
     async fn described(&self, call: &Call, version: &KeyRef) -> Result<Description, Refusal> {
-        let caller = call.caller.as_deref().unwrap_or_default();
-        let rule = self.admission.rules().of(version.purpose());
-        let rule = rule.filter(|rule| rule.concerns(caller));
-        let denied = || Refusal::Rule(format!("{caller} has nothing to do with {version}"));
-        let rule = rule.ok_or_else(denied)?;
+        let rule = self.admission.any_rule(call, version.purpose())?;
         let found = self.table.version(version).await?;
-        let found = found.ok_or_else(|| Refusal::Unknown(version.to_string()))?;
+        let mut found = found.ok_or_else(|| Refusal::Unknown(version.to_string()))?;
+        if found.locked_at.is_none() && self.admission.is_halted(version) {
+            // The table does not know a lock that ends with the halt.
+            found.locked_at = Some(Timestamp::now());
+        }
         Ok(Description::new(rule, found))
     }
 }

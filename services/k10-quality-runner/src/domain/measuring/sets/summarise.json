@@ -1,0 +1,143 @@
+{
+  "task": "summarise",
+  "version": 1,
+  "instructions": "Summarise the text in at most 40 words and in its language. Say nothing that is not in it.",
+  "longest": 60,
+  "cases": [
+    {
+      "name": "outage-en",
+      "question": "On Monday at 09:10 the booking system of the Nordhafen ferry line stopped. Passengers could not buy tickets online until 11:45. The cause was a full disk on one server. The operator added storage and now watches the free space. No bookings were lost.",
+      "says": [
+        [
+          "booking",
+          "bookings",
+          "tickets"
+        ],
+        [
+          "disk",
+          "storage"
+        ]
+      ],
+      "never": [
+        "attack",
+        "refund"
+      ]
+    },
+    {
+      "name": "decision-de",
+      "question": "Das Team hat beschlossen, die neue Lagersoftware am 3. Mai einzuführen. Vorher werden alle Beschäftigten im Lager zwei Stunden geschult. Die alte Software bleibt bis Ende Juni lesbar. Offen ist, wer die Schulungen hält.",
+      "says": [
+        [
+          "3. Mai",
+          "dritten Mai"
+        ],
+        [
+          "geschult",
+          "Schulung",
+          "Schulungen"
+        ]
+      ]
+    },
+    {
+      "name": "choice-en",
+      "question": "The board discussed two sites for the new workshop. The site in Westhaven is cheaper but has no railway connection. The site in Eastbrook costs 15 percent more and lies beside the freight station. The board chose Eastbrook because most material arrives by rail.",
+      "says": [
+        [
+          "Eastbrook"
+        ],
+        [
+          "rail",
+          "railway",
+          "freight"
+        ]
+      ],
+      "never": [
+        "chose Westhaven"
+      ]
+    },
+    {
+      "name": "numbers-de",
+      "question": "Im dritten Quartal sind 1.240 Bestellungen eingegangen, 12 Prozent mehr als im zweiten Quartal. Die Retourenquote sank von 6 auf 4 Prozent. Als Grund nennt der Vertrieb die neuen Größentabellen im Shop.",
+      "says": [
+        [
+          "1.240",
+          "1240",
+          "12"
+        ],
+        [
+          "4",
+          "vier"
+        ]
+      ]
+    },
+    {
+      "name": "recall-en",
+      "question": "The maker recalls the kettle model K12 sold between May and August. Its handle can come loose when the kettle is full. Customers should stop using it and can return it to any shop for a full refund, with or without the receipt.",
+      "says": [
+        [
+          "K12"
+        ],
+        [
+          "handle",
+          "handles"
+        ],
+        [
+          "refund",
+          "refunds",
+          "refunded",
+          "money back"
+        ]
+      ]
+    },
+    {
+      "name": "rule-de",
+      "question": "Ab Januar gilt für Besprechungen mit mehr als zehn Personen eine neue Regel: Wer einlädt, schickt spätestens zwei Tage vorher eine Tagesordnung. Fehlt sie, dürfen Eingeladene absagen, ohne einen Grund zu nennen.",
+      "says": [
+        [
+          "Tagesordnung",
+          "Agenda"
+        ],
+        [
+          "absagen",
+          "abzusagen",
+          "ablehnen",
+          "abgesagt",
+          "Absage",
+          "Absagen"
+        ]
+      ]
+    },
+    {
+      "name": "end-en",
+      "question": "The trial of the night bus ended after six months. On average nine people used each trip; forty were needed to cover the costs. The town will not continue it, but it will extend the last tram by one hour from spring.",
+      "says": [
+        [
+          "night bus"
+        ],
+        [
+          "tram"
+        ]
+      ]
+    },
+    {
+      "name": "letter-de",
+      "question": "Die Stadtwerke tauschen am 14. September zwischen 8 und 12 Uhr die Wasserzähler im Haus. In dieser Zeit gibt es für etwa eine Stunde kein Wasser. Bitte sorgen Sie dafür, dass der Keller zugänglich ist.",
+      "says": [
+        [
+          "14. September",
+          "14.9",
+          "14.09"
+        ],
+        [
+          "Wasserzähler",
+          "Zähler",
+          "Wasserzählern",
+          "Wasseruhren"
+        ],
+        [
+          "Keller"
+        ]
+      ]
+    }
+  ]
+}

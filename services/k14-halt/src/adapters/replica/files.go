@@ -32,7 +32,7 @@ var memberKey = []byte("mycelvion.member")
 
 // files are the files of a node.
 type files struct {
-	log       *raftboltdb.BoltStore
+	log       *volume
 	snapshots *raft.FileSnapshotStore
 }
 
@@ -52,7 +52,7 @@ func openFiles(directory string, logger hclog.Logger) (*files, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the log: %w", err)
 	}
-	return &files{log: log, snapshots: snapshots}, nil
+	return &files{log: &volume{store: log}, snapshots: snapshots}, nil
 }
 
 // member returns which node of which cluster the files belong to, or nothing.

@@ -4,7 +4,7 @@ use std::error::Error as _;
 use std::time::Duration;
 
 use http::{HeaderMap, StatusCode};
-use mycelvion_contract::{Catalogue, Class, Hop, Problem, Reaction, with_causes};
+use mycelvion_contract::{Alert, Catalogue, Class, Hop, Problem, Reaction, with_causes};
 use mycelvion_wire::{EvidenceRef, Hash};
 
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");
@@ -37,6 +37,19 @@ fn a_problem_takes_its_parts_from_the_catalogue() {
         with_causes(&problem),
         "k13.halted.evidence: connection refused"
     );
+}
+
+#[test]
+fn the_catalogue_says_whom_an_error_calls() {
+    let catalogue = catalogue("k13");
+    for (code, alert, text) in [
+        ("invalid.not_found", Alert::None, "none"),
+        ("invalid.request", Alert::Warning, "warning"),
+        ("forbidden.edge", Alert::Page, "page"),
+    ] {
+        let problem = catalogue.problem(code);
+        assert_eq!((problem.alert(), alert.text()), (alert, text), "{code}");
+    }
 }
 
 #[test]
@@ -102,6 +115,8 @@ fn an_answer_is_read_as_it_was_sent_without_its_cause() {
     assert_eq!(received.detail(), Some("too many requests"));
     assert_eq!(received.retry_after(), Some(Duration::from_secs(2)));
     assert!(received.is_retryable() && received.source().is_none());
+    // The other component does not say how serious it is, so somebody looks at it.
+    assert_eq!(received.alert(), Alert::Page);
 }
 
 #[test]

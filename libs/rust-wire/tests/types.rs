@@ -109,9 +109,41 @@ fn canonical_form_follows_rfc_8785() {
 }
 
 #[test]
+fn canonical_numbers_are_those_of_ecmascript() {
+    // The text as it is read, and what RFC 8785 wants; the long ones are from its appendix B.
+    let cases = [
+        ("120000", "120000"),
+        ("1.2e5", "120000"),
+        ("1.0", "1"),
+        ("-0", "0"),
+        ("-0.0", "0"),
+        ("0.10", "0.1"),
+        ("-25e-1", "-2.5"),
+        ("0.000001", "0.000001"),
+        ("0.0000001", "1e-7"),
+        ("0.00000125", "0.00000125"),
+        ("-0.000000125", "-1.25e-7"),
+        ("9.999999999999997e-7", "9.999999999999997e-7"),
+        ("5e-324", "5e-324"),
+        ("333333333.33333325", "333333333.33333325"),
+        ("333333333.3333332", "333333333.3333332"),
+        ("333333333.3333333", "333333333.3333333"),
+        ("9007199254740991", "9007199254740991"),
+        ("9007199254740991.0", "9007199254740991"),
+        ("-9007199254740991", "-9007199254740991"),
+    ];
+    for (text, expected) in cases {
+        let value: Value = read(text.as_bytes()).unwrap();
+        let written = String::from_utf8(canonical(&value).unwrap()).unwrap();
+        assert_eq!(written, expected, "{text}");
+    }
+}
+
+#[test]
 fn canonical_form_refuses_numbers_that_readers_change() {
-    for value in [json!(0.5), json!(1e300), json!(9_007_199_254_740_992_u64)] {
-        assert!(canonical(&value).is_err(), "{value} was accepted");
+    for text in ["9007199254740992", "-9007199254740992", "1e16", "1e300"] {
+        let value: Value = read(text.as_bytes()).unwrap();
+        assert!(canonical(&value).is_err(), "{text} was accepted");
     }
 }
 

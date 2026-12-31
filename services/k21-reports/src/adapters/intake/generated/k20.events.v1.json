@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k20-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
  "contract": "k20.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k11",
   "k14",
@@ -65,6 +65,33 @@
     "type": "string",
     "format": "date-time"
    },
+   "k20-guardian.Protocol": {
+    "description": "Form of the guardian; library stands for the check of typed actions (K20-D3)",
+    "type": "string",
+    "enum": [
+     "graph",
+     "smtp",
+     "rest",
+     "ext_authz",
+     "library"
+    ]
+   },
+   "k20-guardian.Reason": {
+    "description": "Why a request was stopped. The entry h.guardian and the event k20.blocked use the same words; what each one covers is in K20 LLD 2.4.\n",
+    "type": "string",
+    "enum": [
+     "halted",
+     "token_invalid",
+     "token_mismatch",
+     "receipt_invalid",
+     "content_mismatch",
+     "prohibited_content",
+     "limit",
+     "unsupported_request",
+     "template_mismatch",
+     "internal"
+    ]
+   },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
     "type": "object",
@@ -101,24 +128,18 @@
          "guardian",
          "protocol",
          "reason",
-         "action"
+         "evidence"
         ],
         "properties": {
          "guardian": {
+          "description": "Name of the guardian in its certificate, e.g. k20",
           "type": "string"
          },
          "protocol": {
-          "type": "string",
-          "enum": [
-           "graph",
-           "smtp",
-           "rest",
-           "ext_authz",
-           "library"
-          ]
+          "$ref": "#/$defs/k20-guardian.Protocol"
          },
          "reason": {
-          "type": "string"
+          "$ref": "#/$defs/k20-guardian.Reason"
          },
          "action": {
           "type": "string"
@@ -161,10 +182,11 @@
         ],
         "properties": {
          "guardian": {
+          "description": "Name of the guardian in its certificate, e.g. k20",
           "type": "string"
          },
          "protocol": {
-          "type": "string"
+          "$ref": "#/$defs/k20-guardian.Protocol"
          },
          "probe": {
           "type": "string"

@@ -4,11 +4,14 @@
 package containers
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,12 +26,14 @@ import (
 const (
 	// programWait bounds how long a program that is not ours may take until it answers.
 	programWait = 60 * time.Second
+	// readyWait bounds how long it may take until every unit has heard from all others that it needs.
+	readyWait = 2 * time.Minute
 	// streamSize is the size of a stream; the default would reserve too much on a CI machine.
 	streamSize = 16 << 20
 )
 
-// Start brings the installation up. It returns when every unit answers, which does not mean that every
-// unit is ready: without the trust kernel none is.
+// Start brings the installation up. It returns when every unit answers, which does not mean that it can
+// do its work (Ready).
 func (s *Stand) Start(ctx context.Context) error {
 	if err := s.prepare(); err != nil {
 		return err
@@ -43,7 +48,7 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.compose(ctx, "up", "--detach", "--wait", Authority); err != nil {
 		return err
 	}
-	if err := errors.Join(s.certify(ctx), s.invite(ctx)); err != nil {
+	if err := s.certify(ctx); err != nil {
 		return err
 	}
 	if err := s.compose(ctx, "up", "--detach", databaseName, eventsName); err != nil {
@@ -103,6 +108,33 @@ func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 				return fmt.Errorf("%s does not answer: %w", place, err)
 			}
 		}
+	}
+	return nil
+}
+
+// Ready waits until every unit says that it can do its work. Those that cannot are in the error, with
+// their reasons.
+func (s *Stand) Ready(ctx context.Context) error {
+	waiting := places(s.installation.Units)
+	return retry(ctx, readyWait, func() error {
+		var reasons []error
+		waiting = slices.DeleteFunc(waiting, func(place string) bool {
+			reason := s.ready(ctx, place)
+			if reason != nil {
+				reasons = append(reasons, fmt.Errorf("%s: %w", place, reason))
+			}
+			return reason == nil
+		})
+		return errors.Join(reasons...)
+	})
+}
+
+// ready asks a unit in its container, because it tells nobody else.
+func (s *Stand) ready(ctx context.Context, place string) error {
+	given := []string{"compose", "--file", s.path("compose.json"), "exec", "--no-TTY", place, "/unit", "-health"}
+	said, err := exec.CommandContext(ctx, "docker", given...).CombinedOutput() //nolint:gosec // only our own arguments
+	if err != nil {
+		return errors.New(cmp.Or(strings.TrimSpace(string(said)), err.Error()))
 	}
 	return nil
 }

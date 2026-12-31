@@ -29,10 +29,10 @@ WHERE person = $1 AND area = $2 AND closed IS NULL AND id < $3 ORDER BY id DESC 
   title, questions, created, active)
 VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, coalesce($9::bytea, ''), $10, $11, $12)`
 
-	selectLastTurns = `SELECT run::text, answer::text, data_class, content FROM turn
+	selectLastTurns = `SELECT run::text, answer::text, data_class, preferences::text[], content FROM turn
 WHERE conversation = $1 ORDER BY number DESC LIMIT $2`
-	insertTurn = `INSERT INTO turn (conversation, number, answer, run, data_class, content, originals)
-VALUES ($1, $2, $3, $4, $5, $6, coalesce($7::text[], '{}')::uuid[])`
+	insertTurn = `INSERT INTO turn (conversation, number, answer, run, data_class, content, originals, preferences)
+VALUES ($1, $2, $3, $4, $5, $6, coalesce($7::text[], '{}')::uuid[], coalesce($8::text[], '{}')::uuid[])`
 	// growConversation adds what a turn says about its conversation. The first one gives the title.
 	growConversation = `UPDATE conversation SET title = CASE WHEN title = '' THEN $2 ELSE title END,
   data_classes = CASE WHEN $3 = ANY (data_classes) THEN data_classes ELSE array_append(data_classes, $3) END
@@ -94,6 +94,7 @@ func insert(ctx context.Context, tx pgx.Tx, made conversations.Conversation, wit
 type sealedTurn struct {
 	run, answer wire.ID
 	class       string
+	preferences []string
 	content     []byte
 }
 
@@ -105,9 +106,27 @@ func lastTurns(ctx context.Context, tx pgx.Tx, conversation wire.ID, most int) (
 	}
 	found, err := pgx.CollectRows(rows, func(from pgx.CollectableRow) (sealedTurn, error) {
 		var each sealedTurn
-		err := from.Scan(&each.run, &each.answer, &each.class, &each.content)
+		err := from.Scan(&each.run, &each.answer, &each.class, &each.preferences, &each.content)
 		return each, err
 	})
 	slices.Reverse(found)
 	return found, err
+}
+
+// texts returns identifiers as the database takes them.
+func texts(ids []wire.ID) []string {
+	var found []string
+	for _, each := range ids {
+		found = append(found, string(each))
+	}
+	return found
+}
+
+// identifiers is the opposite of texts.
+func identifiers(texts []string) []wire.ID {
+	var found []wire.ID
+	for _, each := range texts {
+		found = append(found, wire.ID(each))
+	}
+	return found
 }

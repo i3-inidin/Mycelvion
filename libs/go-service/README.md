@@ -13,8 +13,9 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
+| `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, and a log without the addresses of their devices |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
-| `servicetest` | An installation inside a test process, with real certificates and connections |
+| `servicetest` | An installation inside a test process, with real certificates and connections, and the browsers outside of it |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
 | `trial` | One call of an operation with a sample message, for tests that know only the contract |
 | `containertest` | Programs that are not ours, in containers for tests: databases, the event transport, key stores |
@@ -35,16 +36,16 @@ A request passes these checks in this order; the first that fails gives the code
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 
-The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain.
+The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain. Whoever names no run, because they call from outside, learns it from the header `Mycelvion-Run`.
 
-A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
+A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A handler that does something it cannot undo before its stream begins calls `Request.TakeStream` first; otherwise it could find at its end that the unit has no place for another stream. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.11 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.16 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally
@@ -73,12 +74,20 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector of K15; without it nobody observes the unit, and its health report says so |
 | `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 1 minute |
 
+A unit with an outer door (package `door`) reads these as well.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_<KNN>_OUTSIDE_LISTEN` | `:8444` | Address of the listener for callers from outside |
+| `MYCELVION_<KNN>_OUTSIDE_CERTIFICATE_FILE` | – | PEM file with the certificate for the outside, the ones above it, and its key. The unit reads it again every minute; its health report says when the certificate ends within 14 days or cannot be read |
+
 ## Operations
 
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - An attribute whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
-- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code (`alert`, from the error catalogue); `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `clock.error`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
+- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code (`alert`, from the error catalogue); `calls.duration` by provider, operation and code; `refusals`, what agents wanted and did not get, by agent and code; `ready`, `notices`, `certificate.remaining`, `clock.error`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
+- A request of an agent that ends with an error counts as a refusal by itself. A unit that refuses inside an answer, such as K11 a declared action, says so with `Base.Telemetry.Refused`, with the tool and the type of the action.
 - `clock.error` is the largest error that the clock of the machine can have, as the kernel says. It stays small as long as something sets the clock by a time server, and grows by a second in 33 minutes when nobody does.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.

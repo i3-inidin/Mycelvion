@@ -17,14 +17,15 @@
 # keep_days       how long a replaced version still verifies; without it until its destruction
 # max_per_second  uses by one component at one instance of K18
 # continues       halt: goes on during a halt, because it is needed to see, prove or end one (K14 LLD
-#                 3.9). evidence: goes on when K13 has not taken over the journal for 15 minutes
+#                 3.9). evidence: goes on when K13 has not taken over the journal for 15 minutes.
+#                 Nothing is destroyed in either case
 # on_request      exists only when its component has created it
 #
 # k18.secret and k18.backup get their callers together with the units of K18 that use them (part 3
 # and 6.2 of the LLD); until then nobody can use them.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.1.1
+version: 0.3.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -102,6 +103,11 @@ rules:
     unwrap: [k09]
     rotation_days: 365
     max_per_second: 2000
+  - purpose: k11.data
+    wrap: [k11]
+    unwrap: [k11]
+    rotation_days: 365
+    max_per_second: 1000
   - purpose: k11.receipt
     algorithms: [ES256, ML-DSA-65]
     sign: [k11]
@@ -158,6 +164,11 @@ rules:
     rotation_days: 365
     max_per_second: 20
     continues: [halt]
+  - purpose: k17.data
+    wrap: [k17]
+    unwrap: [k17]
+    rotation_days: 365
+    max_per_second: 500
   - purpose: k17.proof
     algorithms: [EdDSA, ML-DSA-65]
     sign: [k17]
@@ -178,6 +189,11 @@ rules:
     max_per_second: 1000
     continues: [halt]
     on_request: true
+  - purpose: k18.data
+    wrap: [k18-features]
+    unwrap: [k18-features]
+    rotation_days: 365
+    max_per_second: 100
   - purpose: k18.backup
     rotation_days: 365
     max_per_second: 100

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json/v2"
+	"io"
 	"net/http"
 	"strconv"
 	"sync"
@@ -125,6 +126,8 @@ type stage struct {
 	kernel   *trusttest.Kernel
 	k13      *chain
 	settings map[string]string
+	// document is the configuration.
+	document map[string]any
 }
 
 // prepare returns a unit that has not started yet, beside a tree with three entries.
@@ -140,8 +143,8 @@ func prepare(t *testing.T) *stage {
 			"treeHead": k13.treeHead, "consistencyProof": k13.consistencyProof, "writeEntry": k13.writeEntry,
 		}}},
 	})
-	made := &stage{t: t, kernel: kernel, k13: k13, settings: settings}
-	made.configure(struct{}{}) // without time stamps
+	made := &stage{t: t, kernel: kernel, k13: k13, settings: settings, document: map[string]any{}}
+	made.configure(nil) // without time stamps
 	return made
 }
 
@@ -184,23 +187,31 @@ type signed struct {
 	Witnessed uint64 `json:"witnessed_by"`
 }
 
-// latest reads the last checkpoint as anybody can: without a certificate and without saying why. Its size
-// is zero if there is none.
+// latest reads the last checkpoint. Its size is zero if there is none.
 func (s *stage) latest() (last signed) {
+	s.t.Helper()
+	if _, text := s.read("latest"); json.Unmarshal(text, &last) != nil {
+		s.t.Fatalf("the answer is %.300s", text)
+	}
+	return last
+}
+
+// read reads a checkpoint as anybody can: without a certificate and without saying why.
+func (s *stage) read(which string) (status int, text []byte) {
 	s.t.Helper()
 	transport := s.kernel.Identity("k15").Transport(workload)
 	transport.TLSClientConfig.GetClientCertificate = nil
 	defer transport.CloseIdleConnections()
 	anybody := http.Client{Transport: transport, Timeout: 10 * time.Second}
-	response, err := anybody.Get(s.Address() + "/v1/checkpoints/latest")
+	response, err := anybody.Get(s.Address() + "/v1/checkpoints/" + which)
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if err := json.UnmarshalRead(response.Body, &last); err != nil {
+	if text, err = io.ReadAll(response.Body); err != nil {
 		s.t.Fatal(err)
 	}
-	return last
+	return response.StatusCode, text
 }
 
 // waitFor waits until the last checkpoint is that of a size, and returns what it says after a check of its

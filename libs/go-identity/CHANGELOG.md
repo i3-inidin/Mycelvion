@@ -15,3 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The trust anchors in PEM form, for programs that are not ours.
 - A revocation list is loaded once for all connections that need it at the same time. Before, an older answer that arrived later than a newer one made a connection fail.
 - Bundle and lists are loaded without checking K22 against the list that is being loaded; otherwise a component whose list was too old could never get a new one.
+
+### Fixed
+
+- A new peer is no longer refused when two revocation lists are loaded at the same time and the older one arrives last.

@@ -58,7 +58,9 @@ func New(units *installation.Installation, directory, tag string, callers []stri
 
 // names returns everything that has an address or a certificate, in a fixed order.
 func (s *Stand) names() []string {
-	names := append([]string{databaseName, eventsName, administrator, outside.CustomerName, edgeName}, s.callers...)
+	names := append([]string{
+		databaseName, eventsName, administrator, outside.CustomerName, supplierName,
+	}, s.callers...)
 	for _, each := range s.installation.Units {
 		names = append(names, each.Places()...)
 	}

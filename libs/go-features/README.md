@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Tells a component which of the operator's switchable features are on ([ADR-0028](../../docs/decisions/ADR-0028.md), [K18 LLD part 2](../../docs/components/K18-keys-package-operations/lld-features.md), 4.4 and 5). Consumers: the Go units of the components that the catalogue names under `enforced_by`: K01, K03, K04, K06, K09 and K11.
+Tells a component which of the operator's switchable features are on ([ADR-0028](../../docs/decisions/ADR-0028.md), [K18 LLD part 2](../../docs/components/K18-keys-package-operations/lld-features.md), 4.4 and 5). Consumers: the Go units of the components that the catalogue names under `enforced_by`: K01, K03, K04, K06, K09 and K11, first `k06-controller`.
 
 | Package | What it does |
 |---|---|
@@ -33,7 +33,7 @@ if err := front.Check(area); err != nil { // k06.forbidden.feature_off
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.features.v1` | 0.3 | called: `getFeatureState` with the purpose `system.feature-state` |
+| `k18.features.v1` | 0.4 | called: `getFeatureState` with the purpose `system.feature-state` |
 | `k18.events.v1` | 0.5 | watched: `k18.feature` on `mycelvion.k18.operations` |
 | `k18.feature-catalogue.v1` | 0.4 | shipped with the library: the features and who enforces them |
 

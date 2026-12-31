@@ -47,3 +47,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0041](ADR-0041.md) | Libraries, toolchains and CI for the first code (proposed) | Start of development, requested by Yves on 30 Dec 2026 |
 | [ADR-0042](ADR-0042.md) | Errors carry their origin, and every reaction is predefined (proposed) | Requirement by Yves on 17 Dec 2026 |
 | [ADR-0043](ADR-0043.md) | The skeleton before the floors, and one description per unit (proposed) | Requirement by Yves on 17 Dec 2026 |
+| [ADR-0044](ADR-0044.md) | A directory of files as a source (proposed) | First connector of stage 1 |

@@ -6,7 +6,10 @@ package calls
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"io"
+	"strings"
 )
 
 // JSONSchema is the type of a Format that has a schema.
@@ -38,6 +41,21 @@ type ToolCall struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`
 	Arguments jsontext.Value `json:"arguments"`
+}
+
+var errCall = errors.New("a tool call has no name, or its arguments are not a JSON object")
+
+// Whole returns a tool call if all of it is there. A tool without parameters gets no arguments, which is an
+// empty object.
+func Whole(id, name, arguments string) (ToolCall, error) {
+	if arguments = strings.TrimSpace(arguments); arguments == "" {
+		arguments = "{}"
+	}
+	var object map[string]jsontext.Value
+	if err := json.Unmarshal([]byte(arguments), &object); err != nil || object == nil || id == "" || name == "" {
+		return ToolCall{}, errCall
+	}
+	return ToolCall{ID: id, Name: name, Arguments: jsontext.Value(arguments)}, nil
 }
 
 // Message is one message of a conversation.
@@ -79,7 +97,8 @@ type Embedding struct {
 	Inputs []string `json:"inputs"`
 }
 
-// Part is the next piece of an answer: some text or one complete tool call.
+// Part is the next piece of an answer: some text or one complete tool call. A part with neither shows
+// that the model is at work on a tool call.
 type Part struct {
 	Text     string
 	ToolCall *ToolCall

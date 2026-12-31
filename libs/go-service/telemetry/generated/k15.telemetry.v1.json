@@ -1,14 +1,14 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.11.0",
+ "version": "0.16.0",
  "consumers": [
   "all"
  ],
  "content": {
   "title": "K15 names in telemetry",
   "x-mycelvion-contract": "k15.telemetry.v1",
-  "version": "0.11.0",
+  "version": "0.16.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
@@ -294,6 +294,19 @@
     "holds": "Requests the unit sent, by duration"
    },
    {
+    "name": "refusals",
+    "form": "counter",
+    "unit": "{refusal}",
+    "attributes": [
+     "agent",
+     "tool",
+     "action_type",
+     "code"
+    ],
+    "when": "Agents call the unit",
+    "holds": "What agents wanted and did not get, because it was refused, halted or failed. Tool and type of the action are empty where the unit does not know them"
+   },
+   {
     "name": "ready",
     "form": "level",
     "unit": "{unit}",
@@ -439,6 +452,32 @@
     "holds": "Time since the oldest halt in force of a scope was ordered, 0 without one"
    },
    {
+    "name": "k15.baseline.days",
+    "form": "level",
+    "unit": "{day}",
+    "attributes": [],
+    "holds": "Days before this one that k15-anomaly can compare with; it finds nothing with fewer than three"
+   },
+   {
+    "name": "k15.anomalies.found",
+    "form": "counter",
+    "unit": "{anomaly}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "holds": "Findings of k15-anomaly, by their dimension (agent, tool, action_type, component) and by what there was too much of (refused, failed)"
+   },
+   {
+    "name": "k14.confirmations.waiting",
+    "form": "level",
+    "unit": "{confirmation}",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Halts and releases of the installation that take effect only when a second person confirms them; the kind is halt or release. An instance that cannot vouch for the halts does not report any number"
+   },
+   {
     "name": "k16.budgets.used",
     "form": "level",
     "unit": "1",
@@ -447,6 +486,16 @@
      "kind"
     ],
     "holds": "Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not measured"
+   },
+   {
+    "name": "k17.data-requests.delayed",
+    "form": "level",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "provider"
+    ],
+    "holds": "Requests of people that a holder has not confirmed after 14 days, by the kind of the request and by the holder"
    }
   ]
  }

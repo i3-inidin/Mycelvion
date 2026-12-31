@@ -2,6 +2,7 @@
 //! other signed (K18 LLD 4.2 and 4.11).
 
 use std::fs;
+use std::path::Path;
 
 use aws_lc_rs::encoding::{AsDer, PublicKeyX509Der};
 use aws_lc_rs::signature::{
@@ -10,7 +11,8 @@ use aws_lc_rs::signature::{
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use mycelvion_mldsa_mu::{representative, sign};
-use mycelvion_pqc_compat::go_side::{directory, run};
+use mycelvion_pqc_compat::settings::Failure;
+use mycelvion_pqc_compat::stack::{Stack, directory};
 use serde_json::Value;
 
 /// Where the Go program and the files for it lie.
@@ -18,6 +20,11 @@ const BASE: &str = env!("CARGO_TARGET_TMPDIR");
 
 /// The example of RFC 9964, appendix A.1. Its private key is the seed of 32 zero bytes.
 const EXAMPLE: &str = include_str!("../../../libs/go-jose-pq/testdata/rfc9964-ml-dsa-65.json");
+
+/// Lets the Go program do a task with the files in a directory.
+fn go(task: &str, files: &Path) -> Result<String, Failure> {
+    Stack::Go.run(BASE, &[task, files.to_str().unwrap()])
+}
 
 /// Returns the PEM form of a DER value.
 fn pem(kind: &str, der: &[u8]) -> String {
@@ -49,9 +56,9 @@ fn go_verifies_what_rust_signed_over_mu() {
     .unwrap();
     fs::write(files.join("message"), message).unwrap();
     fs::write(files.join("signature"), &signature).unwrap();
-    run(BASE, &["verify", files.to_str().unwrap()]).unwrap();
+    go("verify", &files).unwrap();
     fs::write(files.join("message"), b"changed").unwrap();
-    assert!(run(BASE, &["verify", files.to_str().unwrap()]).is_err());
+    assert!(go("verify", &files).is_err());
 }
 
 #[test]
@@ -66,7 +73,7 @@ fn rust_verifies_what_go_signed_over_mu() {
     )
     .unwrap();
     fs::write(files.join("message"), message).unwrap();
-    run(BASE, &["sign", files.to_str().unwrap()]).unwrap();
+    go("sign", &files).unwrap();
     let signature = fs::read(files.join("signature")).unwrap();
     let public = UnparsedPublicKey::new(&ML_DSA_65, pair.public_key().as_ref());
     public.verify(message, &signature).unwrap();

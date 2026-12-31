@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -17,6 +17,16 @@ errors:
       The request has no session and no access token, or the session has ended: nobody used it for 30
       minutes, eight hours are over, the person signed out, or K02 gives no token for it any more. The
       person signs in again.
+    alert: none
+  - code: forbidden.sign_in
+    status: 403
+    title: Not allowed to sign in
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      K02 has not let the person in. The entry k02.sign-in of the same run has the reason, e.g. that the
+      IDM has suspended the person, or that they are in none of the groups that may use the platform (K02
+      LLD part 4, 3). K01 writes no entry of its own.
     alert: none
   - code: forbidden.foreign_page
     status: 403

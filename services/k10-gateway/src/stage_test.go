@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -31,6 +32,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/carrier"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/presidio"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 )
@@ -68,6 +70,7 @@ type stage struct {
 	registry  *admissions
 	outlet    *outlet
 	purse     *purse
+	analyst   *analyst
 
 	mu    sync.Mutex
 	heard []events.Event
@@ -77,7 +80,7 @@ type stage struct {
 // the installation and one area.
 func start(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t}
+	made := &stage{Kernel: trusttest.New(t), t: t, analyst: &analyst{}}
 	made.directory = &directory{
 		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k02")},
 		groups:    map[string][]string{string(employee): {"g-field"}},
@@ -105,11 +108,13 @@ func start(t *testing.T) *stage {
 		"checkAdmission": made.registry.check,
 	})
 	settings["K10_ADAPTER_ADDRESS"] = made.provide("k10-adapter", carrier.Contract, server.Handlers{
-		"embedAt": made.outlet.embedAt,
+		"generateAt": made.outlet.generateAt, "embedAt": made.outlet.embedAt,
 	})
 	settings["K16_ADDRESS"] = made.provide("k16", budget.Contract, server.Handlers{
 		"reserve": made.purse.reserve, "commit": made.purse.commit, "release": made.purse.release,
 	})
+	settings["K10_MASKING_ADDRESS"] = made.Program(presidio.Name, made.analyst.start(t), "k10")
+	settings["CONFIGURATION_FILE"] = undecided(t)
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
 	if _, err := unittest.Run(t, made.Installation, "k15", made.carrier.Settings(), made.follow); err != nil {
@@ -203,6 +208,34 @@ func (c *caller) call(operation string, input client.Input, answer any) (*client
 	return nil, ""
 }
 
+// errHeard ends a stream of which the test has heard enough.
+var errHeard = errors.New("enough heard")
+
+// watch reads a stream until heard returns false, the context ends or the stream says why it cannot go
+// on. It returns the code of that error.
+func (c *caller) watch(
+	ctx context.Context, operation string, body any, heard func(name string, data []byte) bool,
+) string {
+	c.stage.t.Helper()
+	call := callctx.NewCall("operations")
+	call.Token = c.token
+	ctx, cancel := callctx.With(ctx, call)
+	defer cancel()
+	err := c.calls.Watch(ctx, operation, client.Input{Body: body}, patience, func(name string, data []byte) error {
+		if heard(name, data) {
+			return nil
+		}
+		return errHeard
+	})
+	if received, answered := client.Received(err); answered {
+		return received.Code
+	}
+	if !errors.Is(err, errHeard) && ctx.Err() == nil {
+		c.stage.t.Errorf("the stream ends with %v", err)
+	}
+	return ""
+}
+
 // based returns the headers of a change that is based on a revision; 0 is an area without rules.
 func based(revision int) http.Header {
 	header := fresh()
@@ -221,4 +254,15 @@ func decode[T any](t *testing.T, text []byte) T {
 		t.Fatal(err)
 	}
 	return value
+}
+
+// fieldsOf returns the fields of all entries of a type in the evidence chain.
+func fieldsOf[T any](s *stage, kind string) []T {
+	s.t.Helper()
+	written := s.Chain.Entries(kind)
+	found := make([]T, len(written))
+	for index, entry := range written {
+		found[index] = decode[T](s.t, entry.Fields)
+	}
+	return found
 }

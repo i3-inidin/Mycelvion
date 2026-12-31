@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/rating"
 )
 
 var (
@@ -39,6 +41,31 @@ type stage struct {
 	kernel   *trusttest.Kernel
 	vault    *trusttest.Vault
 	database *store.Store
+	told     told
+}
+
+// told has the answers that were announced, and those that were rated. With a fault nothing can be.
+type told struct {
+	fault error
+
+	mu      sync.Mutex
+	answers []wire.ID
+	ratings []rating.Rating
+}
+
+func (a *told) Delivered(_ context.Context, _ pgx.Tx, turn conversations.Turn, _ conversations.Notice) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.fault != nil {
+		return a.fault
+	}
+	a.answers = append(a.answers, turn.Answer.ID)
+	return nil
+}
+
+func (a *told) Rated(_ context.Context, _ pgx.Tx, given rating.Rating) error {
+	a.ratings = append(a.ratings, given)
+	return a.fault
 }
 
 // open returns a store whose conversations take three questions.
@@ -51,7 +78,7 @@ func open(t *testing.T) *stage {
 	}
 	made := &stage{t: t, ctx: servicetest.Run(t), kernel: kernel, vault: kernel.Vault}
 	made.database = storetest.Open(t, kernel.Installation, steps)
-	made.Store = postgres.New(made.database, made.keys(), 3)
+	made.Store = postgres.New(made.database, made.keys(), &made.told, 3)
 	return made
 }
 
@@ -84,7 +111,7 @@ func (s *stage) ask(owner conversations.Owner, id wire.ID, question string) (wir
 		s.t.Fatal(err)
 	}
 	turn := conversations.Turn{Run: wire.NewID(), Class: "internal", Answer: answer(question)}
-	if err := dialogue.Keep(s.ctx, turn); err != nil {
+	if err := dialogue.Keep(s.ctx, turn, conversations.Notice{}); err != nil {
 		s.t.Fatal(err)
 	}
 	return dialogue.Conversation().ID, turn.Answer

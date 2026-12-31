@@ -24,9 +24,12 @@ type Records interface {
 	Hold(ctx context.Context, source wire.ID, name string) error
 
 	Source(ctx context.Context, id wire.ID) (*knowledge.Source, error)
+	SourceOf(ctx context.Context, connector string) (*knowledge.Source, error)
 	Sync(ctx context.Context, source wire.ID) (knowledge.Sync, error)
 	SaveSync(ctx context.Context, source wire.ID, sync knowledge.Sync) error
 
+	// Held returns the next items of a source after an object.
+	Held(ctx context.Context, source, after wire.ID, limit int) ([]knowledge.Held, error)
 	Object(ctx context.Context, source wire.ID, name string) (*knowledge.Object, error)
 	SaveObject(ctx context.Context, object knowledge.Object) error
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)

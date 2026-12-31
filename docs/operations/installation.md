@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (operator feature switches: R-15, step 9) |
+| **Version** | 30 Dec 2026, draft 0.3 (results of the readiness check, event transport and R-16, section 3; operator feature switches: R-15, step 9) |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld.md)) |
 
@@ -33,6 +33,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-13 | GitOps repository for configuration and policy sets, with protected main branch and review | all | C | ADR-0017 |
 | R-14 | Works council or employee representatives informed; DPIA started (K17 templates) | all | C | K17 LLD |
 | R-15 | IdP group for `feature-admins` per area (operator feature switches, ADR-0028); the operator knows that every switchable feature starts off and who decides on it | all | C | K18 LLD part 2 |
+| R-16 | No credential in the configuration of a unit; K18 keeps every one of them (ADR-0038) | all | C | K18 LLD part 3 |
 
 ## 2. Steps
 
@@ -40,7 +41,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 |---|---|---|---|
 | 1 | Download the signed package or the offline package; verify cosign signatures and SBOM | C (I at C) | `k18.update` (phase `completed`) on first start |
 | 2 | Root ceremony offline; certify the component issuing CA | S, two people | ceremony record (paper, signed by both); `k22.trust-bundle` on first start |
-| 3 | Create single-use enrolment credentials per component; install the chart with profile, site and customer values | C | `k22.certificate` (`issued`) per component |
+| 3 | Create single-use enrolment credentials per component, and one for the readiness check (`k18-installer`); install the chart with profile, site and customer values | C | `k22.certificate` (`issued`) per component |
 | 4 | Cold start in the order K22, K18, K13, K02, then the rest; each component enrols and gets its certificate. No component needs a token before K02 runs | automatic | `k22.certificate` per component; first `k13.timestamp` |
 | 5 | Configure the IdP connection: pinned channel, capability class, group-to-area mapping by object id, first administrator groups | C | commit in the GitOps repository; first `k02.reconcile` |
 | 6 | Configure sources (K09), models and routing (K10), budgets (K16), the time-stamping provider (K13) | C | commits in the GitOps repository; `k10.catalogue` |
@@ -52,20 +53,29 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 
 ## 3. Readiness check
 
-`mycelvion-installer readiness` (K18 LLD 5.5) runs after step 6 and on demand. It reports pass or fail per item, never a single "ready" without the list.
+`mycelvion-installer readiness` (K18 LLD 5.5) runs after step 6 and on demand. A person starts it. It repairs nothing. Its report names every item with one of three results, never a single "ready" without the list:
+
+- **pass**: everything that belongs to the item was seen and is right;
+- **fail**: something is wrong or missing, with the place and the exact cause;
+- **unknown**: the check could not see everything. That is not a pass: somebody has to look.
 
 | Check | Pass when |
 |---|---|
-| R-01 to R-05 | Cluster reachable, key store answers a test signature, object storage writable, edge certificate valid for ≥ 30 days, every allow-listed host resolves and answers |
+| R-01 | Every unit of the installation answers under its own name and is ready |
+| R-02 | The key store signs, and K18 serves all purposes with it |
+| R-03 | The database answers under its own name and lets nobody in without a password; the object storage can be written |
+| R-04 | The public address shows a certificate for its name that is valid for ≥ 30 days |
+| R-05 | Every allow-listed host resolves and answers |
 | R-06 | A K13 checkpoint carries a qualified time stamp |
 | R-07 | Each configured model answers a test prompt through K10 |
 | R-08, R-09 | Discovery and trust anchor match the pin; each mapped group object id exists at the IdP; at least one administrator group has a member |
 | R-10, R-11 | Each app registration has the consent it needs and no more (Graph permissions compared with the expected list); the RBAC scope exists (stage 2) |
-| Chain | K13 writes, the last checkpoint is younger than its interval, no gap |
-| Question path | A test person signs in and a test question is answered with citations and evidence |
+| R-12 to R-14 | A person confirms them and says where the record is; the check cannot see them |
 | R-15 | The `feature-admins` group object id exists and has a member in every area; the feature list was opened per area after installation (review recorded). Passes whether features stay off or are on |
-
-R-12 to R-14 are confirmed by a person in the check's report; the check cannot see them.
+| R-16 | No configuration of a unit contains a text that looks like a credential |
+| `chain` | K13 writes, a new checkpoint contains what it wrote, and no gap in the time stamps is open |
+| `events` | The event transport answers under its own name and refuses everybody without rights there; every unit has the rights of its contracts |
+| `question-path` | A test person signs in and a test question is answered with citations and evidence |
 
 ## 4. After installation
 

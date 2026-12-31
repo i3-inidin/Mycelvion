@@ -16,6 +16,11 @@ defaults:
   run:
     shell: bash
 
+# A newer run of a pull request ends the one before; on main every commit has its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   guidelines:
     name: guidelines
@@ -37,6 +42,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: tools/ci/check-commits.sh "$BASE" "$HEAD"
+      - name: Check that GitHub understands every line of CODEOWNERS
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: tools/ci/check-codeowners.sh "$HEAD"
       - name: Install the pinned secret scanner
         if: ${{ !cancelled() }}
         run: |

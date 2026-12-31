@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k17-events.asyncapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k02",
@@ -126,6 +126,11 @@
      "due": {
       "$ref": "#/$defs/common.Timestamp"
      },
+     "round": {
+      "description": "Which asking this is, from 1; every k17.request.resumed has a higher one. A holder confirms with it; missing means 1\n",
+      "type": "integer",
+      "minimum": 1
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
@@ -229,7 +234,7 @@
           "$ref": "#/$defs/common.Timestamp"
          },
          "missing": {
-          "description": "Holders without a confirmation",
+          "description": "Holders that K17 has asked and that have not confirmed",
           "type": "array",
           "minItems": 1,
           "items": {

@@ -23,6 +23,9 @@ type content struct {
 	Code      string            `json:"code"`
 	Rules     []string          `json:"rules"`
 
+	// Due is the end of the time in which somebody has to take over an agent.
+	Due wire.Timestamp `json:"due"`
+
 	Execution   string `json:"execution"`
 	ResolvedAs  string `json:"resolved_as"`
 	Declaration string `json:"declaration"`
@@ -86,7 +89,7 @@ func read(event events.Event) (*signals.Signal, error) {
 			Agent: wire.Pseudonym(data.Agent), Tool: data.Tool, ActionType: data.Action,
 			Reference: meant.reference, Area: data.Area,
 		},
-		Evidence: []wire.EvidenceRef{},
+		Evidence: []wire.EvidenceRef{}, Due: data.Due,
 	}
 	for _, code := range meant.codes {
 		if code != "" {

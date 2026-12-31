@@ -12,6 +12,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 )
 
+// entrance is the only component that callers without a certificate of the installation reach.
+const entrance = "k01"
+
 // faults collects what is wrong with the descriptions.
 type faults struct {
 	units *Installation
@@ -26,7 +29,7 @@ func (f *faults) add(format string, arguments ...any) {
 // check reports every connection that the contracts do not allow.
 func (i *Installation) check() error {
 	faults := &faults{units: i}
-	workloads := map[string]string{}
+	workloads, doors := map[string]string{}, map[string]string{}
 	for _, unit := range i.Units {
 		if other := workloads[unit.Workload]; other != "" {
 			faults.add("%s and %s have the same workload", other, unit.Name)
@@ -37,6 +40,10 @@ func (i *Installation) check() error {
 		}
 		faults.parts(unit)
 		faults.database(unit)
+		if unit.Door != "" {
+			faults.door(unit, doors[unit.Door])
+			doors[unit.Door] = unit.Name
+		}
 		faults.contracts(unit)
 		faults.configuration(unit)
 		faults.programs(unit)
@@ -103,6 +110,17 @@ func (f *faults) contracts(unit Unit) {
 	}
 }
 
+// door checks that somebody from outside gets only into K01, and that it is clear where. Other is the
+// unit that has the same door already.
+func (f *faults) door(unit Unit, other string) {
+	if unit.Component() != entrance {
+		f.add("%s lets in %s from outside, but only K01 may do that", unit.Name, unit.Door)
+	}
+	if other != "" {
+		f.add("%s and %s both let in %s from outside", other, unit.Name, unit.Door)
+	}
+}
+
 // configuration checks the document that configures a unit here against the contract of the unit.
 func (f *faults) configuration(unit Unit) {
 	if unit.Configuration == "" {
@@ -116,25 +134,28 @@ func (f *faults) configuration(unit Unit) {
 	}
 }
 
-// programs checks that a unit uses only programs of its component, and that a program has users, a
-// companion, and nothing that its companion cannot give it. That is only the way to those it calls.
+// programs checks that a unit uses only programs of its component and those that name it as a consumer,
+// and that a program has users, a companion, and nothing that its companion cannot give it. That is only
+// the way to those it calls.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
 		isIt := func(each Unit) bool {
-			return each.Workload == name && each.Program != nil && !each.Program.Everyone
+			return each.Workload == name && each.Program != nil && !each.Program.Everyone &&
+				(each.Component() == unit.Component() || slices.Contains(each.Program.Consumers, unit.Workload))
 		}
-		if componentOf(name) != unit.Component() || !slices.ContainsFunc(f.units.Units, isIt) {
-			f.add("%s uses %s, which is no program of its component for certain units", unit.Name, name)
+		if !slices.ContainsFunc(f.units.Units, isIt) {
+			f.add("%s uses %s, which is no program that it may name", unit.Name, name)
 		}
 	}
 	if unit.Program == nil {
 		return
 	}
-	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Keeper != "" || unit.Outside != "" {
+	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Keeper != "" ||
+		unit.Outside+unit.Door != "" {
 		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {
-		f.add("no unit uses the program %s", unit.Name)
+		f.add("no unit may use the program %s", unit.Name)
 	}
 	if f.units.Companion == nil {
 		f.add("nothing can stand before the program %s", unit.Name)

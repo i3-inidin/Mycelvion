@@ -1,0 +1,80 @@
+{
+ "$comment": "@generated from contracts/k10-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k10.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k10"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k10-configuration.ProviderHost": {
+    "type": "object",
+    "required": [
+     "host",
+     "trust_anchor"
+    ],
+    "properties": {
+     "host": {
+      "description": "Name of one host, with its port if that is not 443. There are no patterns. Every host is there once.\n",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+     },
+     "trust_anchor": {
+      "description": "The certificates, in PEM, of the only authorities whose word K10 takes for the TLS certificate of this host. Those of other hosts and those of the operating system do not count.\n",
+      "$ref": "#/$defs/k10-configuration.Certificates"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k10-configuration.Certificates": {
+    "description": "One certificate in PEM, or several one after the other",
+    "type": "string",
+    "pattern": "^-----BEGIN CERTIFICATE-----",
+    "maxLength": 65536
+   },
+   "k10-configuration.Masking": {
+    "type": "object",
+    "properties": {
+     "languages": {
+      "description": "The languages of the texts in the installation, as ISO 639-1 has them; default de and en. The program k10-masking has to know each of them. While it does not, a call that needs a mask is refused.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z]{2}$"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "document": {
+    "title": "K10 configuration of an installation (contract k10.configuration.v1)",
+    "description": "What the operator decides for K10: to which hosts outside of the installation calls may go, whom K10 trusts there (K10 LLD 1.2), and in which languages it looks for personal data (4.1). One JSON document per installation, kept in version control and read when a unit starts. {} is a configuration: an installation with texts in German and English that calls only its own model servers. What the providers and their models are is not said here but in the catalogue. The document never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k10.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k10"
+    ],
+    "type": "object",
+    "properties": {
+     "providers": {
+      "description": "The hosts of providers. A call to any other host is refused, whatever the catalogue says, so an administrator of the catalogue cannot send texts or a credential to a place of their own.\n",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k10-configuration.ProviderHost"
+      }
+     },
+     "masking": {
+      "description": "How K10 looks for personal data before a text goes to a model that must not have it",
+      "$ref": "#/$defs/k10-configuration.Masking"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

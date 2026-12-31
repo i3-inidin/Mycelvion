@@ -12,6 +12,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// attachments is the member of an action type that names contents which K11 adds.
+const attachments = "attachments"
+
 // Parameters are the parameters of one action in their normal form.
 type Parameters struct {
 	kind   *Type
@@ -56,6 +59,24 @@ func (p Parameters) Recipients() []string {
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
+}
+
+// Attachments returns how many contents the action names that K11 has to add itself. The agent only knows
+// where they are.
+func (p Parameters) Attachments() int {
+	list, _ := p.values[attachments].([]any)
+	return len(list)
+}
+
+// Texts returns every text of the content, which detectors and guardians search: the members in the
+// order of the type, and below them the order of the normal form. Where the type leaves an object to the
+// agent, the names of its members are texts too, and so are numbers as the normal form writes them.
+func (p Parameters) Texts() []string {
+	var found []string
+	for _, member := range p.kind.content {
+		found = p.kind.shape.member(member).texts(p.values[member], found)
+	}
+	return found
 }
 
 // AmountCents returns the amount of money the action moves, 0 for a type without one.

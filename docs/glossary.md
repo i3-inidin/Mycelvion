@@ -56,6 +56,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Proof package | Nachweispaket | Signed archive that shows how a data request was carried out: confirmations of all holders, destruction certificates and entries of the evidence chain (K17 LLD 3.4) |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reaction | Reaktion | The one predefined behaviour a caller shows for an error code: abort, halt, wait once, queue or person (ADR-0042) |
+| Readiness check | Bereitschaftsprüfung | Goes through the items of the installation guide and says for each one what is missing; a person starts it, it repairs nothing, and what it could not see is unknown (K18 LLD 5.5) |
 | Registry entry | Registereintrag | An agent, model, tool, skill, knowledge space, app or workflow that K04 knows, with the people who answer for it, its risk class and its versions |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |

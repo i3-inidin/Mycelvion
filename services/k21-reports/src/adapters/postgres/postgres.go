@@ -71,7 +71,7 @@ func (r *Records) Once(
 	var answer *server.Answer
 	err := r.store.Write(ctx, func(tx pgx.Tx) error {
 		made, err := once.Do(ctx, tx, r.catalogue, request, func() (*server.Answer, error) {
-			return work(&book{tx: tx, journal: r.journal})
+			return work(&book{ledger{tx: tx, journal: r.journal}})
 		})
 		answer = made
 		return err
@@ -82,11 +82,8 @@ func (r *Records) Once(
 	return answer, nil
 }
 
-// book is the database inside of one transaction. It implements desk.Book.
-type book struct {
-	tx      pgx.Tx
-	journal *journal.Journal
-}
+// book is the database inside of a change by a person. It implements desk.Book.
+type book struct{ ledger }
 
 // one returns what a query finds in one row, or nil.
 func one[T any](

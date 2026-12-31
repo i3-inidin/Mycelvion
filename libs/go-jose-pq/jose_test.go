@@ -258,6 +258,9 @@ func TestAKeySetIsPublishedAsItWasRead(t *testing.T) {
 	if again, err := json.Marshal(read); err != nil || string(again) != string(written) {
 		t.Errorf("another text for the same keys, %v", err)
 	}
+	if all := read.All(); len(all) != 2 || all[0].KeyID != retired.KeyID || all[1].KeyID != current.KeyID {
+		t.Errorf("listed: %v", all)
+	}
 }
 
 func FuzzVerifyCompact(f *testing.F) {

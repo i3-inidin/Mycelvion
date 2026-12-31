@@ -41,7 +41,9 @@ type Passage struct {
 	// Original is the object the passage is from; for a statement the statement itself.
 	Original wire.ID
 	Title    string
-	Link     string
+	// Source is the kind of source it comes from, as K09 names it, e.g. graph.
+	Source string
+	Link   string
 	// Statement says that K09 keeps the text itself, with a status and relations. Everything else is
 	// from an original of a source system.
 	Statement bool

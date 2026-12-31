@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps the originals of the knowledge layer: every revision of every item, sealed before it comes here ([K09 LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1). Used by `k09-ingest`.
+Keeps the originals of the knowledge layer: every revision of every item, sealed before it comes here ([K09 LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1). Used by `k09-ingest` and `k09-retrieval`.
 
 This is a program that is not ours: [Garage](https://garagehq.deuxfleurs.fr/), an object store with the S3 API, licence AGPL-3.0. `unit.json` says how it runs, `files/garage.toml` what it does. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k09-originals`.
 

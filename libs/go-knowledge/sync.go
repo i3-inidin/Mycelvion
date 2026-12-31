@@ -29,6 +29,8 @@ type Sync struct {
 	LastFullSync wire.Timestamp `json:"last_full_sync,omitzero"`
 	// CompleteUntil says until when K09 has every change of the source, sharing included.
 	CompleteUntil wire.Timestamp `json:"complete_until,omitzero"`
+	// LeftOut is how many items the connector could not deliver since it began the last full sync.
+	LeftOut int `json:"left_out,omitzero"`
 	// OpenContainers are the containers with access for guests or anonymous links.
 	OpenContainers []string       `json:"open_containers,omitzero"`
 	Subscriptions  []Subscription `json:"subscriptions,omitzero"`

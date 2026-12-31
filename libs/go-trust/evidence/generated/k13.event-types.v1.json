@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.43.0",
+ "version": "0.48.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -545,7 +545,7 @@
   },
   {
    "type": "h.guardian",
-   "version": 3,
+   "version": 4,
    "writers": [
     "k20"
    ],
@@ -721,7 +721,7 @@
    ],
    "retention": "standard",
    "fields": "type.k17.request",
-   "persons": ""
+   "persons": "persons.k17.request"
   },
   {
    "type": "k17.legal-hold",
@@ -775,7 +775,7 @@
   },
   {
    "type": "k18.readiness",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k18"
    ],
@@ -1275,6 +1275,15 @@
     "properties": {
      "conversation": {
       "$ref": "#/$defs/common.Id"
+     },
+     "conversations": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
      },
      "change": {
       "type": "string",
@@ -3024,7 +3033,8 @@
        "graph",
        "smtp",
        "rest",
-       "ext_authz"
+       "ext_authz",
+       "library"
       ]
      },
      "source": {
@@ -3055,12 +3065,21 @@
        "internal"
       ]
      },
+     "check": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
      "jti": {
       "$ref": "#/$defs/common.Id"
      },
      "rules": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
      }
     },
     "additionalProperties": false
@@ -3835,7 +3854,13 @@
      },
      "proof_hash": {
       "$ref": "#/$defs/common.Hash"
-     },
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k17.request": {
+    "type": "object",
+    "properties": {
      "on_behalf": {
       "type": "boolean"
      }
@@ -3961,14 +3986,31 @@
    "type.k18.readiness": {
     "type": "object",
     "properties": {
+     "phase": {
+      "type": "string",
+      "enum": [
+       "started",
+       "completed"
+      ]
+     },
      "result": {
       "type": "string",
       "enum": [
        "pass",
-       "fail"
+       "fail",
+       "unknown"
       ]
      },
      "failed": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "unknown": {
       "type": "array",
       "maxItems": 200,
       "items": {
@@ -3985,6 +4027,9 @@
        "maxLength": 256,
        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
       }
+     },
+     "report_hash": {
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false
