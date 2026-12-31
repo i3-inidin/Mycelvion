@@ -204,7 +204,8 @@ func TestEveryUnitReportsToTheCollector(t *testing.T) {
 	content := composed(t, func(*installation.Installation) {})
 	for name, each := range content.Services {
 		_, inside := each.Networks[platform]
-		if !inside || slices.Contains([]string{databaseName, eventsName}, name) {
+		// The readiness check is a program that a person starts and that ends with its report, no unit.
+		if !inside || slices.Contains([]string{databaseName, eventsName, checker}, name) {
 			continue
 		}
 		setting := "MYCELVION_" + strings.ToUpper(name[:3]) + "_K15_COLLECTOR_ADDRESS"

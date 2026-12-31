@@ -72,7 +72,7 @@ func (s *Stand) prepareReadiness(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(
-		os.WriteFile(s.path(readinessFiles, "identity.pem"), own, 0o600),
+		os.WriteFile(s.path(readinessFiles, "identity.pem"), own, 0o600), //nolint:gosec // both names are fixed
 		os.WriteFile(s.path(readinessFiles, "installation.json"), described, 0o600),
 	)
 }
