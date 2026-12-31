@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -32,19 +34,20 @@ func (s *stage) quoting(answer wire.ID) deletions.Quoting {
 	return deletions.Quoting{}
 }
 
-// withholds holds back what rests on some sources of an answer. Its proof gets the whole answer.
+// withholds holds back what rests on some sources of an answer. The decision is made with the whole answer.
 func (s *stage) withholds(which deletions.Quoting, sources ...wire.ID) {
 	s.t.Helper()
-	proven := 0
-	err := s.Withhold(s.ctx, which, sources, func(whole answers.Answer) error {
-		proven++
+	decided := 0
+	decide := func(whole answers.Answer, _ []wire.ID) ([]wire.ID, error) {
+		decided++
 		if len(whole.Claims) != 1 {
-			s.t.Errorf("the proof is about %+v", whole)
+			s.t.Errorf("the decision is about %+v", whole)
 		}
-		return nil
-	})
-	if err != nil || proven != 1 {
-		s.t.Fatalf("proven %d times, %v", proven, err)
+		return sources, nil
+	}
+	err := s.Withhold(s.ctx, which.Conversation, which.Answer, decide)
+	if err != nil || decided != 1 {
+		s.t.Fatalf("decided %d times, %v", decided, err)
 	}
 }
 
@@ -112,7 +115,10 @@ func TestWithoutItsProofNothingIsHeldBack(t *testing.T) {
 	stage := open(t)
 	id, first := stage.ask(anna, "", "One?")
 	which, down := stage.quoting(first.ID), errors.New("down")
-	err := stage.Withhold(stage.ctx, which, which.Sources, func(answers.Answer) error { return down })
+	hold := func(decide deletions.Decision) error {
+		return stage.Withhold(stage.ctx, which.Conversation, which.Answer, decide)
+	}
+	err := hold(func(answers.Answer, []wire.ID) ([]wire.ID, error) { return which.Sources, down })
 	if !errors.Is(err, down) {
 		t.Errorf("without a proof there is %v", err)
 	}
@@ -120,9 +126,9 @@ func TestWithoutItsProofNothingIsHeldBack(t *testing.T) {
 	if _, err := stage.Destroy(stage.ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	err = stage.Withhold(stage.ctx, which, which.Sources, func(answers.Answer) error {
+	err = hold(func(answers.Answer, []wire.ID) ([]wire.ID, error) {
 		t.Error("an answer that is gone is held back")
-		return nil
+		return nil, nil
 	})
 	if err != nil {
 		t.Errorf("an answer that is gone gives %v", err)
@@ -144,4 +150,77 @@ func TestWhatIsRemovedIsNotHeldBackAnyMore(t *testing.T) {
 	if left := stage.turns(id)[0].Answer; left.RemovedClaims != 1 || left.WithheldClaims != 0 {
 		t.Errorf("left is %+v", left)
 	}
+}
+
+// Between the entry in the evidence chain and its effect the cleaner cannot change the answer. It does so later,
+// and then nothing is held back any more.
+func TestNobodyChangesAnAnswerWhileItIsDecidedAbout(t *testing.T) {
+	stage := open(t)
+	id, first := stage.ask(anna, "", "One?")
+	which := stage.quoting(first.ID)
+	if err := stage.Note(stage.ctx, lost(deletions.SourceDeleted, which.Sources...)...); err != nil {
+		t.Fatal(err)
+	}
+	citing := stage.cites("", 5, 1)[0]
+	var cleaner sync.WaitGroup
+	err := stage.Withhold(stage.ctx, id, first.ID, func(answers.Answer, []wire.ID) ([]wire.ID, error) {
+		taken := stage.database.Write(stage.ctx, func(tx pgx.Tx) error {
+			_, err := tx.Exec(stage.ctx, "SELECT FROM turn WHERE answer = $1 FOR UPDATE NOWAIT", string(first.ID))
+			return err
+		})
+		if taken == nil {
+			t.Error("somebody else can change the answer")
+		}
+		cleaner.Go(func() {
+			if err := stage.Change(stage.ctx, citing, without(which.Sources[0])); err != nil {
+				t.Error(err)
+			}
+		})
+		return which.Sources, nil
+	})
+	cleaner.Wait()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage.withheld(deletions.Withheld{})
+	left := stage.turns(id)[0].Answer
+	if left.RemovedClaims != 1 || left.WithheldClaims != 0 || len(left.Claims) != 0 {
+		t.Errorf("left is %+v", left)
+	}
+}
+
+func TestOnlyOneInstanceHoldsSomethingBack(t *testing.T) {
+	stage := open(t)
+	id, first := stage.ask(anna, "", "One?")
+	which := stage.quoting(first.ID)
+	var instances sync.WaitGroup
+	var proven atomic.Int32
+	for range 4 {
+		instances.Go(func() {
+			err := stage.Withhold(stage.ctx, id, first.ID, func(_ answers.Answer, before []wire.ID) ([]wire.ID, error) {
+				if len(before) == 0 {
+					proven.Add(1)
+				}
+				return which.Sources, nil
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	instances.Wait()
+	if proven.Load() != 1 {
+		t.Errorf("%d instances have held it back", proven.Load())
+	}
+	stage.withheld(deletions.Withheld{Answers: 1, Sources: 1})
+}
+
+// An instance of an older version takes a claim out and does not know that it was held back.
+func TestWhatIsNotCitedDoesNotCountAsHeldBack(t *testing.T) {
+	stage := open(t)
+	_, first := stage.ask(anna, "", "One?")
+	which := stage.quoting(first.ID)
+	stage.withholds(which, which.Sources...)
+	stage.execute("UPDATE turn SET originals = '{}' WHERE answer = $1", string(first.ID))
+	stage.withheld(deletions.Withheld{})
 }

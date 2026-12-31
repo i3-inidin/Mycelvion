@@ -680,6 +680,13 @@ export interface Answer {
    * because the person gets everything that is stored about them (K05 LLD 3.3)
    */
   readonly withheld_claims?: number;
+  /**
+   * Like removed_claims, for the sources in conflicting and differing. Whoever shows the answer
+   * says it, so that it does not look as if nobody had contradicted
+   */
+  readonly removed_contradictions?: number;
+  /** Like withheld_claims, for the sources in conflicting and differing */
+  readonly withheld_contradictions?: number;
   /** Entry f.answer */
   readonly evidence: EvidenceRef;
 }

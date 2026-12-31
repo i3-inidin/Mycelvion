@@ -34,6 +34,13 @@ func (k *Knowledge) DeleteWith(original wire.ID, statements ...wire.ID) {
 	k.gone = append(k.gone, deletion{original, statements})
 }
 
+// Restore gives K09 a database without any deletion, which knows nothing.
+func (k *Knowledge) Restore() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.gone, k.blank = nil, true
+}
+
 // Reference is what K09 says about something that somebody has cited.
 type Reference struct {
 	ID    wire.ID `json:"id"`

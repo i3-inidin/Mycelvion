@@ -75,6 +75,8 @@ Settings have the prefix `MYCELVION_K05_`. Besides those of every unit ([go-serv
 
 ## Operations
 
+**Update.** The version that holds back claims (`k05.assistant.v1` 0.9) comes after those it depends on: K13 first, because it refuses entries with changes that it does not know; then K09 with `POST /v1/references`, without which no comparison ends; then K01 with its page, because an older page cannot show an answer of which every claim is held back; then K05. As long as older instances of K05 run beside new ones, they give out what the new ones hold back.
+
 Health as in every unit; `GET /v1/health` tells K15 whether the instance that answers is `ready`, `degraded` or `halted`, without the reasons. One log line per request, without content. Nothing says who has asked.
 
 | Measurement `mycelvion.k05.…` | Meaning |
@@ -104,7 +106,7 @@ Health as in every unit; `GET /v1/health` tells K15 whether the instance that an
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
 | Notice `deletions of K09` | Kept answers can still have claims that rest on something K09 has deleted: K09 does not say what it has deleted, or the change cannot be proven or stored | Look at the component in the notice; the unit goes on by itself where it has stopped |
-| Notice `comparison with K09` | The unit could not compare everything that kept answers cite with K09. An answer can still rest on a statement whose end nobody has told the unit | Look at the component in the notice; the comparison begins again by itself |
+| Notice `comparison with K09` | The unit could not compare everything that kept answers cite with K09, or could not change some answers. An answer can still rest on a statement whose end nobody has told the unit | Look at the component in the notice; the comparison begins again by itself. If the notice counts answers that cannot be changed, the reason is with them, e.g. a key that K18 does not open; the unit tries them again after a growing pause |
 | Notice `sources unknown to K09` | Kept answers cite originals or statements that K09 does not know. The unit holds back what rests on them and says so in the answer; nothing is lost | Was K09 restored or started with an empty database? Restore a backup that has what is missing. Reading the sources again does not help, because every original gets a new ID then; what is held back stays so until its conversation ends. The next comparison gives back what K09 knows again |
 | Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |

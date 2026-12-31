@@ -878,6 +878,16 @@
       "type": "integer",
       "minimum": 1
      },
+     "removed_contradictions": {
+      "description": "Like removed_claims, for the sources in conflicting and differing. Whoever shows the answer says it, so that it does not look as if nobody had contradicted\n",
+      "type": "integer",
+      "minimum": 1
+     },
+     "withheld_contradictions": {
+      "description": "Like withheld_claims, for the sources in conflicting and differing",
+      "type": "integer",
+      "minimum": 1
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef",
       "description": "Entry f.answer"

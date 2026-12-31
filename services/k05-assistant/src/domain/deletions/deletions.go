@@ -4,6 +4,7 @@
 package deletions
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sync"
@@ -19,8 +20,6 @@ const (
 	// memory is how long the unit remembers what is gone. It is longer than any answer takes: one that was in
 	// work when an original was deleted can still cite it.
 	memory = 10 * time.Minute
-	// patience is how many answers may fail in a round. When there are more, it is not about the answers.
-	patience = 3
 )
 
 // Reason says why nobody can cite something any more. The values are those of the evidence type
@@ -82,22 +81,28 @@ type Chain interface {
 	ClaimsRemoved(ctx context.Context, conversation wire.ID, lost Loss, claims int) error
 }
 
+// Passing reports whether a failure is not about one answer: something that all of them need does not work now.
+type Passing func(err error) bool
+
 // Cleaner follows the deletions of K09.
 type Cleaner struct {
 	// Now is the clock: time.Now outside of tests.
 	Now func() time.Time
+	// Restored is called when K09 was restored, so that it can know less than before.
+	Restored func()
 
-	store Store
-	log   Log
-	chain Chain
+	store   Store
+	log     Log
+	chain   Chain
+	passing Passing
 
 	mu    sync.Mutex
 	fault error
 }
 
 // New returns a cleaner.
-func New(store Store, log Log, chain Chain) *Cleaner {
-	return &Cleaner{Now: time.Now, store: store, log: log, chain: chain}
+func New(store Store, log Log, chain Chain, passing Passing) *Cleaner {
+	return &Cleaner{Now: time.Now, Restored: func() {}, store: store, log: log, chain: chain, passing: passing}
 }
 
 // Round learns what K09 has deleted, and takes out what rests on it. What is known already goes also when K09
@@ -141,6 +146,7 @@ func (c *Cleaner) learn(ctx context.Context) error {
 		if part.End < reached {
 			// K09 was restored, and its log has become shorter. All of it counts again.
 			part = Part{}
+			c.Restored()
 		} else if len(part.Gone) == 0 {
 			return nil
 		}
@@ -152,25 +158,24 @@ func (c *Cleaner) learn(ctx context.Context) error {
 }
 
 // clean takes out of every answer what rests on something that is gone. One that cannot be changed does not
-// hold up the others.
+// hold up the others; the error is that of the first one.
 func (c *Cleaner) clean(ctx context.Context) error {
-	var faults []error
+	var fault error
 	for after := wire.ID(""); ; {
 		found, err := c.store.Citing(ctx, after, batch)
 		if err != nil {
-			return errors.Join(append(faults, err)...)
+			return err
 		}
 		for _, each := range found {
 			after = each.Answer
-			if err := c.store.Change(ctx, each, c.without(ctx, each)); err != nil {
-				faults = append(faults, err)
+			err := c.store.Change(ctx, each, c.without(ctx, each))
+			if err != nil && c.passing(err) {
+				return err
 			}
-			if len(faults) > patience {
-				return errors.Join(faults...)
-			}
+			fault = cmp.Or(fault, err)
 		}
 		if len(found) < batch {
-			return errors.Join(faults...)
+			return fault
 		}
 	}
 }

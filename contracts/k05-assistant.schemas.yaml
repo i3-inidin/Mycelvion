@@ -239,6 +239,16 @@ $defs:
           person gets everything that is stored about them (K05 LLD 3.3)
         type: integer
         minimum: 1
+      removed_contradictions:
+        description: >
+          Like removed_claims, for the sources in conflicting and differing. Whoever shows the answer says
+          it, so that it does not look as if nobody had contradicted
+        type: integer
+        minimum: 1
+      withheld_contradictions:
+        description: Like withheld_claims, for the sources in conflicting and differing
+        type: integer
+        minimum: 1
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef", description: Entry f.answer }
   Progress:
     description: Event status; what the assistant does from now on

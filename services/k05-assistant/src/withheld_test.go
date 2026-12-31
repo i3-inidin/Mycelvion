@@ -120,3 +120,17 @@ func TestHeldBackClaimsDoNotReachTheNextQuestion(t *testing.T) {
 		}
 	}
 }
+
+// The next comparison would be an hour later. A log that has become shorter says that K09 was restored.
+func TestARestoredK09IsComparedWithAtOnce(t *testing.T) {
+	t.Parallel()
+	stage := startWith(t, quick)
+	train := standin.Original("Take the train.")
+	stage.knowledge.Release(train)
+	_, id := stage.ask("", question)
+	stage.knowledge.Delete(wire.NewID())
+	stage.wait("the deletion", func() bool { return stage.count("SELECT reached FROM deletion_log") == 1 })
+	stage.knowledge.Restore()
+	stage.withholds(id, 1)
+	stage.tells(id, "claims_withheld", 1, train.Anchor.Object)
+}

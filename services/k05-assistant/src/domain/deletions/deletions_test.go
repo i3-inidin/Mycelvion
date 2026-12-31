@@ -60,7 +60,7 @@ func (w *world) Change(
 	_ context.Context, which deletions.Citing, change func(answers.Answer) (answers.Answer, error),
 ) error {
 	if slices.Contains(w.broken, which.Answer) {
-		return fmt.Errorf("answer %s: %w", which.Answer, errDown)
+		return fmt.Errorf("answer %s: %w", which.Answer, errStuck)
 	}
 	changed, err := change(w.kept[which.Answer])
 	if err == nil {
@@ -113,7 +113,7 @@ func (w *world) keep(id wire.ID, originals ...wire.ID) {
 // left returns how many claims an answer still has.
 func (w *world) left(id wire.ID) int { return len(w.kept[id].Claims) }
 
-func (w *world) cleaner() *deletions.Cleaner { return deletions.New(w, w, w) }
+func (w *world) cleaner() *deletions.Cleaner { return deletions.New(w, w, w, passing) }
 
 func TestWhatRestsOnDeletedOriginalsGoes(t *testing.T) {
 	world := &world{log: []wire.ID{"a", "b", "c"}}
@@ -144,8 +144,13 @@ func TestWhatRestsOnDeletedOriginalsGoes(t *testing.T) {
 func TestAShorterLogCountsFromItsBeginning(t *testing.T) {
 	world := &world{log: []wire.ID{"a", "b", "c"}, reached: 7}
 	world.keep("1", "a")
-	if err := world.cleaner().Round(t.Context()); err != nil {
+	cleaner, restored := world.cleaner(), 0
+	cleaner.Restored = func() { restored++ }
+	if err := errors.Join(cleaner.Round(t.Context()), cleaner.Round(t.Context())); err != nil {
 		t.Fatal(err)
+	}
+	if restored != 1 {
+		t.Errorf("a restore was noticed %d times", restored)
 	}
 	if world.reached != 3 || world.left("1") != 0 {
 		t.Errorf("reached is %d, left are %d claims", world.reached, world.left("1"))
@@ -189,7 +194,7 @@ func TestABrokenAnswerDoesNotHoldUpOthers(t *testing.T) {
 	for number := range 7 {
 		world.keep(wire.ID(fmt.Sprint(number+1)), "a")
 	}
-	if err := world.cleaner().Round(t.Context()); !errors.Is(err, errDown) || world.left("7") != 0 {
+	if err := world.cleaner().Round(t.Context()); !errors.Is(err, errStuck) || world.left("7") != 0 {
 		t.Errorf("the last answer has %d claims, %v", world.left("7"), err)
 	}
 	if !world.before.IsZero() {
@@ -200,7 +205,7 @@ func TestABrokenAnswerDoesNotHoldUpOthers(t *testing.T) {
 	for _, id := range world.broken {
 		world.keep(id, "a")
 	}
-	if err := world.cleaner().Round(t.Context()); err == nil || world.left("7") != 1 {
-		t.Errorf("after many failures the round goes on, %v", err)
+	if err := world.cleaner().Round(t.Context()); !errors.Is(err, errStuck) || world.left("7") != 0 {
+		t.Errorf("after many failures the last answer has %d claims, %v", world.left("7"), err)
 	}
 }

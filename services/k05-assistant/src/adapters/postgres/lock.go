@@ -102,12 +102,13 @@ func (l *lock) openTurns(sealed []sealedTurn) ([]conversations.Turn, error) {
 }
 
 // openStored reads sealed turns for a person who wants to know everything that is stored about them: with what
-// is held back, and with the number of these claims (K05 LLD 3.3).
+// is held back, and with how much that is (K05 LLD 3.3).
 func (l *lock) openStored(sealed []sealedTurn) ([]conversations.Turn, error) {
 	turns, err := l.openWhole(sealed)
 	for index := range turns {
 		answer := &turns[index].Answer
-		answer.WithheldClaims = answer.Withhold(identifiers(sealed[index].withheld)).WithheldClaims
+		given := answer.Withhold(identifiers(sealed[index].withheld))
+		answer.WithheldClaims, answer.WithheldContradictions = given.WithheldClaims, given.WithheldContradictions
 	}
 	return turns, err
 }

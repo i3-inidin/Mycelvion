@@ -19,6 +19,8 @@ const (
 	page = 500
 	// share is how many originals and statements K09 is asked about at once.
 	share = 1000
+	// again is the first pause before answers that could not be changed are tried again. It doubles each time.
+	again = time.Minute
 )
 
 // Quoting is a kept answer with everything that it cites.
@@ -27,6 +29,9 @@ type Quoting struct {
 	// Sources are the originals and statements. Withheld are those of them that K09 did not know last time.
 	Sources, Withheld []wire.ID
 }
+
+// Decision returns because of which sources of an answer something is to be held back.
+type Decision func(whole answers.Answer, before []wire.ID) ([]wire.ID, error)
 
 // Standing is what K09 says about originals and statements. What is in neither list is in force.
 type Standing struct {
@@ -44,9 +49,10 @@ type Citations interface {
 	Cited(ctx context.Context, after wire.ID, most int) ([]Quoting, error)
 	// Note remembers what is gone.
 	Note(ctx context.Context, gone ...Loss) error
-	// Withhold holds back from now on what rests on these sources of an answer, and gives out the rest of it.
-	// Before that, prove gets the whole answer. Nothing happens when the answer is not there any more.
-	Withhold(ctx context.Context, which Quoting, sources []wire.ID, prove func(answers.Answer) error) error
+	// Withhold holds back from now on what rests on the sources that decide returns, and gives out the rest.
+	// decide gets the whole answer, and because of which sources something is held back now. Nobody else
+	// changes either of them until Withhold ends. Nothing happens when the answer is not there any more.
+	Withhold(ctx context.Context, conversation, answer wire.ID, decide Decision) error
 	// Withheld returns how much is held back now.
 	Withheld(ctx context.Context) (Withheld, error)
 }
@@ -55,14 +61,6 @@ type Citations interface {
 type Library interface {
 	// Standing says what has become of these. An error means that nothing is known about any of them.
 	Standing(ctx context.Context, cited []wire.ID) (Standing, error)
-}
-
-// Proofs are the entries about claims that are held back, in the evidence chain (K13).
-type Proofs interface {
-	// ClaimsWithheld writes that claims of a conversation are held back because of these sources.
-	ClaimsWithheld(ctx context.Context, conversation wire.ID, sources []wire.ID, claims int) error
-	// ClaimsGivenBack writes that they are given out again.
-	ClaimsGivenBack(ctx context.Context, conversation wire.ID, sources []wire.ID, claims int) error
 }
 
 // Comparison asks K09 now and again about everything that kept answers cite. The deletion log and the events
@@ -76,28 +74,63 @@ type Comparison struct {
 	citations Citations
 	library   Library
 	proofs    Proofs
+	passing   Passing
 	pause     time.Duration
 	// due is when the next comparison begins. The first one begins at once.
-	due time.Time
+	due   time.Time
+	stuck stuck
 
 	mu       sync.Mutex
+	hurried  bool
 	fault    error
 	withheld Withheld
 }
 
-// NewComparison returns a comparison that begins again after a pause.
-func NewComparison(citations Citations, library Library, proofs Proofs, pause time.Duration) *Comparison {
-	return &Comparison{Now: time.Now, citations: citations, library: library, proofs: proofs, pause: pause}
+// stuck are the answers that could not be changed, although everything around them works.
+type stuck struct {
+	answers []Quoting
+	// due is when they are tried again, and pause the time from the last attempt until then.
+	due   time.Time
+	pause time.Duration
+	// fault says how many there are, and why the first one could not be changed.
+	fault error
 }
 
-// Round compares when it is time to. One that fails is due again in the next round, from its beginning:
-// what K09 has not answered about is not known to be in force.
+// NewComparison returns a comparison that begins again after a pause.
+func NewComparison(
+	citations Citations, library Library, proofs Proofs, passing Passing, pause time.Duration,
+) *Comparison {
+	return &Comparison{
+		Now: time.Now, citations: citations, library: library, proofs: proofs, passing: passing, pause: pause,
+	}
+}
+
+// Hurry makes the next comparison due at once, e.g. because K09 was restored.
+func (c *Comparison) Hurry() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.hurried = true
+}
+
+// Round compares when it is time to. One that breaks off is due again in the next round, from its beginning:
+// what K09 has not answered about is not known to be in force. Answers that cannot be changed do not hold up
+// the others; only they are tried again before the next comparison.
 func (c *Comparison) Round(ctx context.Context) error {
+	c.mu.Lock()
+	hurried := c.hurried
+	c.hurried = false
+	c.mu.Unlock()
+	if hurried {
+		c.due = time.Time{}
+	}
 	var err error
-	if begun := c.Now(); !begun.Before(c.due) {
-		if err = c.compare(ctx); err == nil {
+	switch begun := c.Now(); {
+	case !begun.Before(c.due):
+		if err = c.compare(ctx, begun); err == nil {
 			c.due = begun.Add(c.pause)
 		}
+	case len(c.stuck.answers) > 0 && !begun.Before(c.stuck.due):
+		err = c.repeat(ctx, begun)
 	}
 	withheld, uncounted := c.citations.Withheld(ctx)
 	c.mu.Lock()
@@ -105,11 +138,11 @@ func (c *Comparison) Round(ctx context.Context) error {
 	if uncounted == nil {
 		c.withheld = withheld
 	}
-	c.fault = errors.Join(err, uncounted)
+	c.fault = errors.Join(err, c.stuck.fault, uncounted)
 	return c.fault
 }
 
-// Fault returns why the last comparison has not looked at everything, or nil.
+// Fault returns why the last comparison has not done everything, or nil.
 func (c *Comparison) Fault() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -127,32 +160,79 @@ func (c *Comparison) Missing() error {
 		"what rests on them is held back", c.withheld.Sources, c.withheld.Answers)
 }
 
-// compare looks through all answers. One that cannot be changed does not hold up the others.
-func (c *Comparison) compare(ctx context.Context) error {
-	var faults []error
+// compare looks through all answers.
+func (c *Comparison) compare(ctx context.Context, begun time.Time) error {
+	var failed failures
 	for after := wire.ID(""); ; {
 		found, err := c.citations.Cited(ctx, after, page)
-		if err != nil || len(found) == 0 {
-			return errors.Join(append(faults, err)...)
-		}
-		now, err := c.look(ctx, found)
 		if err != nil {
-			return errors.Join(append(faults, err)...)
+			return err
 		}
-		for _, each := range found {
-			after = each.Answer
-			if err := c.withhold(ctx, each, now); err != nil {
-				faults = append(faults, err)
-			}
-			if len(faults) > patience {
-				return errors.Join(faults...)
-			}
+		if len(found) == 0 {
+			c.settle(begun, failed)
+			return nil
 		}
+		if err := c.bring(ctx, found, &failed); err != nil {
+			return err
+		}
+		after = found[len(found)-1].Answer
 	}
 }
 
-// view is what K09 has said about everything that some answers cite.
-type view struct{ lost, unknown map[wire.ID]bool }
+// repeat tries the answers again that could not be changed.
+func (c *Comparison) repeat(ctx context.Context, begun time.Time) error {
+	var failed failures
+	for some := range slices.Chunk(c.stuck.answers, page) {
+		if err := c.bring(ctx, some, &failed); err != nil {
+			return err
+		}
+	}
+	c.settle(begun, failed)
+	return nil
+}
+
+// failures are answers that could not be changed, and why it was so with the first one.
+type failures struct {
+	answers []Quoting
+	first   error
+}
+
+// settle keeps the answers that could not be changed for another attempt. The pause before it grows as long as
+// there are any.
+func (c *Comparison) settle(begun time.Time, failed failures) {
+	if len(failed.answers) == 0 {
+		c.stuck = stuck{}
+		return
+	}
+	pause := min(max(again, 2*c.stuck.pause), c.pause)
+	c.stuck = stuck{
+		answers: failed.answers, due: begun.Add(pause), pause: pause,
+		fault: fmt.Errorf("%d kept answers cannot be changed, the first one because of this: %w",
+			len(failed.answers), failed.first),
+	}
+}
+
+// bring asks K09 about everything that some answers cite, notes what is gone, and holds back or gives back what
+// has to be. An error means that it cannot go on with the others either.
+func (c *Comparison) bring(ctx context.Context, found []Quoting, failed *failures) error {
+	now, err := c.look(ctx, found)
+	if err != nil {
+		return err
+	}
+	for _, each := range found {
+		err := c.withhold(ctx, each, now)
+		if err == nil {
+			continue
+		}
+		if c.passing(err) {
+			return err
+		}
+		if failed.answers = append(failed.answers, each); failed.first == nil {
+			failed.first = err
+		}
+	}
+	return nil
+}
 
 // look asks K09 about everything that some answers cite, and notes what is gone.
 func (c *Comparison) look(ctx context.Context, found []Quoting) (view, error) {
@@ -181,40 +261,4 @@ func (c *Comparison) look(ctx context.Context, found []Quoting) (view, error) {
 		}
 	}
 	return now, nil
-}
-
-// withhold holds back what rests on sources that K09 does not know, and gives back what rests on those that it
-// knows again. What was held back and is gone now stays so until the cleaner takes it out.
-func (c *Comparison) withhold(ctx context.Context, which Quoting, now view) error {
-	var next, added, back []wire.ID
-	for _, source := range which.Sources {
-		was := slices.Contains(which.Withheld, source)
-		stays := now.unknown[source] || was && now.lost[source]
-		if stays {
-			next = append(next, source)
-		}
-		if stays && !was {
-			added = append(added, source)
-		}
-		if was && !stays {
-			back = append(back, source)
-		}
-	}
-	if len(added)+len(back) == 0 {
-		return nil
-	}
-	return c.citations.Withhold(ctx, which, next, func(answer answers.Answer) error {
-		without := func(sources []wire.ID) int { return answer.Withhold(sources).WithheldClaims }
-		most := without(slices.Concat(which.Withheld, added))
-		if len(added) > 0 {
-			held := most - without(which.Withheld)
-			if err := c.proofs.ClaimsWithheld(ctx, which.Conversation, added, held); err != nil {
-				return err
-			}
-		}
-		if len(back) == 0 {
-			return nil
-		}
-		return c.proofs.ClaimsGivenBack(ctx, which.Conversation, back, most-without(next))
-	})
 }

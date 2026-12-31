@@ -1,140 +1,16 @@
-// Tests of the comparison with K09, with answers and a library that the test holds in its hands.
+// Tests of the comparison with K09.
 
 package deletions_test
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 )
-
-// shop is everything around a comparison.
-type shop struct {
-	// kept are the answers, which are listed in parts. Each source has a claim of its own.
-	kept [][]deletions.Quoting
-	// lost and unknown are the references that are not in force.
-	lost, unknown []wire.ID
-	// silent is the reference about which K09 does not answer.
-	silent wire.ID
-	broken error
-	// stuck are answers that cannot be changed.
-	stuck []wire.ID
-	chain error
-
-	asked   [][]wire.ID
-	noted   []wire.ID
-	entries []string
-}
-
-func (s *shop) Cited(_ context.Context, after wire.ID, _ int) ([]deletions.Quoting, error) {
-	for index, part := range s.kept {
-		if after == "" {
-			return part, nil
-		}
-		if part[len(part)-1].Answer == after && index+1 < len(s.kept) {
-			return s.kept[index+1], nil
-		}
-	}
-	return nil, nil
-}
-
-func (s *shop) Note(_ context.Context, gone ...deletions.Loss) error {
-	for _, each := range gone {
-		s.noted = append(s.noted, each.Source)
-	}
-	return s.broken
-}
-
-func (s *shop) Withhold(
-	_ context.Context, which deletions.Quoting, sources []wire.ID, prove func(answers.Answer) error,
-) error {
-	if slices.Contains(s.stuck, which.Answer) {
-		return errDown
-	}
-	var whole answers.Answer
-	for _, each := range which.Sources {
-		whole.Claims = append(whole.Claims, answers.Claim{Citations: []answers.Citation{{Original: each}}})
-	}
-	if err := prove(whole); err != nil {
-		return err
-	}
-	s.each(func(kept *deletions.Quoting) {
-		if kept.Answer == which.Answer {
-			kept.Withheld = sources
-		}
-	})
-	return nil
-}
-
-func (s *shop) Withheld(context.Context) (deletions.Withheld, error) {
-	var found deletions.Withheld
-	s.each(func(kept *deletions.Quoting) {
-		if len(kept.Withheld) > 0 {
-			found.Answers++
-			found.Sources += len(kept.Withheld)
-		}
-	})
-	return found, s.broken
-}
-
-// each goes through all answers.
-func (s *shop) each(take func(kept *deletions.Quoting)) {
-	for _, part := range s.kept {
-		for index := range part {
-			take(&part[index])
-		}
-	}
-}
-
-func (s *shop) Standing(_ context.Context, cited []wire.ID) (found deletions.Standing, err error) {
-	if slices.Contains(cited, s.silent) {
-		return found, errDown
-	}
-	s.asked = append(s.asked, cited)
-	for _, each := range cited {
-		if slices.Contains(s.lost, each) {
-			found.Lost = append(found.Lost, deletions.Loss{Source: each, Reason: deletions.StatementEnded})
-		}
-		if slices.Contains(s.unknown, each) {
-			found.Unknown = append(found.Unknown, each)
-		}
-	}
-	return found, nil
-}
-
-func (s *shop) ClaimsWithheld(_ context.Context, conversation wire.ID, sources []wire.ID, claims int) error {
-	return s.write("withheld", conversation, sources, claims)
-}
-
-func (s *shop) ClaimsGivenBack(_ context.Context, conversation wire.ID, sources []wire.ID, claims int) error {
-	return s.write("given back", conversation, sources, claims)
-}
-
-// write adds an entry to the chain.
-func (s *shop) write(change string, conversation wire.ID, sources []wire.ID, claims int) error {
-	if s.chain == nil {
-		s.entries = append(s.entries, fmt.Sprintf("%s %s %v %d", conversation, change, sources, claims))
-	}
-	return s.chain
-}
-
-// comparison returns one that is always due.
-func (s *shop) comparison() *deletions.Comparison { return deletions.NewComparison(s, s, s, 0) }
-
-// answer returns a kept answer.
-func answer(id wire.ID, sources ...wire.ID) deletions.Quoting {
-	return deletions.Quoting{Conversation: "talk", Answer: id, Sources: sources}
-}
-
-// one returns answers that are listed in one part.
-func one(kept ...deletions.Quoting) [][]deletions.Quoting { return [][]deletions.Quoting{kept} }
 
 func TestEverythingThatIsCitedIsCompared(t *testing.T) {
 	many := make([]wire.ID, 1001)
@@ -161,7 +37,7 @@ func TestAComparisonThatFailsBeginsAgainAtOnce(t *testing.T) {
 	shop := &shop{lost: []wire.ID{"a", "b", "c"}, silent: "b", kept: [][]deletions.Quoting{
 		{answer("1", "a")}, {answer("2", "b")}, {answer("3", "c")},
 	}}
-	comparison, noon := deletions.NewComparison(shop, shop, shop, time.Hour), time.Now()
+	comparison, noon := deletions.NewComparison(shop, shop, shop, passing, time.Hour), time.Now()
 	comparison.Now = func() time.Time { return noon }
 	round := func(asked int, fails error) {
 		t.Helper()
@@ -182,6 +58,12 @@ func TestAComparisonThatFailsBeginsAgainAtOnce(t *testing.T) {
 	round(4, errDown)
 	shop.silent, shop.broken = "", errDown
 	round(5, errDown)
+	shop.broken = nil
+	round(8, nil)
+	round(8, nil)
+	comparison.Hurry()
+	round(11, nil)
+	round(11, nil)
 }
 
 func TestWhatK09DoesNotKnowIsHeldBackUntilItSaysMore(t *testing.T) {
@@ -235,17 +117,61 @@ func TestNothingIsHeldBackOrGivenBackWithoutItsProof(t *testing.T) {
 	}
 }
 
-func TestAStuckAnswerDoesNotHoldUpTheComparison(t *testing.T) {
-	shop := &shop{unknown: []wire.ID{"a"}, stuck: []wire.ID{"1"}, kept: one(
-		answer("1", "a"), answer("2", "a"), answer("3", "a"), answer("4", "a"), answer("5", "a"),
-	)}
-	if err := shop.comparison().Round(t.Context()); !errors.Is(err, errDown) || len(shop.entries) != 4 {
-		t.Errorf("held back are %v, %v", shop.entries, err)
+// Another instance has done a part of it, and the answer has lost a source, after this one has read the list.
+func TestWhatIsDoneIsDecidedWithTheAnswerAsItIs(t *testing.T) {
+	shop := &shop{kept: one(answer("1", "a", "b", "c")), unknown: []wire.ID{"a", "b", "c"}}
+	shop.faster = func() {
+		shop.kept[0][0].Sources = []wire.ID{"a", "b"}
+		shop.kept[0][0].Withheld = []wire.ID{"a", "c"}
 	}
-	shop.unknown, shop.entries, shop.stuck = nil, nil, []wire.ID{"2", "3", "4", "5"}
-	shop.each(func(kept *deletions.Quoting) { kept.Withheld = []wire.ID{"a"} })
-	shop.kept = append(shop.kept, []deletions.Quoting{{Answer: "6", Sources: []wire.ID{"a"}, Withheld: []wire.ID{"a"}}})
-	if err := shop.comparison().Round(t.Context()); err == nil || len(shop.entries) != 1 {
-		t.Errorf("after many failures the comparison goes on: %v, %v", shop.entries, err)
+	if err := shop.comparison().Round(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"talk withheld [b] 1"}; !slices.Equal(shop.entries, want) {
+		t.Errorf("the chain has %q", shop.entries)
+	}
+	if got := shop.kept[0][0].Withheld; !slices.Equal(got, []wire.ID{"a", "b"}) {
+		t.Errorf("held back is %v", got)
+	}
+}
+
+func TestOnlyStuckAnswersAreTriedAgain(t *testing.T) {
+	shop := &shop{unknown: []wire.ID{"a"}, stuck: []wire.ID{"1", "2", "3", "4", "5"}, kept: [][]deletions.Quoting{
+		{answer("1", "a"), answer("2", "a"), answer("3", "a"), answer("4", "a"), answer("5", "a")},
+		{answer("6", "a"), answer("7", "b")},
+	}}
+	comparison, now := deletions.NewComparison(shop, shop, shop, passing, 5*time.Minute), time.Now()
+	comparison.Now = func() time.Time { return now }
+	round := func(later time.Duration, fails error, tried ...wire.ID) {
+		t.Helper()
+		now, shop.tried = now.Add(later), nil
+		if err := comparison.Round(t.Context()); !errors.Is(err, fails) || !errors.Is(comparison.Fault(), fails) {
+			t.Errorf("the round ends with %v, and the notice is %v", err, comparison.Fault())
+		}
+		if !slices.Equal(shop.tried, tried) {
+			t.Errorf("tried are %v, not %v", shop.tried, tried)
+		}
+	}
+	round(0, errStuck, "1", "2", "3", "4", "5", "6")
+	round(time.Second, errStuck)
+	shop.stuck = []wire.ID{"1"}
+	round(time.Minute, errStuck, "1", "2", "3", "4", "5")
+	round(time.Minute, errStuck)
+	round(time.Minute, errStuck, "1")
+	round(time.Minute, errStuck)
+	// Then it is time for everything, but the others are as they should be.
+	round(time.Minute, errStuck, "1")
+	shop.stuck = nil
+	round(5*time.Minute, nil, "1")
+	round(4*time.Minute, nil)
+	if len(shop.entries) != 6 {
+		t.Errorf("the chain has %q", shop.entries)
+	}
+}
+
+func TestAComparisonBreaksOffWhenNothingWorks(t *testing.T) {
+	shop := &shop{unknown: []wire.ID{"a"}, kept: one(answer("1", "a"), answer("2", "a")), chain: errDown}
+	if err := shop.comparison().Round(t.Context()); !errors.Is(err, errDown) || len(shop.tried) != 1 {
+		t.Errorf("tried are %v, %v", shop.tried, err)
 	}
 }

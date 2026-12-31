@@ -62,6 +62,9 @@ func TestNothingIsLeftOfWhatRestsOnADeletedOriginal(t *testing.T) {
 		}
 		answer = after
 	}
+	if answer.RemovedContradictions != 4 {
+		t.Errorf("%d contradictions went", answer.RemovedContradictions)
+	}
 	if answer.Outcome != answers.Answered || answer.Question != before.Question {
 		t.Errorf("at the end there is %+v", answer)
 	}
@@ -89,6 +92,9 @@ func TestWhatK09DoesNotKnowIsHeldBack(t *testing.T) {
 	}
 	// A claim counts once, also when K09 knows none of its sources.
 	none := stored.Withhold([]wire.ID{"one", "two"})
+	if some.WithheldContradictions != 2 || none.WithheldContradictions != 3 || none.RemovedContradictions != 0 {
+		t.Errorf("%d and %d contradictions are held back", some.WithheldContradictions, none.WithheldContradictions)
+	}
 	if got := left(none); none.WithheldClaims != 2 || !reflect.DeepEqual(got, rest{0, 1, "", nil}) {
 		t.Errorf("without both %d claims are held back, and there is %+v", none.WithheldClaims, got)
 	}

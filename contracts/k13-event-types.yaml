@@ -116,7 +116,7 @@ types:
     writers: [k05]
     fields:
       question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
-      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
+      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes, without the reference to this entry, and before anything was removed from it or held back" }
       evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
       abstention: { type: code, values: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
@@ -135,7 +135,7 @@ types:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
       change: { type: code, values: [closed, destroyed, claims_removed, claims_withheld, claims_given_back], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on an original or a statement that nobody can cite any more (I-09); claims_withheld: K09 does not know what they rest on, e.g. after a restore, so nobody gets them for now; claims_given_back: K09 knows it again, and it is in force" }
-      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended], note: "with claims_removed: source_deleted: the original is deleted, or the statement ended with one; statement_ended: K09 says that the statement is not in force any more, e.g. rejected or replaced" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended], note: "with claims_removed: source_deleted: K09 has said that the original is deleted, or that the statement ended with one; statement_ended: K09 has said only that the statement is not in force any more, e.g. rejected or replaced. For a statement that ended with an original it is what K05 heard first" }
       questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
       original: { type: id, note: "with claims_removed: the object or statement of K09" }
