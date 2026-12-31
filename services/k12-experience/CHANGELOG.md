@@ -27,4 +27,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - An old event of K02 that somebody has left, which came again after their return, ended their personal store 30 days
-  later. Older events change nothing now, and K02 is asked right before a store is destroyed. Setting `FACTS_ADDRESS`.
+  later. K02 is asked now right before a store is destroyed. Setting `FACTS_ADDRESS`.

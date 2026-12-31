@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (K02 is asked before a personal store is destroyed, and old events change nothing 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Version** | 31 Dec 2026, draft 0.7 (K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -161,7 +161,7 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 
 **People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 proves the end with `l.deletion`, has K18 destroy the ring and deletes the store, unless K02 has reported the person as provisioned or active again by then. Their run records stay until the end of retention.
 
-- **An old event changes nothing.** An event can come again after a newer one. K12 therefore keeps for every person with a personal store when the last thing it has heard became true at K02 (`time` of the event), also after they are back, and ignores what is older.
+- **A note is only a reason to ask.** An event can come again after a newer one. K12 notes everybody of whom it hears that they left, with the latest time at which that became true at K02 (`time` of the event), and only news from after that time takes the note away. So an old event can note somebody who is there again, but it can never make K12 forget somebody who has left.
 - **K02 has the last word.** A destroyed ring cannot be restored. So after K17 has said that no legal hold covers the person, and before anything is proven or destroyed, K12 asks K02 how it stands with them (`getFacts`, purpose `system.deletions`):
 
 | Answer of K02 | What K12 does |
@@ -219,7 +219,7 @@ No row stands for fewer than five people, as in K16 (K16 LLD 4). Rows with too f
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; K02 says that they are there, have just left again, or nothing clear; K02 does not answer), no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not answer), no per-person data in shared tables or reports.
 
 ---
 
@@ -241,4 +241,4 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 | Design | Code | Reason |
 |---|---|---|
 | Everything in stage 1 | Run records and feedback (3.1), the personal store (2.3), recalling from it (3.2), the deletions of K09 (3.5), the requests of people, the end of retention and people who have left (3.6) and the reports (4.1) are built; every other operation answers `not_built` | Built next, in small steps |
-| K12 destroys the personal store only of somebody who is really gone (3.6) | After a restore of its database, K02 can call somebody `deprovisioned` who has returned since the backup, with an old `revoked_before`. K12 cannot notice that and would destroy their store | Open until K02 refuses to answer after a restore before it has compared its people with the evidence chain and with the IDM. K12 treats such a refusal like every other one: it destroys nothing |
+| K12 destroys the personal store only of somebody who is really gone (3.6) | After a restore of its database, K02 can call somebody `deprovisioned` who has returned since the backup, with an old `revoked_before`. This is dangerous above all when K02 and K12 are put back together: the old note of K12 and the old answer of K02 agree, and K12 begins its first night right at its start | Open until K02 refuses to answer after a restore before it has compared its people. K12 treats such a refusal like every other one: it destroys nothing. **Until then K12 may be started after a restore only when K02 has finished its first complete comparison with the IDM** |

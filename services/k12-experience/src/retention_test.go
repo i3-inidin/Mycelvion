@@ -135,7 +135,7 @@ func TestAStoreEndsAfterItsPersonHasLeft(t *testing.T) {
 	o.wait("the store stays after the hold", func() bool { return o.count("personal.store") == "1" })
 }
 
-func TestAnOldEventAboutAPersonChangesNothing(t *testing.T) {
+func TestAnOldEventAfterAReturnEndsNoStore(t *testing.T) {
 	o := opens(t)
 	o.give(t, anna)
 	o.give(t, ben)
@@ -145,17 +145,13 @@ func TestAnOldEventAboutAPersonChangesNothing(t *testing.T) {
 	o.passes(0, 1)
 	o.changes(t, anna, "active")
 	o.noted("0")
-	// K12 hears the first event once more, and has handled it when it knows about Ben.
+	// K12 hears the first event once more and cannot know better. K02 does.
 	o.hears(t, anna, left)
 	o.leaves(t, ben)
-	o.wait("ben has not left", func() bool {
-		return o.text("SELECT count(*)::text FROM personal.leaver WHERE person = $1", string(ben)) == "1"
-	})
-	if o.count("personal.leaver") != "1" {
-		t.Error("somebody who came back is noted as gone")
-	}
+	o.noted("2")
 	o.passes(0, 31)
 	o.wait("the store of ben stays", func() bool { return o.count("personal.store") == "1" })
+	o.noted("0")
 	if got := o.texts(o.client("k01", anna)); !strings.Contains(got, words) {
 		t.Errorf("who came back has %s", got)
 	}

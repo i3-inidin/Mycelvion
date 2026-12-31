@@ -76,8 +76,9 @@ func TestWhatIsOldEnoughGoes(t *testing.T) {
 	}
 }
 
-// Anna has a store. The days are when something became true at K02, in the order in which K12 hears it.
-func TestOnlyTheNewestAboutAPersonCounts(t *testing.T) {
+// Anna has a store. The days are when something became true at K02, in the order in which K12 hears it. It is
+// better to note somebody who is there than to lose somebody who has left: K02 is asked in the end.
+func TestNoOldNewsTakesANoteAway(t *testing.T) {
 	made, ctx := open(t), t.Context()
 	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
 		t.Fatal(err)
@@ -93,8 +94,9 @@ func TestOnlyTheNewestAboutAPersonCounts(t *testing.T) {
 		{"the same comes again", true, 5, "5"},
 		{"they were there before that", false, 3, "5"},
 		{"they are back", false, 7, "none"},
-		{"they left before that", true, 5, "none"},
+		{"they left before that", true, 5, "5"},
 		{"they leave again", true, 9, "9"},
+		{"the first time comes again", true, 5, "9"},
 		{"they leave once more, and nobody said that they came back", true, 12, "12"},
 	} {
 		tell := made.Return
@@ -141,5 +143,37 @@ func TestAWrongNoteGoesUnlessItWasRenewed(t *testing.T) {
 	}
 	if err := made.Drop(ctx, made.gone(later)[0]); err != nil || len(made.gone(later)) != 0 {
 		t.Errorf("the wrong note stays, %v", err)
+	}
+}
+
+func TestOnlyTheStoreThatAProcessEndsGoes(t *testing.T) {
+	made, ctx := open(t), t.Context()
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@1", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	if err := made.Leave(ctx, anna, noon); err != nil {
+		t.Fatal(err)
+	}
+	process := made.gone(noon.AddDate(0, 0, 1))[0].Process
+	for _, each := range []struct {
+		process wire.ID
+		left    bool
+	}{{wire.NewID(), true}, {process, false}} {
+		if err := made.DeletePersonal(ctx, anna, each.process); err != nil {
+			t.Fatal(err)
+		}
+		if _, left, err := made.Personal(ctx, anna); err != nil || left != each.left {
+			t.Errorf("the store is there: %t, %v", left, err)
+		}
+	}
+	// Anna is back and has begun a new store. Whoever comes late with the end of the old one changes nothing.
+	if err := made.AddPersonal(ctx, anna, "k12.user/test@2", []byte("wrapped")); err != nil {
+		t.Fatal(err)
+	}
+	if err := made.DeletePersonal(ctx, anna, process); err != nil {
+		t.Fatal(err)
+	}
+	if _, left, err := made.Personal(ctx, anna); err != nil || !left {
+		t.Errorf("the new store is gone, %v", err)
 	}
 }

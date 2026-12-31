@@ -37,7 +37,7 @@ type Rows interface {
 	AddEntry(ctx context.Context, person wire.Pseudonym, kept entries.Kept) (bool, error)
 	ChangeEntry(ctx context.Context, person wire.Pseudonym, id wire.ID, sealed []byte) (bool, error)
 	DeleteEntry(ctx context.Context, person wire.Pseudonym, id wire.ID) (bool, error)
-	DeletePersonal(ctx context.Context, person wire.Pseudonym) error
+	DeletePersonal(ctx context.Context, person wire.Pseudonym, process wire.ID) error
 }
 
 // Stores opens personal stores. The person of every method but End is the subject of the request's token.
@@ -203,7 +203,7 @@ func (s *Stores) End(ctx context.Context, person wire.Pseudonym, process wire.ID
 	if refused, known := client.Received(err); err != nil && (!known || !refused.HasReason("invalid.not_found")) {
 		return err
 	}
-	return s.rows.DeletePersonal(ctx, person)
+	return s.rows.DeletePersonal(ctx, person, process)
 }
 
 // repeated returns the entry that a request has made before, if it has asked for the same.

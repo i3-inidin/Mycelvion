@@ -33,7 +33,7 @@ type rows struct {
 	deleted int
 }
 
-func (r *rows) DeletePersonal(context.Context, wire.Pseudonym) error {
+func (r *rows) DeletePersonal(context.Context, wire.Pseudonym, wire.ID) error {
 	r.deleted++
 	return nil
 }

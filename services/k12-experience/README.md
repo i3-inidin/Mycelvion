@@ -12,7 +12,7 @@ Built so far: run records of the components, the feedback of a person about the 
 |---|---|---|
 | `k12.experience.v1` | 0.6 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport`, `exportRuns` |
 | `k12.events.v1` | 0.2 | published |
-| `k02.identity.v1` | 0.26 | called: `getFacts`, before the personal store of somebody who has left is destroyed; tokens through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1` | 0.27 | called: `getFacts`, before the personal store of somebody who has left is destroyed; tokens through [go-trust](../../libs/go-trust/README.md) |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k09.retrieval.v1` | 0.14 | called: `listDeletions` |
 | `k02.events.v1` | 0.3 | followed: people who have left, and who is back |
@@ -61,6 +61,8 @@ What the callers get when something is missing:
 | K02 | No personal store of somebody who has left is destroyed |
 | K17 | Nothing for callers. Nothing personal is deleted, because nobody can say whether a legal hold keeps it |
 | Database | Every operation answers `k12.unavailable.provider` |
+
+After a restore of its database and that of K02, start this unit only when K02 has finished its first complete comparison with the IDM. Until then K02 can call people gone who have returned since the backup, and the unit would destroy their personal stores (LLD 8).
 
 ## Security notes
 
