@@ -24,6 +24,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/push"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
@@ -93,6 +94,9 @@ type parts struct {
 	tickets     *postgres.Tickets
 	sessions    *signin.Sessions
 	comparisons *postgres.Comparisons
+	agents      *postgres.Agents
+	changes     *postgres.Changes
+	rules       agents.AreaRules
 	services    tokens.Services
 	clients     signin.Clients
 	connections []config.Connection
@@ -135,6 +139,8 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
 	made.comparisons = postgres.NewComparisons(database, made.journal)
+	made.agents = postgres.NewAgents(database)
+	made.changes = postgres.NewChanges(database, base.Catalogue, made.journal)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
 	vault := names.New(made.keys, postgres.NewIndexKey(database))
 	made.directory = directory.New(made.people, vault, areas, chosen.DirectoryRules())
@@ -150,6 +156,9 @@ func (p *parts) choose(chosen config.Configuration) (areas directory.Areas, err 
 		return areas, err
 	}
 	if p.clients, err = chosen.SignInClients(); err != nil {
+		return areas, err
+	}
+	if p.rules, err = chosen.RulesForAgents(); err != nil {
 		return areas, err
 	}
 	p.connections = chosen.Connections
@@ -168,8 +177,14 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
-	handlers := api.Directory(
-		api.Facts{People: made.people, Roles: made.roles, Services: made.services}, made.revocations)
+	known, err := openAgents(base, made, issuer)
+	if err != nil {
+		return nil, err
+	}
+	handlers := api.Directory(api.Facts{
+		People: made.people, Roles: made.roles, Services: made.services, Agents: known,
+	}, made.revocations)
+	maps.Copy(handlers, api.Agents(known, made.changes))
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))

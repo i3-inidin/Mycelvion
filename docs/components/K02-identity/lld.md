@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.21 (tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 31 Dec 2026, draft 0.22 (agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
@@ -367,6 +367,8 @@ Moved to [part 5](lld-agents.md), 1.
 
 Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2). `MYCELVION_K02_UNIT` names the unit an instance is: `token`, which it is without the setting, `directory` or `reconciler`. Each unit has a description of its own, `unit.json` and `unit.<part>.json` (contract `k18.unit.v1`).
 
+`k02-token` also asks K03 about administrators and K04 about admissions ([part 5](lld-agents.md), 4). Both need tokens of K02 before they are ready, so K02 is ready without them (I-23); only what needs their answer halts. Such a question holds a connection to the database, and K03 asks K02 back about the person, which needs another one. So four of these changes run at a time in an instance, and it does not start with fewer than eight connections.
+
 Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Lookups go to the database by their key, so a revocation holds for the next request. Should the target need a cache, it is one of ≤ 10 s that drops an entry as soon as a revocation says so (PostgreSQL `LISTEN/NOTIFY`).
 
 ### 7.2 Evidence and events (outbox)
@@ -453,9 +455,9 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 
 | Difference to the design | Why | Until |
 |---|---|---|
-| Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built`, and so does `getFacts` about everything that belongs to agents (3.5) | One piece after the other | The stage of the operation (ADR-0032) |
+| Only people, their areas, the cut-off list, tokens of components, the sign-in, sessions, and agents with their reviews are built; every other operation answers `501 k02.unavailable.not_built`, and so does `getFacts` about a delegation, a step, a runtime or a requester (3.5) | One piece after the other | The stage of the operation (ADR-0032) |
 | `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
-| The contract already describes agents, service accounts, delegations, runtimes, grants and plans as parts 2, 3 and 5 say; the operations answer `not_built` until the piece of each exists | The contract comes first (I-21), and K03, K05, K06, K07 and K11 build on it | They are built |
+| The contract already describes service accounts, delegations, deployments, runtimes, grants and plans as parts 2, 3 and 5 say; the operations answer `not_built` until the piece of each exists | The contract comes first (I-21), and K03, K05, K06, K07 and K11 build on it | They are built |
 | SCIM answers for people only; the operations for groups do not exist yet | One piece after the other | They are built |
 | The reconciler reads SCIM only: not Microsoft Graph, not the Admin SDK of Google, and no manager | K02 cannot prove itself there yet ([part 4](lld-sign-in.md), 5) | Decided, and built with K18 |
 | No "strict" mode, no comparison of "standing orders enabled" with the scope in Exchange | Both are about agents | Agents are built |

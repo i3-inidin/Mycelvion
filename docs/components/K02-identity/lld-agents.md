@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (who may do what, states, reviews, deployments and rules of an area 4; modes and states of a delegation 2; the key of a runtime is its proof, and K02 itself looks whether the person is still there 3; first version moved here from part 1, sections 5.3, 5.5 and 6.5) |
+| **Version** | 31 Dec 2026, draft 0.3 (agents and reviews as built 4, deviations 5; who may do what, states, reviews, deployments and rules of an area 4; modes and states of a delegation 2; the key of a runtime is its proof, and K02 itself looks whether the person is still there 3; first version moved here from part 1, sections 5.3, 5.5 and 6.5) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) |
 | **Contracts** | [`k02-identity.agents.yaml`](../../../contracts/k02-identity.agents.yaml) with [`k02-identity.agents.schemas.yaml`](../../../contracts/k02-identity.agents.schemas.yaml), [`k02-identity.delegations.yaml`](../../../contracts/k02-identity.delegations.yaml), `agent_rules` in [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence `k02.agent`, `k02.deployment`, `k02.delegation`, `k02.runtime`; events `k02.agent.changed`, `k02.deployment.changed`, `k02.delegation.*`, `k02.runtime.*` |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0022](../../decisions/ADR-0022.md) (access modes) |
@@ -116,12 +116,12 @@ The rights of the owner, the responsible person and whoever has delegated come f
 
 | Change | By | Needs |
 |---|---|---|
-| New `draft` | Its owner, or an administrator | Owner and responsible person active in the area; scopes that follow a pattern of K03; running time at most 24 h |
-| `draft` or `suspended` → `active` | Owner, responsible person, administrator | An entry at K04 (`admission_ref`) that is admitted in the area, allows the ceiling and the running time, and is `organisational` exactly if the agent has a service account; owner and responsible person active; a review of the qualification; no review overdue |
+| New `draft` | Its owner, or an administrator | Owner and responsible person active in the area; scopes that follow a pattern of K03; a ceiling that the area allows; running time at most 24 h |
+| `draft` or `suspended` → `active` | Owner, responsible person, administrator | An entry at K04 (`admission_ref`) that is admitted in the area, allows the ceiling and the running time (an admission that names no running time allows every one, K04 LLD 3), and is `organisational` exactly if the agent has a service account; owner and responsible person active; a review of the qualification; no review overdue |
 | `active` → `suspended` | The same, or K02 after a failed review | |
 | → `retired` | Owner, administrator | Nothing; it is the end. Its delegations are revoked, its deployments withdrawn |
 
-A change of an active agent needs the same as switching it on. Whoever suspends or retires an agent ends its runtimes, and the revocation list has the agent. K04 can take an admission back at any time; the agent then stops at the next check, within 60 s, and goes on when it is admitted again.
+A change of an active agent needs the same as switching it on. When an area becomes stricter, nobody has to touch its agents: what an agent may be allowed counts when somebody asks for it, and at work the lowest of all limits holds. Whoever suspends or retires an agent ends its runtimes, and the revocation list has the agent. K04 can take an admission back at any time; the agent then stops at the next check, within 60 s, and goes on when it is admitted again.
 
 **Reviews** (EU AI Act, Art. 14 and 26)
 
@@ -155,3 +155,14 @@ The interval is that of the area, at most 180 days. `passed` counts for the whol
 **Changes at the same time.** Every definition has a revision, and a change names the one it is based on (`If-Match`). If somebody else was faster, nothing is changed and the answer is `409`.
 
 **Evidence.** A change that a person makes here has its entry before it takes effect: the entry is written inside the transaction, and without K13 nothing is changed (I-03). What follows from something else, such as somebody leaving or a date that passes, takes effect at once and is proven afterwards, like every change of the directory (part 1, 7.2).
+
+---
+
+## 5. Deviations
+
+| Difference to the design | Why | Until |
+|---|---|---|
+| Built are agents with their states, their reviews and the facts about them (4). Everything else in this part answers `501 k02.unavailable.not_built`: reassignments, delegations, deployments, runtimes, and every agent with a service account | One piece after the other | They are built |
+| As soon as the owner or the responsible person is not active in the area any more, K03 hears `responsible_inactive`, and the agent stops. There is no grace period, and K21 gets no finding | The period makes sense only with a reassignment that can end it | Reassignments are built |
+| The scopes of an agent follow only the patterns that the platform is shipped with; those of app packages are refused | They hold only while K04 has admitted the package, and K03's catalogues do not say for which kinds that is so | The catalogues say it |
+| Nobody hears in advance that a review becomes due | L02-15 ([part 1](lld.md), 11) | It is decided |

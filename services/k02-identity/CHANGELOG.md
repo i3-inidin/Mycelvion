@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Unit `reconciler`: it reads the directory of the IDM over SCIM 2.0 at regular intervals and takes the platform from whoever is not there any more, although nobody has pushed it. Configuration `listing` of a connection.
 - Roles: the configuration gives the members of a group at the IDM a role of the platform, per area, and the facts for decisions name it. Configuration `roles` of a connection.
 - Event `k02.finding` for K21, once for every group of the configuration that the IDM does not have.
+- Agents: people create them, answer for them, review them and switch them on and off; K04 has to admit an agent before it works. Facts about agents for the decisions of K03. Configuration `agent_rules`; settings `K03_ADDRESS` and `K04_ADDRESS` of the unit `token`, which needs at least eight connections to its database.
 
 ### Changed
 

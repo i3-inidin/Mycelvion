@@ -175,6 +175,16 @@ func (v *Vault) signingFor(purpose string) (*signingKeys, error) {
 	return made, nil
 }
 
+// public returns the verification keys of a purpose that has been used, otherwise none.
+func (v *Vault) public(purpose string) []jose.PublicKey {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if found, known := v.signing[purpose]; known {
+		return slices.Clone(found.public)
+	}
+	return nil
+}
+
 // jwks publishes the verification keys of a purpose.
 func (v *Vault) jwks(_ context.Context, request *server.Request) (*server.Answer, error) {
 	v.mu.Lock()
