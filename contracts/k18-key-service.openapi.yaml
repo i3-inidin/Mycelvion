@@ -348,9 +348,12 @@ paths:
         `not_found` is no proof that somebody else has signed: the entry can be older than the journal
         keeps it (30 days), or the database of K18 can have lost it, after a restore or when a standby
         took over that did not have it yet. A journal that cannot be read is an error and never
-        `not_found`. Only for the component that signs with the purpose, and only for a purpose whose
-        key rule says `confirm`; for others 404. It signs nothing and writes no entry, so it goes on
-        during every halt, also a halt of the key that is asked about, and without K13.
+        `not_found`. K18 checks that the entry fits its own hash, not that it belongs to the chain
+        that K13 has: `made` holds against a stolen key, not against somebody who can also write into
+        the database of K18. Only for the component that signs with the purpose, and only for a purpose
+        whose key rule says `confirm`; for others 404. It signs nothing, and an answer has no entry in
+        the journal (a refusal has one), so it goes on during every halt, also a halt of the key that
+        is asked about, and without K13.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
