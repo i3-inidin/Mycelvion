@@ -4,6 +4,7 @@
 //! component it stands in for is the collector of K15.
 
 mod collector;
+mod reserved;
 
 use std::convert::Infallible;
 use std::future::ready;
@@ -29,6 +30,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use crate::{Acceptors, Client, Provider, Server, listen};
 
 pub use collector::Collector;
+pub use reserved::Reserved;
 
 /// The error codes that all components share.
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");

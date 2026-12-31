@@ -16,7 +16,7 @@ use mycelvion_callctx::Call;
 use mycelvion_contract::Cause;
 use mycelvion_identity::Transport;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_service::local_installation::{Collector, Installation};
+use mycelvion_service::local_installation::{Collector, Installation, Reserved};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
 use mycelvion_store::Database;
 use mycelvion_store::local_database::LocalDatabase;
@@ -30,7 +30,6 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use super::neighbours::{Neighbour, prohibition};
-use super::reserved::Reserved;
 use super::target::{Proof, Target};
 
 /// The document of the test installation.

@@ -6,7 +6,7 @@ use std::time::Duration;
 use http::StatusCode;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Cause, with_causes};
-use mycelvion_service::local_installation::generated_catalogue;
+use mycelvion_service::local_installation::{Reserved, generated_catalogue};
 use mycelvion_service::{
     Answer, Base, Client, Component, Input, Outcome, Parts, Provided, Provider, Request, Server,
     Settings, run,
@@ -18,7 +18,7 @@ use mycelvion_trust::local_kernel::LocalKernel;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::join;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -93,12 +93,6 @@ async fn watch(
     ended
 }
 
-/// Returns an address on which nobody listens.
-async fn free() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().to_string()
-}
-
 /// Asks until the error of the answer has an origin; an empty one means success.
 async fn eventually(calls: &Client, expected: &str) {
     let call = Call::start("operations");
@@ -117,12 +111,12 @@ async fn eventually(calls: &Client, expected: &str) {
 #[tokio::test]
 async fn a_unit_works_only_with_evidence_and_without_a_halt() {
     let kernel = LocalKernel::start().await.unwrap();
-    let address = free().await;
-    let url = format!("https://{address}");
+    let own = Reserved::new().unwrap();
+    let url = format!("https://{}", own.address);
     let provider = Provider::new("k09", &url, CONTRACT.as_bytes()).unwrap();
     let calls = kernel.installation.client("k05", provider).await.unwrap();
     let changes = [
-        ("LISTEN", address.as_str()),
+        ("LISTEN", own.address.as_str()),
         ("HEALTH_LISTEN", "127.0.0.1:0"),
     ];
     let ended = watch(&kernel, &changes, async || {
@@ -159,13 +153,13 @@ async fn report(address: &str, wanted: &str) -> String {
 async fn a_unit_is_not_ready_without_a_halt_state() {
     let kernel = LocalKernel::start().await.unwrap();
     kernel.halts.silence();
-    let address = free().await;
+    let health = Reserved::new().unwrap();
     let changes = [
         ("LISTEN", "127.0.0.1:0"),
-        ("HEALTH_LISTEN", address.as_str()),
+        ("HEALTH_LISTEN", health.address.as_str()),
     ];
     let ended = watch(&kernel, &changes, async || {
-        let report = report(&address, "no halt state from k14 yet").await;
+        let report = report(&health.address, "no halt state from k14 yet").await;
         assert!(report.starts_with("HTTP/1.1 503"), "{report}");
         let missing = r#"{"component":"k14","code":"k09.halted.halt_state"}"#;
         assert!(report.contains(missing), "{report}");

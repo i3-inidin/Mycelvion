@@ -5,5 +5,6 @@ mod checks;
 mod client;
 mod installation;
 mod requests;
+mod reserved;
 mod stream;
 mod work;

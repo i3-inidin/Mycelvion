@@ -5,12 +5,12 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_identity::local_ca::LocalAuthority;
-use mycelvion_service::local_installation::Collector;
+use mycelvion_service::local_installation::{Collector, Reserved};
 use mycelvion_service::{Settings, run};
 use mycelvion_trust::local_kernel::LocalKernel;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::join;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -69,12 +69,6 @@ impl Running {
     }
 }
 
-/// Returns an address that nobody uses.
-async fn free() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().to_string()
-}
-
 /// Runs the unit with settings from its environment until it is told to stop.
 pub async fn unit(
     authority: Arc<LocalAuthority>,
@@ -109,14 +103,14 @@ pub async fn watch_with(
     let kernel = kernel.unwrap();
     let privacy = Privacy::start(&kernel.installation).await;
     let collector = kernel.installation.collect().await.unwrap();
-    let (server, health) = (free().await, free().await);
+    let (server, health) = (Reserved::new().unwrap(), Reserved::new().unwrap());
     let mut values = others;
     values.extend(database.settings());
     values.extend([
         ("INSTALLATION", "test".to_owned()),
         ("PROFILE", "development".to_owned()),
-        ("LISTEN", server.clone()),
-        ("HEALTH_LISTEN", health.clone()),
+        ("LISTEN", server.address.clone()),
+        ("HEALTH_LISTEN", health.address.clone()),
         ("ISSUER", "https://k02.test".to_owned()),
         ("K02_ADDRESS", kernel.revoked.address().to_owned()),
         ("K13_ADDRESS", kernel.chain.address().to_owned()),
@@ -130,8 +124,8 @@ pub async fn watch_with(
         kernel,
         privacy,
         collector,
-        address: format!("https://{server}"),
-        health,
+        address: format!("https://{}", server.address),
+        health: health.address.clone(),
     };
     let stop = CancellationToken::new();
     let looking = async {
