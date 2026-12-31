@@ -69,6 +69,37 @@ func TestARestoreBringsNoDestroyedValueBack(t *testing.T) {
 	unit.expect("states after another destruction", unit.states(), "2 destroyed", "1 destroyed")
 }
 
+// The number of the destruction is lower than that of the version, because numbers begin again.
+func TestADestructionInANewEpochCounts(t *testing.T) {
+	unit := open(t)
+	unit.has("first", "second")
+	unit.chain.lose()
+	unit.store.failing = true
+	if _, err := unit.Destroy(t.Context(), models, []int{2}, leaked, justNow(dora)); !errors.Is(err, errLost) {
+		t.Fatal(err)
+	}
+	unit.store.failing = false
+	unit.compare()
+	unit.expect("states", unit.states(), "2 destroyed", "1 overlap")
+}
+
+// After a restore a new value gets a number that the chain calls destroyed, while a comparison reads there.
+func TestAValueThatIsStoredDuringAComparisonStays(t *testing.T) {
+	unit := open(t)
+	if _, err := unit.put("lost", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unit.Destroy(t.Context(), models, nil, leaked, justNow(dora)); err != nil {
+		t.Fatal(err)
+	}
+	unit.store.kept, unit.store.compared = map[secrets.Secret][]secrets.Version{}, time.Time{}
+	unit.chain.meanwhile = func() { unit.has("new") }
+	unit.compare()
+	unit.chain.meanwhile = nil
+	unit.compare()
+	unit.expect("states", unit.states(), "1 current")
+}
+
 func TestTheNextComparisonGoesOnFromTheLast(t *testing.T) {
 	unit := open(t)
 	unit.has("first")

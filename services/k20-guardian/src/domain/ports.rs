@@ -10,9 +10,10 @@ use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Problem;
 use mycelvion_jose_pq::KeySet;
 use mycelvion_trust::halt::Use;
-use mycelvion_wire::{EvidenceRef, Id};
+use mycelvion_wire::{EvidenceRef, Id, Pseudonym};
 
 use super::block::Block;
+use super::limits::{Counts, Reached};
 use super::rest::{Asked, Onward};
 use super::token::Token;
 
@@ -87,23 +88,27 @@ pub trait Prohibitions: Send + Sync {
     ) -> Pending<'a, Result<(), Stop>>;
 }
 
-/// Knows how much an agent may still send to whom.
-pub trait Limits: Send + Sync {
-    /// Checks a request. It is blocked when the agent has sent too much already, and halted
-    /// (`halted.memory`) when nobody can say.
-    fn check<'a>(
+/// Keeps from the memory whom an agent sends to.
+pub trait Recipients: Send + Sync {
+    /// Returns what to count in place of the domains and addresses, or `halted.keys`.
+    fn hide<'a>(
         &'a self,
-        call: &'a Call,
-        asked: &'a Asked,
-        token: &'a Token,
-    ) -> Pending<'a, Result<(), Stop>>;
+        sender: &'a Pseudonym,
+        reached: &'a [Reached],
+    ) -> Pending<'a, Result<Counts, Problem>>;
 }
 
-/// Remembers which tokens have reached the tool.
+/// Remembers which tokens have reached the tool, and how often an agent has sent to whom.
 pub trait Memory: Send + Sync {
-    /// Marks a token as used. It is blocked when somebody has done so before, and halted
-    /// (`halted.memory`) when nobody can say.
-    fn use_once<'a>(&'a self, token: &'a Token) -> Pending<'a, Result<(), Stop>>;
+    /// Marks a token as used and counts its request, both or nothing. It is blocked when somebody
+    /// has used the token before or when one of the counts is at its limit, and halted when nobody
+    /// can say: `halted.memory`, or `halted.keys` when earlier requests were counted with another
+    /// key.
+    fn use_once<'a>(
+        &'a self,
+        token: &'a Token,
+        counts: &'a Counts,
+    ) -> Pending<'a, Result<(), Stop>>;
 }
 
 /// The way to the tool.

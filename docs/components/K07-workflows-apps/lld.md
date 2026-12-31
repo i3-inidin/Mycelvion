@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (what expressions read 2.1, 4); draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 31 Dec 2026, draft 0.10 (how a definition gets into K04 2.1, which ones somebody is offered 3, 9); draft 0.9 (what expressions read 2.1, 4); draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -118,11 +118,14 @@ Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `act
 
 A definition that fails is refused with the places that are wrong (`k07.invalid.definition`): first those that JSON does not have, then the first ones that the schema refuses, then those of order, names and times, and at last those of expressions and tasks, because the order says what an expression can read.
 
+**Into K04.** Entry, version and request for admission are three changes in K04, each with the rights of the caller and with their Idempotency-Key; K07 keeps nothing of them. The first version of a name makes the entry, of which the caller is owner and responsible person, in the risk class they give. A retired entry does not count, so its name can begin anew. An attempt that has stopped in between goes on when the same definition comes again, whatever its key: a version that K04 has with the same hash is taken for registered, and nobody asks twice for an admission. K04 takes workflows only when the operator has switched on the kind (`MYCELVION_K04_KINDS`).
+
 ---
 
 ## 3. Whose run
 
-- **Starting** needs the right `workflow.start` on the definition (K03; target of kind `workflow` with the owner of the entry in K04). By default only the owner has it; an area gives it to others with a rule, e.g. to a group.
+- **Starting** needs the right `workflow.start` on the definition (K03; target of kind `workflow` with the owner of the entry in K04). By default only the owner has it; an area gives it to others with a rule, e.g. to a group. The ID of the target is `workflow:<name>`, as in the declaration of an agent (K11 LLD 2.5), its data class `internal`.
+- **What somebody is offered** (`listDefinitions`): the active entries of their area, of which K03 lets them start some, and of these the admitted versions. Whoever may start a workflow need not be able to read its entry, so K07 asks K04 on its own account. A definition for hand-overs is not offered, because only its event starts it (3.2). An admitted version that fails the checks (2.1) is not offered either, and the log names entry, version and places. Definitions stay in memory by their hash; what is admitted is asked anew each time.
 - A run belongs to exactly one person: the starter in K01, or the owner of the trigger. Trigger-started runs need that person's standing delegation for the workflow's agents and action types and a standing order the person signed for the workflow's trigger. **Each step is a mandate** (`workflow_step`, ADR-0020): K07 asks K02 for the task grant of that step (≤ 1 h), declaring the scopes the step definition names; the agent or K07 files the step's task plan and obtains single-use step tokens; K07 closes the grant when the step completes.
 - Action steps run under the step's signed plan; where K07 itself calls a crossing, it does so as intermediary (outer `act`, K02 5.4) with the step token, and K03 sees the run's person as principal.
 - A `task` for another person is that person's own decision in their own session; it is not a delegation. If it approves a K11 action, it is a K11 approval (`approve` in K03).
@@ -246,5 +249,7 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 | Topic | Design | Code | Reason |
 |---|---|---|---|
 | Where the state of a run is kept. **A proposal, which Yves has to confirm** | In the history of the engine, encrypted (1, 4). Each kind of step is an activity | In the database of K07, encrypted with `k07.data`. The engine keeps the identifier of the run and the time at which it goes on, and the interpreter runs in K07 | What somebody did in the run of another person can be pseudonymised there (K17 LLD 2); a history cannot be changed. A run of 90 days survives a new version of the interpreter, because nothing has to be played again. State, evidence and events belong to one transaction. Definitions, checks and contracts are the same either way |
+| What is built | All operations of the contract | `registerDefinition` and `listDefinitions`; every other one answers `k07.unavailable.not_built` | Runs wait for the decision in the first row |
+| Many workflows in one area | – | K04 is asked for each workflow that somebody may start, one after the other | K04 answers about one subject at a time; with hundreds of them that would be felt |
 | Starts by triggers of K06 | A trigger starts a workflow (3) | None | `k06.runtime.v1` knows only agents as what a trigger starts. An agent that a trigger has started can declare `workflow.start` |
 | Instances of the engine | 2 (7) | 1 | The second one finds the first only through the network of the installation, in which its own protocol has no place. While the engine is away no run goes on; afterwards each goes on where it was |

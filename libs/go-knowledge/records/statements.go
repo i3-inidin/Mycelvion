@@ -28,6 +28,11 @@ const (
 	restingOn = statements + `status NOT IN ('invalid', 'rejected') AND id IN (
   SELECT derivative FROM derivative_input WHERE object = ANY($1::uuid[])) ORDER BY id FOR UPDATE`
 
+	// An ID begins with the time at which it was made.
+	newestStatements = `SELECT id::text FROM statement
+WHERE area = $1 AND space = ANY($2) AND text IS NOT NULL AND ($3 = '' OR status = $3)
+  AND id < coalesce(nullif($4, '')::uuid, 'ffffffff-ffff-ffff-ffff-ffffffffffff') ORDER BY id DESC LIMIT $5`
+
 	saveAsDerivative = `INSERT INTO derivative (id, kind, area, generation, generator, complete, valid, evidence)
 VALUES ($1, 'statement', $2, 0, $3, true, $4, $5) ON CONFLICT (id) DO UPDATE SET valid = excluded.valid`
 	saveSources = saveInputs + " ON CONFLICT DO NOTHING"
@@ -53,6 +58,17 @@ WHERE id = ANY($1::uuid[])`
 // Statements returns the statements with these IDs. What nobody knows is missing.
 func (d *Database) Statements(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Statement, error) {
 	return byID(d.statements(ctx, d.read, knownStatements, ids))
+}
+
+// NewestStatements returns the IDs of statements that have a text, the newest first.
+func (d *Database) NewestStatements(ctx context.Context, wanted knowledge.Selection) (ids []wire.ID, err error) {
+	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, newestStatements, string(wanted.Area), wanted.Spaces, string(wanted.Status),
+			string(wanted.Before), wanted.Limit)
+		ids, err = pgx.CollectRows(rows, pgx.RowTo[wire.ID])
+		return err
+	})
+	return ids, err
 }
 
 // HoldStatements returns statements and makes the current change the only one of them until it ends.

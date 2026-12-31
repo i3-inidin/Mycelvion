@@ -1,5 +1,5 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k20.configuration:0.2"
+$id: "urn:mycelvion:contracts:k20.configuration:0.3"
 title: "K20 configuration of a guardian (contract k20.configuration.v1)"
 description: >
   What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to
@@ -7,7 +7,7 @@ description: >
   guardian, kept in version control with approvers of its own and read when the unit starts. The
   guardian does not start with a document that contradicts itself. It never contains a secret: the
   credential of the tool comes with each request (ADR-0033).
-  Version 0.2.0. Licence AGPL-3.0-only.
+  Version 0.3.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.configuration.v1
 x-mycelvion-consumers: [k20]
 type: object
@@ -60,11 +60,39 @@ properties:
   types:
     description: >
       Action types from the packages of the installation (ADR-0023) that the routes use, with the same
-      content as in the package. The guardian knows the types of the product itself.
+      content as in the package. The guardian knows the types of the product itself. A package does not
+      say which parameters are recipients, so the limits do NOT cover these types: do not approve one
+      that sends messages or invitations (K20 LLD, L20-7).
     type: object
     maxProperties: 100
     propertyNames: { $ref: "#/$defs/ActionType" }
     additionalProperties: { $ref: "#/$defs/PackageType" }
+  limits:
+    description: >
+      How often one agent may send to the same recipient (K20 LLD 2, step 6). A request counts once for
+      every external mail domain and once for every internal address it reaches. One that goes beyond a
+      limit is blocked as a whole and counts for nobody.
+    type: object
+    additionalProperties: false
+    properties:
+      hours:
+        description: For how long a request counts
+        type: integer
+        minimum: 1
+        maximum: 168
+        default: 24
+      external_domain:
+        description: Requests of one agent to the same external domain in this time
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 2
+      internal_address:
+        description: Requests of one agent to the same internal address in this time
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 2
   rest: { $ref: "#/$defs/Rest" }
 $defs:
   ActionType:

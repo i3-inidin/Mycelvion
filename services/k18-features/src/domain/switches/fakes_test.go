@@ -5,6 +5,7 @@ package switches_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -21,12 +22,20 @@ var errLost = errors.New("the confirmation got lost")
 type chain struct {
 	entries []switches.Change
 	silent  bool
+	// epoch counts the losses.
+	epoch int
+}
+
+// lose begins a new epoch: numbers begin again, and a reader finds only what comes from now on.
+func (c *chain) lose() {
+	c.entries = nil
+	c.epoch++
 }
 
 // add appends an entry.
 func (c *chain) add(entry switches.Entry, at time.Time) switches.Change {
 	place := wire.EvidenceRef{Sequence: uint64(len(c.entries))}
-	place.Hash = wire.SHA256([]byte(place.Form()))
+	place.Hash = wire.SHA256(fmt.Appendf(nil, "%d/%s", c.epoch, place.Form()))
 	added := switches.Change{Entry: entry, Time: wire.At(at), Evidence: place}
 	c.entries = append(c.entries, added)
 	return added
@@ -141,9 +150,9 @@ func (b *book) Move(_ context.Context, to switches.Position) error {
 }
 
 // Has implements switches.Book.
-func (b *book) Has(_ context.Context, sequence uint64) (bool, error) {
+func (b *book) Has(_ context.Context, entry wire.Hash) (bool, error) {
 	return slices.ContainsFunc(b.changes, func(change switches.Change) bool {
-		return change.Evidence.Sequence == sequence
+		return change.Evidence.Hash == entry
 	}), nil
 }
 

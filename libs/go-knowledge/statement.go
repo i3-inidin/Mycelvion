@@ -187,6 +187,18 @@ func (s *Statement) TrustOf(marks map[wire.ID]Mark, sources map[wire.ID]Source, 
 	return TrustInternal
 }
 
+// Selection says which statements of an area somebody wants to list.
+type Selection struct {
+	Area   wire.Area
+	Spaces []string
+	// Status leaves out all others, unless it is empty.
+	Status Status
+	// Before leaves out this statement and the newer ones, unless it is empty.
+	Before wire.ID
+	// Limit is the largest number of statements that come back.
+	Limit int
+}
+
 // CanBecome reports whether a second person can give the statement a status. They can reject whatever is
 // in force and raise what a person has written, but never what a model has: whoever agrees with a model
 // writes a statement of their own.
