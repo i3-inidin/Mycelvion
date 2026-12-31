@@ -31,13 +31,17 @@ type world struct {
 	t      testing.TB
 	engine *Engine
 
-	people  map[wire.Pseudonym]*facts.Principal
-	models  map[facts.Registered]facts.Admission
-	shadows []Shadow
+	people map[wire.Pseudonym]*facts.Principal
+	// acting is what K02 says about any agent and any claims.
+	acting   facts.Acting
+	admitted map[facts.Registered]facts.Admission
+	shadows  []Shadow
 	// The failures of each dependency.
-	noRules, noFacts, noRegistry, halted, noEvidence error
+	noRules, noFacts, noAgents, noRegistry, halted, noEvidence error
 
 	asked    []wire.Pseudonym
+	named    []facts.Instance
+	claimed  []facts.Claims
 	wanted   []facts.Registered
 	halts    [][]string
 	recorded []Decision
@@ -63,14 +67,14 @@ func newWorld(t testing.TB, area ...*policy.Set) *world {
 		bob:   {ID: bob, State: "active", Areas: []string{"sales"}},
 		clara: {ID: clara, State: "active", Areas: []string{"sales"}, Groups: []string{"policy-admins"}},
 	}}
-	made.models = map[facts.Registered]facts.Admission{
+	made.admitted = map[facts.Registered]facts.Admission{
 		{Kind: "model", Subject: "large-3", Area: "sales"}: {
 			Admitted: true, DataClasses: []string{"public", "internal"},
 		},
 	}
 	made.engine = &Engine{
-		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Admissions: made,
-		Halts: made, Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
+		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Agents: made,
+		Admissions: made, Halts: made, Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
 	}
 	return made
 }
@@ -119,12 +123,20 @@ func (w *world) About(_ context.Context, ids ...wire.Pseudonym) (facts.Answer, e
 	return answer, w.noFacts
 }
 
+// Acting implements Agents.
+func (w *world) Acting(_ context.Context, named facts.Instance, claims facts.Claims) (facts.Acting, error) {
+	w.named, w.claimed = append(w.named, named), append(w.claimed, claims)
+	found := w.acting
+	found.Asked = w.since
+	return found, w.noAgents
+}
+
 // Of implements Admissions.
 func (w *world) Of(
 	_ context.Context, things ...facts.Registered,
 ) (map[facts.Registered]facts.Admission, error) {
 	w.wanted = append(w.wanted, things...)
-	return w.models, w.noRegistry
+	return w.admitted, w.noRegistry
 }
 
 // Check implements Halts.

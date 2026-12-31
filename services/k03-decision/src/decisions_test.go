@@ -205,25 +205,6 @@ func TestRoleCountsInItsAreaOnly(t *testing.T) {
 	}
 }
 
-func TestEveryTokenOfAnAgentIsRefused(t *testing.T) {
-	stage := start(t, trusttest.New(t), nil)
-	delegation := wire.NewID()
-	calls := stage.calls("k11", callctx.Token{
-		Subject: anna, Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Delegation: delegation,
-		Autonomy: "supervised", Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
-	})
-	var decided decision.Decision
-	question := decision.Question{Action: "read", Resource: document("doc-1", "g-team")}
-	_, err := calls.Call(under(t, "act-on-behalf"), "decide", client.Input{Body: question}, &decided)
-	if err != nil || decided.Allowed() {
-		t.Fatalf("decision %+v, %v", decided, err)
-	}
-	fields := stage.entry("f.access")
-	if fields["step"] != 4.0 || fields["reason"] != "agents_closed" || fields["delegation"] != string(delegation) {
-		t.Errorf("entry %v", fields)
-	}
-}
-
 func TestCataloguesAreSentOnce(t *testing.T) {
 	stage := start(t, trusttest.New(t), nil)
 	calls := stage.calls("k10", callctx.Token{Subject: anna})

@@ -81,6 +81,14 @@ type Circumstances struct {
 	AmountCents  *int64
 	SecondPerson *bool
 	Session      *Session
+	// Agent acts for the principal under Delegation, and Intermediary is a component between them and the
+	// call. InstructedBy is the person who told the agent of a service account what to do, and Requester
+	// the external party that talks to it.
+	Agent        string
+	Delegation   *Delegation
+	Intermediary string
+	InstructedBy string
+	Requester    string
 }
 
 // Context returns the circumstances as the rules see them.
@@ -90,11 +98,22 @@ func (c Circumstances) Context() cedar.Record {
 		"path": cedar.String(c.Path), "autonomy": cedar.String(c.Autonomy),
 	}
 	for name, text := range map[cedar.String]string{
-		"channel": c.Channel, "data_class": c.DataClass, "action_type": c.ActionType,
+		"channel": c.Channel, "data_class": c.DataClass, "action_type": c.ActionType, "intermediary": c.Intermediary,
 	} {
 		if text != "" {
 			values[name] = cedar.String(text)
 		}
+	}
+	for name, who := range map[cedar.String][2]string{
+		"agent": {"Agent", c.Agent}, "instructed_by": {"Person", c.InstructedBy},
+		"requester": {"ExternalParty", c.Requester},
+	} {
+		if who[1] != "" {
+			values[name] = Entity(who[0], who[1])
+		}
+	}
+	if c.Delegation != nil {
+		values["delegation"] = c.Delegation.record()
 	}
 	if c.AmountCents != nil {
 		values["amount_cents"] = cedar.Long(*c.AmountCents)

@@ -26,6 +26,18 @@ type Principal struct {
 	Manager wire.Pseudonym
 	// RevokedBefore is zero when nothing was revoked.
 	RevokedBefore time.Time
+	// Account says more about a service account.
+	Account Account
+}
+
+// Account is what K02 knows about the service account of an organisational agent (ADR-0025).
+type Account struct {
+	Owner  wire.Pseudonym `json:"owner"`
+	Deputy wire.Pseudonym `json:"deputy"`
+	// Users is the group of those who may use and instruct the agent.
+	Users string `json:"users"`
+	// External says that the agent talks to people outside (ADR-0027).
+	External bool `json:"external"`
 }
 
 // Role is a role of the platform, such as policy-admins, and an area in which a person has it.

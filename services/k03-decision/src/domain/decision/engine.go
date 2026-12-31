@@ -14,15 +14,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
-const (
-	// active is the only state in which K02 lets a principal do anything.
-	active = "active"
-	// byPerson is the autonomy when no agent is involved.
-	byPerson = "person"
-	// modelUse is the action for which the resource itself needs an admission, and model is its kind in
-	// the registry.
-	modelUse, model = "model.use", "model"
-)
+// active is the only state in which K02 lets a principal, an agent or a delegation do anything.
+const active = "active"
 
 // ErrOutdated is a halt: this instance does not have the rules in force, or cannot be sure of it.
 var ErrOutdated = errors.New("this instance may not have the rules in force")
@@ -35,6 +28,11 @@ type Rules interface {
 // Facts knows people and services. An error is a halt.
 type Facts interface {
 	About(ctx context.Context, ids ...wire.Pseudonym) (facts.Answer, error)
+}
+
+// Agents knows agents and what their tokens claim. An error is a halt.
+type Agents interface {
+	Acting(ctx context.Context, named facts.Instance, claims facts.Claims) (facts.Acting, error)
 }
 
 // Admissions knows what K04 has admitted. An error is a halt.
@@ -61,6 +59,7 @@ type Engine struct {
 	Catalogues *catalogue.Catalogues
 	Rules      Rules
 	Facts      Facts
+	Agents     Agents
 	Admissions Admissions
 	Halts      Halts
 	Evidence   Evidence
@@ -77,7 +76,7 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 		return Decision{}, err
 	}
 	t := newTrial(call, question, rules)
-	isDelegated := call.Token.Actor != nil || call.Token.Subject.IsServiceAccount()
+	byAgent := ByAgent(call.Token.Subject, call.Token.Acting())
 	for _, step := range []struct {
 		Step
 		check func(context.Context, *trial) error
@@ -85,7 +84,7 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 		{StepContext, e.checkContext}, {StepHalt, e.checkHalts}, {StepPrincipal, e.checkPrincipal},
 		{StepDelegation, e.checkDelegation}, {StepAdmission, e.checkAdmission}, {StepPolicies, e.askPolicies},
 	} {
-		if !step.Applies(question.Action, isDelegated) {
+		if !step.Applies(question.Action, byAgent) {
 			continue
 		}
 		if err := step.check(ctx, t); err != nil {
@@ -145,10 +144,14 @@ func (e *Engine) checkHalts(_ context.Context, t *trial) error {
 
 // checkPrincipal is step 3: K02 knows the principal, they are active, and nothing they signed in
 // with was revoked since. The token was checked against the list of revocations before; the facts
-// can be newer.
+// can be newer. Whether the person who instructs a service account may do that is for the rules.
 func (e *Engine) checkPrincipal(ctx context.Context, t *trial) error {
 	token := t.call.Token
-	if err := t.learn(ctx, e.Facts, token.Subject); err != nil {
+	involved := []wire.Pseudonym{token.Subject}
+	if token.Instructor != "" {
+		involved = append(involved, token.Instructor)
+	}
+	if err := t.learn(ctx, e.Facts, involved...); err != nil {
 		return err
 	}
 	principal := t.people[token.Subject]
@@ -159,36 +162,8 @@ func (e *Engine) checkPrincipal(ctx context.Context, t *trial) error {
 		t.deny(StepPrincipal, PrincipalInactive)
 	case signedIn(token).Before(principal.RevokedBefore):
 		t.deny(StepPrincipal, PrincipalRevoked)
-	case token.Requester != "":
-		// K02 does not say yet which service accounts are those of a front agent.
+	case token.Requester != "" && !principal.Account.External:
 		t.deny(StepPrincipal, RequesterNotFront)
-	}
-	return nil
-}
-
-// checkDelegation is step 4. K02 does not offer the facts about agents and delegations yet, so
-// everything with somebody between the person and the call is denied.
-func (e *Engine) checkDelegation(_ context.Context, t *trial) error {
-	t.deny(StepDelegation, AgentsClosed)
-	return nil
-}
-
-// checkAdmission is step 5: K04 has admitted the model in the area of the question, for content of its
-// data class.
-func (e *Engine) checkAdmission(ctx context.Context, t *trial) error {
-	places := t.open()
-	models := make([]facts.Registered, len(places))
-	for number, index := range places {
-		models[number] = facts.Registered{Kind: model, Subject: t.question.Resources[index].ID, Area: t.call.Token.Area}
-	}
-	admissions, err := e.Admissions.Of(ctx, models...)
-	if err != nil {
-		return err
-	}
-	for number, index := range places {
-		if !admissions[models[number]].Covers(t.class(index)) {
-			t.findings[index] = Finding{Step: StepAdmission, Reason: ModelNotAdmitted}
-		}
 	}
 	return nil
 }
