@@ -8,7 +8,7 @@ use k18_keys::api::{ERRORS, RULES};
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Subject};
-use k18_keys::domain::destruction_list::{DestructionList, Found, Proven, Returned};
+use k18_keys::domain::destruction_list::{DestructionList, Found, Listed, Proven, Returned};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
 use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
@@ -228,7 +228,11 @@ impl DestructionList for Away {
         no_database()
     }
 
-    fn has<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+    fn knows<'a>(&'a self, _: &'a Id) -> Pending<'a, Result<bool, Refusal>> {
+        no_database()
+    }
+
+    fn find<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>> {
         no_database()
     }
 }

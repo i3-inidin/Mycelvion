@@ -1,13 +1,16 @@
 //! What was destroyed stays destroyed, also when the database was put back (K18 LLD 6.2). Every
 //! instance compares it with the evidence chain, at its start and as long as it runs.
 
-use mycelvion_wire::KeyRef;
+use std::sync::PoisonError;
+
+use mycelvion_wire::{Id, KeyRef};
 
 use super::proofs::own_call;
 use super::{DestroyOrder, Facade};
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
-use crate::domain::destruction_list::Returned;
+use crate::domain::destruction::Subject;
+use crate::domain::destruction_list::{Extent, Repeat, Returned};
 use crate::domain::journal::Record;
 use crate::domain::keys::reference;
 use crate::domain::rules::Operation;
@@ -28,12 +31,17 @@ impl Facade {
         let look = self.list.look().await?;
         comparison.begin(look.mark);
         let compared = self.take_up(&look).await;
-        // An entry that cannot be read is an answer, too, and no reason to go on.
-        let is_silent = matches!(compared, Err(Refusal::Problem(_)));
-        if let Ok(mark) = &compared {
-            comparison.note(*mark);
-        } else if is_silent && !self.is_something_left().await? {
-            comparison.assume(&look);
+        match &compared {
+            Ok(mark) => comparison.note(*mark),
+            Err(refusal) if refusal.is_silence() => {
+                if !self.is_something_left().await? {
+                    comparison.assume(&look);
+                }
+            }
+            // The database can answer the next time, and nothing new is known.
+            Err(Refusal::Journal(_)) => {}
+            // An entry that cannot be used is an answer, too, and no reason to go on.
+            Err(_) => comparison.doubt(),
         }
         if before != (comparison.is_open(), comparison.is_done()) {
             self.proofs.hurry();
@@ -48,16 +56,73 @@ impl Facade {
         compared.map(|_| ())
     }
 
-    /// Reports whether something is here that the last comparisons have found in the chain.
+    /// Reports whether something works here that the last comparisons have found in the chain.
     async fn is_something_left(&self) -> Result<bool, Refusal> {
-        Ok(!self.list.returned().await?.is_empty())
+        let returned = self.returned().await?;
+        Ok(returned.iter().any(|(what, repeat)| is_left(what, repeat)))
+    }
+
+    /// Lists what is there again and what K18 does with each. Something that it does not destroy by
+    /// its rules has no place in the chain, so nothing at all is done then.
+    pub(super) async fn returned(&self) -> Result<Vec<(Returned, Repeat)>, Refusal> {
+        let mut found = Vec::new();
+        for returned in self.list.returned().await? {
+            let returned = self.ended(returned).await?;
+            let purpose = returned.versions.first().map(KeyRef::purpose);
+            let rule = purpose.and_then(|purpose| self.admission.rules().of(purpose));
+            let Some(repeat) = rule.and_then(|rule| returned.repeat(rule)) else {
+                let certificate = &returned.listed.certificate;
+                let what = "has destroyed what k18 never does";
+                let reason = format!("k13 says that {certificate} {what}");
+                return Err(Refusal::Evidence(reason));
+            };
+            found.push((returned, repeat));
+        }
+        Ok(found)
+    }
+
+    /// Looks for a later destruction that was to end the data of the whole ring. It then holds for
+    /// a version, too, that was destroyed before it for another reason. Destroying a ring leaves no
+    /// version out, so the list has all numbers up to the last one.
+    async fn ended(&self, returned: Returned) -> Result<Returned, Refusal> {
+        let mut last = returned.versions.last().cloned();
+        while let Some(version) = last {
+            let Some(listed) = self.list.find(&version).await? else {
+                break;
+            };
+            if listed.extent == Extent::Ring && listed.reason.ends_data() {
+                return Ok(Returned { listed, ..returned });
+            }
+            last = version.version().and_then(|number| {
+                let next = reference(version.key(), number + 1);
+                next.ok()
+            });
+        }
+        Ok(returned)
+    }
+
+    fn note_undecided(&self, certificates: Vec<Id>) {
+        let known = self.undecided.write();
+        *known.unwrap_or_else(PoisonError::into_inner) = certificates;
+    }
+
+    /// Names the certificates about which a person has to decide.
+    #[must_use]
+    pub fn undecided(&self) -> Option<String> {
+        let undecided = self.undecided.read();
+        let undecided = undecided.unwrap_or_else(PoisonError::into_inner);
+        let names: Vec<&str> = undecided.iter().map(Id::as_str).collect();
+        let what = "a restore has brought back keys that somebody else may know. They are locked, \
+            and a person decides about their data (K18 LLD 4.8). Certificates";
+        (!names.is_empty()).then(|| format!("{what}: {}", names.join(", ")))
     }
 
     /// Takes up what the chain knows and the database does not, and returns the new mark.
     async fn take_up(&self, look: &Look) -> Result<Mark, Refusal> {
         let found = self.evidence.destructions(look.since()).await?;
         for certificate in &found.nameless {
-            if self.destructions.find(certificate).await?.is_none() {
+            let is_here = self.destructions.find(certificate).await?.is_some();
+            if !is_here && !self.list.knows(certificate).await? {
                 let reason = format!("k13 does not say what {certificate} has destroyed");
                 return Err(Refusal::Evidence(reason));
             }
@@ -67,29 +132,47 @@ impl Facade {
             let reason = "the database was put back during the comparison";
             Refusal::Evidence(reason.to_owned())
         })?;
-        for returned in self.list.returned().await? {
-            self.destroy_again(returned).await?;
+        for (returned, repeat) in self.returned().await? {
+            match repeat {
+                Repeat::Destroy(subject) => self.destroy_again(returned, subject).await?,
+                Repeat::Lock => self.lock_all(&returned).await?,
+            }
         }
-        if let Some(left) = self.list.returned().await?.first() {
-            let reason = format!("{} is destroyed and still there", left.subject);
+        let still = self.returned().await?;
+        if let Some((left, _)) = still.iter().find(|(what, repeat)| is_left(what, repeat)) {
+            let reason = format!("a key of {} is destroyed and works", left.listed.certificate);
             return Err(Refusal::Defect(reason.into()));
         }
+        let undecided = still.into_iter().map(|(what, _)| what.listed.certificate);
+        self.note_undecided(undecided.collect());
         Ok(mark)
     }
 
     /// Begins another destruction of what a restore has brought back. Nobody asks for legal holds:
     /// that was done before the first one. The instance that keeps house finishes it.
-    async fn destroy_again(&self, returned: Returned) -> Result<(), Refusal> {
+    async fn destroy_again(&self, returned: Returned, subject: Subject) -> Result<(), Refusal> {
         let order = DestroyOrder {
-            subject: returned.subject,
-            reason: returned.reason,
-            request: returned.certificate,
+            subject,
+            reason: returned.listed.reason,
+            request: returned.listed.certificate,
             hold_checked: None,
         };
         let mut record = Record::of(&own_call(), Operation::Destroy.name());
         record.keys = returned.versions;
         let begun = self.begin(&order, &mut record).await;
         self.noted(record, begun).await?;
+        Ok(())
+    }
+
+    /// Locks the versions of a key that opens data and that somebody else may know. The instance
+    /// that keeps house creates a new version for new data.
+    async fn lock_all(&self, returned: &Returned) -> Result<(), Refusal> {
+        if !returned.is_locked {
+            for version in &returned.versions {
+                let reason = "somebody else may know it, and a restore has brought it back";
+                self.lock(version, reason).await?;
+            }
+        }
         Ok(())
     }
 
@@ -100,10 +183,16 @@ impl Facade {
         loop {
             let version = reference(key, number);
             let version = version.map_err(|error| Refusal::Defect(error.into()))?;
-            if !self.list.has(&version).await? {
+            if self.list.find(&version).await?.is_none() {
                 return Ok(version);
             }
             number += 1;
         }
     }
+}
+
+/// Reports whether something works that the chain calls destroyed. What waits for a person is
+/// locked and does not.
+fn is_left(returned: &Returned, repeat: &Repeat) -> bool {
+    !(returned.is_locked && *repeat == Repeat::Lock)
 }

@@ -139,7 +139,7 @@ impl Facade {
         self.destructions.begin(&begun).await?;
         // When the same process asks twice at the same time, the first call counts.
         let known = self.destructions.asked(&order.subject, &order.request);
-        let missing = || Refusal::Defect(format!("no destruction of {}", order.subject).into());
+        let missing = || Refusal::Defect(format!("no destruction for {}", order.request).into());
         known.await?.ok_or_else(missing)
     }
 

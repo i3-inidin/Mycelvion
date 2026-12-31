@@ -82,6 +82,20 @@ fn a_mark_that_goes_back_closes_until_the_next_comparison() {
 }
 
 #[test]
+fn an_answer_that_cannot_be_used_ends_what_was_assumed() {
+    let look = look(mark(5, 1), true);
+    let comparison = Comparison::default();
+    comparison.assume(&look);
+    comparison.doubt();
+    assert!(!comparison.is_open());
+    comparison.assume(&look);
+    assert!(!comparison.is_open(), "silence is no answer to a doubt");
+    comparison.note(mark(0, 0));
+    comparison.doubt();
+    assert!(comparison.is_done());
+}
+
+#[test]
 fn an_instance_that_goes_on_knows_the_new_mark() {
     let comparison = Comparison::default();
     comparison.note(mark(5, 5));

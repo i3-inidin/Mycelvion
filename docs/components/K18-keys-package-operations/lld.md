@@ -247,7 +247,7 @@ sequenceDiagram
 - **How far it is:** `requested` means that the versions are locked, so nobody can use them any more. `executed` means that the store has destroyed them, and `complete` that no backup has them either. The facade signs the canonical JSON of the certificate with both keys of `k18.journal` once the store has confirmed; state, signature and the entry in K13 are not part of what is signed.
 - **The entry in K13** names every version by the SHA-256 of its reference. The name of a ring has the pseudonym of its holder, and entries stay for good. Whoever knows the name of a key finds its destruction; nobody finds a name.
 - **A repeat** with the same request and the same ring or key returns the same certificate as it is by then, and destroys nothing more.
-- **After a compromise** the key itself is usually halted. That does not stop its destruction.
+- **After a compromise** the key itself is usually halted. That does not stop its destruction. The aim is that nobody uses the key any more, and not that its data ends. When a restore brings back a wrapping key that was destroyed for this reason, together with data that is sealed with it, K18 therefore only locks it, gives new data a new version, and shows the certificate in the notice `decision`. A person decides: they order the destruction again, or have the data moved to a new key first (L18-8).
 - **Grade N1:** the store delivers its own signed certificate (Sigillarch). It is included unchanged.
 - **Grade N2:** the store only confirms (OpenBao, PKCS#11). The facade attests the destruction with its own signature.
 - **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).
@@ -339,6 +339,7 @@ Moved to [part 4](lld-operations.md), with the numbers 6.1 to 6.5.
 | L18-7 | ML-DSA verification of JWS in every language | Rust `aws-lc-rs`, Go `crypto/mldsa` (Go 1.27); Python and TypeScript via one shared Rust library with bindings, decided by ADR before the first Python or TypeScript verifier |
 | L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
 | L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |
+| L18-8 | How does a person let a locked wrapping key open its data again after a restore (4.8)? | An operation for two people that opens it for a limited time, so that the component of the purpose seals its data with the new version; K18 then destroys the key. Until then a person can only order the destruction |
 
 ---
 

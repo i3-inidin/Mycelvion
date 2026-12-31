@@ -62,8 +62,9 @@ enum State {
     /// Nothing is known since the start.
     #[default]
     New,
-    /// The database was put back while the instance ran.
-    PutBack,
+    /// The database was put back while the instance ran, or K13 has said something that cannot be
+    /// used. Only a comparison helps.
+    Doubtful,
     /// The database was just in use, but nobody has compared it since the start.
     Assumed(Mark),
     /// It was compared.
@@ -78,17 +79,25 @@ impl Comparison {
         if let State::Assumed(known) | State::Done(known) = *state
             && mark.is_none_or(|mark| mark.is_before(&known))
         {
-            *state = State::PutBack;
+            *state = State::Doubtful;
         }
     }
 
     /// Lets the keys work although K13 does not answer, when the database was just in use: the
-    /// unit was only started again. An instance that has seen how its database was put back knows
-    /// better.
+    /// unit was only started again. An instance that has a reason to doubt it knows better.
     pub fn assume(&self, look: &Look) {
         let mut state = self.0.write().unwrap_or_else(PoisonError::into_inner);
         if let (State::New, Some(mark), true) = (*state, look.mark, look.is_fresh) {
             *state = State::Assumed(mark);
+        }
+    }
+
+    /// Takes back what was assumed, because K13 has answered and the answer cannot be used. An
+    /// instance that has compared its database once goes on with it.
+    pub fn doubt(&self) {
+        let mut state = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if matches!(*state, State::New | State::Assumed(_)) {
+            *state = State::Doubtful;
         }
     }
 

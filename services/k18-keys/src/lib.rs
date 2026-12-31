@@ -110,6 +110,8 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     take_over(base, "upkeep", &facade, STEADY, |facade| {
         Box::pin(facade.keep_house())
     });
+    let waiting = Arc::clone(&facade);
+    base.health.add_notice("decision", move || waiting.undecided());
     let keys = Arc::clone(&facade);
     let verifier = Verifier::new(&config.issuer, base.name.number(), keys, cutoffs)?;
     let catalogue = Arc::clone(&base.catalogue);
@@ -194,7 +196,7 @@ async fn watch_store(facade: Arc<Facade>) -> Cause {
             if let Some(error) = &missing {
                 warn!(error, "the key store does not serve everything");
             } else {
-                info!("the key store serves every purpose");
+                info!("no fault of the key store is known");
             }
         }
         seen = missing;

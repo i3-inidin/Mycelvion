@@ -9,10 +9,9 @@ use time::OffsetDateTime;
 use super::destructions::text;
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
-use crate::domain::destruction::{Reason, Subject};
-use crate::domain::destruction_list::{DestructionList, Extent, Proven, Returned, hash};
+use crate::domain::destruction::Reason;
+use crate::domain::destruction_list::{DestructionList, Extent, Listed, Proven, Returned, hash};
 use crate::domain::keys::reference;
-use crate::domain::rings::Ring;
 
 const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
         coalesce(until <= clock_timestamp() + interval '1 minute', false) AS is_past,
@@ -49,15 +48,19 @@ const WORK_ON: &str = "UPDATE comparison
         clock_timestamp() + interval '1 minute')
     WHERE until >= $1 AND running >= $2 RETURNING until, running";
 
-const RETURNED: &str = "SELECT certificate, subject, reason, keys.key, purpose,
-        array_agg(version ORDER BY version) AS versions
+const RETURNED: &str = "SELECT certificate, subject, reason, keys.key,
+        array_agg(version ORDER BY version) AS versions,
+        bool_and(locked_at IS NOT NULL) AS is_locked
     FROM destruction_list JOIN keys USING (reference_hash)
     WHERE destroyed_at IS NULL AND NOT EXISTS (
         SELECT FROM destructions
         WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions))
-    GROUP BY certificate, subject, reason, keys.key, purpose";
+    GROUP BY certificate, subject, reason, keys.key ORDER BY certificate, keys.key";
 
-const HAS: &str = "SELECT EXISTS (SELECT FROM destruction_list WHERE reference_hash = $1)";
+const KNOWS: &str = "SELECT EXISTS (SELECT FROM destruction_list WHERE certificate = $1)";
+
+const FIND: &str = "SELECT certificate, subject, reason FROM destruction_list
+    WHERE reference_hash = $1";
 
 impl DestructionList for Database {
     fn look(&self) -> Pending<'_, Result<Look, Refusal>> {
@@ -112,12 +115,23 @@ impl DestructionList for Database {
         })
     }
 
-    fn has<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
+    fn knows<'a>(&'a self, certificate: &'a Id) -> Pending<'a, Result<bool, Refusal>> {
         Box::pin(async move {
             let session = self.session().await?;
-            let named: [Parameter<'_>; 1] = [(&hash(version).to_string(), Type::TEXT)];
-            let answer = answered(session.query_typed_one(HAS, &named)).await?;
+            let named: [Parameter<'_>; 1] = [(&certificate.as_str(), Type::TEXT)];
+            let answer = answered(session.query_typed_one(KNOWS, &named)).await?;
             Ok(answer.try_get(0).map_err(Fault::from)?)
+        })
+    }
+
+    fn find<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let hash = hash(version);
+            let named: [Parameter<'_>; 1] = [(&hash.as_str(), Type::TEXT)];
+            let found = answered(session.query_typed_opt(FIND, &named)).await?;
+            let found = found.as_ref().map(listed).transpose();
+            found.map_err(Refusal::Defect)
         })
     }
 }
@@ -150,24 +164,26 @@ fn look(row: &Row) -> Result<Look, Fault> {
 
 /// Reads a row. What does not fit was not written by this program.
 fn parse(row: &Row) -> Result<Returned, Cause> {
-    let (key, purpose) = (text(row, "key")?, text(row, "purpose")?);
+    let key = text(row, "key")?;
     let numbers: Vec<i32> = row.try_get("versions")?;
     let mut versions = Vec::new();
     for number in numbers {
         versions.push(reference(key, u32::try_from(number)?)?);
     }
-    let subject = if text(row, "subject")? == Extent::Ring.name() {
-        let (_, name) = key.split_once('/').ok_or("a ring without a holder")?;
-        Subject::Ring(Ring::of_key(purpose, name)?)
-    } else {
-        let version = versions.first().ok_or("a destroyed key without a version")?;
-        Subject::Key(version.clone())
-    };
-    let reason = Reason::parse(text(row, "reason")?);
     Ok(Returned {
-        certificate: Id::parse(text(row, "certificate")?)?,
-        subject,
-        reason: reason.ok_or("an unknown reason in the destruction list")?,
+        listed: listed(row)?,
         versions,
+        is_locked: row.try_get("is_locked")?,
+    })
+}
+
+/// Reads what the list says about a version.
+fn listed(row: &Row) -> Result<Listed, Cause> {
+    let extent = Extent::parse(text(row, "subject")?);
+    let reason = Reason::parse(text(row, "reason")?);
+    Ok(Listed {
+        certificate: Id::parse(text(row, "certificate")?)?,
+        extent: extent.ok_or("an unknown extent in the destruction list")?,
+        reason: reason.ok_or("an unknown reason in the destruction list")?,
     })
 }

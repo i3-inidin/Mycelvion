@@ -19,6 +19,9 @@ const DESTROYED: &str = "k18.key.destroyed";
 /// The purpose of the calls about destroyed keys.
 const PURPOSE: &str = "system.key-catalogue";
 
+/// The name of this unit in its certificate.
+const UNIT: &str = "k18";
+
 /// The entry about destroyed keys.
 #[derive(Serialize)]
 struct Destroyed {
@@ -58,6 +61,27 @@ impl EvidenceChain {
     }
 }
 
+impl EvidenceChain {
+    /// Finds the entries of a type since a time or, without one, all of them. K13 lets every unit
+    /// of K18 write this type, but only this one knows what it has done with a key. An entry of
+    /// another unit is an error and never an order, so nothing at all is used then.
+    async fn find(
+        &self,
+        kind: &'static str,
+        since: Option<Timestamp>,
+    ) -> Result<Vec<Stored>, Refusal> {
+        let start = Timestamp::at(OffsetDateTime::UNIX_EPOCH);
+        let since = since.unwrap_or(start);
+        let found = self.reader.since(&Call::start(PURPOSE), kind, since).await?;
+        if let Some(entry) = found.iter().find(|entry| entry.unit() != UNIT) {
+            let (place, source) = (entry.sequence, &entry.source);
+            let reason = format!("{source} has written entry {place} of k13, which is not its own");
+            return Err(Refusal::Evidence(reason));
+        }
+        Ok(found)
+    }
+}
+
 impl Evidence for EvidenceChain {
     fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         let call = Call {
@@ -88,12 +112,9 @@ impl Evidence for EvidenceChain {
     }
 
     fn destructions(&self, since: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>> {
-        let start = Timestamp::at(OffsetDateTime::UNIX_EPOCH);
-        let since = since.unwrap_or(start);
         Box::pin(async move {
-            let call = Call::start(PURPOSE);
             let mut found = Found::default();
-            for entry in self.reader.since(&call, DESTROYED, since).await? {
+            for entry in self.find(DESTROYED, since).await? {
                 sort(entry, &mut found)?;
             }
             Ok(found)

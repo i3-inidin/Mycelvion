@@ -21,7 +21,7 @@ const OLD_TOKEN: &str = "k02.access-token/post-quantum@1";
 const NEW_TOKEN: &str = "k02.access-token/post-quantum@2";
 
 /// Lets K18 finish what it has begun.
-async fn finish(bench: &Bench) {
+pub async fn finish(bench: &Bench) {
     let later = "UPDATE destructions SET requested = requested - interval '2 minutes'";
     bench.change(later).await;
     bench.facade.keep_house().await.unwrap();
@@ -33,7 +33,7 @@ fn third() -> String {
 }
 
 /// Returns the last destruction that the evidence chain has.
-fn last(bench: &Bench) -> Destruction {
+pub fn last(bench: &Bench) -> Destruction {
     let destroyed = bench.evidence.destroyed.lock().unwrap();
     destroyed.last().unwrap().clone()
 }
@@ -162,6 +162,9 @@ async fn what_can_end_waits_until_the_chain_was_read() {
     }
     let health = json!(bench.facade.health());
     assert_eq!(health["state"], "degraded");
+    // The key store has no part in it.
+    assert_eq!(health["adapters"][0]["state"], "ready");
+    assert_eq!(bench.facade.unserved(), None);
 
     *bench.evidence.is_away.lock().unwrap() = false;
     bench.facade.compare().await.unwrap();
@@ -343,7 +346,7 @@ async fn a_destruction_that_was_only_begun_ends_with_its_proof_again() {
 
     // The evidence chain takes both, and each of them only once.
     let kernel = LocalKernel::start().await.unwrap();
-    let chain = EvidenceChain::new(writer(&kernel).await);
+    let chain = EvidenceChain::new(writer(&kernel, "k18").await);
     let places = [&first, &second, &second].map(|each| chain.destroyed(each));
     let [first, second, repeated] = places;
     let first = first.await.unwrap();

@@ -13,18 +13,33 @@ use crate::destruction::{FIRST, PERSON, RING};
 use crate::postgres::TestDatabase;
 use crate::running::{watch, watch_in};
 
-/// Returns the way of K18 into the evidence chain.
-pub async fn writer(kernel: &LocalKernel) -> Writer {
+const DESTROYED: &str = "k18.key.destroyed";
+
+/// Returns the way of a unit of K18 into the evidence chain.
+pub async fn writer(kernel: &LocalKernel, unit: &str) -> Writer {
     let provider = evidence::provider(kernel.chain.address()).unwrap();
-    let calls = kernel.installation.client("k18", provider).await;
-    Writer::new("k18", calls.unwrap(), catalogue("k18").unwrap()).unwrap()
+    let calls = kernel.installation.client(unit, provider).await;
+    Writer::new(unit, calls.unwrap(), catalogue("k18").unwrap()).unwrap()
 }
 
-/// Lets K18 have written an entry before this start.
-async fn write(kernel: &LocalKernel, fields: Value) {
-    let entry = Entry::new("k18.key.destroyed", fields);
-    let (writer, call) = (writer(kernel).await, Call::start("operations"));
+/// Lets a unit of K18 have written an entry before this start.
+async fn write(kernel: &LocalKernel, unit: &str, fields: Value) {
+    let entry = Entry::new(DESTROYED, fields);
+    let (writer, call) = (writer(kernel, unit).await, Call::start("operations"));
     writer.write(&call, entry).await.unwrap();
+}
+
+/// Returns the fields of an entry about a version.
+fn fields(version: &str, extent: Extent, reason: Reason) -> Value {
+    let destruction = Proven {
+        certificate: Id::generate(),
+        subject: extent,
+        keys: vec![Hash::sha256(version.as_bytes())],
+        reason,
+    };
+    let mut fields = json!(destruction);
+    fields["grade"] = json!("N2");
+    fields
 }
 
 /// Lets K13 create the ring in the running unit.
@@ -44,15 +59,8 @@ async fn the_unit_reads_every_epoch_of_the_chain() {
     let database = TestDatabase::new().await;
     create_with(&database).await;
     let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
-    let destruction = Proven {
-        certificate: Id::generate(),
-        subject: Extent::Ring,
-        keys: vec![Hash::sha256(FIRST.as_bytes())],
-        reason: Reason::DataSubjectErasure,
-    };
-    let mut fields = json!(destruction);
-    fields["grade"] = json!("N2");
-    write(&kernel, fields).await;
+    let erased = fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
+    write(&kernel, "k18", erased).await;
     kernel.chain.begin_epoch();
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
         unit.is_whole().await;
@@ -70,7 +78,8 @@ async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
     let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
     let certificate = Id::generate();
     // The contract lets fields be missing, and this one says nothing about the keys.
-    write(&kernel, json!({"certificate": certificate, "grade": "N2"})).await;
+    let hidden = json!({"certificate": certificate, "grade": "N2"});
+    write(&kernel, "k18", hidden).await;
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
         unit.shows("of k13 cannot be read").await;
         unit.shows(r#""ready":true"#).await;
@@ -78,6 +87,53 @@ async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
         let refused = k02.get("/v1/jwks/k02.access-token").await.unwrap_err();
         assert_eq!(refused, "k18.halted.evidence");
         k02.get("/v1/jwks/k13.checkpoint").await.unwrap();
+    });
+    test.await;
+}
+
+#[tokio::test]
+async fn nobody_has_a_key_destroyed_through_the_chain() {
+    let erasure = || fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
+    let data = || fields("k09.data/main@1", Extent::Key, Reason::Compromise);
+    for (unit, entry, reason) in [
+        ("k18-installer", erasure(), "which is not its own"),
+        ("k18", data(), "has destroyed what k18 never does"),
+    ] {
+        let database = TestDatabase::new().await;
+        create_with(&database).await;
+        let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+        write(&kernel, unit, entry).await;
+        let test = watch_in(kernel, &database, Vec::new(), async |unit| {
+            unit.shows(reason).await;
+            let k13 = unit.caller("k13").await;
+            let order = json!({"purpose": "k13.person", "ring": RING});
+            let refused = k13.post("/v1/wrap", &order).await.unwrap_err();
+            assert_eq!(refused, "k18.halted.evidence");
+            let k09 = unit.caller("k09").await;
+            let order = json!({"purpose": "k09.data"});
+            k09.post("/v1/wrap", &order).await.unwrap();
+            assert_eq!(unit.kernel.chain.entries(DESTROYED).len(), 1);
+        });
+        test.await;
+        let session = database.open().await;
+        let locked = "SELECT version FROM keys WHERE locked_at IS NOT NULL";
+        let locked = session.query_typed(locked, &[]).await.unwrap();
+        assert!(locked.is_empty(), "{reason}");
+    }
+}
+
+#[tokio::test]
+async fn a_refusal_of_k13_is_not_silence() {
+    let database = TestDatabase::new().await;
+    // The database was just in use, which is enough while K13 does not answer.
+    create_with(&database).await;
+    let kernel = LocalKernel::start_in(database.installation()).await.unwrap();
+    kernel.chain.fail(Some("forbidden.denied"));
+    let test = watch_in(kernel, &database, Vec::new(), async |unit| {
+        unit.shows("destruction list").await;
+        let k02 = unit.caller("k02").await;
+        let refused = k02.get("/v1/jwks/k02.access-token").await.unwrap_err();
+        assert_eq!(refused, "k18.halted.evidence");
     });
     test.await;
 }

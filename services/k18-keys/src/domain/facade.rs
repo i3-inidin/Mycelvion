@@ -14,11 +14,11 @@ mod sign;
 mod upkeep;
 mod wrap;
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use mycelvion_contract::with_causes;
-use mycelvion_wire::{KeyRef, Timestamp};
+use mycelvion_wire::{Id, KeyRef, Timestamp};
 
 use super::Refusal;
 use super::admission::{Admission, Halts};
@@ -76,6 +76,8 @@ pub struct Facade {
     /// How long backups keep what is destroyed here.
     backups: Duration,
     proofs: Proofs,
+    /// The certificates of what a restore has brought back and a person has to decide about.
+    undecided: RwLock<Vec<Id>>,
 }
 
 impl Facade {
@@ -98,6 +100,7 @@ impl Facade {
             evidence: ports.evidence,
             holds: ports.holds,
             backups,
+            undecided: RwLock::default(),
         }
     }
 
