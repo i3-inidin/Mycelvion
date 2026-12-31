@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Version** | 31 Dec 2026, draft 0.5 (statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -137,7 +137,7 @@ An installation may raise these values, never lower them. Entries of class `inte
 
 On `k09.original.deleted` and `k09.derivative.invalidated` (kind `statement`), K12 removes the references to the original or statement from run records, deletes the corrections people gave to those runs, because a correction can repeat what the answer quoted, and withdraws entries whose only support came from those runs. That a part of kind passage was there stays, so the reports remain right. If records were affected, K12 writes `l.deletion` before it changes them.
 
-A nightly job compares against K09's deletion log: it applies again everything K09 has deleted since the comparison before the last one. So a reference that arrives after the deletion of its original, e.g. with a record that its sender had to hold back, is gone after the next comparison, and a lost event is made up for. After a K09 restore, K12 receives the replayed deletions like new ones; when the log is shorter than what K12 has already seen, it is compared from the beginning. If no comparison has succeeded for two days, the health of the unit says so.
+A nightly job compares against K09's deletion log: it applies again everything K09 has deleted since the comparison before the last one. The log names the statements that became invalid with each original, and they go as well. So a reference that arrives after the deletion of its original, e.g. with a record that its sender had to hold back, is gone after the next comparison, and a lost event is made up for. After a K09 restore, K12 receives the replayed deletions like new ones; when the log is shorter than what K12 has already seen, it is compared from the beginning. If no comparison has succeeded for two days, the health of the unit says so.
 
 ### 3.6 Data requests, legal holds and the end of retention
 

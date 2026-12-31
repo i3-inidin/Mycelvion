@@ -6,6 +6,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -158,12 +160,13 @@ func (f *Follower) compare(ctx context.Context, last deletions.Comparison) (int6
 		}
 	}
 	for len(read.Deletions) > 0 {
-		gone, err := f.Records.Referred(ctx, read.objects())
+		causes := read.gone()
+		named, err := f.Records.Referred(ctx, slices.Collect(maps.Keys(causes)))
 		if err != nil {
 			return 0, err
 		}
-		for _, object := range gone {
-			if err := f.forget(ctx, deletions.Original, object); err != nil {
+		for _, object := range named {
+			if err := f.forget(ctx, causes[object], object); err != nil {
 				return 0, err
 			}
 		}
