@@ -39,6 +39,7 @@ jobs:
     name: changed units
     runs-on: ubuntu-latest
     outputs:
+      base: ${{ steps.base.outputs.commit }}
       go: ${{ steps.plan.outputs.go }}
       rust: ${{ steps.plan.outputs.rust }}
       typescript: ${{ steps.plan.outputs.typescript }}
@@ -51,15 +52,23 @@ jobs:
           fetch-depth: 0
       - name: Test the scripts that share and check the units
         run: python3 -m unittest discover --start-directory tools/ci/tests
+      - id: base
+        name: Find the commit to compare with
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          commit="$(tools/ci/base.sh "$EVENT" "$BEFORE")"
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
       - id: plan
         name: List the units this change affects
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.base.outputs.commit }}
         run: python3 tools/ci/changed_units.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
       - id: others
         name: List what this change takes from others
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.base.outputs.commit }}
         run: tools/supply-chain/targets.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   go:
@@ -261,7 +270,7 @@ jobs:
     if: needs.plan.outputs.others != ''
     uses: ./.github/workflows/supply-chain.yml
     with:
-      base: ${{ github.event.pull_request.base.sha || github.event.before }}
+      base: ${{ needs.plan.outputs.base }}
 
   result:
     # One stable check name for branch protection, whatever units a change affects. It runs only when
