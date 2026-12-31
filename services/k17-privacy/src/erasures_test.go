@@ -197,3 +197,25 @@ func TestAnErasureThatWasCarriedOutAgain(t *testing.T) {
 	}
 	s.silent()
 }
+
+// The connectors of K09 reach systems outside of the platform. None of them confirms an erasure in the name of K09, or
+// learns who had one. Every unit asks for legal holds, because each one that deletes has to.
+func TestOnlyTheHolderSpeaksForItsComponent(t *testing.T) {
+	s := start(t)
+	made := s.opens(mia, "erasure")
+	s.done(made.ID, 1, "done", "k02")
+	s.wait("K09 is asked", func() bool { return s.round(made.ID, "k09") == 1 })
+	const connector = "k09-connector-files"
+	for operation, code := range map[string]string{
+		"confirm":      s.confirms(connector, made.ID, map[string]any{"result": "done", "round": 1}),
+		"checkRequest": s.ask(connector, "checkRequest", at(made.ID), nil),
+		"listErasures": s.ask(connector, "listErasures", sinceThen(s.now().Add(-time.Hour)), nil),
+	} {
+		if code != "forbidden.holder" {
+			t.Errorf("%s of a connector: %q", operation, code)
+		}
+	}
+	if found := s.sees(mia, made.ID).part("k09"); found != "waiting" {
+		t.Errorf("after the confirmation of a connector K09 is %q", found)
+	}
+}

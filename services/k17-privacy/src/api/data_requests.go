@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -192,16 +191,13 @@ func (d dataRequests) list(ctx context.Context, request *server.Request) (*serve
 
 // confirm records what the calling component has done.
 func (d dataRequests) confirm(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := forHolders(request); err != nil {
+	holder, err := asHolder(request)
+	if err != nil {
 		return nil, err
 	}
 	said := requests.Confirmation{Round: 1}
 	if err := read(request, &said); err != nil {
 		return nil, err
-	}
-	holder, found := holders.Find(request.Call.Caller)
-	if !found {
-		return nil, refusal(requests.ErrHolder)
 	}
 	entry, err := d.docket.Confirm(ctx, wire.ID(request.Path["request"]), holder.Component, said)
 	if err != nil {

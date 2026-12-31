@@ -14,14 +14,25 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
-// check says whether a holder may still act on a request that its database has.
-func (d dataRequests) check(ctx context.Context, request *server.Request) (*server.Answer, error) {
+// asHolder returns the holder that calls, in its work on the requests of people. It is the unit whose name is the
+// number of the component. No other unit of the component speaks for it: a connector of K09 could otherwise confirm
+// an erasure that K09 has not done, and learn who had one.
+func asHolder(request *server.Request) (holders.Holder, error) {
 	if err := forHolders(request); err != nil {
-		return nil, err
+		return holders.Holder{}, err
 	}
 	holder, found := holders.Find(request.Call.Caller)
-	if !found {
-		return nil, refusal(requests.ErrHolder)
+	if !found || holder.Component != request.Call.Caller {
+		return holders.Holder{}, refusal(requests.ErrHolder)
+	}
+	return holder, nil
+}
+
+// check says whether a holder may still act on a request that its database has.
+func (d dataRequests) check(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	holder, err := asHolder(request)
+	if err != nil {
+		return nil, err
 	}
 	wanted, err := d.docket.Wanted(ctx, wire.ID(request.Path["request"]), holder.Component)
 	if err != nil {
@@ -35,12 +46,9 @@ func (d dataRequests) check(ctx context.Context, request *server.Request) (*serv
 // erasures names to a holder the erasures that it has confirmed itself. Its certificate says who it is, so none can
 // ask for another one.
 func (d dataRequests) erasures(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	if err := forHolders(request); err != nil {
+	holder, err := asHolder(request)
+	if err != nil {
 		return nil, err
-	}
-	holder, found := holders.Find(request.Call.Caller)
-	if !found {
-		return nil, refusal(requests.ErrHolder)
 	}
 	since, err := wire.ParseTimestamp(request.Query.Get("since"))
 	if err != nil {

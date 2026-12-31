@@ -19,4 +19,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - K09 hands over what it has about a person.
 - A holder whose database came back from a backup learns which erasures it has confirmed (`listErasures`) and says what has become of data that had come back; the request shows it as `repetition` (`k17.privacy.v1` 0.9). The proof package of an erasure says what a restore means for it.
 - A holder can ask whether it may still act on a request (`checkRequest`), because one that came back with a backup can have been refused since.
+- Only the unit whose name is the number of a component confirms, checks and lists for it, no connector and no other unit.
 - Legal holds: two people set and release them, holders and K18 ask for them before they delete, also what belongs to an external party, whom no hold can name, and reviews that are due are announced, as is what people have decided (`k17.events.v1` 0.4).

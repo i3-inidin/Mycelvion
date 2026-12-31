@@ -122,7 +122,8 @@ paths:
       summary: A holder confirms its part of a request
       description: >
         A holder confirms what it has handed over or erased. It acts on the event k17.request.opened, so
-        nobody is signed in: the certificate names it, the purpose is system.data-requests. done and
+        nobody is signed in: the certificate names it, the purpose is system.data-requests. Only the unit
+        named by the number of the component speaks for it, such as k09, and never k09-ingest. done and
         nothing_held are final until K17 asks again (k17.request.resumed); partial and refused_legal_hold
         can be followed by another result. The same confirmation again is no error. Another one after a
         final result or for an earlier round is k17.conflict.confirmed, one of a component that was not
