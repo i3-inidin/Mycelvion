@@ -162,7 +162,7 @@ func isReading(action string) bool {
 func (r Resource) agrees() bool {
 	kind, name, _ := strings.Cut(r.ID, "/")
 	switch r.Type {
-	case "AuditScope", "CostScope", "PrivacyScope", "RuleSet":
+	case "AuditScope", "CostScope", "IdentityScope", "PrivacyScope", "RuleSet":
 		return r.ID == r.text("area")
 	case "Feature":
 		return strings.HasSuffix(r.ID, "@"+r.text("area"))

@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 7. Licence: AGPL-3.0-only
+// Version: 8. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -76,6 +76,18 @@ when { principal in Mycelvion::Group::"auditors" };
 @reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
 permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
 when { principal in Mycelvion::Group::"cost-admins" };
+
+// Whoever owns an agent or answers for it needs no rule: K02 knows them. These people act when others
+// have left, and approve what one person must not decide alone (I-06). K02 asks for the second person.
+@id("default.identity.admins-manage")
+@reason("K02 LLD part 5, 4: area administrators look after the agents and service accounts of their area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"identity.read", Mycelvion::Action::"identity.manage", Mycelvion::Action::"identity.approve"], resource is Mycelvion::IdentityScope)
+when { principal in Mycelvion::Group::"area-admins" };
+
+@id("default.identity.auditors-read")
+@reason("K02 LLD part 5, 4: auditors see who lets which agent do what")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"identity.read", resource is Mycelvion::IdentityScope)
+when { principal in Mycelvion::Group::"auditors" };
 
 // Without these rules nobody could answer for a person who cannot sign in any more, or keep data that a
 // legal claim needs. The operator names the members in its IDM; both groups start empty. K17 asks for
