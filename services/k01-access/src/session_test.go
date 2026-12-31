@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -41,19 +40,6 @@ func (e *entrance) signInAs(who wire.Pseudonym, areas ...wire.Area) {
 	e.kernel.Issuer.Visit(trusttest.Visitor{Person: who, Areas: areas})
 	if response, text := e.open(http.MethodGet, "/sign-in"); e.cookie(sessionCookie) == "" {
 		e.t.Fatalf("nobody is signed in: status %d, %s", response.StatusCode, text)
-	}
-}
-
-// halt halts the installation and waits until the unit has heard about it.
-func (e *entrance) halt() {
-	e.t.Helper()
-	e.kernel.Halts.Set(halt.Halt{Scope: halt.Installation})
-	halted := func() bool {
-		status, answer := e.ask(http.MethodGet, ownPath, "")
-		return status == http.StatusServiceUnavailable && answer.Code == "k01.halted.halt"
-	}
-	if !awaited(halted) {
-		e.t.Fatal("the unit does not halt")
 	}
 }
 
@@ -278,14 +264,5 @@ func TestASessionEndsWithThatOfK02(t *testing.T) {
 	}
 	if last := entrance.changes(2)[1]; string(last.Fields) != `{"channel":"web","change":"expired","client":"s-k01"}` {
 		t.Errorf("the entry about the end is %+v", last)
-	}
-}
-
-func TestDuringAHaltTheApplicationStillKnowsItsSession(t *testing.T) {
-	entrance := enter(t, nil)
-	entrance.signIn()
-	entrance.halt()
-	if status, found := entrance.ask(http.MethodGet, "/web/v1/session", ""); status != http.StatusOK {
-		t.Errorf("status %d, %+v", status, found)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -18,8 +19,9 @@ import (
 var (
 	// ErrOver means that there is no such session, or that it has ended.
 	ErrOver = errors.New("the session is over")
-	// ErrAway means that K02 has not said whether the session goes on: it cannot be reached, or cannot answer.
-	ErrAway = errors.New("k02 does not answer")
+	// ErrAway means that nobody can say now whether the session goes on: K02, or what K01 needs to ask it, cannot
+	// be reached or cannot answer.
+	ErrAway = errors.New("no answer about the session")
 	// ErrForeignArea means that the person does not belong to the area they have chosen.
 	ErrForeignArea = errors.New("not an area of the person")
 )
@@ -106,13 +108,15 @@ type Service struct {
 	store    Store
 	provider Provider
 	journal  Journal
+	log      *slog.Logger
 	tokens   *tokens
 }
 
 // New returns the service.
-func New(store Store, provider Provider, journal Journal) *Service {
+func New(store Store, provider Provider, journal Journal, log *slog.Logger) *Service {
 	return &Service{
-		store: store, provider: provider, journal: journal, tokens: &tokens{held: map[wire.ID]*slot{}},
+		store: store, provider: provider, journal: journal, log: log,
+		tokens: &tokens{held: map[wire.ID]*slot{}},
 	}
 }
 

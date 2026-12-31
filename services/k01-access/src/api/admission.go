@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -67,10 +68,17 @@ func purposesOf(operations map[string][]string) map[string]string {
 	return turned
 }
 
+// Halts knows what is halted.
+type Halts interface {
+	// CheckUse returns nil when no halt covers the call or anything it uses.
+	CheckUse(call callctx.Call, uses ...halt.Use) *problem.Problem
+}
+
 // admission decides who comes in at the outer door.
 type admission struct {
 	sessions *session.Service
 	limits   *limit.Service
+	halts    Halts
 	// origins refuses what the browser itself says comes from another site.
 	origins http.CrossOriginProtection
 }
@@ -116,11 +124,7 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
 	if operation.ID == goingOn {
-		found, err := a.sessions.Look(ctx, value)
-		if err != nil {
-			return call, notOpen(err)
-		}
-		return call, a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation.ID)
+		return call, a.goesOn(ctx, call, value)
 	}
 	token, err := a.sessions.Open(ctx, value)
 	if err != nil {
@@ -128,6 +132,20 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	}
 	call.Token = token
 	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
+}
+
+// goesOn lets in who wants to go on with a session. There is no token yet that would say in which area that
+// is, so K01 itself looks whether this one is halted.
+func (a *admission) goesOn(ctx context.Context, call callctx.Call, value string) error {
+	found, err := a.sessions.Look(ctx, value)
+	if err != nil {
+		return notOpen(err)
+	}
+	area := halt.Use{Scope: halt.Area, Target: string(found.Area)}
+	if halted := a.halts.CheckUse(call, area); halted != nil {
+		return halted
+	}
+	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, goingOn)
 }
 
 // count refuses the request of a person who has used up this minute.

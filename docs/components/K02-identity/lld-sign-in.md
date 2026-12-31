@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 31 Dec 2026, draft 0.6 (K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -146,7 +146,7 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 
 | When | How |
 |---|---|
-| The person signs out | K01 calls `endSession` and forgets its tokens |
+| It has ended at K01: the person signs out or signs in anew, or its time is over there | K01 calls `endSession` for every end and forgets its tokens. A question of K01 can still be under way when the time is over there; without the call, its token would keep the session here |
 | K01 has needed no token for 30 min | K02 counts from the last token |
 | 8 h after its begin | However much it is used |
 | The person is suspended, has left, or was cut off | K01 gets no token any more; after a cut-off the person signs in again |

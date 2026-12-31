@@ -12,6 +12,18 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
+func TestASessionEndsWhenNobodyUsesIt(t *testing.T) {
+	now := time.Now()
+	for _, each := range []struct{ ends, expected time.Duration }{
+		{time.Hour, usual - time.Minute}, {time.Minute, time.Minute},
+	} {
+		begun := session.Session{Used: now.Add(-time.Minute), Idle: usual, Ends: now.Add(each.ends)}
+		if left := begun.UnusedUntil().Sub(now); left != each.expected {
+			t.Errorf("a session that ends in %s waits for %s", each.ends, left)
+		}
+	}
+}
+
 // K02 sees only tokens. Somebody who works all the time must not lose their session because the token that
 // K01 has is still good.
 func TestWhoeverWorksKeepsTheirSession(t *testing.T) {

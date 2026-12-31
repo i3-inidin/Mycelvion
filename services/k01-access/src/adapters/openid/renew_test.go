@@ -64,10 +64,13 @@ func TestWhatAFailureOfK02SaysAboutASession(t *testing.T) {
 		return nil, errors.New("a fault of k02")
 	}
 	unreadable := func(context.Context, *server.Request) (*server.Answer, error) {
-		return server.JSON(http.StatusOK, map[string]any{
-			"access_token": "no token", "token_type": "DPoP", "expires_in": 300, "session_idle": 1800,
-			"issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
-		}), nil
+		return server.JSON(http.StatusOK, struct {
+			Access  string `json:"access_token"`
+			Type    string `json:"token_type"`
+			Issued  string `json:"issued_token_type"`
+			Expires int    `json:"expires_in"`
+			Idle    int    `json:"session_idle"`
+		}{"nothing", "DPoP", "urn:ietf:params:oauth:token-type:access_token", 300, 1800}), nil
 	}
 	for name, each := range map[string]struct {
 		token  server.Handler
@@ -107,5 +110,6 @@ func answering(t *testing.T, token server.Handler) session.Provider {
 	k02 := tokens.Provider(address)
 	k02.Timeout = 2 * time.Second
 	keys := func(context.Context) (jose.KeySet, error) { return jose.KeySet{}, nil }
-	return connect(t, installation.Client("k01", k02, nil), address, &callctx.Verifier{Issuer: home, Keys: keys})
+	verifier := &callctx.Verifier{Issuer: home, Audience: "k01", Keys: keys}
+	return connect(t, installation.Client("k01", k02, nil), address, verifier)
 }
