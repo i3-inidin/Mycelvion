@@ -135,17 +135,15 @@ func TestAComponentGetsATokenOfItsOwn(t *testing.T) {
 func TestRefusalAndHaltOfTheTokenEndpointDiffer(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	call, _ := callctx.From(ctx)
-	for failure, expected := range map[string]string{
-		"invalid_grant": "k09.forbidden.denied", "temporarily_unavailable": "k09.halted.provider",
+	for failure, expected := range map[string][2]string{
+		"invalid_grant":           {"k09.forbidden.denied", "k02.forbidden.denied"},
+		"temporarily_unavailable": {"k09.halted.provider", "k02.halted.evidence"},
 	} {
 		kernel.Issuer.Fail(failure)
 		_, _, err := source(t, kernel, "k09").Token(ctx, call, "k03")
 		found, isProblem := problem.As(err)
-		if !isProblem || found.Code != expected {
-			t.Errorf("%s gives %v", failure, err)
-		}
-		if stopped := failure == "temporarily_unavailable"; stopped && found.First().Code != "k02.halted.evidence" {
-			t.Errorf("the halt began at %+v", found.First())
+		if !isProblem || found.Code != expected[0] || found.First().Code != expected[1] {
+			t.Errorf("%s gives %v from %v", failure, err, found)
 		}
 	}
 }
