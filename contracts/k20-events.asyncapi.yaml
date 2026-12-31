@@ -8,7 +8,7 @@ info:
   tags:
   - name: k20
     description: "K20 Guardians"
-  version: "0.4.0"
+  version: "0.5.0"
   description: >
     K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0. A halt is no block and has no event here;
     K14 has told everybody.
@@ -89,9 +89,9 @@ components:
     Blocked:
       name: k20.blocked
       description: >
-        A guardian has blocked a request and forwarded nothing. K11 takes a block for real only with this
-        event (K11 LLD 4). Action, agent and token are there only when the signature of the token is
-        valid.
+        A guardian has blocked a request and forwarded nothing. Action, agent, token and nothing_sent are
+        there only when the signature of the token is valid. K11 takes an execution for blocked only when
+        such an event says for its token that nothing was sent (K20 LLD 2.8).
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -117,6 +117,12 @@ components:
                   $ref: "#/components/schemas/Agent"
                 token:
                   $ref: "common.yaml#/$defs/Id"
+                nothing_sent:
+                  description: >
+                    The guardian has used up the token with this block, and no request with it has reached
+                    the tool before. So none ever will. False when the token was used up before, by a
+                    request that went to the tool or by an earlier block, or when the guardian cannot know
+                  type: boolean
                 rules:
                   type: array
                   items:

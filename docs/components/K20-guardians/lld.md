@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, event about a block 2.8, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml), [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -37,7 +37,7 @@ Requests to the tool come on a listener of their own (default port 8444), becaus
 6. **Limits:** separate for internal and external recipients. **External domains:** at most 2 sends per agent and recipient domain in 24 h (Actarius default). **Internal domains** (the installation's accepted domains): at most 2 sends per agent and **recipient address** in 24 h, so invitations to many colleagues are not blocked; mass messages go through K07 campaigns, never `mail.send`. All values configurable. How they are counted is in 2.7. Outbound requests to external agents (ADR-0027) pass the guardian of the A2A route like any send: allow-listed agent, content detectors, limits per external domain.
 7. **Forward** the request as rebuilt in 2.1, or **stop** it. Before the guardian forwards, it opens the connection to the target and then marks the token as used (2.5). What the sender gets back is in 2.3.
 
-Each block writes `h.guardian` to K13 and publishes `k20.blocked`; the answer goes out only when K13 has confirmed the entry. A halt is no block (ADR-0014): it writes the same entry, if K13 is there, with the reason `halted`, but no event. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation. What an agent does not get, for whatever reason, counts in `refusals` for K15 (K15 LLD 2.1), with tool and type of the action, as soon as the signature of the token is valid.
+Each block writes `h.guardian` to K13, uses up the token and publishes `k20.blocked` (2.8); the answer goes out only when K13 has confirmed the entry. A halt is no block (ADR-0014): it writes the same entry, if K13 is there, with the reason `halted`, but no event. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation. What an agent does not get, for whatever reason, counts in `refusals` for K15 (K15 LLD 2.1), with tool and type of the action, as soon as the signature of the token is valid.
 
 Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4). After a failure it asks K11 every two seconds, so it has its prohibitions soon after K11 has them, also after a halt, which stops the list of K11 like everything else. Without prohibitions that count the unit is not ready.
 
@@ -84,7 +84,7 @@ The answer of a target goes through the guardian, and a target could write one t
 | Header | Status | Meaning | What it means for the execution |
 |---|---|---|---|
 | `forwarded` | That of the target | The answer of the target, at most 1 MB, without redirection followed | What the target says |
-| `stopped` | 403 | Block. A problem with the reason and the `jti` of the token | `blocked` |
+| `stopped` | 403 | Block. A problem with the reason and the `jti` of the token | `blocked`, but only with the event that says that nothing was sent (2.8); else `unresolved` |
 | `stopped` | 503, 501 | Halt, target not reachable, or not built yet. A problem as well | Nothing took place |
 | `unanswered` | 502 | The request was forwarded, but no complete answer came back in time | `unresolved` |
 
@@ -99,7 +99,7 @@ The entry `h.guardian` has the reason and the exact check behind it; so has the 
 | Reason | Check |
 |---|---|
 | `halted` | `halt`; or what is missing: `halt_state`, `keys`, `provider`, `rules`, `memory` |
-| `token_invalid` | `missing`, `malformed`, `signature`, `early` (issued in the future), `expired`, `epoch`, `not_consumed` (K19 has not seen K11 consume it, or does not know it), `revoked`, `used` |
+| `token_invalid` | `missing`, `malformed`, `signature`, `early` (issued in the future), `expired`, `epoch`, `not_consumed` (K19 has not seen K11 consume it, or does not know it), `revoked`, `used` (by a request that went to the tool, or by a block) |
 | `token_mismatch` | `action`, `tool`, `target`, `area`, `step`, `mode` |
 | `receipt_invalid` | `missing`, `malformed`, `signature`, `token`, `action`, `target` |
 | `content_mismatch` | `params`, `content` |
@@ -115,7 +115,8 @@ The `jti` stands in entry, event and answer only when the signature of the token
 
 K19 makes sure that K11 consumes a token once. The guardian makes sure that a consumed token reaches the target once: without it a sender that is faulty or taken over could send the same valid request twice.
 
-- After all other checks one statement in the database of the guardian adds the `jti` to the used tokens. Whoever has added it forwards; everybody else is blocked (`used`). The limits of step 6 are counted in the same statement (2.7). So two instances never both forward, and a faulty request does not use up a token. Only a halt, the end of the token and the end of the time can still stop a request after that (2, step 1).
+- After all other checks one statement in the database of the guardian adds the `jti` to the used tokens. Whoever has added it forwards; everybody else is blocked (`used`). The limits of step 6 are counted in the same statement (2.7). So two instances never both forward. Only a halt, the end of the token and the end of the time can still stop a request after that (2, step 1).
+- A block uses up the token as well, together with its event (2.8). K11 never repeats a step that was blocked (K11 LLD 4), so nobody needs the token any more. A halt leaves the token as it is, unless it comes after the token was marked (2, step 1).
 - If the database does not answer, or its answer is lost, nothing is forwarded.
 - A used token is forgotten an hour after it has expired.
 - The guardian cannot know whether a token was used that was issued before its database began. It answers as without a database (`memory`), and K11 can try again with a new token. The clocks of K19 and of the database may differ by 30 seconds, so nothing passes in the first half minute of a new database.
@@ -133,13 +134,25 @@ K19 makes sure that K11 consumes a token once. The guardian makes sure that a co
 
 - **What counts:** a request counts once for every external domain and once for every internal address that it reaches, wherever and however often it names them. The recipients are the parameters that the action type names as such (`to` and `cc` of `mail.send`, `attendees` of `calendar.write`). An internal address counts without the part from a `+` on, because many servers deliver `ada+1` and `ada+2` to the same mailbox. An action that reaches nobody by address counts for nothing.
 - **For whom:** for the agent in the action token. If no agent acts, the person or service account for whom the token was issued takes its place.
-- **When:** in the statement that marks the token as used (2.5). Requests with recipients go through it one after the other, so instances never let more through together than the limit says. If one limit is reached, the whole request is blocked; it counts for nobody and leaves its token as it was. A request that has counted keeps counting even if the target did not take it, because the guardian often cannot know that.
+- **When:** in the statement that marks the token as used (2.5). Requests with recipients go through it one after the other, so instances never let more through together than the limit says. If one limit is reached, the whole request is blocked, and it counts for nobody. A request that has counted keeps counting even if the target did not take it, because the guardian often cannot know that.
 - **What the database sees:** an index (HMAC in HKDF-SHA-256) over agent and recipient in place of both. The data key for it belongs to the database: the first instance that needs it lets K18 make it, and the database keeps it wrapped. An open one is renewed every minute and used for at most five.
 - **One key for all counts:** each send keeps the name (a hash of the wrapped form) of the key it was counted with. A new key is made only as long as there are no sends, and a request is counted only with the key of the database and only if all sends were counted with it. Otherwise the limits would begin at zero without anybody noticing, so the guardian halts (`keys`) and says so in its health report, until the administrators give it a new database or all sends are older than 168 hours and forgotten; then the limits begin anew, because nothing would count any more. The name belongs to the wrapped form, so the key cannot be wrapped anew (L20-9).
 - **How long:** a send stays for the 168 hours that the configuration allows at the most, whatever it says at the moment. So a longer time also reaches back, and instances with different settings do not forget each other's sends.
 - **How many:** `limits` in the configuration (5.1): the time in hours (24), requests per external domain (2) and per internal address (2).
 - If K18 does not open the key, every request that reaches somebody is halted (`keys`); if the database does not answer, every request (`memory`). Nothing goes on uncounted.
 - **What the limits do not cover:** Each guardian counts for itself; an agent that reaches the same recipient through two tools has two counts. A message to many external domains counts once for each of them, and nothing here limits how many there are (L20-8). A send whose count was confirmed too late, or that was stopped after it, was not sent and still counts until its time is over. Two domains of the same organisation outside, two addresses (aliases) of the same mailbox inside, and additions to an address with another separator than `+` count for themselves, because the guardian does not know that they belong together. Action types from packages are not covered (L20-7).
+
+### 2.8 The event about a block
+
+`k20.blocked` tells K11 that it can believe a block, and K21 that there was one.
+
+- **What it says:** the guardian, the reason, the rules that have spoken and the entry in K13. If the signature of the token is valid, also the `jti`, the action type and the agent of the token, and `nothing_sent`.
+- **`nothing_sent`** is true if this block has used up the token and no request with it was sent to the tool before. As nobody can use the token afterwards, none ever will. That a request was blocked says less: the sender could have sent the same request before, for example because a connection broke, and the first one could have reached the tool. The second one is blocked (`used`), and whoever took the action for blocked would be wrong. It is also false when the guardian cannot know: when the token is older than its database (2.5), or has ended more than half an hour ago and may be forgotten.
+- **When K11 may take an execution for blocked:** when an event with the `jti` of its token and `nothing_sent: true` has come from the guardian it has sent the request to. A repeated request can cause further events about the same token with `false`; they change nothing. The entry `h.guardian` does not have this information.
+- **The way:** one statement in the database of the guardian uses up the token, finds out whether it was the first to do so, and puts the event into the outbox. A block and a request with the same token at the same time therefore agree about who was first. From the outbox the event goes to the transport ([rust-events](../../../libs/rust-events/README.md)).
+- **When it is written:** after K13 has confirmed the entry, which it names, and before the sender gets the answer. If K13 does not confirm, there is no event, and the token stays as it is.
+- **What fails does not change the block.** Without the event transport the event waits in the outbox. If the database does not take it, it waits in the memory of the instance, at most 1,000 of them, and is tried again every five seconds; the token is used up only then. If another instance has sent a request with it by then, the event says so. Both are in the health report. An event is lost if the instance ends in this time or between entry and event. K11 then takes the end of the execution for unknown, which is always safe.
+- **Rights:** only units of K20 can publish on `mycelvion.k20.verdicts`, by the name in their certificate (ADR-0036). The event names its guardian, because all guardians of an installation share this subject.
 
 ---
 
@@ -226,8 +239,8 @@ The codes are in [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), each w
 | K19 does not say the state of a token | Halt, `k20.halted.provider` |
 | Own database unavailable, or younger than the token | Halt, `k20.halted.memory` |
 | K18 does not open the key that hides recipients, for five minutes or since the start; or somebody has replaced this key or taken it away while sends count | Halt, `k20.halted.keys`, for requests that reach somebody by address; the others go on |
-| K13 does not confirm the entry of a block | The request is stopped all the same; the sender gets `k20.halted.evidence`, and K11 believes no block without the event |
-| Event transport unavailable | The block holds; the event waits and is shown in the health report |
+| K13 does not confirm the entry of a block | The request is stopped all the same; the sender gets `k20.halted.evidence`, and there is no event, so K11 believes no block |
+| Event transport unavailable, or the own database does not take the event | The block holds; the event waits and is shown in the health report (2.8) |
 | Target not reachable, or with another certificate | `k20.unavailable.target`; the token is not used up at the guardian |
 | Target gives no complete answer in time, or one that is too large | `k20.unavailable.no_answer`, header `unanswered`. The guardian does not ask again |
 | Less than a second left until the deadline of the call | `k20.unavailable.deadline`; nothing is forwarded |
@@ -245,11 +258,12 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | A valid request is sent twice | One use (2.5) | At the same time to several instances, and after a restart |
 | An agent sends to one recipient through several instances at the same time to get past a limit | All of them count in one statement, one after the other (2.7) | 30 requests at three instances |
 | Somebody orders a halt while a request waits for the database | Halts and time are checked again directly before the sending (2, step 1) | Halt, unknown halt state, end of the token and end of the time during the mark on the token |
+| A block is reported for an action that has taken place, because the same request came twice | `nothing_sent` in the event (2.8) | Used token, token older than the database, block and request at the same time |
 | Somebody replaces the key of the counts, or deletes it, so that the limits begin at zero | One key for all counts (2.7) | Key replaced and key deleted while sends count |
 | Somebody who can read the database of the guardian learns who writes to whom | Indexes made with a key that only K18 opens (2.7) | Search for agent and recipient in the table |
 | Somebody changes the prohibitions on their way from K11 | Hash and both signatures of every document, and no list without a shipped prohibition (2.6) | Every signed member changed, foreign and missing signature, empty list |
 | A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
-| A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event | Target that sends the header itself |
+| A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event (2.8) | Target that sends the header itself |
 | Somebody blocks the execution of another by its ID | The `jti` counts only with a valid signature (2.4) | Forged token with the ID of another |
 | The guardian leaks the credential of the target | It never stores or logs it and sends it only to a server with the configured trust anchor | Log of a whole run searched for it |
 | The guardian is overloaded to let something pass | Bounded queues and sizes; a full guardian refuses | More requests than places |
@@ -260,7 +274,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface, does all steps of section 2 and sends them on. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). A block has its entry in K13, but the event `k20.blocked` is not built, so K11 cannot believe the block yet and has to take the end of the execution for unknown. The operations of the contract, the probes, code messages (2.2), the local count for reconciliation, and the translators for Graph, SMTP and Envoy are not built either | Built step by step |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface, does all steps of section 2 and sends them on. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). The event about a block is there, but K11 does not follow it yet and has to take the end of the execution for unknown. The operations of the contract, the probes, code messages (2.2), the local count for reconciliation, and the translators for Graph, SMTP and Envoy are not built either | Built step by step |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 | Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
 | The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |

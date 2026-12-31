@@ -1,6 +1,7 @@
 //! The unit as it runs in an installation, with stand-ins for the components around it.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,8 +23,9 @@ use mycelvion_store::local_database::LocalDatabase;
 use mycelvion_trust::local_kernel::{KeyService, LocalKernel};
 use mycelvion_wire::Id;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::join;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -53,6 +55,8 @@ pub struct Around {
     pub tool: Target,
     /// The database of the unit.
     pub database: LocalDatabase,
+    /// Where the event transport is. Nobody is there until a test starts one.
+    pub events: String,
     /// The file with the document of the guardian before this tool.
     pub configuration: String,
 }
@@ -65,6 +69,8 @@ pub struct Unit {
     pub sender: Sender,
     /// Sends them as a component that may not.
     pub stranger: Sender,
+    /// Where its health report is.
+    health: String,
 }
 
 impl Around {
@@ -96,6 +102,7 @@ impl Around {
             ledger,
             tool,
             database,
+            events: "127.0.0.1:1".to_owned(),
             configuration,
         }
     }
@@ -106,14 +113,15 @@ impl Around {
         configuration: &str,
         look: impl AsyncFnOnce(Unit),
     ) -> Result<(), Cause> {
-        let [contracts, tool] = free().await?;
+        let [contracts, tool, health] = free().await?;
         let own = [
             ("INSTALLATION", "test"),
             ("PROFILE", "development"),
             ("LISTEN", &contracts),
             ("TOOL_LISTEN", &tool),
-            ("HEALTH_LISTEN", "127.0.0.1:0"),
+            ("HEALTH_LISTEN", &health),
             ("CONFIGURATION_FILE", configuration),
+            ("EVENTS_ADDRESS", &self.events),
             ("K11_ADDRESS", &self.rulebook.address),
             ("K13_ADDRESS", self.kernel.chain.address()),
             ("K14_ADDRESS", self.kernel.halts.address()),
@@ -140,6 +148,7 @@ impl Around {
             calls: installation.client("k04", provider).await?,
             sender: Sender::new(installation, "k11-adapter-rest", &tool).await?,
             stranger: Sender::new(installation, "k06", &tool).await?,
+            health,
         };
         let stop = CancellationToken::new();
         let looking = async {
@@ -182,14 +191,15 @@ fn document(tool: &Target) -> String {
     file.to_str().unwrap().to_owned()
 }
 
-/// Returns two addresses where nobody listens yet.
-async fn free() -> Result<[String; 2], Cause> {
-    let one = TcpListener::bind("127.0.0.1:0").await?;
-    let other = TcpListener::bind("127.0.0.1:0").await?;
-    Ok([
-        one.local_addr()?.to_string(),
-        other.local_addr()?.to_string(),
-    ])
+/// Returns three addresses where nobody listens yet.
+async fn free() -> Result<[String; 3], Cause> {
+    let open = || TcpListener::bind("127.0.0.1:0");
+    let listeners = [open().await?, open().await?, open().await?];
+    let mut addresses = <[String; 3]>::default();
+    for (address, listener) in addresses.iter_mut().zip(&listeners) {
+        *address = listener.local_addr()?.to_string();
+    }
+    Ok(addresses)
 }
 
 impl Unit {
@@ -212,6 +222,28 @@ impl Unit {
     /// Waits until the unit works.
     pub async fn is_ready(&self) {
         self.answers("k20.invalid.request").await;
+    }
+
+    /// Waits until the health report has a text, or does not have it any more.
+    pub async fn reports(&self, text: &str, is_there: bool) {
+        let mut report = String::new();
+        for _ in 0..ATTEMPTS {
+            report = self.report().await.unwrap_or_default();
+            if !report.is_empty() && report.contains(text) == is_there {
+                return;
+            }
+            sleep(PAUSE).await;
+        }
+        panic!("{text}: wanted {is_there} in {report}");
+    }
+
+    async fn report(&self) -> io::Result<String> {
+        let mut stream = TcpStream::connect(&self.health).await?;
+        let request = b"GET /readyz HTTP/1.1\r\nhost: unit\r\nconnection: close\r\n\r\n";
+        stream.write_all(request).await?;
+        let mut report = String::new();
+        stream.read_to_string(&mut report).await?;
+        Ok(report)
     }
 }
 
