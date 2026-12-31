@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k11.events.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k06",
@@ -231,6 +231,7 @@
            "pending",
            "done",
            "not_executed",
+           "blocked",
            "unknown"
           ]
          },
@@ -239,6 +240,7 @@
           "enum": [
            "target",
            "observer",
+           "guardian",
            "person"
           ]
          }

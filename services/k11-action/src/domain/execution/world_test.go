@@ -57,6 +57,8 @@ type world struct {
 	used      bool
 	known     *execution.Execution
 	abandoned []execution.Execution
+	// stopped is what a guardian has said. K11 hears it at its second look.
+	stopped *execution.Block
 
 	sent     execution.Shipment
 	begun    []execution.Execution
@@ -98,7 +100,7 @@ func newWorld(t *testing.T) *world {
 		Installation: connected, Types: actiontype.Product(), Detector: detect.New(connected.Domains),
 		Tools: made, Books: made, Halts: made, Tokens: made, Receipts: made, Adapters: made, Decisions: made,
 		Limits: made, Records: made, Proofs: made, Log: slog.New(slog.DiscardHandler),
-		Now: func() time.Time { return noon },
+		Now: func() time.Time { return noon }, Hearing: 300 * time.Millisecond,
 	}
 	return made
 }
@@ -272,15 +274,6 @@ func (w *world) Known(context.Context, string, string) (execution.Execution, boo
 func (w *world) Begin(_ context.Context, begun execution.Execution) error {
 	w.begun = append(w.begun, begun)
 	return w.ask("begin")
-}
-
-func (w *world) Settle(ctx context.Context, settled execution.Execution) error {
-	w.alone(ctx)
-	if err := w.ask("settle"); err != nil {
-		return err
-	}
-	w.settled = append(w.settled, settled)
-	return nil
 }
 
 func (w *world) Recant(_ context.Context, denied declaration.Declaration) error {

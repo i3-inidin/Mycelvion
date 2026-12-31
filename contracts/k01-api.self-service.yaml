@@ -461,8 +461,9 @@ executions:
       - accessToken: []
     summary: Actions of which nobody knows whether they took place, the oldest first
     description: >
-      Actions whose answer was lost and whose tool proves nothing. The person in whose name they were
-      started, or who answers for the tool, has to find out (K11 LLD 2.4, ADR-0034).
+      Actions whose answer was lost and whose tool proves nothing, and those of an idempotent tool whose
+      guardian has contradicted the answer (K11 LLD 4). The person in whose name they were started, or who
+      answers for the tool, has to find out (K11 LLD 2.4, ADR-0034).
     responses:
       "200":
         description: Unresolved actions
