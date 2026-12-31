@@ -21,18 +21,24 @@ func TestANewInstallationIsMeasuredByItself(t *testing.T) {
 			t.Errorf("%s is %g", result.Metric, result.Value)
 		}
 	}
-	verdicts, err := s.records.Verdicts(t.Context(), handbook)
+	s.everyQuestionHasItsVerdict(run.Questions)
+	if open := s.assistant.Open(); open != 0 {
+		t.Errorf("%d conversations stay", open)
+	}
+}
+
+// everyQuestionHasItsVerdict compares what K05 was asked with the verdicts that are kept.
+func (s *stage) everyQuestionHasItsVerdict(count int) {
+	s.t.Helper()
+	verdicts, err := s.records.Verdicts(s.t.Context(), handbook)
 	questions := s.assistant.Asked()
-	if err != nil || len(verdicts) != 5 || len(questions) != 5 {
-		t.Fatalf("the verdicts are %+v, %v, and %d questions came", verdicts, err, len(questions))
+	if err != nil || len(verdicts) != count || len(questions) != count {
+		s.t.Fatalf("the verdicts are %+v, %v, and %d questions came", verdicts, err, len(questions))
 	}
 	for index, asked := range questions {
 		if verdict := verdicts[index]; asked.Run != verdict.Run || asked.Person != people[verdict.Person] {
-			t.Errorf("%s asked in the run %s, and the verdict is %+v", asked.Person, asked.Run, verdict)
+			s.t.Errorf("%s asked in the run %s, and the verdict is %+v", asked.Person, asked.Run, verdict)
 		}
-	}
-	if open := s.assistant.Open(); open != 0 {
-		t.Errorf("%d conversations stay", open)
 	}
 }
 
