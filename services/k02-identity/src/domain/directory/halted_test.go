@@ -67,6 +67,30 @@ func TestASuspensionDoesNotWaitForTheNames(t *testing.T) {
 	}
 }
 
+func TestAListingDoesNotTakeBackAPushedSuspension(t *testing.T) {
+	for _, brought := range []directory.Source{directory.SignIn, directory.Reconcile} {
+		open, halted, people := bothWays(t, directory.Rule{Pushed: true, Listed: true})
+		subject := observe(t, open, ada(brought, true, "g-staff")).Subject
+		suspend := func(before directory.Profile) (directory.Profile, error) {
+			before.Active = false
+			return before, nil
+		}
+		if _, err := halted.Revise(t.Context(), subject, suspend); !errors.Is(err, directory.ErrNamesHalted) {
+			t.Errorf("%s: %v", brought, err)
+		}
+		// The IDM still lists the person as active, during the halt and after it.
+		for _, own := range []*directory.Directory{halted, open} {
+			listing := directory.Listing{Began: time.Now()}
+			if _, err := own.Follow(t.Context(), ada("", true, "g-staff"), listing); err != nil {
+				t.Errorf("%s: %v", brought, err)
+			}
+			if found := people.All[subject]; found.State != directory.Suspended || len(found.Groups) != 1 {
+				t.Errorf("%s: after the listing %+v", brought, found)
+			}
+		}
+	}
+}
+
 func TestWhatGivesWaitsForTheNames(t *testing.T) {
 	open, halted, people := bothWays(t, directory.Rule{Pushed: true})
 	subject := observe(t, open, ada(directory.SCIM, false)).Subject

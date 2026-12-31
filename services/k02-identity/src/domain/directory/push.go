@@ -21,7 +21,9 @@ type Profile struct {
 
 // Enrol brings in somebody whom an IDM has created. Somebody whom a sign-in or a listing has
 // brought is taken over, and somebody who had left comes back, each under the same pseudonym. Whom
-// SCIM has brought already is ErrKnown: two people with the same subject must never become one.
+// SCIM has brought already is ErrKnown: two people with the same subject must never become one. While the key
+// of the names is halted, only a suspension has its effect at once. The person is not taken over then, because
+// the IDM sends the same again and must not get ErrKnown.
 func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile) (*Person, error) {
 	if err := subject.check(); err != nil {
 		return nil, err
@@ -33,13 +35,20 @@ func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile)
 		case before.Source == SCIM && !before.Left():
 			return nil, ErrKnown
 		}
-		return d.describe(ctx, before, profile)
+		after, err := d.describe(ctx, before, profile)
+		if errors.Is(err, ErrNamesHalted) && before.State == Active && !profile.Active {
+			suspended := *before
+			suspended.State = Suspended
+			return &suspended, err
+		}
+		return after, err
 	})
 }
 
 // Revise lets an IDM change one of its people. The function gets what the directory knows and returns
-// what holds from now on. It is asked again when somebody else changed the person meanwhile, and it gets no
-// names while their key is halted.
+// what holds from now on. It is asked again when somebody else changed the person meanwhile. While the key of
+// the names is halted it gets no names, and only a suspension has its effect at once. SCIM keeps the person from
+// then on, so that no listing takes the suspension back.
 func (d *Directory) Revise(
 	ctx context.Context, subject Subject, revise func(Profile) (Profile, error),
 ) (*Person, error) {
@@ -52,51 +61,47 @@ func (d *Directory) Revise(
 			return nil, err
 		}
 		profile, refused := revise(Profile{Active: before.State == Active, Names: names, Manager: before.Manager})
-		switch {
-		case refused != nil:
+		if refused != nil {
 			return nil, refused
-		case err != nil:
-			return before.suspended(profile), err
 		}
-		return d.describe(ctx, before, profile)
+		after := before
+		if err == nil {
+			after, err = d.describe(ctx, before, profile)
+		}
+		if errors.Is(err, ErrNamesHalted) && !profile.Active {
+			after = d.taken(before)
+			after.State = Suspended
+			return after.or(before), err
+		}
+		return after, err
 	})
 }
 
-// suspended returns what a push changes at once while the key of the names is halted: it takes the platform from
-// somebody who has it. Everything else comes when the IDM pushes again, also who keeps the person current. It
-// returns nil when there is nothing to take away.
-func (p *Person) suspended(profile Profile) *Person {
-	if p.State != Active || profile.Active {
-		return nil
-	}
-	after := *p
-	after.State = Suspended
-	return &after
-}
-
-// describe returns a person after a push. From now on SCIM keeps them current. If only the IDM tells the
-// groups from now on, those that came on another way end here: the IDM pushes the right ones again, and a
-// group that it does not push would otherwise stay for ever.
-func (d *Directory) describe(ctx context.Context, before *Person, profile Profile) (*Person, error) {
-	if err := profile.Names.check(); err != nil {
-		return nil, err
-	}
+// taken returns a person whom SCIM keeps current from now on. If only the IDM tells the groups from now on,
+// those that came on another way end here: the IDM pushes the right ones again, and a group that it does not
+// push would otherwise stay for ever.
+func (d *Directory) taken(before *Person) *Person {
 	after, groups, rule := *before, before.Groups, d.rules[before.Subject.Issuer]
 	if before.Source != SCIM && rule.GroupsPushed && !rule.Listed {
 		groups = nil
 	}
 	d.join(&after, groups)
 	after.Source = SCIM
+	return &after
+}
+
+// describe returns a person after a push.
+func (d *Directory) describe(ctx context.Context, before *Person, profile Profile) (*Person, error) {
+	if err := profile.Names.check(); err != nil {
+		return nil, err
+	}
+	after := d.taken(before)
 	after.setActive(profile.Active)
 	var err error
 	if after.Manager, err = d.managerOf(ctx, before, profile.Manager); err != nil {
 		return nil, err
 	}
-	after.Names, err = d.vault.Seal(ctx, before, profile.Names)
-	switch {
-	case errors.Is(err, ErrNamesHalted):
-		return before.suspended(profile), err
-	case err != nil:
+	if after.Names, err = d.vault.Seal(ctx, before, profile.Names); err != nil {
 		return nil, err
 	}
 	return after.or(before), nil
