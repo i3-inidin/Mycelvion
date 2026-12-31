@@ -3,6 +3,8 @@
 package containers
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -36,5 +38,23 @@ func TestAProgramFindsItsDatabaseAtItsCompanion(t *testing.T) {
 	}
 	if len(tables.Command)+len(tables.Environment)+len(tables.Volumes) != 0 || tables.User != program.User {
 		t.Errorf("who makes the tables has more than its place: %+v", tables)
+	}
+}
+
+func TestAnOperatorFillsTheDirectoryOfAUnit(t *testing.T) {
+	directory := t.TempDir()
+	units := &installation.Installation{Units: []installation.Unit{{
+		Name: "k09-files", Workload: "k09-files", Volumes: []installation.Volume{{Setting: "FILES_DIR"}},
+	}}}
+	stand := New(units, directory, "test", nil)
+	if err := stand.Give("k09-files", "FILES_DIR", "rules/trips.txt", []byte("Trips are free.")); err != nil {
+		t.Fatal(err)
+	}
+	place := filepath.Join(directory, "data", "k09-files", "files_dir", "rules", "trips.txt")
+	if text, err := os.ReadFile(place); err != nil || string(text) != "Trips are free." { //nolint:gosec // our own
+		t.Errorf("the unit finds %q, %v", text, err)
+	}
+	if err := stand.Give("k09-files", "LOG_DIR", "trips.txt", nil); err == nil {
+		t.Error("a file is in a directory that the unit does not have")
 	}
 }

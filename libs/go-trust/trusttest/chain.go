@@ -27,14 +27,20 @@ type Chain struct {
 
 	catalogue *problem.Catalogue
 	mu        sync.Mutex
-	entries   []Entry
-	// places holds the entry of every key a component has used.
-	places map[string]int
-	// times and leaves belong to the entries.
-	times   []wire.Timestamp
-	leaves  []wire.Hash
+	// tree is the epoch that takes entries, past are those that have ended.
+	tree
+	past []tree
+	// places holds the entry of every key a component has used in this epoch.
+	places  map[string]int
 	prove   Proof
 	failure string
+}
+
+// tree has the entries of an epoch, with the time and the leaf of each.
+type tree struct {
+	entries []Entry
+	times   []wire.Timestamp
+	leaves  []wire.Hash
 }
 
 // Entry is an entry as a test finds it in the chain.
@@ -79,7 +85,16 @@ func (c *Chain) Fail(reason string) {
 	c.failure = reason
 }
 
-// Entries returns the entries of a type in their order; an empty type means all.
+// Lose begins a new epoch after a loss: the chain has only the first entries, and the next one is the first of
+// another tree (K13 LLD 6.1). The entry of K13 about it is missing here.
+func (c *Chain) Lose(left int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.past = append(c.past, tree{c.entries[:left], c.times[:left], c.leaves[:left]})
+	c.tree, c.places = tree{}, map[string]int{}
+}
+
+// Entries returns the entries of a type in this epoch in their order; an empty type means all.
 func (c *Chain) Entries(kind string) []Entry {
 	c.mu.Lock()
 	defer c.mu.Unlock()

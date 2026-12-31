@@ -13,9 +13,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// epoch is the only epoch of the stand-in.
-const epoch = "1"
-
 // Proof proves that an entry is in the tree of a size, e.g. Inclusion of checkpointtest.Tree.
 type Proof func(sequence, size uint64) ([]wire.Hash, error)
 
@@ -47,14 +44,28 @@ func (c *Chain) keep(entry Entry) error {
 	return err
 }
 
+// epoch returns the epoch that a request is about, with its number: the current one, unless the request names
+// another. It is nil when there is none with this number. The caller holds the lock.
+func (c *Chain) epoch(request *server.Request) (int, *tree) {
+	all := append(slices.Clone(c.past), c.tree)
+	number := len(all)
+	if asked := request.Query.Get("epoch"); asked != "" {
+		number, _ = strconv.Atoi(asked)
+	}
+	if number < 1 || number > len(all) {
+		return 0, nil
+	}
+	return number, &all[number-1]
+}
+
 // content returns what an entry says, without its place and its personal parts.
-func (c *Chain) content(place int) map[string]any {
-	entry, previous := c.entries[place], wire.SHA256(nil)
+func (t *tree) content(place int) map[string]any {
+	entry, previous := t.entries[place], wire.SHA256(nil)
 	if place > 0 {
-		previous = c.leaves[place-1]
+		previous = t.leaves[place-1]
 	}
 	form := map[string]any{
-		"type": entry.Type, "version": entry.Version, "time": c.times[place], "source": entry.Source,
+		"type": entry.Type, "version": entry.Version, "time": t.times[place], "source": entry.Source,
 		"run": entry.Run, "purpose": entry.Purpose, "fields": entry.Fields, "previous": previous,
 	}
 	for name, value := range map[string]string{
@@ -68,9 +79,9 @@ func (c *Chain) content(place int) map[string]any {
 }
 
 // stored returns an entry as K13 gives it to a component.
-func (c *Chain) stored(place int) map[string]any {
-	form := c.content(place)
-	form["epoch"], form["sequence"], form["leaf"] = 1, place, c.leaves[place]
+func (t *tree) stored(epoch, place int) map[string]any {
+	form := t.content(place)
+	form["epoch"], form["sequence"], form["leaf"] = epoch, place, t.leaves[place]
 	return form
 }
 
@@ -82,12 +93,12 @@ func (c *Chain) getEntry(_ context.Context, request *server.Request) (*server.An
 	if c.failure != "" {
 		return nil, c.catalogue.New(c.failure)
 	}
-	other := request.Query.Has("epoch") && request.Query.Get("epoch") != epoch
-	if err != nil || other || place >= len(c.entries) ||
-		component(c.entries[place].Source) != component(request.Call.Caller) {
+	number, in := c.epoch(request)
+	if err != nil || in == nil || place >= len(in.entries) ||
+		component(in.entries[place].Source) != component(request.Call.Caller) {
 		return nil, c.catalogue.New("invalid.not_found")
 	}
-	return server.JSON(http.StatusOK, c.stored(place)), nil
+	return server.JSON(http.StatusOK, in.stored(number, place)), nil
 }
 
 // inclusionProof returns the proof that the test makes.

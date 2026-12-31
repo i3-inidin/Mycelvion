@@ -75,7 +75,7 @@ func (e entry) String() string {
 
 // Path checks the way of two people through the trust kernel. K10 is what they want something from: only
 // who is in the right group may add a provider of models. As soon as every unit says that it is ready,
-// everything has to succeed at the first attempt.
+// everything of this has to succeed at the first attempt. Then knowledge goes its way, which takes longer.
 func Path(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	if err := stand.Ready(ctx); err != nil {
 		return fmt.Errorf("not every unit can do its work:\n%w", err)
@@ -91,7 +91,8 @@ func Path(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	}
 	last, foundErr := calls.found(ctx, run, done)
 	_, otherErr := calls.found(ctx, other, refused)
-	return errors.Join(foundErr, otherErr, calls.audited(ctx, run), calls.confirmed(ctx, last))
+	return errors.Join(foundErr, otherErr, calls.audited(ctx, run), calls.confirmed(ctx, last),
+		calls.knowledge(ctx))
 }
 
 // asked lets somebody sign in and ask for a new provider of models, all in one run, which it returns.

@@ -75,7 +75,7 @@ func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
 				return nil
 			}
 			return func(failure *problem.Problem) *server.Answer {
-				return &server.Answer{Status: failure.Status, MediaType: "text/html", Raw: []byte("<p>nothing here</p>")}
+				return &server.Answer{Status: failure.Status, MediaType: "text/html", Raw: []byte("<p>nothing</p>")}
 			}
 		}
 	})
