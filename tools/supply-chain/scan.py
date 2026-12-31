@@ -127,12 +127,13 @@ def missing_content(target: str, bill: dict) -> list[str]:
 
 
 def needs_nothing(path: str) -> bool:
-    """Tell whether it is the lock file of a package of ours that uses no other package."""
+    """Tell whether it is the lock file of a package of ours that uses nothing from others."""
     file = ROOT / path.lstrip("/")
     if file.name != "pnpm-lock.yaml" or not file.is_file():
         return False
     manifest = json.loads(file.with_name("package.json").read_text(encoding="utf-8"))
-    return not any(kind.lower().endswith("dependencies") for kind in manifest)
+    used = [kind for name, kind in manifest.items() if name.lower().endswith("dependencies")]
+    return all(version.startswith("link:") for kind in used for version in kind.values())
 
 
 def judge_files(result: Result, files: list[dict], valid: list[policy.Accepted]) -> None:
