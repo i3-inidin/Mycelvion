@@ -42,8 +42,23 @@ func (s *stage) embed(class, model string) (*vectors, string) {
 	return &answer, ""
 }
 
-// called returns the entries about calls to models.
-func (s *stage) called() []calls.Entry { return fieldsOf[calls.Entry](s, "f.model") }
+// called returns the entries about what became of calls to models.
+func (s *stage) called() []calls.Entry {
+	s.t.Helper()
+	return slices.DeleteFunc(fieldsOf[calls.Entry](s, "f.model"), func(entry calls.Entry) bool {
+		return entry.Result == "sent"
+	})
+}
+
+// only returns the two entries about the only call to a model: that before it, and that about its end.
+func (s *stage) only() (before, end trusttest.Entry) {
+	s.t.Helper()
+	written := s.Chain.Entries("f.model")
+	if len(written) != 2 {
+		s.t.Fatalf("%d entries about one call: %+v", len(written), written)
+	}
+	return written[0], written[1]
+}
 
 func TestTextsBecomeVectors(t *testing.T) {
 	stage := start(t)
@@ -52,7 +67,7 @@ func TestTextsBecomeVectors(t *testing.T) {
 	if code != "" {
 		t.Fatal(code)
 	}
-	entry := stage.Chain.Only(t, "f.model")
+	_, entry := stage.only()
 	usage := calls.Usage{Input: 1_000, Cents: 0.3}
 	expected := &vectors{
 		"vectors", "house", 2, [][]float32{{1, 0.5}, {6, 0.5}}, usage, answer.Evidence,
@@ -64,8 +79,8 @@ func TestTextsBecomeVectors(t *testing.T) {
 	cost := 0.3
 	if entry.Principal != employee || !reflect.DeepEqual(fields, calls.Entry{
 		Model: "vectors", Provider: "house", Task: "embed", DataClass: "internal", Rules: "works@0",
-		Result: "complete", TokensIn: 1_000, Cents: &cost, Prompt: fields.Prompt,
-	}) || fields.Prompt == "" {
+		Result: "complete", RefersTo: fields.RefersTo, TokensIn: 1_000, Cents: &cost, Prompt: fields.Prompt,
+	}) || fields.Prompt == "" || fields.RefersTo == "" {
 		t.Errorf("entry %+v, %+v", entry, fields)
 	}
 	// The adapter learns where the texts go, and not who asks or why.
@@ -80,6 +95,28 @@ func TestTextsBecomeVectors(t *testing.T) {
 	}
 	if got := stage.purse.only(); got != booked {
 		t.Errorf("K16 has %+v", got)
+	}
+}
+
+// I-03: the chain knows what a model gets before the model has it.
+func TestTheChainHasACallBeforeTheModel(t *testing.T) {
+	stage := start(t)
+	stage.stock()
+	var written []trusttest.Entry
+	stage.outlet.meanwhile(func() { written = stage.Chain.Entries("f.model") })
+	if _, code := stage.embed("internal", "vectors"); code != "" || len(written) != 1 {
+		t.Fatalf("%q, while the model works there is %+v", code, written)
+	}
+	texts, err := wire.Canonical([]string{"a", "longer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, end := decode[calls.Entry](t, written[0].Fields), stage.called()[0]
+	if written[0].Principal != employee || !reflect.DeepEqual(before, calls.Entry{
+		Model: "vectors", Provider: "house", Task: "embed", DataClass: "internal", Rules: "works@0",
+		Result: "sent", Prompt: end.Prompt, Sent: wire.SHA256(texts),
+	}) {
+		t.Errorf("before the call %+v, %+v", written[0], before)
 	}
 }
 
@@ -135,12 +172,12 @@ func TestCallsWithoutTheNeighbours(t *testing.T) {
 	}
 	stage.purse.fail("")
 	stage.Chain.Fail("halted.provider")
-	if _, code := stage.embed("internal", "vectors"); code != "k10.halted.evidence" {
-		t.Errorf("without K13: %q", code)
+	if _, code := stage.embed("internal", "vectors"); code != "k10.halted.evidence" || len(stage.outlet.got()) != 0 {
+		t.Errorf("without K13: %q, the adapter got %+v", code, stage.outlet.got())
 	}
 	stage.Chain.Fail("")
-	if state := stage.purse.only(); state.State != "committed" {
-		t.Errorf("the model has worked, but K16 has %+v", state)
+	if state := stage.purse.only(); state.State != "released" {
+		t.Errorf("nothing has left, but K16 has %+v", state)
 	}
 	stage.outlet.fail("unavailable.provider_failed")
 	if _, code := stage.embed("internal", "vectors"); code != "k10.unavailable.providers" {

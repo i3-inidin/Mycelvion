@@ -19,11 +19,11 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.9 | provided |
+| `k17.privacy.v1` | 0.10 | provided |
 | `k17.events.v1` | 0.4 | published |
 | `k17.holders.v1` | 0.7 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
-| `k09.retrieval.v1` | 0.16 | called: erases the objects that the controller has chosen, and hands over what K09 has about a person |
+| `k09.retrieval.v1` | 0.20 | called: says whose data goes with the objects that the controller has chosen, erases them, and hands over what K09 has about a person |
 | `k01.internal.v1`, `k02.identity.v1`, `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
 | `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
@@ -97,7 +97,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `deletions at the end of retention: they wait: <reason>` | Requests and legal holds stay longer than they should. The next look follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
-Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
+Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated; if only the erasure fails, its entry stays in the evidence chain, and K09 can still erase what it had proven until then (LLD 3.3). Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
 
 **After a restore of a holder** nothing has to be done here: the holder asks for its erasures and carries them out again. The request shows in `repetition` when, and with which result; `refused_legal_hold` there means that a hold keeps what came back. **After a restore of the database of K17 itself** the requests that were opened since the backup are gone, and no notice says so. People have to open them again. A proof package that somebody has kept shows which erasure it was.
 
@@ -113,7 +113,8 @@ One log line per request, without content.
 - After a restore a holder learns the pseudonyms of the erasures that it has confirmed itself, and nothing about others. A request that the controller has refused is never among them, because the person goes on and nothing of theirs may be erased. Whether a request still counts, a holder learns only for those that K17 has sent it. Both questions need the certificate of a holder and the purpose `system.data-requests`.
 - Nobody can complete a request without a holder. K17 signs a proof package only after it has checked the checkpoint and the proof of every entry itself.
 - The data of an access request is only for the person concerned and for the data protection officer who has opened the request for them. K17 gets each page from its holder in that moment, writes the entry `k17.access-request` before anybody gets it, and keeps and logs nothing of it.
-- A decision about a request needs `privacy.manage` in its area. K09 erases objects in the name of the person who decides, and only those that it has listed itself.
+- A decision about a request needs `privacy.manage` in its area. K09 erases objects in the name of the person who decides, and only those that it has listed itself. The entry about the decision comes first, and K09 names it in each deletion.
+- Objects that belong to somebody under a legal hold are not erased, not even for the request of somebody else. The refusal names the objects, so whoever decides learns that a hold keeps them, but not whose it is.
 - Nobody confirms their own proposal, neither of a hold nor of its release. An attempt is in the evidence chain.
 - A change takes effect only after K13 has taken its entry. The entry has the holders, the number of people and the hash of the justification, never the case or a person.
 - Case references, justifications and the notes of people are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.

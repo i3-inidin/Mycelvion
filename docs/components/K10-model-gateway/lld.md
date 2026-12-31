@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.10 (an entry before every call to a provider and one for its end, 3.3, 3.4, 3.6, 6, 7; draft 0.9: event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -169,9 +169,10 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`. The step has the action `model.use` and the target `k10:<task type>/<data class>/<routing hint, or default>`, e.g. `k10:summarise/confidential/default`; the hint for vectors is `fixed:<model>` if the call names one. Derived tokens of an assistant step (`stp.drv`, K05 as outer actor, target `k05:…`) are consumed the same way, charged to the step's K16 reservation, and get no `t.step` of their own; K05 writes it (K02 LLD part 2, 4.1). They serve only K05. A request that does not have the form of the contract or makes no sense, and a stream for which K10 has no place, are refused before that and do not cost the step.
 1. Reserve the estimated cost in K16 for all applicable budgets, for a minute longer than the call may take. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`. What was reserved for a model that did not answer serves the next one if it is enough; otherwise K10 releases it first.
-2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. A caller that does not want a stream has got nothing yet, so another model may follow one that broke off; both are paid. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
-3. Commit the actual cost to K16; release the rest.
-4. Write `f.model` to K13 (model, provider, data class, routing rule, tokens, cost), and for agent calls `t.step` with result and actual duration, before returning the final part of the answer. For streaming, the evidence entry is written when the stream ends; if K13 fails then, the stream ends with an error event and the caller must discard the answer (I-03).
+2. Write `f.model` with the result `sent` to K13 and wait for the confirmation (I-03, K13 LLD 3.2). What takes effect outside is that the data leaves, so this comes before every call to a provider, also before one that follows as a fallback, and for vectors and scores as for text. Without the confirmation nothing is sent, and the call ends with `k10.halted.evidence`. Whoever leaves while K13 writes does not end the writing; nothing is sent then either, and the entry gets its end (`stopped`, `cancelled`).
+3. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. A caller that does not want a stream has got nothing yet, so another model may follow one that broke off; both are paid. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
+4. Commit the actual cost to K16; release the rest.
+5. Write the end of every call to a provider to K13 (`f.model` with result, tokens and cost), and for agent calls `t.step` with result and actual duration, before returning the final part of the answer. For streaming, this is when the stream ends. If K13 does not confirm the ends, the caller gets no answer but `k10.halted.call_unproven`; a stream ends with it as an error event, and the caller must discard what came before. The error says to the operator that data may have gone to a provider, and names the entry that proves it (3.6).
 
 **A halt ends running calls.** K10 looks at the state of K14 every second while a model answers, ends the call to the provider and answers `k10.halted.halt`. The same happens when the caller leaves or its deadline passes. What the model wrote until then is charged and evidenced.
 
@@ -189,7 +190,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 | `research` | best | 60 s | 180 s | 16,384 |
 | `embed`, `rerank` | best | 60 s | 120 s | – |
 
-The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The sign that a tool call grows (1.2) counts as a part, the thoughts of a model do not. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020). Every call also ends 5 seconds before the token behind it expires (`k10.unavailable.deadline`), because K13 takes the evidence about it only with a token that is valid.
+The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The sign that a tool call grows (1.2) counts as a part, the thoughts of a model do not. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020). Every call also ends 5 seconds before the token behind it expires (`k10.unavailable.deadline`), because K13 takes an entry that names the person only with a token that is valid.
 
 ### 3.5 Passages
 
@@ -197,19 +198,26 @@ The gateway puts the passages of `context` into one message of role `user`: righ
 
 ### 3.6 Evidence
 
-K10 writes one `f.model` for every provider that received the call, because each of them has the data, with `result`:
+K10 writes two `f.model` for every provider that gets the call: one before, because the provider may have the data from then on, and one when the call has ended. `result` tells them apart:
 
 | Result | Meaning |
 |---|---|
+| `sent` | Before anything goes to the provider. It has the model, the provider, the data class and `sent_hash`. The other results belong to an end |
 | `complete` | The answer that the caller got |
 | `broken` | The answer broke off (`reason` says why) |
 | `stopped` | Ended by a halt, the caller or its deadline |
 | `failed` | No answer; the next candidate may have followed (`fallbacks` counts them) |
-| `refused` | One entry without a provider: no model may or can take the call. The problem that the caller gets refers to it |
+| `refused` | One entry without a provider and without one before it: no model may or can take the call, and nothing has left. The problem that the caller gets refers to it |
 
-`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `masking` (the model needs masking, and that is not possible), `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `masking` (the model needs masking, and that is not possible), `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. The ends of all providers of a call are written together before its last part.
 
-For the step of an agent, `t.step` follows in the same batch:
+**An end names its beginning** in `refers_to`, and this reference is also its key at K13, so a call has one end. When K13 confirms the beginning too late, there is a beginning although nothing was sent; it says that the provider may have the data, not that it has.
+
+**The end of a call whose token does not count any more.** The access of a person or an agent can end while a model works. K02 then gives K10 no token for K13, or K13 refuses the one that K10 has. The data may have left all the same, so K10 writes the ends once more on its own account. Such an entry names nobody and has no area (K13 LLD, L13-5); the beginning that it refers to has both. So an auditor of the area sees such a call without its end until L13-5 is decided. K10 does the same when K02 does not answer, or K13 cannot check the token. The caller gets `k10.halted.call_unproven` and no answer, and the step of an agent is `failed`. If the access ends before a provider got anything, K10 writes the result of an agent's step in the same way; for a person there is nothing to prove then. When K13 itself does not answer, K10 does not try again. Then the beginning stays without an end, as it does when K10 dies in the middle of a call; section 11 says what is missing for that.
+
+The rule holds for every provider, also for a model server in the installation: K10 knows only from its catalogue where a provider is, and an auditor should not have to rely on that.
+
+For the step of an agent, `t.step` follows in the same batch as the ends:
 
 | The call | Result | Reason |
 |---|---|---|
@@ -223,9 +231,9 @@ For the step of an agent, `t.step` follows in the same batch:
 
 The two refusals that are about the token are also events for K21 (`k10.step.refused`, K02 LLD part 2, 4).
 
-An agent may try a step that has failed once more, but not one that was refused (K02 LLD part 2, 5): the next answer would be the same. The caller gets the reference of the last `f.model`, or that of `t.step` if there is none. If K10 dies between the use of the token and this batch, the step has no result, and its plan ends with its deadline.
+An agent may try a step that has failed once more, but not one that was refused (K02 LLD part 2, 5): the next answer would be the same. The caller gets the reference of the last end, or that of `t.step` if there is none. If K10 dies between the use of the token and this batch, the step has no result, and its plan ends with its deadline.
 
-`prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. `output_hash` is that of the answer: a message of role `assistant` with its text and its proposals, as the one in `output`, or as the parts of a stream put together. If the answer broke off, it is the hash of what was written until then. Vectors and scores have no hash of their own.
+`prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. `sent_hash` is that of what the provider gets: the messages with tools and parameters, the texts, or the query with the documents, after masking, in the form in which `k10-adapter` gets them and without the address. `output_hash` is that of the answer: a message of role `assistant` with its text and its proposals, as the one in `output`, or as the parts of a stream put together. If the answer broke off, it is the hash of what was written until then. Vectors and scores have no hash of their own.
 
 ---
 
@@ -296,7 +304,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Item | Value |
 |---|---|
 | Instances | ≥ 3, stateless; HPA on concurrent streams |
-| Overhead target | p95 ≤ 50 ms added latency without masking, ≤ 150 ms with masking (excluding the provider) |
+| Overhead target | p95 ≤ 50 ms added latency without masking, ≤ 150 ms with masking (excluding the provider). **Not measured yet.** One after the other these add to it: the decision of K03, the admission of K04 when K10 does not have it any more, the reservation at K16, the entry before the call, and after it the commit at K16 and the entry about the end. K13 aims at 50 ms (p95) for one entry (K13 LLD 3.1), and every call waits for two; every fallback adds one. So both targets together may not hold; the first measurement decides which one changes |
 | Timeouts | Per task type (3.4) |
 | Egress | Only `k10-adapter` may reach provider hosts (network rule plus its own list of hosts, 1.1) |
 | Secrets | Provider credentials in K18, owner `k10-adapter`, rotated per provider policy. The adapter keeps the current version in memory, reads it again after its time, on `k18.secret.changed`, and once per minute at most when a provider refuses it |
@@ -311,7 +319,8 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 |---|---|
 | K03 or K04 unreachable | Halt (503); never route without the data class decision and the admission |
 | K16 unreachable | Halt for budgeted calls; configurable grace (default 0) |
-| K13 unreachable | Halt (I-03) |
+| K13 unreachable | Before the call: halt, nothing is sent (`k10.halted.evidence`). After it: no answer (`k10.halted.call_unproven`), and the entry before the call remains (3.6) |
+| The token of the person or agent ends during a call | No answer (`k10.halted.call_unproven`). K10 writes the end on its own account (3.6) |
 | Database of K10 unreachable | `k10.unavailable.provider` before anything else happens. The token of a step whose use nobody can note is not used |
 | K16 does not take the commit after an answer | The caller gets the answer. The amount is in `f.model`; an error in the log with the run and the counter `costs.uncommitted` say that K16 misses it. The reservation ends by itself |
 | Provider down | Circuit breaker, fallback within the allowed set |
@@ -344,7 +353,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Steps | A token used twice, also at the same time; every kind of mismatch; a result for every way in which a call can end |
 | Fallback | Simulated provider errors, circuit breaker states |
 | Contract | OpenAPI against implementation; adapters against stand-ins of the providers that stream, break off, are slow, refuse and send nonsense |
-| Halt and evidence | A halt ends a running stream; without K13 no answer; every provider that got the data has its entry |
+| Halt and evidence | A halt ends a running stream; without K13 nothing is sent; every provider that got the data has its entry from before the call and one end, also when the person is suspended or K13 fails in between, for whole answers, streams and steps |
 | Quality | Test sets per task type produce scores used by routing |
 
 ---
@@ -372,6 +381,7 @@ Where the code knowingly differs from this design.
 | Speech and images (2) | `POST /v1/transcriptions`, `POST /v1/speech`, the task type `image` and messages with images are answered with `k10.unavailable.not_built` | Speech belongs to stage 4 (2.1); for images see L10-5 |
 | Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
+| Every call gets its end (3.6) | A call has none when K10 dies in the middle of it, or when K13 is away at its end. The entry before the call says that the provider may have the data, but nobody looks for such entries | Another instance closes them; that comes next |
 | K21 hears of refused step tokens (3.6) | Only `t.step` says it | The event is newer than this part of the code |
 | Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
 | At most 150 ms more with masking (6) | Holds for calls with up to about 5,000 bytes of text in one language | The program reads about 35,000 bytes per second and language (4.1). More workers help when many calls come at once, but not a single long one |

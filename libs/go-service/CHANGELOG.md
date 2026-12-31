@@ -66,3 +66,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An answer without a body no longer leaves the warning `answer not sent` in the log.
 - `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.
 - The error of a provider that does not answer no longer has the query of the request.
+- A value in the body that the schema allows but that is malformed, such as a hash that is too short, is answered with `invalid.request` and no longer with `internal.unexpected`.
