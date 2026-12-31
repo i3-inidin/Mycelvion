@@ -95,16 +95,16 @@ func (s *series) afterLeaving(left span, within time.Duration) finding {
 // and has the problem in it as well. A wrong proof is forbidden too, so there both have to say it.
 func turnedAway(err error) bool {
 	if received, answered := client.Received(err); answered {
-		return forbidden(received)
+		return denies(received)
 	}
 	var declared *client.Declared
 	if !errors.As(err, &declared) || tokens.Refusal(err) != "invalid_grant" {
 		return false
 	}
-	return declared.Problem == nil || forbidden(declared.Problem)
+	return declared.Problem == nil || denies(declared.Problem)
 }
 
-// forbidden reports whether a call has ended because somebody may not do something, wherever that was decided.
-func forbidden(failure *problem.Problem) bool {
+// denies reports whether a call has ended because somebody may not do something, wherever that was decided.
+func denies(failure *problem.Problem) bool {
 	return strings.Contains(failure.First().Code, ".forbidden.")
 }

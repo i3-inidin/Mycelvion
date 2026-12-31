@@ -52,7 +52,8 @@ func TestOnlyARefusalTurnsSomebodyAway(t *testing.T) {
 	// The same with the problem in it, as K02 answers a component.
 	both := func(code, reason string) error {
 		return problem.Shared("k01").New("unavailable.provider", problem.WithCause(&client.Declared{
-			Status: http.StatusBadRequest, Body: []byte(`{"error":"` + code + `"}`),
+			Status:  http.StatusBadRequest,
+			Body:    []byte(`{"error":"` + code + `"}`),
 			Problem: answer(t, "k02", reason, nil),
 		}))
 	}
