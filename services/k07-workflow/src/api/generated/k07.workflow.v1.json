@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k07-workflow.openapi.yaml contracts/k07-workflow.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml contracts/k07-workflow.openapi.yaml contracts/k07-workflow.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
  "contract": "k07.workflow.v1",
  "version": "0.6.0",
  "consumers": [
@@ -1445,7 +1445,8 @@
            "description": "Where confirmations go, as one action per batch, never into K15 or K16",
            "required": [
             "agent",
-            "scopes"
+            "scopes",
+            "data_class"
            ],
            "allOf": [
             {
@@ -1459,6 +1460,9 @@
             },
             "scopes": {
              "$ref": "#/$defs/k07-definition.scopes"
+            },
+            "data_class": {
+             "$ref": "#/$defs/k07-definition.data_class"
             }
            }
           }
@@ -1492,7 +1496,8 @@
     "description": "What a step needs that acts under a delegation of the person (K07 LLD 3)",
     "required": [
      "agent",
-     "scopes"
+     "scopes",
+     "data_class"
     ],
     "properties": {
      "agent": {
@@ -1511,6 +1516,14 @@
        "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
       }
      },
+     "data_class": {
+      "description": "Highest data class of what goes into the step, and for an agent also of what it may read (K07 LLD 8.1). The author declares it, and nothing is assumed when it is missing\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
+     },
      "retry": {
       "type": "integer",
       "minimum": 0,
@@ -1524,6 +1537,11 @@
       "$ref": "#/$defs/k07-definition.Next"
      }
     }
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
    },
    "k07-definition.Duration": {
     "description": "ISO 8601 duration in days, hours, minutes and seconds, at least one of them",
@@ -1647,6 +1665,14 @@
      "type": "string",
      "pattern": "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$"
     }
+   },
+   "k07-definition.data_class": {
+    "description": "Highest data class of what goes into the step, and for an agent also of what it may read (K07 LLD 8.1). The author declares it, and nothing is assumed when it is missing\n",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     }
+    ]
    },
    "op.registerDefinition.request": {
     "$ref": "#/$defs/k07-definition"

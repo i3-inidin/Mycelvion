@@ -66,7 +66,7 @@ func TestStepsLeadOn(t *testing.T) {
 }
 
 // record is where a campaign hands the confirmations of its members.
-const record = `{ agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p, scopes: ["write:target/course"],
+const record = `{ agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p, scopes: ["write:target/course"], data_class: confidential,
       action_type: lms.attestation, tool: lms-gateway, target: "lms:courses" }`
 
 func TestLimitsThatFitAreAccepted(t *testing.T) {
