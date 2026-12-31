@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.1.0
+  version: 0.2.0
   description: >
     The SCIM 2.0 service of K02 (RFC 7643, RFC 7644; K02 LLD 6.1). The customer's IDM pushes its
     people and groups here, so that a change there has its effect in Mycelvion at once.
@@ -17,17 +17,17 @@ info:
 
 
     The IDM proves itself with the bearer token of its connection (contract
-    k02.configuration.v1) and sees only its own people and groups. It reaches K02 over the edge of the
-    installation, because an IDM does not speak the TLS of the platform. Errors have the form of
-    RFC 7644, 3.12.
+    k02.configuration.v1) and sees only its own people and groups. It reaches K02 through the outer door
+    of K01, because K02 has no address outside. K01 passes on what this contract names, with the token,
+    which only K02 can check (K01 LLD part 4, 5). Errors have the form of RFC 7644, 3.12.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k02.scim.v1
-  x-mycelvion-consumers: [the customer's IDM]
+  x-mycelvion-consumers: [the customer's IDM, k01]
 servers:
   - url: https://{edge}
-    description: Address of the installation's edge, which passes /scim/v2 on to K02
+    description: Address of K01's outer door, which passes /scim/v2 on to K02
     variables:
       edge:
         default: mycelvion.example.org
