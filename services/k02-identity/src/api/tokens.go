@@ -72,7 +72,7 @@ type tokenEndpoint struct {
 // the key of its proof.
 func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	if request.Call.Caller == "" {
-		return oauthError(http.StatusUnauthorized, "invalid_client"), nil
+		return oauthError(http.StatusUnauthorized, "invalid_client", nil), nil
 	}
 	form, err := url.ParseQuery(string(request.Body))
 	if err != nil {
@@ -138,27 +138,30 @@ func denied(err error) error {
 	return err
 }
 
-// OAuth gives the errors of the operations for clients the form of RFC 6749, 5.2. An error inside K02
-// has no such form and stays a problem.
+// OAuth gives the errors of the operations for clients the form of RFC 6749, 5.2, with the problem as a
+// further field. An error inside K02 has no such form and stays a problem.
 func OAuth(failure *problem.Problem) *server.Answer {
 	var refusal *tokens.Refusal
 	var fault *signin.Fault
 	switch {
 	case errors.As(failure, &refusal):
-		return oauthError(http.StatusBadRequest, refusal.Answer)
+		return oauthError(http.StatusBadRequest, refusal.Answer, failure)
 	case errors.As(failure, &fault) && fault.Answer == signin.InvalidClient:
-		return oauthError(http.StatusUnauthorized, fault.Answer)
+		return oauthError(http.StatusUnauthorized, fault.Answer, failure)
 	case errors.As(failure, &fault):
-		return oauthError(http.StatusBadRequest, fault.Answer)
+		return oauthError(http.StatusBadRequest, fault.Answer, failure)
 	case failure.Class == problem.Invalid:
-		return oauthError(http.StatusBadRequest, "invalid_request")
+		return oauthError(http.StatusBadRequest, "invalid_request", failure)
 	case failure.Class == problem.Halted, failure.Class == problem.Unavailable:
-		return oauthError(http.StatusServiceUnavailable, "temporarily_unavailable")
+		return oauthError(http.StatusServiceUnavailable, "temporarily_unavailable", failure)
 	}
 	return nil
 }
 
-// oauthError returns an error that does not say what exactly was wrong.
-func oauthError(status int, name string) *server.Answer {
-	return server.JSON(status, map[string]string{"error": name})
+// oauthError is OAuthError in the contract. It does not say what exactly was wrong.
+func oauthError(status int, name string, failure *problem.Problem) *server.Answer {
+	return server.JSON(status, struct {
+		Name    string           `json:"error"`
+		Problem *problem.Problem `json:"problem,omitzero"`
+	}{name, failure})
 }
