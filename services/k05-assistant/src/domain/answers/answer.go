@@ -55,6 +55,8 @@ type Abstention string
 
 // The reasons of the contract.
 const (
+	// NoQuestion says that the person has asked nothing.
+	NoQuestion      Abstention = "no_question"
 	NoEvidence      Abstention = "no_evidence"
 	Insufficient    Abstention = "insufficient"
 	Contradictory   Abstention = "contradictory"
@@ -91,6 +93,28 @@ const (
 	None    Memory = "none"
 	Unread  Memory = "unavailable"
 )
+
+// State says what came of something that the person wants to be remembered.
+type State string
+
+// The states of the contract. NotHere says that the question came through a channel in which programs can write
+// for the person, Unclear that nobody can tell the exact words of the person. Neither is given to K12.
+const (
+	Stored  State = "stored"
+	Full    State = "full"
+	Failed  State = "failed"
+	NotHere State = "not_here"
+	Unclear State = "unclear"
+)
+
+// Remembered is something that the person wants to be remembered, as they say in the question.
+type Remembered struct {
+	// Text is quoted from the question; empty with Unclear.
+	Text  string `json:"text,omitzero"`
+	State State  `json:"state"`
+	// Entry is that of K12 with Stored.
+	Entry wire.ID `json:"entry,omitzero"`
+}
 
 // Citation is a passage that K09 released for the answer.
 type Citation struct {
@@ -133,6 +157,8 @@ type Answer struct {
 	// MissingSourceTypes are the kinds of sources that did not answer when Complete is Partial.
 	MissingSourceTypes []string `json:"missing_source_types,omitempty"`
 	Memory             Memory   `json:"memory,omitzero"`
+	// Remembered is what the person wants to be remembered, with what came of it.
+	Remembered []Remembered `json:"remembered,omitempty"`
 	// RemovedClaims is how many claims were taken out later, because what they rested on is gone.
 	RemovedClaims int `json:"removed_claims,omitzero"`
 	// Evidence is the entry f.answer.

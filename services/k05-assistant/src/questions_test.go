@@ -205,7 +205,7 @@ func TestAQuestionUnderstandsItsConversation(t *testing.T) {
 	stage.models.Set(standin.Plan, func(standin.Order) standin.Reply {
 		return standin.JSON(map[string]any{
 			"question": "How do I travel, in short?", "queries": []string{"travel"}, "task": "answer",
-			"data_class": "internal", "earlier_sources": true,
+			"data_class": "internal", "earlier_sources": true, "remember": []string{},
 		})
 	})
 	stage.knowledge.Find(func(standin.Search) standin.Hits { return standin.Hits{} })

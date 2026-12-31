@@ -5,9 +5,11 @@ package asking
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/composing"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/preferences"
@@ -47,7 +49,23 @@ func (r *recall) result() ([]preferences.Preference, error) {
 	return preferences.Fitting(r.found), r.err
 }
 
-// follow puts the preferences into the brief, which has a class for everything else that is in it.
+// entry returns the entry that has a text already, if the memory knows one. It waits for the memory, but does
+// not hurry it.
+func (r *recall) entry(ctx context.Context, text string) (wire.ID, bool) {
+	select {
+	case <-r.done:
+	case <-ctx.Done():
+		return "", false
+	}
+	for _, each := range r.found {
+		if strings.EqualFold(each.Text, text) {
+			return each.ID, true
+		}
+	}
+	return "", false
+}
+
+// follow adds the preferences to the brief, which has a class for everything else that is in it.
 func (w *Work) follow(remembered *recall, brief *composing.Brief, class catalogue.Class) {
 	wishes, err := remembered.result()
 	if err != nil {

@@ -4,6 +4,7 @@ package conversations
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -32,6 +33,10 @@ type Owner struct {
 	Area   wire.Area
 }
 
+// written are the channels in which people write themselves. Behind the others there can be a program that writes
+// for its person.
+var written = []string{"web", "teams", "slack"}
+
 // Conversation is a conversation without its turns.
 type Conversation struct {
 	ID    wire.ID
@@ -50,6 +55,10 @@ type Conversation struct {
 	// Closed is when it ended for the person; zero while it is open.
 	Closed time.Time
 }
+
+// Personal reports whether what comes in this conversation are the words of the person, as far as the channel
+// shows it.
+func (c Conversation) Personal() bool { return slices.Contains(written, c.Channel) }
 
 // Turn is a question with its answer.
 type Turn struct {

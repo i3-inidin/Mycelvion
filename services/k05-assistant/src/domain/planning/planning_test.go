@@ -55,7 +55,7 @@ func classes(t *testing.T) *catalogue.Catalogue {
 }
 
 const simple = `{"question": "When does the office in Tartu open?", "queries": ["opening hours office Tartu"],
-	"task": "answer", "data_class": "public", "earlier_sources": false}`
+	"task": "answer", "data_class": "public", "earlier_sources": false, "remember": []}`
 
 func TestAFollowUpQuestionBecomesAFullOne(t *testing.T) {
 	from := &model{answer: simple}
@@ -131,16 +131,56 @@ func TestSourcesOfEarlierAnswersNeedEarlierAnswers(t *testing.T) {
 	}
 }
 
+func TestAPersonCanAskNothing(t *testing.T) {
+	from := &model{answer: strings.Replace(simple, `["opening hours office Tartu"]`, "[]", 1)}
+	question := planning.Question{Text: "Thank you.", Earlier: []conversations.Turn{{}}}
+	plan, err := planning.New(from).Plan(t.Context(), classes(t), question)
+	if err != nil || plan.Asks() || plan.Class() != planning.Simple {
+		t.Errorf("the plan is %+v, %v", plan, err)
+	}
+	from.answer = strings.Replace(from.answer, "false", "true", 1)
+	if plan, err = planning.New(from).Plan(t.Context(), classes(t), question); err != nil || !plan.Asks() {
+		t.Errorf("for earlier sources the plan is %+v, %v", plan, err)
+	}
+}
+
+// Only what the person has written counts as theirs, not what the model makes of it or has from elsewhere.
+func TestAWishIsAQuoteOfTheQuestion(t *testing.T) {
+	earlier := conversations.Turn{Answer: answers.Answer{
+		Claims: []answers.Claim{{Text: "Everybody takes the train."}},
+	}}
+	for name, each := range map[string]struct {
+		question, wishes string
+		own              []string
+		unclear          bool
+	}{
+		"nothing":           {"When?", `[]`, nil, false},
+		"a quote":           {"When? And be very brief.", `["be very brief"]`, []string{"be very brief"}, false},
+		"another form":      {"Remember: be\n very  brief", `["Be very brief."]`, []string{"Be very brief."}, false},
+		"other words":       {"I like lists.", `["The person likes lists"]`, nil, true},
+		"an earlier answer": {"Remember that.", `["Everybody takes the train."]`, nil, true},
+		"one of two":        {"Be brief, please.", `["Be brief", "No tables"]`, []string{"Be brief"}, true},
+		"no words at all":   {"When?", `["."]`, nil, false},
+	} {
+		from := &model{answer: strings.Replace(simple, "[]", each.wishes, 1)}
+		question := planning.Question{Text: each.question, Earlier: []conversations.Turn{earlier}}
+		plan, err := planning.New(from).Plan(t.Context(), classes(t), question)
+		if err != nil || !slices.Equal(plan.Remember, each.own) || plan.Unclear != each.unclear {
+			t.Errorf("%s: the plan is %+v, %v", name, plan, err)
+		}
+	}
+}
+
 func TestWhatIsNoPlanIsNotRepaired(t *testing.T) {
 	for name, answer := range map[string]string{
 		"no JSON":           "Sure, here is the plan.",
 		"an unknown field":  strings.Replace(simple, "{", `{"comment": "none", `, 1),
 		"a missing field":   strings.Replace(simple, `"task": "answer",`, "", 1),
-		"no query":          strings.Replace(simple, `["opening hours office Tartu"]`, "[]", 1),
 		"four queries":      strings.Replace(simple, `["opening hours office Tartu"]`, `["1", "2", "3", "4"]`, 1),
 		"an unknown task":   strings.Replace(simple, `"answer"`, `"delete"`, 1),
 		"an unknown class":  strings.Replace(simple, `"public"`, `"secret"`, 1),
 		"a very long query": strings.Replace(simple, "opening hours", strings.Repeat("x", 1000), 1),
+		"six wishes":        strings.Replace(simple, "[]", `["1", "2", "3", "4", "5", "6"]`, 1),
 	} {
 		from := &model{answer: answer}
 		plan, err := planning.New(from).Plan(t.Context(), classes(t), planning.Question{Text: "When?"})
