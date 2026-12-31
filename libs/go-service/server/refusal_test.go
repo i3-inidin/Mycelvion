@@ -69,7 +69,10 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 }
 
 func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
+	kept := &recorder{}
 	running := start(t, func(settings *server.Settings) {
+		// This reason asks for an entry, which a stranger must not get.
+		settings.Recorder, settings.Unknown = kept, "forbidden.edge"
 		settings.UnknownForm = func(request *http.Request) server.Form {
 			if request.URL.Path != "/page" {
 				return nil
@@ -91,12 +94,17 @@ func TestARequestForSomethingUnknownCanHaveAFormOfItsOwn(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = response.Body.Close()
-		if response.StatusCode != http.StatusNotFound || response.Header.Get("Content-Type") != expected {
+		if response.StatusCode != http.StatusForbidden || response.Header.Get("Content-Type") != expected {
 			t.Errorf("%s: status %d, %s", path, response.StatusCode, response.Header.Get("Content-Type"))
 		}
-		if record := <-running.records; record.Code != "k09.invalid.not_found" {
-			t.Errorf("%s: the record says %q", path, record.Code)
+		record := <-running.records
+		if record.Code != "k09.forbidden.edge" || record.Run == "" ||
+			response.Header.Get(callctx.HeaderRun) != record.Run {
+			t.Errorf("%s: the record says %q in the run %q", path, record.Code, record.Run)
 		}
+	}
+	if len(kept.refusals) != 0 {
+		t.Errorf("recorded %v", kept.refusals)
 	}
 }
 
