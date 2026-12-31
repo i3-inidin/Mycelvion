@@ -100,7 +100,26 @@ func (o *office) invalidates(kind string, derivative wire.ID) {
 	}
 }
 
-// K09 names invalid statements only in an event.
+// An answer cites a statement by its own ID, so the original that is deleted does not lead to it. The unit gets
+// no events here, only the deletion log.
+func TestALostEventAboutAStatementIsMadeGood(t *testing.T) {
+	t.Parallel()
+	stage := startWith(t, quick)
+	statement := standin.Kept("reviewed", "Book early.")
+	stage.knowledge.Release(standin.Original("Take the train."), statement)
+	stage.models.Set(standin.Draft, both)
+	_, id := stage.ask("", question)
+	stage.knowledge.DeleteWith(wire.NewID(), wire.NewID(), statement.Statement.ID)
+	stage.loses(id)
+	if left := stage.kept(id); len(left.Claims) != 1 || left.Claims[0].Text != "Take the train." {
+		t.Errorf("the answer is %+v", left)
+	}
+	if fields := stage.written("k05.conversation", ""); fields["original"] != string(statement.Statement.ID) {
+		t.Errorf("the entry says %v", fields)
+	}
+}
+
+// K09 says at once in an event that a statement is not valid any more.
 func TestAClaimGoesWithItsStatement(t *testing.T) {
 	t.Parallel()
 	o := opens(t)
