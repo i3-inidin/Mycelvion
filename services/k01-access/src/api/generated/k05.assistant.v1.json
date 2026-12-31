@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k05-assistant.openapi.yaml contracts/k05-assistant.schemas.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k05.assistant.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k06",
@@ -435,13 +435,39 @@
    "id": "health",
    "method": "GET",
    "path": "/v1/health",
-   "summary": "",
-   "security": [],
-   "parameters": [],
+   "summary": "How the instance that answers is, only for K15",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k15"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.health.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.health.parameter.Mycelvion-Run"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.health.200"
+    },
+    "403": {
+     "application/problem+json": "op.health.403"
+    },
+    "503": {
+     "application/problem+json": "op.health.503"
     }
    }
   }
@@ -1244,6 +1270,9 @@
    },
    "op.health.200": {
     "type": "object",
+    "required": [
+     "state"
+    ],
     "properties": {
      "state": {
       "type": "string",
@@ -1254,6 +1283,18 @@
       ]
      }
     }
+   },
+   "op.health.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.health.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.health.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.health.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    }
   }
  }
