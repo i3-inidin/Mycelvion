@@ -4,7 +4,6 @@ package records
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,6 +17,14 @@ const (
 	numbering = "deletions"
 
 	watermark = "SELECT coalesce(max(sequence), 0) FROM deletion"
+	// The number 0 stands for the time before all deletions, so that a missing first one is noticed too.
+	unbroken = `WITH whole AS (
+  SELECT min(number) AS number FROM (SELECT 0 AS number UNION ALL SELECT sequence FROM deletion) AS known
+  WHERE NOT EXISTS (SELECT FROM deletion WHERE sequence = known.number + 1)
+)
+SELECT coalesce((SELECT deleted FROM deletion JOIN whole ON sequence = number), 'epoch'),
+  coalesce(max(sequence) - min(sequence) + 1 - count(*), 0) FROM deletion`
+
 	deletions = `SELECT sequence, object, reason, coalesce(request::text, ''), deleted, evidence,
   ARRAY(SELECT DISTINCT derivative.id::text FROM derivative
     JOIN derivative_input ON derivative_input.derivative = derivative.id
@@ -45,9 +52,6 @@ WHERE object.id = given.object AND deletion IS NULL`
 	forgetRevisions = "UPDATE revision SET key = '', wrapped = '', description = '' WHERE object = ANY($1::uuid[])"
 )
 
-// errGone is returned for the deletion of an object that is deleted already.
-var errGone = errors.New("the object is deleted already")
-
 // Watermark returns the number of the last deletion, or 0.
 func (d *Database) Watermark(ctx context.Context) (last int64, err error) {
 	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -66,6 +70,15 @@ func (d *Database) LastDeletion(ctx context.Context) (last int64, err error) {
 		return tx.QueryRow(ctx, watermark).Scan(&last)
 	})
 	return last, err
+}
+
+// Unbroken returns when the last deletion was up to which no number is missing, and how many numbers are
+// missing between the first and the last one.
+func (d *Database) Unbroken(ctx context.Context) (until time.Time, missing int64, err error) {
+	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, unbroken).Scan(&until, &missing)
+	})
+	return until, missing, err
 }
 
 // Deletions returns the next deletions after a number, in their order.
@@ -124,22 +137,11 @@ func (d *Database) Erased(ctx context.Context, source wire.ID, name string, cont
 	return was, err
 }
 
-// Delete deletes objects that are there, all or none. Their names, their readers and the keys of their
-// originals are gone with this change, and what was made from them is invalid; the work Remove takes them
-// out of the other stores.
+// Delete enters deletions into the log, all or none; no object can be deleted twice. The names of the
+// objects, their readers and the keys of their originals are gone with this change, and what was made from
+// them is invalid; the work Remove takes them out of the other stores. After a restore the log can also get
+// deletions of objects that the database does not know.
 func (d *Database) Delete(ctx context.Context, deletions ...knowledge.Deletion) error {
-	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		there, err := enter(ctx, tx, deletions)
-		if err == nil && there != int64(len(deletions)) {
-			err = errGone
-		}
-		return err
-	})
-}
-
-// enter writes deletions into the log and lets go what goes with them. It returns how many of the objects
-// were there.
-func enter(ctx context.Context, tx pgx.Tx, deletions []knowledge.Deletion) (there int64, err error) {
 	count := len(deletions)
 	numbers, times := make([]int64, count), make([]time.Time, count)
 	objects, reasons := make([]string, count), make([]string, count)
@@ -149,20 +151,21 @@ func enter(ctx context.Context, tx pgx.Tx, deletions []knowledge.Deletion) (ther
 		objects[index], reasons[index] = string(each.Object), string(each.Reason)
 		requests[index], places[index] = string(each.Request), each.Evidence.Form()
 	}
-	_, err = tx.Exec(ctx, saveDeletions, numbers, objects, reasons, requests, times, places)
-	if err != nil {
-		return 0, err
-	}
-	marked, err := tx.Exec(ctx, forgetObjects, objects, numbers)
-	if err != nil {
-		return 0, err
-	}
-	for _, step := range []string{forgetRights, forgetRevisions, invalidateMade, orderRemoval, forgetWork} {
-		if _, err := tx.Exec(ctx, step, objects); err != nil {
-			return 0, err
+	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, saveDeletions, numbers, objects, reasons, requests, times, places)
+		if err != nil {
+			return err
 		}
-	}
-	return marked.RowsAffected(), nil
+		if _, err := tx.Exec(ctx, forgetObjects, objects, numbers); err != nil {
+			return err
+		}
+		for _, step := range []string{forgetRights, forgetRevisions, invalidateMade, orderRemoval, forgetWork} {
+			if _, err := tx.Exec(ctx, step, objects); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // readDeletion reads a row of the query deletions.

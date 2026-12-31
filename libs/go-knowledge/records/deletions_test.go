@@ -77,14 +77,45 @@ func TestTheLogNamesEveryDeletionWithItsStatements(t *testing.T) {
 func TestSeveralDeletionsAreAllThereOrNone(t *testing.T) {
 	database, wiki := known(t)
 	made := save(t, database, wiki, item, wire.SHA256([]byte("content")))
-	err := database.Delete(t.Context(),
-		knowledge.Deletion{Sequence: 1, Object: made.object.ID, Reason: knowledge.Erasure, Evidence: proof(9)},
-		knowledge.Deletion{Sequence: 2, Object: wire.NewID(), Reason: knowledge.Erasure, Evidence: proof(10)})
-	if err == nil {
-		t.Error("an object that nobody knows is deleted")
+	first := knowledge.Deletion{Sequence: 1, Object: made.object.ID, Reason: knowledge.Erasure, Evidence: proof(9)}
+	twice := first
+	twice.Sequence = 2
+	if err := database.Delete(t.Context(), first, twice); err == nil {
+		t.Error("an object is deleted twice")
 	}
 	check(t, database, made)
 	logged(t, database, 0, 10, nil)
+}
+
+func TestTheLogKnowsWhatIsMissing(t *testing.T) {
+	database, _ := known(t)
+	start := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	enter := func(number int) {
+		t.Helper()
+		err := database.Delete(t.Context(), knowledge.Deletion{
+			Sequence: int64(number), Object: wire.NewID(), Reason: knowledge.DeletedInSource,
+			Time: start.Add(time.Duration(number) * time.Hour), Evidence: proof(9),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	unbroken := func(expected time.Time, count int64) {
+		t.Helper()
+		until, missing, err := database.Unbroken(t.Context())
+		if err != nil || !until.Equal(expected) || missing != count {
+			t.Errorf("no number is missing until %v, then %d, %v", until, missing, err)
+		}
+	}
+	unbroken(time.Unix(0, 0), 0)
+	enter(3)
+	enter(4)
+	// Whether there were others before the first one, the log cannot know.
+	unbroken(time.Unix(0, 0), 0)
+	enter(1)
+	unbroken(start.Add(time.Hour), 1)
+	enter(2)
+	unbroken(start.Add(4*time.Hour), 0)
 }
 
 func TestReadersDoNotWaitForADeletion(t *testing.T) {

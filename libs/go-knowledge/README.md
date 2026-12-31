@@ -9,7 +9,7 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 | `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, questions, derivatives, work that waits, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
-| `deletion` | The one way to delete objects: next numbers, proof, effect, events |
+| `deletion` | The one way to delete objects: next numbers, proof, effect, events. At the start of a unit the replay of what its database has lost |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
 | `fulltext` | Passages in OpenSearch, one index per area and generation: put, find by words, hide, remove |
 | `vectors` | The same passages with their vectors in Qdrant, one collection per area and generation: put, find by meaning, remove |
