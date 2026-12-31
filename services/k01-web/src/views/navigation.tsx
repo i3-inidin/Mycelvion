@@ -2,10 +2,11 @@
 
 import type { MouseEvent } from "react";
 
-import type { Inbox, InboxState } from "../domain/messages/inbox.ts";
+import type { CountState, Inbox } from "../domain/messages/inbox.ts";
 import { MESSAGES, type Places, QUESTIONS } from "../domain/places.ts";
 import { filled, type Texts } from "../languages/languages.ts";
 import { useTexts } from "./language.ts";
+import { timeOf } from "./times.ts";
 import { useChanging } from "./use-changing.ts";
 
 /** What the navigation needs. */
@@ -19,7 +20,7 @@ export interface NavigationProps {
 /** Leads to every page, and says how many messages the person has not seen. */
 export function Navigation({ inbox, page, places }: NavigationProps) {
   const texts = useTexts();
-  const state = useChanging(inbox.state);
+  const state = useChanging(inbox.count);
 
   function wayTo(to: string, name: string) {
     return (
@@ -47,19 +48,21 @@ export function Navigation({ inbox, page, places }: NavigationProps) {
 }
 
 /** Returns the name of the messages, with everything about them that the person has to know. */
-function nameOf(state: InboxState, { code, messages, navigation }: Texts): string {
+function nameOf(state: CountState, { code, messages, navigation }: Texts): string {
   if (state.kind === "looking") {
     return messages.heading;
   }
   if (state.kind === "failed") {
     return `${messages.heading} (${navigation.unknown})`;
   }
-  const { unseen, elsewhere } = state.part;
+  const { unseen, elsewhere } = state.count;
   const others = elsewhere.reduce((sum, each) => sum + each.unseen, 0);
   const numbers = new Intl.NumberFormat(code);
   const about = [
     ...(unseen > 0 ? [filled(navigation.unseen, { number: numbers.format(unseen) })] : []),
     ...(others > 0 ? [filled(navigation.elsewhere, { number: numbers.format(others) })] : []),
+    // Without its age, an old count would look like the one of now.
+    ...(state.isOld ? [filled(navigation.as_of, { time: timeOf(state.asOf, code) })] : []),
   ];
   return about.length === 0 ? messages.heading : `${messages.heading} (${about.join(", ")})`;
 }
