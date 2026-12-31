@@ -60,6 +60,23 @@ func TestAContradictionHaltsItsArea(t *testing.T) {
 	})
 }
 
+// People put an area right that halts, one set after the other. So an instance loads a version there although
+// it could not even read another set.
+func TestAnInstanceIsPreparedInAnAreaThatHalts(t *testing.T) {
+	inTime(t, func(t *testing.T, store *meeting) {
+		damaged, next := approved(t, "sales", 1), approved(t, "sales", 1)
+		damaged.Set, damaged.Policies = "damaged", damaged.Policies+" changed"
+		store.enforce(damaged)
+		store.know(next)
+		store.change(func() { store.disputed = map[wire.Area]error{"sales": lifecycle.ErrUnproven} })
+		member := store.join(t)
+		member.halts("sales")
+		if _, err := member.Prepare(t.Context(), "sales", 1); err != nil {
+			t.Errorf("%v, heard %q", err, member.heard())
+		}
+	})
+}
+
 // The rules in the book are from the last comparison. They go on without another one until somebody changes
 // the rules: nobody takes over what the evidence chain has not confirmed.
 func TestWithoutTheEvidenceChainNobodyTakesOverRules(t *testing.T) {

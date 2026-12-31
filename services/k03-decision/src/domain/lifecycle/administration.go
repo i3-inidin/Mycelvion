@@ -34,6 +34,9 @@ type Store interface {
 	Report(ctx context.Context, set string) (*Report, error)
 }
 
+// Stored returns the versions in force in an area as the store has them; Store.Active does.
+type Stored func(ctx context.Context, area wire.Area) ([]Version, error)
+
 // Evidence proves a step in the evidence chain. An error means that the step must not take place.
 type Evidence interface {
 	RecordStep(ctx context.Context, step Step) (wire.EvidenceRef, error)
@@ -46,6 +49,9 @@ type Proofs interface {
 	Approved(ctx context.Context, version Version) error
 	// Last returns the area of a set and its highest number so far, or zero for a new name.
 	Last(ctx context.Context, set string) (wire.Area, int, error)
+	// Proven returns the versions in force in an area about which store and chain agree, and the sets about
+	// which they do not. It asks for what is stored again when somebody changes the rules meanwhile.
+	Proven(ctx context.Context, area wire.Area, stored Stored) ([]Version, map[string]Dispute, error)
 }
 
 // Decider answers questions to K03; decision.Engine does.
@@ -79,7 +85,7 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 	version := Version{
 		Content: content, Tier: policy.Area, State: Proposed, Hash: hash, ProposedBy: call.Token.Subject,
 	}
-	others, err := a.Store.Active(ctx, content.Area)
+	others, _, err := a.Proofs.Proven(ctx, content.Area, a.Store.Active)
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +104,12 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 		if last > 0 && area != content.Area {
 			return Step{}, Flaws{"the name " + content.Set + " belongs to a set of another area"}
 		}
-		if content.BasedOn != active(known) {
-			return Step{}, ErrVersion
+		proven, disputed, err := a.Proofs.Proven(ctx, content.Area, a.Store.Active)
+		if err != nil {
+			return Step{}, err
+		}
+		if base := inForce(content.Set, proven, disputed); content.BasedOn != base {
+			return Step{}, WrongBase{base}
 		}
 		version.Number = last + 1
 		return a.keepRules(ctx, ToPropose, &version)
@@ -188,9 +198,13 @@ func (a *Administration) settle(
 	return &settled, nil
 }
 
-// keepRules proves a step that leaves the rules in force as they are.
+// keepRules proves a step that leaves the rules in force as they are. The entry does not name them when this
+// instance is not certain of them: in an area that halts, or while it is behind the others.
 func (a *Administration) keepRules(ctx context.Context, change Change, version *Version) (Step, error) {
 	rules, err := a.Rules.InForce(version.Area)
+	if errors.Is(err, decision.ErrOutdated) {
+		return a.prove(ctx, change, version, "")
+	}
 	if err != nil {
 		return Step{}, err
 	}

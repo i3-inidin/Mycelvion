@@ -73,6 +73,12 @@ func (w *world) inForce(context.Context) ([]lifecycle.Version, error) {
 	return found, w.noStore
 }
 
+// inArea returns what the store has in an area at this moment.
+func (w *world) inArea(ctx context.Context, area wire.Area) ([]lifecycle.Version, error) {
+	found, err := w.inForce(ctx)
+	return slices.DeleteFunc(found, func(version lifecycle.Version) bool { return version.Area != area }), err
+}
+
 // write adds an entry to the chain. Its place gives it its hash.
 func (w *world) write(proof Proof) {
 	proof.Leaf = wire.SHA256([]byte(strconv.Itoa(len(w.chain))))

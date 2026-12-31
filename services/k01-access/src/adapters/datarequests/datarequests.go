@@ -10,30 +10,30 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/personal"
 )
 
 // asItWas says why K01 corrects or leaves out nothing by itself.
-const asItWas = "a session says when somebody has signed in and where they work, so there is nothing to correct"
+const asItWas = "sessions and messages say what has happened, so there is nothing that K01 could correct"
 
 // Kept is what K01 keeps about people; postgres.People does.
 type Kept interface {
 	// Named reports whether something names a person.
 	Named(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) (bool, error)
 	// Export returns a page of what K01 has about a person: the records that follow another one, or the
-	// first.
-	Export(ctx context.Context, tx pgx.Tx, person wire.Pseudonym, after wire.ID) (personal.Page, error)
+	// first. The second function says who it is, or why nobody gets it.
+	Export(
+		ctx context.Context, after wire.ID, whose func(ctx context.Context, tx pgx.Tx) (wire.Pseudonym, error),
+	) (personal.Page, error)
 	// Erase takes everything away that names a person, and reports whether there was something.
 	Erase(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) (bool, error)
 }
 
-// Requests are those that K17 has sent, in the database of the unit.
+// Requests are those that K17 has sent.
 type Requests struct {
-	holder   *privacy.Holder
-	database *store.Store
-	kept     Kept
+	holder *privacy.Holder
+	kept   Kept
 }
 
 // Follow lets the unit carry out the requests of people from now on.
@@ -45,20 +45,15 @@ func Follow(base *unit.Base, parts privacy.Parts, kept Kept) (*Requests, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &Requests{holder, parts.Database, kept}, nil
+	return &Requests{holder, kept}, nil
 }
 
 // Export implements api.Requests.
-func (r *Requests) Export(ctx context.Context, request *server.Request) (page personal.Page, err error) {
-	err = r.database.Read(ctx, func(tx pgx.Tx) error {
-		person, err := r.holder.Person(ctx, tx, request)
-		if err != nil {
-			return err
-		}
-		page, err = r.kept.Export(ctx, tx, person, wire.ID(request.Query.Get("after")))
-		return err
-	})
-	return page, err
+func (r *Requests) Export(ctx context.Context, request *server.Request) (personal.Page, error) {
+	whose := func(ctx context.Context, tx pgx.Tx) (wire.Pseudonym, error) {
+		return r.holder.Person(ctx, tx, request)
+	}
+	return r.kept.Export(ctx, wire.ID(request.Query.Get("after")), whose)
 }
 
 // duties has what K01 does for each kind of request.

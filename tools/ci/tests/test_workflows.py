@@ -31,9 +31,15 @@ class Queue(unittest.TestCase):
         group = "${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}"
         for path in WORKFLOWS.glob("*.yml"):
             workflow = path.read_text(encoding="utf-8")
-            if "\n  pull_request:\n" in workflow:
+            if "\n  pull_request:\n" in workflow and path.name != "acceptance.yml":
                 with self.subTest(workflow=path.name):
                     self.assertIn(f"\n  group: {group}\n  cancel-in-progress: true\n", workflow)
+
+    def test_the_acceptance_on_main_is_never_ended(self) -> None:
+        # A pull request has one run at a time here, too. On main the runs wait for each other.
+        group = "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
+        ends = "${{ github.event_name == 'pull_request' }}"
+        self.assertIn(f"\n  group: {group}\n  cancel-in-progress: {ends}\n", text("acceptance"))
 
 
 if __name__ == "__main__":

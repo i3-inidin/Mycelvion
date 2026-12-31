@@ -41,6 +41,7 @@ type policySet struct {
 	ProposedBy wire.Pseudonym   `json:"proposed_by"`
 	ApprovedBy wire.Pseudonym   `json:"approved_by"`
 	Evidence   wire.EvidenceRef `json:"evidence"`
+	Disputed   string           `json:"disputed"`
 }
 
 // administrators runs the unit with Anna and Bob as policy administrators of the area sales.
