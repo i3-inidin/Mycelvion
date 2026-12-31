@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Questions by meaning: the vectors are searched together with the words, and both lists become one. The answer says when one of the two is missing.
 - Administrators see how many items of a source its connector could not deliver.
 - The deletions after a number, for K05, K12 and K17. Each names the statements that became invalid with it.
+- At its start the unit carries out the erasures that a restored database has lost, before it answers anything.
 - Erasures that K17 has decided about: all objects of a request or none, each with its number, its proof and its events.
 
 ### Changed

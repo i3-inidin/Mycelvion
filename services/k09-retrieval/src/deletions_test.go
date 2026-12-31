@@ -14,6 +14,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 )
@@ -182,5 +184,37 @@ func TestWhoFollowsTheDeletionsMissesNone(t *testing.T) {
 		if numbers, watermark := read(step.query); !slices.Equal(numbers, step.expected) || watermark != 3 {
 			t.Errorf("%v finds %v until %d", step.query, numbers, watermark)
 		}
+	}
+}
+
+func TestNothingErasedIsGivenOutAfterARestore(t *testing.T) {
+	stage := furnish(t)
+	object, _ := stage.put("Trips are free.", nil)
+	_, kept := stage.put("Trips are long.", nil)
+	if err := stage.unit.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	// The erasure is proven, and the restored database does not know it.
+	calls := stage.Client("k09", evidence.Provider(stage.Chain.Address), nil)
+	_, err := evidence.NewWriter("k09", calls, servicetest.Catalogue(t, "k09")).Write(
+		servicetest.Run(t), evidence.Entry{Type: "w.deletion", Fields: map[string]any{
+			"original": object, "reason": knowledge.Erasure, "request": wire.NewID(), "deletion_sequence": 1,
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage.Chain.Fail("halted.provider")
+	stage.unit = stage.Start(component(), stage.settings)
+	stage.address = "https://" + stage.unit.Log.Attribute(t, "ready", "address")
+	person := stage.as(employee, area)
+	knowledgetest.Await(t, "the refusal", func() bool {
+		refused := person.call(question, "retrieve", asking("trips", nil), nil)
+		return refused != nil && refused.Code == "k09.halted.deletions"
+	})
+	stage.Chain.Fail("")
+	stage.unit.Address()
+	found := stage.ask(employee, "trips")
+	if len(found.Evidence) != 1 || found.Evidence[0].Passage != kept || found.Snapshot.Watermark != 1 {
+		t.Errorf("after the restore the answer is %+v", found)
 	}
 }

@@ -35,6 +35,8 @@ type stage struct {
 	// settings are those of the unit.
 	settings map[string]string
 	unit     *trusttest.Unit
+	// address is that of the unit, also when it is not ready.
+	address string
 	// events are those that K12 gets.
 	events *knowledgetest.Listener
 }
@@ -68,7 +70,7 @@ func prepare(t *testing.T, subjects ...string) *stage {
 func (s *stage) run() {
 	s.t.Helper()
 	s.unit = s.Start(component(), s.settings)
-	s.unit.Address()
+	s.address = s.unit.Address()
 }
 
 // expect waits for the next event, which must be of a type, and reads its data.
@@ -100,7 +102,7 @@ func (s *stage) with(token callctx.Token) *caller {
 // from returns the calls of a component, for the person of a token or on its own account.
 func (s *stage) from(workload string, token *callctx.Token) *caller {
 	s.t.Helper()
-	provider := client.Provider{Workload: "k09", Address: s.unit.Address(), Contract: api.Retrieval}
+	provider := client.Provider{Workload: "k09", Address: s.address, Contract: api.Retrieval}
 	if token == nil {
 		return &caller{s, s.Client(workload, provider, nil), nil}
 	}

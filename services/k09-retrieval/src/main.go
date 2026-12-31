@@ -54,17 +54,17 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
 		Problems:  api.Catalogue, Log: base.Log,
 	}
-	settings := kernel.Guarded(kernel.Halts(false))
+	halts := kernel.Halts(false)
+	settings := kernel.Guarded(halts)
 	database, err := records.Open(ctx, base)
 	if err != nil {
 		return nil, err
 	}
 	told := journal.Attach(base, database, bus)
 	changes.Records, changes.Journal, questions.Records = database, told, database
-	erasures := &erasure.Service{
-		Records: database, Deletions: &deletion.Service{Records: database, Chain: chain, Journal: told},
-		Problems: api.Catalogue,
-	}
+	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
+	erasures := &erasure.Service{Records: database, Deletions: deletions, Problems: api.Catalogue}
+	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	handlers := api.Administration(database, decisions, changes)
 	maps.Copy(handlers, api.Questions(questions))
 	maps.Copy(handlers, api.Deletions(database, erasures))
