@@ -76,6 +76,9 @@ type Settings struct {
 	// Unknown is the reason of the refusal when no contract has the operation; empty means
 	// invalid.not_found. A unit has another one as long as its component is not there yet.
 	Unknown string
+	// UnknownForm returns the form of that refusal for a request, or nil when it is sent as a problem. It
+	// is for a unit that people open in a browser.
+	UnknownForm func(request *http.Request) Form
 	// BodyLimit, InFlight and Streams bound the size of a request, the requests at a time and the
 	// open streams; zero means the standard value.
 	BodyLimit int64
@@ -219,6 +222,9 @@ func (s *Server) process(
 ) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
+		if s.settings.UnknownForm != nil {
+			record.form = s.settings.UnknownForm(r)
+		}
 		return nil, s.settings.Catalogue.New(s.settings.Unknown)
 	}
 	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]

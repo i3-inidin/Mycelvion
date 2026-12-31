@@ -39,6 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A part of a unit can wait until the unit is ready for the first time.
 - Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
 - `door.Problem` and `door.Problems`: the form of errors for callers from outside, without their origin, for every unit with an outer door.
+- `UnknownForm`: a request that no contract knows can get its refusal in a form of its own, such as a page for a browser.
 
 ### Changed
 
