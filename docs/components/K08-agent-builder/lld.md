@@ -153,9 +153,11 @@ A hidden case cannot be decided, because nobody may see what the agent did in it
 
 ## 5. Publishing
 
-`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state (`k08.conflict.not_passed`). The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
+`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state, definition and test set, with reason `publish` (`k08.conflict.not_passed`). The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
 
-K04 asks K08 for the run when somebody requests the admission, and compares the hash of the manifest. The run therefore stays as long as the version.
+K04 asks K08 for the run when somebody requests the admission, and compares the hash of the manifest. The run therefore stays as long as the version. A published draft cannot be changed, tested or deleted.
+
+K04 decides, checks the manifest and proves the version for the person who publishes; K08 passes on what it refuses, in its words. A number that the entry has already is `k08.conflict.version_exists`, with one exception: when K04 has the version with this very content and run, an earlier attempt broke off after K04 had taken it, and publishing goes on from there.
 
 ---
 

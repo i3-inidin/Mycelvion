@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strconv"
 	"sync"
@@ -12,11 +13,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/tests/standin"
 )
 
 // listed is an entry as K04 answers it, and the key with which somebody has registered it.
@@ -42,20 +43,20 @@ type directory struct {
 	versions map[string]members
 	// failure is the reason with which every operation fails.
 	failure string
-	// refusal is the reason with which K04 refuses a registration.
+	// refusal is the reason with which K04 refuses to register something.
 	refusal string
 }
 
 // newDirectory serves a K04 without entries and returns its address.
 func newDirectory(t *testing.T, kernel *trusttest.Kernel) (*directory, string) {
 	t.Helper()
-	made := &directory{t: t, catalogue: servicetest.Catalogue(t, "k04"), versions: map[string]members{}}
+	made := &directory{t: t, catalogue: standin.RegistryErrors(), versions: map[string]members{}}
 	return made, kernel.Serve("k04", server.Settings{
 		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k04"),
 		Provided: []server.Provided{{Contract: registry.Contract, Handlers: server.Handlers{
 			"listEntries": made.locked(made.list), "registerEntry": made.locked(made.register),
 			"getEntry": made.locked(made.entry), "getVersion": made.locked(made.version),
-			"checkAdmission": made.locked(made.check),
+			"checkAdmission": made.locked(made.check), "registerVersion": made.locked(made.publish),
 		}}},
 	})
 }
@@ -135,6 +136,30 @@ func (d *directory) version(request *server.Request) (*server.Answer, error) {
 	return nil, d.catalogue.New("invalid.not_found")
 }
 
+// publish adds a version, which never changes.
+func (d *directory) publish(request *server.Request) (*server.Answer, error) {
+	if d.refusal != "" {
+		return nil, d.catalogue.New(d.refusal, problem.WithDetail("K04 does not take the version"))
+	}
+	var wanted struct {
+		Version  string  `json:"version"`
+		Manifest members `json:"manifest"`
+		Note     string  `json:"change_note"`
+		Run      wire.ID `json:"test_run"`
+	}
+	if err := request.Decode(&wanted); err != nil {
+		return nil, err
+	}
+	name := request.Path["entry"] + "@" + wanted.Version
+	if d.versions[name] != nil {
+		return nil, d.catalogue.New("conflict.version_exists")
+	}
+	d.versions[name] = d.newVersion(wire.ID(request.Path["entry"]), wanted.Version, wanted.Manifest, members{
+		"change_note": wanted.Note, "test_run": wanted.Run, "created_by": request.Call.Token.Subject,
+	})
+	return server.JSON(http.StatusCreated, d.versions[name]), nil
+}
+
 // check says that every knowledge space with an entry is admitted, in its version 1.0.0.
 func (d *directory) check(request *server.Request) (*server.Answer, error) {
 	for _, each := range d.entries {
@@ -173,23 +198,33 @@ func (d *directory) fail(failure, refusal string) {
 	d.failure, d.refusal = failure, refusal
 }
 
-// addVersion adds a version of an entry, with some members changed.
-func (d *directory) addVersion(entry wire.ID, number string, manifest, changes members) {
-	d.t.Helper()
+// newVersion returns a version of an entry, with some members changed.
+func (d *directory) newVersion(entry wire.ID, number string, manifest, changes members) members {
 	text, err := wire.Canonical(manifest)
 	if err != nil {
-		d.t.Fatal(err)
+		d.t.Errorf("manifest of a version: %v", err)
 	}
 	made := members{
 		"entry": entry, "version": number, "manifest": manifest, "manifest_hash": wire.SHA256(text),
 		"origin": "human", "created": wire.Now(), "created_by": owner,
 	}
-	for name, value := range changes {
-		made[name] = value
-	}
+	maps.Copy(made, changes)
+	return made
+}
+
+// addVersion adds a version of an entry, with some members changed.
+func (d *directory) addVersion(entry wire.ID, number string, manifest, changes members) {
+	d.t.Helper()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.versions[string(entry)+"@"+number] = made
+	d.versions[string(entry)+"@"+number] = d.newVersion(entry, number, manifest, changes)
+}
+
+// versionOf returns a version of an entry, or nil.
+func (d *directory) versionOf(entry wire.ID, number string) members {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.versions[string(entry)+"@"+number]
 }
 
 // addSpace adds an admitted knowledge space.

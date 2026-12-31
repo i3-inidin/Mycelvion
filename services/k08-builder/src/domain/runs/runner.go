@@ -44,10 +44,11 @@ type Store interface {
 	Changes
 }
 
-// Neighbours are the components that do the work of a test.
+// Neighbours are the components that do what K08 does not do itself.
 type Neighbours struct {
-	Runtime Runtime
-	Judges  Judges
+	Runtime  Runtime
+	Judges   Judges
+	Registry Registry
 }
 
 // Runner does everything that a run needs after its beginning.

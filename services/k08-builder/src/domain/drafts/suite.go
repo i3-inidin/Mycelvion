@@ -65,7 +65,7 @@ type Ready struct {
 
 // Ready returns a draft for a test run, as it is now. K04 has to take its definition.
 func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error) {
-	draft, err := d.unpublished(ctx, book, id)
+	draft, err := d.Unpublished(ctx, book, id)
 	if err != nil {
 		return Ready{}, err
 	}

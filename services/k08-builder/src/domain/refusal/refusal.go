@@ -16,6 +16,8 @@ const (
 	WrongState      Reason = "conflict.state"
 	WrongRevision   Reason = "conflict.revision"
 	IncompleteSuite Reason = "conflict.incomplete_suite"
+	NotPassed       Reason = "conflict.not_passed"
+	VersionExists   Reason = "conflict.version_exists"
 	RunActive       Reason = "conflict.run_active"
 	KeyReused       Reason = "conflict.idempotency"
 	NotBuilt        Reason = "unavailable.not_built"
