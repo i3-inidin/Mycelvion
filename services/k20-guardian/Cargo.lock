@@ -893,6 +893,8 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tracing",
+ "unicode-normalization",
+ "unicode-properties",
  "x509-parser",
 ]
 

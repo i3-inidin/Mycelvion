@@ -2,6 +2,7 @@
 
 pub mod action_type;
 pub mod block;
+pub mod detect;
 pub mod guard;
 pub mod parameters;
 pub mod ports;
