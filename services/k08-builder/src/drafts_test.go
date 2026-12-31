@@ -13,6 +13,7 @@ import (
 )
 
 func TestANewAgentIsRegisteredBeforeItsDraft(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	wanted := request{by: owner, operation: "createDraft", key: "first", body: members{"agent": newAgent(nil)}}
 	var made, again, read drafts.Shown
@@ -45,6 +46,7 @@ func TestANewAgentIsRegisteredBeforeItsDraft(t *testing.T) {
 }
 
 func TestWhatTheRegistryRefusesIsRefusedInItsWords(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.directory.fail("", "invalid.request")
 	wanted := request{by: owner, operation: "createDraft", body: members{"agent": newAgent(nil)}}
@@ -54,6 +56,7 @@ func TestWhatTheRegistryRefusesIsRefusedInItsWords(t *testing.T) {
 }
 
 func TestADraftBeginsWithAVersion(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	entry := stage.begun(nil).Entry
 	stage.directory.addVersion(entry, "1.0.0", ofAgent(nil), nil)
@@ -74,7 +77,7 @@ func TestADraftBeginsWithAVersion(t *testing.T) {
 		"tests that nobody knows":     {members{"entry": entry, "version": "1.1.0"}, "invalid.request"},
 		"that of an AI client":        {members{"entry": entry, "version": "2.0.0"}, "invalid.request"},
 		"a version that is not there": {members{"entry": entry, "version": "3.0.0"}, "invalid.request"},
-		"a template":                  {members{"entry": entry, "template": "knowledge"}, "unavailable.not_built"},
+		"an unknown template":         {members{"entry": entry, "template": "poetry"}, "invalid.request"},
 	} {
 		if code := stage.do(request{by: owner, operation: "createDraft", body: each.body}, nil); code != each.want {
 			t.Errorf("%s: %q", name, code)
@@ -83,6 +86,7 @@ func TestADraftBeginsWithAVersion(t *testing.T) {
 }
 
 func TestADraftChangesOnlyOnTopOfWhatIsThere(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	made := stage.begun(nil)
 	change := request{
@@ -109,6 +113,7 @@ func TestADraftChangesOnlyOnTopOfWhatIsThere(t *testing.T) {
 }
 
 func TestTheRegistrySaysWhoSeesAndChangesADraft(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	made := stage.begun(nil)
 	for who, want := range map[wire.Pseudonym][2]string{
@@ -133,6 +138,7 @@ func TestTheRegistrySaysWhoSeesAndChangesADraft(t *testing.T) {
 }
 
 func TestARetiredAgentGetsNoDraft(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	made := stage.begun(nil)
 	stage.directory.change(made.Entry, func(entry *listed) { entry.State = "retired" })
@@ -150,6 +156,7 @@ func TestARetiredAgentGetsNoDraft(t *testing.T) {
 }
 
 func TestDraftsAreListedPageByPage(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	first := stage.begun(nil)
 	second := stage.begun(nil)

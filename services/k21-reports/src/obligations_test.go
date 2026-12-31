@@ -138,6 +138,33 @@ func TestAnAdmissionHasToBeRenewed(t *testing.T) {
 	})
 }
 
+// K21 does not know who may decide about a legal hold, so operations gets the reminder.
+func TestALegalHoldHasToBeReviewed(t *testing.T) {
+	stage, traffic := startWithEvents(t)
+	day := wire.At(time.Now().Add(-time.Hour))
+	about := map[string]any{"hold": some, "area": "works", "due": day}
+	traffic.tell("k17", "k17.legal-hold.review-due", about)
+	var owed obligations.Obligation
+	stage.wait("the reminder", func() bool {
+		owed = stage.owed(admin, "")[obligations.ReviewLegalHold]
+		return owed.Reference == some
+	})
+	if owed.Area != "works" || len(owed.Owners) != 0 || owed.Due.Sub(day.Time) != 14*24*time.Hour {
+		t.Errorf("owed %+v", owed)
+	}
+	for _, by := range []wire.Pseudonym{owner, outsider} {
+		if found := stage.owed(by, ""); len(found) != 0 {
+			t.Errorf("%s sees %+v", by, found)
+		}
+	}
+	traffic.tell("k17", "k17.legal-hold.reviewed", map[string]any{
+		"hold": some, "area": "works", "result": "kept", "evidence": proof,
+	})
+	stage.wait("the review", func() bool {
+		return stage.owed(admin, obligations.Met)[obligations.ReviewLegalHold].ID == owed.ID
+	})
+}
+
 func TestSomebodyLetsAnAgentRunAgain(t *testing.T) {
 	stage, traffic := startWithEvents(t)
 	traffic.tell("k20", "k20.blocked", blocked("mail.send"))

@@ -1,5 +1,4 @@
-// Both doors of the unit: the outer one as people, their programs and the customer's IDM find it, the
-// inner one as components do.
+// The outer door of the unit, as people, their programs and the customer's IDM find it.
 
 package main
 
@@ -9,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -19,7 +17,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -28,13 +25,12 @@ import (
 
 const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
 
-func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
-
 // entrance is a running unit with the browser of somebody outside.
 type entrance struct {
 	t       *testing.T
 	kernel  *trusttest.Kernel
 	unit    *trusttest.Unit
+	outside *servicetest.Outside
 	browser *http.Client
 	// home is the address of the installation, as everybody outside knows it.
 	home string
@@ -44,25 +40,45 @@ type entrance struct {
 	behind map[string]*provider
 }
 
-// enter runs the unit. The settings go before those of the stand-ins.
+// enter runs the unit in an installation of its own. The settings go before those of the stand-ins.
 func enter(t *testing.T, settings map[string]string) *entrance {
 	t.Helper()
-	kernel, outside := trusttest.New(t), servicetest.NewOutside(t, "mycelvion.example.org")
-	all := storetest.Settings(t, kernel.Installation)
-	all["OUTSIDE_LISTEN"], all["OUTSIDE_CERTIFICATE_FILE"] = "127.0.0.1:0", outside.File
-	directory, behind := play(t, kernel, "k02-directory", api.Directory), map[string]*provider{}
-	all["K02_DIRECTORY_ADDRESS"] = directory.address
-	for _, each := range api.Components {
-		behind[each.Workload] = play(t, kernel, each.Workload, each.Contract)
-		all[strings.ToUpper(each.Workload)+"_ADDRESS"] = behind[each.Workload].address
-	}
+	return enterAt(t, trusttest.New(t), settings)
+}
+
+// enterAt does so in an installation that the test has prepared.
+func enterAt(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *entrance {
+	t.Helper()
+	made := &entrance{t: t, kernel: kernel, home: kernel.Issuer.Address}
+	all := made.surroundings()
 	maps.Copy(all, settings)
-	started := kernel.Start(component(), all)
-	return &entrance{
-		t: t, kernel: kernel, unit: started, home: kernel.Issuer.Address,
-		browser:   outside.Browser(started.Log.Attribute(t, "outer door open", "address")),
-		directory: directory, assistant: behind["k05"], behind: behind,
+	made.unit = kernel.Start(component(), all)
+	made.anotherBrowser()
+	return made
+}
+
+// surroundings plays everything around the unit and returns the settings with which it finds that. The
+// event transport is not there, which must not stop it.
+func (e *entrance) surroundings() map[string]string {
+	e.t.Helper()
+	e.outside = servicetest.NewOutside(e.t, "mycelvion.example.org")
+	all := storetest.Settings(e.t, e.kernel.Installation)
+	all["OUTSIDE_LISTEN"], all["OUTSIDE_CERTIFICATE_FILE"] = "127.0.0.1:0", e.outside.File
+	all["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	e.directory, e.behind = play(e.t, e.kernel, "k02-directory", api.Directory), map[string]*provider{}
+	all["K02_DIRECTORY_ADDRESS"] = e.directory.address
+	for _, each := range api.Components {
+		e.behind[each.Workload] = play(e.t, e.kernel, each.Workload, each.Contract)
+		all[strings.ToUpper(each.Workload)+"_ADDRESS"] = e.behind[each.Workload].address
 	}
+	e.assistant = e.behind["k05"]
+	return all
+}
+
+// anotherBrowser goes on with a browser in which nobody has signed in.
+func (e *entrance) anotherBrowser() {
+	e.t.Helper()
+	e.browser = e.outside.Browser(e.unit.Log.Attribute(e.t, "outer door open", "address"))
 }
 
 // open lets the browser open an address, and returns the answer with its text.
@@ -201,19 +217,5 @@ func TestTheApplicationIsNotThereYet(t *testing.T) {
 	}
 	if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "frame-ancestors 'none'") {
 		t.Errorf("the page may be used by others: %q", policy)
-	}
-}
-
-func TestInsideOnlyTheAgentsOfOthersComeIn(t *testing.T) {
-	entrance := enter(t, nil)
-	provider := client.Provider{Workload: "k01", Address: entrance.unit.Address(), Contract: api.API}
-	operation, _ := api.API.Operation("requestAgent")
-	for caller, expected := range map[string]string{
-		"k05": "k01.forbidden.edge", "k06": "k01.unavailable.not_built",
-	} {
-		refusal, err := trial.Call(servicetest.Run(t), entrance.kernel.Client(caller, provider, nil), operation)
-		if err != nil || refusal == nil || refusal.Code != expected || refusal.Evidence == nil {
-			t.Errorf("%s gets %+v, %v", caller, refusal, err)
-		}
 	}
 }

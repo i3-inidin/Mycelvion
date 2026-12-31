@@ -37,7 +37,7 @@ func open(t *testing.T, attempt int) *stage {
 	catalogue := servicetest.Catalogue(t, "k11")
 	signing := keys.NewService(made.kernel.Client("k11", keys.Provider(made.kernel.Vault.Address), nil), catalogue)
 	calls := made.kernel.Client("k11", tokens.Provider(made.k19.Address), made.kernel.Issuer.Session(made.token))
-	made.tokens = tokens.New(calls, signing.Signer(tokens.Purpose), catalogue)
+	made.tokens = tokens.New(calls, signing, catalogue)
 	return made
 }
 
@@ -67,6 +67,14 @@ func (s *stage) order(round int) declaration.Order {
 func (s *stage) issue(order declaration.Order) (declaration.Token, error) {
 	s.t.Helper()
 	return s.tokens.Issue(neighbourstest.Within(s.t, s.token), order)
+}
+
+// briefly returns the context of a call that ends after a second.
+func (s *stage) briefly() context.Context {
+	s.t.Helper()
+	ctx, cancel := context.WithTimeout(neighbourstest.Within(s.t, s.token), time.Second)
+	s.t.Cleanup(cancel)
+	return ctx
 }
 
 // codeOf returns the code of a failure.

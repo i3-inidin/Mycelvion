@@ -1,6 +1,7 @@
 //! The start, the health and the end of a unit.
 
 mod entrances;
+mod reception;
 #[cfg(feature = "local-installation")]
 mod reports;
 mod watched;
@@ -68,16 +69,27 @@ where
     })
 }
 
-/// Calls the unit behind an address as k05.
-async fn read(authority: &Arc<LocalAuthority>, address: &str) -> Value {
-    let identity = authority.identity("k05").await.unwrap();
-    let provider = Provider::new("k09", &format!("https://{address}"), CONTRACT);
-    let own = Catalogue::load("k05", catalogue("k05").as_bytes());
-    let client = Client::new(
+/// Returns the client with which another component calls the unit behind an address.
+async fn client(
+    authority: &Arc<LocalAuthority>,
+    caller: &str,
+    address: &str,
+    contract: &[u8],
+) -> Client {
+    let identity = authority.identity(caller).await.unwrap();
+    let provider = Provider::new("k09", &format!("https://{address}"), contract);
+    let number = identity.name().number();
+    let own = Catalogue::load(number, catalogue(number).as_bytes());
+    Client::new(
         provider.unwrap(),
         identity.transport("k09").unwrap(),
         Arc::new(own.unwrap()),
-    );
+    )
+}
+
+/// Calls the unit behind an address as k05.
+async fn read(authority: &Arc<LocalAuthority>, address: &str) -> Value {
+    let client = client(authority, "k05", address, CONTRACT).await;
     let (call, input) = (Call::start("operations"), Input::new().path("note", "1"));
     client.call(&call, "readNote", input).await.unwrap()
 }
@@ -119,6 +131,7 @@ async fn a_notice_does_not_end_readiness() {
         *is_reachable.lock().unwrap() = false;
         let report = log.report(r#""ready":false"#).await;
         assert_eq!(report["reasons"], json!(["database: not reachable"]));
+        assert!(report.get("waits_for").is_none(), "{report}");
         let refused = log.probe().await.unwrap_err().to_string();
         assert!(refused.starts_with("not ready: {"), "{refused}");
     });

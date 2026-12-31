@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (the web frontend is a unit of its own, 1; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 30 Dec 2026, draft 0.12 (what the application does, 2.1; the web frontend is a unit of its own, 1; messages to people 5.1; data of people 5.2; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
 | **Part 4** | [lld-edge.md](lld-edge.md): callers from outside, sign-in and sessions of the web application, what leaves the installation |
-| **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-internal.openapi.yaml`](../../../contracts/k01-internal.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -34,6 +34,7 @@ flowchart LR
 | REST gateway | Public API `k01.api.v1` | Go |
 | Channel core | Shared library: token exchange per audience, purpose, run ID, `traceparent`, uniform errors | Go |
 | Session store | Sessions with references to K02 tokens (encrypted) | PostgreSQL |
+| Message queue | What people are to be told, until they have it (5.1) | Go, PostgreSQL |
 
 All Go parts are one program, the unit `k01-access`. The web frontend is a unit of its own, `k01-web`, but it runs in the browser: its files are in the image of `k01-access`, which gives them out. The Teams adapter is the unit `k01-teams`.
 
@@ -50,6 +51,16 @@ All Go parts are one program, the unit `k01-access`. The web frontend is a unit 
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
 
 The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a person's program can do as well.
+
+**The application** (`k01-web`):
+
+- **Entry.** It asks for its session first. Without one it leads the person to the sign-in by itself, but only once: if they come back without a session, for example because their browser refuses cookies, they get a page that says so. Whoever has signed out gets a page too, which reminds them of the session at their IDM.
+- **Errors.** The code of an error leads to its text in K01's catalogue (`person_message`, ADR-0042). The application adds two texts of its own: no answer came, or this page and K01 do not understand each other, which loading the page again solves. With the text comes the run as the reference for support, and nothing else that K01 said. An error never looks like an empty result, and the application sends nothing a second time by itself.
+- **Its own faults.** After one it stops and says so, because nobody knows what the page still shows rightly.
+- **Languages.** German and English, after the setting of the browser; everybody else gets English.
+- **Accessibility.** WCAG 2.2, level AA.
+- **Browsers.** The current and the previous major version of Chrome, Edge, Firefox and Safari.
+- **Licence.** Every page has the version, the address of the source code (AGPL-3.0, section 13) and the licences of everything in the script.
 
 **Administration views** (role-dependent): areas and mappings, policies, registry and admissions, budgets, legal holds, and **Features** for members of `feature-admins` (operator feature switches, ADR-0028, K18 LLD part 2, 4.3): the activation warning as a full page, the phrase field without prefill or paste, the confirm button disabled until every field is filled.
 
@@ -122,9 +133,10 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 | My agents' activity | What the person's agents did: plans, steps, standing order fires and answered inbound requests where the person is principal, from K02 plans and K13 entries, under purpose `personal-memory`; no administrator sees this view | K02, K13 |
 | Referrals | Declarations referred to the person as approver; confirm or reject with a justification | K11 |
 | Unresolved actions | Actions of the person's agents, or of a tool they answer for, of which nobody knows whether they took place; the person looks it up in the target system and says so (ADR-0034) | K11 |
+| Messages | What the platform has to tell the person (5.1), and in which other areas something waits | K01 |
 | My budget | Own consumption against budgets | K16 |
 | My data | Request access, erasure, rectification or objection; read what each component has, and the proof; see, add, change and delete personal memory | K17, K12 |
-| Reports and incidents | Report what an agent or a tool has done; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
+| Reports and incidents | Report what an agent or a tool has done, or that something is wrong with a component of the platform; for those who answer for it: incidents, their acknowledgement and end, new tests for an agent, and what has to be done until when | K21 |
 | Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
 | Administration | Policy sets, catalogues, sources, routing rules, budgets, halts, for authorised roles | K03, K09, K10, K16, K14 |
 
@@ -145,9 +157,47 @@ If the installation is in pilot mode, K01 shows a banner, limits access to pilot
 | Instances | 2–3 per deployment |
 | Overhead target | p95 ≤ 50 ms added to downstream calls |
 | Rate limits | Per person and per client: 60 questions/min, 600 API calls/min (configurable) |
-| Delivery queue | Campaign and notify messages (K07 LLD 5.1) leave through one queue per channel with throttling: Teams proactive messages within Microsoft's per-app limits, mail through K11 `mail.send` batches; retries with backoff; delivery state per message for K07 counts |
 | Accessibility | WCAG 2.2 AA; automated checks in CI, manual audit before release |
 | Languages | German and English UI |
+
+### 5.1 Messages to people
+
+Everything that the platform wants to tell a person goes through one queue in K01. Whoever has a message hands it over and is done with it.
+
+| Kind | From | What the person reads |
+|---|---|---|
+| `message` | K07, steps `notify` and `campaign` (K07 LLD 5.1) | The text of the workflow in their language, and its link shown in full |
+| `task` | K07 | That a task waits, with its title |
+| `incident` | K21, event `k21.incident.consequence` with the consequence `notify` | That there is an incident about something for which they answer, and how severe it is |
+| `data_request` | K17, events `k17.request.completed` and `k17.request.rejected` | That their request about their own data has ended, and how |
+
+K07 hands over with `sendMessages` (contract `k01.internal.v1`), up to 500 people at a time. K17 and K21 need no call: K01 follows their events, so nothing is lost while it does not run.
+
+- **K01 does not decide.** The sender says who gets a message. K01 knows neither groups nor rights, and asks nobody again. That is why a message says so little: what it is about has an operation of its own, and the component that answers there decides whether the person may see it.
+- **Areas (I-15).** A message belongs to the area of what it is about. People get it when they work in this area; anywhere else they see only how many wait there. A message about the person's own data belongs to no area.
+- **Web.** The application asks for the messages (`myMessages`). One counts as delivered when it was in an answer, and as expired when its `until` passes without that. K01 sends nothing, so it has nothing to repeat.
+- **Teams and mail.** Each has a queue that sends: Teams proactive messages within Microsoft's limits per app, mail through K11 `mail.send` in batches. What fails comes again with growing pauses until `until`. Who names a channel gets this one or an error, never another one. `any` leaves the choice to K01, and that is the web.
+- **Rate.** Every recipient has a time from which the message is theirs. With `rate_per_minute` these times lie apart, and the messages of one run follow each other. So a campaign keeps its rate however many calls it takes.
+- **Taking back.** `withdrawMessages` ends a message for everybody who does not have it yet. A notice about a task also goes from the messages of those who have it.
+- **People who have left** (event `k02.person.deprovisioned`): what waits for them is undeliverable, and so is what comes later.
+- **Numbers, not names.** The sender learns for how many people a message is where (`getMessages`), and never for whom. That a person has seen a message is only for themselves.
+- **Texts** come from the definition of a workflow, never from an agent (K07 LLD 2.1). K01 seals them with `k01.data` and shows them as plain text.
+- **End.** A message goes 30 days after its `until`. If a legal hold keeps what K01 has about a recipient, their part stays (K17 LLD 3.1).
+- **Evidence.** K07, K17 and K21 have written what has happened before K01 hears of it. K01 adds nothing: when somebody reads their messages is not for the evidence chain.
+
+### 5.2 Data of people
+
+K01 keeps two things with the pseudonym of a person, and answers for them to K17 (K17 LLD 2 and 3.2):
+
+| Request | Sessions | Messages |
+|---|---|---|
+| Access | When the person signed in, their areas, the last use and the end | Each one with its text in all languages, when it was delivered and when seen |
+| Erasure | All of them end as if the person had signed out (part 4, 3) | The pseudonym is removed. What was not delivered yet is undeliverable; numbers stay |
+| Rectification, objection | The controller decides: they say what has happened, so there is nothing that K01 could correct | The same |
+
+- K17 gets the data with `exportRecords`. It has neither the id_token nor anything of the cookie: whoever has these can act as the person.
+- That there was a session stays in the evidence chain, which K13 answers for. So a legal hold keeps no session from ending.
+- The counts for the limits (part 4, 1) have the pseudonym for a minute and go by themselves. They are in no answer.
 
 ---
 

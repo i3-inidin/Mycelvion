@@ -1,10 +1,12 @@
 // Package signedtest stands in for k13-checkpoint in tests. It serves the real contract and answers with
-// the checkpoint that the test has put there.
+// the checkpoints that the test has put there.
 package signedtest
 
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -22,7 +24,7 @@ import (
 // workload is the name of the unit, signing the purpose of its keys in K18.
 const workload, signing = "k13-checkpoint", "k13.checkpoint"
 
-// Register has the last checkpoint of the installation "test".
+// Register has the checkpoints of the installation "test".
 type Register struct {
 	// Address is where it answers.
 	Address string
@@ -32,17 +34,18 @@ type Register struct {
 	vault     *keys.Service
 
 	mu      sync.Mutex
-	last    *shown
+	kept    []shown
 	failure string
 }
 
 // shown is Checkpoint in the contract.
 type shown struct {
-	Note    string         `json:"note"`
-	Epoch   uint64         `json:"epoch"`
-	Size    uint64         `json:"size"`
-	Root    wire.Hash      `json:"root"`
-	Created wire.Timestamp `json:"created"`
+	Note     string         `json:"note"`
+	Epoch    uint64         `json:"epoch"`
+	Size     uint64         `json:"size"`
+	Root     wire.Hash      `json:"root"`
+	Created  wire.Timestamp `json:"created"`
+	Provider string         `json:"timestamp_provider,omitzero"`
 }
 
 // New starts a register in which nothing was signed yet.
@@ -79,7 +82,14 @@ func (r *Register) Sign(tree chain.Signed) []byte {
 func (r *Register) Put(tree chain.Signed, note []byte) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.last = &shown{string(note), tree.Epoch, tree.Size, tree.Root, wire.Now()}
+	r.kept = append(r.kept, shown{string(note), tree.Epoch, tree.Size, tree.Root, wire.Now(), ""})
+}
+
+// Stamp says that the last checkpoint has a time stamp.
+func (r *Register) Stamp() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.kept[len(r.kept)-1].Provider = "tsa.example.org"
 }
 
 // Fail lets every question fail with a reason such as unavailable.provider; an empty one ends that.
@@ -89,15 +99,27 @@ func (r *Register) Fail(reason string) {
 	r.failure = reason
 }
 
-// latest answers for the operation latestCheckpoint.
-func (r *Register) latest(context.Context, *server.Request) (*server.Answer, error) {
+// latest answers for the operation latestCheckpoint with the last one that no parameter leaves out.
+func (r *Register) latest(_ context.Context, request *server.Request) (*server.Answer, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	switch {
-	case r.failure != "":
+	if r.failure != "" {
 		return nil, r.catalogue.New(r.failure)
-	case r.last == nil:
-		return nil, r.catalogue.New("invalid.not_found")
 	}
-	return server.JSON(http.StatusOK, r.last), nil
+	number := func(name string) uint64 {
+		value, _ := strconv.ParseUint(request.Query.Get(name), 10, 64) // zero leaves out nothing
+		return value
+	}
+	for _, each := range slices.Backward(r.kept) {
+		if epoch := number("epoch"); epoch > 0 && each.Epoch != epoch {
+			continue
+		}
+		if within := number("within"); within > 0 && each.Size > within {
+			continue
+		}
+		if request.Query.Get("stamped") != "true" || each.Provider != "" {
+			return server.JSON(http.StatusOK, each), nil
+		}
+	}
+	return nil, r.catalogue.New("invalid.not_found")
 }

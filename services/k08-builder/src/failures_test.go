@@ -10,6 +10,7 @@ import (
 )
 
 func TestWithoutTheRegistryOrADecisionNothingChanges(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft := stage.begun(nil)
 	read := request{by: owner, operation: "getDraft", draft: draft.ID}
@@ -38,6 +39,7 @@ func TestWithoutTheRegistryOrADecisionNothingChanges(t *testing.T) {
 	}
 }
 
+// It stops the database server of all tests, so no other one runs at the same time.
 func TestWithoutItsDatabaseTheBuilderHalts(t *testing.T) {
 	stage := start(t)
 	draft := stage.begun(nil)

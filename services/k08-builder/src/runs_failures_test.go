@@ -30,6 +30,7 @@ func (s *stage) held() (draft drafts.Shown, begun runs.Run, release func()) {
 }
 
 func TestWithoutTheRuntimeThereIsNoRun(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches()}})
@@ -51,6 +52,7 @@ func TestWithoutTheRuntimeThereIsNoRun(t *testing.T) {
 }
 
 func TestARunWaitsForAFreePlace(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches()}})
@@ -64,6 +66,7 @@ func TestARunWaitsForAFreePlace(t *testing.T) {
 }
 
 func TestARunEndsWithoutAVerdictWhenTheRuntimeFails(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	_, begun, release := stage.held()
 	defer release()
@@ -78,6 +81,7 @@ func TestARunEndsWithoutAVerdictWhenTheRuntimeFails(t *testing.T) {
 }
 
 func TestAVerdictWithoutProofIsNone(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, begun, release := stage.held()
 	stage.Chain.Fail("halted.provider")
@@ -94,6 +98,7 @@ func TestAVerdictWithoutProofIsNone(t *testing.T) {
 }
 
 func TestNobodyKnowsWhatALostTestHasShown(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	_, begun, release := stage.held()
 	defer release()
@@ -110,6 +115,7 @@ func TestNobodyKnowsWhatALostTestHasShown(t *testing.T) {
 }
 
 func TestAStoppedRunHasNoVerdict(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, begun, release := stage.held()
 	defer release()
@@ -148,6 +154,7 @@ func TestAStoppedRunHasNoVerdict(t *testing.T) {
 }
 
 func TestAnotherInstanceGoesOnWithARun(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	_, begun, release := stage.held()
 	if err := stage.unit.Stop(); err != nil {
@@ -170,6 +177,7 @@ func TestAnotherInstanceGoesOnWithARun(t *testing.T) {
 }
 
 func TestADraftBeginsWithTheTestsOfAVersion(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches()}, "repetitions": 4})

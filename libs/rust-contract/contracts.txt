@@ -4,3 +4,4 @@ contracts/k02-access-token.schema.yaml -> tests/contract/generated/k02.access-to
 contracts/k13-evidence.openapi.yaml -> tests/contract/generated/k13.evidence.v1.json
 contracts/k14-halt.openapi.yaml -> tests/contract/generated/k14.halt.v1.json
 contracts/k13-event-types.yaml -> tests/contract/generated/k13.event-types.v1.json
+contracts/k18-events.asyncapi.yaml -> tests/contract/generated/k18.events.v1.json

@@ -8,7 +8,7 @@ info:
   tags:
   - name: k15
     description: "K15 Observability quality"
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K15 events (K15 LLD, sections 4 and 5), as CloudEvents 1.0. Agents, tools and action types\
     \ are dimensions; people never are.\n"
   license:
@@ -98,7 +98,7 @@ components:
                   description: >
                     Pseudonym of the agent, name of the tool or of the type of actions, or name of the
                     component in its certificate
-                  type: string
+                  allOf: [{ $ref: "k04-registry.schemas.yaml#/$defs/Subject" }]
                 metric:
                   description: >
                     refused: a component has refused what somebody wanted. failed: a component, or
@@ -125,6 +125,12 @@ components:
                   type: string
     QualityRegression:
       name: k15.quality.regression
+      summary: The answers of the assistant got worse, or somebody got what is hidden from them
+      description: >
+        From k15-quality-runner after a run (K15 LLD 4.4): a share fell by more than three points against
+        the last completed run of the same test set, counted only over cases that are the same in both; or
+        there was a rights violation, which leads to an event after every run that finds one. What was
+        tested is the assistant in one area.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -133,15 +139,30 @@ components:
               type: object
               required:
               - run
+              - test_set
+              - area
               - metric
               - before
               - after
+              - rights_violation
               properties:
                 run:
-                  $ref: "common.yaml#/$defs/Id"
+                  description: ID of the quality run (k15.quality.v1)
+                  allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+                test_set:
+                  $ref: "k15-configuration.schema.yaml#/$defs/Name"
+                area:
+                  description: Area in which the assistant was asked, for a halt of the area
+                  allOf: [{ $ref: "common.yaml#/$defs/Area" }]
                 metric:
                   type: string
+                  enum:
+                  - answers_with_evidence
+                  - correct_abstentions
+                  - correct_answers
+                  - rights_violations
                 before:
+                  description: The value of the last completed run; 0 for rights violations without one
                   type: number
                 after:
                   type: number

@@ -8,6 +8,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
 )
 
@@ -39,9 +40,13 @@ func (d *Drafts) ChangeSuite(
 	if err != nil {
 		return SuiteState{}, err
 	}
+	incidents, err := d.records.IncidentCases(ctx, draft.Entry)
+	if err != nil {
+		return SuiteState{}, err
+	}
 	// The definition can still change, so the cases of every agent count here.
 	added := suites.Baseline(definition.Definition{PeopleRelated: true})
-	if err := suites.Verify(slices.Concat(added, suite.Cases)); err != nil {
+	if err := suites.Verify(slices.Concat(added, incidents, suite.Cases)); err != nil {
 		return SuiteState{}, err
 	}
 	changed, err := draft.with(draft.Manifest, suite)
@@ -58,7 +63,7 @@ func (d *Drafts) ChangeSuite(
 type Ready struct {
 	Draft
 	Definition definition.Definition
-	// Added are the cases of K08.
+	// Added are the cases of K08 and those of the incidents of the agent.
 	Added    []suites.Case
 	Coverage suites.Coverage
 }
@@ -69,6 +74,25 @@ func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error
 	if err != nil {
 		return Ready{}, err
 	}
+	return d.ready(ctx, book, draft)
+}
+
+// Version returns a version of an agent for new tests, with the test set that it was tested with. It is like a draft
+// that nobody has begun.
+func (d *Drafts) Version(ctx context.Context, book Book, entry entries.Entry, number string) (Ready, error) {
+	manifest, tests, err := d.ofVersion(ctx, entry.ID, number)
+	if err != nil {
+		return Ready{}, err
+	}
+	made, err := newDraft(entry, tests.Template).with(manifest, tests.Suite)
+	if err != nil {
+		return Ready{}, err
+	}
+	return d.ready(ctx, book, made)
+}
+
+// ready returns a draft for a test run. An incident can have a case since that has the same ID as one of the author.
+func (d *Drafts) ready(ctx context.Context, book Book, draft Draft) (Ready, error) {
 	defined, err := definition.Read(draft.Manifest)
 	if err != nil {
 		return Ready{}, err
@@ -77,9 +101,17 @@ func (d *Drafts) Ready(ctx context.Context, book Book, id wire.ID) (Ready, error
 	if err != nil {
 		return Ready{}, err
 	}
+	incidents, err := book.IncidentCases(ctx, draft.Entry)
+	if err != nil {
+		return Ready{}, err
+	}
+	added := slices.Concat(suites.Baseline(defined), incidents)
+	if err := suites.Verify(slices.Concat(added, draft.Suite.Cases)); err != nil {
+		return Ready{}, err
+	}
 	return Ready{
-		Draft: draft, Definition: defined, Added: suites.Baseline(defined),
-		Coverage: suites.Cover(defined, draft.Suite.Cases, curated),
+		Draft: draft, Definition: defined, Added: added,
+		Coverage: suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), curated),
 	}, nil
 }
 
@@ -90,9 +122,13 @@ func (d *Drafts) stateOf(ctx context.Context, draft Draft) (SuiteState, error) {
 	if err != nil {
 		return SuiteState{}, err
 	}
-	covered := suites.Cover(defined, draft.Suite.Cases, curated)
+	incidents, err := d.records.IncidentCases(ctx, draft.Entry)
+	if err != nil {
+		return SuiteState{}, err
+	}
+	covered := suites.Cover(defined, slices.Concat(draft.Suite.Cases, incidents), curated)
 	return SuiteState{
-		Revision: draft.Revision, Suite: draft.Suite, Added: suites.Baseline(defined),
+		Revision: draft.Revision, Suite: draft.Suite, Added: slices.Concat(suites.Baseline(defined), incidents),
 		Missing: covered.Missing, Warnings: covered.Warnings,
 	}, nil
 }

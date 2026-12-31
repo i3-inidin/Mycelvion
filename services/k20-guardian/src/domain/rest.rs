@@ -26,6 +26,10 @@ pub const MAX_BODY: usize = 1 << 20;
 /// The only type of content.
 const JSON: &str = "application/json";
 
+/// The parameter that names files. Their contents belong to the request, but not to its parameters
+/// (K11 LLD 2.2).
+const FILES: &str = "attachments";
+
 /// The headers for which the guardian writes its own.
 const OWN: [HeaderName; 9] = [
     ACCEPT,
@@ -238,6 +242,10 @@ fn parameters(found: &Found, mut members: Map<String, Value>) -> Result<Paramete
     let parameters = Parameters::new(members).map_err(|error| not_exact(&error))?;
     let checked = found.action.check(parameters.text());
     checked.map_err(|fault| Block::unsupported("schema").because(&fault))?;
+    let files = parameters.values().get(FILES).and_then(Value::as_array);
+    if files.is_some_and(|files| !files.is_empty()) {
+        return Err(Block::unsupported(FILES));
+    }
     Ok(parameters)
 }
 

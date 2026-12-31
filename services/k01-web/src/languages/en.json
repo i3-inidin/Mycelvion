@@ -1,0 +1,42 @@
+{
+  "application": {
+    "name": "Mycelvion",
+    "version": "Version {version}",
+    "source": "Source code",
+    "licences": "Licences"
+  },
+  "access": {
+    "starting": "One moment, please.",
+    "area": "Area: {area}",
+    "sign_in": "Sign in",
+    "sign_out": "Sign out",
+    "still_in": "You are still signed in.",
+    "left": {
+      "heading": "You have signed out",
+      "text": "You may still be signed in at your organisation. On a device that others use as well, please sign out there too."
+    },
+    "no_session": {
+      "heading": "You are not signed in",
+      "text": "If you have just signed in, your browser does not keep the cookies of this page. Please allow them and sign in again."
+    }
+  },
+  "trouble": {
+    "heading": "That did not work",
+    "reference": "Reference for your administrator",
+    "again": "Try again",
+    "load_again": "Load the page again",
+    "text": {
+      "being_looked_at": "There is an error in the platform. Your administrator can see it.",
+      "changed_meanwhile": "This is no longer possible. Please load the page again.",
+      "check_input": "Something in your input does not fit. Please check it and try again.",
+      "no_connection": "The platform does not answer. Please check your connection and try again.",
+      "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
+      "not_available_yet": "This part of the platform is not included in this version yet.",
+      "paused": "The platform is paused. Please try again later.",
+      "queued": "Your request is waiting for its turn. You do not have to do anything.",
+      "reload": "This page and the platform do not fit together any more. Please load the page again.",
+      "sign_in": "The sign-in has expired. Please sign in again.",
+      "try_again_later": "This is not possible at the moment. Please try again in a few minutes."
+    }
+  }
+}

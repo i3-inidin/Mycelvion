@@ -4,7 +4,7 @@ use http::StatusCode;
 use mycelvion_contract::{Class, Problem, with_causes};
 use tracing::{error, info, warn};
 
-use super::{Accounts, Visit};
+use super::{Accounts, STARTING, Visit};
 use crate::telemetry::Step;
 
 impl Accounts {
@@ -40,17 +40,20 @@ impl Accounts {
         }
     }
 
-    /// Reports the step to K15 and returns its milliseconds.
+    /// Reports the step to K15 and returns its milliseconds. Calls that come too early are
+    /// reported by their callers. Reported here, too, they would make a fault of every start.
     fn measure(&self, visit: &Visit, problem: Option<&Problem>) -> u64 {
         let duration = visit.begin.elapsed();
-        self.telemetry.served(&Step {
-            operation: &visit.operation,
-            peer: caller(visit),
-            call: visit.call.as_ref(),
-            begin: visit.begin,
-            duration,
-            problem,
-        });
+        if !problem.is_some_and(|problem| problem.has_reason(STARTING)) {
+            self.telemetry.served(&Step {
+                operation: &visit.operation,
+                peer: caller(visit),
+                call: visit.call.as_ref(),
+                begin: visit.begin,
+                duration,
+                problem,
+            });
+        }
         u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
     }
 }

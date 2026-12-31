@@ -13,6 +13,7 @@ const (
 	InvalidManifest Reason = "invalid.manifest"
 	InvalidCase     Reason = "invalid.case"
 	NoResponse      Reason = "invalid.no_response"
+	Denied          Reason = "forbidden.denied"
 	WrongState      Reason = "conflict.state"
 	WrongRevision   Reason = "conflict.revision"
 	IncompleteSuite Reason = "conflict.incomplete_suite"
@@ -20,7 +21,6 @@ const (
 	VersionExists   Reason = "conflict.version_exists"
 	RunActive       Reason = "conflict.run_active"
 	KeyReused       Reason = "conflict.idempotency"
-	NotBuilt        Reason = "unavailable.not_built"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.

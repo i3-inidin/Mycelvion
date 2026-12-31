@@ -41,6 +41,9 @@ var Budget = contract.MustLoad(budgetText)
 // Simulation is a K16 that has nothing but usage records of people. It needs a database, the event
 // transport and K17, like the real one.
 type Simulation struct {
+	// Ended is the part of the same name of the library, for its own tests.
+	Ended func(ctx context.Context, tx pgx.Tx, end privacy.End) error
+
 	database *store.Store
 	holder   *privacy.Holder
 }
@@ -72,7 +75,7 @@ func (s *Simulation) build(ctx context.Context, base *unit.Base) (unit.Handler, 
 	}
 	s.holder, err = privacy.Follow(base, privacy.Parts{
 		Calls:    kernel.Client(privacy.Provider(base.Settings.Address("K17_ADDRESS"))),
-		Database: s.database, Bus: bus, Own: Budget,
+		Database: s.database, Bus: bus, Own: Budget, Ended: s.Ended,
 	}, privacy.Duties{Access: s.access, Erasure: s.erase, Rectification: s.leave, Objection: s.leave})
 	if err != nil {
 		return nil, err

@@ -42,7 +42,8 @@ struct Shared {
 impl Database {
     /// Connects a unit with its database. The start waits until the database answers, and from then
     /// on the unit is ready only while it does. The given reason, e.g. `halted.journal`, is the
-    /// error of the unit while the database is away.
+    /// error of the unit while the database is away. It names the server, so that the health of the
+    /// unit says for whom it waits.
     ///
     /// # Errors
     ///
@@ -51,17 +52,25 @@ impl Database {
         base: &Base,
         sign_in: SignIn,
         steps: &[Step],
-        away: &str,
+        away: &'static str,
     ) -> Result<Arc<Self>, Cause> {
+        let (catalogue, server) = (Arc::clone(&base.catalogue), sign_in.server.clone());
         let access = Arc::new(Access::new(sign_in, Arc::clone(&base.identity)));
         let opened = base.wait_for("database", async || {
             let opened = Self::open(Arc::clone(&access), steps).await;
-            opened.map_err(|fault| fault.into_problem(&base.catalogue, away).into())
+            opened.map_err(|fault| {
+                let problem = fault.into_problem(&base.catalogue, away);
+                problem.with_provider(&server).into()
+            })
         });
         let database = Arc::new(opened.await?);
         base.run("database", Arc::clone(&database).watch());
         let watched = Arc::clone(&database);
-        base.health.add("database", move || watched.outage());
+        base.health.add("database", move || {
+            let reason = watched.outage()?;
+            let problem = catalogue.problem(away);
+            Some(problem.with_provider(&server).because(reason))
+        });
         Ok(database)
     }
 

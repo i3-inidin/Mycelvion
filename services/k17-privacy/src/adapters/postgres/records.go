@@ -1,5 +1,6 @@
-// Package postgres keeps data requests and legal holds in the database of the unit (K17 LLD 3). The proof
-// of a change is written in its transaction, before the change takes effect: without K13 nothing changes.
+// Package postgres keeps data requests, legal holds and the fact sheet in the database of the unit (K17 LLD
+// 3 to 5). The proof of a change is written in its transaction, before the change takes effect: without K13
+// nothing changes.
 package postgres
 
 import (
@@ -31,10 +32,12 @@ func Migrations() (fs.FS, error) { return fs.Sub(migrations, "migrations") }
 
 // Journal proves what happens and tells the other components.
 type Journal interface {
-	// Held proves the last change of a hold.
-	Held(ctx context.Context, hold holds.Hold) error
-	// ReviewDue adds the event about a review to the transaction.
+	// Held proves the last change of a hold and returns the entry.
+	Held(ctx context.Context, hold holds.Hold) (wire.EvidenceRef, error)
+	// ReviewDue adds the event that somebody has to review a hold to the transaction.
 	ReviewDue(ctx context.Context, tx pgx.Tx, hold holds.Hold) error
+	// Reviewed adds the event about the outcome of a review, with the entry about it.
+	Reviewed(ctx context.Context, tx pgx.Tx, hold holds.Hold, entry wire.EvidenceRef) error
 	// Changed proves a step of a data request and returns the entry.
 	Changed(ctx context.Context, request requests.Request, step requests.Step) (wire.EvidenceRef, error)
 	// Ask adds the event that asks holders to act to the transaction.
@@ -47,6 +50,10 @@ type Journal interface {
 	Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error
 	// HandedOver proves that somebody gets a page of what a holder has about the person of a request.
 	HandedOver(ctx context.Context, request wire.ID, holder string) error
+	// Configured proves a change of a setting or of the fact sheet, by the hash of what it is now.
+	Configured(ctx context.Context, object, change string, hash wire.Hash) error
+	// SheetChanged adds the event about another fact sheet to the transaction.
+	SheetChanged(ctx context.Context, tx pgx.Tx, hash wire.Hash) error
 }
 
 // Sealer encrypts and decrypts what people have written; keys.Box is one.

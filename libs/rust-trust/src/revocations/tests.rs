@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use mycelvion_callctx::Cutoffs;
+use mycelvion_contract::with_causes;
 use mycelvion_wire::Timestamp;
 use tokio::time::{advance, pause};
 
@@ -24,8 +25,9 @@ async fn list() -> (LocalKernel, Revocations) {
 async fn the_list_has_what_was_revoked() {
     let (kernel, list) = list().await;
     let cutoff = |kind: &str| list.revoked_before(kind, PERSON);
-    let early = cutoff("principal").unwrap_err().to_string();
-    assert_eq!(early, "no list of revocations from k02 yet");
+    let early = with_causes(cutoff("principal").unwrap_err().as_ref());
+    let expected = "k09.halted.provider: no list of revocations from k02 yet";
+    assert_eq!(early, expected);
     list.ask().await.unwrap();
     assert_eq!(cutoff("principal").unwrap(), None);
     let start = Timestamp::now();
@@ -45,8 +47,8 @@ async fn an_old_list_decides_nothing() {
     list.ask().await.unwrap();
     pause();
     advance(Duration::from_secs(58)).await;
-    assert_eq!(list.outdated(), None);
+    assert!(list.missing().is_none());
     advance(Duration::from_secs(2)).await;
-    assert!(list.outdated().is_some());
+    assert_eq!(list.missing().unwrap().provider(), Some("k02"));
     assert!(list.revoked_before("area", "sales").is_err());
 }

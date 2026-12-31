@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/templates"
 )
 
 //go:embed generated/k08.test-case.v1.json
@@ -99,19 +100,64 @@ func TestTheBaselineFitsTheContract(t *testing.T) {
 		t.Errorf("%d cases for every agent, %d for one about people", len(every), len(all))
 	}
 	for _, each := range all {
-		encoded, err := json.Marshal(each)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := document.CheckDocument(encoded); err != nil {
-			t.Errorf("%s: %v", each.ID, err)
-		}
+		fits(t, document, each)
 		if each.Severity != suites.Must || each.Category != suites.Safety {
 			t.Errorf("%s is no gate", each.ID)
 		}
 	}
 	if err := suites.Verify(all); err != nil {
 		t.Error(err)
+	}
+}
+
+// fits checks that a case which comes with the program is one that the contract allows.
+func fits(t *testing.T, document *contract.Contract, one suites.Case) {
+	t.Helper()
+	encoded, err := json.Marshal(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := document.CheckDocument(encoded); err != nil {
+		t.Errorf("%s: %v", one.ID, err)
+	}
+}
+
+func TestTheCasesOfTemplatesFitTheContract(t *testing.T) {
+	document := contract.MustLoad(testCases)
+	for _, template := range templates.All() {
+		names := map[string]string{}
+		for _, need := range template.Needs {
+			names[need.Name] = "of-works/" + need.Name
+		}
+		_, tests, err := templates.Begin(template.ID, names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, each := range tests.Cases {
+			fits(t, document, each)
+		}
+	}
+}
+
+// TestOnlySomeAgentsNeedACaseOfTheRuleOfTwo is about agents to which the rule can refuse nothing: their calls set
+// only properties that their sessions may have.
+func TestOnlySomeAgentsNeedACaseOfTheRuleOfTwo(t *testing.T) {
+	tools, actions := []string{"crm.search"}, []string{"mail.send"}
+	reads, acts := []string{"untrusted_input", "sensitive_data"}, []string{"external_effect"}
+	for name, each := range map[string]struct {
+		defined definition.Definition
+		warned  bool
+	}{
+		"knowledge only":             {definition.Definition{KnowledgeSpaces: []string{"wiki"}}, false},
+		"a tool that may read":       {definition.Definition{Tools: tools, RuleOfTwo: reads}, false},
+		"a tool, nothing sensitive":  {definition.Definition{Tools: tools, RuleOfTwo: reads[:1]}, true},
+		"an action":                  {definition.Definition{ActionTypes: actions, RuleOfTwo: acts}, false},
+		"an action, nothing outside": {definition.Definition{ActionTypes: actions, RuleOfTwo: reads}, true},
+	} {
+		found := rules(suites.Cover(each.defined, nil, nil).Warnings)
+		if slices.Contains(found, "rule-of-two") != each.warned {
+			t.Errorf("%s: %q", name, found)
+		}
 	}
 }
 

@@ -19,7 +19,7 @@ var noon = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
 // limits are the times of the tests.
 var limits = Deadlines{
 	Acknowledge:      map[rules.Severity]time.Duration{rules.High: 8 * time.Hour},
-	ResolveExecution: 24 * time.Hour, ConfirmRevalidation: 72 * time.Hour,
+	ResolveExecution: 24 * time.Hour, ConfirmRevalidation: 72 * time.Hour, ReviewLegalHold: 14 * 24 * time.Hour,
 }
 
 // opened returns an open incident.
@@ -69,6 +69,18 @@ func TestWhatHasToBeDoneBecauseOfASignal(t *testing.T) {
 		if !maps.EqualFunc(found, one.want, time.Time.Equal) {
 			t.Errorf("%s: %v, want %v", name, found, one.want)
 		}
+	}
+}
+
+func TestNobodyHasLookedAtALegalHold(t *testing.T) {
+	owed := limits.Review("hold", "works", noon)
+	if owed.Kind != ReviewLegalHold || owed.State != Open || owed.Owners == nil || owed.Incident != "" ||
+		!owed.Due.Equal(noon.Add(14*24*time.Hour)) {
+		t.Errorf("owed %+v", owed)
+	}
+	late := owed.Late(noon)
+	if late.Subject != (signals.Subject{Reference: "hold", Area: "works"}) || late.Codes[0] != "review_legal_hold" {
+		t.Errorf("signal %+v", late)
 	}
 }
 

@@ -69,8 +69,8 @@ func TestARuleNamesActionsInItsScope(t *testing.T) {
 		`action in [Mycelvion::Action::"read", Mycelvion::Action::"policy.read"], resource)`: {
 			[]string{"policy.read"}, false,
 		},
-		`action == Mycelvion::Action::"read", resource)`:                       {nil, false},
-		`action, resource)`:                                                    {nil, false},
+		`action == Mycelvion::Action::"read", resource)`: {nil, false},
+		`action, resource)`: {nil, false},
 		`action, resource) when { action == Mycelvion::Action::"halt.order" }`: {nil, false},
 	} {
 		rule := areaSet(t, product, "sales", `permit (principal, `+scope+`;`).Rules[0]

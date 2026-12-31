@@ -22,7 +22,7 @@ func TestTheActorIsTheAgentInTheToken(t *testing.T) {
 	answers := API{own: identity.Name{Installation: "test", Component: "k13"}}
 	caller := answers.callerOf(call)
 	if caller.Principal != person || caller.Actor != agent || caller.Area != "sales" || !caller.Signed ||
-		caller.Source != "spiffe://test/k09" {
+		caller.Name != (identity.Name{Installation: "test", Component: "k09"}) {
 		t.Errorf("caller %+v", caller)
 	}
 }

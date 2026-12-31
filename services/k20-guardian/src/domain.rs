@@ -9,8 +9,9 @@ pub mod ports;
 pub mod receipt;
 pub mod rest;
 pub mod route;
+pub mod rulebook;
 #[cfg(test)]
-mod sample;
+pub(crate) mod sample;
 pub mod token;
 
 /// What the operator has written about a guardian contradicts itself or the contracts. The guardian

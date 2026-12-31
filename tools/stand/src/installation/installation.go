@@ -26,12 +26,12 @@ type Installation struct {
 	Groups []string
 
 	contracts map[string]*contract.Contract
-	providers map[string]string
+	providers map[string][]string
 }
 
 // Load reads the units of a repository and checks that their connections fit the contracts.
 func Load(repository fs.FS) (*Installation, error) {
-	loaded := &Installation{contracts: map[string]*contract.Contract{}, providers: map[string]string{}}
+	loaded := &Installation{contracts: map[string]*contract.Contract{}, providers: map[string][]string{}}
 	if err := loaded.readUnits(repository); err != nil {
 		return nil, err
 	}
@@ -131,14 +131,17 @@ func (i *Installation) Contract(name string) *contract.Contract {
 	return i.contracts[name]
 }
 
-// Provider returns the workload that answers a contract. For a contract that no unit provides yet it
-// is the component itself, and Missing names it.
-func (i *Installation) Provider(name string) string {
-	if provider := i.providers[name]; provider != "" {
-		return provider
+// Providers returns the workloads that answer a contract. For a contract that no unit provides yet it is
+// the component itself, and Missing names it.
+func (i *Installation) Providers(name string) []string {
+	if providers := i.providers[name]; len(providers) > 0 {
+		return providers
 	}
-	return componentOf(name)
+	return []string{componentOf(name)}
 }
+
+// Provider returns the workload that answers a contract, the first one if there are several.
+func (i *Installation) Provider(name string) string { return i.Providers(name)[0] }
 
 // Programs returns the workloads of all programs a unit uses.
 func (i *Installation) Programs(unit Unit) []string {
@@ -172,7 +175,7 @@ func (i *Installation) Users(program string) []string {
 func (i *Installation) Reaches(program Unit) []string {
 	reached := slices.Clone(program.Programs)
 	for _, name := range program.Calls {
-		reached = append(reached, i.Provider(name))
+		reached = append(reached, i.Providers(name)...)
 	}
 	slices.Sort(reached)
 	return slices.Compact(reached)
@@ -192,7 +195,7 @@ func (i *Installation) Edges() string {
 			fmt.Fprintf(&text, "%s (%s) is the program %s\n", unit.Name, unit.Workload, program.Image)
 		}
 		for _, name := range unit.Calls {
-			fmt.Fprintf(&text, "  calls %s at %s\n", name, i.Provider(name))
+			fmt.Fprintf(&text, "  calls %s at %s\n", name, strings.Join(i.Providers(name), ", "))
 		}
 		if unit.Publishes != "" {
 			fmt.Fprintf(&text, "  publishes %s\n", unit.Publishes)
@@ -222,7 +225,7 @@ func (i *Installation) Missing() []string {
 	var missing []string
 	for _, unit := range i.Units {
 		for _, name := range unit.Calls {
-			if i.providers[name] == "" {
+			if len(i.providers[name]) == 0 {
 				missing = append(missing, name)
 			}
 		}

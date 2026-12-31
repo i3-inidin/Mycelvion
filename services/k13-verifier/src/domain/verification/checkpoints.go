@@ -67,9 +67,7 @@ func (c *check) stamp(at *epoch, place string, said checkpoint.Checkpoint, line 
 		return
 	}
 	at.Stamps.Count++
-	if said.Size > at.stamped.Size {
-		at.stamped = said
-	}
+	at.stamped = append(at.stamped, stamped{size: said.Size, root: said.Root})
 	if c.trust.Authorities == nil {
 		return
 	}
@@ -78,6 +76,7 @@ func (c *check) stamp(at *epoch, place string, said checkpoint.Checkpoint, line 
 		c.report.Faults.add("%s: %v", place, err)
 		return
 	}
+	at.stamped[len(at.stamped)-1].at = stamp.Time
 	if at.Stamps.First.IsZero() {
 		at.Stamps.First = stamp.Time
 	}

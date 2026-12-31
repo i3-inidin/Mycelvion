@@ -44,6 +44,7 @@ The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.
 | `SecondPersonNeeded` | page | The list of halts at K14: it says who wants to halt the installation or to go on, and why. Somebody else who may halt the installation confirms it within ten minutes; otherwise it lapses |
 | `AreaBudgetNearlyUsed` | warning | K16. The owner of the area decides what happens at 100 % |
 | `SearchSlow` | warning | The steps of `retrieve`: the index, or a connected system that answers slowly |
+| `AnswersLate` | warning | The time of each step of an answer, `mycelvion.k05.answers.steps`: the search is K09, planning, writing and checking are models behind K10. Questions that wait in line begin their time only afterwards |
 | `AlertsWork` | none | Nothing: it is always there and shows that alerts arrive |
 
 A new alert is a rule in `files/alerts/` with a level and a summary, a test in `files/alerts/tests/` in which it fires and one in which it stays quiet, and a row in this table. `tools/check_contracts.py` asks for all of it, and lets a rule use only what the contract says is measured. The tests run in the platform job before the store starts, and they alone need the directory `/tmp`.

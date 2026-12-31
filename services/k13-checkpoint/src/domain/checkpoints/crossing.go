@@ -8,13 +8,19 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// restoreType is the type of the entry with which every epoch after the first one begins.
-const restoreType = "system.restore"
+const (
+	// restoreType is the type of the entry with which every epoch after the first one begins.
+	restoreType = "system.restore"
+	// late is how long before that entry a time stamp can have come without being named there. The acceptor asks
+	// which one was the last and then writes the entry, while this unit goes on asking for time stamps.
+	late = time.Hour
+)
 
 // restore is what the first entry of an epoch says about the epoch before.
 type restore struct {
@@ -27,11 +33,14 @@ type restore struct {
 	WitnessedRoot wire.Hash `json:"last_witnessed_root"`
 	RestoredSize  uint64    `json:"restored_size"`
 	RestoredRoot  wire.Hash `json:"restored_root"`
+
+	// written is the time of the entry.
+	written wire.Timestamp
 }
 
 // closes returns how the epoch before has ended, according to this entry.
 func (r restore) closes() Closed {
-	return Closed{Restored: Tree{r.Epoch - 1, r.RestoredSize, r.RestoredRoot}, Signed: r.LostTo + 1}
+	return Closed{Restored: Tree{r.Epoch - 1, r.RestoredSize, r.RestoredRoot}, Reached: r.LostTo + 1}
 }
 
 // isNew reports whether the register does not have the beginning of the epoch of a tree.
@@ -82,7 +91,7 @@ func (s *Signer) cross(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
-	s.log.Warn("a new epoch has begun, because a restore has lost entries", "count", closed.Signed-said.LostFrom)
+	s.log.Warn("a new epoch has begun, because a restore has lost entries", "count", closed.Reached-said.LostFrom)
 	s.announce(ctx, signed...)
 	return nil
 }
@@ -98,19 +107,21 @@ func (s *Signer) begins(ctx context.Context, tree Tree) (restore, error) {
 		return restore{}, fmt.Errorf("%w: its first entry: %w", ErrContradiction, err)
 	}
 	var entry struct {
-		Type   string  `json:"type"`
-		Fields restore `json:"fields"`
+		Type   string         `json:"type"`
+		Time   wire.Timestamp `json:"time"`
+		Fields restore        `json:"fields"`
 	}
 	err = json.Unmarshal(first.Content, &entry)
-	if err != nil || entry.Type != restoreType || entry.Fields.Epoch != tree.Epoch {
+	if err != nil || entry.Type != restoreType || entry.Time.IsZero() || entry.Fields.Epoch != tree.Epoch {
 		return restore{}, fmt.Errorf("%w: epoch %d does not begin with an entry %s about itself", ErrContradiction,
 			tree.Epoch, restoreType)
 	}
+	entry.Fields.written = entry.Time
 	return entry.Fields, nil
 }
 
-// admits checks that an epoch says no less than the register knows: how much was signed before it, and which
-// checkpoint is the last one with a time stamp. It may say more, because a register can be restored as well.
+// admits checks that an epoch says no less than the register knows about what is lost. It may say more: the acceptor
+// may still know of entries that were never signed, and a register can be restored as well.
 func (s *Signer) admits(ctx context.Context, published jose.KeySet, said restore) error {
 	closed := said.closes()
 	before, err := s.find(ctx, Which{Epoch: closed.Restored.Epoch})
@@ -120,21 +131,40 @@ func (s *Signer) admits(ctx context.Context, published jose.KeySet, said restore
 	if err != nil {
 		return err
 	}
-	stamped, err := s.find(ctx, Which{Epoch: closed.Restored.Epoch, Stamped: true})
-	if err != nil {
-		return err
-	}
-	switch {
-	case said.LostFrom != said.RestoredSize || closed.Signed <= said.RestoredSize || closed.Signed < before.Size:
+	if said.LostFrom != said.RestoredSize || closed.Reached <= said.RestoredSize || closed.Reached < before.Size {
 		return fmt.Errorf("%w: epoch %d says that %d entries came back and that %d to %d are lost, and a tree "+
 			"with %d was signed", ErrContradiction, said.Epoch, said.RestoredSize, said.LostFrom, said.LostTo,
 			before.Size)
-	case said.Witnessed < stamped.Size || said.Witnessed > closed.Signed,
-		said.Witnessed == stamped.Size && said.WitnessedRoot != stamped.Root:
+	}
+	if closed.Reached > before.Size {
+		s.log.Warn("entries are lost that no checkpoint in the register is about", "count", closed.Reached-before.Size)
+	}
+	return s.witnesses(ctx, said)
+}
+
+// witnesses checks what an epoch says about the last checkpoint with a time stamp. That is the last one that the
+// register knows, or an older one if the time stamp came so late that the acceptor may not have heard of it.
+func (s *Signer) witnesses(ctx context.Context, said restore) error {
+	epoch := said.Epoch - 1
+	known, err := s.find(ctx, Which{Epoch: epoch, Stamped: true, Until: wire.At(said.written.Add(-late))})
+	if err != nil {
+		return err
+	}
+	var named Signed
+	if said.Witnessed > 0 {
+		if named, err = s.find(ctx, Which{Epoch: epoch, Stamped: true, Within: said.Witnessed}); err != nil {
+			return err
+		}
+	}
+	switch {
+	case said.Witnessed < known.Size || said.Witnessed > said.LostTo+1:
 		return fmt.Errorf("%w: epoch %d says that the last checkpoint with a time stamp is about %d entries, and it "+
-			"is about %d", ErrContradiction, said.Epoch, said.Witnessed, stamped.Size)
-	case closed.Signed > before.Size || said.Witnessed > stamped.Size:
-		s.log.Warn("the register does not have the last checkpoints of the epoch before", "entries", closed.Signed)
+			"is about %d", ErrContradiction, said.Epoch, said.Witnessed, known.Size)
+	case named.Size == said.Witnessed && named.Root != said.WitnessedRoot:
+		return fmt.Errorf("%w: epoch %d says that a tree with %d entries has a time stamp, and it is another one",
+			ErrContradiction, said.Epoch, said.Witnessed)
+	case named.Size < said.Witnessed:
+		s.log.Warn("the register does not have the time stamp that the new epoch names", "entries", said.Witnessed)
 	}
 	return nil
 }

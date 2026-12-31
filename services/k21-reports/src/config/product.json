@@ -5,7 +5,8 @@
     "acknowledge_hours": { "medium": 72, "high": 8, "critical": 1 },
     "resolve_execution_hours": 24,
     "renew_admission_days": 30,
-    "confirm_revalidation_hours": 72
+    "confirm_revalidation_hours": 72,
+    "review_legal_hold_days": 14
   },
   "rules": [
     {"state": "active", "rule": {"id": "action-without-receipt", "pattern": {"kind": "action_without_receipt"}, "severity": "critical", "consequences": ["notify"]}},

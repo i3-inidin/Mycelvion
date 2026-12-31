@@ -97,6 +97,17 @@ when { principal in Mycelvion::Group::"area-admins" };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"identity.read", resource is Mycelvion::IdentityScope)
 when { principal in Mycelvion::Group::"auditors" };
 
+// Quality runs are about the assistant, never about people. They cost what their questions cost.
+@id("default.quality.admins-manage")
+@reason("K15 LLD 4: quality administrators see the quality runs of their area and start one")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"quality.read", Mycelvion::Action::"quality.manage"], resource is Mycelvion::QualityScope)
+when { principal in Mycelvion::Group::"quality-admins" };
+
+@id("default.quality.auditors-read")
+@reason("internal audit and security see whether the pilot targets are met")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"quality.read", resource is Mycelvion::QualityScope)
+when { principal in Mycelvion::Group::"auditors" };
+
 // Without these rules nobody could answer for a person who cannot sign in any more, or keep data that a
 // legal claim needs. The operator names the members in its IDM; both groups start empty. K17 asks for
 // the second person of a legal hold.

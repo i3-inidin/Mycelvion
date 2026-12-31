@@ -37,6 +37,10 @@ pub enum Name {
     Tool,
     /// The type of an action.
     ActionType,
+    /// The subject of the event transport under which an event is published.
+    Subject,
+    /// What has become of something, in a word of the code.
+    Outcome,
 }
 
 impl Name {
@@ -54,6 +58,8 @@ impl Name {
             Self::Agent => "agent",
             Self::Tool => "tool",
             Self::ActionType => "action_type",
+            Self::Subject => "subject",
+            Self::Outcome => "outcome",
         }
     }
 }
@@ -205,6 +211,8 @@ mod tests {
             Name::Agent,
             Name::Tool,
             Name::ActionType,
+            Name::Subject,
+            Name::Outcome,
         ] {
             assert_eq!(place(name), Some("all"), "{name:?}");
         }

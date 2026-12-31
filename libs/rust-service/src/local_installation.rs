@@ -26,7 +26,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::{Client, Provider, Server, listen};
+use crate::{Acceptors, Client, Provider, Server, listen};
 
 pub use collector::Collector;
 
@@ -101,11 +101,10 @@ impl Installation {
     ///
     /// Returns why the component cannot listen.
     pub async fn serve(&self, component: &str, server: Server) -> Result<String, Cause> {
-        let identity = self.identity(component).await?;
-        let acceptor = identity.acceptor(!server.allows_anonymous())?;
+        let acceptors = Acceptors::of(&self.identity(component).await?)?;
         let (listener, address) = open().await?;
         let server = Arc::new(server);
-        tokio::spawn(listen(listener, acceptor, server, self.stop.clone()));
+        tokio::spawn(listen(listener, acceptors, server, self.stop.clone()));
         Ok(address)
     }
 

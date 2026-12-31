@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.8 (step tokens refused at a crossing 1; review of a legal hold 2.3; reports about components 2.4; data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident`, `k21.rule` and `k21.erasure` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -25,9 +25,10 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 | K11 | Execution resolved as `unknown` (ADR-0034) | `execution_unknown` | `k11.execution.unresolved`, `unknown` | medium (to the tool owner) |
 | K02 | Task plan closed after a second failure of a step | `plan_failed` | `k02.task-plan.closed`, `failed` | low; medium if repeated |
 | K02 | Plan refused; token asked for a step outside the plan | `plan_refused`, `step_refused` | `k02.finding` | medium; high if repeated |
+| K05, K09, K10, K11 | Step token of an agent shown a second time or for another step (K02 LLD part 2, 4) | `step_refused` | `k05.step.refused`, `k09.step.refused`, `k10.step.refused`, `k11.step.refused` | medium; high if repeated |
 | K02 | Standing order ended because its signer left or the key was revoked | `order_ended` | `k02.standing-order.ended` | low (to the agent's responsible person, without personal details) |
 | K02 | Delegation ended because its review was missed | `review_missed` | `k02.delegation.revoked` | medium |
-| K02 | Agent orphaned: owner or responsible person inactive (K02 LLD 6.5) | `agent_orphaned` | `k02.finding` | medium (to operations of the area and the other of the two) |
+| K02 | Agent orphaned: owner or responsible person inactive (K02 LLD part 5, 1) | `agent_orphaned` | `k02.finding` | medium (to operations of the area and the other of the two) |
 | K02 | The grace period ended without reassignment; the agent stops | `agent_grace_ended` | `k02.finding` | high |
 | K02 | IDM trust anchor changed without an administrator action | `trust_anchor_changed` | `k02.finding` | critical |
 | K02 reconciler | Mapped IDM group disappeared | `mapped_group_missing` | `k02.finding` | high |
@@ -39,10 +40,10 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 | K15 | Quality regression with rights violation | `rights_violation` | `k15.quality.regression` | critical |
 | K21 itself | Obligation past its day (2.3) | `obligation_missed` | | medium |
 | K21 itself | A consequence could not be carried out (2) | `consequence_failed` | | critical |
-| Direct report | Person reports the behaviour of an agent or tool via K01 | `reported` | `POST /v1/reports` | medium |
+| Direct report | Person reports via K01 the behaviour of an agent or a tool, or something wrong with a component of the platform, such as a suspected compromise of the CA (K22 LLD 8) | `reported` | `POST /v1/reports` | medium |
 | K01 front (stage 3) | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027); call spikes per line or caller hash, voice line transfer list or fallback changed (ADR-0029) | with stage 3 | with stage 3 | medium; high if a front agent is affected for more than 15 min |
 
-"Repeated" means 3 signals about the same agent or tool within 24 h. All of this is data: the severities and thresholds are the rules that come with the product (2.1).
+"Repeated" means 3 signals about the same agent or tool within 24 h. The signals of a kind come from one component, except `step_refused`: K02 and every crossing notice it, and all their signals about an agent count together. All of this is data: the severities and thresholds are the rules that come with the product (2.1).
 
 ---
 
@@ -103,16 +104,17 @@ Something that has to be done until a day. If it is not, K21 raises the signal `
 | `reassign_agent` | End of the grace period (K02) | K02 reports the reassignment |
 | `renew_admission` | Last day of an admission; told 30 days before (K04 LLD 3) | K04 reports an admission that lasts longer, or that it was withdrawn or replaced |
 | `confirm_revalidation` | 72 h after the pass | K04 reports the admission as admitted or withdrawn |
+| `review_legal_hold` | 14 days after the review date of a legal hold (K17 LLD 3.1) | K17 reports that people have kept or released the hold |
 
 An incident of the kinds `obligation_missed` and `consequence_failed` creates no further obligation. The times are part of the configuration. When the severity of an incident rises, the earlier day counts. What was missed stays `missed`, also when somebody does it later.
 
-An obligation belongs to the people of the incident it follows from. `renew_admission` follows from none: when the time of the reminder has come, K21 asks K04 who answers for the entry then. An admission that has expired was not renewed in time, so its obligation is missed. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
+An obligation belongs to the people of the incident it follows from. `renew_admission` follows from none: when the time of the reminder has come, K21 asks K04 who answers for the entry then. An admission that has expired was not renewed in time, so its obligation is missed. `review_legal_hold` follows from none either. K21 does not know who may decide about a hold at K17, so operations of its area sees the obligation: the ID of the hold and the day, nothing about the case or the people. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
 
 ### 2.4 Who sees and does what
 
 K03 decides about every incident and obligation (`incident.read`, `incident.manage`) with the area and those who answer for the agent or tool. By default these people handle their own incidents, the group `incident-admins` (operations) handles all of its area and the rules, and auditors read. An incident without an area belongs to the platform; it is decided with the person's own area. Agents never see incidents.
 
-Everybody who is signed in may report. The answer does not say whether the agent or tool exists. Nobody is shown who reported something.
+Everybody who is signed in may report. The answer does not say whether the agent or tool exists. A report about a component of the platform (`k01` to `k22`) is a matter of operations. Nobody is shown who reported something.
 
 ### 2.5 Data of people
 
@@ -181,9 +183,8 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 |---|---|---|
 | L21-1 | External incident tools (e.g. ticket systems) | Export via webhook in stage 3 |
 | L21-2 | Reporting to authorities for serious incidents (EU AI Act Art. 73 for high-risk systems) | K21 provides the incident record; the decision to report is the customer's |
-| L21-3 | Step tokens refused at a crossing (`t.step`, `refused`) reach K21 through no event; only the refusals of K02 do | Each crossing reports them with an event of its own |
-| L21-4 | A rights violation in the quality tests (K15 LLD 4) names the test run, not an agent or tool, so no rule can halt anything for it | K15 names what was tested |
-| L21-5 | Review day of a legal hold (K17 LLD 3.1) and a suspected compromise of the CA (K22 LLD) should reach K21, but no contract carries them | Event of K17; operations reports the second one by hand |
+| L21-3 | K01 takes step tokens too, for disclosures and deliveries (K02 LLD part 2, 4.2), but publishes nothing on the event transport: `k01.events.v1` has only the hand-over of a front conversation. So K21 does not hear of a token that K01 refuses | When K01 builds these steps, its contract gets the event `k01.step.refused` like the other crossings |
+| L21-4 | The event about a rights violation in the quality tests (`k15.quality.regression`, K15 LLD 4) names only the run of the tests, so all violations are one incident of the platform. No rule can halt anything for it: K14 takes halts by rule only for agents, tools and action types (K14 LLD 3.2) | `k15.events.v1` names the test set and its area; then K21 opens an incident for each test set, in its area, and a person halts what has to be halted |
 | L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
 | L21-7 | Closed incidents, reports and notes, and the people whom they name, have no end of retention | A time that the configuration sets; before the end K21 asks K17 for legal holds |
 | L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | The same way for all holders: K17 names to a holder the erasures that it has confirmed since a time, and `libs/go-privacy` repeats them before the unit answers |
@@ -196,4 +197,5 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 |---|---|---|
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
 | The entry `k21.erasure` says what an erasure has taken (2.5) | It is in the chain before the transaction ends too. When the database fails in between, nothing was taken yet, and the next attempt writes another entry | As above |
+| K05, K09, K10 and K11 tell of the step tokens they refuse (1) | K21 takes their events, but none of the four sends them yet. Until then only the refusals of K02 are signals | The events are newer than those units; steps of agents are not built at K05 and K09 yet |
 | A restore replays erasures (K17 HLD 6) | Not built: what was erased since the backup is there again | L21-8 |

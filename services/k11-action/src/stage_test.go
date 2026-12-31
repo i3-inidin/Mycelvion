@@ -80,10 +80,26 @@ type stage struct {
 	tokens   *neighbourstest.Tokens
 	heard    *heard
 	database *store.Store
+	settings map[string]string
 }
 
 // start runs the unit in an installation where everybody says yes to a mail.
 func start(t *testing.T) *stage {
+	t.Helper()
+	made := prepare(t)
+	made.run()
+	made.address = made.unit.Address()
+	return made
+}
+
+// run starts the unit.
+func (s *stage) run() {
+	s.t.Helper()
+	s.unit = s.Start(under(newBook(s.t)), s.settings)
+}
+
+// prepare returns the installation before the unit runs.
+func prepare(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
 	made.registry = neighbourstest.NewRegistry(t, made.Kernel)
@@ -113,8 +129,7 @@ func start(t *testing.T) *stage {
 		"CONFIGURATION_FILE": configuration, "K04_ADDRESS": made.registry.Address,
 		"K16_ADDRESS": made.budget.Address, "K19_ADDRESS": made.tokens.Address,
 	})
-	made.unit = made.Start(under(newBook(t)), settings)
-	made.address = made.unit.Address()
+	made.settings = settings
 	return made
 }
 
@@ -126,12 +141,12 @@ func under(rules book) unit.Component {
 		if err != nil {
 			return nil, err
 		}
-		desk, err := open(ctx, base, kernel)
+		made, err := open(ctx, base, kernel)
 		if err != nil {
 			return nil, err
 		}
-		desk.Books = rules
-		return serve(base, kernel, desk)
+		made.desk.Books = rules
+		return serve(base, kernel, made)
 	}
 	return own
 }

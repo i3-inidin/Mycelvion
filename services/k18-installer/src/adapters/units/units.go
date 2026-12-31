@@ -1,4 +1,4 @@
-// Package units looks whether every unit of an installation answers under its own name.
+// Package units looks whether every unit of an installation answers under its own name and is ready.
 package units
 
 import (
@@ -11,14 +11,18 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/adapters/authority"
 	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/domain/installation"
 	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/domain/readiness"
 )
 
 const (
-	// patience is how long an address has to answer and to prove a name.
+	// patience is how long an address has to prove a name and to say how the unit is.
 	patience = 10 * time.Second
-	// atOnce is how many connections are opened at the same time.
+	// atOnce is how many addresses are asked at the same time.
 	atOnce = 32
 )
 
@@ -28,8 +32,8 @@ func Look(own *identity.Identity, units []installation.Unit) readiness.Look {
 		findings := make([]*readiness.Finding, len(units))
 		turns := make(chan struct{}, atOnce)
 		var underWay sync.WaitGroup
-		for index, unit := range units {
-			underWay.Go(func() { findings[index] = look(ctx, own, unit, turns) })
+		for index, each := range units {
+			underWay.Go(func() { findings[index] = look(ctx, own, each, turns) })
 		}
 		underWay.Wait()
 		return readiness.ByItem{readiness.Units: together(findings)}
@@ -44,61 +48,86 @@ func together(findings []*readiness.Finding) []readiness.Finding {
 			all = append(all, *finding)
 		}
 	}
-	if proven := len(findings) - len(all); proven > 0 {
-		text := fmt.Sprintf("%d of %d units have proved their names.", proven, len(findings))
+	if ready := len(findings) - len(all); ready > 0 {
+		text := fmt.Sprintf("Other units that have proved their names and are ready: %d.", ready)
 		all = append(all, readiness.Right("", text))
 	}
-	return append(all, readiness.Unseen("", "Whether each of them is ready now cannot be seen yet: "+
-		"a unit says it only on its own machine and to K15.", nil))
+	return all
 }
 
-// look looks at a unit and returns what is wrong with it, or nil. Every address has a turn of its own.
+// look asks a unit at all its addresses, each when it is its turn. It returns nil if there is nothing to say
+// about this unit alone.
 func look(
-	ctx context.Context, own *identity.Identity, unit installation.Unit, turns chan struct{},
+	ctx context.Context, own *identity.Identity, each installation.Unit, turns chan struct{},
 ) *readiness.Finding {
-	failures := make([]error, len(unit.Addresses))
+	question := ask
+	if each.Workload == authority.Workload {
+		question = prove
+	}
+	failures := make([]error, len(each.Addresses))
 	var underWay sync.WaitGroup
-	for index, address := range unit.Addresses {
+	for index, address := range each.Addresses {
 		underWay.Go(func() {
 			turns <- struct{}{}
 			defer func() { <-turns }()
-			failures[index] = prove(ctx, own, unit.Workload, address)
+			if err := question(ctx, own, each.Workload, address); err != nil {
+				failures[index] = fmt.Errorf("%s: %w", address, err)
+			}
 		})
 	}
 	underWay.Wait()
-	cause := errors.Join(failures...)
-	if cause == nil {
-		return nil
+	found := judge(ctx, each.Workload, failures)
+	if found == nil && each.Workload == authority.Workload {
+		return new(readiness.Right(each.Workload, "It has proved its name, and the check has a certificate from it."))
 	}
-	return new(judge(ctx, unit.Workload, cause))
+	return found
 }
 
-// prove opens a connection to a unit, which has to prove its name on it, and ends it at once.
+// ask lets the unit at an address prove its name and say whether it is ready.
+func ask(ctx context.Context, own *identity.Identity, workload string, address *url.URL) error {
+	transport := own.Transport(workload)
+	defer transport.CloseIdleConnections()
+	calls := client.New(client.Provider{
+		Workload: workload, Address: address.String(), Contract: unit.HealthContract, Timeout: patience,
+	}, transport, problem.Shared("k18"), nil)
+	var state unit.State
+	if _, err := calls.Call(ctx, "getUnitHealth", client.Input{}, &state); err != nil {
+		return err
+	}
+	if !state.Ready {
+		return &notReady{state}
+	}
+	return nil
+}
+
+// prove lets K22 prove its name at an address. It has no operation for its health (K18 LLD 5.6): whoever has got
+// a certificate has seen that it works.
 func prove(ctx context.Context, own *identity.Identity, workload string, address *url.URL) error {
 	ctx, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
 	dialer := tls.Dialer{Config: own.ClientTLS(workload)}
 	connection, err := dialer.DialContext(ctx, "tcp", installation.Endpoint(address))
 	if err != nil {
-		return fmt.Errorf("%s: %w", address, err)
+		return err
 	}
-	_ = connection.Close() // the unit has proved its name already
+	_ = connection.Close() // the name is proved already
 	return nil
 }
 
-// judge says in plain words what it means that a unit has not proved its name.
-func judge(ctx context.Context, workload string, cause error) readiness.Finding {
-	switch {
-	case errors.Is(cause, identity.ErrWrongPeer):
-		return readiness.Wrong(workload, "Another component of the installation answers at its address.", cause)
-	case errors.Is(cause, identity.ErrRevoked):
-		return readiness.Wrong(workload, "Its certificate is revoked.", cause)
-	case errors.Is(cause, identity.ErrUntrusted):
-		return readiness.Wrong(workload, "What answers at its address has no valid certificate of the installation.",
-			cause)
-	case ctx.Err() != nil:
-		return readiness.Unseen(workload, "The time for the check was over before it had proved its name.", cause)
-	default:
-		return readiness.Wrong(workload, "It could not be reached, or it did not prove its name.", cause)
+// judge says in plain words what the failures at the addresses of a unit mean. It returns nil if there are none.
+func judge(ctx context.Context, workload string, failures []error) *readiness.Finding {
+	cause := errors.Join(failures...)
+	if cause == nil {
+		return nil
 	}
+	for _, failure := range failures {
+		if text := fault(ctx, failure); text != "" {
+			return new(readiness.Wrong(workload, text, cause))
+		}
+	}
+	text := "It has proved its name, but it did not say whether it is ready."
+	if ctx.Err() != nil {
+		text = "The time for the check was over before it had said whether it is ready."
+	}
+	return new(readiness.Unseen(workload, text, cause))
 }

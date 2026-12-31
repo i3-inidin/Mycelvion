@@ -32,18 +32,13 @@ In CI the whole platform runs together, and `stand check keys` ([stand](../../to
 
 ## Configuration
 
-Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`), with the prefix `MYCELVION_K18_`, and:
+Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)), of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`) and of the database ([rust-store](../../libs/rust-store/README.md)), with the prefix `MYCELVION_K18_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K18_ISSUER` | – | Address of K02 as it stands in access tokens |
 | `MYCELVION_K18_K17_ADDRESS` | – | Address of K17, which knows the legal holds |
 | `MYCELVION_K18_BACKUP_RETENTION` | `720h` | How long the longest-lived backup of the key store or of this database is kept, from `1h` to `87600h`. It stands in every destruction certificate, so it must not be shorter than the truth |
-| `MYCELVION_K18_DATABASE_ADDRESS` | – | PostgreSQL as `host:port`; it must speak TLS 1.3 with `X25519MLKEM768` and show a certificate of the installation |
-| `MYCELVION_K18_DATABASE_SERVER` | `k18-database` | Name in that certificate |
-| `MYCELVION_K18_DATABASE_NAME` | – | Name of the database, which belongs to the unit alone |
-| `MYCELVION_K18_DATABASE_USER` | – | User that owns the database |
-| `MYCELVION_K18_DATABASE_PASSWORD_FILE` | – | File with the password of the user |
 | `MYCELVION_K18_STATE_DIR` | – | Directory in which the key store for development keeps its file; not needed with another one |
 | `MYCELVION_K18_STORE` | `test` in the profile `development` | The key store: `openbao`, or `test`, which no other profile may have |
 | `MYCELVION_K18_K18_STORE_ADDRESS` | – | Address of OpenBao; it must speak the TLS of the installation and show a certificate with the name `k18-store` |
@@ -52,7 +47,7 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 
 ## Operations
 
-- **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K02, K13 and K14 the unit is ready, because they need it to start. Without K14 it uses only the keys whose rule goes on during a halt.
+- **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready and names the program it waits for (`k18-database`, `k18-store`); it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K02, K13 and K14 the unit is ready, because they need it to start. Without K14 it uses only the keys whose rule goes on during a halt.
 - **Keys:** at its start the unit creates the missing keys of the catalogue and lets the keys of every purpose work once. A purpose whose keys do not work answers `k18.halted.store` and gets another chance every 30 seconds.
 - **OpenBao** needs a Transit engine for K18 alone, the policy [`policy.hcl`](src/adapters/openbao/policy.hcl) and a token with it: `bao secrets enable transit`, `bao policy write k18-keys policy.hcl` and `bao token create -orphan -period=24h -policy=k18-keys -no-default-policy`. The unit renews the token; when it cannot, the log says so once, and the keys work until the token ends. With several nodes the address must lead to the active one. While OpenBao is sealed or away, no key works. Its storage and the database of the unit belong together, so back them up together. The key store cannot be changed later: keys of another one answer `k18.halted.store`.
 - **Upkeep:** one instance at a time rotates the keys by their age and replaces those that K14 has halted. A lock in the database says which one it is; when it ends, another one takes over within seconds. While something of it fails, `upkeep` is a notice, and the next attempt comes after 30 seconds. Every new version and every lock is in the journal with the caller `k18`.

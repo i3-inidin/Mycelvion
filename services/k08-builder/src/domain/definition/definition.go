@@ -33,7 +33,9 @@ type Definition struct {
 	ActionTypes     []string `json:"action_types"`
 	KnowledgeSpaces []string `json:"knowledge_spaces"`
 	// Triggers are the ways to start it besides a person's own start: schedule and event.
-	Triggers      []string      `json:"triggers"`
+	Triggers []string `json:"triggers"`
+	// RuleOfTwo are the properties that a session of it may combine, at most two (I-07).
+	RuleOfTwo     []string      `json:"rule_of_two"`
 	Autonomy      string        `json:"autonomy"`
 	MaxRuntime    wire.Duration `json:"max_runtime"`
 	PeopleRelated bool          `json:"people_related"`

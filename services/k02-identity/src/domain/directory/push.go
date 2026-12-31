@@ -29,7 +29,7 @@ func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile)
 	return d.change(ctx, subject, SCIM, func(before *Person) (*Person, error) {
 		switch {
 		case before == nil:
-			before = &Person{Pseudonym: newPseudonym(), Subject: subject}
+			before = &Person{Pseudonym: NewPseudonym("p"), Subject: subject}
 		case before.Source == SCIM && !before.Left():
 			return nil, ErrKnown
 		}

@@ -23,6 +23,7 @@ mycelvion-service = { path = "../../libs/rust-service" }
 mycelvion-store = { path = "../../libs/rust-store" }
 mycelvion-trust = { path = "../../libs/rust-trust" }
 mycelvion-wire = { path = "../../libs/rust-wire" }
+regorus = { version = "0.15.0", default-features = false, features = ["arc", "regex", "std", "time"] }
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -41,7 +42,7 @@ mycelvion-service = { path = "../../libs/rust-service", features = ["local-insta
 mycelvion-store = { path = "../../libs/rust-store", features = ["local-database"] }
 mycelvion-trust = { path = "../../libs/rust-trust", features = ["local-kernel"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
-tokio = { version = "1.55.1", features = ["io-util", "macros"] }
+tokio = { version = "1.55.1", features = ["io-util", "macros", "test-util"] }
 
 [profile.release]
 # A sum that does not fit ends the request instead of going on with a wrong number.

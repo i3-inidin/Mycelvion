@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-retrieval.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.retrieval.v1",
- "version": "0.14.0",
+ "version": "0.15.0",
  "consumers": [
   "k01",
   "k05",
@@ -948,6 +948,7 @@
     "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
    },
    "k09-retrieval.StatementStatus": {
+    "description": "In force are proposal, proven, reviewed and authoritative, each worth more than the one before. invalid: one of its sources was deleted, or another statement has replaced it; rejected: a second person has refused it.\n",
     "type": "string",
     "enum": [
      "proposal",
@@ -1056,6 +1057,10 @@
        "trust"
       ],
       "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id",
+        "description": "The source as K09 knows it; missing for a statement"
+       },
        "standard": {
         "description": "Standard of the source; statement for a statement kept by K09 itself",
         "type": "string",
@@ -1218,8 +1223,10 @@
     ]
    },
    "k09-retrieval.Relations": {
+    "description": "How it stands to other statements. At most one of them is replaced, and only one of the same space. Whoever reads a statement sees only its relations to statements they may read.\n",
     "type": "array",
     "maxItems": 100,
+    "uniqueItems": true,
     "items": {
      "type": "object",
      "required": [
@@ -1462,13 +1469,15 @@
        },
        "data_class": {
         "$ref": "#/$defs/k09-retrieval.DataClass",
-        "description": "The highest class of its sources"
+        "description": "The highest class that its sources have now"
        },
        "second_review": {
+        "description": "The last decision of a second person",
         "type": "object",
         "required": [
          "by",
-         "at"
+         "at",
+         "justification"
         ],
         "properties": {
          "by": {
@@ -1476,6 +1485,9 @@
          },
          "at": {
           "$ref": "#/$defs/common.Timestamp"
+         },
+         "justification": {
+          "type": "string"
          }
         }
        },
@@ -1483,7 +1495,8 @@
         "$ref": "#/$defs/common.Timestamp"
        },
        "evidence": {
-        "$ref": "#/$defs/common.EvidenceRef"
+        "$ref": "#/$defs/common.EvidenceRef",
+        "description": "Entry about its last change"
        }
       }
      }
@@ -1515,15 +1528,17 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 100,
+      "uniqueItems": true,
       "items": {
        "$ref": "#/$defs/common.Id"
       }
      },
      "owners": {
-      "description": "People responsible for it, by their pseudonym; without it the author",
+      "description": "People responsible for it, by their pseudonym; without it the author. They may read it, whatever groups they are in.\n",
       "type": "array",
       "minItems": 1,
       "maxItems": 20,
+      "uniqueItems": true,
       "items": {
        "$ref": "#/$defs/k02-identity.Pseudonym"
       }

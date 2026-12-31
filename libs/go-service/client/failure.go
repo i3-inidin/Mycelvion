@@ -4,9 +4,11 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -57,7 +59,14 @@ func (c *Client) passOn(ctx context.Context, operation *contract.Operation, resp
 	if !strings.HasPrefix(response.Header.Get("Content-Type"), problem.ContentType) {
 		return c.declared(ctx, operation, response)
 	}
-	received, err := problem.Read(response)
+	// An answer that ends in the middle is none: the provider has stopped, or the time was over.
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+	if err != nil {
+		return c.unreachable(ctx, err)
+	}
+	whole := *response
+	whole.Body = io.NopCloser(bytes.NewReader(body))
+	received, err := problem.Read(&whole)
 	if err != nil {
 		return c.badResponse(operation, err)
 	}

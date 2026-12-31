@@ -15,7 +15,7 @@
     {
       "name": "k01",
       "redirects": ["https://mycelvion.example.org/signed-in"],
-      "scopes": ["read:knowledge", "read:model"]
+      "scopes": ["read:knowledge", "read:model", "write:knowledge"]
     }
   ],
   "services": [

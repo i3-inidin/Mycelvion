@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.16.0
+version: 0.17.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -183,6 +183,25 @@ measurements:
 # Measurements of single components that alerts or dashboards of K15 use, with the number of the component
 # in their names. A unit may have more measurements of its own.
 own:
+  - name: k05.answers.duration
+    form: timer
+    unit: "s"
+    attributes: [question_class, outcome]
+    holds: >-
+      Questions by the time until the whole answer, whatever came of them. The class is unknown for a
+      question that did not get a plan
+  - name: k05.answers.first_claim
+    form: timer
+    unit: "s"
+    attributes: [question_class]
+    holds: Answers by the time until their first checked claim
+  - name: k05.answers.late
+    form: counter
+    unit: "{answer}"
+    attributes: [kind, question_class]
+    holds: >-
+      Answers that took longer than the targets of ADR-0040 for their class. The kind says which one: that
+      for the first_claim or that for the complete answer
   - name: k14.halts.in-force
     form: level
     unit: "{halt}"

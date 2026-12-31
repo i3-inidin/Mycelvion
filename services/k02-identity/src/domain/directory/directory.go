@@ -144,7 +144,7 @@ func (d *Directory) change(
 
 // create returns a new person.
 func (d *Directory) create(ctx context.Context, seen Observation) (*Person, error) {
-	made := &Person{Pseudonym: newPseudonym(), Subject: seen.Subject, Source: seen.Source}
+	made := &Person{Pseudonym: NewPseudonym("p"), Subject: seen.Subject, Source: seen.Source}
 	made.setActive(seen.Active)
 	d.join(made, seen.Groups)
 	names, err := d.vault.Seal(ctx, made, seen.Names)

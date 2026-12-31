@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k17-events.asyncapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.events.v1",
- "version": "0.3.1",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k02",
@@ -43,6 +43,11 @@
    "message": "k17.legal-hold.review-due",
    "subject": "mycelvion.k17.legal-holds",
    "schema": "event.legalHolds.reviewDue"
+  },
+  {
+   "message": "k17.legal-hold.reviewed",
+   "subject": "mycelvion.k17.legal-holds",
+   "schema": "event.legalHolds.reviewed"
   },
   {
    "message": "k17.fact-sheet.changed",
@@ -330,6 +335,44 @@
          },
          "due": {
           "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.legalHolds.reviewed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k17-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "hold",
+         "area",
+         "result",
+         "evidence"
+        ],
+        "properties": {
+         "hold": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "result": {
+          "type": "string",
+          "enum": [
+           "kept",
+           "released"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
          }
         }
        }

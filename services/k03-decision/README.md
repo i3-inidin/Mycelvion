@@ -12,8 +12,8 @@ It answers questions about one or many resources, also which models may get cont
 |---|---|---|
 | `k03.decision.v1` | 0.18 | provided |
 | `k03.events.v1` | 0.3 | published: steps of policy sets |
-| `k03.policy-schema.v1` | 0.21 | built in, with the policy sets of `contracts/k03-policies/` |
-| `k03.catalogues.v1` | 0.24 | built in |
+| `k03.policy-schema.v1` | 0.22 | built in, with the policy sets of `contracts/k03-policies/` |
+| `k03.catalogues.v1` | 0.26 | built in |
 | `k13.event-types.v1` | 0.57 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first, the steps of policy sets from the last |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 about principals, agents, delegations and steps of plans directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.4 | watched: people and revocations, also of agents, their instances and delegations |

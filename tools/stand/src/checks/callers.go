@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -45,20 +46,32 @@ const (
 type callers struct {
 	stand *containers.Stand
 	units *installation.Installation
+	// single says that every call is made one time only, whatever the unit answers.
+	single bool
 }
 
 // client returns a client for a contract that shows the certificate of a workload. Without tokens it calls
 // for nobody but the workload.
 func (c callers) client(ctx context.Context, as, name string, tokens client.Tokens) (*client.Client, error) {
+	return c.clientOf(ctx, as, c.units.Provider(name), c.units.Contract(name), tokens)
+}
+
+// clientOf lets the stand act as a caller of one unit, which may be one of several with the same contract.
+func (c callers) clientOf(
+	ctx context.Context, as, provider string, provided *contract.Contract, tokens client.Tokens,
+) (*client.Client, error) {
 	own, err := c.stand.Identity(ctx, as)
 	if err != nil {
 		return nil, err
 	}
 	component, _, _ := strings.Cut(as, "-")
-	provider := c.units.Provider(name)
+	var way http.RoundTripper = own.Transport(provider)
+	if c.single {
+		way = once{way}
+	}
 	return client.New(client.Provider{
-		Workload: provider, Address: c.stand.Address(provider), Contract: c.units.Contract(name),
-	}, own.Transport(provider), problem.Shared(component), tokens), nil
+		Workload: provider, Address: c.stand.Address(provider), Contract: provided,
+	}, way, problem.Shared(component), tokens), nil
 }
 
 // holder is a component at the token endpoint of K02, with the key to which its tokens are bound.
@@ -121,6 +134,14 @@ func (c callers) signIn(ctx context.Context, name string) (*person, error) {
 	return &person{at, id, session}, err
 }
 
+// uncoded is what the browser brings back to K01 instead of a code.
+type uncoded string
+
+// Error implements error.
+func (u uncoded) Error() string {
+	return fmt.Sprintf("K01 gets no code from the browser, but the error %q", string(u))
+}
+
 // visit lets the browser of a person go through a sign-in and returns the code that it brings back.
 func (c callers) visit(ctx context.Context, name, request, state string) (string, error) {
 	way, wayErr := c.stand.Way()
@@ -146,7 +167,7 @@ func (c callers) visit(ctx context.Context, name, request, state string) (string
 	}
 	answer := reached.Query()
 	if answer.Get("code") == "" || answer.Get("state") != state || answer.Get("iss") != platformAddress {
-		return "", fmt.Errorf("K01 gets no code from the browser, but the error %q", answer.Get("error"))
+		return "", uncoded(answer.Get("error"))
 	}
 	return answer.Get("code"), nil
 }

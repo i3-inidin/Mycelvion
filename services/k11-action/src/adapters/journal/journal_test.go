@@ -90,10 +90,11 @@ func (c *chain) tried() (keys, entries []string) {
 	return slices.Clone(c.keys), slices.Clone(c.entries)
 }
 
-// notes keeps what is proven: attempts that have ended, and executions with an outcome.
+// notes keeps what is proven: attempts that have ended, executions with an outcome, and rules in force.
 type notes struct {
 	ended   chan declaration.Attempt
 	settled chan wire.ID
+	enacted chan string
 }
 
 // End implements journal.Notes.
@@ -137,7 +138,7 @@ func start(t *testing.T) *stage {
 	installation := servicetest.New(t)
 	made := &stage{
 		bus: &bus{make(chan events.Event, 10)}, chain: &chain{}, limits: &limits{},
-		notes: notes{make(chan declaration.Attempt, 10), make(chan wire.ID, 10)},
+		notes: notes{make(chan declaration.Attempt, 10), make(chan wire.ID, 10), make(chan string, 10)},
 	}
 	_, err = unittest.Run(t, installation, "k11", storetest.Settings(t, installation),
 		func(ctx context.Context, base *unit.Base) (err error) {

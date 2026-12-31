@@ -41,6 +41,7 @@ pub struct Content {
 pub struct Facts {
     recipients: Recipients,
     ibans: Accounts,
+    attachments: Attachments,
     amounts: Amounts,
     personal_data: PersonalData,
 }
@@ -60,6 +61,16 @@ struct Recipients {
 struct Accounts {
     count: usize,
     forms: BTreeSet<Form>,
+}
+
+/// The files that leave with the request. There are never any: a request that names files is blocked
+/// before somebody asks for its facts, because nobody could look into them (K20 LLD 9).
+#[derive(Debug, Default, Serialize)]
+struct Attachments {
+    count: usize,
+    bytes: u64,
+    types: BTreeSet<String>,
+    signs: BTreeSet<String>,
 }
 
 /// How many different amounts of money there are, and how much the largest one is.
@@ -127,6 +138,7 @@ impl Detector {
                 count: found.accounts.len(),
                 forms: found.forms,
             },
+            attachments: Attachments::default(),
             amounts: Amounts {
                 count: found.amounts.len(),
                 largest_cents: largest.map_or(0, |amount| amount.hundredths),

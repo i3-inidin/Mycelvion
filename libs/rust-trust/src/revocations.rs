@@ -91,15 +91,19 @@ impl Revocations {
         }
     }
 
-    /// Tells why the list cannot be used, or nothing when it is current.
+    /// Returns the problem of a component without a current list, or nothing when there is one.
     #[must_use]
-    pub fn outdated(&self) -> Option<String> {
-        let Some(read) = self.read().read else {
-            return Some("no list of revocations from k02 yet".to_owned());
+    pub fn missing(&self) -> Option<Problem> {
+        let age = self.read().read.map(|read| read.elapsed());
+        let reason = match age {
+            Some(age) if age < MAX_AGE => return None,
+            Some(age) => {
+                let seconds = age.as_secs();
+                format!("the list of revocations from k02 is {seconds} s old")
+            }
+            None => "no list of revocations from k02 yet".to_owned(),
         };
-        let age = read.elapsed();
-        let seconds = age.as_secs();
-        (age >= MAX_AGE).then(|| format!("the list of revocations from k02 is {seconds} s old"))
+        Some(self.calls.missing(reason))
     }
 
     /// Reads what was revoked since the last time.
@@ -133,8 +137,8 @@ impl Revocations {
 
 impl Cutoffs for Revocations {
     fn revoked_before(&self, kind: &str, id: &str) -> Result<Option<Timestamp>, Cause> {
-        if let Some(reason) = self.outdated() {
-            return Err(reason.into());
+        if let Some(problem) = self.missing() {
+            return Err(problem.into());
         }
         let about = (kind.to_owned(), id.to_owned());
         Ok(self.read().cutoffs.get(&about).copied())

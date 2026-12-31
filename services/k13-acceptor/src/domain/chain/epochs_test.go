@@ -4,7 +4,6 @@ package chain_test
 
 import (
 	"errors"
-	"maps"
 	"testing"
 	"testing/synctest"
 
@@ -24,9 +23,7 @@ func truth(*entry.Entry, map[string]any) {}
 // which has nothing but its first entry in the log.
 func (s *state) restored(t *testing.T, left int, change says) *state {
 	t.Helper()
-	next, lost := newState(1), len(s.log)-1
-	next.epoch, next.people, next.past = s.epoch+1, s.people, map[uint64]*state{s.epoch: s}
-	maps.Copy(next.past, s.past)
+	next, lost := s.successor(), len(s.log)-1
 	s.log = s.log[:left]
 	fields := map[string]any{
 		"epoch": next.epoch, "reason": "backup_restore", "lost_from": left, "lost_to": lost,
@@ -81,8 +78,9 @@ func TestWhatIsLeftOfAnEpochStaysReadable(t *testing.T) {
 		if _, err := running.Consistency(t.Context(), 1, 1, 2); err != nil {
 			t.Error(err)
 		}
-		if size, _, err := running.Tree(t.Context()); err != nil || size != 1 || running.Epoch() != 2 {
-			t.Errorf("epoch %d with %d entries, %v", running.Epoch(), size, err)
+		tree, err := running.Tree(t.Context())
+		if err != nil || tree.Epoch != 2 || tree.Size != 1 || running.Epoch() != 2 {
+			t.Errorf("epoch %d with the tree %+v, %v", running.Epoch(), tree, err)
 		}
 	})
 }

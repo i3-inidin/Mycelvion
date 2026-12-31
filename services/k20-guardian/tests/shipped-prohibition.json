@@ -1,0 +1,15 @@
+{
+  "id": "baseline.text.account-number",
+  "tier": "baseline",
+  "type": "prohibition",
+  "title": "No account number leaves the organisation in a text",
+  "reason_code": "account_number_in_text",
+  "owner": "mycelvion",
+  "source": "Mycelvion, ADR-0005",
+  "action_types": [
+    "mail.send",
+    "calendar.write",
+    "ticket.create"
+  ],
+  "rego": "package rule\n\n# A mail or an invitation leaves with a recipient outside. Nobody knows who will read a ticket.\ndeny if {\n\tinput.facts.ibans.count > 0\n\tleaves\n}\n\nleaves if count(input.facts.recipients.external_domains) > 0\n\nleaves if input.action == \"ticket.create\"\n"
+}

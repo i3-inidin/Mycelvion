@@ -15,6 +15,7 @@
   "k12",
   "k13",
   "k14",
+  "k15",
   "k16",
   "k17",
   "k18",
@@ -1082,6 +1083,7 @@
        "AuditScope",
        "CostScope",
        "IdentityScope",
+       "QualityScope",
        "PrivacyScope",
        "Incident",
        "IncidentRules"

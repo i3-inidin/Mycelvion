@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k11.events.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k06",
@@ -24,6 +24,11 @@
    "message": "k11.reconciliation.finding",
    "subject": "mycelvion.k11.findings",
    "schema": "event.findings.reconciliation"
+  },
+  {
+   "message": "k11.step.refused",
+   "subject": "mycelvion.k11.findings",
+   "schema": "event.findings.stepRefused"
   },
   {
    "message": "k11.execution.done",
@@ -287,6 +292,81 @@
      }
     ]
    },
+   "k02-identity.StepRefusal": {
+    "description": "Data of the event <crossing>.step.refused (K02 LLD part 2, 4): somebody has shown the step token of an agent a second time, or for something that its step does not name. A crossing does not tell it about a token that K05 has derived (4.1), because the agent has never had that one.\n",
+    "type": "object",
+    "required": [
+     "agent",
+     "step",
+     "reason",
+     "evidence"
+    ],
+    "properties": {
+     "agent": {
+      "description": "The agent to whose step the token belongs, by its pseudonym",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       {
+        "pattern": "^a-"
+       }
+      ]
+     },
+     "step": {
+      "$ref": "#/$defs/k02-identity.PlanStepRef"
+     },
+     "reason": {
+      "description": "In the words of t.step. token_consumed: the token was used before. step_mismatch: the request is not what the step names\n",
+      "type": "string",
+      "enum": [
+       "token_consumed",
+       "step_mismatch"
+      ]
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "evidence": {
+      "description": "The entry t.step, or system.refused if the attempt goes on after the refusal",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      ]
+     }
+    }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-identity.PlanStepRef": {
+    "description": "One step of a task plan, form <plan id>/<step number>.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.findings.stepRefused": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k02-identity.StepRefusal"
+       }
+      }
+     }
+    ]
+   },
    "event.outcomes.executed": {
     "allOf": [
      {
@@ -334,11 +414,6 @@
       }
      }
     ]
-   },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
    },
    "event.approvals.referral": {
     "allOf": [

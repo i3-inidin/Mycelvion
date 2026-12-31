@@ -16,13 +16,13 @@ A unit calls `Database::start` in its build function with its settings, its step
 
 `query` and `execute` run one statement on a connection that all requests share. The server works on them one after the other, so they have to be short, and one statement is one transaction. Work that takes longer, or that needs several statements, opens a connection of its own with `Database::access`. Nothing is repeated: when an answer is lost, the caller gets `Fault::Away` and does not know whether the statement has changed something.
 
-Not here, because no Rust component needs it: messages that belong to a change (`outbox` in Go), answers kept for repeated requests (`once`), and tables of a library.
+Events that belong to a change are in [rust-events](../rust-events/README.md). Not here, because no Rust component needs them: answers kept for repeated requests (`once` in Go), and tables of a library.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `errors.reasons.v1` | 0.4 | `internal.unexpected` for a defect; the unit names the reason for an outage |
+| `errors.reasons.v1` | 0.5 | `internal.unexpected` for a defect; the unit names the reason for an outage |
 
 ## Run locally
 
@@ -48,7 +48,7 @@ The server has the settings that [`go-store`](../go-store/README.md) names.
 
 ## Operations
 
-- Health condition `database`: the server has answered within the last seconds, or why not. Each change stands in the log.
+- Health condition `database`: the server has answered within the last seconds, or why not. While it does not, the unit says that it waits for the server, by the name in its certificate. Each change stands in the log.
 - A statement that takes longer than 5 seconds counts as lost. After a failed attempt to connect, nobody tries again for a second.
 - Connections are replaced after an hour. The server ends a connection whose unit is gone within a minute, because it can hold a lock.
 - Each program instance changes the schema alone; others wait for it. The table `schema_version` says which steps ran; it is the same as in Go.

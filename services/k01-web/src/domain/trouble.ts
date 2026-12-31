@@ -1,0 +1,34 @@
+// What a person learns when something did not work. The exact cause stays in the logs; the
+// reference leads whoever helps to everything about it.
+
+import type { PersonMessage } from "@mycelvion/problem";
+
+/**
+ * Names the text that the person reads. The platform names one for every error it has (ADR-0042).
+ * Two belong to this application: no_connection when no answer came, and reload when this page and
+ * the platform do not understand each other.
+ */
+export type TroubleText = PersonMessage | "no_connection" | "reload";
+
+/** Something that a person wanted did not work. */
+export class Trouble extends Error {
+  override readonly name = "Trouble";
+  /** The text that the person reads. */
+  readonly text: TroubleText;
+  /** The run in which it happened; undefined if no answer came from the platform. */
+  readonly reference: string | undefined;
+
+  constructor(text: TroubleText, reference: string | undefined, cause: Error) {
+    super(cause.message, { cause });
+    this.text = text;
+    this.reference = reference;
+  }
+}
+
+/** Returns the trouble that was thrown. Everything else is a fault of the program and goes on. */
+export function troubleIn(thrown: unknown): Trouble {
+  if (thrown instanceof Trouble) {
+    return thrown;
+  }
+  throw thrown;
+}

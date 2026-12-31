@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml), [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -39,7 +39,7 @@ Requests to the tool come on a listener of their own (default port 8444), becaus
 
 Each block writes `h.guardian` to K13 and publishes `k20.blocked`; the answer goes out only when K13 has confirmed the entry. A halt is no block (ADR-0014): it writes the same entry, if K13 is there, with the reason `halted`, but no event. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
 
-Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4).
+Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4). After a failure it asks K11 every two seconds, so it has its prohibitions soon after K11 has them, also after a halt, which stops the list of K11 like everything else. Without prohibitions that count the unit is not ready.
 
 ---
 
@@ -105,7 +105,7 @@ The entry `h.guardian` has the reason and the exact check behind it; so has the 
 | `content_mismatch` | `params`, `content` |
 | `prohibited_content` | The rules that have spoken, in `rules` |
 | `limit` | `external_domain`, `internal_address` |
-| `unsupported_request` | `framing`, `route`, `query`, `header`, `media_type`, `body`, `schema`, `size` |
+| `unsupported_request` | `framing`, `route`, `query`, `header`, `media_type`, `body`, `schema`, `size`, `attachments` |
 | `template_mismatch` | `sender`, `recipient`, `text`, `limit` (2.2) |
 | `internal` | An error of the guardian itself |
 
@@ -120,6 +120,16 @@ K19 makes sure that K11 consumes a token once. The guardian makes sure that a co
 - A used token is forgotten an hour after it has expired.
 - The guardian cannot know whether a token was used that was issued before its database began. It answers as without a database (`memory`), and K11 can try again with a new token. The clocks of K19 and of the database may differ by 30 seconds, so nothing passes in the first half minute of a new database.
 - After a loss the guardian begins with an empty database, never with a backup, which would not know the last tokens. The limits begin at zero then. After a restore of the platform K19 begins a new epoch, and no token from before is valid (K19 LLD 6).
+
+### 2.6 Prohibitions
+
+- **Rules.** The guardian evaluates the active rule documents of the type `prohibition` ([K11 LLD](../K11-action-gateway/lld.md) 3.2): the shipped ones and those of the area of the token, as far as their `action_types` name the action.
+- **Trust.** Before it takes over a list it compares the hash of every document with the content and verifies both signatures, also for the other types, because the type is a part of what is signed. One document that does not fit, that is not active or that is there twice makes the whole list doubtful, and so does a list without a shipped prohibition. The guardian then goes on with the list it has until that is too old (2, step 5). It cannot see that K11 has left out something else.
+- **Evaluator.** It is another one than that of K11 (`regorus` instead of OPA), so a mistake in one of them does not let something pass in both. The cases in [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml) say what a rule means; both have to pass them.
+- **Question.** A rule sees the request alone: action, mode, target, parameters and what the detectors of the guardian have found (3).
+- **Answer.** A rule that speaks blocks the request. A rule that has no answer, because it cannot be read, fails or takes longer than 250 ms, could have spoken, so the request is halted (`k20.halted.rules`) if no other rule speaks. Requests that this rule is not about go on. The log names the rule and the line, never a value of the request.
+
+---
 
 ## 3. Detection profile
 
@@ -158,11 +168,12 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 
 ### 5.1 Configuration
 
-One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml)): the tool and the versions it was checked for, the senders, the targets, action types from packages, and the way to the tool with its routes.
+One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml)): the tool and the versions it was checked for, the mail domains of the organisation, the senders, the targets, action types from packages, and the way to the tool with its routes. K11 has the domains in a document of its own; two lists that do not agree show in what K11 allows and the guardian blocks.
 
 ```json
 {
   "tool": { "id": "erp-payments", "versions": ["3.2.0"] },
+  "domains": ["example.org"],
   "senders": ["k11-adapter-rest"],
   "targets": [{ "name": "erp:company-01", "resource": "company-01", "area": "finance" }],
   "rest": {
@@ -218,6 +229,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | Somebody goes around K11 and sends to the guardian | Senders by certificate; a token of K19 that K11 has consumed; a receipt with two signatures of K11 | Foreign sender, forged token, token that is still open, receipt with one signature |
 | K11 is faulty or taken over and sends something else than was decided | Hashes over what really arrives, compared with the token of K19 and with the receipt | Every parameter changed, added and left out |
 | A valid request is sent twice | One use (2.5) | At the same time to several instances, and after a restart |
+| Somebody changes the prohibitions on their way from K11 | Hash and both signatures of every document, and no list without a shipped prohibition (2.6) | Every signed member changed, foreign and missing signature, empty list |
 | A request that guardian and target read differently | Strict form, rebuilt before it is sent (2.1) | Parser corpus |
 | A target forges a block or a success of the guardian | Header that only the guardian sets (2.3); K11 believes a block only with the event | Target that sends the header itself |
 | Somebody blocks the execution of another by its ID | The `jti` counts only with a valid signature (2.4) | Forged token with the ID of another |
@@ -230,7 +242,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions and limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The detectors (3) are there, except the one for attachments. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 5 (halts, action token, receipt, hashes, prohibitions) with K11, K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because the limits are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The detectors (3) are there, except the one for attachments, so a request that names files is blocked (`attachments`). The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 | Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
 | The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |

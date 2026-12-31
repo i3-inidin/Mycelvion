@@ -35,6 +35,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
 - `tokens.Endpoint` and `tokens.Refusal`: requests to K02's token endpoint of every kind, for K01.
 - `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
+- `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.
+- The stand-ins also take the tokens of the real K02 when that is the unit under test.
 
 ### Changed
 

@@ -18,10 +18,9 @@ import (
 )
 
 const (
-	// everything is the scope for all knowledge of an area, inSpace the beginning of one that leads only
-	// into a knowledge space.
-	everything = "read:knowledge"
-	inSpace    = "read:space/"
+	// reading and writing are the modes of a scope that K09 knows.
+	reading = "read"
+	writing = "write"
 )
 
 // forOriginals are the purposes for which somebody gets a whole original. For every other one passages
@@ -100,22 +99,28 @@ func (a *answerer) getOriginal(ctx context.Context, request *server.Request) (*s
 // readerOf returns what the token of a person says about their questions. For an agent K09 would have to
 // consume the step of its task plan, which is not built yet.
 func readerOf(call callctx.Call) (retrieval.Reader, error) {
-	reader := retrieval.Reader{Area: call.Token.Area}
 	if _, acts := call.Token.Agent(); acts {
-		return reader, Catalogue.New("unavailable.not_built", problem.WithDetail("questions of agents"))
+		return retrieval.Reader{}, Catalogue.New("unavailable.not_built", problem.WithDetail("questions of agents"))
 	}
-	if call.Token.HasScope(everything) {
-		return reader, nil
+	spaces, err := spacesOf(call.Token, reading)
+	return retrieval.Reader{Area: call.Token.Area, Spaces: spaces}, err
+}
+
+// spacesOf returns the knowledge spaces to which a token is limited in a mode; nil means the whole area.
+// K03 looks at the scope of a token only when an agent acts, so K09 does it for people.
+func spacesOf(token *callctx.Token, mode string) (spaces []string, err error) {
+	if token.HasScope(mode + ":knowledge") {
+		return nil, nil
 	}
-	for entry := range strings.FieldsSeq(call.Token.Scope) {
-		if space, narrowed := strings.CutPrefix(entry, inSpace); narrowed {
-			reader.Spaces = append(reader.Spaces, space)
+	for entry := range strings.FieldsSeq(token.Scope) {
+		if space, narrowed := strings.CutPrefix(entry, mode+":space/"); narrowed {
+			spaces = append(spaces, space)
 		}
 	}
-	if reader.Spaces == nil {
-		return reader, denied("the token has no scope for knowledge")
+	if spaces == nil {
+		return nil, denied("the token has no scope to " + mode + " knowledge")
 	}
-	return reader, nil
+	return spaces, nil
 }
 
 // denied refuses a call. The reason is for the log; the caller learns only that it was refused.

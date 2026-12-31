@@ -21,9 +21,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The questions to K04, K16 and K19, the decision that K11 signs for K19, and the entries about declarations and decisions, with stand-ins for all three components.
 - The rules of an execution: everything is checked before the action token is used up, then the action is sent once at the most, and a lost answer is `unresolved`. No operation uses them yet.
 - The database for executions: an action begins once, and its first outcome counts. With the outcome go the entries `h.execution` and `t.step`, the events `k11.execution.done` and `k11.execution.unresolved`, and the commit or the release at K16.
+- The rules of the product come into force once in every installation, signed and proven. Guardians get those in force and people can read them: `listRuleDocuments` and `getRuleDocument`.
+- The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.2). No operation uses it yet.
+
+### Fixed
+
+- A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 
 ### Changed
 
+- A list of rule documents leaves out their tests; a proposal and the answer about one version always have them (`k11.action.v1` 0.10, `k11.rulebook.v1` 0.3).
 - `k11.action.v1` 0.9: the version of a tool has the form K04 gives it, the answer names the entry that ends the attempt (`step_evidence`), and a declaration has no member `task` any more, because nothing read it.
 - `k11.events.v1` 0.7: agents, tools, types of actions and the reason of a block have the forms of the contracts they come from.
 - Every type of action counts in a limit of K16; `payment.approve` had none (`k11.action-types.v1` 0.6).

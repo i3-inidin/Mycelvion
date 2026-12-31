@@ -12,9 +12,12 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal/personaltest"
 )
 
@@ -24,8 +27,11 @@ var errStore = errors.New("the store does not answer")
 // state is what survives a restart of an epoch.
 type state struct {
 	epoch uint64
-	// past has the states of the epochs that have ended, by their numbers.
+	// past has the states of the epochs that have ended, by their numbers. next is that of the next epoch as soon as
+	// somebody has opened it, and may the permission to begin it.
 	past map[uint64]*state
+	next *state
+	may  chain.Permission
 
 	mu sync.Mutex
 	// chance is the probability that an operation fails; random decides.
@@ -37,8 +43,8 @@ type state struct {
 	calls []string
 	// people has the keys of personal parts.
 	people *personaltest.Keys
-	// last answers for the last checkpoint. Without it there is none.
-	last func() (chain.Signed, error)
+	// signed is what k13-checkpoint knows.
+	signed *register
 	// suspect is what the index remembers.
 	suspect *chain.Spot
 
@@ -56,6 +62,7 @@ func newState(seed uint64) *state {
 		epoch: 1, random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
 		keys: map[chain.Key]uint64{}, contents: map[uint64][]byte{},
 		changed: map[uint64]bool{}, unreadable: map[uint64]bool{}, people: personaltest.New(),
+		signed: &register{},
 	}
 }
 
@@ -63,8 +70,13 @@ func newState(seed uint64) *state {
 func (s *state) ports() chain.Ports {
 	return chain.Ports{
 		Index: memoryIndex{s}, Tree: memoryTree{s}, Archive: memoryArchive{s}, Keys: s.people,
-		Checkpoints: memoryCheckpoints{s},
+		Checkpoints: memoryCheckpoints{s}, Draft: own,
 	}
+}
+
+// own makes an entry that the chain writes about itself, by the rules of the real catalogue.
+func own(kind string, fields any) (intake.Draft, error) {
+	return intake.NewRules(evidence.Types).Own(identity.Name{Installation: "test", Component: "k13"}, kind, fields)
 }
 
 // set changes the state between two operations.
@@ -213,8 +225,8 @@ func (i memoryIndex) Remembered(context.Context) (*chain.Spot, error) {
 	return i.suspect, nil
 }
 
-// Search returns the entries from the first one on; what else a query can name is tested with the
-// database.
+// Search returns the entries from the first one on, all or those of a type; what else a query can name is tested
+// with the database.
 func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) ([]uint64, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -226,7 +238,13 @@ func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) (
 	}
 	var found []uint64
 	for sequence := query.First; sequence < size && uint64(len(found)) < query.Limit; sequence++ {
-		found = append(found, sequence)
+		stored, err := entry.Parse(i.log[sequence])
+		if err != nil {
+			return nil, err
+		}
+		if query.Type == "" || stored.Type == query.Type {
+			found = append(found, sequence)
+		}
 	}
 	return found, nil
 }
@@ -324,35 +342,6 @@ func (t memoryTree) Probe(context.Context) error {
 		return errStore
 	}
 	return nil
-}
-
-// memoryArchive implements chain.Archive.
-type memoryArchive struct{ *state }
-
-func (a memoryArchive) Ended(number, size uint64, root wire.Hash) (chain.Index, chain.Record, error) {
-	ended, there := a.past[number]
-	if !there {
-		return nil, nil, fmt.Errorf("epoch %d: %w", number, chain.ErrContradiction)
-	}
-	return memoryIndex{ended}, memoryRecord{memoryTree{ended}, size, root}, nil
-}
-
-// memoryRecord is the log of an epoch that has ended, with the tree that the next one says is left.
-type memoryRecord struct {
-	memoryTree
-	size uint64
-	root wire.Hash
-}
-
-func (r memoryRecord) Root(ctx context.Context, of uint64) (wire.Hash, error) {
-	left, err := r.memoryTree.Root(ctx, r.size)
-	if err != nil {
-		return "", err
-	}
-	if left != r.root || of > r.size {
-		return "", fmt.Errorf("tree of %d entries: %w", of, chain.ErrContradiction)
-	}
-	return r.memoryTree.Root(ctx, of)
 }
 
 // broken returns what is wrong with the chain in the log, or nil.

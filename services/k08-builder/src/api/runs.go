@@ -8,6 +8,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
@@ -23,7 +24,7 @@ func (a *Answers) startTestRun(ctx context.Context, request *server.Request) (*s
 		return nil, err
 	}
 	by := person(request.Call.Token)
-	return a.change(ctx, request, http.StatusAccepted, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusAccepted, func(book revalidations.Book) (any, error) {
 		return a.Runs.Start(ctx, book, by, draftID(request), wanted)
 	})
 }
@@ -44,7 +45,7 @@ func (a *Answers) getTestRun(ctx context.Context, request *server.Request) (*ser
 
 // stopTestRun ends a run without a verdict.
 func (a *Answers) stopTestRun(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusOK, func(book revalidations.Book) (any, error) {
 		return a.Runs.Stop(ctx, book, runID(request))
 	})
 }
@@ -61,7 +62,7 @@ func (a *Answers) reviewCase(ctx context.Context, request *server.Request) (*ser
 		return nil, err
 	}
 	by, about := person(request.Call.Token), runs.CaseOf{Run: runID(request), Case: request.Path["case"]}
-	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusOK, func(book revalidations.Book) (any, error) {
 		return a.Runs.Decide(ctx, book, by, about, said)
 	})
 }
@@ -73,7 +74,7 @@ func (a *Answers) publishDraft(ctx context.Context, request *server.Request) (*s
 		return nil, err
 	}
 	key := request.Header.Get("Idempotency-Key")
-	return a.change(ctx, request, http.StatusCreated, func(book runs.Book) (any, error) {
+	return a.change(ctx, request, http.StatusCreated, func(book revalidations.Book) (any, error) {
 		return a.Runs.Publish(ctx, book, key, draftID(request), wanted)
 	})
 }

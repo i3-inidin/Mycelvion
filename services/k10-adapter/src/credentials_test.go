@@ -1,34 +1,30 @@
-// Credentials: read once, given up when K18 says so, and never replaced by anything else.
+// Credentials: without one that fits nobody is called, and a new one of K18 is used at once. The tests of
+// go-secrets have the rest.
 
 package main
 
 import (
-	"context"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-secrets"
+	"github.com/i3-inidin/Mycelvion/libs/go-secrets/secretstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/secrets"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
 )
 
 func TestWithoutACredentialNobodyIsCalled(t *testing.T) {
 	s := start(t, nil)
-	for _, each := range []struct{ name, value, failure, code string }{
-		{"unknown", "", "", "k10.unavailable.credential"},
-		{"broken", "two\nlines", "", "k10.unavailable.credential"},
-		{"unreachable", "first", "halted.evidence", "k10.halted.keys"},
+	s.vault.Set("secret/k10-adapter/broken", "two\nlines")
+	for _, each := range []struct{ name, failure, code string }{
+		{"unknown", "", "k10.unavailable.credential"},
+		{"broken", "", "k10.unavailable.credential"},
+		{"unreachable", "halted.evidence", "k10.halted.keys"},
 	} {
-		if each.name != "unknown" {
-			s.vault.set(each.name, each.value, each.failure)
-		}
+		s.vault.Fail(each.failure)
 		call := s.question("some-model", "Hello")
 		target := s.target("some-model")
 		target["credential_ref"] = "secret/k10-adapter/" + each.name
@@ -42,20 +38,17 @@ func TestWithoutACredentialNobodyIsCalled(t *testing.T) {
 	}
 }
 
-// The provider has a new credential. Until K18 has it too, every call is refused, and K18 is not asked
-// again with each of them.
+// The provider has a new credential. Until K18 has it too, every call is refused.
 func TestARotatedCredential(t *testing.T) {
 	s := prepare(t)
-	carrier := eventstest.Start(t, s.Installation,
-		transport.Unit{Workload: "k18-secrets", Publishes: secrets.Events},
-		transport.Unit{Workload: "k10-adapter", Watches: []transport.Follow{
-			{Provider: secrets.Events, Subject: "mycelvion.k18.secrets"},
-		}})
+	carrier := eventstest.Start(t, s.Installation, secretstest.Publisher,
+		transport.Unit{Workload: "k10-adapter", Watches: []transport.Follow{secrets.Watched}})
+	s.vault.Announce(carrier)
 	s.begin(carrier.Settings())
 	s.unit.Log.Attribute(t, "event transport connected", "")
 	ask := func() string { return s.ask(s.run(), s.question("some-model", "Hello"), nil).code() }
-	if first, second := ask(), ask(); first+second != "" || s.vault.asked() != 1 {
-		t.Fatalf("%q and %q after %d questions to K18", first, second, s.vault.asked())
+	if first, second := ask(), ask(); first+second != "" || s.vault.Reads() != 1 {
+		t.Fatalf("%q and %q after %d questions to K18", first, second, s.vault.Reads())
 	}
 	s.provider.Accept("second")
 	for range 3 {
@@ -63,39 +56,14 @@ func TestARotatedCredential(t *testing.T) {
 			t.Errorf("a credential that is not valid any more gives %q", code)
 		}
 	}
-	if s.vault.asked() != 1 {
-		t.Errorf("K18 was asked %d times", s.vault.asked())
-	}
-	s.vault.set("main", "second", "")
-	s.rotate(carrier)
+	s.vault.Set(mainRef, "second")
 	for end := time.Now().Add(patience); ask() != ""; time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the new value is not used")
 		}
 	}
-	if s.vault.asked() != 2 {
-		t.Errorf("K18 was asked %d times", s.vault.asked())
-	}
-}
-
-// rotate lets K18 say that it has a new value.
-func (s *stage) rotate(carrier *eventstest.Transport) {
-	s.t.Helper()
-	announce := func(ctx context.Context, base *unit.Base) error {
-		bus, err := events.Connect(base, secrets.Events)
-		if err != nil {
-			return err
-		}
-		event, err := bus.New(wire.NewID(), "k18.secret.changed", map[string]any{
-			"owner": "k10-adapter", "name": "main", "version": 2, "change": "rotated",
-		})
-		if err != nil {
-			return err
-		}
-		return base.Await(ctx, "k18-nats", func(ctx context.Context) error { return bus.Publish(ctx, event) })
-	}
-	if _, err := unittest.Run(s.t, s.Installation, "k18-secrets", carrier.Settings(), announce); err != nil {
-		s.t.Fatal(err)
+	if s.vault.Reads() != 2 {
+		t.Errorf("K18 was asked %d times", s.vault.Reads())
 	}
 }
 

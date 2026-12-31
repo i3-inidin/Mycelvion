@@ -1,6 +1,6 @@
-// Package postgres keeps attempts, declarations, referrals and executions in the unit's own database (K11
-// LLD 3 and 4). It locks the attempts of a plan step before the rules of the domain decide about them, so
-// several instances of the unit never give an attempt away twice.
+// Package postgres keeps attempts, declarations, referrals, executions and rule documents in the unit's own
+// database (K11 LLD 3 and 4). It locks the attempts of a plan step before the rules of the domain decide about
+// them, so several instances of the unit never give an attempt away twice.
 //
 // Rows are locked in the order attempt, referral, declaration, execution, so nobody waits in a circle.
 package postgres
@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/referral"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
 
 //go:embed migrations/*.sql
@@ -49,6 +50,8 @@ type Journal interface {
 	// Settled says and proves what became of an execution and with it of its attempt, lets Notes keep both
 	// entries, and tells K16 whether the action counts.
 	Settled(ctx context.Context, tx pgx.Tx, settled execution.Execution) error
+	// Adopted proves that a version of a rule is in force, and lets Notes keep the entry.
+	Adopted(ctx context.Context, tx pgx.Tx, adopted rulebook.Document) error
 	// Prove brings everything into the evidence chain that waits for it.
 	Prove(ctx context.Context) error
 }

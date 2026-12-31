@@ -9,36 +9,28 @@ mod health;
 mod log;
 mod observe;
 mod parts;
+mod reception;
+mod start;
 
 use std::env;
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::time::Duration;
 
 use mycelvion_callctx::Pending;
-use mycelvion_contract::{Catalogue, Cause, with_causes};
+use mycelvion_contract::{Cause, with_causes};
 use mycelvion_identity::{Identity, Name, Refusal};
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
-use tracing::{error, info, warn};
+use tracing::error;
 
 use crate::{Server, Settings};
 
 pub use base::Base;
 pub use health::Health;
 
-use base::Patience;
-use entrance::{Entrance, open, serve};
-use observe::{Reporting, Reports};
+use entrance::Entrances;
+use observe::Reports;
 use parts::Parts;
-
-/// Where a unit listens when nothing else is set: on every address of the machine.
-const LISTEN: &str = ":8443";
-
-/// How long the start waits for other components.
-const START: Duration = Duration::from_mins(2);
-const LONGEST_START: Duration = Duration::from_hours(1);
 
 /// Gives a component its certificate in a test.
 type Enrol = Box<dyn Fn(Name) -> Pending<'static, Result<Identity, Refusal>>>;
@@ -109,6 +101,13 @@ impl Failed {
     }
 }
 
+/// What of a unit runs until it ends.
+struct Running {
+    parts: Parts,
+    reports: Reports,
+    entrances: Entrances,
+}
+
 /// Runs a component as a process until it is told to end. With the argument `-health` it asks the
 /// running process for its health instead; container images use that as their health check.
 pub fn main<B>(component: Component<B>) -> ExitCode
@@ -175,106 +174,27 @@ where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
     let stop = stop.child_token();
-    let (parts, reports) = (Parts::new(&stop), Reports::default());
-    let started = stop.run_until_cancelled(start(component, settings, &parts, &reports));
-    let outcome = match started.await {
-        Some(Ok(entrances)) => serve(entrances, &stop).await,
-        Some(Err(error)) => Err(error),
-        None => Ok(()),
+    let mut running = Running {
+        parts: Parts::new(&stop),
+        reports: Reports::default(),
+        entrances: Entrances::new(&stop),
     };
-    parts.end().await;
-    let outcome = match parts.failure() {
+    let started = start::start(component, settings, &mut running);
+    let started = stop.run_until_cancelled(started).await.unwrap_or(Ok(()));
+    if started.is_err() {
+        stop.cancel();
+    }
+    let served = running.entrances.end().await;
+    running.parts.end().await;
+    let outcome = match running.parts.failure() {
         Some(failure) => Err(failure.into()),
-        None => outcome,
+        None => started.and(served),
     };
     if let Err(error) = &outcome {
         error!(error = with_causes(error.as_ref()), "ended with an error");
     }
-    reports.end().await;
+    running.reports.end().await;
     outcome
-}
-
-/// Goes through the start of a unit and returns its listeners.
-async fn start<B>(
-    component: Component<B>,
-    mut settings: Settings,
-    parts: &Parts,
-    reports: &Reports,
-) -> Result<Vec<Entrance>, Cause>
-where
-    B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
-{
-    let installation = settings.text("INSTALLATION");
-    let profile = settings.text("PROFILE");
-    let address = settings.optional("LISTEN");
-    let health_address = settings.optional("HEALTH_LISTEN");
-    let reporting = Reporting::read(&mut settings);
-    let wait = settings.duration("START_WAIT", START, Duration::ZERO, LONGEST_START);
-    let checked = settings.check();
-    checked.map_err(|faults| Failed::new("settings", faults))?;
-    let name = Name::new(&installation, component.workload)?;
-    let catalogue = Catalogue::load(component.number(), component.catalogue)?;
-
-    let health = Arc::new(Health::new(component.workload, component.version));
-    let telemetry = reporting.telemetry(&name, component.version)?;
-    let watched = telemetry.clone();
-    health.add_notice("telemetry", move || watched.failure());
-    let listener = health::open(health_address.as_deref()).await?;
-    let own_address = listener.local_addr()?.to_string();
-    info!(address = own_address, "answering health checks");
-    parts.start(
-        "health listener",
-        health::serve(listener, Arc::clone(&health)),
-    );
-
-    let patience = Patience::new(Arc::clone(&health), wait);
-    let enrolled = patience.wait_for("k22", async || match &component.enrol {
-        Some(enrol) => Ok(enrol(name.clone()).await?),
-        None => enrol::at_authority(name.clone(), &mut settings).await,
-    });
-    let identity = Arc::new(enrolled.await?);
-    let kept = Arc::clone(&identity);
-    health.add("identity", move || kept.degraded());
-    parts.start("identity", keep_current(Arc::clone(&identity)));
-    reports.start(reporting, &telemetry, &identity, &health)?;
-
-    let mut base = Base {
-        name,
-        profile,
-        settings,
-        identity: Arc::clone(&identity),
-        catalogue: Arc::new(catalogue),
-        health: Arc::clone(&health),
-        telemetry: telemetry.clone(),
-        parts: parts.clone(),
-        patience,
-        entrances: Vec::new(),
-    };
-    let built = (component.build)(&mut base).await;
-    let failed = |reason: Cause| Failed::new(format!("start {}", component.workload), reason);
-    base.settings
-        .check()
-        .map_err(|faults| failed(faults.into()))?;
-    let server = Arc::new(built.map_err(failed)?.reporting_to(telemetry));
-    let listener = open(address.as_deref().unwrap_or(LISTEN)).await?;
-    health.started(server.contracts());
-    let own_address = listener.local_addr()?.to_string();
-    info!(address = own_address, profile = base.profile, "ready");
-    base.entrances.push(Entrance {
-        listener,
-        acceptor: identity.acceptor(!server.allows_anonymous())?,
-        host: server,
-    });
-    Ok(base.entrances)
-}
-
-/// Renews certificate, bundle and lists until the unit ends.
-async fn keep_current(identity: Arc<Identity>) -> Cause {
-    let report = |refusal: Refusal| {
-        warn!(error = with_causes(&refusal), "identity not refreshed");
-    };
-    identity.run(report).await;
-    "the identity is no longer renewed".into()
 }
 
 #[cfg(test)]

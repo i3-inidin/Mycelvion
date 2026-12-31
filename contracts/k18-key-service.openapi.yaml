@@ -278,10 +278,12 @@ paths:
     get:
       tags: [Verification keys]
       operationId: jwksForPurpose
+      x-mycelvion-consumers: [all]
       summary: Verification keys of a purpose (contract k18.verification-keys.v1)
       description: >
-        Verification keys of a purpose (contract k18.verification-keys.v1). For a purpose with rings
-        the ring has to be named: a list of all would show who has one.
+        Verification keys of a purpose (contract k18.verification-keys.v1), for whoever checks a
+        signature. For a purpose with rings the ring has to be named: a list of all would show who has
+        one.
       security: []
       parameters:
         - name: purpose

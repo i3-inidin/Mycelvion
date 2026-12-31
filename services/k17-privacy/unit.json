@@ -5,10 +5,12 @@
     "k17.privacy.v1"
   ],
   "calls": [
+    "k01.internal.v1",
     "k02.identity.v1",
     "k03.decision.v1",
     "k05.assistant.v1",
     "k09.retrieval.v1",
+    "k10.model.v1",
     "k12.experience.v1",
     "k13.checkpoints.v1",
     "k13.evidence.v1",

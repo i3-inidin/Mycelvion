@@ -21,10 +21,15 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // once is what K22 of the tests takes one time for a certificate.
 const once = "good for one time"
+
+// works is what a unit says that can do its work.
+var works = unit.State{Ready: true, Since: wire.Now()}
 
 // stage is an installation with the files that a person gives the check.
 type stage struct {
@@ -42,7 +47,7 @@ func newStage(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Installation: servicetest.New(t), t: t}
 	made.units = map[string][]string{
-		"k22": {made.authority(made.Authority)}, "k05-assistant": {made.unit("k05-assistant")},
+		"k22": {made.authority(made.Authority)}, "k05-assistant": {made.unit("k05-assistant", works)},
 	}
 	public, err := x509.MarshalPKIXPublicKey(made.Authority.BundleKey())
 	if err != nil {
@@ -53,10 +58,25 @@ func newStage(t *testing.T) *stage {
 	return made
 }
 
-// unit starts a unit that only proves its name, and returns its address.
-func (s *stage) unit(workload string) string {
+// with gives the installation another K22, which takes the credential again, and k05-assistant other addresses.
+func (s *stage) with(addresses ...string) *stage {
 	s.t.Helper()
-	return s.Listen(workload, true, http.NotFoundHandler())
+	s.units = map[string][]string{"k22": {s.authority(s.Authority)}, "k05-assistant": addresses}
+	return s
+}
+
+// unit starts a unit that says how it is, and returns its address.
+func (s *stage) unit(workload string, state unit.State) string {
+	s.t.Helper()
+	answer := func(context.Context, *server.Request) (*server.Answer, error) {
+		return server.JSON(http.StatusOK, state), nil
+	}
+	return s.Serve(workload, server.Settings{
+		Catalogue: servicetest.Catalogue(s.t, "k05"),
+		Provided: []server.Provided{{
+			Contract: unit.HealthContract, Handlers: server.Handlers{"getUnitHealth": answer},
+		}},
+	})
 }
 
 // stranger lets somebody with another identity answer, and returns the address.

@@ -27,6 +27,13 @@ func TestARuleSaysWhatItLeftOut(t *testing.T) {
 	}
 }
 
+func TestARuleCountsWhatSeveralComponentsNotice(t *testing.T) {
+	complete, err := about(signals.StepRefused, Notify).Complete()
+	if err != nil || complete.Pattern.Source != "" {
+		t.Errorf("pattern %+v, %v", complete.Pattern, err)
+	}
+}
+
 // halting returns the rule with the scope of its halt.
 func (r Rule) halting(scope signals.Part) Rule {
 	r.HaltScope = scope
@@ -36,9 +43,12 @@ func (r Rule) halting(scope signals.Part) Rule {
 func TestARuleThatCannotWorkIsRefused(t *testing.T) {
 	elsewhere := about(signals.GuardianBlock, Notify)
 	elsewhere.Pattern.Source = "k11"
+	oneOfSeveral := about(signals.StepRefused, Notify)
+	oneOfSeveral.Pattern.Source = "k02"
 	for name, rule := range map[string]Rule{
 		"a kind that nobody reports":         about("weather", Notify),
 		"signals from another component":     elsewhere,
+		"only one of several components":     oneOfSeveral,
 		"a halt of nothing":                  about(signals.GuardianBlock, Halt),
 		"a scope without a halt":             about(signals.GuardianBlock, Notify).halting(signals.Agent),
 		"a halt of what no signal names":     about(signals.GuardianBlock, Halt).halting(signals.Tool),

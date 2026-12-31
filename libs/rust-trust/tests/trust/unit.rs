@@ -167,6 +167,8 @@ async fn a_unit_is_not_ready_without_a_halt_state() {
     let ended = watch(&kernel, &changes, async || {
         let report = report(&address, "no halt state from k14 yet").await;
         assert!(report.starts_with("HTTP/1.1 503"), "{report}");
+        let missing = r#"{"component":"k14","code":"k09.halted.halt_state"}"#;
+        assert!(report.contains(missing), "{report}");
     });
     ended.await.unwrap();
 }

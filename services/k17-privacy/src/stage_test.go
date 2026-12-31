@@ -53,7 +53,7 @@ var rights = map[wire.Pseudonym][]string{
 	lena: {"legal-hold.read", "legal-hold.manage"},
 	lars: {"legal-hold.read", "legal-hold.manage"},
 	olga: {"legal-hold.read", "legal-hold.manage", "privacy.manage"},
-	dora: {"legal-hold.read", "privacy.manage"},
+	dora: {"legal-hold.read", "privacy.manage", "privacy.read", "pilot.manage"},
 }
 
 // stage is the running unit with everything around it.
@@ -66,6 +66,7 @@ type stage struct {
 	directory *directory
 	knowledge *knowledge
 	shelves   *shelves
+	models    *models
 	notary    *notary
 	heard     *heard
 	database  *store.Store
@@ -89,6 +90,7 @@ func start(t *testing.T) *stage {
 	})
 	made.directory, made.knowledge = startDirectory(t, made.Kernel), startKnowledge(t, made.Kernel)
 	made.notary, made.shelves = startNotary(t, made.Kernel), startShelves(t, made.Kernel)
+	made.models = startModels(t, made.Kernel)
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -100,7 +102,8 @@ func start(t *testing.T) *stage {
 		t.Fatal(err)
 	}
 	settings["FACTS_ADDRESS"], settings["K09_ADDRESS"] = made.directory.address, made.knowledge.address
-	settings["K13_CHECKPOINT_ADDRESS"] = made.notary.address
+	settings["K13_CHECKPOINT_ADDRESS"], settings["K10_ADDRESS"] = made.notary.address, made.models.address
+	settings["CONTACT"] = contact
 	for holder, address := range made.shelves.addresses {
 		settings[strings.ToUpper(holder)+"_ADDRESS"] = address
 	}
@@ -112,8 +115,9 @@ func start(t *testing.T) *stage {
 		if err != nil {
 			return nil, err
 		}
-		connected.holds.Now, connected.requests.Now = made.now, made.now
-		connected.pause = 100 * time.Millisecond
+		connected.holds.Now, connected.requests.Now, connected.facts.Now = made.now, made.now, made.now
+		connected.pilots.Now, connected.over.Now = made.now, made.now
+		connected.pause, connected.comparison = 100*time.Millisecond, 100*time.Millisecond
 		return serve(base, connected)
 	}
 	made.unit = made.Start(own, settings)
@@ -149,6 +153,14 @@ func (s *stage) person(person wire.Pseudonym) *client.Client {
 		claims.Area = other
 	}
 	return s.Client("k01", s.provider(), s.Issuer.Session(claims))
+}
+
+// agentOf returns a client of the unit for an agent that acts for a person.
+func (s *stage) agentOf(person wire.Pseudonym) *client.Client {
+	return s.Client("k01", s.provider(), s.Issuer.Session(callctx.Token{
+		Subject: person, Actor: &callctx.Actor{Subject: "a-01h2xcejqtf2nbrexx3vqjhp44"}, Delegation: wire.NewID(),
+		Autonomy: "supervised", Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
+	}))
 }
 
 // call sends what a person wants and returns the code with which the unit refuses it, or an empty text.

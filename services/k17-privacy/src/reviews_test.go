@@ -10,8 +10,13 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// reviewed is the event about the outcome of a review.
+func (h hold) reviewed(result string) string {
+	return fmt.Sprintf(`k17.legal-hold.reviewed {"area":"default","hold":%q,"result":%q}`, h.ID, result)
+}
+
 // A hold whose review date has passed stays in force. Everybody hears of it once, and the health report
-// says it until somebody has decided.
+// says it until somebody has decided. Others hear of the decision too.
 func TestReviewsAreAnnouncedOnce(t *testing.T) {
 	s := start(t)
 	made := s.propose(mia)
@@ -31,5 +36,8 @@ func TestReviewsAreAnnouncedOnce(t *testing.T) {
 	after := s.decided(lars, made.ID, "reject", "active")
 	s.notice("legal holds to review", false)
 	s.pass(200 * 24 * time.Hour)
-	s.expect(due(made.ReviewDue), due(after.ReviewDue))
+	s.expect(due(made.ReviewDue), made.reviewed("kept"), due(after.ReviewDue))
+	s.decided(lena, made.ID, "propose_release", "release_proposed")
+	s.decided(lars, made.ID, "confirm_release", "released")
+	s.expect(due(made.ReviewDue), made.reviewed("kept"), due(after.ReviewDue), made.reviewed("released"))
 }

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.7.0"
+  version: "0.9.0"
   description: >
     Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD). Publishing
     goes into the registry, never directly into operation. A draft belongs to an entry of K04; who may
@@ -37,7 +37,9 @@ paths:
       operationId: listTemplates
       x-mycelvion-consumers: [k01]
       summary: Templates of the product
-      description: Templates of the product with their versions, for everybody who is signed in.
+      description: >
+        Templates of the product with their versions, for everybody who is signed in. Each says what it
+        needs of the installation, e.g. a knowledge space with the documents from which the agent answers.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -81,7 +83,8 @@ paths:
       description: >
         For a new agent K08 registers the entry in K04 first; it can run nowhere until a version is
         admitted. The draft begins with a template, with a version of the entry and the tests of that
-        version, or empty.
+        version, or empty. With a template, the request says what the installation calls everything that
+        the template needs; without one of these names nothing begins.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -498,8 +501,10 @@ paths:
       summary: The responsible person names the cases of the incident, and the tests begin
       description: >
         Only the responsible person of the entry. K08 tests the version with its test set and these cases,
-        which stay in every later test of the agent. After a run without a verdict the person names them
-        again; after failed tests only a new version helps (409).
+        which stay in every later test of the agent. Each of them is a gate (severity must). After a run
+        without a verdict the person names the cases again, and they replace the ones before. After failed
+        tests only a new version helps, and an earlier incident of the same admission needs its cases first
+        (409).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

@@ -13,6 +13,8 @@ import (
 var (
 	//go:embed generated/k01.api.v1.json
 	apiText []byte
+	//go:embed generated/k01.internal.v1.json
+	internalText []byte
 	//go:embed generated/k01.web.v1.json
 	webText []byte
 	//go:embed generated/k01.errors.v1.json
@@ -40,6 +42,8 @@ var (
 var (
 	// API is the contract k01.api.v1, for the web application and for people's own programs.
 	API = contract.MustLoad(apiText)
+	// Internal is the contract k01.internal.v1, for the other components only.
+	Internal = contract.MustLoad(internalText)
 	// Web is the contract k01.web.v1, the sessions of the web application.
 	Web = contract.MustLoad(webText)
 	// Identity has the operations of K02 that browsers and the customer's IDM reach through K01.

@@ -180,9 +180,14 @@ func last(ctx context.Context, tx pgx.Tx, of checkpoints.Which) (checkpoints.Sig
 	if within == 0 {
 		within = math.MaxInt64
 	}
+	var until *time.Time
+	if !of.Until.IsZero() {
+		until = &of.Until.Time
+	}
 	return read(ctx, tx, `WHERE (c.epoch, c.size) <= ($1, $2) AND c.size <= $2 AND c.epoch >= $3
-		AND (NOT $4 OR EXISTS (SELECT FROM stamps s WHERE s.epoch = c.epoch AND s.size = c.size))
-		ORDER BY c.epoch DESC, c.size DESC LIMIT 1`, epoch, within, of.Epoch, of.Stamped)
+		AND (NOT $4 OR EXISTS (SELECT FROM stamps s WHERE s.epoch = c.epoch AND s.size = c.size
+			AND s.stamped <= coalesce($5, 'infinity'::timestamptz)))
+		ORDER BY c.epoch DESC, c.size DESC LIMIT 1`, epoch, within, of.Epoch, of.Stamped, until)
 }
 
 // read returns the checkpoint that a condition selects.

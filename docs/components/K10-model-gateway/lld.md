@@ -221,6 +221,8 @@ For the step of an agent, `t.step` follows in the same batch:
 | was given up because of a deadline, by its caller, or after a provider that was too slow | `failed` | `timeout` |
 | failed otherwise | `failed` | `target_error`; `internal` for a fault of K10 |
 
+The two refusals that are about the token are also events for K21 (`k10.step.refused`, K02 LLD part 2, 4).
+
 An agent may try a step that has failed once more, but not one that was refused (K02 LLD part 2, 5): the next answer would be the same. The caller gets the reference of the last `f.model`, or that of `t.step` if there is none. If K10 dies between the use of the token and this batch, the step has no result, and its plan ends with its deadline.
 
 `prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. `output_hash` is that of the answer: a message of role `assistant` with its text and its proposals, as the one in `output`, or as the parts of a stream put together. If the answer broke off, it is the hash of what was written until then. Vectors and scores have no hash of their own.
@@ -369,6 +371,7 @@ Where the code knowingly differs from this design.
 | Speech and images (2) | `POST /v1/transcriptions`, `POST /v1/speech`, the task type `image` and messages with images are answered with `k10.unavailable.not_built` | Speech belongs to stage 4 (2.1); for images see L10-5 |
 | Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
+| K21 hears of refused step tokens (3.6) | Only `t.step` says it | The event is newer than this part of the code |
 | Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
 | At most 150 ms more with masking (6) | Holds for calls with up to about 5,000 bytes of text in one language | The program reads about 35,000 bytes per second and language (4.1). More workers help when many calls come at once, but not a single long one |
 | Test sets per task type (5) | One for each of the seven task types of models for text (5.2) | Vectors, orders of passages, images and speech need other ways to tell right from wrong |

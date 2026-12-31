@@ -11,6 +11,7 @@ Built so far:
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
 - the way of a person from K01 to the IDM and back to K01 with a code;
 - the session of a person at K01, from the code to the sign-out;
+- the agents: who answers for each, how far it may go at most, when it works, and who has reviewed it;
 - the service at which the IDM pushes its people (SCIM 2.0);
 - the comparison with the directory of the IDM at regular intervals, which notices who has left.
 
@@ -26,12 +27,14 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.24 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.24 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.4 | published |
 | `k02.scim.v1` | 0.2 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.9 | read at the start |
+| `k04.registry.v1` | 0.10 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
+| `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
@@ -39,11 +42,11 @@ The unit `token` is certified as `k02`, the name every caller checks. A componen
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K13, K18, a PostgreSQL database of its own and the event transport.
+The unit runs in a container with the other units of an installation. It needs K22, K13, K18, a PostgreSQL database of its own and the event transport. It starts and is ready without K03 and K04, because both need the tokens of K02 first; only changes of agents wait for them.
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS and Keycloak in containers. K13 and K18 are the stand-ins of [go-trust](../../libs/go-trust/README.md). Two IDMs play the customer's: a small one in the test process that can say anything, and a real Keycloak with the realm `src/adapters/idm/idmtest/realm.json`, which is set up in the way K02 asks of every IDM.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL, NATS and Keycloak in containers. K03, K13 and K18 are the stand-ins of [go-trust](../../libs/go-trust/README.md), K04 is one of the tests here (`src/adapters/registry/registrytest`). Two IDMs play the customer's: a small one in the test process that can say anything, and a real Keycloak with the realm `src/adapters/idm/idmtest/realm.json`, which is set up in the way K02 asks of every IDM.
 
 ## Configuration
 
@@ -54,6 +57,10 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K02_UNIT` | `token` | Which unit the instance is: `token`, `directory` or `reconciler` |
 | `MYCELVION_K02_CONFIGURATION_FILE` | – | File with the configuration of the installation, the same for all units |
 | `MYCELVION_K02_ISSUER` | – | Public address of K02, which browsers and the IDM reach as well (see below); it is the issuer in every access token |
+| `MYCELVION_K02_K03_ADDRESS` | – | Where K03 decides about administrators of agents; only the unit `token` needs it |
+| `MYCELVION_K02_K04_ADDRESS` | – | Where K04 says which agents it has admitted; only the unit `token` needs it |
+
+Four changes of agents run at a time in each instance of the unit `token`; others wait. While one waits for K03, K03 asks K02 back about the person, and this answer needs a connection to the database too. So the unit does not start with `MYCELVION_K02_DATABASE_CONNECTIONS` below eight.
 
 The configuration is a JSON document of the contract [`k02.configuration.v1`](../../contracts/k02-configuration.schema.yaml). It holds no secret:
 
@@ -143,6 +150,19 @@ A sign-in does not say that somebody has left, and a push can get lost. So the u
 3. The first comparison brings in everybody who is in one of the `allowed_groups`, and takes over whoever has already signed in. From then on a new group has its effect with the next comparison and not with the next sign-in. From people whom SCIM has brought, a listing only takes away.
 4. K02 compares every 15 minutes, or every `interval_minutes` (5 to 60). `scopes` is for an IDM that gives a token for its directory only when it is asked for a scope.
 
+### Saying how far agents may go
+
+`agent_rules` has what an area demands of its agents ([LLD part 5, 4](../../docs/components/K02-identity/lld-agents.md)):
+
+```json
+"agent_rules": [
+  { "autonomy_ceiling": "supervised", "review_days": 90 },
+  { "area": "works", "autonomy_ceiling": "assist", "grace_days": 3 }
+]
+```
+
+The entry without an area holds for every area that has none of its own. What is missing keeps its default: unattended work is allowed, a review counts for 180 days, and somebody new who oversees an agent has 7 days to show that they can. A lower `autonomy_ceiling` holds at once for every agent of the area, whatever the agent's own entry says. `delegation_days` and `confirmation_days` have no effect before there are delegations.
+
 ## Operations
 
 Health as in every unit. These notices in the health report need an administrator although the unit still works:
@@ -154,6 +174,7 @@ Health as in every unit. These notices in the health report need an administrato
 | `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
+| `catalogues` | K03 has not said yet which scopes there are. Nobody can create an agent or change what it is allowed; everything else works. K02 asks again every two seconds |
 | `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
@@ -177,6 +198,14 @@ The sessions of a person are over as soon as K02 learns that the IDM has suspend
 
 When the IDM reports an error of a push, it also shows the reason: K02 answers in the form of SCIM, with a sentence that names the attribute. Two answers have a cause outside the request. 503 means that K02 cannot work at the moment: the database or K18 does not answer, or the entries about earlier changes have waited for K13 for more than five minutes. The IDM repeats the push, and nothing is lost. 409 for a new person means that the IDM has pushed somebody with this `externalId` before.
 
+Changes of agents need three other components:
+
+| What does not answer | What K02 does |
+|---|---|
+| K03 | The owner and the responsible person go on with their agents. An administrator, and who wants to see what not everybody sees, gets `k02.halted.provider` |
+| K04 | No agent is switched on, and none at work is changed: `k02.halted.provider`. Switching off needs no K04 |
+| K13 | `k02.halted.evidence` for every change |
+
 A component that gets no token learns only an error of OAuth. The reason is in the log line of the request, e.g. `no token: not_listed`, and in the evidence entry `k02.token.exchange`; [LLD 5.4](../../docs/components/K02-identity/lld.md) explains each reason.
 
 ## Security notes
@@ -196,4 +225,8 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 - The id_token stands for the session and is worth something only to the unit of K01 that it is made out to. K01 keeps it sealed and never gives it to a browser. K02 looks up the session, the person and their cut-off for every token.
 - A code that comes a second time ends the session it began. There are no refresh tokens.
 - K02 takes from an IDM only what the pinned channel brings and what holds against the checks of LLD part 4, 1. It drops the IDM's tokens of a sign-in at once. The unit `reconciler` has a token of its own for the directory of the IDM, only in memory and only to read.
+- Only people decide about agents. A token that names an agent is refused at every one of these operations.
+- An agent that somebody may not see looks the same as one that does not exist.
+- A decision about an agent has its entry in the evidence chain before it takes effect. Switching an agent off also cuts off its tokens, in the same transaction.
+- K02 asks K03 with a token that it makes itself for the person behind the request, by the same rules and with the same entry as for every other component.
 - RS256 is accepted in id_tokens of the IDM and nowhere else; it is a registered exception (LLD part 4, "Deviations").

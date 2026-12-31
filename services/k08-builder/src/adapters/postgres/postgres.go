@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/revalidations"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
 )
 
@@ -65,7 +66,7 @@ func New(
 
 // Once implements api.Changes: the work of a request and its answer are one transaction.
 func (b *Builder) Once(
-	ctx context.Context, request *server.Request, work func(book runs.Book) (*server.Answer, error),
+	ctx context.Context, request *server.Request, work func(book revalidations.Book) (*server.Answer, error),
 ) (*server.Answer, error) {
 	var answer *server.Answer
 	err := b.inTurn(ctx, func(tx pgx.Tx) (err error) {
@@ -96,7 +97,7 @@ func (b *Builder) inTurn(ctx context.Context, work func(tx pgx.Tx) error) error 
 	return b.store.Write(ctx, work)
 }
 
-// book is the agent builder inside of one transaction. It implements runs.Book.
+// book is the agent builder inside of one transaction. It implements revalidations.Book.
 type book struct {
 	tx      pgx.Tx
 	builder *Builder

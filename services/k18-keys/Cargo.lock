@@ -880,6 +880,7 @@ dependencies = [
  "mycelvion-jose-pq",
  "mycelvion-mldsa-mu",
  "mycelvion-service",
+ "mycelvion-store",
  "mycelvion-trust",
  "mycelvion-wire",
  "serde",
@@ -887,7 +888,6 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
- "tokio-postgres",
  "tokio-util",
  "tracing",
  "zeroize",
@@ -1065,6 +1065,22 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "zeroize",
+]
+
+[[package]]
+name = "mycelvion-store"
+version = "0.1.0"
+dependencies = [
+ "mycelvion-callctx",
+ "mycelvion-contract",
+ "mycelvion-identity",
+ "mycelvion-service",
+ "mycelvion-wire",
+ "thiserror",
+ "tokio",
+ "tokio-postgres",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

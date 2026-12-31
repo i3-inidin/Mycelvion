@@ -22,6 +22,7 @@ const (
 	ReassignAgent       Kind = "reassign_agent"
 	RenewAdmission      Kind = "renew_admission"
 	ConfirmRevalidation Kind = "confirm_revalidation"
+	ReviewLegalHold     Kind = "review_legal_hold"
 )
 
 // State says where an obligation stands.
@@ -38,7 +39,8 @@ const (
 type Obligation struct {
 	ID   wire.ID `json:"id"`
 	Kind Kind    `json:"kind"`
-	// Reference is what it is about: an incident, an execution, an agent or an entry of the registry.
+	// Reference is what it is about: an incident, an execution, an agent, an entry of the registry or a
+	// legal hold.
 	Reference string         `json:"reference"`
 	Agent     wire.Pseudonym `json:"agent,omitzero"`
 	Tool      string         `json:"tool,omitzero"`
@@ -58,6 +60,8 @@ type Deadlines struct {
 	ResolveExecution time.Duration
 	// ConfirmRevalidation begins with a passed revalidation.
 	ConfirmRevalidation time.Duration
+	// ReviewLegalHold begins with the review date of a legal hold.
+	ReviewLegalHold time.Duration
 }
 
 // about returns an obligation that follows from an incident.
@@ -101,6 +105,15 @@ func Renew(entry wire.ID, people incidents.Answerable, ends time.Time) Obligatio
 	return Obligation{
 		ID: wire.NewID(), Kind: RenewAdmission, Reference: string(entry), Area: people.Area,
 		Owners: people.People, State: Open, Due: wire.At(ends),
+	}
+}
+
+// Review returns the obligation to decide whether a legal hold is still needed. Only K17 knows who may do
+// that, so it is a matter of operations in the area of the hold. It follows from no incident.
+func (d Deadlines) Review(hold wire.ID, area wire.Area, due time.Time) Obligation {
+	return Obligation{
+		ID: wire.NewID(), Kind: ReviewLegalHold, Reference: string(hold), Area: area,
+		Owners: []wire.Pseudonym{}, State: Open, Due: wire.At(due.Add(d.ReviewLegalHold)),
 	}
 }
 

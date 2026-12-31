@@ -56,7 +56,7 @@ None. Everything is on the command line.
 
 ## Operations
 
-The program holds one line of a package in memory at a time, so a package may be larger than the memory. It knows the types of entries of its own release. An entry of a newer type is not wrong for it, but not checked either; use the release of the installation or a newer one.
+The program holds one line of a package in memory at a time, and about 150 bytes for each time stamp, so a package may be larger than the memory. It knows the types of entries of its own release. An entry of a newer type is not wrong for it, but not checked either; use the release of the installation or a newer one.
 
 ## Security notes
 

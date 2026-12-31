@@ -20,8 +20,7 @@ The gateway `k10-gateway` has decided everything before: which model gets the ca
 |---|---|---|
 | `k10.provider.v1` | 0.3 | provided, for `k10` only |
 | `k10.configuration.v1` | 0.3 | read at the start |
-| `k18.secrets.v1` | 0.3 | called: credentials of the providers |
-| `k18.events.v1` | 0.5 | watched: a credential has changed |
+| `k18.secrets.v1`, `k18.events.v1` | – | called and watched through [go-secrets](../../libs/go-secrets/README.md): the credentials of the providers |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -34,7 +33,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Configuration
 
-In addition to the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)):
+In addition to the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the credentials ([go-secrets](../../libs/go-secrets/README.md)):
 
 | Variable | Default | Meaning |
 |---|---|---|
