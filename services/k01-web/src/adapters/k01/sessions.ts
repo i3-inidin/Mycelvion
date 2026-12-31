@@ -129,8 +129,9 @@ export class K01Sessions implements Sessions {
       this.#proof = sent.csrf;
       this.#proven = number;
     }
-    const { person, area, areas } = sent;
-    return { person, area, areas, end: endOf(sent, time) };
+    const { person, area, areas, connection } = sent;
+    const named = connection !== undefined && { connection };
+    return { person, area, areas, ...named, end: endOf(sent, time) };
   }
 }
 

@@ -56,7 +56,38 @@ test("a link in a portal leads to the IDM that it names, and later back to it", 
   await page.getByText("IDM: partners").waitFor();
 });
 
-test("a link changes nothing for somebody who is signed in", async (t) => {
+test("a wrong link is forgotten as soon as somebody signs in", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await heading(page, "You have signed out").waitFor();
+  await page.goto(`${k01.elsewhere}/portal?connection=partnres`);
+  await page.getByRole("link", { name: "Mycelvion" }).click();
+  await page.getByRole("link", { name: "to the sign-in" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("IDM: the first one").waitFor();
+});
+
+test("people can sign in when the storage of the browser takes nothing", async (t) => {
+  const { page } = await visit(t, {
+    before: async ({ page }) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("full", "QuotaExceededError");
+        };
+      });
+    },
+  });
+  await heading(page, "You are not signed in").waitFor();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await goOnAtIdm(page);
+  await heading(page, HOME).waitFor();
+});
+
+test("a link on a page changes nothing for somebody who is signed in", async (t) => {
   const { k01, page } = await visitSignedIn(t);
   await heading(page, HOME).waitFor();
   await page.goto(`${k01.elsewhere}/portal?connection=partners`);

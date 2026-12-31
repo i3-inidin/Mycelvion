@@ -29,6 +29,8 @@ type Next struct {
 	// Run is that of the sign-in. It is there as soon as K01 has recognised the browser, whatever
 	// happens then.
 	Run wire.ID
+	// Connection is the one that the sign-in named, if any. It is there as soon as Run is.
+	Connection string
 }
 
 // Finish ends a sign-in. An attempt is good once, so nobody can go on with it a second time.
@@ -46,7 +48,7 @@ func (s *Service) Finish(ctx context.Context, came Return, browser string) (Next
 	ctx, cancel = within(ctx, attempt.Run, nil)
 	defer cancel()
 	next, err := s.goOn(ctx, attempt, came, browser)
-	next.Run = attempt.Run
+	next.Run, next.Connection = attempt.Run, attempt.Wish.Connection
 	return next, err
 }
 
@@ -84,7 +86,7 @@ func (s *Service) arrive(ctx context.Context, attempt *Attempt, code string) (Ne
 	if err != nil {
 		return Next{}, err
 	}
-	arrival.Session.Run = attempt.Run
+	arrival.Session.Run, arrival.Session.Connection = attempt.Run, attempt.Wish.Connection
 	if former := attempt.Former; former != nil {
 		if err := s.sessions.End(ctx, former.Session, session.Ended); err != nil {
 			return Next{}, err

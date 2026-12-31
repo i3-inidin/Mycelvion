@@ -48,10 +48,14 @@ function memoryOfTab(): Memory | undefined {
   return {
     read: (name) => storage.getItem(name) ?? undefined,
     keep(name, text) {
-      if (text === undefined) {
-        storage.removeItem(name);
-      } else {
-        storage.setItem(name, text);
+      try {
+        if (text === undefined) {
+          storage.removeItem(name);
+        } else {
+          storage.setItem(name, text);
+        }
+      } catch {
+        // The storage is full or takes nothing. People can sign in all the same (Memory.keep).
       }
     },
   };

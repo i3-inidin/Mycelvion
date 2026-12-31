@@ -32,6 +32,16 @@ test("a late answer brings no proof back that the application has forgotten", as
   assert.equal(proofOf(sessions), SECOND);
 });
 
+test("the application knows the connection that K01 names, and no other one", async (t) => {
+  const { answers, sessions } = begin(t);
+  const work = [sessions.current(), sessions.current()];
+  answers.shift()?.(Response.json({ ...sessionWith(FIRST), connection: "partners" }));
+  answers.shift()?.(answerWith(FIRST));
+  const [named, unnamed] = await Promise.all(work);
+  assert.equal(named?.connection, "partners");
+  assert.ok(unnamed !== undefined && !("connection" in unnamed));
+});
+
 test("a page ends the session that it had, not the one of a late answer", async (t) => {
   const { answers, sessions } = begin(t);
   const early = sessions.current();

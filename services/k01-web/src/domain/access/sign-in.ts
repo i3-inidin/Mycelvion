@@ -3,26 +3,30 @@
 /** Keeps texts for one tab, also while another page is open in it. */
 export interface Memory {
   read(name: string): string | undefined;
-  /** Keeps a text, or forgets it if there is none any more. */
+  /**
+   * Keeps a text, or forgets it if there is none any more. The browser can refuse to keep anything;
+   * what was there before stays then.
+   */
   keep(name: string, text: string | undefined): void;
 }
 
-/** The connection of a sign-in that has begun and of which no session has come so far. */
+/** Says that a sign-in has begun of which no session has come so far. */
 const BEGUN = "sign-in";
 /** The connection that a link has named. It counts until there is a session. */
 const NAMED = "connection-of-link";
-/** The connection over which the person has signed in last. */
+/** The connection over which the person has signed in last, as K01 has named it. */
 const USED = "connection";
-/** Stands for the connection that K02 takes if nobody names one. */
-const FIRST = "";
 
 /** The sign-ins of one tab, and over which connection to an IDM they go. */
 export class SignIn {
   readonly #memory: Memory | undefined;
+  /** What a link to this page has named, also if the browser does not keep it. */
+  #named: string | undefined;
 
   /** Without a memory the browser keeps no cookies either, so no sign-in can lead anywhere. */
   constructor(memory: Memory | undefined, named: string | undefined) {
     this.#memory = memory;
+    this.#named = named;
     if (named !== undefined) {
       memory?.keep(NAMED, named);
     }
@@ -33,11 +37,23 @@ export class SignIn {
     return this.#memory === undefined || this.#memory.read(BEGUN) !== undefined;
   }
 
+  /**
+   * Returns whether the application may lead the person to a sign-in by itself, and notes that it
+   * does. It may not if they have just come back from one without a session, nor if the tab cannot
+   * note it: they would go in a circle.
+   */
+  mayLead(): boolean {
+    if (this.hasBegun) {
+      return false;
+    }
+    this.#memory?.keep(BEGUN, "begun");
+    return this.hasBegun;
+  }
+
   /** Begins a sign-in, and returns its connection. The first one has no name. */
   begin(): string | undefined {
-    const connection = this.#memory?.read(NAMED) ?? this.#memory?.read(USED);
-    this.#memory?.keep(BEGUN, connection ?? FIRST);
-    return connection;
+    this.#memory?.keep(BEGUN, "begun");
+    return this.#named ?? this.#memory?.read(NAMED) ?? this.#memory?.read(USED);
   }
 
   /** Notes that no session has come of the sign-in. The next one goes over the same connection. */
@@ -46,14 +62,13 @@ export class SignIn {
   }
 
   /**
-   * Notes that there is a session. What a link has named does not count any more: only a connection
-   * over which the person has really signed in here leads them back there later.
+   * Notes that there is a session, and over which connection the person has signed in. Only K01
+   * knows that: on the way there, the person may have chosen another one than the link. What the
+   * link has named does not count any more.
    */
-  succeed(): void {
-    const begun = this.#memory?.read(BEGUN);
-    if (begun !== undefined) {
-      this.#memory?.keep(USED, begun === FIRST ? undefined : begun);
-    }
+  succeed(connection: string | undefined): void {
+    this.#named = undefined;
+    this.#memory?.keep(USED, connection);
     this.#memory?.keep(BEGUN, undefined);
     this.#memory?.keep(NAMED, undefined);
   }

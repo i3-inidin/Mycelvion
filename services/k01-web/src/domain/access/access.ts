@@ -22,6 +22,8 @@ export interface Session {
   readonly area: string;
   /** All areas of the person. */
   readonly areas: readonly string[];
+  /** The connection to the IDM over which they have signed in, if their sign-in named one. */
+  readonly connection?: string;
   readonly end: End;
 }
 
@@ -126,6 +128,9 @@ export class Access {
       changed: () => {
         void this.enter();
       },
+      signedInOver: (connection) => {
+        this.#signIn.succeed(connection);
+      },
       tell: (news) => {
         tab.tellOthers(news);
       },
@@ -150,11 +155,11 @@ export class Access {
       const trouble = troubleIn(thrown);
       if (trouble.text !== "sign_in") {
         this.state.set({ kind: "failed", trouble });
-      } else if (this.#signIn.hasBegun) {
+      } else if (this.#signIn.mayLead()) {
+        this.signIn();
+      } else {
         this.#signIn.fail();
         this.state.set({ kind: "signed_out", why: "no_session" });
-      } else {
-        this.signIn();
       }
     }
   }
@@ -290,7 +295,7 @@ export class Access {
   }
 
   #open(session: Session): void {
-    this.#signIn.succeed();
+    this.#signIn.succeed(session.connection);
     this.state.set({ kind: "signed_in", session });
     this.watch.begin(session);
   }

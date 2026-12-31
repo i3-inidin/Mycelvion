@@ -12,7 +12,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -63,7 +62,7 @@ func (w *signInWay) finish(ctx context.Context, request *server.Request) (*serve
 		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"), Error: query.Get("error"),
 	}, browser)
 	if err != nil {
-		return nil, unfinished(err, next.Run)
+		return nil, unfinished(err, next)
 	}
 	answer := onward(next.Address, browser)
 	if next.Session != "" {
@@ -107,8 +106,8 @@ func keeping(answer *server.Answer, cookie http.Cookie) *server.Answer {
 }
 
 // unfinished returns the problem of a sign-in that ends without a session, in the run of the sign-in: this
-// is the one under which K02 has its evidence entries.
-func unfinished(err error, run wire.ID) error {
+// is the one under which K02 has its evidence entries. The page for the person learns the connection.
+func unfinished(err error, next signin.Next) error {
 	switch {
 	case errors.Is(err, signin.ErrStale):
 		err = Catalogue.New("invalid.sign_in", problem.WithCause(err))
@@ -118,7 +117,10 @@ func unfinished(err error, run wire.ID) error {
 		err = Catalogue.New("unavailable.provider", problem.WithCause(err))
 	}
 	failure := *Catalogue.From(err)
-	failure.Run = run
+	failure.Run = next.Run
+	if next.Connection != "" {
+		problem.WithCause(&over{next.Connection, failure.Unwrap()})(&failure)
+	}
 	return &failure
 }
 

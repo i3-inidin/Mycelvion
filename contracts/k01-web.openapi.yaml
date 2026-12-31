@@ -403,6 +403,13 @@ components:
           type: array
           minItems: 1
           items: { $ref: "common.yaml#/$defs/Area" }
+        connection:
+          description: >
+            Connection to the IDM over which the person signed in, for their next sign-in. It is not there if
+            the sign-in named none, so that K02 took its first one, nor in a session that a version of K01
+            before k01.web.v1 0.11 began
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{0,30}$"
         signed_in:
           description: When the person signed in at the IDM
           $ref: "common.yaml#/$defs/Timestamp"

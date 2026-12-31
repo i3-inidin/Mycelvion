@@ -7,9 +7,12 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"net/http"
+	"net/url"
 	plaintemplate "text/template"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -23,6 +26,9 @@ const (
 	pageType = "text/html; charset=utf-8"
 	textType = "text/plain; charset=utf-8"
 )
+
+// signInPath is where a sign-in begins.
+const signInPath = "/sign-in"
 
 //go:embed pages
 var pages embed.FS
@@ -68,6 +74,8 @@ type shown struct {
 	// application begins; each can be empty.
 	Run         wire.ID
 	Again, Home string
+	// Reload stands for a link to the address that is open already.
+	Reload bool
 }
 
 // rendered returns a message in a layout.
@@ -83,16 +91,49 @@ func explained(failure *problem.Problem) shown {
 	return shown{message: messages[entry.PersonMessage], Run: failure.Run}
 }
 
-// asPage is the form of errors on the way of a sign-in, with a link to begin again. Whoever was refused
-// gets the chance to come as somebody else.
-func asPage(failure *problem.Problem) *server.Answer {
+// notBegun is the form of errors at the begin of a sign-in. Its link opens the same address once more, with
+// everything that it names, also when K01 has not looked at the request at all, as during a halt. If the
+// address itself is wrong, the link leaves everything out: the first connection is always there.
+func notBegun(failure *problem.Problem) *server.Answer {
 	what := explained(failure)
-	what.Again = "/sign-in"
-	if failure.Class == problem.Forbidden {
-		what.Again += "?fresh=true"
+	if failure.Class == problem.Invalid {
+		what.Again = signInPath
+	} else {
+		what.Reload = true
 	}
 	return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
 }
+
+// notEnded is the form of errors when the browser comes back from K02, with a link to begin again over the
+// same connection, unless K02 has it no more. Whoever was refused gets the chance to come as somebody else.
+func notEnded(failure *problem.Problem) *server.Answer {
+	what, query := explained(failure), url.Values{}
+	if before, named := errors.AsType[*over](failure); named && !failure.HasReason("invalid.connection") {
+		query.Set("connection", before.connection)
+	}
+	if failure.Class == problem.Forbidden {
+		query.Set("fresh", "true")
+	}
+	what.Again = (&url.URL{Path: signInPath, RawQuery: query.Encode()}).String()
+	return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
+}
+
+// over is the cause of a sign-in without a session, with the connection that it named.
+type over struct {
+	connection string
+	cause      error
+}
+
+// Error implements error. The text is for logs.
+func (o *over) Error() string {
+	if o.cause == nil {
+		return fmt.Sprintf("over the connection %q", o.connection)
+	}
+	return fmt.Sprintf("over the connection %q: %v", o.connection, o.cause)
+}
+
+// Unwrap returns the cause, or nil.
+func (o *over) Unwrap() error { return o.cause }
 
 // asText is the form of errors on the way to K02. The contract has three statuses for it, for what the
 // person can do.

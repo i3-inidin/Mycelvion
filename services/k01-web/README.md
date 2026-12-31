@@ -44,7 +44,7 @@ None of its own. The page says which version it is. A person who asks for help h
 
 - The files hold nothing about anybody and are the same for everybody. What people see comes from K01, with their session.
 - No script can read the cookie of the session. The application never has a token.
-- A page of somebody else can name the connection for a sign-in by a link. It counts only until there is a session, and it replaces none. The tab keeps the name of the connection (`sessionStorage`) and nothing else about the person.
+- A page of somebody else can name the connection for a sign-in by a link. It counts only until there is a session, and a link on a web page replaces none. After that the tab keeps the connection that K01 names (`sessionStorage`), and nothing else about the person.
 - The browser gets no inline script or style and nothing from another address, so the content security policy of K01 can forbid both.
 - An error shows its text for people and its reference, never what K01 says about it otherwise. An error is never taken for an empty result, and nothing is sent again by itself, except the end of a session that nobody has confirmed.
 - Questions, answers, sources and messages are shown as text, never as HTML. Only an address with `http` or `https` becomes a link; whoever can write into a source or a workflow could name anything there. The address in a message is shown in full.

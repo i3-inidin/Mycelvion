@@ -2,9 +2,10 @@
 
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { SignIn } from "../src/domain/access/sign-in.ts";
-import { FakeTab, open, type Opened, type Refusals, SIGN_IN } from "./stand-in/tab.ts";
+import { FakeTab, open, type Opened, type Refusals, SESSION, SIGN_IN } from "./stand-in/tab.ts";
 
 const PARTNERS = `${SIGN_IN}&connection=partners`;
 
@@ -28,18 +29,16 @@ class LoadedTab {
 test("a link leads to its connection, and the person comes back to it later", async (t) => {
   const tab = new LoadedTab(t);
   assert.deepEqual((await tab.load({ current: "sign_in" }, "partners")).tab.visited, [PARTNERS]);
-  const { access, tab: signedIn } = await tab.load({});
+  const { access, tab: signedIn } = await tab.load({ connection: "partners" });
   assert.equal(access.state.now().kind, "signed_in");
   await access.signOut();
   access.signIn();
   assert.deepEqual(signedIn.visited, [PARTNERS]);
 });
 
-test("a link changes nothing for somebody who is signed in", async (t) => {
+test("a link on a page changes nothing for somebody who is signed in", async (t) => {
   const tab = new LoadedTab(t);
-  await tab.load({ current: "sign_in" }, "partners");
-  await tab.load({});
-  const { access, tab: signedIn } = await tab.load({}, "others");
+  const { access, tab: signedIn } = await tab.load({ connection: "partners" }, "others");
   assert.equal(access.state.now().kind, "signed_in");
   await access.signOut();
   access.signIn();
@@ -64,19 +63,49 @@ test("after a connection that does not exist, the button takes the new one", asy
   assert.deepEqual(again.visited, [PARTNERS]);
 });
 
-test("whoever signs in over the first connection comes back to that one", async (t) => {
-  const tab = new LoadedTab(t);
-  assert.deepEqual((await tab.load({ current: "sign_in" })).tab.visited, [SIGN_IN]);
-  const { access, tab: signedIn } = await tab.load({}, "partners");
+test("only K01 says over which connection somebody has signed in", async (t) => {
+  // The link is wrong, or its IDM does not know the person. They sign in over the first one.
+  for (const link of ["partnres", "partners"]) {
+    const tab = new LoadedTab(t);
+    await tab.load({ current: "sign_in" }, link);
+    const { access, tab: signedIn } = await tab.load({});
+    await access.signOut();
+    access.signIn();
+    assert.deepEqual(signedIn.visited, [SIGN_IN]);
+  }
+});
+
+test("a sign-in in another tab counts for this one too", async (t) => {
+  const refusals: Refusals = { connection: "partners" };
+  const { access, sessions, tab } = open(t, refusals);
+  await access.enter();
+  t.mock.method(sessions, "glance", () =>
+    Promise.resolve({ session: SESSION, count: { unseen: 0, elsewhere: [] } }),
+  );
+  access.hear("changed");
+  await setImmediate();
+  assert.equal(access.state.now().kind, "signed_in");
   await access.signOut();
   access.signIn();
-  assert.deepEqual(signedIn.visited, [SIGN_IN]);
+  assert.deepEqual(tab.visited, [SIGN_IN]);
+});
+
+test("a tab that can keep nothing leads people only where they want to go", async (t) => {
+  const tab = new FakeTab(new Map(), "partners");
+  t.mock.method(tab.memory, "keep", () => undefined);
+  const { access } = open(t, { current: "sign_in" }, tab);
+  await access.enter();
+  assert.deepEqual(access.state.now(), { kind: "signed_out", why: "no_session" });
+  assert.deepEqual(tab.visited, []);
+  access.signIn();
+  assert.deepEqual(tab.visited, [PARTNERS]);
 });
 
 test("a browser that keeps nothing leads nobody in a circle", () => {
   const signIn = new SignIn(undefined, "partners");
   assert.equal(signIn.hasBegun, true);
   signIn.fail();
-  signIn.succeed();
+  signIn.succeed("partners");
   assert.equal(signIn.hasBegun, true);
+  assert.equal(signIn.mayLead(), false);
 });

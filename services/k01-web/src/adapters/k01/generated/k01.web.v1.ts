@@ -151,6 +151,12 @@ export interface Session {
   readonly area: Area;
   /** All areas of the person, in alphabetical order */
   readonly areas: ReadonlyArray<Area>;
+  /**
+   * Connection to the IDM over which the person signed in, for their next sign-in. It is not there
+   * if the sign-in named none, so that K02 took its first one, nor in a session that a version of
+   * K01 before k01.web.v1 0.11 began
+   */
+  readonly connection?: string;
   /** When the person signed in at the IDM */
   readonly signed_in: Timestamp;
   /**

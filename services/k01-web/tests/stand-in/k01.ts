@@ -76,6 +76,9 @@ export class K01 {
   readonly #files: string;
   readonly #server: Server;
   #wanted = "/";
+  /** The connection of the sign-in that has begun last, and that of the session. */
+  #named: string | undefined;
+  #connection: string | undefined;
 
   private constructor(files: string, server: Server) {
     const { port } = server.address() as AddressInfo;
@@ -261,9 +264,12 @@ export class K01 {
       lead(response, `${query.get("return_to") ?? "/"}${named}`);
     } else if (connection !== null && !this.connections.includes(connection)) {
       response.setHeader("Content-Type", "text/html");
-      response.writeHead(400).end("<!doctype html><title>K01</title>This address is wrong.");
+      const link = `<a href="/sign-in">to the sign-in</a>`;
+      response.writeHead(400);
+      response.end(`<!doctype html><title>K01</title>This address is wrong. ${link}`);
     } else {
       this.#wanted = query.get("return_to") ?? "/";
+      this.#named = connection ?? undefined;
       lead(response, `${this.elsewhere}/idm${named}`);
     }
   }
@@ -273,6 +279,7 @@ export class K01 {
     this.#renew();
     this.ends = Date.now() + 480 * MINUTE;
     this.#isGone = false;
+    this.#connection = this.#named;
     if (this.hasCookies) {
       response.setHeader("Set-Cookie", `${COOKIE}; Path=/; HttpOnly; SameSite=Strict`);
     }
@@ -300,6 +307,7 @@ export class K01 {
       person: this.person,
       area: this.area,
       areas: this.areas,
+      ...(this.#connection !== undefined && { connection: this.#connection }),
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),
       ends: at(this.ends),

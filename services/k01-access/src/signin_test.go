@@ -148,7 +148,7 @@ func TestNobodySignsInWithoutK02(t *testing.T) {
 	if response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", response.StatusCode)
 	}
-	for _, expected := range []string{"einigen Minuten", "in a few minutes", `href="/sign-in"`} {
+	for _, expected := range []string{"einigen Minuten", "in a few minutes", `href=""`} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("the page does not have %q:\n%s", expected, text)
 		}
