@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -221,14 +222,17 @@ func (p *Provider) Begin(ctx context.Context, client wire.Pseudonym, uri, browse
 // end sends the browser back to the client without a code, if the client can do something about the
 // error. A defect stays an error: somebody has to look at it.
 func (p *Provider) end(step *Step, request Request, err error) (*Step, error) {
-	answer := unavailable
+	answer := url.Values{"error": {unavailable}}
 	var refusal *Refusal
-	if errors.As(err, &refusal) {
-		answer = refusal.answer()
-	} else if !passes(err) {
+	switch {
+	case errors.As(err, &refusal):
+		answer.Set("error", refusal.answer())
+	case !passes(err):
 		return nil, err
+	case isHalt(err):
+		answer.Set(errorClass, string(problem.Halted))
 	}
-	step.Address, step.Failure = p.back(request, url.Values{"error": {answer}}), err
+	step.Address, step.Failure = p.back(request, answer), err
 	return step, nil
 }
 
