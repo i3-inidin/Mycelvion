@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.openapi.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k21.incidents.v1",
- "version": "0.4.1",
+ "version": "0.5.0",
  "consumers": [
   "k01",
   "k08",
@@ -479,6 +479,64 @@
     },
     "503": {
      "application/problem+json": "op.listObligations.503"
+    }
+   }
+  },
+  {
+   "id": "exportIncidents",
+   "method": "GET",
+   "path": "/v1/data-requests/{request}/incidents",
+   "summary": "What names the person of an access request, only for K17",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportIncidents.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.exportIncidents.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.exportIncidents.200"
+    },
+    "400": {
+     "application/problem+json": "op.exportIncidents.400"
+    },
+    "403": {
+     "application/problem+json": "op.exportIncidents.403"
+    },
+    "404": {
+     "application/problem+json": "op.exportIncidents.404"
+    },
+    "503": {
+     "application/problem+json": "op.exportIncidents.503"
     }
    }
   }
@@ -1464,6 +1522,155 @@
     "minimum": 1,
     "maximum": 200,
     "default": 100
+   },
+   "k21-incidents.IncidentExport": {
+    "description": "What K21 keeps about one person, for the answer to an access request",
+    "type": "object",
+    "required": [
+     "records"
+    ],
+    "properties": {
+     "records": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.PersonalRecord"
+      }
+     },
+     "next": {
+      "description": "Only when there are more records; the caller sends it as after",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     }
+    }
+   },
+   "k21-incidents.PersonalRecord": {
+    "description": "Something that names the person. report: what they reported. incident: one that they answer for, or that has a note of theirs. obligation: one that they answer for and that follows from no incident. It never says who else is named there.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "record",
+     "kind"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "record": {
+      "type": "string",
+      "enum": [
+       "report",
+       "incident",
+       "obligation"
+      ]
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "reference": {
+      "$ref": "#/$defs/k21-incidents.Reference"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "time": {
+      "description": "When the person reported it, or when the incident was opened",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     },
+     "incident": {
+      "description": "The incident to which a report has led",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "run": {
+      "description": "The run that the person named in the report",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "What the person wrote in the report"
+     },
+     "owner": {
+      "type": "boolean",
+      "description": "Whether the person answers for the incident"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "What the person wrote on the incident"
+     },
+     "state": {
+      "description": "Of the incident or the obligation",
+      "type": "string",
+      "enum": [
+       "open",
+       "acknowledged",
+       "revalidating",
+       "closed",
+       "met",
+       "missed"
+      ]
+     },
+     "due": {
+      "description": "Until when the obligation has to be met",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
+     }
+    }
+   },
+   "op.exportIncidents.200": {
+    "$ref": "#/$defs/k21-incidents.IncidentExport"
+   },
+   "op.exportIncidents.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportIncidents.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportIncidents.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.exportIncidents.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportIncidents.parameter.after": {
+    "$ref": "#/$defs/common.Id"
    }
   }
  }

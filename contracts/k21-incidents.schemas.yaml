@@ -253,3 +253,50 @@ $defs:
         items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       state: { type: string, enum: [open, met, missed] }
       due: { $ref: "common.yaml#/$defs/Timestamp" }
+  IncidentExport:
+    description: What K21 keeps about one person, for the answer to an access request
+    type: object
+    required: [records]
+    properties:
+      records:
+        type: array
+        maxItems: 200
+        items: { $ref: "#/$defs/PersonalRecord" }
+      next:
+        description: Only when there are more records; the caller sends it as after
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+  PersonalRecord:
+    description: >
+      Something that names the person. report: what they reported. incident: one that they answer for, or
+      that has a note of theirs. obligation: one that they answer for and that follows from no incident.
+      It never says who else is named there.
+    type: object
+    required: [id, record, kind]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      record: { type: string, enum: [report, incident, obligation] }
+      kind: { $ref: "#/$defs/Kind" }
+      agent: { $ref: "#/$defs/Agent" }
+      tool: { $ref: "#/$defs/Name" }
+      action_type: { $ref: "#/$defs/Name" }
+      reference: { $ref: "#/$defs/Reference" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      time:
+        description: When the person reported it, or when the incident was opened
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+      incident:
+        description: The incident to which a report has led
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+      run:
+        description: The run that the person named in the report
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+      description: { type: string, maxLength: 4000, description: What the person wrote in the report }
+      owner: { type: boolean, description: Whether the person answers for the incident }
+      note: { type: string, maxLength: 1000, description: What the person wrote on the incident }
+      state:
+        description: Of the incident or the obligation
+        type: string
+        enum: [open, acknowledged, revalidating, closed, met, missed]
+      due:
+        description: Until when the obligation has to be met
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
