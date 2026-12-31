@@ -144,6 +144,16 @@ func TestEvidenceTypesAcceptIdentifiersOnly(t *testing.T) {
 	if refused, known := catalogue.EvidenceType("system.refused"); !known || !refused.AllowsWriter("k21") {
 		t.Error("not every component can record a refusal")
 	}
+	for name, writers := range map[string][2]string{
+		"w.deletion":       {"k09-ingest", "k09-connector-files"},
+		"k18.feature":      {"k18-features", "k18"},
+		"k05.conversation": {"k05", "k05-other"},
+	} {
+		kind, known := catalogue.EvidenceType(name)
+		if !known || !kind.Exact || !kind.AllowsWriter(writers[0]) || kind.AllowsWriter(writers[1]) {
+			t.Errorf("the writers of %s are not exact: %+v", name, kind)
+		}
+	}
 	if _, known := catalogue.EvidenceType("f.unknown"); known {
 		t.Error("an unknown type is known")
 	}
