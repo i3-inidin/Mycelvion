@@ -42,6 +42,26 @@ test("the person learns of the end two minutes before, and can go on", async (t)
   assert.equal(heard.length, 4);
 });
 
+test("a person learns within a minute what is halted, and only once", async (t) => {
+  const { k01, watch } = begin(t, 30 * MINUTE);
+  let changes = 0;
+  watch.halted.follow(() => {
+    changes += 1;
+  });
+  const halt = { scope: "area", area: "estonia", effect: "stop", since: new Date(0) } as const;
+  k01.halted = [halt];
+  await pass(t, MINUTE + SECOND);
+  assert.deepEqual(watch.halted.now(), [halt]);
+  k01.halted = [{ ...halt, since: new Date(500) }];
+  await pass(t, 3 * MINUTE);
+  assert.equal(changes, 1);
+  k01.halted = [{ ...halt, effect: "read_only" }];
+  await pass(t, MINUTE);
+  assert.equal(watch.halted.now()[0]?.effect, "read_only");
+  watch.stop();
+  assert.deepEqual(watch.halted.now(), []);
+});
+
 test("while K01 goes on with a session, nothing else ends it", async (t) => {
   const { heard, k01, watch } = begin(t, 5 * MINUTE);
   k01.slowness = 12 * SECOND;

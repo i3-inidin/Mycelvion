@@ -8,6 +8,7 @@ import type {
   HaltView,
   K01ApiHaltScopes,
 } from "../../src/adapters/k01/generated/k01.api.v1.ts";
+import type { Standstill } from "../../src/adapters/k01/generated/k01.web.v1.ts";
 import { refuse, say } from "./answers.ts";
 
 /** Milliseconds for the second person. */
@@ -35,6 +36,8 @@ export interface Wish {
 export class Brake {
   /** The halts that the person may see, the newest first. */
   halts: Halt[] = [];
+  /** What stands still for the person, as the session says it. */
+  standstills: Standstill[] = [];
   /** What the person may do. */
   scopes: K01ApiHaltScopes["scopes"] = {
     decided: true,

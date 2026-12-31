@@ -14,6 +14,7 @@
       "heading": "Go on in another area",
       "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
       "go_to": "Go to {area}",
+      "go_to_halted": "Go to {area}, which is halted",
       "moving": "The platform is changing to the area {area}.",
       "unknown": "It is not known yet whether you are in the area {area} or in {other}. The application is asking the platform.",
       "still_here": "You are still in the area {area}, not in {other}.",
@@ -52,6 +53,18 @@
       "go_on": "Stay signed in",
       "going_on": "The platform is extending your session."
     }
+  },
+  "standstill": {
+    "installation": {
+      "stop": "Everything is halted. Only halts can be ordered and ended.",
+      "read_only": "All actions are halted. Asking and reading go on."
+    },
+    "area": {
+      "stop": "The area {area} is halted.",
+      "read_only": "All actions in the area {area} are halted. Asking and reading go on there."
+    },
+    "unknown": "At the moment nobody can say what is halted, so everything is.",
+    "since": "Since {time}."
   },
   "navigation": {
     "label": "Pages",

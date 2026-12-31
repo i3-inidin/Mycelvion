@@ -14,6 +14,7 @@
       "heading": "In einem anderen Bereich weitermachen",
       "gone": "Alles in dieser Anwendung gehört jetzt zum Bereich {area}. Wenn Sie wechseln, verschwindet es in jedem Tab, auch was Sie geschrieben und nicht gesendet haben.",
       "go_to": "Zu {area} wechseln",
+      "go_to_halted": "Zu {area} wechseln, dieser Bereich ist angehalten",
       "moving": "Die Plattform wechselt zum Bereich {area}.",
       "unknown": "Es ist noch nicht bekannt, ob Sie im Bereich {area} oder in {other} sind. Die Anwendung fragt die Plattform danach.",
       "still_here": "Sie sind noch im Bereich {area} und nicht in {other}.",
@@ -52,6 +53,18 @@
       "go_on": "Angemeldet bleiben",
       "going_on": "Die Plattform verlängert Ihre Sitzung."
     }
+  },
+  "standstill": {
+    "installation": {
+      "stop": "Alles ist angehalten. Nur Stopps lassen sich anordnen und beenden.",
+      "read_only": "Alle Aktionen sind angehalten. Fragen und Lesen gehen weiter."
+    },
+    "area": {
+      "stop": "Der Bereich {area} ist angehalten.",
+      "read_only": "Alle Aktionen im Bereich {area} sind angehalten. Fragen und Lesen gehen dort weiter."
+    },
+    "unknown": "Im Moment kann niemand sagen, was angehalten ist, deshalb ist es alles.",
+    "since": "Seit {time}."
   },
   "navigation": {
     "label": "Seiten",

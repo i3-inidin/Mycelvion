@@ -8,12 +8,10 @@ import { Trouble } from "../../domain/trouble.ts";
 import type { Api } from "./api.ts";
 import { answered, isMissing } from "./failures.ts";
 import type { Halt as Sent, HaltOrder, HaltView } from "./generated/k01.api.v1.ts";
+import { type Clock, clockOf } from "./times.ts";
 
 /** How many halts come at once: as many as the contract allows. */
 const LIMIT = 200;
-
-/** Returns a time of K01 by the clock of this device. */
-type Clock = (time: string) => Date;
 
 /** The halts as K01 has them from K14. */
 export class K01Halts implements Halts {
@@ -102,16 +100,6 @@ export function sentOf({ scope, target, effect, reason, text, review }: Order): 
 /** Returns the halt of an answer. */
 function viewed({ now, halt }: HaltView, asked: number): Halt {
   return haltOf(halt, clockOf(now, asked));
-}
-
-/**
- * Returns what makes times of K01 into times of this device. Its clock can be wrong, and then a
- * person would see that ten minutes are over that are not. A time that is still to come never
- * looks later than it is, because the answer needed a moment.
- */
-export function clockOf(now: string, asked: number): Clock {
-  const shift = asked - Date.parse(now);
-  return (time) => new Date(Date.parse(time) + shift);
 }
 
 /** Returns a halt as the domain knows it. */

@@ -46,13 +46,16 @@ export class HaltBook {
   /** The pseudonym of the person. */
   readonly person: string;
   readonly #halts: Halts;
+  readonly #whenChanged: () => void;
   #isOpen = false;
   /** How many times something has changed that the application has learned outside of a look. */
   #changes = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(halts: Halts, person: string) {
+  /** The function is called when a halt has changed, as far as the person has to do with it. */
+  constructor(halts: Halts, person: string, whenChanged: () => void) {
     this.#halts = halts;
+    this.#whenChanged = whenChanged;
     this.person = person;
     this.ordering = new Ordering({
       send: (order, key) => halts.order(order, key),
@@ -249,6 +252,7 @@ export class HaltBook {
       : [halt, ...halts];
     const lapsed = this.#lapsedIn(now);
     this.#change({ found: { halts: now, asOf, isComplete }, lapsed });
+    this.#whenChanged();
   }
 
   /**

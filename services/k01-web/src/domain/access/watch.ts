@@ -5,6 +5,7 @@ import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import type { Session, Sessions } from "./access.ts";
+import { isSame, type Standstill } from "./standstill.ts";
 import { Whereabouts } from "./whereabouts.ts";
 
 /** Milliseconds between two looks as long as the end is far away. */
@@ -93,6 +94,8 @@ export class Watch {
   readonly glimpse = new Changing<Glimpse | undefined>(undefined);
   /** What is known about the area in which the person is. */
   readonly area = new Whereabouts();
+  /** What stands still for the person, as far as K01 has said it last. */
+  readonly halted = new Changing<readonly Standstill[]>([]);
   readonly #sessions: Sessions;
   readonly #guard: Guard;
   /** Undefined if there is nothing to watch over. */
@@ -109,6 +112,7 @@ export class Watch {
     const round = { session, isLooking: false, hasNews: false, open: 0, othersUntil: 0 };
     this.#round = round;
     this.area.begin();
+    this.halted.set(session.halted);
     this.#show(round);
     this.#wait(round);
   }
@@ -119,6 +123,7 @@ export class Watch {
     this.#round = undefined;
     this.state.set({ kind: "quiet" });
     this.glimpse.set(undefined);
+    this.halted.set([]);
   }
 
   /** Looks at once, because the person or the connection is back, or something has changed. */
@@ -281,6 +286,9 @@ export class Watch {
       this.#guard.signedInOver(session.connection);
     }
     this.area.confirm();
+    if (!isSame(this.halted.now(), session.halted)) {
+      this.halted.set(session.halted);
+    }
     this.#show(round);
     this.#wait(round);
     return true;

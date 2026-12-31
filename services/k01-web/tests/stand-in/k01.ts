@@ -326,7 +326,7 @@ export class K01 {
       area: this.area,
       areas: this.areas,
       ...(this.#connection !== undefined && { connection: this.#connection }),
-      halted: [],
+      halted: this.brake.standstills,
       signed_in: at(this.ends - 480 * MINUTE),
       unused_until: at(Math.min(this.unusedUntil, this.ends)),
       ends: at(this.ends),

@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Access, Session } from "../../domain/access/access.ts";
+import { isHalted } from "../../domain/access/standstill.ts";
 import type { Trouble } from "../../domain/trouble.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
@@ -26,6 +27,7 @@ interface Wish {
 /** Says in which area a person works, and lets them choose another one. */
 export function Areas({ access, opening, session }: AreasProps) {
   const texts = useTexts().access.areas;
+  const halted = useChanging(access.watch.halted);
   const [wish, setWish] = useState<Wish>();
   const { area, areas } = session;
   const { timesOpened, onOpen } = opening;
@@ -73,7 +75,9 @@ export function Areas({ access, opening, session }: AreasProps) {
                       }
                     }}
                   >
-                    {filled(texts.go_to, { area: each })}
+                    {filled(isHalted(halted, each) ? texts.go_to_halted : texts.go_to, {
+                      area: each,
+                    })}
                   </button>
                 </li>
               ))}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { Access, AccessState } from "../domain/access/access.ts";
+import { isEverywhere } from "../domain/access/standstill.ts";
 import type { Assistant } from "../domain/conversation/conversation.ts";
 import { HaltBook } from "../domain/halts/book.ts";
 import type { Halts } from "../domain/halts/halts.ts";
@@ -13,6 +14,7 @@ import { AreaWay, useOpening } from "./access/area-way.tsx";
 import { EndingNote } from "./access/ending-note.tsx";
 import { usePlace } from "./access/place.ts";
 import { SessionBar } from "./access/session-bar.tsx";
+import { StandstillNote } from "./access/standstill-note.tsx";
 import { ConversationPage } from "./conversation/conversation-page.tsx";
 import { HaltsPage } from "./halts/halts-page.tsx";
 import { Headline } from "./headline.tsx";
@@ -21,6 +23,9 @@ import { MessagesPage } from "./messages/messages-page.tsx";
 import { Navigation } from "./navigation.tsx";
 import { timeOf } from "./times.ts";
 import { useChanging } from "./use-changing.ts";
+
+/** Milliseconds after which K01 knows of a halt that K14 has taken (K14 LLD 3.1). */
+const SPREADING = 3_000;
 
 /** The pages that this version has. */
 const PAGES: ReadonlySet<string> = new Set([QUESTIONS, MESSAGES, HALTS]);
@@ -43,9 +48,17 @@ export function SignedIn({ access, assistant, halts, places, post, state }: Sign
   const texts = useTexts();
   const { access: accessTexts, application, code } = texts;
   const [inbox] = useState(() => new Inbox(post));
-  const [book] = useState(() => new HaltBook(halts, state.session.person));
   const page = useChanging(places.open);
   const { watch } = access;
+  const [book] = useState(() => {
+    const whenChanged = () => {
+      setTimeout(() => {
+        watch.wake();
+      }, SPREADING);
+    };
+    return new HaltBook(halts, state.session.person, whenChanged);
+  });
+  const halted = useChanging(watch.halted);
   const ending = useChanging(watch.state);
   const isHidden = ending.kind === "checking";
   const keepPlace = usePlace(watch, ending.kind);
@@ -66,11 +79,12 @@ export function SignedIn({ access, assistant, halts, places, post, state }: Sign
   }
   useTitle(about === undefined ? application.name : `${about} · ${application.name}`);
   return (
-    <AreaWay value={opening.way}>
+    <AreaWay value={isEverywhere(halted) ? undefined : opening.way}>
       <header hidden={isHidden}>
         <p className="name">{application.name}</p>
         <SessionBar access={access} opening={opening} state={state} />
         <Navigation inbox={inbox} page={page} places={places} />
+        <StandstillNote halted={halted} />
       </header>
       {ending.kind === "ending" && (
         <EndingNote state={ending} watch={watch} onArrival={keepPlace} />

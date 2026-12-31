@@ -46,6 +46,8 @@ class FakeHalts implements Halts {
   halts: Halt[];
   /** How many times the halt is gone after which the list is to go on. */
   gone = 0;
+  /** How many times the book has told that something has changed. */
+  changes = 0;
 
   constructor(halts: Halt[]) {
     this.halts = halts;
@@ -296,6 +298,7 @@ test("the same order goes out again with the same key until it has an answer", a
   );
   ordering.forget();
   assert.deepEqual(stateOf(book), ["none", undefined]);
+  assert.equal(k01.changes, 2);
 });
 
 test("a halt can be ordered when nobody can say what is halted", async () => {
@@ -368,7 +371,10 @@ function stateOf({ ordering }: HaltBook): [string, boolean | undefined] {
 /** Returns the book of a person over a K01 with some halts. */
 function bookWith(halts: Halt[]): { readonly book: HaltBook; readonly k01: FakeHalts } {
   const k01 = new FakeHalts(halts);
-  return { book: new HaltBook(k01, ME), k01 };
+  const book = new HaltBook(k01, ME, () => {
+    k01.changes += 1;
+  });
+  return { book, k01 };
 }
 
 /** Returns a halt of the installation that is in force. */
