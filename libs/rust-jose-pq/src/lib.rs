@@ -27,6 +27,10 @@ pub enum Refusal {
     /// The message is well-formed but does not meet the verifier's expectation.
     #[error("signature object refused: {0}")]
     Unexpected(&'static str),
+    /// The verifier does not accept the key with this identifier, or none is named. For keys of the
+    /// key service see [`KeySet::may_lack`].
+    #[error("signature object refused: unknown key")]
+    UnknownKey(String),
     /// The signature does not fit message and key.
     #[error("signature is not valid")]
     Signature,

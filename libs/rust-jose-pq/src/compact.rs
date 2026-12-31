@@ -58,6 +58,11 @@ impl Header {
         })
     }
 
+    /// Returns the refusal of a message whose key the verifier does not accept.
+    pub(crate) fn unknown_key(&self) -> Refusal {
+        Refusal::UnknownKey(self.key_id.clone().unwrap_or_default())
+    }
+
     /// Writes the header in the form that is signed.
     pub(crate) fn encode(&self) -> Result<String, Refusal> {
         let text = serde_json::to_vec(self).map_err(|_| Refusal::Malformed("header"))?;
@@ -104,7 +109,7 @@ pub fn verify(
     if !algorithms.contains(&header.algorithm) {
         return Err(Refusal::Unexpected("algorithm not allowed"));
     }
-    let key = key_of(&header).ok_or(Refusal::Unexpected("unknown key"))?;
+    let key = key_of(&header).ok_or_else(|| header.unknown_key())?;
     if key.algorithm() != header.algorithm {
         return Err(Refusal::Unexpected(
             "key and header name different algorithms",
