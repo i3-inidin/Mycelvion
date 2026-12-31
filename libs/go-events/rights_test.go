@@ -30,6 +30,18 @@ func marshal(t *testing.T, event events.Event) string {
 	return string(text)
 }
 
+// refused fails the test for every attempt that succeeds.
+func refused(t *testing.T, attempts map[string]func(ctx context.Context) error) {
+	t.Helper()
+	for name, attempt := range attempts {
+		ctx, cancel := context.WithTimeout(t.Context(), refusal)
+		if err := attempt(ctx); err == nil {
+			t.Errorf("a unit can %s", name)
+		}
+		cancel()
+	}
+}
+
 func TestTheConnectionIsPostQuantum(t *testing.T) {
 	installation := servicetest.New(t)
 	stream := eventstest.Start(t, installation, acceptor, halt).Connect(t, "k13-acceptor")
@@ -49,7 +61,7 @@ func TestAWorkloadHasOnlyTheRightsOfItsContracts(t *testing.T) {
 		t.Error("a workload without a place on the transport can connect")
 	}
 	publisher, follower := server.Connect(t, "k13-acceptor"), server.Connect(t, "k14-halt")
-	for name, attempt := range map[string]func(ctx context.Context) error{
+	refused(t, map[string]func(ctx context.Context) error{
 		"publish the events of another component": func(ctx context.Context) error {
 			_, err := publisher.Publish(ctx, "mycelvion.k14.halts", []byte("{}"))
 			return err
@@ -71,15 +83,55 @@ func TestAWorkloadHasOnlyTheRightsOfItsContracts(t *testing.T) {
 			return err
 		},
 		"delete a stream": func(ctx context.Context) error { return follower.DeleteStream(ctx, "k13") },
-	} {
-		ctx, cancel := context.WithTimeout(t.Context(), refusal)
-		if err := attempt(ctx); err == nil {
-			t.Errorf("a unit can %s", name)
-		}
-		cancel()
-	}
+	})
 	if stored := server.Stored(t, "k13") + server.Stored(t, "k14"); stored != 0 {
 		t.Errorf("%d events are stored", stored)
+	}
+}
+
+// The server takes an empty list of subjects for no limit, so a unit without any right to publish is
+// the one that could do everything.
+func TestAUnitThatOnlyWatchesCanDoNothingElse(t *testing.T) {
+	installation := servicetest.New(t)
+	server := eventstest.Start(t, installation, acceptor, transport.Unit{Workload: "k14-halt", Watches: halt.Watches})
+	publisher, watcher := server.Connect(t, "k13-acceptor"), server.Connect(t, "k14-halt")
+	if _, err := publisher.Publish(t.Context(), state, []byte("before")); err != nil {
+		t.Fatal(err)
+	}
+	watched, err := watcher.Conn().SubscribeSync(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := watcher.Conn().Flush(); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, map[string]func(ctx context.Context) error{
+		"publish the events it watches": func(ctx context.Context) error {
+			_, err := watcher.Publish(ctx, state, []byte("forged"))
+			return err
+		},
+		"ask for a stream": func(ctx context.Context) error {
+			_, err := watcher.Stream(ctx, "k13")
+			return err
+		},
+		"read a stored event": func(ctx context.Context) error {
+			_, err := watcher.Conn().RequestWithContext(ctx, "$JS.API.STREAM.MSG.GET.k13", []byte(`{"seq":1}`))
+			return err
+		},
+		"create a stream": func(ctx context.Context) error {
+			_, err := watcher.CreateStream(ctx, jetstream.StreamConfig{Name: "own", Subjects: []string{"own"}})
+			return err
+		},
+		"delete a stream": func(ctx context.Context) error { return watcher.DeleteStream(ctx, "k13") },
+	})
+	if stored := server.Stored(t, "k13"); stored != 1 {
+		t.Errorf("%d events are stored", stored)
+	}
+	if _, err := publisher.Publish(t.Context(), state, []byte("after")); err != nil {
+		t.Fatal(err)
+	}
+	if message, err := watched.NextMsg(patience); err != nil || string(message.Data) != "after" {
+		t.Errorf("the unit does not receive what it watches: %v, error %v", message, err)
 	}
 }
 

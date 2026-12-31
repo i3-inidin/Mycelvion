@@ -61,15 +61,27 @@ func Durable(workload, subject string) string {
 	return workload + "_" + subject[strings.LastIndexByte(subject, '.')+1:]
 }
 
-// allowed is a list of subjects in the configuration of the server.
-type allowed struct {
-	Allow []string `json:"allow"`
+// rights say which subjects one user may use in one direction. The server refuses what is not in Allow
+// only if there is something in it: it takes an empty list for no limit at all.
+type rights struct {
+	Allow []string `json:"allow,omitempty"`
+	Deny  []string `json:"deny,omitempty"`
 }
 
-// permissions are the rights of one user. Everything that is not listed is refused.
+// only returns the rights to the given subjects and to nothing else. Without a subject it refuses
+// every subject.
+func only(subjects []string) rights {
+	if len(subjects) == 0 {
+		return rights{Deny: []string{">"}}
+	}
+	return rights{Allow: subjects}
+}
+
+// permissions are the rights of one user. The server puts no limit on a direction that is missing, so
+// both are always there and come from only.
 type permissions struct {
-	Publish   allowed `json:"publish"`
-	Subscribe allowed `json:"subscribe"`
+	Publish   rights `json:"publish"`
+	Subscribe rights `json:"subscribe"`
 }
 
 // user is one workload; the server finds it by the name in the certificate.
@@ -141,7 +153,7 @@ func newUser(installation, workload string, publish, subscribe []string) (user, 
 	}
 	slices.Sort(publish)
 	return user{User: name.URI().String(), Permissions: permissions{
-		Publish:   allowed{slices.Compact(publish)},
-		Subscribe: allowed{append([]string{inbox(workload) + ".>"}, subscribe...)},
+		Publish:   only(slices.Compact(publish)),
+		Subscribe: only(append([]string{inbox(workload) + ".>"}, subscribe...)),
 	}}, nil
 }

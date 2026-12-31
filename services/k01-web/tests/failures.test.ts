@@ -18,8 +18,7 @@ test("every failure has its text and the reference for support", () => {
     ["refused", K01.create("forbidden.signed_out"), "sign_in"],
     ["refused", K01.create("unavailable.too_many"), "try_again_later"],
     ["refused", K01.create("internal.unexpected"), "being_looked_at"],
-    // The proof belongs to another session, or this page is older than K01.
-    ["refused", K01.create("forbidden.foreign_page"), "reload"],
+    ["refused", K01.create("forbidden.foreign_page"), "other_session"],
     ["bad_answer", new Error("another type"), "reload"],
     ["unreachable", new Error("no way"), "no_connection"],
   ];

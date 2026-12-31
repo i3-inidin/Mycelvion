@@ -99,7 +99,7 @@ func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
 		t.Errorf("the program before Keycloak is known as %q", aliases)
 	}
 	if aliases := content.Services[supplierName].Networks[openNetwork].Aliases; !slices.Equal(
-		aliases, []string{"tsa.example.org"},
+		aliases, []string{"tsa.example.org", "erp.example.org"},
 	) {
 		t.Errorf("those from whom the operator buys are known as %q", aliases)
 	}
@@ -241,6 +241,11 @@ func TestInstancesKnowEachOther(t *testing.T) {
 		components, ",k14:3,") {
 		t.Errorf("credentials for %s", components)
 	}
+}
+
+func TestTheRegistryTakesWorkflows(t *testing.T) {
+	registry := composed(t, func(*installation.Installation) {}).Services["k04"]
+	hasSettings(t, registry, map[string]string{"MYCELVION_K04_KINDS": "agent,model,workflow"})
 }
 
 func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {

@@ -37,6 +37,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 | Implemented by connector workers | Sync, live search, fetch | `k09.connector.v1` (OpenAPI) |
 | Provided | Events: original ingested and deleted, derivative invalidated, statement changed, step token refused | `k09.events.v1` (AsyncAPI) |
 | Used | Per-hit decisions | `k03.decision.v1` (gRPC batch) |
+| Used | Events about the models that K09 may use | `k10.events.v1`, `k04.events.v1` |
 | Used | Access tokens, upstream user assertions for On-Behalf-Of | `k02.access-token.v1`, `k02.identity.v1` |
 | Used | Embeddings, reranking | `k10.model.v1` (planned) |
 | Used | Data keys | `k18.key-service.v1` |
@@ -45,7 +46,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 
 ## 5. Dependencies
 
-K02, K03, K13, K18, and K10 for embeddings. Consumers: K05 (assistant), K06 (agent runtime), K12 (learning loop), K17 (access and erasure).
+K02, K03, K13, K18, and K10 for embeddings; events of K10 and K04 say when a model may be allowed that was not. Consumers: K05 (assistant), K06 (agent runtime), K12 (learning loop), K17 (access and erasure).
 
 ## 6. Invariants carried by K09
 

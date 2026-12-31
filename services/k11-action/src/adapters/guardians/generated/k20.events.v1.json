@@ -1,0 +1,257 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k04-registry.schemas.yaml contracts/k11-action.schemas.yaml contracts/k20-events.asyncapi.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k20.events.v1",
+ "version": "0.5.0",
+ "consumers": [
+  "k11",
+  "k14",
+  "k15",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k20.blocked",
+   "subject": "mycelvion.k20.verdicts",
+   "schema": "event.verdicts.blocked"
+  },
+  {
+   "message": "k20.probe.failed",
+   "subject": "mycelvion.k20.probes",
+   "schema": "event.probes.failed"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k20-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k20\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k20-guardian.Protocol": {
+    "description": "Form of the guardian; library stands for the check of typed actions (K20-D3)",
+    "type": "string",
+    "enum": [
+     "graph",
+     "smtp",
+     "rest",
+     "ext_authz",
+     "library"
+    ]
+   },
+   "k20-guardian.Reason": {
+    "description": "Why a request was stopped. The entry h.guardian and the event k20.blocked use the same words; what each one covers is in K20 LLD 2.4.\n",
+    "type": "string",
+    "enum": [
+     "halted",
+     "token_invalid",
+     "token_mismatch",
+     "receipt_invalid",
+     "content_mismatch",
+     "prohibited_content",
+     "limit",
+     "unsupported_request",
+     "template_mismatch",
+     "internal"
+    ]
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k20-events.Agent": {
+    "description": "The agent that acts, by its pseudonym",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     {
+      "pattern": "^a-"
+     }
+    ]
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.verdicts.blocked": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k20-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "guardian",
+         "protocol",
+         "reason",
+         "evidence"
+        ],
+        "properties": {
+         "guardian": {
+          "description": "Name of the guardian in its certificate, e.g. k20",
+          "type": "string"
+         },
+         "protocol": {
+          "$ref": "#/$defs/k20-guardian.Protocol"
+         },
+         "reason": {
+          "$ref": "#/$defs/k20-guardian.Reason"
+         },
+         "action": {
+          "$ref": "#/$defs/k11-action.ActionType"
+         },
+         "agent": {
+          "$ref": "#/$defs/k20-events.Agent"
+         },
+         "token": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "nothing_sent": {
+          "description": "This guardian has used up the token with this block and has sent no request with it to its tool before, so it never will. That says nothing about other guardians. False when the token was used up before, by a request that went to the tool or by an earlier block, when it is for the tool of another guardian, or when the guardian cannot know\n",
+          "type": "boolean"
+         },
+         "rules": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k20-events.Tool": {
+    "description": "The tool under the name that K04 has registered, without its version",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k04-registry.Subject"
+     }
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "event.probes.failed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k20-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "guardian",
+         "protocol",
+         "probe",
+         "result"
+        ],
+        "properties": {
+         "guardian": {
+          "description": "Name of the guardian in its certificate, e.g. k20",
+          "type": "string"
+         },
+         "protocol": {
+          "$ref": "#/$defs/k20-guardian.Protocol"
+         },
+         "probe": {
+          "type": "string"
+         },
+         "tool": {
+          "$ref": "#/$defs/k20-events.Tool"
+         },
+         "action": {
+          "$ref": "#/$defs/k11-action.ActionType"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         },
+         "result": {
+          "type": "string",
+          "enum": [
+           "passed",
+           "error",
+           "timeout"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

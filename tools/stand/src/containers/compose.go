@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	databaseImage = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
-	eventsImage   = "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f"
+	eventsImage = "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f"
 
 	// platform is the network of all units; it has no way to the outside. Only a unit whose
 	// description names something outside, or somebody who comes in from there, is also in the open one.
@@ -90,7 +89,7 @@ func (s *Stand) composeFile() ([]byte, error) {
 	content := file{
 		Name:     "mycelvion",
 		Networks: map[string]network{platform: {Internal: true, IPAM: within(subnet)}},
-		Services: map[string]service{databaseName: s.database(), eventsName: s.events()},
+		Services: map[string]service{eventsName: s.events()},
 		Volumes:  map[string]struct{}{},
 	}
 	for _, unit := range s.installation.Units {
@@ -106,6 +105,11 @@ func (s *Stand) composeFile() ([]byte, error) {
 			content.Services[place] = described
 		}
 	}
+	connections, err := demand(content.Services)
+	if err != nil {
+		return nil, err
+	}
+	content.Services[databaseName] = s.database(connections)
 	if err := s.addOutside(&content); err != nil {
 		return nil, err
 	}
@@ -175,17 +179,18 @@ func inside(volume installation.Volume) string {
 	return "/data/" + strings.ToLower(volume.Setting)
 }
 
-// sooner has the settings that shorten, by workload, what people would wait for in a real installation:
-// after a halt K14 watches for a while before everything goes on (K14 LLD 3.4).
-var sooner = map[string]map[string]string{
+// chosen has, by workload, what whoever runs an installation decides: K04 also registers workflows, because
+// K07 runs here, and after a halt K14 watches as shortly as it can (K14 LLD 3.4), because the checks wait.
+var chosen = map[string]map[string]string{
+	"k04": {"KINDS": "agent,model,workflow"},
 	"k14": {"OBSERVATION_MINUTES": "1", "OBSERVATION_INSTALLATION_MINUTES": "1"},
 }
 
-// settings returns the settings of an instance of a unit without the prefix of its component. Except for
-// those that make a run shorter, all of them follow from its description.
+// settings returns the settings of an instance of a unit without the prefix of its component. Except
+// for the chosen ones, all follow from its description.
 func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
-	maps.Copy(settings, sooner[unit.Workload])
+	maps.Copy(settings, chosen[unit.Workload])
 	for _, program := range s.installation.Programs(unit) {
 		settings[addressSetting(program)] = addressOf(program)
 	}
@@ -230,6 +235,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"
+		settings["DATABASE_CONNECTIONS"] = strconv.Itoa(unitConnections)
 	}
 	return settings
 }
@@ -242,28 +248,6 @@ func addressOf(workload string) string {
 
 func addressSetting(workload string) string {
 	return strings.ToUpper(strings.ReplaceAll(workload, "-", "_")) + "_ADDRESS"
-}
-
-// database returns PostgreSQL with post-quantum TLS only. A client needs a certificate of the
-// installation and a password.
-func (s *Stand) database() service {
-	described := s.container(databaseName, databaseImage)
-	described.Environment = map[string]string{ //nolint:gosec // names the file of the password
-		"PGDATA": "/data/database", "POSTGRES_PASSWORD_FILE": "/run/input/password",
-	}
-	described.Volumes = []volume{
-		s.input("programs/"+databaseName, "/run/input"), s.mount("data/"+databaseName, "/data"),
-	}
-	described.Temporary = []string{"/tmp", "/var/run/postgresql"}
-	described.Command = []string{"postgres"}
-	for _, setting := range []string{
-		"ssl=on", "ssl_min_protocol_version=TLSv1.3", "ssl_groups=X25519MLKEM768",
-		"ssl_cert_file=/run/input/identity.pem", "ssl_key_file=/run/input/identity.pem",
-		"ssl_ca_file=/run/input/anchors.pem", "hba_file=/run/input/access.conf",
-	} {
-		described.Command = append(described.Command, "-c", setting)
-	}
-	return described
 }
 
 // events returns the server of the event transport.

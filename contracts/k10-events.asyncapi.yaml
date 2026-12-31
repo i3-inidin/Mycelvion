@@ -8,7 +8,7 @@ info:
   tags:
   - name: k10
     description: "K10 Model gateway"
-  version: "0.3.0"
+  version: "0.4.0"
   description: "K10 events (K10 LLD, sections 3 and 5), as CloudEvents 1.0. No prompts or answers.\n"
   license:
     name: AGPL-3.0-only
@@ -44,6 +44,11 @@ channels:
         $ref: "#/components/messages/ModelChanged"
       quality:
         $ref: "#/components/messages/ModelQuality"
+  rules:
+    address: mycelvion.k10.rules
+    messages:
+      changed:
+        $ref: "#/components/messages/RulesChanged"
   findings:
     address: mycelvion.k10.findings
     messages:
@@ -60,6 +65,11 @@ operations:
     description: "K10 publishes these events on mycelvion.k10.models: changed and quality."
     channel:
       $ref: "#/channels/models"
+  publishRules:
+    action: send
+    description: "K10 publishes these events on mycelvion.k10.rules: changed."
+    channel:
+      $ref: "#/channels/rules"
   publishFindings:
     action: send
     description: "K10 publishes these events on mycelvion.k10.findings: step refused."
@@ -153,6 +163,22 @@ components:
                   - withdrawn
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
+    RulesChanged:
+      name: k10.rules.changed
+      description: >
+        The routing rules of an area were set or replaced. Which models calls from this area may use can be
+        others from now on. The event does not say which
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required: [area, revision, evidence]
+              properties:
+                area: { $ref: "common.yaml#/$defs/Area" }
+                revision: { description: That of the rules of the area, type: integer, minimum: 1 }
+                evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     ModelQuality:
       name: k10.model.quality
       description: New quality scores after a measurement run

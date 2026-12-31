@@ -46,6 +46,9 @@ type Provided struct {
 	// Forms holds the errors of operations whose contract declares a form of its own for them. Log
 	// and evidence chain get the problem all the same.
 	Forms map[string]Form
+	// Strangers holds the forms for callers without a certificate, who may learn less than a component.
+	// Without an entry they get that of Forms.
+	Strangers map[string]Form
 	// Outside is for operations whose contract names a way of proof that the platform does not have,
 	// such as the bearer token with which the customer's IDM pushes its people.
 	Outside Outside
@@ -122,6 +125,7 @@ type Server struct {
 func New(settings Settings) (*Server, error) {
 	for _, provided := range settings.Provided {
 		named := slices.AppendSeq(slices.Clone(provided.DuringHalt), maps.Keys(provided.Handlers))
+		named = slices.AppendSeq(named, maps.Keys(provided.Strangers))
 		for _, id := range slices.AppendSeq(named, maps.Keys(provided.Forms)) {
 			if _, found := provided.Contract.Operation(id); !found {
 				return nil, fmt.Errorf("%s is not in %s", id, provided.Contract.Name)
@@ -232,6 +236,9 @@ func (s *Server) process(
 	call, failure := s.admit(r, provided, operation)
 	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace
 	record.call = call
+	if form, own := provided.Strangers[operation.ID]; own && call.Caller == "" {
+		record.form = form
+	}
 	if failure != nil {
 		return nil, failure
 	}

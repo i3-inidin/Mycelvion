@@ -20,7 +20,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k11.rule-corpus.v1` | 0.1 | tests: a rule means what it means in K11 |
 | `k11.rulebook.v1` | 0.3 | tests: the functions that a rule can call |
-| `k11.action.v1` | 0.10 | asked for the rule documents in force, every minute |
+| `k11.action.v1` | 0.11 | asked for the rule documents in force, every minute |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.2 | what a sender gets in place of the answer of the tool |

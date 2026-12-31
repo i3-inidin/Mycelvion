@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.25 (how long somebody goes on 6.4, L02-17 and L02-18; a database that says nothing any more 8; who belongs to a group 3.6, requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 31 Dec 2026, draft 0.27 (the token endpoint says where a halt began 9; what a halt ends 7.4; how long somebody goes on 6.4, L02-17 and L02-18; a database that says nothing any more 8; who belongs to a group 3.6, requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
@@ -375,7 +375,7 @@ If an IDM does not support SCIM (or as a supplement), a person who signs in and 
 - **One clock:** cut-offs and the times in tokens come from the clock of K02's database, whichever instance writes them. A cut-off lies one second after the change, because tokens carry whole seconds.
 - **No gap:** an answer is complete up to its `until`, which lies 30 s behind that clock, longer than a change may take. What was recorded later comes with it and again with the next answer.
 - **How long it takes** until no component takes a token any more of somebody who was disabled at the IDM: with a push, the poll of the list (10 s). Without one, at most the interval (15 min), the pause of the reconciler (5 s), the comparison itself and the poll. The stand measures both in every acceptance run (`stand check revocations`). Measured on 31 Dec 2026 with an interval of 5 min: with a push, the first question afterwards was refused; without one, 4 min 4 s, and 4 min 52 s right after a comparison (at most 5 min 15 s). Somebody signed out gets no new token at once; the token they had went on for 4 min 56 s (part 4, 4).
-- The K14 kill switch for an agent or an area revokes all its runtimes at once.
+- The K14 kill switch for an agent, an area or the installation ends all its runtimes at once (7.4).
 - On K18 emergency rotation of `k02.access-token`, all tokens signed with the old key become invalid with the JWKS update.
 
 ### 6.5 Owner or responsible person leaves
@@ -418,7 +418,7 @@ It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCE
 
 ### 7.4 Halts
 
-K02 asks K14 for no halt state. An administrator must be able to sign in to end a halt, and every crossing checks halts itself. K14 has K02 cut off what a halt is about (6.4, [K14 LLD](../K14-kill-switch/lld.md)).
+K02 asks K14 for no halt state. An administrator must be able to sign in to end a halt, and every crossing checks halts itself. On the event `k14.halted` K02 ends the runtimes of the agents that the halt covers ([part 5](lld-agents.md), 3; built together with the runtimes). Tokens of people and components stay valid ([K14 LLD](../K14-kill-switch/lld.md) 3.6).
 
 ---
 
@@ -442,7 +442,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 ## 9. Security
 
 - **Threats addressed:** stolen agent token (DPoP, single use per step, ≤ 30 s or 180 s), agent acting without a task (mandatory mandate, signed plan), standing access to a person's data (no stored refresh token; standing orders only for own resources), inherited delegations after an address is reassigned (immutable subject), delegation without real sign-in (fresh sign-in hash), rogue IDM endpoint (pinned channel), replay (jti store), confused deputy (one audience, `act` chain, scope only narrows), privilege escalation via delegation (only people delegate, scope subset of agent's allowed scopes), long-lived access after leaving (cut-off, reconciliation), token forgery (no key in K02, K18 HSM).
-- **Uniform errors:** token endpoint returns RFC 6749 errors without reason detail; API returns `k02.forbidden.denied`; reason in K13 (I-21 style).
+- **Uniform errors:** token endpoint returns RFC 6749 errors without reason detail; API returns `k02.forbidden.denied`; reason in K13 (I-21 style). In a further field, `problem`, the token endpoint tells components the code, the evidence entry and where a halt began, so that the chain of errors goes on (ADR-0042); RFC 6749 does not know the field, and clients ignore fields that they do not know. A caller without a certificate does not get it.
 - **Personal data:** names and e-mails only in K02, encrypted; tokens and events carry pseudonyms only; logs never contain tokens (only `jti`).
 - **Admin access:** admin roles come from IDM groups per area (3.4); K03 decides what they may do with agents and service accounts (group `area-admins`, [part 5](lld-agents.md), 4); no global super-admin; break-glass via K14 with four eyes and K13 entry.
 - **Supply chain:** dependencies pinned, SBOM, cosign (ADR-0017).

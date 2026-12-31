@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
@@ -35,7 +36,7 @@ stand [flags] stop           ends all units and deletes what they stored
 Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
-stand [flags] supplier       answers as the time-stamping authority of the operator
+stand [flags] supplier       answers as the time-stamping authority and the ERP system of the operator
 `
 
 func main() {
@@ -97,8 +98,20 @@ func run(ctx context.Context, arguments []string) error {
 	}
 }
 
-// check runs one check.
+// check runs one check. If it fails, it also shows what the containers say about that.
 func check(
+	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
+) error {
+	began := time.Now()
+	err := checked(ctx, name, stand, units)
+	if err == nil {
+		return nil
+	}
+	return errors.Join(err, stand.Explain(ctx, began, checks.Failed(err)))
+}
+
+// checked runs the check of a name.
+func checked(
 	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
 ) error {
 	switch name {
