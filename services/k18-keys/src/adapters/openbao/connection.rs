@@ -33,6 +33,10 @@ pub enum Fault {
     /// `OpenBao` does not answer, or with something else than an answer.
     #[error("OpenBao gives no answer that can be used")]
     Away(#[source] Cause),
+    /// There is nothing under this path. `OpenBao` gives no reason for that. When a whole engine is
+    /// missing, it answers with the same status and a reason.
+    #[error("OpenBao has nothing there")]
+    Missing,
     /// `OpenBao` answers with an error.
     #[error("OpenBao answers {status}: {reason}")]
     Refused {
@@ -118,6 +122,8 @@ impl Connection {
         let (status, body) = answer.map_err(Fault::Away)?;
         if status.is_success() {
             Ok(body)
+        } else if status == StatusCode::NOT_FOUND && says_nothing(&body) {
+            Err(Fault::Missing)
         } else {
             let reason = reason(&body);
             Err(Fault::Refused { status, reason })
@@ -179,6 +185,12 @@ impl Connection {
         }
         *known = failure;
     }
+}
+
+/// Reports whether `OpenBao` itself has answered and names no error. Whatever stands in between,
+/// such as a proxy, answers in another form.
+fn says_nothing(body: &[u8]) -> bool {
+    serde_json::from_slice(body).is_ok_and(|answer: Errors| answer.errors.is_empty())
 }
 
 /// Returns what an answer says about an error.

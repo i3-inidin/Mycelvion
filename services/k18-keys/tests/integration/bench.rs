@@ -2,6 +2,7 @@
 
 mod around;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -39,13 +40,15 @@ pub struct Bench {
     /// The legal holds that it asks for.
     pub holds: Arc<Held>,
     /// Its database.
-    pub database: TestDatabase,
+    pub database: Arc<TestDatabase>,
 }
 
 impl Bench {
     /// Connects the facade, and lets the key store show what it can do.
     pub async fn new(lacks: Option<Kind>) -> Self {
-        Self::start(TestDatabase::new().await, Arc::default(), lacks).await
+        let database = Arc::new(TestDatabase::new().await);
+        let keys = database.keys();
+        Self::start(database, Arc::default(), lacks, keys).await
     }
 
     /// Makes a copy of the database and of the key store, and waits until the facade has new
@@ -62,12 +65,13 @@ impl Bench {
     /// Puts the last copy of the database and of the key store back, and starts the facade again.
     pub async fn put_back(self) -> Self {
         self.database.put_back().await;
-        Self::start(self.database, self.evidence, None).await
+        self.restart().await
     }
 
     /// Starts the facade again with the same database.
     pub async fn restart(self) -> Self {
-        Self::start(self.database, self.evidence, None).await
+        let keys = self.database.keys();
+        Self::start(self.database, self.evidence, None, keys).await
     }
 
     /// Lets time pass since the database was used.
@@ -79,13 +83,18 @@ impl Bench {
         self.change(&statement).await;
     }
 
-    /// Starts a facade with a database and the evidence chain. While K13 is away the facade cannot
-    /// compare the two.
-    async fn start(database: TestDatabase, evidence: Arc<Taken>, lacks: Option<Kind>) -> Self {
+    /// Starts a facade with a database, the evidence chain and the file of a key store. While K13
+    /// is away the facade cannot compare the first two.
+    pub async fn start(
+        database: Arc<TestDatabase>,
+        evidence: Arc<Taken>,
+        lacks: Option<Kind>,
+        keys: PathBuf,
+    ) -> Self {
         let table = Arc::new(database.tables().await);
         let (entries, writer) = Entries::new(Arc::clone(table.access()));
         tokio::spawn(async { drop(writer.await) });
-        let store = TestStore::open(database.keys()).unwrap();
+        let store = TestStore::open(keys).unwrap();
         let store = Arc::new(Counted::new(store, lacks));
         let journal = Arc::new(Limited::new(entries));
         let (halts, holds): (Arc<Halted>, Arc<Held>) = (Arc::default(), Arc::default());
