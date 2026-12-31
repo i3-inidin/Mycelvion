@@ -19,6 +19,7 @@ use tokio::time::sleep;
 use tracing::{info, warn};
 
 use crate::adapters::database::{Entries, STEPS};
+use crate::adapters::evidence::EvidenceChain;
 use crate::adapters::holds::Holds;
 use crate::adapters::openbao::{self, OpenBao};
 use crate::adapters::test_store::TestStore;
@@ -39,11 +40,29 @@ const VERSION: &str = match option_env!("MYCELVION_VERSION") {
 /// The error of a call while the database is away.
 const AWAY: &str = "halted.journal";
 
-/// The time between two signs of life of the key store, and between two rounds of a duty.
+/// The time between two signs of life of the key store.
 const PULSE: Duration = Duration::from_secs(5);
 
-/// The time until a duty that has failed is tried again.
-const AGAIN: Duration = Duration::from_secs(30);
+/// How often a duty is done.
+#[derive(Clone, Copy)]
+struct Rhythm {
+    /// The time between two rounds.
+    pause: Duration,
+    /// The time until it is tried again when it has failed.
+    again: Duration,
+}
+
+/// Something is always due.
+const STEADY: Rhythm = Rhythm {
+    pause: PULSE,
+    again: Duration::from_secs(30),
+};
+
+/// Nothing changes for a long time, but at the start many wait for it.
+const COMPARISON: Rhythm = Rhythm {
+    pause: Duration::from_mins(1),
+    again: PULSE,
+};
 
 /// Something that the facade does by itself as long as the unit runs.
 type Duty = for<'a> fn(&'a Facade) -> Pending<'a, Result<(), Refusal>>;
@@ -68,13 +87,15 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let journal: Arc<dyn Journal> = Arc::new(entries);
     let key_store = config.store.workload();
     let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
+    let list = Arc::clone(&table);
     let ports = Ports {
         table,
         store: store(base, config.store)?,
         journal: Arc::clone(&journal),
         sections,
         destructions,
-        evidence: Arc::new(evidence),
+        list,
+        evidence: Arc::new(EvidenceChain::new(evidence)),
         halts,
         holds: Arc::new(holds),
     };
@@ -82,7 +103,11 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let facade = Arc::new(Facade::new(rules, config.backups, ports));
     look_after_store(base, &facade, key_store).await;
     look_after_evidence(base, &facade).await?;
-    take_over(base, "upkeep", &facade, |facade| {
+    // K13 needs keys of this unit to start, so nobody waits here until the comparison is done.
+    take_over(base, "destruction list", &facade, COMPARISON, |facade| {
+        Box::pin(facade.compare())
+    });
+    take_over(base, "upkeep", &facade, STEADY, |facade| {
         Box::pin(facade.keep_house())
     });
     let keys = Arc::clone(&facade);
@@ -138,7 +163,7 @@ async fn look_after_evidence(base: &Base, facade: &Arc<Facade>) -> Result<(), Ca
         looked.map_err(|refusal| api::problem(&base.catalogue, refusal).into())
     });
     known.await?;
-    take_over(base, "evidence", facade, |facade| {
+    take_over(base, "evidence", facade, STEADY, |facade| {
         Box::pin(facade.hand_over())
     });
     let age = base.telemetry.gauge("outbox.age", "s", &[Name::Kind]);
@@ -152,9 +177,10 @@ async fn look_after_evidence(base: &Base, facade: &Arc<Facade>) -> Result<(), Ca
 }
 
 /// Lets the facade do a duty as long as the unit runs. While it fails, the reason is a notice.
-fn take_over(base: &Base, name: &'static str, facade: &Arc<Facade>, duty: Duty) {
+fn take_over(base: &Base, name: &'static str, facade: &Arc<Facade>, rhythm: Rhythm, duty: Duty) {
     let (failed, failure) = watch::channel(None);
-    base.run(name, repeat(name, Arc::clone(facade), duty, failed));
+    let work = repeat(name, Arc::clone(facade), rhythm, duty, failed);
+    base.run(name, work);
     base.health
         .add_notice(name, move || failure.borrow().clone());
 }
@@ -181,6 +207,7 @@ async fn watch_store(facade: Arc<Facade>) -> Cause {
 async fn repeat(
     name: &'static str,
     facade: Arc<Facade>,
+    rhythm: Rhythm,
     duty: Duty,
     failed: watch::Sender<Option<String>>,
 ) -> Cause {
@@ -195,6 +222,7 @@ async fn repeat(
                 info!("{name} works again");
             }
         }
-        sleep(if failure.is_some() { AGAIN } else { PULSE }).await;
+        let Rhythm { pause, again } = rhythm;
+        sleep(if failure.is_some() { again } else { pause }).await;
     }
 }

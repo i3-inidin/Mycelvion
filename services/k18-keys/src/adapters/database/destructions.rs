@@ -186,7 +186,7 @@ fn parse(row: &Row) -> Result<Destruction, Cause> {
     })
 }
 
-fn text<'a>(row: &'a Row, name: &str) -> Result<&'a str, Cause> {
+pub(super) fn text<'a>(row: &'a Row, name: &str) -> Result<&'a str, Cause> {
     Ok(row.try_get(name)?)
 }
 

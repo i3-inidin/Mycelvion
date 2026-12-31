@@ -97,6 +97,11 @@ impl Proofs {
         }
     }
 
+    /// Gives the purposes that are not served their next chance at once.
+    pub(super) fn hurry(&self) {
+        self.write().tried = None;
+    }
+
     /// Keeps what the last attempt with a purpose has shown.
     fn note(&self, rule: &Rule, proof: &Result<(), Refusal>) {
         let mut known = self.write();
@@ -184,6 +189,12 @@ impl Facade {
             ("halted", Some("the key store serves nothing".to_owned()))
         } else if let Err(refusal) = self.admission.backlog().check() {
             ("halted", Some(refusal.to_string()))
+        } else if !self.admission.comparison().is_open() {
+            let reason = "nobody knows yet which keys are destroyed, so those that can end stop";
+            ("degraded", Some(reason.to_owned()))
+        } else if unserved.is_empty() && !self.admission.comparison().is_done() {
+            let reason = "not compared yet with what the evidence chain knows as destroyed";
+            ("degraded", Some(reason.to_owned()))
         } else if unserved.is_empty() {
             ("ready", None)
         } else {
@@ -227,6 +238,7 @@ impl Facade {
     }
 
     async fn prove_purpose(&self, rule: &Rule) -> Result<(), Refusal> {
+        self.admission.comparison().check(rule)?;
         let target = Target::new(rule, None)?;
         for kind in rule.kinds() {
             let key = target.key(kind);

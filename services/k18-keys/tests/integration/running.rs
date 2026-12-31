@@ -99,7 +99,16 @@ pub async fn watch_with(
     look: impl AsyncFnOnce(&Running),
 ) {
     let kernel = LocalKernel::start_in(database.installation()).await;
-    let kernel = kernel.unwrap();
+    watch_in(kernel.unwrap(), database, others, look).await;
+}
+
+/// Does the same with components around the unit that have something to say already.
+pub async fn watch_in(
+    kernel: LocalKernel,
+    database: &TestDatabase,
+    others: Vec<(&'static str, String)>,
+    look: impl AsyncFnOnce(&Running),
+) {
     let privacy = Privacy::start(&kernel.installation).await;
     let collector = kernel.installation.collect().await.unwrap();
     let (server, health) = (Reserved::new().unwrap(), Reserved::new().unwrap());

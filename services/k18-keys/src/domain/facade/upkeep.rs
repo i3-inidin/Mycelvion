@@ -30,7 +30,12 @@ impl Facade {
             return Ok(());
         }
         let retired = self.retire_halted().await;
-        let replaced = self.replace_due().await;
+        // A key that has to be destroyed again gets no successor before anybody knows about it.
+        let replaced = if self.admission.comparison().is_open() {
+            self.replace_due().await
+        } else {
+            Ok(())
+        };
         let cleared = self.clear_away().await;
         retired.and(replaced).and(cleared)
     }

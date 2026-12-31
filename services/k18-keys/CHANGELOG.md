@@ -7,10 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - The use of a destroyed key is refused with `forbidden.destroyed`. `forbidden.state` now means a key that is only locked or replaced.
+- The entry `k18.key.destroyed` also says how much is destroyed, why, and which versions, each by the hash of its reference. An entry from before counts only while the database still has its certificate.
+- A ring that is being destroyed as a whole gets no new version because it is locked.
 - The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
 
 ### Added
 
+- After a restore of the database, destroyed keys stay destroyed: every instance compares the table of keys with the evidence chain, at its start and every minute. Before the first comparison, keys that can end do not work, unless K13 does not answer and the database was in use within the last five minutes. The number of a destroyed version is never used again. A destruction that the backup had only begun is done again and proven with a second entry.
 - Every unit of the platform may read verification keys, as the interface catalogue says.
 - The key `k18.secret` for the unit that keeps the credentials of components. K18 creates it itself, and it stops during a halt.
 - OpenBao as key store, with the setting `STORE`. With it the unit starts in every profile.

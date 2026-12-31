@@ -112,7 +112,7 @@ impl Facade {
     }
 
     /// Locks the versions that the record names, for good.
-    async fn begin(
+    pub(super) async fn begin(
         &self,
         order: &DestroyOrder,
         record: &mut Record,

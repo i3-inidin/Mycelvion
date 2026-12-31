@@ -56,7 +56,7 @@ flowchart LR
 | **Journal entry** | `sequence`, `previous`, `time`, `caller`, `subject` (pseudonym), `run`, `operation`, `keys`, `inputs` (for each key the hash given, or the SHA-256 of μ or of the statement), `outputs` (hashes of the signatures), `result` (requested, ok, denied, halted), `reason`, `hash` | Never plaintext or key material. |
 | **Journal section** | `instance`, `from`, `to`, `last_hash`, `signature`, `evidence` (the entry in K13) | What K13 takes over (4.6). |
 | **Destruction certificate** | `id`, `key` or `ring`, `versions`, `reason`, `request`, `state` (requested, executed, complete), `requested`, `executed`, `backup_free_from`, `grade` (N1 signed by the store, N2 attested by the facade), `store_proof` (if any), `signature`, `evidence` | K13 has an entry with its ID, K17 gets it as an event. |
-| **Destruction list** | References of all destroyed keys and rings with certificate | Also stored in K13; reapplied after every restore (6.2). |
+| **Destruction list** | Certificate, extent (ring or one version), reason, and the SHA-256 of the reference of every destroyed version | It is the entries `k18.key.destroyed` in K13. The database has all certificates; after a restore it takes from the chain what it lacks (6.2). |
 
 **Keys and areas (I-15).** A key belongs to the installation or, in a ring, to one person, who can have several areas. K18 is not told of an area, because a component calls it without a token. A component keeps areas apart with data keys: it has a data key of its own for each area or for smaller groups and names the area in the `context`, so that a data key opens only where it belongs.
 
@@ -146,15 +146,16 @@ The facade checks in a fixed order and stops at the first failure:
 3. If `user_bound`, to sign, to unwrap and to create the ring: the call carries the person's access token (audience `k18`), forwarded by the calling component, and its `sub` is the ring's holder (4.5). For `k02.order` its `auth_time` is at most 5 minutes old. The facade verifies the token with its own keys of `k02.access-token` and asks K02 only for the list of revocations. Wrapping opens nothing and needs no person.
 4. No halt from K14 for the call or the installation, and a current state of K14.
 5. K13 has taken over the journal up to 15 minutes ago (4.6), unless the purpose goes on without that.
-6. Rate within `max_per_second`, counted per component and instance.
-7. The key exists, no halt names it, and its state allows the use (4.7).
-8. The key store has proven that it serves the purpose (4.11).
+6. For purposes whose keys can end (rings, and purposes with `keep_days`): this instance has compared its keys with the destruction list since its start (6.2). Their verification keys and descriptions wait for that, too.
+7. Rate within `max_per_second`, counted per component and instance.
+8. The key exists, no halt names it, and its state allows the use (4.7).
+9. The key store has proven that it serves the purpose (4.11).
 
-The journal has the reason of every refusal, except too many uses (6), which would fill it. If the reason cannot be written, the answer is `k18.halted.journal`.
+The journal has the reason of every refusal, except too many uses (7), which would fill it. If the reason cannot be written, the answer is `k18.halted.journal`.
 
 **During a halt** a purpose goes on only if it is needed to see, to prove or to end the halt (K14 LLD 3.9). The key rules say so with `continues: [halt]`: tokens and data of K02, checkpoints and personal parts of K13, releases of K14 and the TLS endpoint of K01. The same purposes work before K14 has given its first state, because K13, K02 and K14 need them to start. A halt of the key itself stops them too. **Nothing is destroyed** during a halt or while K13 has not taken over the journal in time (4.6), whatever the rule says: nothing waits for a destruction, and nobody can undo one. Halts with the effect `read_only` stop crossing 3 and not the facade.
 
-**Start without a cycle.** K18 needs from the rest of the platform only its own K22 certificate and the K22 trust bundle. K02 needs K18 to sign tokens, and K13 needs K18 for checkpoints, but K18 needs neither of them to answer: component calls are decided by certificate, and only person-bound rings need a K02 token, which K02 can issue once K18 runs. The start order is K22, K18, K13, K02.
+**Start without a cycle.** K18 needs from the rest of the platform only its own K22 certificate and the K22 trust bundle. K02 needs K18 to sign tokens, and K13 needs K18 for checkpoints, but K18 needs neither of them to answer them: component calls are decided by certificate, and only person-bound rings need a K02 token, which K02 can issue once K18 runs. Keys that can end wait for K13 (6.2): **when K18 starts while K13 is away and its database was not in use for five minutes, tokens and rings stand still. That is I-03 and no fault**, because K18 cannot know whether one of them is destroyed; they go on by themselves when K13 answers. A simple restart stops nobody. K13 needs none of them to start and to be searched, only `k13.checkpoint`, which never ends. The start order is K22, K18, K13, K02.
 
 The key rules are part of the image of the facade, so the signature of the image covers them. An installation gets other rules only as a document of the same form that INIDIN OÜ has signed (`SignatureSet`); the facade verifies it at start-up and does not start with one that fails. Denials follow the catalogue's error model: to the outside only the class, the reason in the journal.
 
@@ -236,7 +237,7 @@ sequenceDiagram
   S-->>F: Confirmation, possibly signed certificate (Sigillarch)
   F->>F: backup_free_from = max(store value, oldest expiry of a backup containing this key)
   F->>F: Build and sign destruction certificate (k18.journal)
-  F->>K13: Entry k18.key.destroyed with the certificate's ID
+  F->>K13: Entry k18.key.destroyed with the certificate's ID and the hashes of the references
   F-->>A: Destruction certificate
 ```
 
@@ -244,6 +245,7 @@ sequenceDiagram
 - **Versions that nobody needs:** when the time in which a replaced version still verifies is over (`keep_days` of its rule), the instance that keeps house (4.6) destroys it in the same way, with the reason `replacement`, a certificate and an entry in K13. Purposes without such a time keep their versions.
 - **Legal hold:** before destroying a ring for `data_subject_erasure` or `retention_end`, the facade asks K17 for active holds on the person (`GET /v1/legal-holds?pseudonym=`). It also asks when the ring is that of an external party; the answer is empty then, because no hold can name one (K17 LLD 3.1). A hold names the components that have to keep the data of the person, and a ring counts as data of the component in its purpose, e.g. `k12.user` of K12. When a hold names this component, the destruction is refused (`k18.conflict.legal_hold`, 409). Without an answer of K17 nothing is destroyed (`k18.halted.provider`, 503). Destructions for `compromise` or `replacement` are never held.
 - **How far it is:** `requested` means that the versions are locked, so nobody can use them any more. `executed` means that the store has destroyed them, and `complete` that no backup has them either. The facade signs the canonical JSON of the certificate with both keys of `k18.journal` once the store has confirmed; state, signature and the entry in K13 are not part of what is signed.
+- **The entry in K13** names every version by the SHA-256 of its reference. The name of a ring has the pseudonym of its holder, and entries stay for good. Whoever knows the name of a key finds its destruction; nobody finds a name.
 - **A repeat** with the same request and the same ring or key returns the same certificate as it is by then, and destroys nothing more.
 - **After a compromise** the key itself is usually halted. That does not stop its destruction.
 - **Grade N1:** the store delivers its own signed certificate (Sigillarch). It is included unchanged.
@@ -251,7 +253,7 @@ sequenceDiagram
 - **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).
 - A certificate is never reported as "complete" while `backup_free_from` lies in the future. K17 shows both times.
 - **If the store does not answer**, the certificate stays "requested", the ring is locked from that moment on, and the facade tries again until the store has confirmed. The same holds for the signature and for the entry in K13. A minute after the request the instance that keeps house takes over whatever is not finished.
-- **After its destruction** a ring can be created again, for example when the evidence chain has to name the person once more. Until then a call that names no version learns that there is no such ring (`k18.invalid.not_found`), so its component knows that it has to create one. It starts with a new version; nothing that was wrapped before opens again, and a new erasure needs a new request.
+- **After its destruction** a ring can be created again, for example when the evidence chain has to name the person once more. Until then a call that names no version learns that there is no such ring (`k18.invalid.not_found`), so its component knows that it has to create one. It starts with a new version, whose number no destroyed one ever had, also when the database has forgotten that one (6.2); nothing that was wrapped before opens again, and a new erasure needs a new request.
 
 ### 4.9 Component certificates (from K22)
 
@@ -266,6 +268,7 @@ sequenceDiagram
 | Store unreachable | `k18.halted.store` (503, retryable). No fallback key. Event to K14 and K15. |
 | Journal not writable | `k18.halted.journal` (503). No operation is executed. |
 | K13 unreachable for more than 15 minutes | Halt except `k13.checkpoint` (4.6). |
+| Keys not yet compared with the destruction list | `k18.halted.evidence` (503) for purposes whose keys can end; all others work. A restart without K13 goes on with a database that was just in use (6.2). |
 | No current state of K14 | As during a halt (4.3): `k18.halted.halt_state` (503). |
 | Caller not authorised | `k18.forbidden.rule` (403). Reason only in the journal. |
 | User-bound, `sub` does not match | `k18.forbidden.rule` (403), same answer as above. |
@@ -302,7 +305,7 @@ Moved to [part 4](lld-operations.md), with the numbers 6.1 to 6.5.
 | Theft of a private key | Keys never leave the store, except ML-DSA keys of a store without ML-DSA, which are unwrapped into locked memory for at most 5 minutes (K18-D7, 4.11); otherwise the facade sees only hashes; emergency rotation via K14 |
 | Forged update | cosign verification by Flux; INIDIN OÜ verification key in the package and published separately |
 | Administrator reads the personal store | User-bound rings (4.5); residual risk documented |
-| Restore brings back deleted data | Destruction list reapplied after every restore (6.2) |
+| Restore brings back deleted data | Destruction list reapplied after every restore, and nothing that can end works before (6.2) |
 | Supply chain (dependencies) | SBOM, licence and vulnerability checks in CI, provenance |
 | Lateral movement in the cluster | Network denied by default, only mTLS, egress only via proxy |
 | Quantum computer forges signatures or decrypts traffic | ML-DSA-65 for tokens and certificates, dual signatures for every long-lived proof, `X25519MLKEM768` for TLS, AES-256 only (4.11, guideline 7); algorithm stated in every signature |
@@ -319,7 +322,7 @@ Moved to [part 4](lld-operations.md), with the numbers 6.1 to 6.5.
 | Trust | Callers decided by K22 certificate alone; revoked or foreign certificate refused; cold start in the order K22, K18, K13, K02 without any token |
 | Failure | Switch off store, journal and K13 one at a time; expected: halt, no fallback key |
 | Updates | Each version: installation n-1 → n → rollback → n on k3s and AKS in CI |
-| Restore | Backup, destroy a ring, restore; expected: ring stays destroyed |
+| Restore | Backup, destroy a ring, restore, with a PostgreSQL that is put back; expected: ring stays destroyed, no number of a destroyed version comes again, nothing that can end works before the comparison |
 | Package | Signatures, SBOM and licences are verified in CI as a customer would |
 | Performance | 2,000 signatures per second per facade instance with OpenBao (target; to be measured) |
 
