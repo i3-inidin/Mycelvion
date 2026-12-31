@@ -125,6 +125,18 @@ func down(content file, states []state) error {
 	return errors.Join(faults...)
 }
 
+// Running returns how many containers of the stand run.
+func (s *Stand) Running(ctx context.Context) (int, error) {
+	states, err := s.states(ctx)
+	count := 0
+	for _, each := range states {
+		if each.status == running {
+			count++
+		}
+	}
+	return count, err
+}
+
 // Restarts says how often containers have ended by themselves and were started again. It counts from the
 // moment in which the stand has started a container, also after Kill and Revive.
 func (s *Stand) Restarts(ctx context.Context) (map[string]int, error) {

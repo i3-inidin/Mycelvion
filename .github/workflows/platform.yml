@@ -66,6 +66,10 @@ jobs:
       - name: Check the keys of every component
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check keys'
+      - name: Measure how fast a decision and an entry are
+        # Before the checks that halt the platform or take parts of it away.
+        if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check speed'
       - name: Check how long a halt takes to stop every unit
         if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check halts'
