@@ -20,9 +20,11 @@ import (
 
 // sessionView is what the application may know about a session.
 type sessionView struct {
-	Person      wire.Pseudonym `json:"person"`
-	Area        wire.Area      `json:"area"`
-	Areas       []wire.Area    `json:"areas"`
+	Person wire.Pseudonym `json:"person"`
+	Area   wire.Area      `json:"area"`
+	Areas  []wire.Area    `json:"areas"`
+	// Connection is what the next sign-in of the person names, if this one named any.
+	Connection  string         `json:"connection,omitzero"`
 	SignedIn    wire.Timestamp `json:"signed_in"`
 	UnusedUntil wire.Timestamp `json:"unused_until"`
 	Ends        wire.Timestamp `json:"ends"`
@@ -146,7 +148,8 @@ func viewed(value string, found *session.Session, err error) (*server.Answer, er
 
 func viewOf(value string, found *session.Session) sessionView {
 	return sessionView{
-		Person: found.Person, Area: found.Area, Areas: found.Areas, SignedIn: wire.At(found.SignedIn),
+		Person: found.Person, Area: found.Area, Areas: found.Areas,
+		Connection: found.Connection, SignedIn: wire.At(found.SignedIn),
 		UnusedUntil: wire.At(found.UnusedUntil()), Ends: wire.At(found.Ends), Now: wire.At(found.Now),
 		Proof: session.Proof(value),
 	}

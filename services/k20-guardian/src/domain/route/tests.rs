@@ -53,6 +53,14 @@ fn a_value_has_one_spelling_and_leads_nowhere_else() {
         "/company%2001/leave/a%5Cb/2027",
         "/company%2001/leave/a%00b/2027",
         "/company%2001/leave/a%252Fb/2027",
+        "/company%2001/leave/..%3B/2027",
+        "/company%2001/leave/.%3Bb/2027",
+        "/company%2001/leave/a%3Bb/2027",
+        "/company%2001/leave/a;b/2027",
+        "/company%2001/leave/7%3F/2027",
+        "/company%2001/leave/7%23/2027",
+        "/company%2001/leave/%3F/2027",
+        "/company%2001/leave/a%23b/2027",
         "/company%2001/leave/../2027",
         "/company%2001/leave/%2E%2E/2027",
         "/company%2001/leave/./2027",
@@ -126,14 +134,39 @@ fn a_description_that_contradicts_itself_is_refused() {
             "same requests",
             json!([
                 route(leave, "/a/{person}", own.clone()),
-                route(leave, "/{year}/b", own)
+                route(leave, "/{year}/b", own.clone())
             ]),
+        ),
+        (
+            "same action and target",
+            json!([
+                route(leave, "/a", own.clone()),
+                route(leave, "/b", own.clone())
+            ]),
+        ),
+        (
+            "same action and target",
+            json!([route(leave, "/a", own), route(leave, "/{$target}/b", none)]),
         ),
     ];
     for (expected, described) in cases {
         let reason = routes(described.clone()).err().unwrap_or_default();
         assert!(reason.contains(expected), "{described}: {reason}");
     }
+}
+
+#[test]
+fn an_action_can_have_a_route_for_each_target() {
+    let route = |path: &str, target: &str| {
+        let action = "hr.leave-request";
+        json!({"action": action, "method": "PUT", "path": path, "target": target})
+    };
+    let described = json!([
+        route("/one", "hr:company-01"),
+        route("/own", "hr:leave/self")
+    ]);
+    let found = routes(described).unwrap().find(&Method::PUT, "/own");
+    assert_eq!(found.unwrap().target.name, "hr:leave/self");
 }
 
 #[test]
@@ -145,6 +178,19 @@ fn a_target_is_there_once() {
         let targets = json!([{"name": "hr:one", "resource": "1"}, second]);
         let targets = serde_json::from_value(targets).unwrap();
         assert!(Routes::new(&[], &types(), targets).is_err(), "{second}");
+    }
+}
+
+#[test]
+fn a_target_whose_resource_cannot_be_in_a_path_is_refused() {
+    for resource in [
+        ".", "..", "..;", "a;b", "a?", "a#b", "a%2Fb", "50%", "a/b", "a\\b", "",
+    ] {
+        let targets = json!([{"name": "hr:one", "resource": resource}]);
+        let targets = serde_json::from_value(targets).unwrap();
+        let reason = Routes::new(&[], &types(), targets).err();
+        let reason = reason.unwrap().to_string();
+        assert!(reason.starts_with("target hr:one: its"), "{reason}");
     }
 }
 

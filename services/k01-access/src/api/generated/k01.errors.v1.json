@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k01-errors.yaml by tools/contracts/generate.py",
  "contract": "k01.errors.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "all"
  ],
@@ -40,6 +40,15 @@
    "reaction": "person",
    "person_message": "sign_in",
    "admin_message": "A browser came back from K02 with a sign-in that it had not begun here, that is older than ten minutes, or that was completed already. The person begins again. If this happens to everybody, compare the redirect address in the configuration of K02 with the address of the outer edge.",
+   "alert": "none"
+  },
+  {
+   "code": "invalid.connection",
+   "status": 400,
+   "title": "No such way to sign in",
+   "reaction": "person",
+   "person_message": "check_input",
+   "admin_message": "The address of a sign-in names a connection to an IDM that K02 does not have, e.g. in an old link or a tile of a portal. Compare the name with the connections in the configuration of K02, and correct the link. The log of K02 has the reason in the same run. If it is the redirect address, sign-ins without a connection fail as well.",
    "alert": "none"
   },
   {

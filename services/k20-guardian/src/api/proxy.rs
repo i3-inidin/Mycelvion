@@ -1,6 +1,9 @@
 //! The proxy before the tool. K11 sends requests in the form of the tool, and every answer says in
 //! one header whether it is that of the tool (K20 LLD 2.3; contract k20.stop.v1).
 
+mod body;
+mod senders;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,20 +12,20 @@ use http::header::CONNECTION;
 use http::request::Parts;
 use http::{HeaderMap, HeaderName, HeaderValue, Request, Response};
 use http_body::Body;
-use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
+use http_body_util::Full;
 use hyper::body::Incoming;
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Cause, Problem, with_causes};
 use mycelvion_service::{Accounts, Host, Telemetry, Visit};
 use serde_json::{Map, Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::time::timeout;
 use tokio_util::task::TaskTracker;
 use tracing::error;
 
-use crate::domain::block::Block;
+pub use senders::Senders;
+
 use crate::domain::guard::{Failure, Guard, Outcome, last_part};
-use crate::domain::rest::{Arrived, MAX_BODY};
+use crate::domain::rest::Arrived;
 use crate::domain::token::Claims;
 
 /// Says what became of a request. Only the guardian sets it.
@@ -33,9 +36,6 @@ const OPERATION: &str = "forward";
 
 /// The requests that the guardian works on at a time. One more is refused at once.
 const PLACES: usize = 64;
-
-/// How long a body may take to arrive.
-const READ: Duration = Duration::from_secs(30);
 
 /// Nobody knows what the tool has done.
 const NO_ANSWER: &str = "unavailable.no_answer";
@@ -59,8 +59,8 @@ const MYCELVION: &str = "mycelvion-";
 /// Takes the requests to the tool.
 pub struct Proxy {
     guard: Guard,
-    /// The units that may send, by the names in their certificates.
-    senders: Vec<String>,
+    /// The units that may send.
+    senders: Senders,
     catalogue: Arc<Catalogue>,
     accounts: Accounts,
     telemetry: Telemetry,
@@ -73,7 +73,7 @@ impl Proxy {
     #[must_use]
     pub fn new(
         guard: Guard,
-        senders: Vec<String>,
+        senders: Senders,
         catalogue: Arc<Catalogue>,
         accounts: Accounts,
         telemetry: Telemetry,
@@ -108,8 +108,11 @@ impl Proxy {
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let mut visit = Visit::new(OPERATION, caller);
         let (head, body) = request.into_parts();
+        if senders::is_question(&head) {
+            return self.tell(caller, &head.headers).await;
+        }
+        let mut visit = Visit::new(OPERATION, caller);
         let outcome = match self.admit(&mut visit, &head.headers) {
             Ok((call, _place)) => self.pass(&call, &head, body).await,
             Err(problem) => Outcome::Stopped(Failure {
@@ -172,7 +175,7 @@ impl Proxy {
             let problem = problem("forbidden.identity");
             return Err(problem.because("no component certificate"));
         };
-        if !self.senders.contains(caller) {
+        if !self.senders.has(caller) {
             return Err(problem("forbidden.edge"));
         }
         let call = context.map_err(|fault| {
@@ -193,9 +196,12 @@ impl Proxy {
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let body = match collect(body).await {
+        let body = match body::collect(body).await {
             Ok(body) => body,
-            Err(block) => return self.guard.block(call, block).await,
+            Err(unread) => {
+                let stop = unread.stop(&head.headers, &self.catalogue);
+                return self.guard.unread(call, &head.headers, stop).await;
+            }
         };
         let arrived = Arrived {
             method: &head.method,
@@ -224,22 +230,6 @@ impl Host for Proxy {
 
 /// An answer to a sender.
 type Told = Response<Full<Bytes>>;
-
-/// Reads a body within the limits of size and time. Headers after it would be a second place for
-/// everything that was checked before.
-async fn collect<B>(body: B) -> Result<Bytes, Block>
-where
-    B: Body<Data = Bytes> + Send,
-    B::Error: Into<Cause>,
-{
-    match timeout(READ, Limited::new(body, MAX_BODY).collect()).await {
-        Ok(Ok(whole)) if whole.trailers().is_some() => Err(Block::unsupported("header")),
-        Ok(Ok(whole)) => Ok(whole.to_bytes()),
-        Ok(Err(error)) if error.is::<LengthLimitError>() => Err(Block::unsupported("size")),
-        Ok(Err(error)) => Err(Block::unsupported("framing").because(&error)),
-        Err(late) => Err(Block::unsupported("framing").because(&late)),
-    }
-}
 
 /// Returns the answer of the tool without what concerns only its connection, and without anything
 /// with which it could speak in the name of the platform.

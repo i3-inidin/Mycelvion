@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use http::Response;
+use http::{HeaderMap, Response};
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
-use mycelvion_trust::halt::{Scope, Use};
+use mycelvion_trust::halt::Use;
 use mycelvion_wire::Timestamp;
 use tracing::error;
 
@@ -19,7 +19,7 @@ use super::ports::{
     Record, State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
-use super::rest::{Arrived, Onward, Translator};
+use super::rest::{Arrived, Asked, Onward, Translator};
 use super::token::{self, Claims, Token, Tokens, Tool};
 
 /// The time that has to be left for the tool.
@@ -123,9 +123,36 @@ impl Guard {
         }
     }
 
-    /// Blocks a request that could not even be read.
-    pub async fn block(&self, call: &Call, block: Block) -> Outcome {
-        self.stop(call, block.into(), None).await
+    /// Checks that no halt covers the tool. When nobody knows, it is halted.
+    pub(crate) fn is_open(&self, call: &Call) -> Result<(), Problem> {
+        self.ports.halts.check(call, &[self.own.tool.in_halts()])
+    }
+
+    /// Stops a request without its body. Only a block uses up the token, and during a halt nothing
+    /// is blocked.
+    pub async fn unread(&self, call: &Call, headers: &HeaderMap, stop: Stop) -> Outcome {
+        let stop = self.is_open(call).err().map_or(stop, Stop::from);
+        let token = match stop {
+            Stop::Blocked(_) => self.token_in(headers).await,
+            Stop::Missing(_) => None,
+        };
+        self.stop(call, stop, token.map(|token| token.claims)).await
+    }
+
+    /// Reads a request. One that is blocked here names its token all the same.
+    async fn read(&self, arrived: Arrived<'_>, known: &mut Option<Token>) -> Result<Asked, Block> {
+        let asked = self.own.translator.read(arrived);
+        if asked.is_err() {
+            *known = self.token_in(arrived.headers).await;
+        }
+        asked
+    }
+
+    /// Returns the token of a request that is blocked before anybody has looked at it, so that K11
+    /// learns which execution has ended. What is wrong with a token has no influence on the reason.
+    async fn token_in(&self, headers: &HeaderMap) -> Option<Token> {
+        let keys = self.ports.keys.of(token::PURPOSE).await.ok()?;
+        self.own.tokens.read(headers, &keys).ok()
     }
 
     /// Goes through the checks. The token is kept as soon as its signature is valid.
@@ -136,12 +163,8 @@ impl Guard {
         known: &mut Option<Token>,
     ) -> Result<Passed, Stop> {
         let (own, ports) = (&self.own, &self.ports);
-        let tool = Use {
-            scope: Scope::Tool,
-            target: &own.tool.id,
-        };
-        ports.halts.check(call, &[tool])?;
-        let asked = own.translator.read(arrived)?;
+        self.is_open(call)?;
+        let asked = self.read(arrived, known).await?;
 
         let keys = ports.keys.of(token::PURPOSE).await?;
         let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
@@ -160,8 +183,8 @@ impl Guard {
 
         // Everything else that can fail comes before the token is used up and the request counted.
         let connection = ports.way.open().await?;
-        let mut uses = uses(token);
-        uses.push(tool);
+        let mut uses = token.in_halts();
+        uses.push(own.tool.in_halts());
         self.may_go_on(call, &uses, token)?;
         ports.memory.use_once(token, &counts).await?;
         // The database may have let the request wait. Now nothing comes between check and sending.
@@ -274,23 +297,6 @@ fn check_state(token: &Token, state: State) -> Result<(), Block> {
         State::Consumed { .. } => return Ok(()),
     };
     Err(Block::new(Reason::TokenInvalid, check))
-}
-
-/// Returns everything the token names that a halt can cover. The run comes with the call.
-fn uses(token: &Token) -> Vec<Use<'_>> {
-    let Token { claims, key } = token;
-    let agents = claims
-        .actors()
-        .map(|actor| (Scope::Agent, actor.subject.as_str()));
-    let others = [
-        (Scope::Area, claims.area.as_str()),
-        (Scope::Tool, claims.tool.as_str()),
-        (Scope::ActionType, claims.action.as_str()),
-        (Scope::Token, claims.id.as_str()),
-        (Scope::Key, key.as_str()),
-    ];
-    let all = agents.chain(others);
-    all.map(|(scope, target)| Use { scope, target }).collect()
 }
 
 #[cfg(test)]
