@@ -82,8 +82,8 @@ func TestStepsComeBackFromTheirEntries(t *testing.T) {
 		t.Fatalf("%d entries about the end of a switch", len(found))
 	}
 	expected := provenance.Proof{
-		Leaf: found[0].Leaf, Run: call.Run, Set: "sales", Version: 3, Change: provenance.InForce, Hash: version.Hash,
-		Switch: begun.Leaf,
+		Leaf: found[0].Leaf, Epoch: 1, Run: call.Run, Set: "sales", Version: 3, Change: provenance.InForce,
+		Hash: version.Hash, Switch: begun.Leaf,
 	}
 	entries := kernel.Chain.Entries(stepType)
 	if last := entries[len(entries)-1]; found[0] != expected || last.Purpose != comparing || last.Principal != "" {
