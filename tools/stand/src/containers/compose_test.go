@@ -243,6 +243,11 @@ func TestInstancesKnowEachOther(t *testing.T) {
 	}
 }
 
+func TestTheRegistryTakesWorkflows(t *testing.T) {
+	registry := composed(t, func(*installation.Installation) {}).Services["k04"]
+	hasSettings(t, registry, map[string]string{"MYCELVION_K04_KINDS": "agent,model,workflow"})
+}
+
 func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
