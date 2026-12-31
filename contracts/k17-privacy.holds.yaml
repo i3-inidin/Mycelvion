@@ -49,8 +49,14 @@ legal-holds:
       - name: pseudonym
         in: query
         required: true
-        description: The person; for anybody else than a person the answer is empty
-        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+        description: >
+          The person. For everybody else the answer is empty, also for an external party, who can have a ring
+          in the evidence chain and whom no hold can name
+        schema:
+          type: string
+          anyOf:
+            - $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym"
+            - $ref: "k02-identity.facts.schemas.yaml#/$defs/Requester"
     responses:
       "200":
         description: Holds in force, an empty list when there is none; never the case

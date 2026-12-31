@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.7.0",
+ "version": "0.7.1",
  "consumers": [
   "k01",
   "k02",
@@ -1669,8 +1669,21 @@
     "type": "string",
     "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
+   "k02-identity.Requester": {
+    "description": "Pseudonym of an outside requester (ExternalParty)",
+    "type": "string",
+    "pattern": "^x-[0-9a-z]{26}$"
+   },
    "op.checkLegalHolds.parameter.pseudonym": {
-    "$ref": "#/$defs/k02-identity.Pseudonym"
+    "type": "string",
+    "anyOf": [
+     {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     {
+      "$ref": "#/$defs/k02-identity.Requester"
+     }
+    ]
    },
    "k17-privacy.LegalHoldNew": {
     "type": "object",
