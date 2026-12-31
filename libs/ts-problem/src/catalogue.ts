@@ -38,6 +38,7 @@ export const PERSON_MESSAGES = [
   "not_available_yet",
   "changed_meanwhile",
   "sign_in",
+  "not_supported",
 ] as const;
 
 /** The key of the text that a person reads. */

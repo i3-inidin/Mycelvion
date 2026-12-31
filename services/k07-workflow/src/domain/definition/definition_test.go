@@ -65,6 +65,24 @@ func TestStepsLeadOn(t *testing.T) {
 	}
 }
 
+// record is where a campaign hands the confirmations of its members.
+const record = `{ agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p, scopes: ["write:target/course"],
+      action_type: lms.attestation, tool: lms-gateway, target: "lms:courses" }`
+
+func TestLimitsThatFitAreAccepted(t *testing.T) {
+	text := strings.NewReplacer(
+		"purpose: act-on-behalf", "purpose: compliance-attestation",
+		"member_task: { form", "member_task: { record_to: "+record+", form",
+		"[P7D, P14D]", "[P7D, P29DT23H]",
+		"format: date", "enum: [soon, later]",
+		"minimum: 0 }", "enum: [100, 2.0e2] }",
+		"maximum: 20", "maximum: 1",
+	).Replace(file(t, "every-kind"))
+	if _, err := read(text); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestWrongDefinitionsAreRefused(t *testing.T) {
 	for _, change := range []struct{ name, old, now, place, what string }{
 		{"a member nobody knows", "duration: P1D", "duration: P1D\n    color: red", "/steps/7/color", "does not allow"},
@@ -85,6 +103,19 @@ func TestWrongDefinitionsAreRefused(t *testing.T) {
 		{"more than 90 days", "timeout: P30D", "timeout: P91D", "/steps/6/timeout", "90 days"},
 		{"no time at all", "duration: P1D", "duration: PT0S", "/steps/7/duration", "90 days"},
 		{"a reminder too late", "[P7D, P14D]", "[P7D, P9999999D]", "/steps/8/reminders/1", "90 days"},
+		{"a reminder at the end", "[P7D, P14D]", "[P7D, P30D]", "/steps/8/reminders/1", "the deadline is over"},
+		{"reminders without an end", "deadline: P30D", "rate_per_minute: 60", "/steps/8/reminders", "no end"},
+		{"a record for another purpose", "member_task: { form", "member_task: { record_to: " + record + ", form",
+			"/steps/8/member_task/record_to", "only for the purpose compliance-attestation"},
+		{"a list of other values", "format: date", "enum: [soon, 3]",
+			"/schemas/offer/properties/delivery/enum/1", "not of the type string"},
+		{"a list with a fraction", "minimum: 0 }", "enum: [100, 2.5] }",
+			"/schemas/offer/properties/price_cents/enum/1", "not of the type integer"},
+		{"a range without values", "maximum: 20", "maximum: 0", "/inputs/count/minimum", "above the maximum"},
+		{"a number as limit of a text", "maxLength: 500, title", "maximum: 500, title", "/inputs/wish/maximum",
+			"only for numbers"},
+		{"a limit of texts for a number", "maximum: 5 }", "maxLength: 5 }",
+			"/forms/review/properties/rating/maxLength", "only for texts"},
 		{"an end without a time", "    timeout: P2D\n", "", "/steps/2/else", "without a timeout"},
 		{"a text that is free", "format: date", "pattern: '^a|b$'", "/schemas/offer/properties/delivery", "any text"},
 		{"a pattern that is none", "^ORD-[0-9]{6}$", "^ORD-(", "/inputs/order/pattern", "missing"},

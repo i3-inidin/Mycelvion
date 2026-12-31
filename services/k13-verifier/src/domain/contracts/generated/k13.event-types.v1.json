@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.64.0",
+ "version": "0.65.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -4231,7 +4231,8 @@
        "delayed",
        "resumed",
        "completed",
-       "rejected"
+       "rejected",
+       "repeated"
       ]
      },
      "due": {

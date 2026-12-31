@@ -1186,6 +1186,7 @@ export interface HolderPart {
   /** Those objects; only for the data protection officer */
   readonly objects?: ReadonlyArray<Id>;
   readonly note?: string;
+  readonly repetition?: Repetition;
 }
 
 /** UUIDv7 per RFC 9562. */
@@ -1599,6 +1600,22 @@ export interface Remembered {
   readonly state: "stored" | "full" | "failed" | "not_here" | "unclear";
   /** Only with stored; the entry, which the person can change and delete (K12) */
   readonly entry?: Id;
+}
+
+/**
+ * The last time that the holder had to carry out an erasure again, because its database did not
+ * know it any more, usually after a restore from a backup. It says what holds now; the state of the
+ * part stays as it was
+ */
+export interface Repetition {
+  /** When the holder learned of it */
+  readonly at: Timestamp;
+  /**
+   * As in Confirmation; refused_legal_hold means that the data is there again as long as the hold
+   * lasts
+   */
+  readonly result: "done" | "nothing_held" | "partial" | "refused_legal_hold";
+  readonly note?: string;
 }
 
 export type ReportNew = ({

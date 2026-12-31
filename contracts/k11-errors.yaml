@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.4.0
 description: >
   Errors of the action gateway. A denied declaration is not an error but the result deny, and an
   execution that failed, was blocked or is unresolved has a state (K11 LLD 3.1 and 4). Codes that
@@ -131,6 +131,17 @@ errors:
       in the areas it applies to. The log names the document. Roll back to a version that is intact, or
       restore the store; K11 does not go back to other rules by itself.
     alert: page
+  - code: unavailable.rule_time
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      In a dry run a rule had not enough time for its answer, so there is no preview; the detail names the
+      rule. Under load the same dry run can succeed later. If it happens again and again, the module is too
+      expensive, and every declaration is denied for it. Whoever answers for the rule has to simplify it.
+    alert: warning
   - code: unavailable.target
     status: 503
     title: Not available at the moment

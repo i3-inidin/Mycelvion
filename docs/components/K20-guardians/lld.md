@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.1 (question about the routes 2.3, one route per action type and target 5.1, a wrong route 8, a body that does not arrive 2.4 and 7, open point L20-10; draft 1.0: state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, event about a block 2.8, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 31 Dec 2026, draft 1.2 (newer keys before a block, 2; draft 1.1: question about the routes 2.3, one route per action type and target 5.1, a wrong route 8, a body that does not arrive 2.4 and 7, open point L20-10; draft 1.0: state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, prohibitions 2.6, limits 2.7, event about a block 2.8, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-routes.schema.yaml`](../../../contracts/k20-routes.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml), [`k11-rule-corpus.yaml`](../../../contracts/k11-rule-corpus.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -21,7 +21,7 @@
 | Memory | Which tokens were used here (2.5); what each agent has sent to each recipient domain (external) or recipient address (internal) in 24 h | Rust, PostgreSQL of its own |
 | Prober | Sends forbidden test actions to canary targets every 15 min | Rust job |
 
-A guardian stands before exactly one tool and has one translator (K20-D5). They all are the same unit, `k20-guardian`, with different configurations (5.1). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several.
+A guardian stands before exactly one tool and has one translator (K20-D5). They all are the same unit, `k20-guardian`, with different configurations (5.1). Its certificate carries the name `k20`. Later, when an installation can have several (5.1), it will be `k20-<name>`.
 
 ---
 
@@ -39,7 +39,7 @@ Requests to the tool come on a listener of their own (default port 8444), becaus
 
 Each block writes `h.guardian` to K13, uses up the token and publishes `k20.blocked` (2.8); the answer goes out only when K13 has confirmed the entry. A halt is no block (ADR-0014): it writes the same entry, if K13 is there, with the reason `halted`, but no event. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation. What an agent does not get, for whatever reason, counts in `refusals` for K15 (K15 LLD 2.1), with tool and type of the action, as soon as the signature of the token is valid.
 
-Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4). After a failure it asks K11 every two seconds, so it has its prohibitions soon after K11 has them, also after a halt, which stops the list of K11 like everything else. Without prohibitions that count the unit is not ready.
+Verification keys and prohibitions are read when the guardian starts and every minute after that. Those it has are used for at most five minutes while K18 or K11 does not answer; then the guardian halts (K20-D4). When token or receipt name a key that is newer than those the guardian has, it reads the keys once more before it decides, because K18 signs at once with a new key after an emergency rotation (K18 LLD 4.7); without an answer that is a halt (`keys`) and no block. After a failure it asks K11 every two seconds, so it has its prohibitions soon after K11 has them, also after a halt, which stops the list of K11 like everything else. Without prohibitions that count the unit is not ready.
 
 ---
 
@@ -228,6 +228,8 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 ```
 
 The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; a target whose resource cannot be in a path (2.1); two routes that can match the same request, or that are for the same action type and target, because a sender would have to guess; a header for the tool that the guardian writes itself. Two resources that differ only in upper and lower case are two targets here, although a tool may take them for one; whoever writes the document has to know that.
+
+**Only one guardian for now.** An installation can have only one guardian, and so only one tool behind a guardian, until each of them has a subject of its own for its events (2.8, L20-10). The unit has the fixed name `k20` in its certificate, so nobody could tell a second one from the first. K11, which believes the events, refuses a second guarded tool and any other name at its start (K11 LLD 2.5).
 
 The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
 

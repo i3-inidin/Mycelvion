@@ -2,6 +2,8 @@ package api
 
 import (
 	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"testing"
@@ -38,7 +40,11 @@ func TestStrangersGetEveryErrorInTheFormOfTheContract(t *testing.T) {
 				t.Errorf("%s is not built", operation.ID)
 			}
 			for _, reason := range refusals {
-				answer := provided.Forms[operation.ID](Catalogue.New(reason))
+				form := provided.Forms[operation.ID]
+				if made, own := provided.FormFor[operation.ID]; own {
+					form = made(httptest.NewRequestWithContext(t.Context(), http.MethodGet, operation.Path, nil))
+				}
+				answer := form(Catalogue.New(reason))
 				content := answer.Raw
 				if answer.Body != nil {
 					encoded, err := json.Marshal(answer.Body)

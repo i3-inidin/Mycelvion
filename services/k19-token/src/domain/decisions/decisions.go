@@ -4,6 +4,7 @@
 package decisions
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json/v2"
 	"errors"
@@ -67,11 +68,15 @@ type Decision struct {
 	Rulebook    string  `json:"rulebook"`
 }
 
-// Read returns the decision in a signed text, if K11 has signed it and it is still valid.
-func Read(signed string, keys jose.KeySet, now time.Time) (Decision, error) {
-	message, err := jose.VerifyCompact(signed, jose.Expectation{
-		Type: kind, Algorithms: []jose.Algorithm{jose.MLDSA65}, Key: jose.KeysOf(keys, Purpose),
+// Read returns the decision in a signed text, if K11 has signed it and it is still valid. The keys are those of
+// Purpose; without them the error is jose.ErrNoKeys and no refusal.
+func Read(ctx context.Context, signed string, keys jose.Keys, now time.Time) (Decision, error) {
+	message, err := keys.VerifyCompact(ctx, signed, Purpose, jose.Expectation{
+		Type: kind, Algorithms: []jose.Algorithm{jose.MLDSA65},
 	})
+	if errors.Is(err, jose.ErrNoKeys) {
+		return Decision{}, err
+	}
 	if err != nil {
 		return Decision{}, refuse(err)
 	}

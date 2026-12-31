@@ -1,6 +1,7 @@
 //! Halts of K14 and keys of K18 for the domain, from what the trust kernel's library follows.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Problem;
@@ -19,5 +20,13 @@ impl Halts for Follower {
 impl KeySource for Keys {
     fn of<'a>(&'a self, purpose: &'a str) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
         Box::pin(Keys::of(self, purpose))
+    }
+
+    fn since<'a>(
+        &'a self,
+        purpose: &'a str,
+        time: Instant,
+    ) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
+        Box::pin(Keys::since(self, purpose, time.into()))
     }
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/decisions"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/ledger"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/tokens"
 )
@@ -109,6 +110,36 @@ func TestNobodyIsPassedOver(t *testing.T) {
 	}
 	if issued := len(made.entries("h.token.issued", made.left())); issued != made.left() {
 		t.Errorf("%d tokens have left, and %d are proven", made.left(), issued)
+	}
+}
+
+// An emergency rotation of the keys of K11 and K19 stops nobody. While K18 does not say which keys count, K19 halts
+// and does not call the decision of K11 wrong.
+func TestNewKeysCountAtOnce(t *testing.T) {
+	made := start(t)
+	made.agree()
+	first, second := agentStep(1), agentStep(1)
+	before, refused := made.issue(first, "with the old keys", made.decide(first, nil))
+	if refused != "" {
+		t.Fatal(refused)
+	}
+	for _, purpose := range []string{decisions.Purpose, tokens.Purpose} {
+		made.Vault.Lock(purpose, "forbidden.state")
+		made.Vault.Renew(purpose)
+	}
+	body := made.decide(second, nil)
+	made.Vault.Fail("halted.provider")
+	if _, refused := made.issue(second, "with new keys", body); refused != "halted.keys" {
+		t.Errorf("without K18: %q", refused)
+	}
+	made.Vault.Fail("")
+	time.Sleep(2 * time.Second) // K18 is asked again two seconds after it has not answered
+	after, refused := made.issue(second, "with new keys", body)
+	if refused != "" {
+		t.Fatalf("with new keys: %q", refused)
+	}
+	if claims := made.read(after.Token); claims.ID != after.ID || after.ID == before.ID {
+		t.Errorf("claims %+v", claims)
 	}
 }
 

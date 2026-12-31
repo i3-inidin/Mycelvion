@@ -6,7 +6,8 @@ use std::time::Duration;
 use mycelvion_jose_pq::{Algorithm, Header, KeySet, PublicKey, verify};
 use mycelvion_service::local_installation::{Installation, catalogue};
 use serde_json::json;
-use tokio::time::{advance, pause, resume};
+use tokio::join;
+use tokio::time::{Instant, advance, pause, resume};
 
 use super::{Keys, provider};
 use crate::local_kernel::KeyService;
@@ -116,4 +117,42 @@ async fn a_failed_question_is_asked_again_after_two_seconds() {
     advance(Duration::from_secs(2)).await;
     resume();
     assert_eq!(refusal(keys).await, None);
+}
+
+#[tokio::test]
+async fn a_key_that_is_newer_than_the_set_is_looked_up_at_once() {
+    let Setup { service, keys, .. } = &setup().await;
+    let old = keys.of(TOKENS).await.unwrap();
+    service.keys.renew(TOKENS, None).unwrap();
+    assert!(Arc::ptr_eq(&keys.of(TOKENS).await.unwrap(), &old));
+    let new = keys.since(TOKENS, Instant::now()).await.unwrap();
+    assert_eq!(only(&new), "k19.action-token/post-quantum@2");
+    assert!(Arc::ptr_eq(&keys.of(TOKENS).await.unwrap(), &new));
+}
+
+#[tokio::test]
+async fn many_unknown_keys_cause_one_look() {
+    let Setup { service, keys, .. } = &setup().await;
+    let old = keys.of(TOKENS).await.unwrap();
+    let look = || keys.since(TOKENS, Instant::now());
+    let (one, two, three, known) = join!(look(), look(), look(), keys.of(TOKENS));
+    for set in [&one, &two, &three] {
+        assert!(set.is_ok(), "{set:?}");
+    }
+    assert_eq!(service.questions(), 2);
+    let known = known.unwrap();
+    assert!(Arc::ptr_eq(&known, &old), "a known key waits for nobody");
+}
+
+#[tokio::test]
+async fn without_k18_nobody_knows_whether_an_unknown_key_counts() {
+    let Setup { service, keys, .. } = &setup().await;
+    let set = keys.of(TOKENS).await.unwrap();
+    service.fail(Some("halted.provider"));
+    for _ in 0..3 {
+        let problem = keys.since(TOKENS, Instant::now()).await.unwrap_err();
+        assert_eq!(problem.code(), "k20.halted.keys");
+    }
+    assert_eq!(service.questions(), 2, "a silent K18 is asked once");
+    assert!(Arc::ptr_eq(&keys.of(TOKENS).await.unwrap(), &set));
 }

@@ -123,6 +123,66 @@ func TestHowRulesBecomeOneDecision(t *testing.T) {
 // fails is a condition without an answer when the purpose has the word.
 const fails = `to_number(split(input.purpose, "fail")[1]) == 1`
 
+// A dry run denies only what would be denied with every value of what it does not know, and says what that is.
+func TestWhatIsMissingDecidesNothing(t *testing.T) {
+	const (
+		unknown = `not input.access.policy_version`
+		alone   = `input.autonomy == "unattended"`
+	)
+	a := func(kind Type, condition string, changes ...func(*Content)) *Rule {
+		return rule(t, "default.a", kind, condition, changes...)
+	}
+	except := func(condition string) *Rule { return rule(t, "sales.a", Exception, condition, relaxes("default.a")) }
+	ask, never := rule(t, "default.ask", Referral, "true"), rule(t, "default.never", Condition, "true")
+	forFiles := func(c *Content) { c.ActionTypes = []string{"file.write"} }
+	only := func(class string) func(*Content) { return func(c *Content) { c.DataClasses = []string{class} } }
+	// These add a second rule, which reads only in its name.
+	second := func(rule string) func(*Content) { return func(c *Content) { c.Rego += "\n" + rule + "\n" } }
+	at := second(`seen.at[input.access.policy_version] := true if input.purpose`)
+	in := second(`seen[input.autonomy] contains "x" if input.purpose`)
+	access, autonomy := []Member{MemberAccess}, []Member{MemberAutonomy}
+	class, clock := []Member{MemberDataClass}, []Member{MemberTime}
+	for name, each := range map[string]struct {
+		rules  []*Rule
+		result Result
+		open   []Member
+	}{
+		"a rule that says no without it":     {[]*Rule{a(Condition, unknown)}, Allow, access},
+		"in quotes":                          {[]*Rule{a(Condition, `not input["access"].rules`)}, Allow, access},
+		"by going through all":               {[]*Rule{a(Condition, `input[_] == "x"`)}, Allow, members},
+		"by taking all":                      {[]*Rule{a(Condition, `count(input) > 3`)}, Allow, members},
+		"in the name of a value":             {[]*Rule{a(Condition, `not seen.at["7"]`, at)}, Allow, access},
+		"in the name of a set":               {[]*Rule{a(Condition, `not seen.supervised`, in)}, Allow, autonomy},
+		"the time":                           {[]*Rule{a(Condition, `input.time > "2027"`)}, Allow, clock},
+		"the class":                          {[]*Rule{a(Condition, `input.data_class != "public"`)}, Allow, class},
+		"a rule for another class":           {[]*Rule{a(Condition, "true", only("secret"))}, Allow, class},
+		"a rule for the class of the target": {[]*Rule{a(Condition, "true", only("internal"))}, Allow, class},
+		"the autonomy":                       {[]*Rule{a(Condition, alone)}, Allow, autonomy},
+		"a rule that fails without it":       {[]*Rule{a(Condition, `to_number(input.autonomy) > 1`)}, Allow, autonomy},
+		"a referral that needs it":           {[]*Rule{a(Referral, unknown)}, Allow, access},
+		"a person is asked in any case":      {[]*Rule{a(Condition, unknown), ask}, Refer, access},
+		"another rule says no in any case":   {[]*Rule{a(Condition, unknown), never}, Deny, access},
+		"an exception that may count":        {[]*Rule{a(Condition, "true"), except(unknown)}, Allow, access},
+		"an exception that is not needed":    {[]*Rule{a(Condition, "false"), except(unknown)}, Allow, nil},
+		"an exception that counts for sure":  {[]*Rule{a(Condition, "true"), except("true")}, Allow, nil},
+		"a rule about something else":        {[]*Rule{a(Condition, unknown, forFiles)}, Allow, nil},
+		"a rule that only names the word":    {[]*Rule{a(Condition, `input.purpose == "access"`)}, Allow, nil},
+		"a prohibition, which never sees it": {[]*Rule{a(Prohibition, `count(input) > 3`)}, Deny, nil},
+	} {
+		input := about("x")
+		input.Missing = members
+		verdict, err := book(t, each.rules...).Decide(t.Context(), input, nil)
+		if err != nil || verdict.Result != each.result || !slices.Equal(verdict.Open, each.open) {
+			t.Errorf("%s: %s, open %q, %v", name, verdict.Result, verdict.Open, err)
+		}
+	}
+	// When nothing is missing, the same rules decide.
+	verdict, err := book(t, a(Condition, unknown)).Decide(t.Context(), about("x"), nil)
+	if err != nil || verdict.Result != Deny || verdict.Open != nil {
+		t.Errorf("%+v, %v", verdict, err)
+	}
+}
+
 func TestARuleWithoutAnAnswerDenies(t *testing.T) {
 	for name, rules := range map[string][]*Rule{
 		"a condition": {rule(t, "default.a", Condition, fails)},

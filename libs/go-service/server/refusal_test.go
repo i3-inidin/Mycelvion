@@ -120,6 +120,23 @@ func TestAFormKnowsTheRun(t *testing.T) {
 	}
 }
 
+// The request is refused before its handler sees it, and the form knows it all the same.
+func TestAFormCanDependOnTheRequest(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Provided[0].FormFor = map[string]func(*http.Request) server.Form{
+			"writeNote": func(request *http.Request) server.Form {
+				return func(*problem.Problem) *server.Answer {
+					return server.JSON(http.StatusBadRequest, note{request.URL.Path})
+				}
+			},
+		}
+	})
+	status, _, body := running.write("k05", `{"more":1}`)
+	if status != http.StatusBadRequest || body != `{"text":"/v1/notes"}` {
+		t.Errorf("status %d, the form says %s", status, body)
+	}
+}
+
 // A caller without a certificate is refused by the checks before the handler too, so its form cannot be the
 // work of the handler.
 func TestACallerWithoutACertificateHasAFormOfItsOwn(t *testing.T) {

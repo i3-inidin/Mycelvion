@@ -3,6 +3,7 @@
 package definition
 
 import (
+	"encoding/json/jsontext"
 	"path"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -94,6 +95,8 @@ type Decision struct {
 // MemberTask is the confirmation that a campaign asks for.
 type MemberTask struct {
 	Form Reference `json:"form"`
+	// RecordTo is the action that hands the confirmations to another system, if there is one.
+	RecordTo jsontext.Value `json:"record_to"`
 }
 
 // Reference points to a schema or a form in the definition, e.g. #/forms/review.

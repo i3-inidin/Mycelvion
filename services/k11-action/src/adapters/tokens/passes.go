@@ -58,13 +58,12 @@ type said struct {
 
 // Read implements execution.Tokens.
 func (t *Tokens) Read(ctx context.Context, text string) (execution.Pass, error) {
-	set, err := t.keys.KeySet(ctx, signedFor)
-	if err != nil {
+	message, err := t.keys.Published(signedFor).VerifyCompact(ctx, text, signedFor, jose.Expectation{
+		Type: passKind, Algorithms: []jose.Algorithm{jose.MLDSA65},
+	})
+	if errors.Is(err, jose.ErrNoKeys) {
 		return execution.Pass{}, err
 	}
-	message, err := jose.VerifyCompact(text, jose.Expectation{
-		Type: passKind, Algorithms: []jose.Algorithm{jose.MLDSA65}, Key: jose.KeysOf(set, signedFor),
-	})
 	if err != nil {
 		return execution.Pass{}, fmt.Errorf("%w: %w", execution.ErrToken, err)
 	}
