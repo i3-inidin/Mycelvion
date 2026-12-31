@@ -27,7 +27,8 @@ func saved(t *testing.T, database *store.Store, began time.Time) (found compared
 		found, err = readCompared(t.Context(), tx, lockComparison)
 		return err
 	})
-	if err != nil || found.until == nil || !found.until.Equal(began) || found.server.IsZero() {
+	if err != nil || found.until == nil || !found.until.Equal(began) || found.place.server.IsZero() ||
+		found.place.database == 0 || found.place.table == 0 {
 		t.Fatalf("saved %+v, %v", found, err)
 	}
 	return found
@@ -53,11 +54,19 @@ func TestOnlyAComparedDatabaseCounts(t *testing.T) {
 	expect("compared", nil)
 
 	later := noon.Add(time.Minute)
-	state.finished(compared{until: &later, server: now.server})
+	state.finished(compared{until: &later, place: now.place})
 	expect("put back to an earlier time", losses.ErrNotCompared)
 	// The time of the comparison is there, but a refusal that came after it can be missing.
-	state.finished(compared{until: &noon, server: now.server.Add(-time.Hour)})
-	expect("on another server", losses.ErrNotCompared)
+	for when, change := range map[string]func(*place){
+		"on another server":   func(p *place) { p.server = p.server.Add(-time.Hour) },
+		"in another database": func(p *place) { p.database++ },
+		"in another table":    func(p *place) { p.table++ },
+	} {
+		before := now
+		change(&before.place)
+		state.finished(before)
+		expect(when, losses.ErrNotCompared)
+	}
 	state.finished(now)
 	saved(t, database, later)
 	expect("another instance has compared it again", nil)

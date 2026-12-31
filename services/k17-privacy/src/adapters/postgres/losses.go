@@ -48,7 +48,7 @@ SET kind = EXCLUDED.kind, found = EXCLUDED.found, handled = false WHERE loss.kin
 
 // errReplaced ends a comparison whose database can lack by now what it had at the beginning. The next one reads from
 // its time on.
-var errReplaced = errors.New("the database was put back or moved to another server during the comparison")
+var errReplaced = errors.New("the database was put back or is in another place since the beginning of the comparison")
 
 // Chain finds what K17 has written; journal.Journal does.
 type Chain interface {
@@ -127,7 +127,7 @@ func (l *Losses) compare(ctx context.Context) (err error) {
 	for _, each := range done {
 		l.Log.Warn(each.text, "id", each.id, "kind", each.kind, "area", each.area)
 	}
-	l.Comparison.finished(compared{until: &this.began, server: this.before.server})
+	l.Comparison.finished(compared{until: &this.began, place: this.before.place})
 	return l.remind(ctx)
 }
 
