@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-retrieval.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.retrieval.v1",
- "version": "0.13.0",
+ "version": "0.14.0",
  "consumers": [
   "k01",
   "k05",
@@ -607,6 +607,7 @@
     ]
    ],
    "consumers": [
+    "k05",
     "k12",
     "k17"
    ],
@@ -701,6 +702,9 @@
     },
     "403": {
      "application/problem+json": "op.erase.403"
+    },
+    "409": {
+     "application/problem+json": "op.erase.409"
     },
     "503": {
      "application/problem+json": "op.erase.503"
@@ -2094,6 +2098,13 @@
      "deleted": {
       "$ref": "#/$defs/common.Timestamp"
      },
+     "statements": {
+      "description": "Statements that name the object as a source. None of them is valid any more",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
@@ -2138,7 +2149,7 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.listDeletions.parameter.Mycelvion-Purpose": {
-    "type": "string"
+    "const": "system.deletions"
    },
    "op.listDeletions.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
@@ -2189,7 +2200,7 @@
       }
      },
      "unknown": {
-      "description": "Objects K09 does not hold",
+      "description": "Objects that K09 does not hold and never deleted",
       "type": "array",
       "items": {
        "$ref": "#/$defs/common.Id"
@@ -2203,11 +2214,14 @@
    "op.erase.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.erase.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.erase.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.erase.parameter.Mycelvion-Purpose": {
-    "type": "string"
+    "const": "audit"
    },
    "op.erase.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
