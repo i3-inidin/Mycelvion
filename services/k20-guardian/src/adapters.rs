@@ -5,4 +5,5 @@ pub mod kernel;
 pub mod ledger;
 pub mod memory;
 pub mod not_built;
+pub mod rulebook;
 pub mod tool;

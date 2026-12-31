@@ -1,6 +1,8 @@
 //! The contract `k20.guardian.v1`: who is let in, and what every operation answers.
 
+mod neighbours;
 mod proxy;
+mod rules;
 mod running;
 mod target;
 mod tool;

@@ -14,15 +14,18 @@ use mycelvion_service::{Base, Component, Name, Parts, Server};
 use mycelvion_store::{Database, SignIn};
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
+use mycelvion_trust::keys::Keys;
 use tracing::info;
 
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
 use crate::adapters::memory::{AWAY, STEPS, UsedTokens};
 use crate::adapters::not_built::NotBuilt;
+use crate::adapters::rulebook::{self, Rulebook};
 use crate::adapters::tool::{Connector, Destination};
 use crate::api::proxy::Proxy;
 use crate::config::{Config, Document, Rest};
+use crate::domain::detect::Detector;
 use crate::domain::guard::{Guard, Knowledge, Ports};
 use crate::domain::receipt::Receipts;
 use crate::domain::token::Tokens;
@@ -53,9 +56,10 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let tokens = base.client(ledger::provider(&config.ledger)?)?;
     let ports = Ports {
         halts: halts.clone(),
-        keys,
+        keys: keys.clone(),
         ledger: Arc::new(TokenStates::new(tokens)),
-        prohibitions: Arc::new(NotBuilt::new(Arc::clone(&base.catalogue))),
+        prohibitions: prohibitions(base, &config.rulebook, keys, &document).await?,
+        limits: Arc::new(NotBuilt::new(Arc::clone(&base.catalogue))),
         memory: memory(base, config.database).await?,
         way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
@@ -71,6 +75,26 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         recorder: Some(evidence),
     });
     Ok(server?)
+}
+
+/// Follows the prohibitions of K11. The unit starts without them, but it is not ready then.
+async fn prohibitions(
+    base: &Base,
+    address: &str,
+    keys: Arc<Keys>,
+    document: &Document,
+) -> Result<Arc<Rulebook>, Cause> {
+    let calls = base.client(rulebook::provider(address)?)?;
+    let detector = Detector::new(document.domains.iter().cloned());
+    let rulebook = Rulebook::new(calls, keys, detector, Arc::clone(&base.catalogue));
+    let rulebook = Arc::new(rulebook);
+    let pause = rulebook.renew().await;
+    base.run("prohibitions", Arc::clone(&rulebook).follow(pause));
+    let (known, noted) = (Arc::clone(&rulebook), Arc::clone(&rulebook));
+    base.health.add("prohibitions", move || known.outdated());
+    base.health
+        .add_notice("prohibitions", move || noted.notice());
+    Ok(rulebook)
 }
 
 /// Opens the memory of used tokens as soon as its database answers.
