@@ -84,15 +84,24 @@ func (q *inquiry) understand(parameters jsontext.Value) error {
 		return nil
 	}
 	normal, err := kind.Normalise(parameters, q.declaration.Target)
-	switch {
-	case err != nil:
+	if err != nil {
 		return err
-	case kind.Name == startsWorkflow:
-		return fmt.Errorf("%w: the inputs of a workflow", ErrNotBuilt)
-	case normal.Attachments() > 0:
+	}
+	if err := isBuilt(kind); err != nil {
+		return err
+	}
+	if normal.Attachments() > 0 {
 		return fmt.Errorf("%w: attachments", ErrNotBuilt)
 	}
 	q.kind, q.parameters, q.declaration.Params = kind, normal, normal.Hash()
+	return nil
+}
+
+// isBuilt returns an error for a type that K11 cannot check yet, whatever its parameters are.
+func isBuilt(kind *actiontype.Type) error {
+	if kind.Name == startsWorkflow {
+		return fmt.Errorf("%w: the inputs of a workflow", ErrNotBuilt)
+	}
 	return nil
 }
 

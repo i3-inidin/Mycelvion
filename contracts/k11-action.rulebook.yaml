@@ -121,9 +121,10 @@ evaluate:
       workflow (K07 LLD 3.1), and for people who propose rules (rule.read). Only K02, K07 and K08 ask on
       their own account (purpose system.action-check), with the people it is for in the body; every
       other component needs a token. Without parameters only type, tool and target are checked and
-      complete is false. Asks neither K03 nor K16 and promises nothing: the full check runs when the
-      action is declared (K11 LLD 3.6). Writes no evidence: K08 evidences the test run as a whole, K02
-      the plan, K07 the decision.
+      complete is false. An action that K11 cannot check yet gets the error of its declaration
+      (unavailable.not_built), workflow.start also without parameters. Asks neither K03 nor K16 and
+      promises nothing: the full check runs when the action is declared (K11 LLD 3.6). Writes no
+      evidence: K08 evidences the test run as a whole, K02 the plan, K07 the decision.
     security:
       - { mtls: [] }
       - { mtls: [], accessToken: [] }

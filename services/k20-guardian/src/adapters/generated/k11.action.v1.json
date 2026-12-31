@@ -2401,7 +2401,7 @@
         "$ref": "#/$defs/k02-access-token.Pseudonym"
        },
        "agent": {
-        "description": "Missing when the person acts without one; K07 always has one, because its steps do",
+        "description": "Missing when the person acts without one; K07 always has one, because its steps do. Without a token K11 does not know the other agents of the chain, so of the halts of agents only one of this agent stops the dry run. A declaration stops for each of them, and so does a dry run with a token\n",
         "allOf": [
          {
           "$ref": "#/$defs/k02-access-token.Pseudonym"
@@ -2501,7 +2501,7 @@
       "description": "Rules that had a say, as <id>@<version>"
      },
      "unchecked": {
-      "description": "What the dry run did not know although it counts, so that only the declaration can be checked for it. autonomy: the request did not name it, and the tool or a rule can ask for it. access: a rule about this action looks at what K03 decides, and K03 is not asked here. time: a rule about this action looks at the time, and it is declared at another one. data_class: the request did not name it, and a rule about this action is only for some classes or looks at it. Such a rule is not asked, so deny holds for every value of what is missing. With allow or refer the declaration can still be denied for what is named here, or be referred to a person for it; whoever shows the answer says so\n",
+      "description": "What the dry run did not know although it counts, so that only the declaration can be checked for it. autonomy: the request did not name it, and the tool or a rule can ask for it. access: a rule about this action looks at what K03 decides, and K03 is not asked here. time: a rule about this action looks at the time, and it is declared at another one. data_class: the request did not name it, and a rule about this action is only for some classes or looks at it. Such a rule is not asked, so deny holds for every value of what is missing. With allow or refer the declaration can still be denied for what is named here, or be referred to a person for it; whoever shows the answer says so. When nothing is named here, that does not mean that K03 and K16 agree: nobody has asked them. Nor does it mean that the answer stays the same: what is refused later in the same run counts when the action is declared (rule default.run.tried-again)\n",
       "type": "array",
       "uniqueItems": true,
       "items": {

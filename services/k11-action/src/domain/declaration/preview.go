@@ -62,9 +62,7 @@ func (d *Desk) Preview(ctx context.Context, trial Trial) (Preview, error) {
 	if trial.DataClass == "" {
 		q.missing = append(q.missing, rulebook.MemberDataClass)
 	}
-	if trial.Parameters == nil {
-		q.kind, _ = d.Types.Type(trial.Action)
-	} else if err := q.understand(trial.Parameters); err != nil {
+	if err := q.recognise(trial.Parameters); err != nil {
 		return Preview{}, err
 	}
 	reason, err := q.flaw(ctx)
@@ -77,6 +75,20 @@ func (d *Desk) Preview(ctx context.Context, trial Trial) (Preview, error) {
 		return Preview{Result: rulebook.Allow}, nil
 	}
 	return q.foresee(ctx)
+}
+
+// recognise finds the type of the action, and the normal form of its parameters if they are known. What no
+// declaration of the type can pass is refused in both cases.
+func (q *inquiry) recognise(parameters jsontext.Value) error {
+	if parameters != nil {
+		return q.understand(parameters)
+	}
+	kind, known := q.Types.Type(q.declaration.Action)
+	if !known {
+		return nil
+	}
+	q.kind = kind
+	return isBuilt(kind)
 }
 
 // foresee asks the rules. What a person has confirmed before does not count here, so the result says whether

@@ -222,7 +222,11 @@ $defs:
         properties:
           principal: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
           agent:
-            description: Missing when the person acts without one; K07 always has one, because its steps do
+            description: >
+              Missing when the person acts without one; K07 always has one, because its steps do. Without a
+              token K11 does not know the other agents of the chain, so of the halts of agents only one of
+              this agent stops the dry run. A declaration stops for each of them, and so does a dry run with
+              a token
             allOf: [{ $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }, { pattern: "^a-" }]
           area: { $ref: "common.yaml#/$defs/Area" }
           purpose: { type: string, maxLength: 64 }
@@ -263,7 +267,9 @@ $defs:
           it, and a rule about this action is only for some classes or looks at it. Such a rule is not
           asked, so deny holds for every value of what is missing. With allow or refer the declaration can
           still be denied for what is named here, or be referred to a person for it; whoever shows the
-          answer says so
+          answer says so. When nothing is named here, that does not mean that K03 and K16 agree: nobody has
+          asked them. Nor does it mean that the answer stays the same: what is refused later in the same
+          run counts when the action is declared (rule default.run.tried-again)
         type: array
         uniqueItems: true
         items: { type: string, enum: [autonomy, access, time, data_class] }

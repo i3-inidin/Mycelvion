@@ -218,6 +218,33 @@ func TestAPreviewIsNoGuess(t *testing.T) {
 	}
 }
 
+// What no declaration can pass yet is no action that somebody may plan with, also before its parameters are known.
+func TestAPreviewRefusesWhatCannotBeDeclared(t *testing.T) {
+	w := newWorld(t)
+	attached := strings.Replace(toBen, `"body"`,
+		`"attachments": [{"name": "a.pdf", "passage_or_object": "k09:1"}], "body"`, 1)
+	starts := `{"definition": "leave@1", "inputs": {"days": 3}}`
+	for name, change := range map[string]func(tried *declaration.Trial){
+		"an attachment": func(tried *declaration.Trial) { tried.Parameters = []byte(attached) },
+		"a workflow": func(tried *declaration.Trial) {
+			tried.Action, tried.Parameters = "workflow.start", []byte(starts)
+		},
+		"a workflow, without parameters": func(tried *declaration.Trial) {
+			tried.Action, tried.Parameters = "workflow.start", nil
+		},
+	} {
+		tried := trial()
+		change(&tried)
+		made, err := w.desk.Preview(t.Context(), tried)
+		if !errors.Is(err, declaration.ErrNotBuilt) || made.Result != "" {
+			t.Errorf("%s: %+v, %v", name, made, err)
+		}
+	}
+	if len(w.asked) != 0 {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
 // isFault reports whether the parameters do not fit the type of the action.
 func isFault(err error) bool {
 	_, found := errors.AsType[*actiontype.Fault](err)
