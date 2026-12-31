@@ -1,0 +1,19 @@
+# Hands a conversation of a front agent to people (K07 LLD 3.2).
+name: support-hand-over
+version: 1.0.0
+purpose: customer-service
+trigger: { event: k01.handover, front: support }
+steps:
+  - id: answer
+    kind: task
+    title: Answer the customer
+    assignee: { group: sa-support-users }
+    shows: [inputs]
+    timeout: P1D
+    else: escalate
+    next: end
+  - id: escalate
+    kind: task
+    title: Answer the customer, who has waited for a day
+    assignee: { group: support-leads }
+    shows: [inputs]

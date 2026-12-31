@@ -38,6 +38,9 @@ const COUNT: &str = "UPDATE counter SET number = number + 1 RETURNING number";
 /// The error of the unit while its database is away.
 const AWAY: &str = "halted.provider";
 
+/// How the health of the unit says then for whom it waits.
+const WAITS: &str = r#""waits_for":[{"component":"k18-database","code":"k09.halted.provider"}]"#;
+
 /// What the operation needs.
 struct Counter {
     database: Arc<Database>,
@@ -148,11 +151,12 @@ async fn a_unit_waits_for_its_database_and_is_not_ready_without_it() {
     database.lock_out().await.unwrap();
     let ended = watch(&database, values, async || {
         shows(&health, "starting database").await;
+        shows(&health, WAITS).await;
         database.let_in().await.unwrap();
         shows(&health, r#""ready":true"#).await;
         assert_eq!(next(&calls).await, Ok(1));
         database.lock_out().await.unwrap();
-        shows(&health, r#""ready":false"#).await;
+        shows(&health, WAITS).await;
         assert_eq!(next(&calls).await, Err("k09.halted.provider".to_owned()));
         database.let_in().await.unwrap();
         shows(&health, r#""ready":true"#).await;

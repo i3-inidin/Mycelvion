@@ -98,7 +98,7 @@ When a person enrols an order key (K02 LLD part 2, 7), K02 may ask K22 for a cer
 | K22 down | Components keep working up to 8 hours on current certificates; K15 alerts at the first missed renewal |
 | Key store down | No issuance; same as above; Catenarch answers `503` and the component retries with back-off |
 | K13 down | K22 keeps issuing; entries wait in the outbox (K22 is below K13 in the start order and must not halt with it) |
-| Suspected compromise of the issuing CA | Offline root revokes it and certifies a new one; new bundle; all components re-enrol with new credentials; K21 incident |
+| Suspected compromise of the issuing CA | Offline root revokes it and certifies a new one; new bundle; all components re-enrol with new credentials. Whoever suspects it reports it through K01 about the component `k22`, which is an incident for operations (K21 LLD 2.4) |
 | Clock skew | Certificates backdated 300 s (Catenarch); K15 watches NTP |
 
 ## 9. Security

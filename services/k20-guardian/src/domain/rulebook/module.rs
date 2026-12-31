@@ -26,7 +26,7 @@ const DENY: &str = "data.rule.deny";
 
 /// Why a rule has no answer. The text is for administrators; it names a line of the rule and never
 /// a value of the request.
-#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoAnswer {
     /// The module is not what a prohibition has to be.
     #[error("the module cannot be read: {0}")]

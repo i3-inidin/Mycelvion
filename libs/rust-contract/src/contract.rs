@@ -1,5 +1,5 @@
-//! One version of an `OpenAPI` contract, or of a contract that describes one JSON document or the
-//! types of the evidence chain.
+//! One version of an `OpenAPI` contract, or of a contract that describes events, one JSON document
+//! or the types of the evidence chain.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::Unusable;
 use crate::check::{Fault, Schemas};
 use crate::described::Described;
+use crate::event::{DescribedEvent, EventType};
 use crate::evidence::{DescribedType, EvidenceType};
 use crate::operation::Operation;
 
@@ -23,6 +24,8 @@ struct Generated {
     consumers: Vec<String>,
     #[serde(default)]
     operations: Vec<Described>,
+    #[serde(default)]
+    events: Vec<DescribedEvent>,
     /// The name of the schema when the contract describes one document, such as a token.
     schema: Option<String>,
     #[serde(default)]
@@ -36,6 +39,7 @@ pub struct Contract {
     name: String,
     version: String,
     operations: Vec<Operation>,
+    events: Vec<EventType>,
     document: Option<String>,
     types: Vec<EvidenceType>,
     schemas: Arc<Schemas>,
@@ -54,13 +58,17 @@ impl Contract {
         let unusable = |reason: String| Unusable(format!("contract {name}: {reason}"));
         let operations = parsed.operations.iter().flat_map(Described::schemas);
         let types = parsed.types.iter().map(|each| each.fields.as_str());
-        let names = operations.chain(parsed.schema.as_deref()).chain(types);
+        let events = parsed.events.iter().map(|each| each.schema.as_str());
+        let names = operations.chain(parsed.schema.as_deref());
+        let names = names.chain(types).chain(events);
         let schemas = Schemas::compile(parsed.schemas, names).map_err(unusable)?;
         let schemas = Arc::new(schemas);
         let connect = |described| Operation::new(described, &parsed.consumers, &schemas);
         let operations: Result<_, String> = parsed.operations.into_iter().map(connect).collect();
         let types = parsed.types.into_iter();
+        let events = parsed.events.into_iter();
         Ok(Self {
+            events: events.map(|each| EventType::new(each, &schemas)).collect(),
             types: types
                 .map(|each| EvidenceType::new(each, &schemas))
                 .collect(),
@@ -119,6 +127,18 @@ impl Contract {
             .filter(|operation| operation.method() == method)
             .filter_map(|operation| Some((operation, operation.values(&segments)?)))
             .min_by_key(|(_, values)| values.len())
+    }
+
+    /// Returns the events that the component publishes, in the order of the contract.
+    #[must_use]
+    pub fn event_types(&self) -> &[EventType] {
+        &self.events
+    }
+
+    /// Returns the event with a name, e.g. `k18.key.locked`.
+    #[must_use]
+    pub fn event_type(&self, name: &str) -> Option<&EventType> {
+        self.events.iter().find(|each| each.name() == name)
     }
 
     /// Returns the type of evidence with a name, e.g. `system.refused`.

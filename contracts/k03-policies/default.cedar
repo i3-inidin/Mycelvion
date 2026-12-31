@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 10. Licence: AGPL-3.0-only
+// Version: 11. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -93,6 +93,17 @@ when { principal in Mycelvion::Group::"area-admins" };
 @id("default.identity.auditors-read")
 @reason("K02 LLD part 5, 4: auditors see who lets which agent do what")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"identity.read", resource is Mycelvion::IdentityScope)
+when { principal in Mycelvion::Group::"auditors" };
+
+// Quality runs are about the assistant, never about people. They cost what their questions cost.
+@id("default.quality.admins-manage")
+@reason("K15 LLD 4: quality administrators see the quality runs of their area and start one")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"quality.read", Mycelvion::Action::"quality.manage"], resource is Mycelvion::QualityScope)
+when { principal in Mycelvion::Group::"quality-admins" };
+
+@id("default.quality.auditors-read")
+@reason("internal audit and security see whether the pilot targets are met")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"quality.read", resource is Mycelvion::QualityScope)
 when { principal in Mycelvion::Group::"auditors" };
 
 // Without these rules nobody could answer for a person who cannot sign in any more, or keep data that a

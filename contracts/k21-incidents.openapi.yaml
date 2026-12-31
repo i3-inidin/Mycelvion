@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.5.0
+  version: 0.6.0
   description: >
     Incidents about agents, tools and the platform, the rules K21 reacts by, and obligations (K21 LLD).
     Never about people's performance (I-12). Signals of components do not come here but as their events
@@ -145,10 +145,11 @@ paths:
       tags: [Reports]
       operationId: reportBehaviour
       x-mycelvion-consumers: [k01]
-      summary: A person reports the behaviour of an agent or a tool
+      summary: A person reports the behaviour of an agent, a tool or a component of the platform
       description: >
         Everybody who is signed in may report; K21 asks K03 nothing and does not say whether the agent or
-        tool exists. Who reported it is kept for the person's own requests (K17) and shown to nobody.
+        tool exists. A report about a component goes to operations. Who reported it is kept for the person's
+        own requests (K17) and shown to nobody.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

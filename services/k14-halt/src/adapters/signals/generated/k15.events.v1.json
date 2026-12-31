@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k15-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k04-registry.schemas.yaml contracts/k15-configuration.schema.yaml contracts/k15-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k15.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k14",
   "k17",
@@ -64,6 +64,11 @@
     "type": "string",
     "format": "date-time"
    },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
    "common.ProblemCode": {
     "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
     "type": "string",
@@ -97,7 +102,11 @@
          },
          "subject": {
           "description": "Pseudonym of the agent, name of the tool or of the type of actions, or name of the component in its certificate\n",
-          "type": "string"
+          "allOf": [
+           {
+            "$ref": "#/$defs/k04-registry.Subject"
+           }
+          ]
          },
          "metric": {
           "description": "refused: a component has refused what somebody wanted. failed: a component, or something behind it, could not do it\n",
@@ -133,6 +142,16 @@
      }
     ]
    },
+   "k15-configuration.Name": {
+    "description": "Name of a test set, a case or a test person; it stands in results and log lines",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
    "event.findings.regression": {
     "allOf": [
      {
@@ -144,18 +163,44 @@
         "type": "object",
         "required": [
          "run",
+         "test_set",
+         "area",
          "metric",
          "before",
-         "after"
+         "after",
+         "rights_violation"
         ],
         "properties": {
          "run": {
-          "$ref": "#/$defs/common.Id"
+          "description": "ID of the quality run (k15.quality.v1)",
+          "allOf": [
+           {
+            "$ref": "#/$defs/common.Id"
+           }
+          ]
+         },
+         "test_set": {
+          "$ref": "#/$defs/k15-configuration.Name"
+         },
+         "area": {
+          "description": "Area in which the assistant was asked, for a halt of the area",
+          "allOf": [
+           {
+            "$ref": "#/$defs/common.Area"
+           }
+          ]
          },
          "metric": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+           "answers_with_evidence",
+           "correct_abstentions",
+           "correct_answers",
+           "rights_violations"
+          ]
          },
          "before": {
+          "description": "The value of the last completed run; 0 for rights violations without one",
           "type": "number"
          },
          "after": {

@@ -1,6 +1,7 @@
-// Package journal proves the changes of the directory in the evidence chain and then tells the other
-// components about them (K02 LLD 7.2). Entry and events wait in the outbox of the unit's database,
-// so a change, its proof and its events cannot come apart, whatever fails in between.
+// Package journal proves the changes of K02's database in the evidence chain and then tells the other
+// components about them (K02 LLD 7.2). What people decide over the interface is proven before it takes
+// effect. What follows from the IDM or from a date takes effect at once; its entry waits in the outbox of
+// the database, in the transaction of the change, so the two cannot come apart, whatever fails in between.
 package journal
 
 import (
@@ -33,9 +34,13 @@ const (
 // Record is what a change leads to: one entry of the evidence chain and the events after it.
 type Record struct {
 	// Type is a type of k13.event-types.v1.
-	Type   string
+	Type string
+	// Person is whom a change of the directory is about. Whoever decides something over the interface is
+	// named by their token.
 	Person wire.Pseudonym
 	Fields map[string]any
+	// Others are the parts of the entry about other people. Only an entry of Prove can have them.
+	Others []evidence.Person
 	Events []Event
 }
 
@@ -122,22 +127,72 @@ func (j *Journal) Put(ctx context.Context, tx pgx.Tx, record Record) error {
 	if err != nil {
 		return err
 	}
-	entry := waiting{
+	if len(record.Others) > 0 {
+		return fmt.Errorf("%s: an entry that waits names nobody else", record.Type)
+	}
+	next, err := j.followers(record)
+	if err != nil {
+		return err
+	}
+	content, err := json.Marshal(waiting{
 		Purpose: call.Purpose, Run: call.Run, Trace: call.Trace,
-		Type: record.Type, Person: record.Person, Fields: fields, Events: []follower{},
-	}
-	for _, event := range record.Events {
-		next := follower{ID: wire.NewID(), Type: event.Type, Data: event.Data, Proven: event.Proven}
-		if _, err := next.event(j.bus, wire.EvidenceRef{Hash: wire.SHA256(nil)}); err != nil {
-			return err
-		}
-		entry.Events = append(entry.Events, next)
-	}
-	content, err := json.Marshal(entry)
+		Type: record.Type, Person: record.Person, Fields: fields, Events: next,
+	})
 	if err != nil {
 		return fmt.Errorf("record of a change: %w", err)
 	}
 	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: entryKind, Content: content})
+}
+
+// Prove writes the entry of a change that somebody has decided over the interface, and puts its events into
+// the transaction of the change. Without the entry there is an error, and the change must not take effect
+// (I-03). It returns the proof.
+func (j *Journal) Prove(ctx context.Context, tx pgx.Tx, record Record) (wire.EvidenceRef, error) {
+	next, err := j.followers(record)
+	if err != nil {
+		return wire.EvidenceRef{}, err
+	}
+	proof, err := j.chain.Write(ctx, evidence.Entry{
+		Type: record.Type, Fields: record.Fields, Persons: record.Others,
+	})
+	if err != nil {
+		return wire.EvidenceRef{}, err
+	}
+	return proof, j.announce(ctx, tx, next, proof, time.Now())
+}
+
+// followers returns the events of a record as they wait for the reference of its entry. One that its
+// consumers would refuse is an error, before anything is proven.
+func (j *Journal) followers(record Record) ([]follower, error) {
+	made := make([]follower, len(record.Events))
+	for index, event := range record.Events {
+		made[index] = follower{ID: wire.NewID(), Type: event.Type, Data: event.Data, Proven: event.Proven}
+		if _, err := made[index].event(j.bus, wire.EvidenceRef{Hash: wire.SHA256(nil)}); err != nil {
+			return nil, err
+		}
+	}
+	return made, nil
+}
+
+// announce puts events into the outbox, with the reference of their entry and the time of the change.
+func (j *Journal) announce(
+	ctx context.Context, tx pgx.Tx, next []follower, proof wire.EvidenceRef, changed time.Time,
+) error {
+	for _, each := range next {
+		event, err := each.event(j.bus, proof)
+		if err != nil {
+			return err
+		}
+		event.Time = wire.At(changed)
+		content, err := json.Marshal(event)
+		if err != nil {
+			return fmt.Errorf("event %s: %w", each.Type, err)
+		}
+		if err := outbox.Put(ctx, tx, outbox.Message{ID: each.ID, Kind: eventKind, Content: content}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // check returns the fields of a record's entry when they match the catalogue of evidence types.
@@ -180,21 +235,7 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	if err != nil {
 		return err
 	}
-	for _, next := range entry.Events {
-		event, err := next.event(j.bus, proof)
-		if err != nil {
-			return err
-		}
-		event.Time = wire.At(message.Created)
-		content, err := json.Marshal(event)
-		if err != nil {
-			return fmt.Errorf("event %s: %w", next.Type, err)
-		}
-		if err := outbox.Put(ctx, tx, outbox.Message{ID: next.ID, Kind: eventKind, Content: content}); err != nil {
-			return err
-		}
-	}
-	return nil
+	return j.announce(ctx, tx, entry.Events, proof, message.Created)
 }
 
 // publish sends an event.

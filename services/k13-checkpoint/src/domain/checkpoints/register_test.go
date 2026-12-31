@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
 )
 
@@ -31,11 +32,18 @@ func (s *stage) insert(next checkpoints.Signed) {
 func (s *stage) last(of checkpoints.Which) checkpoints.Signed {
 	for _, each := range slices.Backward(s.kept) {
 		if (of.Epoch == 0 || each.Epoch == of.Epoch) && (of.Within == 0 || each.Size <= of.Within) &&
-			(!of.Stamped || slices.Contains(s.stamped, each.Tree)) {
+			(!of.Stamped || s.isStamped(each.Tree, of.Until)) {
 			return each
 		}
 	}
 	return checkpoints.Signed{}
+}
+
+// isStamped reports whether the checkpoint of a tree has a time stamp, and one from before a time if that is not
+// zero. The caller holds the lock.
+func (s *stage) isStamped(of checkpoints.Tree, until wire.Timestamp) bool {
+	at, found := s.stamped[of]
+	return found && (until.IsZero() || !at.After(until.Time))
 }
 
 func (s *stage) Last(_ context.Context, of checkpoints.Which) (checkpoints.Signed, error) {

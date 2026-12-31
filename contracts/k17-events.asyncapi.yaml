@@ -8,7 +8,7 @@ info:
   tags:
     - name: k17
       description: "K17 Codetermination privacy"
-  version: "0.3.1"
+  version: "0.4.0"
   description: >
     K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data follows
     mycelvion.k17.requests and confirms through k17.privacy.v1; libs/go-privacy does that for units in Go.
@@ -39,6 +39,7 @@ channels:
     address: mycelvion.k17.legal-holds
     messages:
       reviewDue: { $ref: "#/components/messages/LegalHoldReviewDue" }
+      reviewed: { $ref: "#/components/messages/LegalHoldReviewed" }
   configuration:
     address: mycelvion.k17.configuration
     messages:
@@ -50,7 +51,7 @@ operations:
     channel: { $ref: "#/channels/requests" }
   publishLegalHolds:
     action: send
-    description: "K17 publishes these events on mycelvion.k17.legal-holds: review due."
+    description: "K17 publishes these events on mycelvion.k17.legal-holds: review due and reviewed."
     channel: { $ref: "#/channels/legalHolds" }
   publishConfiguration:
     action: send
@@ -173,6 +174,23 @@ components:
                   hold: { $ref: "common.yaml#/$defs/Id" }
                   area: { $ref: "common.yaml#/$defs/Area" }
                   due: { $ref: "common.yaml#/$defs/Timestamp" }
+    LegalHoldReviewed:
+      name: k17.legal-hold.reviewed
+      summary: >
+        People have decided whether a hold is still needed. kept: its release was rejected with the reason,
+        and the time until the next review begins. released: two people have ended it.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [hold, area, result, evidence]
+                properties:
+                  hold: { $ref: "common.yaml#/$defs/Id" }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  result: { type: string, enum: [kept, released] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     FactSheetChanged:
       name: k17.fact-sheet.changed
       payload:

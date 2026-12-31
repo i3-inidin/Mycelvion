@@ -29,6 +29,7 @@ func deciding(by wire.Pseudonym, run wire.ID, about, decision string) request {
 }
 
 func TestAPersonDecidesAnOpenCase(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	run := stage.undecided()
 	for name, each := range map[string]struct {
@@ -63,6 +64,7 @@ func TestAPersonDecidesAnOpenCase(t *testing.T) {
 }
 
 func TestADecisionNeedsItsProof(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	run := stage.undecided()
 	stage.Chain.Fail("halted.provider")

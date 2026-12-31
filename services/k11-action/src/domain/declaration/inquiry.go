@@ -193,12 +193,15 @@ func (q *inquiry) classify() (Reason, error) {
 	return "", nil
 }
 
-// mayDo asks K03.
+// mayDo asks K03. Only a person owns a target; what a service account may do is said by the rules of its area.
 func (q *inquiry) mayDo(ctx context.Context) (bool, error) {
 	area := q.target.Area
 	attributes := map[string]any{"kind": q.target.Kind, "data_class": q.target.DataClass}
 	if q.target.Own() {
-		area, attributes["owner"] = q.declaration.Area, q.declaration.Principal
+		area = q.declaration.Area
+		if q.declaration.Principal.IsPerson() {
+			attributes["owner"] = q.declaration.Principal
+		}
 	}
 	attributes["area"] = area
 	q.question.Action, q.question.DataClass = q.kind.Name, q.class

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 31 Dec 2026, draft 0.9 (what expressions read 2.1, 4); draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -107,16 +107,16 @@ Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `act
 |---|---|
 | Text | One YAML document with nothing but maps, lists, texts, numbers and booleans: no anchors, tags or names that occur twice. K04 keeps it as canonical JSON (RFC 8785); its hash is that of the manifest |
 | Schema | `k07.definition.v1`; a member that it does not know is refused |
-| Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached |
-| Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same |
+| Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached. A task with `else` has a `timeout` |
+| Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same. An object requires only members that it has |
 | Expressions | They compile, give what the step needs (a truth value, a text, a map) and read only what is declared. What a run may have gone past is read only by an expression that asks `has(…)` first |
-| Texts | Those that agents or people have written appear in no condition, no filter and no message (4) |
-| Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created |
-| Time | No duration is longer than 90 days |
+| Texts | Only the input of an agent reads free text (4). A condition, a filter, a message or a parameter of an action that reads it is refused |
+| Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created. A decision with four eyes is not for the person of the run |
+| Time | Every duration is between a second and 90 days |
 | Purpose | K03 knows it in the installation, and it is for actions (path H) |
 | Trigger | A definition for hand-overs has no inputs of its own and only waits and tasks for groups (3.2) |
 
-A definition that fails is refused with all places that are wrong (`k07.invalid.definition`).
+A definition that fails is refused with the places that are wrong (`k07.invalid.definition`): first those that JSON does not have, then the first ones that the schema refuses, then those of order, names and times, and at last those of expressions and tasks, because the order says what an expression can read.
 
 ---
 
@@ -170,8 +170,8 @@ Front conversations (chat, mail, form, agent endpoint, calls) are handed to peop
 
 - Step outputs are stored in Temporal history (as built, and proposed, in the database of K07: 9) encrypted with the `k07.data` key (K18), deleted 30 days after the run ends; long-term traces live in K13 and K12.
 - Each output carries the flags of the session that produced it. An `agent` step that receives outputs starts its K06 session with those flags set. Structured extraction outputs carry no `untrusted_input`.
-- CEL expressions read only structured values; free text from untrusted outputs can be passed only as a reference, never into `notify` templates or action parameters marked as content.
-- **Structured** are numbers, booleans and strings with a list of values, a format or a pattern for the whole text. **Free text** is what an agent answers without `extraction_schema`, what a person writes into a form, and an input without such a limit. It can only be handed on as a whole: to an agent, with its flags, or to a person in a task. K07 refuses a definition that reads it anywhere else (2.1).
+- CEL expressions read only structured values, apart from the input of an agent; free text from untrusted outputs can be passed only as a reference, never into `notify` templates or action parameters marked as content.
+- **Structured** are numbers, booleans and strings with a list of values, a format or a pattern for the whole text. **Free text** is what an agent answers without `extraction_schema`, what a person writes into a form, and an input without such a limit. It goes only to an agent, with its flags, or to a person in a task. K07 refuses a definition that reads it anywhere else (2.1).
 - What another person than the one of the run has written comes to an agent like a request from somebody else, with `untrusted_input`.
 
 ---

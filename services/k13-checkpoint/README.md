@@ -25,7 +25,7 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 | `k13.checkpoints.v1` | 0.4 | provided |
 | `k13.configuration.v1` | 0.2 | read at the start |
 | `k13.evidence.v1` | 0.9 | called: `treeHead`, `consistencyProof`, for the beginning of an epoch `getEntry` and `inclusionProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
-| `k13.events.v1` | 0.3 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
+| `k13.events.v1` | 0.4 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
 | `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint` |
 | RFC 3161 | – | called: the time-stamping authorities that the operator has chosen |
 
@@ -90,7 +90,7 @@ A halt ends by itself only when the comparison is right again, for example after
 
 After a restore write them into `known_checkpoints` of the configuration before the unit starts. It checks their signatures with the keys of K18 and adds them to its register. Until that is done it answers questions for checkpoints with `k13.halted.provider`, so `k13-acceptor` waits. If the log does not contain them, K13 halts, and LLD 6.1 says how to go on. If it does, nothing is lost and everything goes on by itself. Afterwards the two may stay in the document or be taken out.
 
-**A new epoch** begins in `k13-acceptor` when a restore has lost entries (LLD 6.1). There is nothing to do here: the unit reads the first entry of the new tree, compares what it says is lost with its register, and signs the tree that came back and the new one in one step. Its log has the warning `a new epoch has begun`, with the number of lost entries. The checkpoints about lost entries stay in the register, because others may hold them too. All checkpoints of an epoch can be read from its end with `GET /v1/checkpoints/latest?epoch=1&within=<size>`: the next answer is that for a size one smaller than the last one. An epoch that says less than the register knows is not signed, and K13 halts.
+**A new epoch** begins in `k13-acceptor` when a restore has lost entries (LLD 6.1). There is nothing to do here: the unit reads the first entry of the new tree, compares what it says is lost with its register, and signs the tree that came back and the new one in one step. Its log has the warning `a new epoch has begun`, with the number of lost entries. The checkpoints about lost entries stay in the register, because others may hold them too. All checkpoints of an epoch can be read from its end with `GET /v1/checkpoints/latest?epoch=1&within=<size>`: the next answer is that for a size one smaller than the last one. An epoch that says less than the register knows is not signed, and K13 halts; only a time stamp from the last hour before it may be missing. An epoch may say more. Then the log has a warning: `entries are lost that no checkpoint in the register is about` when the acceptor still knew of them, or when the register is older than what was kept outside, and `the register does not have the time stamp that the new epoch names`.
 
 An event that could not be sent is not sent later. K14 hears of a halt again every 5 seconds.
 

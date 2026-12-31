@@ -14,7 +14,8 @@ use tracing::error;
 
 use super::block::{Block, Reason};
 use super::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, State, Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Limits, Memory, Prohibitions, Record, State,
+    Stop, Way,
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
@@ -33,6 +34,8 @@ pub struct Ports {
     pub ledger: Arc<dyn Ledger>,
     /// The rulebook of K11.
     pub prohibitions: Arc<dyn Prohibitions>,
+    /// What an agent may send in a day.
+    pub limits: Arc<dyn Limits>,
     /// The database of the guardian.
     pub memory: Arc<dyn Memory>,
     /// The way to the tool.
@@ -144,6 +147,7 @@ impl Guard {
         receipt.check(&asked, token)?;
         receipt.check_contents(&asked, token)?;
         ports.prohibitions.check(call, &asked, token).await?;
+        ports.limits.check(call, &asked, token).await?;
 
         // Everything that can still fail comes before the token is used up here.
         let connection = ports.way.open().await?;

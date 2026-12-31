@@ -38,6 +38,9 @@ type Volume struct {
 	directory string
 	root      *os.Root
 	lock      *os.File
+	// ctx ends what Tessera does in the background, in all logs.
+	ctx  context.Context
+	stop context.CancelFunc
 }
 
 // Mount takes a directory for this process alone; Close gives it back.
@@ -47,6 +50,7 @@ func Mount(directory string) (*Volume, error) {
 		return nil, fmt.Errorf("open the volume of the log: %w", err)
 	}
 	mounted := &Volume{directory: directory, root: root}
+	mounted.ctx, mounted.stop = context.WithCancel(context.Background())
 	if err := mounted.take(); err != nil {
 		return nil, errors.Join(err, mounted.Close())
 	}
@@ -66,8 +70,10 @@ func (v *Volume) take() error {
 	return nil
 }
 
-// Close gives the volume back.
+// Close ends the work in the background and gives the volume back. Tessera does not say when its work has ended;
+// what it still does then keeps the logs as they are.
 func (v *Volume) Close() error {
+	v.stop()
 	var unlocked error
 	if v.lock != nil {
 		unlocked = v.lock.Close()
@@ -130,7 +136,7 @@ func (v *Volume) Open(epoch uint64) (*Tree, error) {
 	if err := v.complete(name); err != nil {
 		return nil, err
 	}
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancel(v.ctx)
 	opened := &Tree{epoch: epoch, volume: v, ctx: ctx, stop: stop, turn: make(chan struct{}, 1)}
 	opened.files = client.FileFetcher{Root: filepath.Join(v.directory, name)}
 	if err := opened.start(); err != nil {

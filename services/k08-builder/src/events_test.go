@@ -107,6 +107,7 @@ func (h *heard) of(kind string) []events.Event {
 }
 
 func TestAVerdictIsAnnounced(t *testing.T) {
+	t.Parallel()
 	stage, listener := startWithEvents(t)
 	stage.runtime.Play("searches", lookup)
 	draft := stage.testable(members{"cases": []members{searches()}})

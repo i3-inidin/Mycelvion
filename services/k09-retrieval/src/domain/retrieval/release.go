@@ -24,41 +24,52 @@ const (
 	beat = 500 * time.Millisecond
 )
 
-// decided is what K03 said about some items.
+// readable is what a person gets only if K03 allows it: an item, or a statement.
+type readable interface {
+	id() wire.ID
+	// document returns it as K03 decides about it.
+	document() decision.Resource
+	// rightsVersion returns the version of the rights that K03 decided with, or 0 when they have none.
+	rightsVersion() int
+	// age returns how long ago somebody last confirmed these rights.
+	age(now time.Time) time.Duration
+}
+
+// decided is what K03 said about some of them.
 type decided struct {
 	batch decision.Batch
-	// rules has the rule for each item that the person may read.
+	// rules has the rule for each that the person may read.
 	rules map[wire.ID]string
 }
 
-// allows reports whether K03 allows the reading of an item.
-func (d *decided) allows(wanted *item) bool {
-	_, allowed := d.rules[wanted.ID]
+// allows reports whether K03 allows the reading.
+func (d *decided) allows(wanted readable) bool {
+	_, allowed := d.rules[wanted.id()]
 	return allowed
 }
 
-// decide asks K03 which of the items the person may read, all at once and by the same policies (I-04).
-func (s *Service) decide(ctx context.Context, items []*item) (*decided, error) {
+// decide asks K03 what of all this the person may read, at once and by the same policies (I-04).
+func decide[T readable](ctx context.Context, rights Rights, wanted []T) (*decided, error) {
 	made := &decided{rules: map[wire.ID]string{}}
-	if len(items) == 0 {
+	if len(wanted) == 0 {
 		return made, nil
 	}
-	documents := make([]decision.Resource, len(items))
-	for index, each := range items {
+	documents := make([]decision.Resource, len(wanted))
+	for index, each := range wanted {
 		documents[index] = each.document()
 	}
-	batch, err := s.Rights.DecideAll(ctx, read, documents)
+	batch, err := rights.DecideAll(ctx, read, documents)
 	if err != nil {
 		return nil, err
 	}
 	made.batch = batch
-	for index, each := range items {
+	for index, each := range wanted {
 		if !batch.Results[index] {
 			continue
 		}
-		made.rules[each.ID] = ""
+		made.rules[each.id()] = ""
 		if index < len(batch.Rules) && len(batch.Rules[index]) > 0 {
-			made.rules[each.ID] = batch.Rules[index][0]
+			made.rules[each.id()] = batch.Rules[index][0]
 		}
 	}
 	return made, nil
@@ -118,16 +129,16 @@ type entry struct {
 	Route         string    `json:"route"`
 	Query         wire.Hash `json:"query_hash,omitzero"`
 	Batch         wire.ID   `json:"batch"`
-	RightsVersion int       `json:"rights_version"`
+	RightsVersion int       `json:"rights_version,omitzero"`
 	RightsCheck   string    `json:"rights_check"`
 	RightsAge     int64     `json:"rights_age_s"`
 	Generation    int       `json:"index_generation,omitzero"`
 }
 
-// entry returns the entry about something of an item that the person gets.
-func (p proof) entry(what string, of *item) evidence.Entry {
+// entry returns the entry about something that the person gets.
+func (p proof) entry(what string, of readable) evidence.Entry {
 	made := entry{
-		Evidence: what, Decision: "allowed", Rule: p.decided.rules[of.ID], Route: fromIndex,
+		Evidence: what, Decision: "allowed", Rule: p.decided.rules[of.id()], Route: fromIndex,
 		Batch: p.decided.batch.ID, RightsVersion: of.rightsVersion(), RightsCheck: fromIndex,
 		RightsAge: int64(of.age(p.now) / time.Second), Generation: p.generation,
 	}
@@ -168,7 +179,8 @@ func (r release) evidence(place wire.EvidenceRef) Evidence {
 			Page: passage.Page, Path: r.entry.Passage.Path,
 		},
 		Source: Origin{
-			Standard: r.item.source.Standard, Link: r.described.Link, Trust: r.item.trust(r.known.MediaType),
+			ID: r.item.Source, Standard: r.item.source.Standard, Link: r.described.Link,
+			Trust: r.item.trust(r.known.MediaType),
 		},
 		Modified: wire.At(r.known.Modified), Language: passage.Language, Route: fromIndex,
 		DataClass: r.item.class.ID, RightsVersion: r.item.rightsVersion(), RightsCheck: fromIndex, Score: r.score,

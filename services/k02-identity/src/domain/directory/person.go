@@ -160,10 +160,11 @@ func usable(text string, limit int) bool {
 // crockford is Crockford's base32 in lower case, which leaves out letters that look like digits.
 var crockford = base32.NewEncoding("0123456789abcdefghjkmnpqrstvwxyz").WithPadding(base32.NoPadding)
 
-// newPseudonym returns the name of a new person outside of K02. It is random and not derived from
-// anything the IDM knows, so that nobody can compute whom it stands for (K02 LLD 3.1).
-func newPseudonym() wire.Pseudonym {
+// NewPseudonym returns the name of somebody new outside of K02, with the letters of their kind: p for a
+// person, a for an agent. It is random and not derived from anything the IDM knows, so that nobody can
+// compute whom it stands for (K02 LLD 3.1).
+func NewPseudonym(kind string) wire.Pseudonym {
 	value := make([]byte, 16)
 	_, _ = rand.Read(value) // never fails (crypto/rand)
-	return wire.Pseudonym("p-" + crockford.EncodeToString(value))
+	return wire.Pseudonym(kind + "-" + crockford.EncodeToString(value))
 }

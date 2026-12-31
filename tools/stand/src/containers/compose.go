@@ -200,8 +200,9 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		settings["UNIT"] = unit.Part
 	}
 	for _, name := range unit.Calls {
-		provider := s.installation.Provider(name)
-		settings[addressSetting(provider)] = addressOf(provider)
+		for _, provider := range s.installation.Providers(name) {
+			settings[addressSetting(provider)] = addressOf(provider)
+		}
 	}
 	issues := strings.HasPrefix(identityContract, unit.Component()+".")
 	if issues || slices.Contains(unit.Calls, identityContract) {

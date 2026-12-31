@@ -8,7 +8,7 @@ info:
   tags:
   - name: k10
     description: "K10 Model gateway"
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K10 events (K10 LLD, sections 3 and 5), as CloudEvents 1.0. No prompts or answers.\n"
   license:
     name: AGPL-3.0-only
@@ -19,6 +19,7 @@ info:
   - k14
   - k15
   - k16
+  - k21
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -43,6 +44,11 @@ channels:
         $ref: "#/components/messages/ModelChanged"
       quality:
         $ref: "#/components/messages/ModelQuality"
+  findings:
+    address: mycelvion.k10.findings
+    messages:
+      stepRefused:
+        $ref: "#/components/messages/StepRefused"
 operations:
   publishProviders:
     action: send
@@ -54,6 +60,11 @@ operations:
     description: "K10 publishes these events on mycelvion.k10.models: changed and quality."
     channel:
       $ref: "#/channels/models"
+  publishFindings:
+    action: send
+    description: "K10 publishes these events on mycelvion.k10.findings: step refused."
+    channel:
+      $ref: "#/channels/findings"
 components:
   schemas:
     CloudEvent:
@@ -164,3 +175,12 @@ components:
                   type: object
                   additionalProperties:
                     type: number
+    StepRefused:
+      name: k10.step.refused
+      summary: Somebody has shown the step token of an agent a second time, or for another step
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              $ref: "k02-identity.plans.schemas.yaml#/$defs/StepRefusal"

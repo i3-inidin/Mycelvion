@@ -63,7 +63,7 @@ func TestAnErasureGoesOnAfterALegalHold(t *testing.T) {
 	if found := s.sees(mia, made.ID); found.State != "closing" || k16.Has(t, mia) {
 		t.Errorf("after the release: %+v", found)
 	}
-	s.expect(made.asked(1, "k02"), made.asked(1, others...), made.asked(2, "k16"))
+	s.expect(made.asked(1, "k02"), made.asked(1, others...), made.asked(2, "k16"), hold.reviewed("released"))
 	proofs := s.proofs()
 	if !slices.Equal(proofs[len(proofs)-2:], []string{"resumed", "confirmed k16 done"}) {
 		t.Errorf("evidence %q", proofs)

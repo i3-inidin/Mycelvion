@@ -1,3 +1,5 @@
+//! What the detectors find: the cases of the corpus, and what goes beyond them.
+
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

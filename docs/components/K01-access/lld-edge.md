@@ -36,7 +36,7 @@ The operation says what somebody wants, so it has the purpose:
 | `act-on-behalf` | What agents do: tasks of the personal assistant, requests to agents and their directory, referrals, unresolved actions |
 | `personal-memory` | What belongs to the person: messages, delegations, budgets, memory, assistant, standing orders, inbox, activity |
 | `audit` | Requests about the person's own data |
-| `operations` | Reports about agents and tools, incidents, obligations |
+| `operations` | Reports about agents, tools and components, incidents, obligations |
 | `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
 | `system.provisioning` | What the customer's IDM pushes (`k02.scim.v1`) |
 

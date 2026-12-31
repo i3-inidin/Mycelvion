@@ -8,16 +8,17 @@ info:
   tags:
   - name: k05
     description: "K05 Assistant"
-  version: "0.3.0"
+  version: "0.4.0"
   description: >
-    K05 events (K05 LLD, sections 2 and 4), as CloudEvents 1.0. Contain references and classes only, never
-    question or answer text. Used by K15 (quality). K12 does not follow them: it gets the record of a run and
-    the feedback from K05 itself (k12.experience.v1).
+    K05 events (K05 LLD, sections 2, 4 and 5), as CloudEvents 1.0. Contain references and classes only, never
+    question or answer text. Used by K15 (quality) and K21 (findings). K12 does not follow them: it gets the
+    record of a run and the feedback from K05 itself (k12.experience.v1).
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k05.events.v1
   x-mycelvion-consumers:
   - k15
+  - k21
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -35,12 +36,22 @@ channels:
         $ref: "#/components/messages/AnswerDelivered"
       feedback:
         $ref: "#/components/messages/AnswerFeedback"
+  findings:
+    address: mycelvion.k05.findings
+    messages:
+      stepRefused:
+        $ref: "#/components/messages/StepRefused"
 operations:
   publishAnswers:
     action: send
     description: "K05 publishes these events on mycelvion.k05.answers: delivered and feedback."
     channel:
       $ref: "#/channels/answers"
+  publishFindings:
+    action: send
+    description: "K05 publishes these events on mycelvion.k05.findings: step refused."
+    channel:
+      $ref: "#/channels/findings"
 components:
   schemas:
     CloudEvent:
@@ -135,3 +146,12 @@ components:
                   - outdated
                 corrected:
                   type: boolean
+    StepRefused:
+      name: k05.step.refused
+      summary: Somebody has shown the step token of an agent a second time, or for another step
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              $ref: "k02-identity.plans.schemas.yaml#/$defs/StepRefusal"

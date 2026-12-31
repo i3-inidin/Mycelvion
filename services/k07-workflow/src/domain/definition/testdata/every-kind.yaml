@@ -1,0 +1,90 @@
+# A definition with every kind of step. Tests change it in one place at a time.
+name: every-kind
+version: 0.1.0
+description: Orders something and waits for it.
+purpose: act-on-behalf
+inputs:
+  order: { type: string, pattern: "^ORD-[0-9]{6}$", title: Number of the order }
+  wish: { type: string, maxLength: 500, title: What it is for }
+  count: { type: integer, minimum: 1, maximum: 20 }
+schemas:
+  offer:
+    type: object
+    required: [price_cents]
+    properties:
+      price_cents: { type: integer, minimum: 0 }
+      delivery: { type: string, format: date }
+forms:
+  review:
+    type: object
+    required: [rating]
+    properties:
+      rating: { type: integer, minimum: 1, maximum: 5 }
+      remark: { type: string, maxLength: 500 }
+templates:
+  ordered:
+    de: { subject: "Bestellung {order}", text: "{count} Stück sind bestellt." }
+    en: { subject: "Order {order}", text: "{count} pieces are ordered." }
+  news:
+    en: { subject: New things, text: Have a look at them. }
+steps:
+  - id: ask
+    kind: agent
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["read:knowledge"]
+    input: "'An offer for ' + string(inputs.count) + ' pieces of ' + inputs.order + ': ' + inputs.wish"
+    extraction_schema: { $ref: "#/schemas/offer" }
+    timeout: PT1H
+  - id: cheap
+    kind: condition
+    when: steps.ask.output.price_cents < 100000
+    then: buy
+    else: approve
+  - id: approve
+    kind: task
+    title: Approve an expensive order
+    assignee: { group: purchasing }
+    shows: [inputs, ask]
+    preview: buy
+    form: { $ref: "#/forms/review" }
+    outcomes: [approve, reject]
+    timeout: P2D
+    else: end
+    decision: { binds_to: [inputs, outputs, preview], four_eyes: true }
+  - id: approved
+    kind: condition
+    when: steps.approve.outcome == 'approve'
+    then: buy
+    else: end
+  - id: buy
+    kind: action
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["write:target/order"]
+    action_type: order.create
+    tool: shop-gateway
+    target: shop:orders
+    params: "{'order': inputs.order, 'count': inputs.count}"
+    retry: 1
+  - id: tell
+    kind: notify
+    to: { run_person: true }
+    template: ordered
+    values: { order: inputs.order, count: inputs.count }
+  - id: arrived
+    kind: wait
+    app: shop
+    event: order.delivered
+    filter: event.order == inputs.order
+    timeout: P30D
+    else: end
+  - id: pause
+    kind: wait
+    duration: P1D
+  - id: announce
+    kind: campaign
+    audience: { group: everybody }
+    template: news
+    channel: web
+    member_task: { form: { $ref: "#/forms/review" } }
+    reminders: [P7D, P14D]
+    deadline: P30D

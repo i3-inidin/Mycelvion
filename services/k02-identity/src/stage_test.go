@@ -1,5 +1,5 @@
 // The stage of the tests: the running unit with a real database, a real event transport and a consumer
-// of its events; K13 and K18 are stand-ins.
+// of its events; K03, K04, K13 and K18 are stand-ins.
 
 package main
 
@@ -29,6 +29,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/registry/registrytest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -48,6 +49,7 @@ const (
 // share them.
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k02.persons"},
+	{Provider: api.Events, Subject: "mycelvion.k02.agents"},
 	{Provider: api.Events, Subject: "mycelvion.k02.revocations"},
 	{Provider: api.Events, Subject: "mycelvion.k02.findings"},
 }
@@ -65,6 +67,7 @@ type stage struct {
 	// settings are those of every unit of K02.
 	settings map[string]string
 	heard    *heard
+	k04      *registrytest.Registry
 }
 
 // start runs the unit and a consumer of its events.
@@ -87,7 +90,8 @@ func startWith(t *testing.T, configuration string) *stage {
 		t.Fatal(err)
 	}
 	made.database = storetest.Settings(t, made.Installation)
-	made.settings = map[string]string{"CONFIGURATION_FILE": file}
+	made.k04 = registrytest.Start(t, made.Kernel)
+	made.settings = map[string]string{"CONFIGURATION_FILE": file, "K04_ADDRESS": made.k04.Address}
 	maps.Copy(made.settings, carrier.Settings())
 	maps.Copy(made.settings, made.database)
 	made.unit = made.Start(describe("k02", func(base *unit.Base, connected *parts) (unit.Handler, error) {

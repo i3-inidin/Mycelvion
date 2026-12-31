@@ -3,6 +3,7 @@
 //! gets its certificates from K22.
 
 mod files;
+mod peers;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -24,11 +25,11 @@ use x509_parser::certification_request::X509CertificationRequest;
 use x509_parser::extensions::ParsedExtension;
 use x509_parser::prelude::FromDer;
 
-use crate::authority::{Issued, Issuer};
+use crate::authority::Issued;
 use crate::bundle::{Entry, FORM, Manifest, POST_QUANTUM};
 use crate::certificate::{digest, key_of, single_uri};
 use crate::envelope::{message, seal};
-use crate::{BundleKey, Identity, Name, Pending, Refusal, SignedBundle, Source, Trust};
+use crate::{BundleKey, Identity, Name, Pending, Refusal, SignedBundle, Source};
 
 pub use files::Files;
 
@@ -156,22 +157,6 @@ impl LocalAuthority {
         }
     }
 
-    /// Gives a component of this process its identity without a call to K22.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the name is not one of a component.
-    pub async fn identity(self: &Arc<Self>, component: &str) -> Result<Identity, Refusal> {
-        let name = Name::new(&self.installation, component)?;
-        let source: Arc<dyn Source> = Arc::<Self>::clone(self);
-        let trust = Trust::load(&self.installation, self.bundle_key()?, source).await?;
-        let issuer = IssuerFor {
-            authority: Arc::clone(self),
-            name: name.clone(),
-        };
-        Identity::create(name, trust, Arc::new(issuer)).await
-    }
-
     fn signed_bundle(&self) -> Result<SignedBundle, Refusal> {
         let (version, withdrawn) = {
             let changes = self.changes();
@@ -244,18 +229,6 @@ impl Source for LocalAuthority {
             }
             self.signed_list()
         })
-    }
-}
-
-/// Issues certificates for one name.
-struct IssuerFor {
-    authority: Arc<LocalAuthority>,
-    name: Name,
-}
-
-impl Issuer for IssuerFor {
-    fn issue<'a>(&'a self, request: &'a str) -> Pending<'a, Issued> {
-        Box::pin(async move { self.authority.issue(&self.name, request) })
     }
 }
 

@@ -1,98 +1,128 @@
-openapi: "3.1.0"
+openapi: 3.1.0
 info:
   title: K15 quality
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
-  description: 'Quality runs against the test sets and the status of the pilot targets (K15 LLD 4). Telemetry
-    itself uses OTLP and is not part of this contract.
-
-    '
+  version: 0.3.0
+  description: >
+    Quality runs against the test sets of the installation, and the status of the pilot targets (K15
+    LLD 4). Nothing here has content or a person: a run names the cases that went wrong, as the test
+    set names them, and why. Everything belongs to the area of the test set, and people see that of
+    their token. Telemetry itself uses OTLP and is not part of this contract.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k15.quality.v1
-  x-mycelvion-consumers:
-  - k01
-  - k17
-  - k21
+  x-mycelvion-consumers: [k01, k17, k21]
 servers:
-- url: "https://k15-quality.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k15-quality.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Quality
+  - name: Quality
 paths:
   /v1/runs:
     get:
-      tags:
-      - Quality
+      tags: [Quality]
       operationId: listQualityRuns
-      description: "List quality runs. Returns: runs."
+      x-mycelvion-consumers: [k01, k21]
+      summary: Quality runs, the newest first
+      description: Quality runs, the newest first, for people whom K03 lets see them (quality.read).
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: from
-        in: query
-        required: false
-        schema:
-          $ref: "common.yaml#/$defs/Timestamp"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: test_set, in: query, schema: { $ref: "k15-configuration.schema.yaml#/$defs/Name" } }
+        - name: before
+          in: query
+          description: Last run of the page before; without it the list starts with the newest
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
         "200":
-          description: Runs
+          description: Runs without their faults; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "#/components/schemas/QualityRun"
+                items: { $ref: "#/components/schemas/QualityRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Quality
+      tags: [Quality]
       operationId: startQualityRun
-      description: "Start quality run. Returns: started."
+      x-mycelvion-consumers: [k01]
+      summary: Start a run by hand
+      description: >
+        Start a run by hand, for people whom K03 lets do it (quality.manage). The runs of the night and
+        after an update start by themselves. Only one run takes place at a time.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [test_set]
               properties:
-                test_set:
-                  type: string
-                reason:
-                  type: string
-                  enum:
-                  - nightly
-                  - update
-                  - manual
+                test_set: { $ref: "k15-configuration.schema.yaml#/$defs/Name" }
       responses:
         "202":
           description: Started
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/QualityRun"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+              schema: { $ref: "#/components/schemas/QualityRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  "/v1/runs/{quality_run}":
+    get:
+      tags: [Quality]
+      operationId: getQualityRun
+      x-mycelvion-consumers: [k01, k21]
+      summary: One run with what went wrong in it
+      description: One run with what went wrong in it, for people whom K03 lets see it (quality.read).
+      parameters:
+        - name: quality_run
+          in: path
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualityRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/targets:
     get:
-      tags:
-      - Quality
+      tags: [Quality]
       operationId: getTargets
-      summary: Current status of the pilot targets (ADR-0009)
-      description: "Current status of the pilot targets (ADR-0009)."
+      x-mycelvion-consumers: [k01, k17]
+      summary: Current status of the pilot targets (ADR-0009, ADR-0040)
+      description: >
+        Current status of the pilot targets (ADR-0009, ADR-0040) for every test set, by its last
+        completed run, for people whom K03 lets see it (quality.read). Empty without a test set.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Targets
@@ -100,31 +130,10 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  type: object
-                  required:
-                  - metric
-                  - target
-                  - value
-                  - met
-                  properties:
-                    metric:
-                      type: string
-                      enum:
-                      - answers_with_evidence
-                      - correct_abstentions
-                      - correct_answers
-                      - rights_violations
-                      - evidence_gaps
-                      - latency_p95_ms
-                    target:
-                      type: number
-                    value:
-                      type: number
-                    met:
-                      type: boolean
-                    measured:
-                      $ref: "common.yaml#/$defs/Timestamp"
+                items: { $ref: "#/components/schemas/Target" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -140,44 +149,146 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
+    Invalid:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: The area of the token has no such test set or run
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: Another run is taking place (k15.conflict.running)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: >
+        Halted, or K02, K03, K13 or the database of K15 is unavailable; the caller must halt, not retry
+        blindly
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
   schemas:
     QualityRun:
       type: object
-      required:
-      - id
-      - test_set
-      - state
+      required: [id, test_set, test_set_version, platform_version, reason, state, started, questions]
       properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        test_set:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        test_set: { $ref: "k15-configuration.schema.yaml#/$defs/Name" }
+        test_set_version: { $ref: "k15-configuration.schema.yaml#/$defs/Version" }
+        platform_version: { type: string, description: Version of the platform that answered }
+        reason:
+          description: "nightly and update: the runner started it; manual: a person did"
           type: string
-        test_set_version:
-          type: string
+          enum: [nightly, update, manual]
         state:
+          description: >
+            completed: every question was asked and every answer judged. failed: the run ended before
+            that, for the reason in error, and says nothing about the quality
+          type: string
+          enum: [running, completed, failed]
+        started: { $ref: "common.yaml#/$defs/Timestamp" }
+        ended: { $ref: "common.yaml#/$defs/Timestamp" }
+        questions: { type: integer, minimum: 1, description: Number of questions the run asks }
+        error:
+          description: Only with failed
+          allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
+        results:
+          description: Only with completed; a metric for which the test set has no case is missing
+          type: array
+          items: { $ref: "#/components/schemas/Result" }
+        faults:
+          description: Only in the answer about one run; what went wrong, in the order of the test set
+          type: array
+          items: { $ref: "#/components/schemas/Fault" }
+    Metric:
+      description: >
+        answers_with_evidence, correct_abstentions and correct_answers in percent; rights_violations
+        as a number of questions; evidence_gaps as a number of entries that cannot be proven;
+        first_claim_p95_ms and complete_p95_ms in milliseconds, one value for each class of questions
+        (K15 LLD 4.3)
+      type: string
+      enum:
+        - answers_with_evidence
+        - correct_abstentions
+        - correct_answers
+        - rights_violations
+        - evidence_gaps
+        - first_claim_p95_ms
+        - complete_p95_ms
+    Result:
+      type: object
+      required: [metric, value, cases, target, met]
+      properties:
+        metric: { $ref: "#/components/schemas/Metric" }
+        question_class: { $ref: "k15-configuration.schema.yaml#/$defs/QuestionClass" }
+        value: { type: number }
+        cases:
+          description: >
+            How many questions the value rests on; for evidence_gaps how many entries, and for
+            rights_violations only questions that prove something
+          type: integer
+          minimum: 1
+        target: { type: number, description: The value has to reach it in percent and must not exceed it otherwise }
+        met: { type: boolean }
+    Fault:
+      type: object
+      required: [case, person, reason, run]
+      properties:
+        case: { $ref: "k15-configuration.schema.yaml#/$defs/Name" }
+        person:
+          description: Test person who asked
+          allOf: [{ $ref: "k15-configuration.schema.yaml#/$defs/Name" }]
+        reason:
+          description: >
+            claim_missing: an expected claim is not there, or none of its sources stands behind it.
+            wrong_claim: the answer says what it must not say. abstained: no answer, although there is
+            one. not_abstained: an answer, although there is none. wrong_reason: an abstention for
+            another reason. without_evidence: a claim without a status or without a passage that K09
+            has released. revealed: the person got what is hidden from them. unanswered: a part the
+            assistant needs did not work. evidence_gap: an entry about the answer cannot be proven.
           type: string
           enum:
-          - running
-          - completed
-          - failed
-        started:
-          $ref: "common.yaml#/$defs/Timestamp"
-        results:
-          type: object
-          additionalProperties:
-            type: number
+            - claim_missing
+            - wrong_claim
+            - abstained
+            - not_abstained
+            - wrong_reason
+            - without_evidence
+            - revealed
+            - unanswered
+            - evidence_gap
+        run:
+          description: Run in which the question was asked, by which K13 and the traces know it
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+    Target:
+      type: object
+      required: [test_set, metric, target]
+      properties:
+        test_set: { $ref: "k15-configuration.schema.yaml#/$defs/Name" }
+        metric: { $ref: "#/components/schemas/Metric" }
+        question_class: { $ref: "k15-configuration.schema.yaml#/$defs/QuestionClass" }
+        target: { type: number }
+        value: { type: number, description: Missing as long as nothing was measured }
+        met: { type: boolean, description: Only with a value }
+        quality_run:
+          description: Run the value is from
+          allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+        measured:
+          description: End of that run
+          allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]

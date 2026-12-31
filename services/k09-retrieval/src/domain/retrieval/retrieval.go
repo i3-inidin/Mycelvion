@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -32,6 +33,11 @@ type Records interface {
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)
 	// Watermark returns the number of the last deletion.
 	Watermark(ctx context.Context) (int64, error)
+
+	Spaces(ctx context.Context, area wire.Area) ([]knowledge.Space, error)
+	Statements(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Statement, error)
+	// Marks returns what decides the data class of these objects, also of deleted ones.
+	Marks(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Mark, error)
 }
 
 // Index finds passages by their words.
@@ -57,6 +63,11 @@ type Originals interface {
 	Description(ctx context.Context, revision *knowledge.Revision) (knowledge.Description, error)
 }
 
+// Texts opens the texts of statements.
+type Texts interface {
+	Open(ctx context.Context, sealed keys.Sealed, place string) ([]byte, error)
+}
+
 // Rights asks K03 about the person behind the call.
 type Rights interface {
 	DecideAll(ctx context.Context, action string, resources []decision.Resource) (decision.Batch, error)
@@ -80,6 +91,7 @@ type Service struct {
 	Vectors   Vectors
 	Models    Models
 	Originals Originals
+	Texts     Texts
 	Rights    Rights
 	Chain     Chain
 	Classes   Classes
@@ -183,9 +195,38 @@ type Anchor struct {
 
 // Origin is where a passage comes from.
 type Origin struct {
+	ID       wire.ID         `json:"id"`
 	Standard string          `json:"standard"`
 	Link     string          `json:"link,omitzero"`
 	Trust    knowledge.Trust `json:"trust"`
+}
+
+// Statement is a statement as somebody gets it who may read it.
+type Statement struct {
+	ID         wire.ID              `json:"id"`
+	Area       wire.Area            `json:"area"`
+	Space      string               `json:"space"`
+	Status     knowledge.Status     `json:"status"`
+	Origin     string               `json:"origin"`
+	Text       string               `json:"text"`
+	Language   string               `json:"language,omitzero"`
+	Sources    []wire.ID            `json:"sources"`
+	Owners     []wire.Pseudonym     `json:"owners"`
+	ValidFrom  wire.Timestamp       `json:"valid_from,omitzero"`
+	ValidUntil wire.Timestamp       `json:"valid_until,omitzero"`
+	Relations  []knowledge.Relation `json:"relations"`
+	Scope      []string             `json:"scope,omitzero"`
+	DataClass  string               `json:"data_class"`
+	Review     *Review              `json:"second_review,omitzero"`
+	Created    wire.Timestamp       `json:"created"`
+	Evidence   wire.EvidenceRef     `json:"evidence"`
+}
+
+// Review is what a second person has decided about a statement.
+type Review struct {
+	By            wire.Pseudonym `json:"by"`
+	At            wire.Timestamp `json:"at"`
+	Justification string         `json:"justification"`
 }
 
 // Original is the content of a revision as its source had it.

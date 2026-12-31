@@ -4,20 +4,20 @@
 
 Builds agents and tests them before they are published. Design: [HLD](../../docs/components/K08-agent-builder/hld.md), [LLD](../../docs/components/K08-agent-builder/lld.md).
 
-Built so far: drafts of agents, each with a definition and a test set, what a complete test set still lacks, test runs with their verdict, a judge for rubrics, the decisions of people about cases that K08 cannot decide, and publishing: what has passed its tests becomes a version in K04. When K04 blocks an agent because of an incident, the responsible person names cases for it, and K08 tests the version again. Every other operation answers `k08.unavailable.not_built`. So does a draft that begins with a template.
+An agent begins as a draft: empty, with a [template](src/domain/templates), or with a version that exists. A draft has a definition and a test set, and K08 says what both still lack. Test runs end with a verdict; a judge gives points for rubrics, and people decide the cases that K08 cannot decide. What has passed its tests becomes a version in K04. When K04 blocks an agent because of an incident, the responsible person names cases for it, and K08 tests the version again. Every operation of the contract is built; what the design has besides is in section 11 of the LLD.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k08.builder.v1` | 0.7 | provided: `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
+| `k08.builder.v1` | 0.9 | provided: `listTemplates`, `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `publishDraft`, `getSuite`, `putSuite`, `startTestRun`, `listTestRuns`, `getTestRun`, `stopTestRun`, `getCaseResult`, `reviewCase`, `callSimulatedTool`, `listRevalidations`, `getRevalidation`, `confirmIncidentCases` |
 | `k08.test-case.v1` | 0.2 | checked when a test set is saved |
 | `k08.events.v1` | 0.3 | published: `k08.test-run.completed`, `k08.published`, `k08.revalidation.passed`, `k08.revalidation.failed` |
 | `k06.runtime.v1` | 0.6 | called: `startTest`, `getTest`, `stopTest` for every test of an agent |
 | `k10.model.v1` | 0.5 | called: `generate`, for the judge |
 | `k04.registry.v1` | 0.8 | called: `registerEntry` for a new agent, `registerVersion` for a tested draft, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |
 | `k04.events.v1` | 0.2 | followed: `k04.admission.changed`, for agents that have to be tested again |
-| `k21.incidents.v1` | 0.4 | called: `getIncident`, for what was noticed in an incident |
+| `k21.incidents.v1` | 0.6 | called: `getIncident`, for what was noticed in an incident |
 | `k04.manifest.v1` | 0.2 | says what a definition still lacks |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -59,6 +59,11 @@ Health as in every unit. One log line per request, without content.
 | Event transport | Events wait in the database; the health report has the notice `events`. K08 learns of blocked agents when the transport answers again |
 | Database | Everything answers `halted.provider`, and the unit is not ready |
 
+Measurements besides those of every unit, the same from every instance:
+
+- `test-runs.ended`: test runs of the last 24 hours that have ended, by reason (`author`, `publish`, `revalidation`) and by how (`passed`, `failed`, `aborted`).
+- `test-runs.waiting`: what waits for people, `review` for runs with an open case and `cases` for blocked agents for whose incident nobody has named cases. K08 reminds nobody of either.
+
 The notices `tests of agents` and `verdicts of test runs` in the health report say that runs do not go on, and why. When an instance ends in the middle of a step, another one takes that test within a minute, or within three when the judge had it.
 
 ## Security notes
@@ -74,4 +79,5 @@ The notices `tests of agents` and `verdicts of test runs` in the health report s
 - K08 asks K06 and K10 on its own account and for no other purpose than `system.agent-test`.
 - Whoever may read an agent learns from K08 which tools and action types an incident was about, and nothing else of the incident. Who may read incidents themselves is up to K21.
 - What an agent was given and what it did are data for the judge, never instructions. A judge that is led astray can only change the points of rubrics: every other check comes first and counts without it.
+- Everybody who is signed in sees the templates. They are part of this public program, so they have no hidden cases.
 - Test sets have invented data only (contract `k08.test-case.v1`), and so have transcripts. The database has the pseudonyms of the person who has started a test run and of those who have decided its open cases. Who answers for an agent is in K04.

@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/statement"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -21,6 +22,11 @@ type Records interface {
 	// Derivatives returns what was made from an object and is valid until its deletion.
 	Derivatives(ctx context.Context, object wire.ID) ([]knowledge.Derivative, error)
 	Delete(ctx context.Context, deletions ...knowledge.Deletion) error
+	// RestingOn returns the statements in force that name one of these objects as a source, and makes the
+	// current change the only one of them.
+	RestingOn(ctx context.Context, objects []wire.ID) ([]knowledge.Statement, error)
+
+	statement.Records
 }
 
 // Chain is the evidence chain.
@@ -52,7 +58,8 @@ type entry struct {
 
 // Delete deletes objects that are there, all or none, as a part of the current change. There can be as
 // many as the evidence chain takes at once. Request is the request K17 decided about, or empty. Once the
-// change has ended, nobody finds the objects, and what was made from them is invalid.
+// change has ended, nobody finds the objects, and what was made from them is invalid. A statement that rests
+// on one of them has an entry and an event of its own, because its owners have to know.
 func (s *Service) Delete(
 	ctx context.Context, objects []wire.ID, reason knowledge.Reason, request wire.ID,
 ) ([]knowledge.Deletion, error) {
@@ -81,15 +88,37 @@ func (s *Service) Delete(
 	for index, place := range places {
 		deletions[index].Evidence = place
 	}
+	return deletions, s.apply(ctx, deletions, made)
+}
+
+// apply brings deletions into effect that have their proof, and tells the others about them and about
+// everything that was made from their objects.
+func (s *Service) apply(ctx context.Context, deletions []knowledge.Deletion, made [][]knowledge.Derivative) error {
+	objects := make([]wire.ID, len(deletions))
+	for index, deletion := range deletions {
+		objects[index] = deletion.Object
+	}
+	// Somebody can review one of the statements at this moment, and waits for nothing that is held here.
+	ended, err := s.Records.RestingOn(ctx, objects)
+	if err != nil {
+		return err
+	}
 	if err := s.Records.Delete(ctx, deletions...); err != nil {
-		return nil, err
+		return err
 	}
 	for index, deletion := range deletions {
 		if err := announce(ctx, s.Journal, deletion, made[index]); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return deletions, nil
+	steps := make([]statement.Step, len(ended))
+	for index, each := range ended {
+		each.Status = knowledge.Invalid
+		steps[index] = statement.Step{Change: statement.Invalidated, Statement: each}
+	}
+	changes := statement.Service{Records: s.Records, Chain: s.Chain, Journal: s.Journal}
+	_, err = changes.Carry(ctx, steps...)
+	return err
 }
 
 // named returns the IDs of derivatives, and those of the statements among them.

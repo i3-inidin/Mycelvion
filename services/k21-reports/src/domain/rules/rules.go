@@ -48,7 +48,8 @@ const (
 // Pattern says to which signals a rule applies.
 type Pattern struct {
 	Kind signals.Kind `json:"kind"`
-	// Source is empty when it goes without saying: signals of a kind come from one component.
+	// Source can be left out: signals of a kind come from one component. It stays empty for a kind that
+	// several components notice, because a rule counts all their signals together.
 	Source string `json:"source,omitzero"`
 	// Threshold is the number of signals about the same agent or tool from which the rule applies,
 	// WindowHours the time in which they have to come.
@@ -95,6 +96,8 @@ func (r Rule) fault() string {
 	switch {
 	case !kind.Known():
 		return "pattern.kind: there are no signals of the kind " + string(kind)
+	case r.Pattern.Source != "" && kind.Source() == "":
+		return "pattern.source: several components send signals of this kind, and they count together"
 	case r.Pattern.Source != "" && r.Pattern.Source != kind.Source():
 		return "pattern.source: signals of this kind come from " + kind.Source()
 	case halts != (r.HaltScope != ""):

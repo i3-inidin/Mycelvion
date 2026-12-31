@@ -446,10 +446,11 @@ reports:
   post:
     tags: [Incidents]
     operationId: reportBehaviour
-    summary: Report the behaviour of an agent or a tool
+    summary: Report the behaviour of an agent, a tool or a component of the platform
     description: >
-      Everybody who is signed in may report what an agent or a tool has done. The answer does not say
-      whether there is such an agent or tool, and nobody is shown who reported it (K21 LLD 2.4).
+      Everybody who is signed in may report what an agent or a tool has done, or that something is wrong with
+      a component of the platform. The answer does not say whether there is such an agent or tool, and nobody
+      is shown who reported it (K21 LLD 2.4).
     parameters:
       - $ref: "k01-api.openapi.yaml#/components/parameters/Idempotency"
     requestBody:

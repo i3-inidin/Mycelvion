@@ -24,7 +24,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/tests/standin"
 )
 
-const patience = 20 * time.Second
+// patience is long, because many tests run at the same time.
+const patience = time.Minute
 
 // The people of the tests. The owner and the deputy answer for the agents, the auditor may read everything
 // in the area works, and the outsider works in the area trade.

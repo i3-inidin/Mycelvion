@@ -3,6 +3,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -38,6 +39,7 @@ func publishes(draft, run wire.ID, version string) request {
 }
 
 func TestATestedDraftBecomesAVersion(t *testing.T) {
+	t.Parallel()
 	stage, listener := startWithEvents(t)
 	draft, run := stage.publishable()
 	wanted := publishes(draft.ID, run.ID, "1.0.0")
@@ -72,7 +74,31 @@ func TestATestedDraftBecomesAVersion(t *testing.T) {
 	}
 }
 
+// TestAReportSaysHowOftenTheSameHasFailed is about an agent that does not pass every time. It can be published, but
+// whoever admits it sees that.
+func TestAReportSaysHowOftenTheSameHasFailed(t *testing.T) {
+	t.Parallel()
+	stage := start(t)
+	draft, first := stage.publishable()
+	guesses := standin.Script{Answer: "Order 17 is late."}
+	failed := stage.everyCase(draft, map[string]standin.Script{"searches": guesses})
+	var tried runs.Run
+	stage.must(tries(draft.ID, "searches"), &tried)
+	tried = stage.ends(tried.ID)
+	last := stage.everyCase(draft, map[string]standin.Script{"searches": lookup})
+	if failed.State != runs.Failed || tried.State != runs.Failed || last.State != runs.Passed {
+		t.Fatalf("runs %s, %s and %s", failed.State, tried.State, last.State)
+	}
+	if before := []int{
+		first.Report.FailedBefore, failed.Report.FailedBefore, last.Report.FailedBefore,
+	}; !slices.Equal(before, []int{0, 0, 1}) {
+		t.Errorf("failed before %v", before)
+	}
+	stage.must(publishes(draft.ID, last.ID, "1.0.0"), nil)
+}
+
 func TestAPublishedDraftStaysAsItIs(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	stage.must(publishes(draft.ID, run.ID, "1.0.0"), nil)
@@ -102,6 +128,7 @@ func TestAPublishedDraftStaysAsItIs(t *testing.T) {
 }
 
 func TestOnlyWhatHasPassedIsPublished(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	stage.directory.addVersion(draft.Entry, "1.0.0", ofAgent(nil), nil)
@@ -136,6 +163,7 @@ func TestOnlyWhatHasPassedIsPublished(t *testing.T) {
 }
 
 func TestWhatTheRegistryDoesNotTakeIsNotPublished(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	wanted := publishes(draft.ID, run.ID, "1.0.0")
@@ -155,6 +183,7 @@ func TestWhatTheRegistryDoesNotTakeIsNotPublished(t *testing.T) {
 }
 
 func TestPublishingGoesOnWhereItBrokeOff(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	draft, run := stage.publishable()
 	tested := ofAgent(members{"tools": []string{"crm.search"}})

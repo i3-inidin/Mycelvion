@@ -60,6 +60,19 @@ func TestTheQuestionsSayWhatTheTargetIs(t *testing.T) {
 	}
 }
 
+// K03 takes only a person for an owner and refuses any other question.
+func TestAServiceAccountOwnsNoTarget(t *testing.T) {
+	w, wish := newWorld(t), mail()
+	wish.Call.Token.Subject = "sa-mailroom"
+	if _, err := w.declare(wish); err != nil {
+		t.Fatal(err)
+	}
+	attributes := w.question.Resource.Attributes
+	if owner, owned := attributes["owner"]; owned || attributes["area"] != wire.Area("finance") {
+		t.Errorf("owner %v, attributes %v", owner, attributes)
+	}
+}
+
 func TestAFailureDecidesNothing(t *testing.T) {
 	down := errors.New("no answer")
 	for _, name := range []string{

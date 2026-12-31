@@ -12,6 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - A provider can have its own code for the case that it refuses the caller.
 - Start, settings, health, log and orderly end of a unit.
+- Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
+- A unit lets other components in as soon as it has its certificate, no longer after its whole start. Until its component is there, it answers with `unavailable.starting`.
+- The errors of `Client` name the component that has failed (`Problem::provider`), and `Client::missing` is the error of a component that lacks something of a provider.
 - A second listener for requests that belong to no contract, and the same accounts for them.
 - Reports to K15: measurements (counters, levels and times), steps of runs and log lines, with the names of `k15.telemetry.v1`. Requests carry what K15 does with their code, refusals of agents are counted, and a measurement that differs from the contract is lost.
 - `local_installation`, with which tests let components call each other over real connections. Several installations can share an authority.

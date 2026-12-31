@@ -15,6 +15,8 @@ type Report struct {
 	// The hashes say what was tested. They are in the report because its proof has only the hash of it.
 	ManifestHash wire.Hash `json:"manifest_hash"`
 	SuiteHash    wire.Hash `json:"suite_hash"`
+	// FailedBefore says how often exactly this has failed before. An agent that passes only now and then is not hidden.
+	FailedBefore int `json:"failed_before"`
 
 	Cases     []CaseReport  `json:"cases"`
 	Score     float64       `json:"should_score"`
@@ -130,7 +132,7 @@ func resultOf(about suites.Case, tests []Test) CaseResult {
 // judged returns a run whose tests have all ended with its report and the state that follows from it.
 func (r Run) judged(tests []Test) Run {
 	made := Report{
-		ManifestHash: r.ManifestHash, SuiteHash: r.SuiteHash, Cases: []CaseReport{},
+		ManifestHash: r.ManifestHash, SuiteHash: r.SuiteHash, FailedBefore: r.Plan.FailedBefore, Cases: []CaseReport{},
 		Threshold: r.Plan.Suite.Threshold, Coverage: r.Plan.Shares, Warnings: r.Plan.Warnings, Models: []string{},
 	}
 	for _, about := range r.Plan.Cases() {

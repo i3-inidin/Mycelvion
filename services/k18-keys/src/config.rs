@@ -6,7 +6,7 @@ use std::time::Duration;
 use mycelvion_service::Settings;
 use mycelvion_store::SignIn;
 
-use crate::adapters::openbao::Place;
+use crate::adapters::openbao::{Place, WORKLOAD};
 
 /// The file of the key store for development in the directory that a unit has for its state.
 const KEYS: &str = "keys.json";
@@ -33,6 +33,17 @@ pub enum Store {
     Test(PathBuf),
     /// In `OpenBao`.
     OpenBao(Place),
+}
+
+impl Store {
+    /// Returns the name in the certificate of the program that keeps the keys, if there is one.
+    #[must_use]
+    pub fn workload(&self) -> Option<&'static str> {
+        match self {
+            Self::Test(_) => None,
+            Self::OpenBao(_) => Some(WORKLOAD),
+        }
+    }
 }
 
 /// The settings of the unit.

@@ -44,8 +44,9 @@ GLOBAL_TRIGGERS = {
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change
 # inside any other service affects only that service.
 PLATFORM = re.compile(
-    r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/units\.yml|\.go-version"
-    r"|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)|services/(k02|k03|k13|k14|k18|k22)-"
+    r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/(units|platform)\.yml"
+    r"|\.go-version|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)"
+    r"|services/(k02|k03|k13|k14|k18|k22)-"
 )
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x

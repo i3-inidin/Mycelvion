@@ -2,7 +2,7 @@
 // records it in the index and appends it to the log, and confirms it when both hold it durably. An
 // entry that is not confirmed did not happen for its writer: nothing is kept here to be written later.
 // Those who want something written wait outside (write.go), readers and the patrol work beside the writer
-// (read.go, patrol.go).
+// (read.go, patrol.go). After a loss the chain goes on in a new epoch (begin.go, gate.go).
 package chain
 
 import (
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
@@ -32,13 +33,15 @@ const (
 // Reason says what is wrong when the chain takes no entries.
 type Reason string
 
-// The reasons; each is the reason of a code halted.<reason> and of the event k13.halted.
+// The reasons; each is the reason of a code halted.<reason> and of the event k13.halted. A chain that is
+// Unconfirmed takes entries from some components only.
 const (
 	Log         Reason = "log"
 	Consistency Reason = "consistency"
+	Unconfirmed Reason = "epoch"
 )
 
-// Halt is the error of a chain that takes no entries.
+// Halt is the error of a chain that takes no entries, or none of the one who asks.
 type Halt struct {
 	Reason Reason
 	Cause  error
@@ -77,12 +80,12 @@ type Place struct {
 
 // Chain takes entries one round after the other.
 type Chain struct {
-	// epoch is the one that takes entries, tree its log for writing.
-	epoch
-	tree        Tree
+	// active is the epoch that takes entries. Only the writer changes it, and holds mu for that.
+	active
 	archive     Archive
 	keys        personal.Keys
 	checkpoints Checkpoints
+	draft       func(kind string, fields any) (intake.Draft, error)
 	log         *slog.Logger
 	queue       chan *submission
 	// doubts takes what readers find wrong with log or index.
@@ -96,11 +99,17 @@ type Chain struct {
 	// found. Only the writer uses them.
 	began  beginning
 	traced bool
+	// may is the permission to begin the next epoch, and next is that epoch once its stores are open. Only the
+	// writer uses them.
+	may  Permission
+	next active
 
 	mu   sync.RWMutex
 	head Head
-	// past has the epochs that have ended, the last one first. It does not change after the first time.
+	// past has the epochs that have ended, the last one first. It stays the same as long as the epoch does.
 	past []confirmed
+	// waits says that two people have not confirmed the epoch yet.
+	waits bool
 	// halt is why no entries are taken, or nil, since is when that began; stopped is closed when it
 	// begins.
 	halt    *Halt
@@ -110,12 +119,13 @@ type Chain struct {
 	fault error
 }
 
-// New returns the chain that takes entries for the epoch with a number. It takes nothing until Run has compared
-// the log with the last checkpoint and brought index and log together.
-func New(number uint64, with Ports, log *slog.Logger) *Chain {
+// New returns the chain that takes entries for the epoch with a number, and may begin the next one if that is
+// permitted. It takes nothing until Run has compared the log with the last checkpoint and brought index and log
+// together.
+func New(number uint64, with Ports, may Permission, log *slog.Logger) *Chain {
 	return &Chain{
-		epoch: epoch{number, with.Index, with.Tree}, tree: with.Tree, archive: with.Archive,
-		keys: with.Keys, checkpoints: with.Checkpoints, log: log,
+		active: active{epoch{number, with.Index, with.Tree}, with.Tree}, waits: number > first, may: may,
+		archive: with.Archive, keys: with.Keys, checkpoints: with.Checkpoints, draft: with.Draft, log: log,
 		queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
@@ -123,20 +133,29 @@ func New(number uint64, with Ports, log *slog.Logger) *Chain {
 
 // Head returns the state of the tree after the last confirmed entry.
 func (c *Chain) Head() Head {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.head
+	_, head := c.Position()
+	return head
 }
 
-// Halted returns the halt that keeps the chain from taking entries, with the time since when none is
-// taken, or nil.
+// Position returns the epoch that takes entries and the state of its tree.
+func (c *Chain) Position() (uint64, Head) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.number, c.head
+}
+
+// Halted returns the halt that keeps the chain from taking entries, with the time since when that is so, or nil.
+// A chain whose epoch nobody has confirmed is halted for the platform, although some may write.
 func (c *Chain) Halted() (*Halt, time.Time) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	if c.halt == nil && c.waits {
+		return c.unconfirmed(), c.since
+	}
 	return c.halt, c.since
 }
 
-// Ready returns nil, or the halt that keeps the chain from taking entries.
+// Ready returns nil, or the halt that keeps the chain from taking entries of anybody.
 func (c *Chain) Ready() error {
 	_, err := c.open()
 	return err
@@ -156,7 +175,7 @@ func (c *Chain) open() (<-chan struct{}, error) {
 // anything again, because it cannot know how far the failed round came.
 func (c *Chain) Run(ctx context.Context) error {
 	for {
-		head, err := c.align(ctx)
+		head, err := c.enter(ctx)
 		if err == nil {
 			err = c.probe(ctx)
 		}
@@ -235,6 +254,12 @@ func (c *Chain) resume(head Head) {
 	defer c.mu.Unlock()
 	c.head, c.halt, c.stopped = head, nil, make(chan struct{})
 	c.log.Info("entries are taken", "entries", head.Size)
+	if c.waits {
+		c.log.Warn("two people have to confirm the epoch; until then only those may write whom they need for that")
+	}
+	if c.may.Epoch > c.number {
+		c.log.Warn("no entries are lost, so the permission for a new epoch changes nothing")
+	}
 }
 
 // stop keeps entries out and reports whether the halt says anything new.

@@ -54,27 +54,36 @@ func (c *Chain) Entry(ctx context.Context, number, sequence uint64) (Placed, err
 // Search returns the entries of an epoch that a query selects, in their order, and whether there are more.
 func (c *Chain) Search(ctx context.Context, number uint64, query Query) (found []Placed, more bool, err error) {
 	in, err := c.find(number)
-	if err != nil || query.First >= in.size {
+	if err != nil {
 		return nil, false, err
+	}
+	found, more, err = in.search(ctx, query)
+	if err != nil {
+		return nil, false, c.trouble(err)
+	}
+	return found, more, nil
+}
+
+// search returns the entries that a query selects, in their order, and whether there are more.
+func (e confirmed) search(ctx context.Context, query Query) (found []Placed, more bool, err error) {
+	if query.First >= e.size {
+		return nil, false, nil
 	}
 	limit := query.Limit
 	query.Limit++ // the one too many shows that there are more
-	sequences, err := in.index.Search(ctx, in.size, query)
+	sequences, err := e.index.Search(ctx, e.size, query)
 	if err != nil {
-		return nil, false, c.trouble(err)
+		return nil, false, err
 	}
 	if uint64(len(sequences)) > limit {
 		sequences, more = sequences[:limit], true
 	}
-	found, whole, err := in.page(ctx, sequences)
-	if err == nil {
-		// The index has answered with its rows, so a changed one could show an entry to the wrong reader.
-		err = in.agree(ctx, found)
-	}
+	found, whole, err := e.page(ctx, sequences)
 	if err != nil {
-		return nil, false, c.trouble(err)
+		return nil, false, err
 	}
-	return found, more || !whole, nil
+	// The index has answered with its rows, so a changed one could show an entry to the wrong reader.
+	return found, more || !whole, e.agree(ctx, found)
 }
 
 // page reads entries until a page is full, and reports whether it has all of them.
@@ -110,17 +119,18 @@ func sections(sequences []uint64) []Section {
 	return found
 }
 
-// Tree returns the size and the root of the tree over all confirmed entries of the epoch that takes entries.
-func (c *Chain) Tree(ctx context.Context) (uint64, wire.Hash, error) {
-	in, err := c.find(c.number)
+// Tree returns the tree over all confirmed entries of the epoch that takes entries.
+func (c *Chain) Tree(ctx context.Context) (Signed, error) {
+	all, err := c.epochs()
 	if err != nil {
-		return 0, "", err
+		return Signed{}, err
 	}
+	in := all[0]
 	root, err := in.record.Root(ctx, in.size)
 	if err != nil {
-		return 0, "", c.trouble(doubted(err, Spot{in.number, ofRoot, in.size, 0}))
+		return Signed{}, c.trouble(doubted(err, Spot{in.number, ofRoot, in.size, 0}))
 	}
-	return in.size, root, nil
+	return Signed{in.number, in.size, root}, nil
 }
 
 // Inclusion returns the proof that an entry of an epoch is in its tree when that had a size.

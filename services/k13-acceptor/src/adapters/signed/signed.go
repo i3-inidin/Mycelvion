@@ -8,6 +8,8 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -51,14 +53,14 @@ func New(installation string, calls *client.Client, service *keys.Service) Check
 }
 
 // Latest implements chain.Checkpoints.
-func (c Checkpoints) Latest(ctx context.Context) (chain.Signed, error) {
+func (c Checkpoints) Latest(ctx context.Context, among chain.Which) (chain.Signed, error) {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(purpose))
 	defer cancel()
 	var last struct {
 		Note  string `json:"note"`
 		Epoch uint64 `json:"epoch"`
 	}
-	_, err := c.calls.Call(ctx, "latestCheckpoint", client.Input{}, &last)
+	_, err := c.calls.Call(ctx, "latestCheckpoint", client.Input{Query: queryOf(among)}, &last)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
 		return chain.Signed{}, chain.ErrUnsigned
 	}
@@ -77,5 +79,24 @@ func (c Checkpoints) Latest(ctx context.Context) (chain.Signed, error) {
 	if err != nil {
 		return chain.Signed{}, fmt.Errorf("check the last checkpoint: %w", err)
 	}
+	if among.Epoch > 0 && last.Epoch != among.Epoch || among.Within > 0 && said.Size > among.Within {
+		return chain.Signed{}, fmt.Errorf("k13-checkpoint has answered with the tree of %d entries of epoch %d, "+
+			"which nobody has asked for", said.Size, last.Epoch)
+	}
 	return chain.Signed{Epoch: last.Epoch, Size: said.Size, Root: said.Root}, nil
+}
+
+// queryOf returns the parameters that leave out all other checkpoints.
+func queryOf(among chain.Which) url.Values {
+	query := url.Values{}
+	if among.Epoch > 0 {
+		query.Set("epoch", strconv.FormatUint(among.Epoch, 10))
+	}
+	if among.Within > 0 {
+		query.Set("within", strconv.FormatUint(among.Within, 10))
+	}
+	if among.Stamped {
+		query.Set("stamped", "true")
+	}
+	return query
 }

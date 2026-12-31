@@ -131,6 +131,7 @@ async fn provider_errors_keep_their_origin() {
         assert_eq!(problem.code(), own, "{theirs} {failure:?}");
         let theirs = format!("k09.{theirs}");
         assert_eq!(problem.origin().code, theirs);
+        assert_eq!(problem.provider(), Some("k09"));
         assert_eq!(problem.hops().len(), 1);
         assert_eq!(problem.received().map(Problem::code), Some(theirs.as_str()));
     }
@@ -159,12 +160,10 @@ async fn broken_answers_are_not_used() {
         let address = installation.play("k09", move |_| played(status, media_type, text));
         let provider = Provider::new("k09", &address.await.unwrap(), CONTRACT).unwrap();
         let client = installation.client("k05", provider).await.unwrap();
-        let outcome = read(&client).await;
-        assert_eq!(
-            code(&outcome),
-            "k05.internal.bad_response",
-            "{status} {text}"
-        );
+        let problem = read(&client).await.unwrap_err();
+        let expected = ("k05.internal.bad_response", Some("k09"));
+        let found = (problem.code(), problem.provider());
+        assert_eq!(found, expected, "{status} {text}");
     }
 }
 
@@ -225,14 +224,16 @@ async fn calls_that_cannot_be_made_are_errors() {
     let nobody = Provider::new("k09", "https://127.0.0.1:1", CONTRACT).unwrap();
     let client = installation.client("k05", nobody).await.unwrap();
     let call = Call::start("operations");
-    for (operation, expected) in [
-        ("readNote", "k05.unavailable.provider"),
-        ("readNotes", "k05.internal.unexpected"),
-        ("deleteNote", "k05.internal.unexpected"),
+    for (operation, expected, missing) in [
+        ("readNote", "k05.unavailable.provider", Some("k09")),
+        ("readNotes", "k05.internal.unexpected", None),
+        ("deleteNote", "k05.internal.unexpected", None),
     ] {
         let input = Input::new().path("note", "1");
-        let outcome = client.call(&call, operation, input).await;
-        assert_eq!(code(&outcome), expected, "{operation}");
+        let outcome = client.call::<Value>(&call, operation, input).await;
+        let problem = outcome.unwrap_err();
+        let found = (problem.code(), problem.provider());
+        assert_eq!(found, (expected, missing), "{operation}");
     }
     // It takes connections, but never says anything.
     let mute = TcpListener::bind("127.0.0.1:0").await.unwrap();

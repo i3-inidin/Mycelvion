@@ -98,7 +98,7 @@ An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target
 |---|---|
 | Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
 | Tool | The tool that reaches it; a declaration with another tool is denied |
-| Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal |
+| Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal, if that is a person. A service account owns nothing; the rules of its area say what it may do |
 | Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
 
 A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
@@ -135,6 +135,8 @@ The declaration is stored and in K13 before the first question, and the decision
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
+
+A declaration for another step than that of its token is also an event for K21 (`k11.step.refused`, K02 LLD part 2, 4): the agent, or whoever has its token, wants something that the plan does not name. A token that is shown twice is no such event at K11, because `declare` and `execute` both show it (3.5).
 
 ### 3.2 Rulebook
 
@@ -270,11 +272,11 @@ As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and th
 
 | Answer | Meaning | Execution |
 |---|---|---|
-| An error (problem) | Nothing was sent | `failed` |
+| An error (problem), or no connection to the adapter | Nothing was sent | `failed` |
 | `done` | The tool has confirmed the action | `done` |
 | `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
 | `blocked` | A guardian has stopped it | `blocked`, under the condition above |
-| `unresolved`, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
+| `unresolved`, an error 500, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
 
@@ -368,4 +370,5 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
+| K21 hears of a declaration for another step (3.1) | Only `system.refused` says it | The event is newer than this part of the code |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

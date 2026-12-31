@@ -17,10 +17,9 @@ type Records interface {
 	// Areas returns the area of each of these objects, also of one that is deleted. What nobody knows is
 	// missing.
 	Areas(ctx context.Context, objects []wire.ID) (map[wire.ID]wire.Area, error)
-	// Items returns those of the objects that are not deleted.
-	Items(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Object, error)
-	// Hold makes the current change the only one of an item until it ends.
-	Hold(ctx context.Context, source wire.ID, name string) error
+	// HoldItems makes the current change the only one of these objects until it ends, and returns those that
+	// are not deleted.
+	HoldItems(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Object, error)
 	// Deleted returns the deletions of those of the objects that are deleted.
 	Deleted(ctx context.Context, objects []wire.ID) ([]knowledge.Deletion, error)
 }
@@ -63,7 +62,8 @@ func (s *Service) Erase(
 				problem.WithCause(errors.New("an object belongs to another area")))
 		}
 	}
-	if err := s.hold(ctx, wanted); err != nil {
+	there, err := s.Records.HoldItems(ctx, wanted)
+	if err != nil {
 		return nil, err
 	}
 	result := &Result{}
@@ -72,13 +72,10 @@ func (s *Service) Erase(
 	}
 	var left []wire.ID
 	for _, object := range wanted {
-		gone := slices.ContainsFunc(result.Erased, func(deletion knowledge.Deletion) bool {
-			return deletion.Object == object
-		})
-		if _, known := areas[object]; known && !gone {
-			left = append(left, object)
-		} else if !gone {
+		if _, known := areas[object]; !known {
 			result.Unknown = append(result.Unknown, object)
+		} else if _, is := there[object]; is {
+			left = append(left, object)
 		}
 	}
 	if len(left) > 0 {
@@ -89,23 +86,4 @@ func (s *Service) Erase(
 		result.Erased = append(result.Erased, now...)
 	}
 	return result, nil
-}
-
-// hold makes the current change the only one of these objects. Everybody takes several of them in the same
-// order, so nobody waits for somebody who waits in turn.
-func (s *Service) hold(ctx context.Context, objects []wire.ID) error {
-	items, err := s.Records.Items(ctx, objects)
-	if err != nil {
-		return err
-	}
-	for _, object := range objects {
-		item, there := items[object]
-		if !there {
-			continue
-		}
-		if err := s.Records.Hold(ctx, item.Source, item.Name); err != nil {
-			return err
-		}
-	}
-	return nil
 }

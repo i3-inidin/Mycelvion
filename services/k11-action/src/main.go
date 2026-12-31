@@ -82,8 +82,8 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*parts, e
 	desk := &declaration.Desk{
 		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(), Books: product,
 		Limits: limits, Proofs: proofs.New(chain), Log: base.Log, Now: time.Now,
-		Tokens: tokens.New(kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))),
-			keys.Signer(tokens.Purpose), base.Catalogue),
+		Tokens: tokens.New(
+			kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))), keys, base.Catalogue),
 	}
 	tools := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))), base.Catalogue)
 	if err := tools.Watch(bus); err != nil {

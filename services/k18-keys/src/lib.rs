@@ -66,6 +66,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let (entries, writer) = Entries::new(Arc::clone(table.access()));
     base.run("journal", writer);
     let journal: Arc<dyn Journal> = Arc::new(entries);
+    let key_store = config.store.workload();
     let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let ports = Ports {
         table,
@@ -79,7 +80,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     };
     let rules = Rules::parse(api::RULES)?;
     let facade = Arc::new(Facade::new(rules, config.backups, ports));
-    look_after_store(base, &facade).await;
+    look_after_store(base, &facade, key_store).await;
     look_after_evidence(base, &facade).await?;
     take_over(base, "upkeep", &facade, |facade| {
         Box::pin(facade.keep_house())
@@ -112,12 +113,19 @@ fn store(base: &Base, chosen: Store) -> Result<Arc<dyn KeyStore>, Cause> {
 }
 
 /// Lets the key store show what it can do, now and as long as the unit runs. Without any key that
-/// works the unit is not ready.
-async fn look_after_store(base: &Base, facade: &Arc<Facade>) {
+/// works the unit is not ready, and its health names the program that keeps the keys.
+async fn look_after_store(base: &Base, facade: &Arc<Facade>, program: Option<&'static str>) {
     facade.look_after_store().await;
     base.run("key store", watch_store(Arc::clone(facade)));
-    let watched = Arc::clone(facade);
-    base.health.add("key store", move || watched.outage());
+    let (watched, catalogue) = (Arc::clone(facade), Arc::clone(&base.catalogue));
+    base.health.add("key store", move || {
+        let reason = watched.outage()?;
+        let problem = catalogue.problem("halted.store").because(reason);
+        Some(match program {
+            Some(program) => problem.with_provider(program),
+            None => problem,
+        })
+    });
     let watched = Arc::clone(facade);
     base.health
         .add_notice("not served", move || watched.unserved());

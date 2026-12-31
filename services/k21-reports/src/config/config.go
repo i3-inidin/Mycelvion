@@ -49,6 +49,7 @@ type document struct {
 		ResolveExecutionHours    int                    `json:"resolve_execution_hours"`
 		RenewAdmissionDays       int                    `json:"renew_admission_days"`
 		ConfirmRevalidationHours int                    `json:"confirm_revalidation_hours"`
+		ReviewLegalHoldDays      int                    `json:"review_legal_hold_days"`
 	} `json:"obligations"`
 }
 
@@ -107,6 +108,7 @@ func (d *document) configuration(merged []rules.Setting) Configuration {
 		Deadlines: obligations.Deadlines{
 			Acknowledge: acknowledge, ResolveExecution: hours(set.ResolveExecutionHours),
 			ConfirmRevalidation: hours(set.ConfirmRevalidationHours),
+			ReviewLegalHold:     hours(24 * set.ReviewLegalHoldDays),
 		},
 		RenewAdmission: hours(24 * set.RenewAdmissionDays),
 	}

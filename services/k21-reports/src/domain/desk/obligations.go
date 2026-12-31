@@ -80,6 +80,13 @@ func (i *Intake) Met(ctx context.Context, kind obligations.Kind, reference strin
 	return i.keeper.Within(ctx, func(ledger Ledger) error { return ledger.Meet(ctx, kind, reference) })
 }
 
+// ReviewDue notes that people have to look whether a legal hold is still needed.
+func (i *Intake) ReviewDue(ctx context.Context, hold wire.ID, area wire.Area, due time.Time) error {
+	return i.keeper.Within(ctx, func(ledger Ledger) error {
+		return ledger.Owe(ctx, i.times.Review(hold, area, due))
+	})
+}
+
 // Reassigned notes that an agent has an owner and a responsible person again. They answer for its open
 // incidents from now on, so K02 is asked again who they are.
 func (i *Intake) Reassigned(ctx context.Context, agent wire.Pseudonym) error {

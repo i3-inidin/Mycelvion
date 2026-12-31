@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.21.0 (review of the
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.22.0 (quality runs; review of the
 // configuration and pilot mode; tasks of a workflow for the members of a group; administration of
 // agents and service accounts; space of a document, an agent that acts need not say whether it is
 // listed; approving referred actions and administration of the rules of K11; data requests and legal
@@ -126,6 +126,9 @@ namespace Mycelvion {
     area: Area,
   };
   entity IdentityScope = {      // agents, delegations and service accounts of one area (K02 LLD part 5)
+    area: Area,
+  };
+  entity QualityScope = {       // quality runs and pilot targets of one area (K15 LLD 4)
     area: Area,
   };
   entity PrivacyScope = {       // data requests and legal holds of one area (K17 LLD 3)
@@ -300,6 +303,11 @@ namespace Mycelvion {
   action "identity.read", "identity.manage", "identity.approve" appliesTo {
     principal: [Person],
     resource: [IdentityScope],
+    context: RequestContext,
+  };
+  action "quality.read", "quality.manage" appliesTo {   // see quality runs and pilot targets; start a run (K15 LLD 4)
+    principal: [Person],
+    resource: [QualityScope],
     context: RequestContext,
   };
   action "privacy.read", "privacy.manage" appliesTo {   // see how data is processed (K17 LLD 4); data requests of other people: open, see, decide (K17 LLD 3.3)

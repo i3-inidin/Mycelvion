@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	purpose = "k09.data"
 	// What of a revision is sealed; neither can stand in for the other.
 	ofContent     = "content"
 	ofDescription = "description"
@@ -40,7 +39,7 @@ func NewKeeper(service *keys.Service, store *Store, catalogue *problem.Catalogue
 func (k *Keeper) Keep(
 	ctx context.Context, area wire.Area, revision *knowledge.Revision, content []byte, described knowledge.Description,
 ) error {
-	key, err := k.keys.NewDataKey(ctx, purpose, "", binding(revision))
+	key, err := k.keys.NewDataKey(ctx, knowledge.Sealing, "", binding(revision))
 	if err != nil {
 		return err
 	}

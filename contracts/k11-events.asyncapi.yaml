@@ -8,7 +8,7 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.7.0"
+  version: "0.8.0"
   description: "K11 referrals, findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain\
     \ references and codes, never content.\n"
   license:
@@ -39,6 +39,8 @@ channels:
         $ref: "#/components/messages/ExecutionUnresolved"
       reconciliation:
         $ref: "#/components/messages/ReconciliationFinding"
+      stepRefused:
+        $ref: "#/components/messages/StepRefused"
   outcomes:
     address: mycelvion.k11.outcomes
     messages:
@@ -52,7 +54,8 @@ channels:
 operations:
   publishFindings:
     action: send
-    description: "K11 publishes these events on mycelvion.k11.findings: rejected, unresolved and reconciliation."
+    description: "K11 publishes these events on mycelvion.k11.findings: rejected, unresolved, reconciliation and\
+      \ step refused."
     channel:
       $ref: "#/channels/findings"
   publishOutcomes:
@@ -245,6 +248,15 @@ components:
                   type: string
                 receipt:
                   $ref: "common.yaml#/$defs/Id"
+    StepRefused:
+      name: k11.step.refused
+      summary: Somebody has shown the step token of an agent a second time, or for another step
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              $ref: "k02-identity.plans.schemas.yaml#/$defs/StepRefusal"
     ExecutionDone:
       name: k11.execution.done
       payload:

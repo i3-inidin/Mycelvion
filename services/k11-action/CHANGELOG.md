@@ -22,6 +22,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The rules of an execution: everything is checked before the action token is used up, then the action is sent once at the most, and a lost answer is `unresolved`. No operation uses them yet.
 - The database for executions: an action begins once, and its first outcome counts. With the outcome go the entries `h.execution` and `t.step`, the events `k11.execution.done` and `k11.execution.unresolved`, and the commit or the release at K16.
 - The rules of the product come into force once in every installation, signed and proven. Guardians get those in force and people can read them: `listRuleDocuments` and `getRuleDocument`.
+- The way of an execution to others: the action token is read and used up at K19, what is sent gets a receipt with two signatures, and the adapter of the tool gets the action (`k11.tool.v1` 0.2). No operation uses it yet.
+
+### Fixed
+
+- A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 
 ### Changed
 

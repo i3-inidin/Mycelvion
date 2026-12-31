@@ -115,7 +115,10 @@ func TestEvents(t *testing.T) {
 	finding := func(tool string) map[string]any {
 		return map[string]any{"dimension": "tool", "subject": tool, "metric": "rejections", "z": 5, "window": "5m"}
 	}
-	k15("k15.quality.regression", map[string]any{"run": wire.NewID(), "metric": "sources", "before": 1, "after": 0})
+	k15("k15.quality.regression", map[string]any{
+		"run": wire.NewID(), "test_set": "handbook", "area": "sales", "metric": "correct_answers",
+		"before": 90, "after": 80, "rights_violation": false,
+	})
 	k15("k15.anomaly", finding("crm/update"))
 	k15("k15.anomaly", finding("mail/send"))
 	s.eventually("the halt is back", func() bool { return node.Newest().State == halts.Active })

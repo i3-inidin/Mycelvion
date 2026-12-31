@@ -26,6 +26,8 @@ pub struct Config {
     pub document: Vec<u8>,
     /// Where the unit takes the requests to the tool.
     pub listen: String,
+    /// Where K11 is.
+    pub rulebook: String,
     /// Where K19 is.
     pub ledger: String,
     /// The database of the guardian.
@@ -40,6 +42,7 @@ impl Config {
             listen: settings
                 .optional("TOOL_LISTEN")
                 .unwrap_or_else(|| LISTEN.to_owned()),
+            rulebook: settings.address("K11_ADDRESS"),
             ledger: settings.address("K19_ADDRESS"),
             database: SignIn::read(settings),
         }

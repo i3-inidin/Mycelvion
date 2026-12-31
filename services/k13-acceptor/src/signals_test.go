@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,15 +17,21 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 )
 
 // signals is the subject on which K14 hears from K13.
 const signals = "mycelvion.k13.state"
 
-// listen starts a unit in the place of K14 and returns what it hears.
-func (a *acceptor) listen(to *eventstest.Transport) <-chan string {
+// listen starts a unit in the place of K14 and returns what it hears from the unit, which has not started yet.
+func (a *acceptor) listen() <-chan string {
 	a.t.Helper()
+	carrier := eventstest.Start(a.t, a.kernel.Installation,
+		transport.Unit{Workload: workload, Publishes: api.Events},
+		transport.Unit{Workload: "k14", Watches: []transport.Follow{{Provider: api.Events, Subject: signals}}})
+	maps.Copy(a.settings, carrier.Settings())
 	heard := make(chan string, 1000)
 	build := func(_ context.Context, base *unit.Base) error {
 		bus, err := events.Connect(base, nil)
@@ -35,7 +42,7 @@ func (a *acceptor) listen(to *eventstest.Transport) <-chan string {
 			heard <- event.Type + " " + string(event.Data)
 		})
 	}
-	if _, err := unittest.Run(a.t, a.kernel.Installation, "k14", to.Settings(), build); err != nil {
+	if _, err := unittest.Run(a.t, a.kernel.Installation, "k14", carrier.Settings(), build); err != nil {
 		a.t.Fatal(err)
 	}
 	return heard
@@ -59,11 +66,7 @@ func hears(t *testing.T, heard <-chan string, wanted string) {
 
 func TestK14HearsWhetherEntriesAreTaken(t *testing.T) {
 	k13 := prepare(t)
-	carrier := eventstest.Start(t, k13.kernel.Installation,
-		transport.Unit{Workload: workload, Publishes: api.Events},
-		transport.Unit{Workload: "k14", Watches: []transport.Follow{{Provider: api.Events, Subject: signals}}})
-	maps.Copy(k13.settings, carrier.Settings())
-	heard := k13.listen(carrier)
+	heard := k13.listen()
 	k13.run()
 	k13.Address()
 	k13.three(servicetest.Run(t), "first")
@@ -75,6 +78,25 @@ func TestK14HearsWhetherEntriesAreTaken(t *testing.T) {
 	})
 	hears(t, heard, `k13.heartbeat {"acceptor":"ready","size":3}`)
 	k13.healthIs(state{"ready", "ready", 1, 3})
+}
+
+// All entries are lost, and a new epoch begins. K14 stops everybody until two people have released its halt.
+func TestK14HearsThatANewEpochWaitsForTwoPeople(t *testing.T) {
+	k13 := prepare(t)
+	k13.signed.Sign(chain.Signed{Epoch: 1, Size: 3, Root: wire.SHA256([]byte("the tree before the restore"))})
+	k13.permit(2)
+	heard := k13.listen()
+	k13.run()
+	hears(t, heard, `k13.halted {"reason":"epoch"}`)
+	hears(t, heard, `k13.heartbeat {"acceptor":"halted","size":1}`)
+	k13.healthIs(state{"halted", "ready", 2, 1})
+	notices := strings.Join(k13.Report().Notices, "; ")
+	if !strings.Contains(notices, "two people have not confirmed epoch 2") {
+		t.Errorf("an administrator reads %q", notices)
+	}
+	k13.confirm()
+	hears(t, heard, `k13.heartbeat {"acceptor":"ready","size":2}`)
+	k13.healthIs(state{"ready", "ready", 2, 2})
 }
 
 // state is Health in the contract.
