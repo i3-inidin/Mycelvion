@@ -36,6 +36,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A unit can tell a caller from outside with a code of its own what they have to do, such as signing in.
 - An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.
 - A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
+- `containertest`: a second way to a program that can break without a word (`Container.Join`).
 - A part of a unit can wait until the unit is ready for the first time.
 - Every unit tells the readiness check and K15 whether it can do its work, since when, and for which components it waits (`k18.unit-health.v1`).
 

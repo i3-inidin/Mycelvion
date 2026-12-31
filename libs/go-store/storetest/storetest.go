@@ -28,6 +28,7 @@ const (
 	image = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
 	// workload is the name in the server's certificate.
 	workload  = "k18-database"
+	port      = 5432
 	startWait = 30 * time.Second
 
 	access = "local all all trust\nhostssl all all all scram-sha-256 clientcert=verify-ca\n"
@@ -77,6 +78,28 @@ func Outage(t *testing.T, during func()) {
 		}
 	}()
 	during()
+}
+
+// Vanishing changes settings so that they lead to the server on a way of its own, and returns a function
+// that ends this way without a word, as if the server had lost its power. For other tests it goes on.
+func Vanishing(t *testing.T, settings map[string]string) (vanish func()) {
+	t.Helper()
+	way, err := running.Join(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := way.Remove(); err != nil {
+			t.Error(err)
+		}
+	})
+	settings["DATABASE_ADDRESS"] = way.Address
+	return func() {
+		t.Helper()
+		if err := way.Break(); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // Settings creates an empty database and returns the settings with which a unit opens it.
@@ -141,7 +164,7 @@ func launch(t *testing.T, installation *servicetest.Installation) *database {
 	}
 	files, password := installation.Files(workload), rand.Text()
 	container, err := containertest.Run(containertest.Program{
-		Image: image, Port: 5432,
+		Image: image, Port: port,
 		Files: map[string][]byte{
 			"server.crt": files.Certificate, "server.key": files.Key, "anchor.crt": files.Anchor,
 			"access.conf": []byte(access),
