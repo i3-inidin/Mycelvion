@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.15 |
+| **Version** | 31 Dec 2026, draft 0.16 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -107,6 +107,8 @@ sequenceDiagram
 3. **The way back.** The attempt goes with its first use. Its `state` must be the one that comes back, and `iss` the address of K02 (RFC 9207). So nobody can let another person finish a sign-in that they have begun themselves, and a second click does nothing.
 4. **The code.** K01 redeems it and checks the id_token: signature with K02's keys, issuer, its own `client_id` as the audience, and the `nonce` of the attempt.
 5. **The session.** K01 keeps the session, writes `k01.session` (`started`), and only then sends the cookie. If an entry cannot be written, nobody ever learns the value of the cookie, so there is no session.
+
+**Only the person or the application begins a sign-in.** A link on a page of somebody else could lead to `/sign-in`. From another site the browser sends no `Strict` cookie, so K01 would not know the session that the new one replaces: the person would find themselves in another area, and the old session would stay open. From another host of the same site it would end a session that the person wants to keep. So when the browser says that another site or host has sent it (`Sec-Fetch-Site: cross-site` or `same-site`), K01 begins nothing and leads it to the page of the application (`return_to`). The application asks for its session itself (section 3): whoever is signed in stays so, and everybody else sees the way to sign in. A browser that does not send this header gets a sign-in.
 
 **The key belongs to the attempt,** not to an instance of K01, because the browser may come back to another instance. The tokens of the session are bound to the key of the instance that asks for them. This key is only in its memory: K02 takes an id_token from every instance of the unit (K02 LLD part 4, 4).
 
