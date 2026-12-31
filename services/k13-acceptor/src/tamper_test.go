@@ -42,7 +42,7 @@ func TestChangesInStorageHaltTheUnit(t *testing.T) {
 		count int
 	}{
 		"an entry that nobody reads":          {alter, false, 4},
-		"an entry of an epoch that has ended": {alter, true, 2},
+		"an entry of an epoch that has ended": {alter, true, 3},
 		"entries that are gone": {func(volume *os.Root, _ []byte) error {
 			return volume.Remove(bundle)
 		}, false, 4},
@@ -52,7 +52,7 @@ func TestChangesInStorageHaltTheUnit(t *testing.T) {
 			unit.three(servicetest.Run(t), "first")
 			unit.end()
 			if test.ended {
-				unit.begin(3)
+				unit.renew()
 			}
 			volume := unit.volume()
 			content, err := volume.ReadFile(bundle)

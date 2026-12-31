@@ -74,7 +74,7 @@ func TestWhoWritesBeforeAnEpochIsConfirmed(t *testing.T) {
 				t.Errorf("%s: %v", component, err)
 			}
 		}
-		if size := running.Head().Size; size != uint64(1+len(needed)) || running.Ready() != nil {
+		if size := running.Head().Size; size != 1+uint64(len(needed)) || running.Ready() != nil {
 			t.Errorf("%d entries, %v", size, running.Ready())
 		}
 		batch := []intake.Draft{by("k02", "b"), by("k05", "b")}

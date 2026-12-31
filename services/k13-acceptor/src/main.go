@@ -83,7 +83,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 
 // open opens index and log, and runs the chain over them.
 func open(
-	ctx context.Context, base *unit.Base, settings config.Settings, owned *keys.Service, rules *intake.Rules,
+	ctx context.Context, base *unit.Base, settings config.Settings, service *keys.Service, rules *intake.Rules,
 ) (*chain.Chain, error) {
 	entries, err := index.Open(ctx, base)
 	if err != nil {
@@ -96,8 +96,8 @@ func open(
 	provider := signed.Provider(settings.CheckpointAddress)
 	calls := client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
 	evidence := chain.New(log.Epoch(), chain.Ports{
-		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(owned),
-		Checkpoints: signed.New(base.Name.Installation, calls, owned),
+		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(service),
+		Checkpoints: signed.New(base.Name.Installation, calls, service),
 		Draft: func(kind string, fields any) (intake.Draft, error) {
 			return rules.Own(base.Name, kind, fields)
 		},

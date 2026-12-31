@@ -23,8 +23,8 @@ func (a *acceptor) attempt(key string) func() string {
 	}
 }
 
-// sign signs the tree of now, as k13-checkpoint does.
-func (a *acceptor) sign() {
+// sign signs the tree of now, as k13-checkpoint does, and returns it.
+func (a *acceptor) sign() chain.Signed {
 	a.t.Helper()
 	var head struct {
 		Epoch uint64    `json:"epoch"`
@@ -36,6 +36,7 @@ func (a *acceptor) sign() {
 		a.t.Fatal(err)
 	}
 	a.signed.Sign(chain.Signed(head))
+	return chain.Signed(head)
 }
 
 func TestTheUnitGoesOnFromTheLastCheckpoint(t *testing.T) {

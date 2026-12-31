@@ -148,7 +148,7 @@ var refusals = map[string]struct {
 	change func(*state)
 	says   string
 }{
-	"nobody permits it":            {func(s *state) { s.may = chain.Permission{} }, "the log has 2 entries"},
+	"nobody permits it":             {func(s *state) { s.may = chain.Permission{} }, "the log has 2 entries"},
 	"the one after it is permitted": {func(s *state) { s.may = permission(3) }, "the next one is epoch 2"},
 	"this one is permitted":         {func(s *state) { s.may = permission(1) }, "the next one is epoch 2"},
 	"the permission has ended":      {func(s *state) { s.may.Until = time.Now() }, "the permission has ended"},

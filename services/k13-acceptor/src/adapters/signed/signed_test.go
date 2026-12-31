@@ -2,6 +2,7 @@ package signed_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
@@ -53,7 +54,7 @@ func TestTheLastCheckpointAmongSome(t *testing.T) {
 	checkpoints, register, _ := open(t)
 	trees := make([]chain.Signed, 0, 5)
 	for _, place := range [][2]uint64{{1, 4}, {1, 9}, {1, 12}, {2, 3}, {2, 5}} {
-		made := chain.Signed{Epoch: place[0], Size: place[1], Root: wire.SHA256([]byte{byte(len(trees))})}
+		made := chain.Signed{Epoch: place[0], Size: place[1], Root: wire.SHA256([]byte(fmt.Sprint(place)))}
 		trees = append(trees, made)
 		register.Sign(made)
 		if made.Size == 9 {
