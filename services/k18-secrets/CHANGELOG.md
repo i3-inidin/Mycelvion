@@ -13,3 +13,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - After the evidence chain has lost entries and begun a new epoch, a destruction in it counts for versions of the epoch before, and new values can be stored. **No installation has run the versions before in a new epoch, so nothing looks for destructions that they would have skipped there more than an hour ago.**
+- A destruction that the evidence chain has kept is completed also when the chain has lost other entries and begun a new epoch before the next comparison, and after a restore.

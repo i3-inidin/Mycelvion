@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -162,12 +163,25 @@ func TestWithoutEvidenceNothingIsDestroyed(t *testing.T) {
 
 func TestARestoredDatabaseGivesNothingBack(t *testing.T) {
 	t.Parallel()
+	restoreWith(t, func(*trusttest.Chain) {})
+}
+
+func TestALossOfTheChainGivesNothingBackEither(t *testing.T) {
+	t.Parallel()
+	restoreWith(t, func(chain *trusttest.Chain) { chain.Lose(len(chain.Entries(""))) })
+}
+
+// restoreWith puts back a database from before conversations have ended, after something has happened to the
+// evidence chain.
+func restoreWith(t *testing.T, happens func(chain *trusttest.Chain)) {
+	t.Helper()
 	stage := start(t)
 	stage.privacy.Hold(ben, "k05")
 	gone, held, kept := stage.begin(anna), stage.begin(ben), stage.begin(anna)
 	stage.execute("CREATE TABLE backup AS SELECT * FROM conversation")
 	stage.call(anna, "deleteConversation", about(gone), nil)
 	stage.call(ben, "deleteConversation", about(held), nil)
+	happens(stage.Chain)
 	stage.restart("DELETE FROM conversation", "INSERT INTO conversation SELECT * FROM backup",
 		"UPDATE replay SET known = known - interval '1 hour'")
 	if !slices.Contains(stage.unit.Log.Messages(), "the database had conversations that have ended") {

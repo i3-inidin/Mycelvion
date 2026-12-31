@@ -102,7 +102,11 @@ func (s *Store) Destroy(ctx context.Context, conversation wire.ID) (bool, error)
 }
 
 // Repeat implements endings.Store.
-func (s *Store) Repeat(ctx context.Context, ending endings.Ending) (bool, error) {
+func (s *Store) Repeat(ctx context.Context, ending endings.Ending, destroyed bool) (bool, error) {
+	if destroyed {
+		changed, err := s.change(ctx, deleteConversation, string(ending.Conversation))
+		return changed > 0, err
+	}
 	changed, err := s.change(ctx, repeatEnding, string(ending.Conversation), s.Now(), string(ending.Reason))
 	return changed > 0, err
 }
@@ -112,6 +116,12 @@ func (s *Store) Known(ctx context.Context) (time.Time, error) {
 	var known time.Time
 	err := s.database.Read(ctx, func(tx pgx.Tx) error { return tx.QueryRow(ctx, selectKnown).Scan(&known) })
 	return known, err
+}
+
+// KnowUntil implements endings.Store.
+func (s *Store) KnowUntil(ctx context.Context, until time.Time) error {
+	_, err := s.change(ctx, updateKnown, until)
+	return err
 }
 
 // change runs one statement and returns how many rows it has changed.

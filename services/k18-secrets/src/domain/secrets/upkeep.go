@@ -55,7 +55,8 @@ type reading struct {
 	ended []Proven
 	// since has for every version that was stored before the reading, by the hash of the entry that proves its
 	// creation, which of the destructions is the first after it. It is the first of all when the reading has
-	// not met the creation, because then that is further back, or in an earlier epoch of the chain.
+	// not met the creation, because then that is further back. If the chain has lost it instead, or its clock was
+	// set back, a value in force can be destroyed. The other way round one could stay that was destroyed.
 	since map[wire.Hash]int
 }
 

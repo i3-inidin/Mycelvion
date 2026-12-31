@@ -105,6 +105,22 @@ func TestAComponentReadsAllEpochs(t *testing.T) {
 	}
 }
 
+// After a restore a component repeats what it has proven, also before a loss of the chain.
+func TestAComponentFindsItsEntriesSinceATime(t *testing.T) {
+	follower := newFollower(t)
+	follower.add(4)
+	time.Sleep(2 * time.Millisecond)
+	since := time.Now()
+	expected := follower.add(4)
+	follower.chain.Lose(8)
+	expected = append(expected, follower.add(4)...)
+	follower.chain.Lose(4)
+	err := follower.Since(follower.ctx, "f.access", since, follower.take)
+	if err != nil || !slices.Equal(follower.found, expected) {
+		t.Errorf("found %v instead of %v, %v", follower.found, expected, err)
+	}
+}
+
 // Whoever cannot take an entry gets it again, wherever it stands.
 func TestAnEntryThatWasNotTakenComesAgain(t *testing.T) {
 	follower := newFollower(t)

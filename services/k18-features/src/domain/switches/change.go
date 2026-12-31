@@ -79,6 +79,28 @@ type Change struct {
 	Time     wire.Timestamp
 }
 
+// changed has the areas in which some features were changed. A feature that a release has added was changed in
+// every area, which has an empty name here.
+type changed map[string]map[wire.Area]bool
+
+// add notes a change.
+func (c changed) add(change Change) {
+	if c[change.Feature] == nil {
+		c[change.Feature] = map[wire.Area]bool{}
+	}
+	if change.Kind == Added {
+		c[change.Feature][""] = true
+	}
+	for _, area := range change.Areas {
+		c[change.Feature][area] = true
+	}
+}
+
+// has reports whether a feature was changed in an area.
+func (c changed) has(feature string, area wire.Area) bool {
+	return c[feature][area] || c[feature][""]
+}
+
 // Switch is the state of a feature in one area.
 type Switch struct {
 	Feature string    `json:"feature"`
