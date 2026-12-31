@@ -17,6 +17,8 @@ import (
 const (
 	// restoreType is the type of the entry with which every epoch after the first one begins.
 	restoreType = "system.restore"
+	// acceptor is the name in the certificate of the only unit that writes that entry.
+	acceptor = "k13"
 	// late is how long before that entry a time stamp can have come without being named there. The acceptor asks
 	// which one was the last and then writes the entry, while this unit goes on asking for time stamps.
 	late = time.Hour
@@ -108,6 +110,7 @@ func (s *Signer) begins(ctx context.Context, tree Tree) (restore, error) {
 	}
 	var entry struct {
 		Type   string         `json:"type"`
+		Source string         `json:"source"`
 		Time   wire.Timestamp `json:"time"`
 		Fields restore        `json:"fields"`
 	}
@@ -115,6 +118,10 @@ func (s *Signer) begins(ctx context.Context, tree Tree) (restore, error) {
 	if err != nil || entry.Type != restoreType || entry.Time.IsZero() || entry.Fields.Epoch != tree.Epoch {
 		return restore{}, fmt.Errorf("%w: epoch %d does not begin with an entry %s about itself", ErrContradiction,
 			tree.Epoch, restoreType)
+	}
+	if entry.Source != "spiffe://"+s.installation+"/"+acceptor {
+		return restore{}, fmt.Errorf("%w: the first entry of epoch %d is by %.120q, and only %s may write it",
+			ErrContradiction, tree.Epoch, entry.Source, acceptor)
 	}
 	entry.Fields.written = entry.Time
 	return entry.Fields, nil

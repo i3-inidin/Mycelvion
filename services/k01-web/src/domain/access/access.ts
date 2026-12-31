@@ -5,9 +5,6 @@ import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import { type News, Watch } from "./watch.ts";
 
-/** Milliseconds for which this page signs out again after the end, unless another tab has news. */
-const OWN_END = 120_000;
-
 /** When a session ends if nobody does anything. */
 export interface End {
   /** The time by the clock of this device. */
@@ -71,6 +68,11 @@ export interface Sessions {
   choose(area: string): Promise<Session>;
   /** Ends the session. */
   end(): Promise<void>;
+  /**
+   * Ends the session if its time is over by the clock of K01. Returns whether there is none any
+   * more; if not, a session goes on, of this page or of a later sign-in.
+   */
+  endIfOver(): Promise<boolean>;
   /** Keeps to the session as it is now: an answer that still comes may be about another one. */
   hold(): void;
   /** Forgets what is left of a session that has ended, also if an answer about it still comes. */
@@ -93,6 +95,12 @@ export interface Tab {
   tellOthers(news: News): void;
 }
 
+/** What K01 has said about a session. Without one and without a trouble there is none. */
+interface Found {
+  readonly session?: Session;
+  readonly trouble?: Trouble;
+}
+
 /** Leads people into the application and out of it. */
 export class Access {
   /** What there is to show now. */
@@ -101,8 +109,6 @@ export class Access {
   readonly watch: Watch;
   readonly #sessions: Sessions;
   readonly #tab: Tab;
-  /** Until when the session that has ended here can only be the one of this page. */
-  #ownUntil = 0;
 
   constructor(sessions: Sessions, tab: Tab) {
     this.#sessions = sessions;
@@ -174,10 +180,15 @@ export class Access {
 
   /**
    * Goes on in another area. The application begins anew then, because everything in it belongs to
-   * the area before (I-15). Returns why the person has to stay where they are, if they have to.
+   * the area before (I-15). Returns what did not work. The person is not always still in the area
+   * before then: as long as the watch is unsure, nobody knows.
    */
-  chooseArea(area: string): Promise<Trouble | undefined> {
-    return this.watch.waitFor(() => this.#sessions.choose(area));
+  async chooseArea(area: string): Promise<Trouble | undefined> {
+    const trouble = await this.watch.waitFor(() => this.#sessions.choose(area));
+    if (trouble !== undefined) {
+      this.watch.lookAfter(trouble);
+    }
+    return trouble;
   }
 
   /** Finds out what has changed while nobody was at this tab or the device had no connection. */
@@ -190,31 +201,15 @@ export class Access {
   hear(news: News): void {
     this.watch.hear(news);
     if (news === "changed") {
-      this.#ownUntil = 0;
       void this.endAgain();
       void this.#lookForSession();
     }
   }
 
-  /**
-   * Tries again to end a session at K01 of which nobody has confirmed the end. After a while the
-   * session may live on in another tab, so the application only ends it then if K01 knows none.
-   */
+  /** Tries again to end a session at K01 of which nobody has confirmed the end. */
   async endAgain(): Promise<void> {
-    if (!this.#isUnconfirmed()) {
-      return;
-    }
-    const found = Date.now() < this.#ownUntil ? undefined : await this.#find();
-    if (!this.#isUnconfirmed()) {
-      return;
-    }
-    if (found?.session !== undefined) {
-      this.#open(found.session);
-      return;
-    }
-    const trouble = found?.trouble ?? (await this.#end());
     if (this.#isUnconfirmed()) {
-      await this.#conclude(trouble);
+      await this.#makeSure();
     }
   }
 
@@ -224,25 +219,38 @@ export class Access {
    */
   async #close(): Promise<void> {
     this.#sessions.hold();
-    this.#ownUntil = Date.now() + OWN_END;
     this.state.set({ kind: "leaving" });
-    const trouble = await this.#end();
-    if (this.state.now().kind === "leaving") {
-      await this.#conclude(trouble);
-    }
+    await this.#makeSure();
   }
 
-  /** Goes by what K01 has said about the end of a session whose time is over. */
-  async #conclude(trouble: Trouble | undefined): Promise<void> {
-    if (trouble === undefined) {
+  /** Goes by what K01 says about a session that is over for this page. */
+  async #makeSure(): Promise<void> {
+    const { session, trouble } = await this.#endIfOver();
+    const isUnconfirmed = this.#isUnconfirmed();
+    if (!isUnconfirmed && this.state.now().kind !== "leaving") {
+      return;
+    }
+    if (session !== undefined) {
+      this.#open(session);
+    } else if (trouble === undefined) {
       this.#leave("ended");
-    } else if (trouble.text === "other_session") {
-      await this.enter();
-    } else if (this.#isUnconfirmed()) {
+    } else if (isUnconfirmed) {
       this.state.set({ kind: "signed_out", why: "unconfirmed", trouble });
     } else {
       this.#leave("unconfirmed", trouble);
     }
+  }
+
+  /** Ends the session at K01 if its time is over. If one goes on, in another tab, this finds it. */
+  async #endIfOver(): Promise<Found> {
+    try {
+      if (await this.#sessions.endIfOver()) {
+        return {};
+      }
+    } catch (thrown) {
+      return { trouble: troubleIn(thrown) };
+    }
+    return this.#find();
   }
 
   /** Ends the session at K01. Whoever has none any more has what they wanted. */
@@ -269,8 +277,8 @@ export class Access {
     }
   }
 
-  /** Asks K01 for a session. Without one and without a trouble there is none. */
-  async #find(): Promise<{ readonly session?: Session; readonly trouble?: Trouble }> {
+  /** Asks K01 for a session. */
+  async #find(): Promise<Found> {
     try {
       return { session: await this.#sessions.current() };
     } catch (thrown) {

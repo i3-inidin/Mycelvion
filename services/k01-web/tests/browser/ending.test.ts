@@ -108,6 +108,21 @@ test("a page that cannot end the session at K01 says so and tries again", async 
   assert.equal(await inFocus(page), "Your session has ended");
 });
 
+test("a page that takes a session for over goes on with it if it is not", async (t) => {
+  const { k01, page } = await visitSignedIn(t);
+  await page.getByLabel("Your question").fill(DRAFT);
+  // K01 still waits for a token that somebody has wanted in another tab.
+  k01.failing.set("glanceAtSession", "forbidden.signed_out");
+  await look(page);
+  await page.waitForFunction(() => document.querySelector("textarea")?.value === "");
+  await heading(page, HOME).waitFor();
+  assert.ok(k01.called.includes("signOut"));
+  k01.failing.clear();
+  await look(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await heading(page, "You have signed out").waitFor();
+});
+
 test("whoever comes back finds nothing of a session that has ended", async (t) => {
   for (const event of ["focus", "online", "pageshow"]) {
     const { k01, page } = await visitSignedIn(t);

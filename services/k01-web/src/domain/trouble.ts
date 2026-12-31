@@ -24,6 +24,14 @@ export class Trouble extends Error {
     this.text = text;
     this.reference = reference;
   }
+
+  /**
+   * Whether nobody knows what the platform has done: no answer came, or none that this page
+   * understands. It may have done what the person wanted.
+   */
+  get leavesOpen(): boolean {
+    return this.text === "no_connection" || this.text === "reload";
+  }
 }
 
 /** Returns the trouble that was thrown. Everything else is a fault of the program and goes on. */

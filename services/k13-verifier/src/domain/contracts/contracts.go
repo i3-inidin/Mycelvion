@@ -49,7 +49,9 @@ type entryType struct {
 	Name    string   `json:"type"`
 	Version int      `json:"version"`
 	Writers []string `json:"writers"`
-	Fields  string   `json:"fields"`
+	// Exact says that only the units with these very names may write it.
+	Exact  bool   `json:"exact"`
+	Fields string `json:"fields"`
 	// Persons is the name of a schema, or empty when such an entry has no personal parts.
 	Persons string `json:"persons"`
 
@@ -119,7 +121,7 @@ func (c *Contracts) CheckEntry(entry auditpackage.Entry, installation string) er
 		return fmt.Errorf("type %.80s version %d: %w", entry.Type, entry.Version, ErrUnknown)
 	}
 	writer, ours := strings.CutPrefix(entry.Source, "spiffe://"+installation+"/")
-	if !ours || !mayWrite(known.Writers, writer) {
+	if !ours || !known.mayWrite(writer) {
 		return fmt.Errorf("%.120s may not write %s", entry.Source, entry.Type)
 	}
 	if err := check(known.fields, entry.Fields); err != nil {
@@ -128,15 +130,18 @@ func (c *Contracts) CheckEntry(entry auditpackage.Entry, installation string) er
 	return nil
 }
 
-// mayWrite reports whether a list of writers names a unit. The name of a component stands for all of its
+// mayWrite reports whether a unit may write entries of a type. The name of a component stands for all of its
 // units except those that people outside the organisation reach, k01-front and k01-voice with its adapters:
-// a list names these themselves (interface catalogue 6).
-func mayWrite(writers []string, unit string) bool {
+// a list names these themselves (interface catalogue 6). In an exact type every name is that of a unit.
+func (t *entryType) mayWrite(unit string) bool {
+	if t.Exact {
+		return slices.Contains(t.Writers, unit)
+	}
 	component, _, _ := strings.Cut(unit, "-")
 	if unit == "k01-front" || unit == "k01-voice" || strings.HasPrefix(unit, "k01-voice-") {
 		component = unit
 	}
-	return slices.Contains(writers, component) || slices.Contains(writers, everyone)
+	return slices.Contains(t.Writers, component) || slices.Contains(t.Writers, everyone)
 }
 
 // MayHavePersonalParts reports whether an entry can have personal parts. Of a type that this program does

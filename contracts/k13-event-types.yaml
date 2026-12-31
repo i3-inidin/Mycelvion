@@ -8,13 +8,17 @@
 #     or a hash; ref_list: up to 200 of them;
 #   short_text: an identifier or a version, max. 64 characters, without spaces and "@".
 #   None of them is free text: all are ASCII without spaces, so names and addresses do not fit.
-# writers: the components that may write the type; "all" means every component.
+# writers: the components that may write the type; "all" means every component. The name of a component
+#   stands for all of its units, except those that people outside the organisation reach.
+# exact: true = writers are names of units, as in their certificates, and no other unit of the component may
+#   write the type. It is for entries that somebody acts upon: a component that repeats after a restore what
+#   it has proven, or one that takes an entry as an order. A reader stops at an entry of anybody else.
 # personal: true = may only appear under "persons" and is encrypted; there short_text is any text up
 #   to 64 characters.
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.60.0
+version: 0.62.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -24,6 +28,7 @@ types:
   f.question:
     version: 1
     writers: [k05]
+    exact: true
     fields:
       channel: { type: code, values: [web, teams, mcp, rest, slack] }
       question_hash: { type: hash }
@@ -58,6 +63,7 @@ types:
   k03.policy-set:
     version: 1
     writers: [k03]
+    exact: true
     fields:
       set: { type: short_text }
       tier: { type: code, values: [baseline, default, area] }
@@ -114,6 +120,7 @@ types:
   f.answer:
     version: 3
     writers: [k05]
+    exact: true
     fields:
       question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
       answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes, without the reference to this entry, and before anything was removed from it or held back" }
@@ -131,6 +138,7 @@ types:
   k05.conversation:
     version: 1
     writers: [k05]
+    exact: true
     fields:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
@@ -170,9 +178,11 @@ types:
       derivative: { type: ref }
       kind: { type: code, values: [fulltext, vector, statement, glossary] }
       generator: { type: ref }
+  # Two units, because both work on one database, and each has to repeat what the other has proven.
   w.deletion:
     version: 1
-    writers: [k09]
+    writers: [k09, k09-ingest]
+    exact: true
     fields:
       original: { type: ref }
       derivatives: { type: ref_list }
@@ -265,6 +275,7 @@ types:
       step: { type: number }
       attempt: { type: number }
       retry_of: { type: number, note: "sequence number of the t.step entry of the failed attempt" }
+  # Not exact: all three units of K02 write it, and nobody acts upon these changes.
   k02.person:
     version: 1
     writers: [k02]
@@ -553,6 +564,7 @@ types:
   h.token.issued:
     version: 1
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id }
       declaration: { type: id }
@@ -567,12 +579,14 @@ types:
   h.token.consumed:
     version: 1
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
     version: 2
     writers: [k19]
+    exact: true
     fields:
       jti: { type: id, note: "for one token; several have scope and count" }
       scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
