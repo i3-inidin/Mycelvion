@@ -239,6 +239,9 @@ func TestAComponentFindsWhatItHasWritten(t *testing.T) {
 		found := []wire.EvidenceRef{}
 		reader := evidence.NewReader(kernel.Client(workload, evidence.Provider(kernel.Chain.Address), nil))
 		err := reader.Each(ctx, kind, since, func(entry evidence.Stored) error {
+			if call, _ := callctx.From(ctx); entry.Run != call.Run {
+				t.Errorf("entry %d belongs to the run %q", entry.Sequence, entry.Run)
+			}
 			found = append(found, entry.Reference())
 			return nil
 		})

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.7.0
+  version: 0.8.0
   description: >
     Conversations, questions and answers with verified citations and status, and feedback (K05 LLD).
     Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly with a step
@@ -261,8 +261,17 @@ paths:
     get:
       tags: [Operations]
       operationId: health
-      description: "Health. Returns: state."
-      security: []
+      x-mycelvion-consumers: [k15]
+      summary: How the instance that answers is, only for K15
+      description: >
+        How the instance that answers is: halted means that it cannot do its work, degraded that it works
+        but lacks something. The reasons are in its health report. During a halt it is refused like every
+        other operation.
+      security:
+        - mtls: []
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State
@@ -270,8 +279,11 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [state]
                 properties:
                   state: { type: string, enum: [ready, halted, degraded] }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:

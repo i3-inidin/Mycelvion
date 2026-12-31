@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.50.0
+version: 0.51.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -108,9 +108,10 @@ types:
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
-    version: 2
+    version: 3
     writers: [k05]
     fields:
+      question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
       answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
       evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }

@@ -8,14 +8,15 @@ info:
   tags:
   - name: k05
     description: "K05 Assistant"
-  version: "0.2.0"
-  description: "K05 events (K05 LLD, sections 2 and 4), as CloudEvents 1.0. Contain references and classes\
-    \ only, never question or answer text. Used by K12 (L1 record) and K15 (quality).\n"
+  version: "0.3.0"
+  description: >
+    K05 events (K05 LLD, sections 2 and 4), as CloudEvents 1.0. Contain references and classes only, never
+    question or answer text. Used by K15 (quality). K12 does not follow them: it gets the record of a run and
+    the feedback from K05 itself (k12.experience.v1).
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k05.events.v1
   x-mycelvion-consumers:
-  - k12
   - k15
 defaultContentType: application/cloudevents+json
 servers:
