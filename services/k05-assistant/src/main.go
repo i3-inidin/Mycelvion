@@ -83,6 +83,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	maps.Copy(handlers, api.Exports(desk))
 	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
 	maps.Copy(handlers, api.Ratings(made.kept, made.memory, base.Log))
+	maps.Copy(handlers, api.Health(base.Health.Report))
 	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
 	// A question keeps its request while it waits and while it is answered. The line bounds both, and it is
 	// the only one that sends a question away.

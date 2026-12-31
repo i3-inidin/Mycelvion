@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.6 (how an instance is 6, what is open 11, what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -220,7 +220,7 @@ An answer that cannot be changed does not hold up the others; the health report 
 - **Only from the person themself.** Behind MCP and REST there can be a program that writes for its person. K05 stores nothing from a conversation of these channels, from one without a channel, or from a request with a component that acts for the person.
 - What K12 has already, as far as the recall of this question shows it, is not stored twice.
 - It applies at once: the model that writes gets the quotes in front of the preferences from K12, whether K12 has stored them or not.
-- The answer waits for K12, at most 5 s, and says for every quote what came of it (`remembered`): `stored` with the entry, `full`, `failed`, `not_here` or `unclear`. K05 does not try again, and nothing of this changes the answer to the question.
+- The answer waits for K12, at most 5 s, and says for every quote what came of it (`remembered`): `stored` with the entry, `full`, `failed`, `not_here` or `unclear`. In that time K05 repeats a call once if K12 says when (`Retry-After`); later it does not try again. Nothing of this changes the answer to the question.
 - K05 cannot change or delete what is remembered. The person does that in K01 under "My data".
 
 **Runs.** K12 takes feedback only about a run that it knows. So when an answer is kept, K05 tells K12 what has happened in its run (`POST /v1/runs`, purpose `learn`): how it has ended, the error code when a part did not work, the preferences it has followed, and references to the passages that were there for the model that writes. The end is an action of the agent and a signal; the passages are content that was read and never one (I-10).
@@ -256,6 +256,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Streaming | Verified claims are streamed as they pass verification; a comment line at least every 5 s shows that the stream lives |
 | Instances | ≥ 3, stateless apart from the store |
 | Test set | Demo data set with questions, expected claims, expected abstentions; run nightly; results to K15 |
+| State | `GET /v1/health` tells K15 how the instance that answers is: `ready`, `degraded` (it works, but lacks something) or `halted` (it cannot do its work). The reasons are in its health report. During a halt it is refused like every other operation |
 
 **Limits.** All settings are per instance.
 
@@ -290,7 +291,7 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | K09 or K10 refuses the person | `k05.forbidden.denied` |
 | K13 unavailable | Halt (I-03) |
 | K18 unavailable | Halt: a conversation can be neither read nor continued |
-| Database unavailable | `k05.unavailable.provider` |
+| Database unavailable | `k05.unavailable.provider`, before the question is recorded and costs anything. An answer that cannot be kept does not go out (2.6) |
 | Catalogues of K03 never received | Halt: the protection a text needs is not known |
 | Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
 | K12 unavailable, not built, or slower than the evidence | The answer comes without preferences and says so (`memory: unavailable`) |
@@ -344,4 +345,7 @@ What the code does differently from this document, or does not do yet:
 
 | Section | Deviation |
 |---|---|
+| 2.3 | There is no setting of an area for claims with partial support; they are always dropped (L05-1) |
+| 2.6 | An instance that dies while it answers leaves `f.question` without `f.answer`, and nobody writes the end later. An instance that is told to stop proves every end first |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |
+| 6, 8 | There is no test set, and the pilot targets are not measured. That needs the demo data set, a real model on the test stand and the quality runner of K15. The tests of K05 use models that say what the test wants, so they show the reactions of the program, not the quality of answers |

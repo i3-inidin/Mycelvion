@@ -38,6 +38,11 @@ type stage struct {
 	// plan is what the model makes of the question; empty means aPlan.
 	plan   string
 	faults map[string]error
+	// takes is how long a part needs: one of those above, check for the check of a claim, or piece for each piece
+	// of the draft. It is only for tests in which the time does not pass by itself.
+	takes map[string]time.Duration
+	// draft has the pieces in which the model writes the answer.
+	draft []string
 	// holds lets a part wait until its context ends.
 	holds  string
 	hits   []passages.Passage
@@ -59,15 +64,16 @@ type stage struct {
 func newStage(t *testing.T) *stage {
 	return &stage{
 		t: t, question: asking.Question{Text: "Who?", Run: "r1", Direct: true}, channel: "web",
-		faults: map[string]error{}, hits: []passages.Passage{{
+		draft: []string{aDraft}, faults: map[string]error{}, hits: []passages.Passage{{
 			ID: "p1", Original: "o1", Text: "Everybody takes the train.", Status: answers.Authoritative,
 			Class: "internal",
 		}},
 	}
 }
 
-// at returns the fault of a part.
+// at returns the fault of a part, after the time that the part takes.
 func (s *stage) at(ctx context.Context, part string) error {
+	time.Sleep(s.takes[part])
 	if s.holds == part {
 		<-ctx.Done()
 		// The part does not say why it has no answer.
@@ -120,6 +126,7 @@ func (s *stage) Remember(ctx context.Context, key, text string) (wire.ID, error)
 
 func (s *stage) Ask(ctx context.Context, order models.Order, into any) error {
 	if strings.Contains(string(order.Form.Schema()), "judgement") {
+		time.Sleep(s.takes["check"])
 		return json.Unmarshal([]byte(`{"judgement": "supported"}`), into)
 	}
 	s.orders = append(s.orders, order)
@@ -134,7 +141,13 @@ func (s *stage) Listen(ctx context.Context, order models.Order, take func(string
 	if err := s.at(ctx, "draft"); err != nil {
 		return err
 	}
-	return take(aDraft)
+	for _, piece := range s.draft {
+		time.Sleep(s.takes["piece"])
+		if err := take(piece); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *stage) Conversation() conversations.Conversation {

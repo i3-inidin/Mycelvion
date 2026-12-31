@@ -40,7 +40,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 
 | Contract | Version | Role |
 |---|---|---|
-| `k05.assistant.v1` | 0.7 | provided |
+| `k05.assistant.v1` | 0.8 | provided |
 | `k05.events.v1` | 0.3 | published |
 | `k09.retrieval.v1` | 0.12 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
@@ -73,7 +73,7 @@ Settings have the prefix `MYCELVION_K05_`. Besides those of every unit ([go-serv
 
 ## Operations
 
-Health as in every unit. One log line per request, without content. Nothing says who has asked.
+Health as in every unit; `GET /v1/health` tells K15 whether the instance that answers is `ready`, `degraded` or `halted`, without the reasons. One log line per request, without content. Nothing says who has asked.
 
 | Measurement `mycelvion.k05.…` | Meaning |
 |---|---|
@@ -94,7 +94,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 | Not ready: `catalogues` | K03 has not yet said which data classes there are; without them no text goes to a model | Look at K03 |
 | Log line `a question has no answer, because a part does not work` | The person has got an answer that says what is missing; the line has the error and its code | Look at the component in the code |
 | Log line `an answer does without the preferences of the person` | K12 is down, not built or too slow; the answer says `memory: unavailable` | Look at the component in the code |
-| Log line `K12 has not stored what a person wants to be remembered` | K12 is down, not built, too slow or refuses it; the answer says `failed`, and the unit does not try again | Look at the component in the code |
+| Log line `K12 has not stored what a person wants to be remembered` | K12 is down, not built, too slow or refuses it; the answer says `failed`, and the unit does not try again later | Look at the component in the code |
 | Notice `run records` | K12 does not take the records of runs for now; the answers go out all the same, but nobody can rate them | Look at the component in the notice; the records are sent again |
 | Log line `K12 has no record of a run, so it takes no feedback about the answer` | K12 is not built, was away for longer than the token of the person was valid, or has refused the record | Look at the component in the code |
 | Log line `K12 has taken a rating, but there is no event for it` | The rating counts, but K15 does not hear of it | Look at the database |

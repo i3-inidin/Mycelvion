@@ -141,18 +141,23 @@ func TestWithoutTheTrustKernelThereIsNoAnswer(t *testing.T) {
 	}
 }
 
+// Nobody works on an answer that could not be kept.
 func TestWithoutTheDatabaseThereIsNoAnswer(t *testing.T) {
 	stage := start(t)
-	operation, input := asked(stage.begin(anna), question)
+	id := stage.begin(anna)
 	// The unit is not ready without its database, but it answers.
 	calls := stage.as(callctx.Token{Subject: anna})
 	storetest.Outage(t, func() {
-		if _, code := stage.send(calls, operation, input, nil); code != "unavailable.provider" {
-			t.Errorf("the question gets %q", code)
+		for _, each := range []wire.ID{id, ""} {
+			operation, input := asked(each, question)
+			if _, code := stage.send(calls, operation, input, nil); code != "unavailable.provider" {
+				t.Errorf("%s gets %q", operation, code)
+			}
 		}
 	})
-	if questions := stage.Chain.Entries("f.question"); len(questions) != 0 {
-		t.Errorf("the chain has %d questions", len(questions))
+	questions, orders := stage.Chain.Entries("f.question"), stage.models.Orders(standin.Plan)
+	if len(questions) != 0 || len(orders) != 0 {
+		t.Errorf("the chain has %d questions, the models got %d orders", len(questions), len(orders))
 	}
 }
 
