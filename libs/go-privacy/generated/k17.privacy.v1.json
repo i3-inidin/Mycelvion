@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.7.0",
+ "version": "0.7.1",
  "consumers": [
   "k01",
   "k02",
@@ -10,7 +10,8 @@
   "k12",
   "k13",
   "k16",
-  "k18"
+  "k18",
+  "k21"
  ],
  "operations": [
   {
@@ -197,7 +198,8 @@
     "k09",
     "k12",
     "k13",
-    "k16"
+    "k16",
+    "k21"
    ],
    "parameters": [
     {
@@ -455,7 +457,8 @@
     "k12",
     "k13",
     "k16",
-    "k18"
+    "k18",
+    "k21"
    ],
    "parameters": [
     {

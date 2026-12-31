@@ -9,7 +9,8 @@
     "k03.decision.v1",
     "k04.registry.v1",
     "k13.evidence.v1",
-    "k14.halt.v1"
+    "k14.halt.v1",
+    "k17.privacy.v1"
   ],
   "publishes": "k21.report.v1",
   "follows": [
@@ -60,6 +61,10 @@
     {
       "contract": "k15.events.v1",
       "subject": "mycelvion.k15.findings"
+    },
+    {
+      "contract": "k17.events.v1",
+      "subject": "mycelvion.k17.requests"
     },
     {
       "contract": "k20.events.v1",

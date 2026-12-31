@@ -1,5 +1,5 @@
-// The other components on the event transport of a test: those whose events K21 follows, and K01, which
-// hears of incidents.
+// The other components on the event transport of a test: those whose events K21 follows, K17 with the
+// requests of people, and K01, which hears of incidents.
 
 package main
 
@@ -14,6 +14,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/privacytest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
@@ -38,6 +40,7 @@ type traffic struct {
 	stage   *stage
 	carrier *eventstest.Transport
 	buses   map[string]*events.Bus
+	office  *privacytest.K17
 
 	mu    sync.Mutex
 	heard []events.Event
@@ -53,16 +56,20 @@ func startWithEvents(t *testing.T) (*stage, *traffic) {
 func startConfigured(t *testing.T, configuration string) (*stage, *traffic) {
 	t.Helper()
 	kernel := trusttest.New(t)
+	requests := transport.Follow{Provider: privacy.Events, Subject: privacy.Subject}
 	units := []transport.Unit{
-		{Workload: "k21", Publishes: api.Report, Follows: intake.Follows},
-		{Workload: "k01", Follows: []transport.Follow{news}},
+		{Workload: "k21", Publishes: api.Report, Follows: append(slices.Clone(intake.Follows), requests)},
+		{Workload: "k01", Follows: []transport.Follow{news}}, privacytest.Publisher,
 	}
 	for _, name := range slices.Sorted(maps.Keys(speakers)) {
 		units = append(units, transport.Unit{Workload: name, Publishes: speakers[name]})
 	}
 	made := &traffic{buses: map[string]*events.Bus{}, carrier: eventstest.Start(t, kernel.Installation, units...)}
+	made.office = privacytest.Start(t, kernel.Installation, made.carrier, "k21")
 	settings := storetest.Settings(t, kernel.Installation)
+	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
+	maps.Copy(settings, made.office.Settings())
 	if configuration != "" {
 		settings["CONFIGURATION_FILE"] = written(t, configuration)
 	}

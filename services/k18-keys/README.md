@@ -18,7 +18,7 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
 | `k13.evidence.v1` | – | called through rust-trust; every section of the journal and every destruction is an entry there |
 | `k14.halt.v1` | – | followed through rust-trust; the facade asks before every use, because some purposes go on during a halt |
-| `k17.privacy.v1` | 0.6 | called: `checkLegalHolds` before the data of a person ends |
+| `k17.privacy.v1` | 0.7 | called: `checkLegalHolds` before the data of a person ends |
 
 ## Run locally
 

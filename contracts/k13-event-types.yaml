@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.54.0
+version: 0.55.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -646,6 +646,16 @@ types:
       state: { type: code, values: [active, shadow, retired], note: "from now on" }
       origin: { type: code, values: [product, installation, proposal] }
       content_hash: { type: hash }
+  k21.erasure:
+    version: 1
+    writers: [k21]
+    fields:
+      request: { type: id, note: "the request of K17; the entry does not say whose it is" }
+      reports: { type: ref_list, note: "reports that have lost their words and who wrote them" }
+      notes: { type: ref_list, note: "incidents that have lost a note" }
+      incidents: { type: ref_list, note: "incidents that the person does not answer for any more" }
+      obligations: { type: ref_list, note: "the same for obligations without an incident" }
+      answers: { type: boolean, note: "answers kept for a repeat of the person's requests went as well" }
   k04.entry:
     version: 1
     writers: [k04]
