@@ -35,3 +35,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A note that somebody will have left only in the future, because the clock of K02 was ahead, hid them from the weekly
   comparison, and their store stayed. The comparison sets such a note to now. When K02 itself names a time that has
   not come yet, nothing is destroyed, and `unknown people` counts the person.
+- A personal store could end earlier than 30 days after its person had left when the clock of K02 was behind. K12 keeps
+  the time at which it has heard it now, and the store stays for 30 days after that as well. For whoever is noted
+  already, the 30 days begin with the update.

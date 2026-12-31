@@ -29,16 +29,17 @@ WHERE principal IS NULL AND recorded < $1 ORDER BY record.id LIMIT 1000`
 	deleteHashKeys = `DELETE FROM hash_key WHERE year <= $1 AND NOT EXISTS (
   SELECT FROM holder WHERE holder.area = hash_key.area AND holder.year = hash_key.year)`
 
-	newLeaver = `INSERT INTO personal.leaver AS known (person, since, process)
-SELECT person, $2::timestamptz, $3::uuid FROM personal.store WHERE person = $1
-ON CONFLICT (person) DO UPDATE SET since = `
+	newLeaver = `INSERT INTO personal.leaver AS known (person, since, heard, process)
+SELECT person, $2::timestamptz, $3::timestamptz, $4::uuid FROM personal.store WHERE person = $1
+ON CONFLICT (person) DO UPDATE SET heard = EXCLUDED.heard, since = `
 	addLeaver    = newLeaver + "greatest(known.since, EXCLUDED.since)"
 	missLeaver   = newLeaver + "EXCLUDED.since"
 	deleteLeaver = "DELETE FROM personal.leaver WHERE person = $1 AND since <= $2"
 	dropLeaver   = "DELETE FROM personal.leaver WHERE person = $1 AND since = $2"
-	findLeavers  = "SELECT person, since, process::text FROM personal.leaver WHERE since < $1 ORDER BY person"
-	findOwners   = `SELECT person, EXISTS (
-  SELECT FROM personal.leaver WHERE leaver.person = store.person AND since <= $1)
+	findLeavers  = `SELECT person, since, process::text FROM personal.leaver
+WHERE greatest(since, heard) < $1 ORDER BY person`
+	findOwners = `SELECT person, EXISTS (
+  SELECT FROM personal.leaver WHERE leaver.person = store.person AND greatest(since, heard) <= $1)
 FROM personal.store ORDER BY person`
 
 	endStore = `DELETE FROM personal.store WHERE person = $1 AND EXISTS (
@@ -107,15 +108,16 @@ func (s *Store) Tidy(ctx context.Context, before time.Time) error {
 	})
 }
 
-// Leave notes that a person has left at a time, if they have a personal store. The latest time counts.
-func (s *Store) Leave(ctx context.Context, person wire.Pseudonym, at time.Time) error {
-	_, err := s.changes(ctx, addLeaver, string(person), at, string(wire.NewID()))
+// Leave notes that a person has left at a time, if they have a personal store. The latest time counts. heard is
+// when K12 has learned it, by its own clock.
+func (s *Store) Leave(ctx context.Context, person wire.Pseudonym, at, heard time.Time) error {
+	_, err := s.changes(ctx, addLeaver, string(person), at, heard, string(wire.NewID()))
 	return err
 }
 
 // Miss notes that K12 has found out only now that a person has left. The time of an older note is dropped.
 func (s *Store) Miss(ctx context.Context, person wire.Pseudonym, now time.Time) error {
-	_, err := s.changes(ctx, missLeaver, string(person), now, string(wire.NewID()))
+	_, err := s.changes(ctx, missLeaver, string(person), now, now, string(wire.NewID()))
 	return err
 }
 
@@ -131,7 +133,8 @@ func (s *Store) Drop(ctx context.Context, wrong Leaver) error {
 	return err
 }
 
-// Leavers returns the people who have left before a time and still have a personal store.
+// Leavers returns the people who had left before a time, and of whom K12 had heard it by then, and who still
+// have a personal store.
 func (s *Store) Leavers(ctx context.Context, before time.Time) (found []Leaver, err error) {
 	err = s.database.Read(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, findLeavers, before)
