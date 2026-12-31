@@ -10,10 +10,10 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
 | `deletion` | The one way to delete objects: next numbers, proof, effect, events, and the end of the statements that rest on them. At the start of a unit the replay of what its database has lost |
-| `statement` | The one way to change statements: proof, effect, event |
+| `statement` | The one way to change statements: proof, effect with the work for the indexes, event |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
-| `fulltext` | Passages in OpenSearch, one index per area and generation: put, find by words, hide, remove |
-| `vectors` | The same passages with their vectors in Qdrant, one collection per area and generation: put, find by meaning, remove |
+| `fulltext` | Passages and statements in OpenSearch, one index per area and generation: put, find by words, hide, remove |
+| `vectors` | The same with their vectors in Qdrant, one collection per area and generation: put, find by meaning, remove |
 | `embedding` | Vectors of texts from the model gateway K10 |
 | `document` | The form in which both indexes keep a passage |
 | `program` | Requests to the programs that are not ours, behind their companions, and a watch over them |

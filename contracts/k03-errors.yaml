@@ -2,7 +2,7 @@
 # Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: k03.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the access decision; the reasons of every component are in error-reasons.yaml. A denial is
   no error: it is an answer with the result deny.
@@ -22,8 +22,9 @@ errors:
     reaction: abort
     person_message: changed_meanwhile
     admin_message: >
-      The version was based on one that is no longer the active one. Propose the change again on top of
-      the active version, so that nobody undoes it unnoticed.
+      The version was based on another one than that in force; the detail names the right one. In an
+      area whose database contradicts the evidence chain it is the version of the chain. Propose the
+      change again on top of it, so that nobody undoes another change unnoticed.
     alert: none
   - code: conflict.state
     status: 409
@@ -61,8 +62,8 @@ errors:
     reaction: halt
     person_message: paused
     admin_message: >
-      The policy sets in the database of K03 are not those of the evidence chain: somebody has changed
-      the database, or an older copy was restored. The health report names the area and what differs.
-      Nothing is decided there, the other areas go on. Find out who had access, and restore the
-      database (K03 LLD 5.4).
+      The policy sets in the database of K03 are not those of the evidence chain: somebody changed it,
+      or an older copy was restored. The list of policy sets says what differs. The area halts, except
+      for who administers policy sets and who stops; others go on. Find out who had access. Then policy
+      administrators bring the right version back or replace it, or the operator restores the database.
     alert: page

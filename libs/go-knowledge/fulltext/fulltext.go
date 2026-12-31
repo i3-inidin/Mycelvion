@@ -6,6 +6,7 @@ package fulltext
 import (
 	"context"
 	_ "embed"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -154,7 +155,8 @@ func (i *Index) Entries(
 	return entries, nil
 }
 
-// prepare creates the index of a partition when it is not there yet.
+// prepare creates the index of a partition when it is not there yet. One that an earlier version of the unit
+// has created learns the members of an entry that this version has added.
 func (i *Index) prepare(ctx context.Context, in knowledge.Partition) error {
 	i.mu.Lock()
 	known := i.known[in]
@@ -166,17 +168,39 @@ func (i *Index) prepare(ctx context.Context, in knowledge.Partition) error {
 	if err != nil {
 		return err
 	}
-	if !there {
-		_, err = i.call(ctx, http.MethodPut, place(in), definition, http.StatusOK)
-		if err != nil {
-			// Somebody else may have been faster.
-			if there, last := i.exists(ctx, in); last != nil || !there {
-				return errors.Join(err, last)
-			}
-		}
+	if there {
+		err = i.extend(ctx, in)
+	} else {
+		err = i.create(ctx, in)
 	}
-	i.note(in, true)
+	i.note(in, err == nil)
+	return err
+}
+
+// create creates the index of a partition.
+func (i *Index) create(ctx context.Context, in knowledge.Partition) error {
+	_, err := i.call(ctx, http.MethodPut, place(in), definition, http.StatusOK)
+	if err == nil {
+		return nil
+	}
+	// Somebody else may have been faster.
+	there, last := i.exists(ctx, in)
+	if last != nil || !there {
+		return errors.Join(err, last)
+	}
 	return nil
+}
+
+// extend tells an index which members an entry has now.
+func (i *Index) extend(ctx context.Context, in knowledge.Partition) error {
+	var form struct {
+		Members jsontext.Value `json:"mappings"`
+	}
+	if err := json.Unmarshal(definition, &form); err != nil {
+		return i.program.Unusable(err)
+	}
+	_, err := i.call(ctx, http.MethodPut, place(in)+"/_mapping", form.Members, http.StatusOK)
+	return err
 }
 
 // exists reports whether a partition has an index.

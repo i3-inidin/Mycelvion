@@ -24,7 +24,7 @@ import (
 const timeout = 30 * time.Second
 
 // searched are the members of an entry by which searches and deletions choose.
-var searched = []string{"source", "object", "language"}
+var searched = []string{"source", "space", "object", "language"}
 
 // Index is the index of the vectors of all areas.
 type Index struct {

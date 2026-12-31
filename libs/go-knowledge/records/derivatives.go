@@ -42,7 +42,9 @@ ON CONFLICT (id, generation) DO UPDATE SET position = excluded.position, page = 
 	retire   = `UPDATE passage SET state = 'retired'
 WHERE object = $1 AND generation = $2 AND state = 'replaced' AND id = ANY($3::uuid[])`
 
-	partitions     = generations + "area = (SELECT area FROM object WHERE id = $1) ORDER BY number"
+	// After a restore nobody knows the area of an object that came after the backup, so it can be everywhere.
+	partitions = generations + `area = coalesce(
+  (SELECT area FROM object WHERE id = $1), (SELECT area FROM statement WHERE id = $1), area) ORDER BY area, number`
 	places         = "SELECT place FROM revision WHERE object = $1 AND place <> '' ORDER BY number"
 	forgetPlaces   = "UPDATE revision SET place = '' WHERE object = $1"
 	forgetPassages = "DELETE FROM passage WHERE object = $1"
@@ -164,7 +166,7 @@ func (d *Database) Retire(ctx context.Context, in knowledge.Partition, object wi
 	})
 }
 
-// Remains returns where something of a deleted object is left.
+// Remains returns where something of a deleted object, or of a statement that has ended, can be left.
 func (d *Database) Remains(ctx context.Context, object wire.ID) (left knowledge.Remains, err error) {
 	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, partitions, string(object))

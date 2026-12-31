@@ -4,16 +4,20 @@
 package fulltext_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/program"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -32,17 +36,29 @@ func TestMain(m *testing.M) { os.Exit(knowledgetest.Main(m)) }
 // open returns the index of a unit.
 func open(t *testing.T) *fulltext.Index {
 	t.Helper()
+	index, _ := openBoth(t)
+	return index
+}
+
+// openBoth returns the index of a unit, and the program that keeps it.
+func openBoth(t *testing.T) (index *fulltext.Index, behind *program.Program) {
+	t.Helper()
 	installation := servicetest.New(t)
-	var index *fulltext.Index
 	_, err := unittest.Run(t, installation, "k09-ingest", knowledgetest.StartSearch(t, installation),
 		func(_ context.Context, base *unit.Base) error {
-			index = fulltext.Open(base)
+			index, behind = fulltext.Open(base), program.Open(base, "k09-search")
 			return base.Settings.Err()
 		})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return index
+	return index, behind
+}
+
+// said returns the entry of a statement in the knowledge space handbook.
+func said(text string) knowledge.Entry {
+	statement := knowledge.Statement{ID: wire.NewID(), Space: "handbook", Language: "en"}
+	return statement.Entry(text)
 }
 
 // partition returns indexes that no other test uses.
@@ -127,15 +143,19 @@ func TestASearchCanBeNarrowed(t *testing.T) {
 	index, in := open(t), partition(t)
 	first, second := entries(t, english), entries(t, english)
 	second[0].Passage.Language = ""
-	put(t, index, in, slices.Concat(first, second))
+	put(t, index, in, slices.Concat(first, second, []knowledge.Entry{said("Trains are fun.")}))
+	handbook, one := []string{"handbook"}, []wire.ID{first[0].Source}
 	for name, expected := range map[string]struct {
 		wanted knowledge.Question
 		count  int
 	}{
-		"no limits":         {knowledge.Question{}, 2},
-		"one source":        {knowledge.Question{Sources: []wire.ID{first[0].Source}}, 1},
+		"no limits":         {knowledge.Question{}, 3},
+		"one source":        {knowledge.Question{Sources: one}, 1},
 		"no source":         {knowledge.Question{Sources: []wire.ID{}}, 0},
-		"one language":      {knowledge.Question{Languages: []string{"en"}}, 1},
+		"one space":         {knowledge.Question{Spaces: handbook}, 1},
+		"another space":     {knowledge.Question{Spaces: []string{"team"}}, 0},
+		"source and space":  {knowledge.Question{Sources: one, Spaces: handbook}, 2},
+		"one language":      {knowledge.Question{Languages: []string{"en"}}, 2},
 		"another language":  {knowledge.Question{Languages: []string{"de"}}, 0},
 		"source, languages": {knowledge.Question{Sources: []wire.ID{second[0].Source}, Languages: []string{"en"}}, 0},
 	} {
@@ -143,6 +163,32 @@ func TestASearchCanBeNarrowed(t *testing.T) {
 		if found := search(t, index, in, expected.wanted); len(found) != expected.count {
 			t.Errorf("with %s: %q", name, found)
 		}
+	}
+}
+
+func TestAnOlderIndexLearnsNewMembers(t *testing.T) {
+	definition, err := os.ReadFile("index.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := bytes.Replace(definition, []byte(`"space": { "type": "keyword" },`), nil, 1)
+	if len(older) == len(definition) {
+		t.Fatal("the definition has no member space")
+	}
+	index, behind := openBoth(t)
+	in := partition(t)
+	answer, err := behind.Call(servicetest.Run(t), program.Request{
+		Method: http.MethodPut, Path: "/k09." + string(in.Area) + ".1", Body: older, Time: time.Minute,
+		Header: map[string]string{"Content-Type": "application/json"},
+	})
+	if err != nil || answer.Status != http.StatusOK {
+		t.Fatalf("the older index: %+v, %v", answer, err)
+	}
+	made := said("Trains are fun.")
+	put(t, index, in, []knowledge.Entry{made})
+	found, err := index.Get(servicetest.Run(t), in, made.Passage.ID)
+	if err != nil || found == nil || *found != made {
+		t.Errorf("the statement %+v comes back as %+v, %v", made, found, err)
 	}
 }
 
