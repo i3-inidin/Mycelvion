@@ -87,6 +87,10 @@ type Keeper struct {
 
 	mu   sync.Mutex
 	last time.Time
+	// complete is when the last comparison with K02 was, and strangers about how many people K02 knew nothing
+	// clear.
+	complete  time.Time
+	strangers int
 }
 
 // Attach lets the keeper work as long as the unit runs. It begins as if the last night had been missed.
@@ -97,6 +101,7 @@ func (k *Keeper) Attach(base *unit.Base, bus *events.Bus) error {
 	}
 	base.Go("end of retention", k.run)
 	base.Health.AddNotice("retention", k.late)
+	base.Health.AddNotice("unknown people", k.unknown)
 	return nil
 }
 
@@ -139,7 +144,7 @@ func (k *Keeper) run(ctx context.Context) error {
 	return nil
 }
 
-// night deletes what has to go now. It ends with the first failure, and what is left waits for the next
+// night deletes what has to go now, and looks for people who have left. What fails waits for the next
 // attempt.
 func (k *Keeper) night(ctx context.Context, now time.Time) error {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(purpose))
@@ -169,7 +174,7 @@ func (k *Keeper) night(ctx context.Context, now time.Time) error {
 	if err := k.Store.Tidy(ctx, before); err != nil {
 		return err
 	}
-	return k.leavers(ctx, now)
+	return errors.Join(k.leavers(ctx, now), k.compare(ctx, now))
 }
 
 // delete deletes records step by step until none is found. K17 is asked before every step whether what
@@ -220,6 +225,10 @@ func (k *Keeper) leaver(ctx context.Context, noted postgres.Leaver, now time.Tim
 	}
 	standing, err := k.People.Standing(ctx, noted.Person, now.Add(-farewell))
 	switch {
+	case errors.Is(err, identity.ErrUnknown):
+		k.Log.Warn("a personal store stays, because K02 does not know its person")
+		k.met()
+		return nil
 	case err != nil:
 		return err
 	case standing == identity.Present:

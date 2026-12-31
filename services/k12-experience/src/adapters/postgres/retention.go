@@ -35,6 +35,8 @@ ON CONFLICT (person) DO UPDATE SET since = greatest(known.since, EXCLUDED.since)
 	deleteLeaver = "DELETE FROM personal.leaver WHERE person = $1 AND since <= $2"
 	dropLeaver   = "DELETE FROM personal.leaver WHERE person = $1 AND since = $2"
 	findLeavers  = "SELECT person, since, process::text FROM personal.leaver WHERE since < $1 ORDER BY person"
+	findOwners   = `SELECT person, EXISTS (SELECT FROM personal.leaver WHERE leaver.person = store.person)
+FROM personal.store ORDER BY person`
 
 	endStore = `DELETE FROM personal.store WHERE person = $1 AND EXISTS (
   SELECT FROM personal.leaver WHERE leaver.person = $1 AND process = $2::uuid)`
@@ -46,6 +48,12 @@ type Leaver struct {
 	Person  wire.Pseudonym
 	Since   time.Time
 	Process wire.ID
+}
+
+// Owner is somebody with a personal store. Noted says that K12 has heard that they have left.
+type Owner struct {
+	Person wire.Pseudonym
+	Noted  bool
 }
 
 // ExpiredHolders returns the people and services with run records from before a time.
@@ -121,6 +129,19 @@ func (s *Store) Leavers(ctx context.Context, before time.Time) (found []Leaver, 
 			return err
 		}
 		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Leaver])
+		return err
+	})
+	return found, err
+}
+
+// Owners returns everybody who has a personal store.
+func (s *Store) Owners(ctx context.Context) (found []Owner, err error) {
+	err = s.database.Read(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, findOwners)
+		if err != nil {
+			return err
+		}
+		found, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Owner])
 		return err
 	})
 	return found, err
