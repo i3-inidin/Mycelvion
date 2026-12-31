@@ -10,7 +10,7 @@ use mycelvion_identity::{Identity, Name, Refusal};
 use tokio::time::{Instant, sleep};
 use tracing::info;
 
-use super::entrance::{Entrance, open};
+use super::entrance::Entrance;
 use super::parts::Parts;
 use super::{Failed, Health};
 use crate::telemetry::Telemetry;
@@ -67,22 +67,15 @@ impl Base {
     }
 
     /// Listens on an address of its own for requests that belong to no contract of the unit, such
-    /// as those a proxy passes on. Only components of the installation can connect. Requests are
-    /// taken as soon as the whole unit has started, and until it ends.
+    /// as those a proxy passes on. Only components of the installation can connect, unless the host
+    /// lets others in. Requests are taken as soon as the whole unit has started, and until it ends.
     ///
     /// # Errors
     ///
     /// Returns why the address cannot be used.
     pub async fn listen(&mut self, address: &str, host: Arc<dyn Host>) -> Result<(), Cause> {
-        let acceptor = self.identity.acceptor(true)?;
-        let listener = open(address).await?;
-        let own_address = listener.local_addr()?.to_string();
-        info!(address = own_address, "listening");
-        self.entrances.push(Entrance {
-            listener,
-            acceptor,
-            host,
-        });
+        let entrance = Entrance::open("listening", address, &self.identity, host);
+        self.entrances.push(entrance.await?);
         Ok(())
     }
 
@@ -125,7 +118,7 @@ impl Patience {
         loop {
             let error = match attempt().await {
                 Ok(value) => {
-                    self.health.waits_for(None);
+                    self.health.goes_on();
                     return Ok(value);
                 }
                 Err(error) => error,
@@ -133,7 +126,7 @@ impl Patience {
             if !can_pass(error.as_ref()) || Instant::now() >= self.end {
                 return Err(Failed::new(format!("{name} is needed to start"), error).into());
             }
-            self.health.waits_for(Some(name));
+            self.health.waits_for(name, error.as_ref());
             let error = with_causes(error.as_ref());
             info!(waits_for = name, error, "waiting for another component");
             sleep(PAUSE).await;

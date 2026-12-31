@@ -4,47 +4,85 @@
 use std::sync::Arc;
 
 use mycelvion_contract::Cause;
-use mycelvion_identity::Acceptor;
+use mycelvion_identity::Identity;
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
+use tracing::info;
 
 use super::Failed;
-use crate::{Host, listen};
+use crate::{Acceptors, Host, Unfinished, listen};
 
 /// An open listener, and who answers there.
 pub(super) struct Entrance {
-    pub(super) listener: TcpListener,
-    pub(super) acceptor: Acceptor,
-    pub(super) host: Arc<dyn Host>,
+    listener: TcpListener,
+    acceptors: Acceptors,
+    host: Arc<dyn Host>,
+    /// Where it listens.
+    pub(super) address: String,
 }
 
-/// Opens a listener. An address without a host means every address of the machine.
-pub(super) async fn open(address: &str) -> Result<TcpListener, Failed> {
-    let opened = match address.strip_prefix(':') {
-        Some(port) => TcpListener::bind(format!("[::]:{port}")).await,
-        None => TcpListener::bind(address).await,
-    };
-    opened.map_err(|error| Failed::new(format!("open listener on {address}"), error))
+impl Entrance {
+    /// Opens a listener and says in the log where it is and for what. An address without a host
+    /// means every address of the machine.
+    pub(super) async fn open(
+        purpose: &str,
+        address: &str,
+        identity: &Identity,
+        host: Arc<dyn Host>,
+    ) -> Result<Self, Cause> {
+        let opened = match address.strip_prefix(':') {
+            Some(port) => TcpListener::bind(format!("[::]:{port}")).await,
+            None => TcpListener::bind(address).await,
+        };
+        let failed = |error| Failed::new(format!("open listener on {address}"), error);
+        let listener = opened.map_err(failed)?;
+        let address = listener.local_addr()?.to_string();
+        info!(address, "{purpose}");
+        Ok(Self {
+            listener,
+            acceptors: Acceptors::of(identity)?,
+            host,
+            address,
+        })
+    }
 }
 
-/// Serves on all listeners of a started unit. It ends as a whole: when one listener breaks, the
-/// others end, too.
-pub(super) async fn serve(entrances: Vec<Entrance>, stop: &CancellationToken) -> Result<(), Cause> {
-    let mut running = JoinSet::new();
-    for entrance in entrances {
+/// The listeners that serve. They end as a whole: when one breaks, the others end, too.
+pub(super) struct Entrances {
+    running: JoinSet<Result<(), Unfinished>>,
+    stop: CancellationToken,
+}
+
+impl Entrances {
+    /// Takes the token that ends the unit.
+    pub(super) fn new(stop: &CancellationToken) -> Self {
+        Self {
+            running: JoinSet::new(),
+            stop: stop.clone(),
+        }
+    }
+
+    /// Lets requests in.
+    pub(super) fn serve(&mut self, entrance: Entrance) {
         let Entrance {
             listener,
-            acceptor,
+            acceptors,
             host,
+            ..
         } = entrance;
-        running.spawn(listen(listener, acceptor, host, stop.clone()));
+        let serving = listen(listener, acceptors, host, self.stop.clone());
+        self.running.spawn(serving);
     }
-    let mut outcome = Ok(());
-    while let Some(ended) = running.join_next().await {
-        stop.cancel();
-        let ended = ended.map_err(Cause::from);
-        outcome = outcome.and(ended.and_then(|ended| ended.map_err(Cause::from)));
+
+    /// Waits until all listeners have ended.
+    pub(super) async fn end(&mut self) -> Result<(), Cause> {
+        let mut outcome = Ok(());
+        while let Some(ended) = self.running.join_next().await {
+            self.stop.cancel();
+            let ended = ended.map_err(Cause::from);
+            outcome = outcome.and(ended.and_then(|ended| ended.map_err(Cause::from)));
+        }
+        outcome
     }
-    outcome
 }
