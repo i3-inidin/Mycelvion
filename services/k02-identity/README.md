@@ -180,6 +180,7 @@ Health as in every unit. These notices in the health report need an administrato
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 | `catalogues` | K03 has not said yet which scopes there are. Nobody can create an agent or change what it is allowed; everything else works. K02 asks again every two seconds |
 | `data requests` | A request of a person cannot be carried out, for example because K13 or K17 does not answer. Nothing is lost; K02 tries again every five seconds |
+| `erasures from before a restore` | People whom K02 has erased can be in its database again, usually after a backup was put back. The text says how many are left, or that K17 does not answer. K02 works in the meantime and can still show their names |
 | `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
@@ -203,7 +204,9 @@ The sessions of a person are over as soon as K02 learns that the IDM has suspend
 
 When the IDM reports an error of a push, it also shows the reason: K02 answers in the form of SCIM, with a sentence that names the attribute. Two answers have a cause outside the request. 503 means that K02 cannot work at the moment: the database or K18 does not answer, or the entries about earlier changes have waited for K13 for more than five minutes. The IDM repeats the push, and nothing is lost. 409 for a new person means that the IDM has pushed somebody with this `externalId` before.
 
-Somebody whom K02 has erased for a request comes back as somebody new if the IDM still names them. Remove them there first. After restoring a backup, erase the people again whose entries `k02.person` with the change `erased` are younger than the backup: their names are readable again.
+Somebody whom K02 has erased for a request comes back as somebody new if the IDM still names them. Remove them there first.
+
+**After restoring a backup** the names of people who were erased since are readable again. Nobody has to look for them: K02 asks K17 at every start which erasures it has confirmed, and carries out again those that its database does not know. It is done when the notice `erasures from before a restore` is gone from the health report; whom a legal hold protects stays until the hold ends, without this notice. K17 can only name what its own database has. If that one was lost or put back too, the data protection officer has to open the missing requests again. The entries `k02.person` do not help with that: they belong to no area, so nobody finds them with `audit.read`.
 
 Changes of agents need three other components:
 

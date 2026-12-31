@@ -188,7 +188,7 @@ K02 is a holder of personal data (`k17.holders.v1`). The unit `k02-token` hears 
 - **Proof.** An erasure counts only with its entry `k02.person` (change `erased`, source `k17`), after the entries of everything that has happened to the person before. Without K13 the person stays as they are, and K02 tries again. The others then hear `k02.person.deprovisioned` with `erased`, and the cut-off.
 - **The tombstone.** Agents and reviews go on naming the pseudonym, because they prove who has decided. An agent of somebody who was erased is blocked like that of anybody who has left (3.5).
 - **Still at the IDM.** K02 does not know any more whom it has erased. If the IDM still names this person with a push, a listing or a sign-in, they come in as somebody new with another pseudonym. Whoever is not to come back has to be removed at the IDM first.
-- **Backups.** The wrapped key of the names is in the same database as the names. A backup from before the erasure therefore still has both, until it expires; whoever restores it has to erase the people again whose entries `erased` the evidence chain has since then.
+- **Backups.** The wrapped key of the names is in the same database as the names. A backup from before the erasure therefore still has both, until it expires; after a restore K02 asks K17 for the erasures that it has confirmed and carries them out again ([K17 LLD](../K17-codetermination-privacy/lld.md), 3.6). Until that is done, K02 works and its health report says so.
 - K02 is ready without K17, which needs the tokens of K02 first (I-23). Requests wait.
 
 ---
