@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
@@ -21,9 +22,8 @@ const (
 
 // caller returns a component that writes on its own account.
 func caller(workload string) intake.Caller {
-	return intake.Caller{
-		Workload: workload, Source: "spiffe://test/" + workload, Purpose: "answer", Run: wire.NewID(),
-	}
+	name := identity.Name{Installation: "test", Component: workload}
+	return intake.Caller{Name: name, Purpose: "answer", Run: wire.NewID()}
 }
 
 // signed returns a component that forwards the token of a person whose agent acts.
@@ -81,14 +81,15 @@ func TestWhoStandsBehindAnEntry(t *testing.T) {
 }
 
 func TestADraftCarriesTheContextOfTheCall(t *testing.T) {
-	from := signed("k05")
+	from := signed("k05-worker")
 	draft, err := intake.NewRules(evidence.Types).Check(from, question())
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := draft.Entry
-	if got.Source != from.Source || got.Run != from.Run || got.Purpose != from.Purpose || got.Area != from.Area {
-		t.Errorf("entry %+v", got)
+	if got.Source != "spiffe://test/k05-worker" || got.Run != from.Run || got.Purpose != from.Purpose ||
+		got.Area != from.Area || draft.Component != "k05" {
+		t.Errorf("entry %+v of %s", got, draft.Component)
 	}
 }
 

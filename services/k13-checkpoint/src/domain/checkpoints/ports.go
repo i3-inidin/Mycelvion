@@ -66,14 +66,17 @@ type Which struct {
 	Epoch, Within uint64
 	// Stamped leaves out those that have no time stamp of their own.
 	Stamped bool
+	// Until also leaves out those whose time stamp is later than this; zero means any.
+	Until wire.Timestamp
 }
 
 // Closed is an epoch that has ended because a restore had lost entries of it (K13 LLD 6.1).
 type Closed struct {
 	// Restored is the tree that is left of it. If nothing came back, its size is zero and its root Nothing.
 	Restored Tree
-	// Signed is the size of the last tree that was signed before. The entries between the two are lost.
-	Signed uint64
+	// Reached is how many entries it had, as the next epoch says: at least those of the last tree that was signed,
+	// and more when the acceptor still knew of them. The entries between the two are lost.
+	Reached uint64
 }
 
 // Crossing is what the register gets when an epoch has begun after a closed one.

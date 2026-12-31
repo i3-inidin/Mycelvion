@@ -44,10 +44,10 @@ type stage struct {
 	tree  *testonly.Tree
 	first []byte
 	past  map[uint64]*testonly.Tree
-	// kept, stamped and closed are the register: every checkpoint, which ones have a time stamp, and how epochs
+	// kept, stamped and closed are the register: every checkpoint, the times of the time stamps, and how epochs
 	// have ended.
 	kept    []checkpoints.Signed
-	stamped []checkpoints.Tree
+	stamped map[checkpoints.Tree]wire.Timestamp
 	closed  map[uint64]checkpoints.Closed
 	// known is what somebody has kept outside of the installation.
 	known []checkpoints.Known
@@ -84,7 +84,8 @@ func newStage(t *testing.T) *stage {
 	keys := checkpointtest.New(t, "1")
 	return &stage{
 		epoch: 1, tree: history("a", 0), first: []byte("a0"), past: map[uint64]*testonly.Tree{},
-		closed: map[uint64]checkpoints.Closed{}, keys: keys, published: keys.Keys,
+		stamped: map[checkpoints.Tree]wire.Timestamp{}, closed: map[uint64]checkpoints.Closed{},
+		keys: keys, published: keys.Keys,
 	}
 }
 

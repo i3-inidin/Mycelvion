@@ -4,14 +4,14 @@
 
 Takes entries into the evidence chain, keeps them in the log and answers for them ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 1.1). It is the unit that every other component calls; its certificate carries the name `k13`.
 
-Built so far: writing entries, also about people, reading them as the component that wrote them or with the right of an auditor, the tree and its proofs, health and the heartbeat to K14. Every other operation answers `k13.unavailable.not_built`; so does reading what one's own agents did.
+Built so far: writing entries, also about people, reading them as the component that wrote them or with the right of an auditor, the tree and its proofs, going on in a new epoch after a loss, health and the heartbeat to K14. Every other operation answers `k13.unavailable.not_built`; so does reading what one's own agents did.
 
 | Package | Task |
 |---|---|
 | `src/domain/entry` | What the log holds: the form of an entry, its canonical bytes and its leaf |
 | `src/domain/intake` | Whether an entry is taken: catalogue, writer, principal and actor |
 | `src/domain/personal` | What an entry says about people: one encrypted part for each |
-| `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, reading, and the patrol |
+| `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, reading, the patrol, and new epochs |
 | `src/domain/heartbeat` | What K14 hears, and when |
 | `src/adapters/tree` | The volume with a log for each epoch: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The indexes of all epochs in PostgreSQL |
@@ -25,7 +25,7 @@ Built so far: writing entries, also about people, reading them as the component 
 |---|---|---|
 | `k13.evidence.v1` | 0.9 | provided, except for audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.48 | decides which entries are taken |
-| `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
+| `k13.events.v1` | 0.4 | published: `k13.heartbeat` and `k13.halted` |
 | `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
@@ -47,6 +47,11 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 |---|---|---|
 | `MYCELVION_K13_LOG_DIR` | – | Directory of the log, on a volume that belongs to this unit alone |
 | `MYCELVION_K13_K13_CHECKPOINT_ADDRESS` | – | Address of `k13-checkpoint` |
+| `MYCELVION_K13_NEW_EPOCH` | – | The number of the epoch that may begin when entries are lost. Without it none begins |
+| `MYCELVION_K13_NEW_EPOCH_REASON` | – | How they got lost: `backup_restore` or `storage_loss`. The first entry of the epoch says it |
+| `MYCELVION_K13_NEW_EPOCH_UNTIL` | – | When the permission ends, for example `2027-01-04T10:00:00Z`; at most 24 hours ahead at the start of the unit |
+
+The last three belong together. In normal operation they are not set (see Operations, after a restore).
 
 ## Operations
 
@@ -60,9 +65,15 @@ The patrol reads the logs of all epochs again and again, 256 entries every 100 m
 
 The volume of the log has one directory for each epoch (`epoch-1`, `epoch-2`), a file `lock`, by which one process at a time writes the log, and a file `probe`, which is written when nobody else writes. In the directory of an epoch, `tile/` has the entries and hashes in the layout of C2SP `tlog-tiles`, and `.state/` the size of the tree. The file `checkpoint` is a note of Tessera for itself; it has no signature and proves nothing. Entries go into the last epoch that has one. Its first entry says what is left of the epoch before it, and only that much of the older directory counts, whatever else lies there. Back up the volume and the database together; of the two, the volume is the one that cannot be made again.
 
-The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
+The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. With the reason `epoch` it says that a new epoch waits for two people; then it takes entries, but not from everybody. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
-After a restore, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If both come from the same backup, give `k13-checkpoint` the checkpoints that were kept outside of the installation before the acceptor starts ([its README](../k13-checkpoint/README.md#operations)). If the log halts with `consistency` and the readiness report says that it has fewer entries than the last checkpoint, or others, look for a newer backup of the volume. Do not delete the checkpoints; starting a new epoch (LLD 6.1) is not built yet.
+**After a restore**, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If both come from the same backup, give `k13-checkpoint` the checkpoints that were kept outside of the installation before the acceptor starts ([its README](../k13-checkpoint/README.md#operations)). If nothing is lost, the unit goes on by itself. Otherwise it halts with `consistency`, and the readiness report says that the log has fewer entries than the last checkpoint or than the index. Then this is the way on (LLD 6.1):
+
+1. Look for a newer backup of the volume. What the next steps give up stays lost. Never delete checkpoints or rows of the index: they show what is missing.
+2. Keep a copy of the volume and of both databases as they are now.
+3. Set the three settings of the new epoch and start the unit again. The number is the one in `health` and one more. The log has the warning `a new epoch begins, because entries are lost`, with their number. If none begins, the readiness report says why.
+4. Two people release the halt of the installation in K14. If there is none, order one first. Until then only K01, K02, K03, K14, K18, K19 and K22 can write; all others get `k13.halted.epoch`. The readiness report has a notice with the name `epoch`. Afterwards the log has the line `two people have confirmed the epoch, entries are taken from everybody`.
+5. Take the three settings out, and make a backup of the volume and of both databases at once. A restore to a state from before the new epoch would have no way on (LLD, L13-9).
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 
@@ -76,4 +87,5 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 - With a person's token K03 decides about the area before anything is read. The answer has only entries of that area and does not mention others, nor entries without an area (LLD, L13-5).
 - Tree and proofs hold only hashes. Proofs need no certificate, the unsigned tree only `k13-checkpoint` gets.
 - An entry that no longer fits the tree stops the chain as soon as somebody reads it, at the latest the patrol, and is not shown. So does a row of the index that says something else than its entry. So does a tree that does not contain the one before it, and at the start one that does not contain the tree of the last checkpoint. That checkpoint counts only with both its signatures, so whoever changes log and database of the checkpoints together still needs the keys in K18.
+- A new epoch begins only when the unit itself finds that entries are lost, and only with the permission in its settings. No caller can begin one or write its first entry. Who can change the settings and the stores can bring one about, but then its first entry names the loss, `k13-checkpoint` signs that only if it is no less than what was signed, and two people have to agree before anybody else can write.
 - Without any checkpoint the log is taken as it is, because a new installation has none. `k13-checkpoint` writes a warning when such a log is not new.

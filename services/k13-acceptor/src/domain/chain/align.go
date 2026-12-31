@@ -52,10 +52,13 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 			err = c.reindex(ctx, each)
 		}
 	}
-	if err != nil {
-		return Head{}, err
+	if err == nil {
+		err = c.settle(ctx)
 	}
-	return head, c.settle(ctx)
+	if err == nil {
+		err = c.seek(ctx, head)
+	}
+	return head, err
 }
 
 // vet returns nil when nothing speaks against a log of a size: what was found wrong is right again, and
@@ -78,7 +81,7 @@ func (c *Chain) identify(ctx context.Context, size uint64) error {
 	if c.identified {
 		return nil
 	}
-	last, err := c.checkpoints.Latest(ctx)
+	last, err := c.checkpoints.Latest(ctx, Which{})
 	if errors.Is(err, ErrUnsigned) {
 		c.log.Info("there is no checkpoint to compare the log with", "entries", size)
 		c.identified = true
@@ -110,15 +113,23 @@ func (c *Chain) follows(ctx context.Context, size uint64, last Signed) error {
 		return fmt.Errorf("the log has %d entries of epoch %d, the last checkpoint is about %d of epoch %d: %w",
 			of.size, of.number, last.Size, last.Epoch, ErrContradiction)
 	}
-	root, err := of.record.Root(ctx, last.Size)
+	if err := of.contains(ctx, last); err != nil {
+		return err
+	}
+	c.log.Info("the log contains the tree of the last checkpoint", "entries", last.Size)
+	return nil
+}
+
+// contains returns nil when the log has the tree that was signed.
+func (e confirmed) contains(ctx context.Context, tree Signed) error {
+	root, err := e.record.Root(ctx, tree.Size)
 	if err != nil {
 		return err
 	}
-	if root != last.Root {
-		return fmt.Errorf("the first %d entries of the log are not those of the last checkpoint: %w",
-			last.Size, ErrContradiction)
+	if root != tree.Root {
+		return fmt.Errorf("the first %d entries of epoch %d are not those of the last checkpoint: %w",
+			tree.Size, e.number, ErrContradiction)
 	}
-	c.log.Info("the log contains the tree of the last checkpoint", "entries", last.Size)
 	return nil
 }
 

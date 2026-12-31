@@ -16,14 +16,26 @@ import (
 // before it.
 const Beginning = "system.restore"
 
-// beginning has the fields of that entry which the chain needs.
+// first is the epoch of a new installation.
+const first = 1
+
+// beginning is what that entry says.
 type beginning struct {
 	Epoch uint64 `json:"epoch"`
-	// LostTo is the number of the last entry that was lost.
-	LostTo uint64 `json:"lost_to"`
+	// LostFrom and LostTo are the numbers of the first and of the last entry that is lost.
+	LostFrom uint64 `json:"lost_from"`
+	LostTo   uint64 `json:"lost_to"`
+	// Witnessed and WitnessedRoot are those of the last checkpoint with a time stamp. They are empty when none had
+	// one.
+	Witnessed     uint64    `json:"last_witnessed_checkpoint,omitzero"`
+	WitnessedRoot wire.Hash `json:"last_witnessed_root,omitzero"`
 	// Size and Root are those of the tree that is left.
-	Size uint64    `json:"restored_size"`
-	Root wire.Hash `json:"restored_root"`
+	Size   uint64    `json:"restored_size"`
+	Root   wire.Hash `json:"restored_root"`
+	Reason string    `json:"reason"`
+
+	// at is when the entry was written.
+	at wire.Timestamp
 }
 
 // epoch has the log and the index of one epoch.
@@ -31,6 +43,12 @@ type epoch struct {
 	number uint64
 	index  Index
 	record Record
+}
+
+// active is the epoch that takes entries, with its log for writing.
+type active struct {
+	epoch
+	tree Tree
 }
 
 // confirmed is an epoch with the number of its entries that count. When it has ended, these are the entries that
@@ -42,7 +60,8 @@ type confirmed struct {
 
 // Epoch returns the number of the epoch that takes entries.
 func (c *Chain) Epoch() uint64 {
-	return c.number
+	number, _ := c.Position()
+	return number
 }
 
 // epochs returns all epochs, the last one first: it is the one that takes entries. Before the writer has
@@ -77,8 +96,8 @@ func (c *Chain) trace(ctx context.Context) error {
 	}
 	var past []confirmed
 	var began beginning
-	for next := c.epoch; next.number > 1; next = past[len(past)-1].epoch {
-		said, err := next.first(ctx)
+	for next := c.epoch; next.number > first; next = past[len(past)-1].epoch {
+		said, err := next.begins(ctx)
 		if err != nil {
 			return err
 		}
@@ -107,14 +126,14 @@ func (c *Chain) reopen(ctx context.Context, number uint64, left beginning) (conf
 	return confirmed{epoch{number, index, record}, left.Size}, doubted(err, Spot{number, ofRoot, left.Size, 0})
 }
 
-// first returns what the first entry of an epoch says about the one before it.
-func (e epoch) first(ctx context.Context) (beginning, error) {
+// begins returns what the first entry of an epoch says about the one before it.
+func (e epoch) begins(ctx context.Context) (beginning, error) {
 	read, err := e.read(ctx, Section{0, 1})
 	if err != nil {
 		return beginning{}, err
 	}
-	var said beginning
 	stored := read[0].Entry
+	said := beginning{at: stored.Time}
 	if stored.Type != Beginning {
 		err = errors.New("it is a " + stored.Type)
 	} else if err = json.Unmarshal(stored.Fields, &said); err == nil && said.Epoch != e.number {

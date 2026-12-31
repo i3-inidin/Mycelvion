@@ -15,19 +15,39 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 )
 
+// register has the trees of all epochs that were signed, in this order. The lock of the state with which a chain
+// was started guards it.
+type register struct {
+	trees []signature
+	// refusal is the answer to every question, if there is one.
+	refusal error
+}
+
+// signature is a tree that was signed.
+type signature struct {
+	chain.Signed
+	stamped bool
+}
+
 // memoryCheckpoints implements chain.Checkpoints.
 type memoryCheckpoints struct{ *state }
 
-func (c memoryCheckpoints) Latest(context.Context) (chain.Signed, error) {
+func (c memoryCheckpoints) Latest(_ context.Context, among chain.Which) (chain.Signed, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if failed, _ := c.fails(); failed {
 		return chain.Signed{}, errStore
 	}
-	if c.last == nil {
-		return chain.Signed{}, chain.ErrUnsigned
+	if c.signed.refusal != nil {
+		return chain.Signed{}, c.signed.refusal
 	}
-	return c.last()
+	for _, each := range slices.Backward(c.signed.trees) {
+		if (among.Epoch == 0 || each.Epoch == among.Epoch) && (among.Within == 0 || each.Size <= among.Within) &&
+			(each.stamped || !among.Stamped) {
+			return each.Signed, nil
+		}
+	}
+	return chain.Signed{}, chain.ErrUnsigned
 }
 
 // treeOf returns what a checkpoint says about entries.
@@ -35,15 +55,16 @@ func treeOf(contents [][]byte) chain.Signed {
 	return chain.Signed{Epoch: 1, Size: uint64(len(contents)), Root: rootOf(contents)}
 }
 
-// answers gives the same answer about the last checkpoint from now on.
-func (s *state) answers(tree chain.Signed, err error) {
-	s.last = func() (chain.Signed, error) { return tree, err }
+// answers makes a tree the only one that was signed, or refuses every answer.
+func (s *state) answers(tree chain.Signed, refusal error) {
+	s.signed.trees, s.signed.refusal = []signature{{tree, false}}, refusal
 }
 
-// sign makes the tree there is the last one that was signed.
+// sign signs the tree of an epoch as it is now.
 func (s *state) sign() {
 	if len(s.log) > 0 {
-		s.answers(treeOf(s.log), nil)
+		tree := chain.Signed{Epoch: s.epoch, Size: uint64(len(s.log)), Root: rootOf(s.log)}
+		s.signed.trees = append(s.signed.trees, signature{tree, false})
 	}
 }
 

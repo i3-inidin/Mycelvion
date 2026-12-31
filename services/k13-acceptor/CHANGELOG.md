@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A comparison of the log with the last signed checkpoint after every start, before the first entry is taken.
 - The patrol, which compares every entry with the tree and the index although nobody reads it. What it or a reader finds wrong halts the chain until it is right again, also over a restart.
 - Later epochs: entries go into the last one. What is left of those before it can still be read, searched, proven and repeated by its key, and is guarded like the last one. The answer to a search names its epoch.
+- The beginning of a new epoch when entries are lost and the administrator permits it. Until two people have released a halt of the installation, entries are taken only from the components that they need for that; all others get `k13.halted.epoch`.
 - Personal parts: entries that say something about people, encrypted for each person.
 - `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).

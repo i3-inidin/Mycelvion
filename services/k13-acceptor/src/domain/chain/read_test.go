@@ -27,7 +27,7 @@ func reasonOf(t *testing.T, err error) chain.Reason {
 func TestReadersSeeOnlyWhatIsConfirmed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		over := newState(1)
-		unknown := chain.New(1, over.ports(), slog.New(slog.DiscardHandler))
+		unknown := chain.New(1, over.ports(), over.may, slog.New(slog.DiscardHandler))
 		if _, err := unknown.Entry(t.Context(), 1, 0); reasonOf(t, err) != chain.Log {
 			t.Errorf("before index and log were compared: %v", err)
 		}
@@ -38,9 +38,8 @@ func TestReadersSeeOnlyWhatIsConfirmed(t *testing.T) {
 		if err != nil || found.Leaf != places[1].Leaf || found.Entry.Previous != places[0].Leaf {
 			t.Errorf("entry %+v, %v", found, err)
 		}
-		size, root, err := running.Tree(t.Context())
-		if err != nil || size != 2 || root == "" {
-			t.Errorf("%d entries with root %s, %v", size, root, err)
+		if tree, err := running.Tree(t.Context()); err != nil || tree != treeOf(over.log) {
+			t.Errorf("tree %+v, %v", tree, err)
 		}
 		for name, ask := range map[string]func() error{
 			"entry":       func() error { _, err := running.Entry(t.Context(), 1, 2); return err },
@@ -135,7 +134,7 @@ func TestWhatAReaderFindsHaltsTheChain(t *testing.T) {
 			return err
 		}},
 		"root": {entryChanged, func(t *testing.T, c *chain.Chain) error {
-			_, _, err := c.Tree(t.Context())
+			_, err := c.Tree(t.Context())
 			return err
 		}},
 		"inclusion": {entryChanged, func(t *testing.T, c *chain.Chain) error {

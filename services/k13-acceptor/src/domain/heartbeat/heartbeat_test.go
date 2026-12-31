@@ -21,6 +21,7 @@ const (
 	halted    = `k13.heartbeat {"acceptor":"halted","size":3}`
 	logHalt   = `k13.halted {"reason":"log"}`
 	otherHalt = `k13.halted {"reason":"consistency"}`
+	epochHalt = `k13.halted {"reason":"epoch"}`
 )
 
 // stage is a chain that is in the state a test gives it, and what K14 hears of it.
@@ -133,6 +134,20 @@ func TestAContradictionIsToldAtOnce(t *testing.T) {
 		of.stop(chain.Consistency)
 		of.expect(t, time.Second, otherHalt, halted)
 		of.expect(t, 5*time.Second, halted)
+	})
+}
+
+// After a loss K14 hears first of the contradiction, and then that two people have to confirm the new epoch.
+func TestAnEpochThatNobodyHasConfirmedIsToldAtOnce(t *testing.T) {
+	of := &stage{head: chain.Head{Size: 3, Leaf: entry.Empty}}
+	run(t, of, func(t *testing.T) {
+		of.stop(chain.Consistency)
+		of.expect(t, time.Second, ready, otherHalt, halted)
+		of.stop(chain.Unconfirmed)
+		of.expect(t, time.Second, epochHalt, halted)
+		of.expect(t, 5*time.Second, halted)
+		of.resume()
+		of.expect(t, time.Second, ready)
 	})
 }
 
