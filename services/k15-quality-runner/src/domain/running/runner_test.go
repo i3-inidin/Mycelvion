@@ -49,7 +49,7 @@ func wait(some time.Duration) func(*testing.T, *running.Runner) {
 	return func(*testing.T, *running.Runner) { time.Sleep(some) }
 }
 
-func TestARunAsksEveryQuestionOnce(t *testing.T) {
+func TestARunThatGoesWellMeetsItsTargets(t *testing.T) {
 	around := &installation{}
 	during(t, around, wait(20*time.Minute), handbook)
 	runs := around.ended()
@@ -66,10 +66,16 @@ func TestARunAsksEveryQuestionOnce(t *testing.T) {
 		TestSet: "handbook", Version: "3", Area: "company", Platform: "1.4.0", Reason: running.Update,
 		State: running.Completed, Questions: 3,
 	}
-	if !reflect.DeepEqual(runs[0], want) {
-		t.Errorf("the run is %+v", runs[0])
+	if !reflect.DeepEqual(runs[0], want) || around.alive != 6 || len(around.worse) > 0 {
+		t.Errorf("the run is %+v with %d signs of life, worse is %+v", runs[0], around.alive, around.worse)
 	}
+}
+
+func TestEveryQuestionIsAskedOnceInARunOfItsOwn(t *testing.T) {
+	around := &installation{}
+	during(t, around, wait(20*time.Minute), handbook)
 	var asked []string
+	runs := map[wire.ID]bool{}
 	for index, verdict := range around.verdicts {
 		asked = append(asked, verdict.Case+" "+verdict.Person)
 		call := around.calls[index]
@@ -79,12 +85,10 @@ func TestARunAsksEveryQuestionOnce(t *testing.T) {
 		if len(verdict.Reasons) > 0 || verdict.Content == "" {
 			t.Errorf("the verdict is %+v", verdict)
 		}
+		runs[call.Run] = true
 	}
-	if !slices.Equal(asked, []string{"vacation employee", "vacation guest", "moon employee"}) {
-		t.Errorf("asked were %q", asked)
-	}
-	if around.calls[0].Run == around.calls[1].Run || around.alive != 6 || len(around.worse) > 0 {
-		t.Errorf("%d signs of life, worse is %+v", around.alive, around.worse)
+	if !slices.Equal(asked, []string{"vacation employee", "vacation guest", "moon employee"}) || len(runs) != 3 {
+		t.Errorf("asked were %q in %d runs", asked, len(runs))
 	}
 }
 
