@@ -158,7 +158,7 @@ func visitor(t *testing.T, directory string) *Browser {
 		t.Fatal(err)
 	}
 	t.Cleanup(way.CloseIdleConnections)
-	browser, err := NewBrowser(way)
+	browser, err := NewBrowser(way, Home)
 	if err != nil {
 		t.Fatal(err)
 	}
