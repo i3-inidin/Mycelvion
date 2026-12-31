@@ -96,6 +96,7 @@ func (e Execution) blocked(said Block) Execution {
 func (j *job) awaitBlock(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(j.Hearing, Patience))
 	defer cancel()
+	end, _ := ctx.Deadline()
 	for failed := false; ; {
 		heard, err := j.Records.Heard(ctx, j.execution)
 		if err != nil && ctx.Err() == nil && !failed {
@@ -109,6 +110,11 @@ func (j *job) awaitBlock(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(looking):
+		}
+		// The end and the next look can come at the same moment, and then select takes either of them, perhaps
+		// before the context knows of its end. Such a look could only fail.
+		if ctx.Err() != nil || !time.Now().Before(end) {
+			return
 		}
 	}
 }

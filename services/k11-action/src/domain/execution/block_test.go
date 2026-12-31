@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -15,7 +16,10 @@ import (
 )
 
 func (w *world) Heard(ctx context.Context, begun execution.Execution) (bool, error) {
-	w.alone(ctx)
+	// The time to wait can end during any look. Only a caller who leaves must not end it.
+	if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		w.alone(ctx)
+	}
 	if begun.Guardian != "k20-smtp" {
 		w.t.Errorf("waits for guardian %q", begun.Guardian)
 	}
@@ -121,6 +125,24 @@ func TestWithoutAStatementABlockIsOnlyAClaim(t *testing.T) {
 			t.Errorf("%v: looked only once", failure)
 		}
 	}
+}
+
+// The fourth look would come at the very moment at which the time to wait is over.
+func TestK11DoesNotLookAgainWhenItsTimeIsOver(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorld(t)
+		w.said.State, w.executor.Hearing = execution.Blocked, 300*time.Millisecond
+		w.endsWith(ended{execution.Unresolved, declaration.Timeout, true})
+		looks := 0
+		for _, question := range w.asked {
+			if strings.HasPrefix(question, "heard") {
+				looks++
+			}
+		}
+		if looks != 3 {
+			t.Errorf("looked %d times", looks)
+		}
+	})
 }
 
 func TestOneErrorDoesNotEndTheWaitForAStatement(t *testing.T) {
