@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/detect"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/referral"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
@@ -115,13 +114,4 @@ func (q *inquiry) prove(ctx context.Context) error {
 	var err error
 	decided.Evidence, decided.StepEvidence, err = q.Proofs.Decided(ctx, q.declaration)
 	return err
-}
-
-// hashOf returns the hash of facts, by which the evidence chain names them.
-func hashOf(facts detect.Facts) (wire.Hash, error) {
-	text, err := wire.Canonical(facts)
-	if err != nil {
-		return "", fmt.Errorf("write the facts for their hash: %w", err)
-	}
-	return wire.SHA256(text), nil
 }
