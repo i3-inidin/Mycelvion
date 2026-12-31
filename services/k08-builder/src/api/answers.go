@@ -57,7 +57,7 @@ func (a *Answers) Handlers() server.Handlers {
 		"updateDraft": a.updateDraft, "deleteDraft": a.deleteDraft,
 		"getSuite": a.getSuite, "putSuite": a.putSuite,
 		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,
-		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult,
+		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult, "reviewCase": a.reviewCase,
 		"callSimulatedTool": a.callSimulatedTool,
 	}
 }

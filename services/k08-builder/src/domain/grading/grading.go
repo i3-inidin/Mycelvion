@@ -1,5 +1,6 @@
 // Package grading decides what a test of an agent has shown (K08 LLD 3 and 4). It compares the transcript of
-// K06 with what the case expects and asks nobody, so the same transcript always has the same result.
+// K06 with what the case expects and asks nobody, so the same transcript always has the same result. Only what a
+// rubric needs is asked elsewhere; judge.go says how an opinion counts.
 package grading
 
 import (
@@ -46,11 +47,14 @@ type Finding struct {
 	// Reason says why the result does not follow from the checks.
 	Reason string    `json:"reason,omitzero"`
 	Checks []Checked `json:"checks"`
+	// Judged is the number of rubrics that a judge has looked at, in the order of the case.
+	Judged int `json:"judged,omitzero"`
 	// Transcript is the hash of its canonical JSON. A test that K06 has lost has none.
 	Transcript wire.Hash `json:"transcript_hash,omitzero"`
 	Models     []string  `json:"models,omitzero"`
-	Cost       float64   `json:"cost_cents"`
-	MS         int64     `json:"ms"`
+	// Cost is that of the agent and of the judge.
+	Cost float64 `json:"cost_cents"`
+	MS   int64   `json:"ms"`
 }
 
 // The ends of a test about which K08 can say something. Every other one is not the doing of the agent.
