@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/application"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/datarequests"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/notices"
@@ -34,8 +36,14 @@ import (
 // dataPurpose is the key purpose of what the unit keeps in its database.
 const dataPurpose = "k01.data"
 
-// version is set when the image is built.
-var version = "development"
+// What is set when the image is built: the version, and the digest of the web application in the image.
+var (
+	version           = "development"
+	applicationDigest string
+)
+
+// applicationPlace is where the image has the web application.
+var applicationPlace = "/application"
 
 func main() {
 	os.Exit(unit.Main(component(), os.Args[1:]))
@@ -46,8 +54,12 @@ func component() unit.Component {
 	return unit.Component{Workload: "k01", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit and opens both doors.
+// build connects the unit and opens both doors. Without the web application it does not start.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	given, err := application.Load(os.DirFS(applicationPlace), applicationDigest)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", applicationPlace, err)
+	}
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
@@ -69,13 +81,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	services.Application = given
 	outside := inside
-	outside.Log, outside.Provided = outer.Log(), api.Outside(services)
+	outside.Log, outside.Provided, outside.UnknownForm = outer.Log(), api.Outside(services), api.Nothing
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err
 	}
-	outer.Serve(api.Front(answering))
+	outer.Serve(api.Protected(answering))
 	return base.Serve(inside)
 }
 

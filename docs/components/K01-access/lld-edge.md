@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.11 |
+| **Version** | 31 Dec 2026, draft 0.13 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -123,6 +123,19 @@ sequenceDiagram
 
 **The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`), and what the page is made of (`getAsset`).
 
+### 3.1 How the application gets into the browser
+
+The build of `k01-access` makes the files of the application from the unit `k01-web` and puts them into the same image. So a version of K01 always has the application that belongs to it, and the bill of materials and the provenance of the image (K18 LLD 5) cover both.
+
+- **The files belong to the program.** The program has the digest over all files and their names. At its start it reads them, compares, and keeps them in memory. If one is missing, damaged, changed or too many, K01 does not start and says which digest it found. Nobody ever gets an empty page or a page without its script.
+- **No browser keeps the page** (`Cache-Control: no-store`), so after an update everybody gets the new one. It is the same at each of its addresses.
+- **A browser keeps the files that the page names for a year** (`public, max-age=31536000, immutable`). The name of a file has a digest of its content, so a file with another content has another name.
+- **During an update** the page of one version can ask an instance with another one for its files. It gets 404, which no browser keeps, and the page asks the person to load it again.
+- **Where nothing is,** somebody who opens the address in a browser gets the page for errors with status 404 and a link to the application (section 4). Everybody else, also a script, gets the problem `invalid.not_found`. K01 never answers with the application there: it would look as if there were something.
+- **During a halt** the application still opens, because it has to say what is going on.
+
+### 3.2 What a session is
+
 **What K01 stores:**
 
 | Value | Form | For |
@@ -163,7 +176,7 @@ K01 writes `k01.session` with `ended` for the first two, with `expired` for the 
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 
-**Pages.** For the paths that a browser opens by itself, an error is a page with the text for the person and the reference. It is in German and in English at the same time, because an error can come before anybody knows which one the person reads.
+**Pages.** For the paths that a browser opens by itself, an error is a page with the text for the person and the reference. It is in German and in English at the same time, because an error can come before anybody knows which one the person reads. If the address itself is wrong, or a file is not there, the page has a link to where the application begins. This also holds for an address that no contract has, when the browser asks for a page (`Accept` with `text/html`).
 
 **Headers** of every answer: `Content-Security-Policy` with `default-src 'self'`, without inline scripts and with `frame-ancestors 'none'`; `Strict-Transport-Security`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
 

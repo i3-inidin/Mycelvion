@@ -22,6 +22,28 @@ same_compiler() {
 same_compiler go.Dockerfile "golang:$(cat .go-version)"
 same_compiler rust.Dockerfile "rust:$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
 
+# A service with a Dockerfile of its own (guideline 1.2) has the same bases as all the others of its
+# language, and builds the files of a web application with the tools of the checks.
+same_tools() {
+  local file="$1" shared="$2" image
+  while read -r image; do
+    if ! grep -qF "FROM $image" "$file"; then
+      echo "::error::$file does not use $image, as $shared does"
+      exit 1
+    fi
+  done < <(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$shared")
+  if grep -q '^FROM node:' "$file" && ! grep -q "^FROM node:$(cat .nvmrc)-" "$file"; then
+    echo "::error::$file does not use the Node.js of .nvmrc"
+    exit 1
+  fi
+  local manager
+  manager=$(sed -n 's/^  PNPM_VERSION: //p' .github/workflows/units.yml)
+  if grep -q '/pnpm/releases/' "$file" && ! grep -qF "/pnpm/releases/download/v$manager/" "$file"; then
+    echo "::error::$file does not use pnpm $manager, as units.yml does"
+    exit 1
+  fi
+}
+
 metadata=()
 if [ -n "${BUILD_METADATA:-}" ]; then
   mkdir -p "$BUILD_METADATA"
@@ -30,15 +52,17 @@ fi
 
 for unit in "$@"; do
   name="mycelvion/$(basename "$unit"):$tag"
-  if [ -f "$unit/Dockerfile" ]; then
-    file="$unit/Dockerfile"
-  elif [ -f "$unit/go.mod" ]; then
+  if [ -f "$unit/go.mod" ]; then
     file=tools/containers/go.Dockerfile
   elif [ -f "$unit/Cargo.toml" ]; then
     file=tools/containers/rust.Dockerfile
   else
-    echo "::error::$unit has no Dockerfile and its language has no shared one"
+    echo "::error::$unit is in a language that has no shared Dockerfile"
     exit 1
+  fi
+  if [ -f "$unit/Dockerfile" ]; then
+    same_tools "$unit/Dockerfile" "$file"
+    file="$unit/Dockerfile"
   fi
   [ -z "${BUILD_METADATA:-}" ] || metadata=(--metadata-file "$BUILD_METADATA/$(basename "$unit").json")
   echo "::group::build $name"
