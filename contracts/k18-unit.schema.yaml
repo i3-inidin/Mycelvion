@@ -12,7 +12,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.11.0.
+  Version 0.12.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -61,10 +61,15 @@ properties:
   calls:
     description: >
       Contracts whose operations the unit calls. The unit gets the address of the provider in the
-      setting MYCELVION_<KNN>_<PROVIDER>_ADDRESS.
+      setting MYCELVION_<KNN>_<PROVIDER>_ADDRESS, and of each of them if there are several.
     type: array
     uniqueItems: true
     items: { $ref: "#/$defs/Contract" }
+  one_of_several:
+    description: >
+      Other units provide the same contracts, each for another source or protocol, such as the connectors
+      of K09. Without it a contract has one provider.
+    const: true
   publishes:
     description: The component's own event contract, if the unit publishes its events
     $ref: "#/$defs/Contract"

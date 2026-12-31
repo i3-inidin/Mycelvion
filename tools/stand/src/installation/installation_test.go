@@ -43,6 +43,31 @@ func load(t *testing.T, units map[string]string) (*installation.Installation, er
 	return installation.Load(files)
 }
 
+// Two units provide the same contract only if both say that they are one of several. Whoever calls it knows
+// both of them.
+func TestSeveralUnitsProvideTheSame(t *testing.T) {
+	for _, both := range []bool{true, false} {
+		first := `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"], "calls": []`
+		if both {
+			first += `, "one_of_several": true`
+		}
+		loaded, err := load(t, map[string]string{
+			"k05-assistant": first + "}",
+			"k05-second": `{"unit": "k05-second", "workload": "k05-second", "provides": ["k05.assistant.v1"],
+				"calls": [], "one_of_several": true}`,
+		})
+		if (err == nil) != both {
+			t.Errorf("the first says it too: %t; error %v", both, err)
+		}
+		if err != nil {
+			continue
+		}
+		if found := loaded.Providers("k05.assistant.v1"); !slices.Equal(found, []string{"k05", "k05-second"}) {
+			t.Errorf("provided by %q", found)
+		}
+	}
+}
+
 func TestTheUnitsOfTheRepositoryFitTheirContracts(t *testing.T) {
 	loaded, err := installation.Load(os.DirFS(repository))
 	if err != nil {

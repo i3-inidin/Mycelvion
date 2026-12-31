@@ -4,6 +4,7 @@
   "provides": [
     "k09.connector.v1"
   ],
+  "one_of_several": true,
   "calls": [
     "k02.identity.v1",
     "k09.ingest.v1",

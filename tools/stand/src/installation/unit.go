@@ -31,12 +31,14 @@ type Unit struct {
 	Name     string `json:"unit"`
 	Workload string `json:"workload"`
 	// Part is set for every unit of a program but the first.
-	Part      string    `json:"part"`
-	Provides  []string  `json:"provides"`
-	Calls     []string  `json:"calls"`
-	Publishes string    `json:"publishes"`
-	Follows   []Subject `json:"follows"`
-	Watches   []Subject `json:"watches"`
+	Part     string   `json:"part"`
+	Provides []string `json:"provides"`
+	Calls    []string `json:"calls"`
+	// OneOfSeveral says that other units provide the same contracts, each for another source or protocol.
+	OneOfSeveral bool      `json:"one_of_several"`
+	Publishes    string    `json:"publishes"`
+	Follows      []Subject `json:"follows"`
+	Watches      []Subject `json:"watches"`
 	// Database says that the unit or the first one of its program has a database, DatabaseOf names the
 	// workload of another unit that has it. Keeper follows from both: the workload of the unit whose
 	// database this one works with, or nothing.
