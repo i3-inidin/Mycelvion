@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.15 (an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 31 Dec 2026, draft 0.16 (what the quality runner keeps, 4.2; an alert for late answers, 3; test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-configuration.schema.yaml`](../../../contracts/k15-configuration.schema.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -139,6 +139,7 @@ Only words and numbers are compared, not their case and not the signs between th
 - **Test people** are people of the installation without an employee behind them. The runner asks with a token for the one whose question it is, so K03 and K09 decide about them as about everybody else, and what they find out about rights is real. How the runner gets these tokens is open (L15-5).
 - **A run that cannot ask** ends as `failed` with the error: there is a halt, K05 cannot be reached, a test person gets no token. It says nothing about the quality, and nobody tries again before the next night. A question that K05 takes and cannot answer is a result: it counts as `unanswered`. When K05 has too much to do to begin with a question, the runner asks once more after the time that K05 names, and this wait is part of the time until the answer.
 - **What is kept,** for 13 months: for every question the case, the test person, what was wrong, the times and the run in which it was asked. Never a text.
+- **The database** of the runner sees to it that only one run takes place, however many instances of the unit there are. When a unit ends during a run, the run ends as `failed` with `k15.unavailable.interrupted`. A run without a sign of life for ten minutes counts as interrupted too. The results, the verdicts and the events about them (4.4) are one change.
 
 ### 4.3 What is measured
 
@@ -206,7 +207,8 @@ What the code does differently from the sections above, and what it does not do 
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: keys and external certificates that end |
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
-| 4 | Not built yet: every operation of the runner answers `not_built` |
+| 4 | Runs take place, but every one in an installation fails with `k15.unavailable.not_built`: nobody has tokens for test people (L15-5) |
+| 4.2, 4.4 | Nobody can start a run or see its results: every operation of the runner answers `not_built` |
 | 4 | The runner asks K05 alone. Nothing measures K09 by itself (HLD 2), for example whether a search finds the right passages; an answer without them lacks its claims |
 | 5 | Tools and types of actions have no numbers yet: the crossings that know them (K11, K20) do not count their refusals (2.1) |
 | 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |
