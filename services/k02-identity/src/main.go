@@ -195,6 +195,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	}, made.revocations)
 	maps.Copy(handlers, api.Agents(known, made.changes))
 	maps.Copy(handlers, api.DataRequests(requests))
+	maps.Copy(handlers, api.Groups(made.roles, made.people))
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))

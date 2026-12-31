@@ -6,7 +6,7 @@ Knows who somebody is and issues the access tokens of the platform. The customer
 
 Built so far:
 
-- the directory: the people of the IDM under pseudonyms, their groups and areas, whom a source of knowledge names, and the list of what was cut off;
+- the directory: the people of the IDM under pseudonyms, their groups and areas, who belongs to a group, whom a source of knowledge names, and the list of what was cut off;
 - the tokens of components: on their own account, and for the person whose request they work on;
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
 - the way of a person from K01 to the IDM and back to K01 with a code;
@@ -28,7 +28,7 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.25 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.25 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `listGroupMembers`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.4 | published |

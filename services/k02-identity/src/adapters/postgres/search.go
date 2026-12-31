@@ -1,4 +1,5 @@
-// How the IDM finds its people here (K02 LLD 6.1), and K09 those whom a source names (3.1).
+// How the IDM finds its people here (K02 LLD 6.1), K09 those whom a source names (3.1), and K01 and K07
+// those who belong to a group (3.6).
 
 package postgres
 
@@ -21,6 +22,12 @@ const (
 	peopleByIndex = person + present + " AND user_index = $2 ORDER BY pseudonym"
 	// Who was erased has no subject any more.
 	knownPeople = "SELECT subject, pseudonym FROM person WHERE issuer = $1 AND subject = ANY ($2)"
+
+	membersOf = `SELECT DISTINCT pseudonym COLLATE "C" AS member FROM person
+  JOIN membership ON person = pseudonym
+  JOIN unnest($1::text[], $2::text[]) AS place (idm, id) ON id = group_id AND idm IN ('', issuer)
+WHERE state = 'active' AND $3 = ANY (areas) AND pseudonym > $4::text COLLATE "C"
+ORDER BY member LIMIT $5`
 )
 
 // userIndex is the name of the only search index.
@@ -67,6 +74,21 @@ func (d *Directory) Known(
 		return err
 	})
 	return known, err
+}
+
+// Members implements api.Members.
+func (d *Directory) Members(
+	ctx context.Context, places []directory.Place, area wire.Area, after string, limit int,
+) (members []wire.Pseudonym, err error) {
+	issuers, groups := make([]string, len(places)), make([]string, len(places))
+	for index, place := range places {
+		issuers[index], groups[index] = place.Issuer, place.Group
+	}
+	err = d.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		members, err = all(ctx, tx, pgx.RowTo[wire.Pseudonym], membersOf, issuers, groups, string(area), after, limit)
+		return err
+	})
+	return members, err
 }
 
 // people returns everybody whom a query finds.

@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.23 (requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 31 Dec 2026, draft 0.23 (who belongs to a group 3.6, requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **Part 5** | [lld-agents.md](lld-agents.md): agents, delegations, runtimes, the checks at every exchange for an agent |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.data-requests.yaml`](../../../contracts/k02-identity.data-requests.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.groups.yaml`](../../../contracts/k02-identity.groups.yaml), [`k02-identity.data-requests.yaml`](../../../contracts/k02-identity.data-requests.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -161,6 +161,19 @@ A token says who asks and what they name. `getFacts` says whether all of it stil
 - **Open** is a step whose plan is neither closed nor past its deadline, for which a token was issued, and whose end K02 does not know yet. Before K02 signs a plan it asks K03 about every step ([part 2](lld-task-plans.md), 4). No step exists then, so K03 does not ask back for one.
 - The group of the users of a service account stands among the groups of these people, so that a rule can compare the two.
 - An answer may be used for ten seconds. An event about a person or a cut-off ends that sooner.
+
+### 3.6 Who belongs to a group
+
+Some messages and tasks are for everybody in a group, such as an approval in a workflow (K07 LLD 5.1) or a message about an incident to the administrators of an area. `listGroupMembers` names these people by pseudonym, for one area and at most 500 at a time.
+
+| Unit | Purpose | For |
+|---|---|---|
+| `k07` | `system.group-members` | Messages and tasks of a workflow, after K03 has decided about the person who started it |
+| `k01` | `system.messages` | Its own messages to the people who have a role |
+
+- The name of the group is one of those in the facts (3.5): the identifier at the IDM, or a role. A role that the configuration gives (3.4) counts only in its area, and only over the groups that it names.
+- Only active people are in the list. A role can have nobody; the list is empty then. A group in which K02 knows nobody of the area is not found, because K02 does not know which other groups there are.
+- Every other unit and every other purpose is refused, also the units of K01 that face the outside. K02 cannot see whether K01 asks about anything else than a role, and it writes no entry, as with the other facts.
 
 ### 3.7 Requests of people
 

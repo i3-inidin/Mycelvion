@@ -49,6 +49,23 @@ func NewRoles(areas Areas, groups []RoleOfGroup) (Roles, error) {
 	return made, nil
 }
 
+// Place is a group at an IDM. Without an issuer it is the group with this identifier at any of them.
+type Place struct{ Issuer, Group string }
+
+// Behind returns the groups at the IDMs whose members the rules recognise by a name in an area. It also
+// reports whether the name is a role of the configuration, which can have nobody.
+func (r Roles) Behind(name string, area wire.Area) (places []Place, role bool) {
+	if !r.named[name] {
+		return []Place{{Group: name}}, false
+	}
+	for place, given := range r.groups {
+		if slices.Contains(given, Role{Name: name, Area: area}) {
+			places = append(places, Place{Issuer: place[0], Group: place[1]})
+		}
+	}
+	return places, true
+}
+
 // Of returns the roles of a person in the areas they belong to, and the groups by which rules recognise the
 // person in every one of these areas: those at the IDM, and the roles that hold in all of the areas.
 func (r Roles) Of(person *Person) (roles []Role, groups []string) {

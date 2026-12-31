@@ -58,6 +58,27 @@ func TestTheRolesOfAPerson(t *testing.T) {
 	}
 }
 
+func TestWhichGroupsAreBehindAName(t *testing.T) {
+	roles, err := decided(t, []wire.Area{"trade", "works"},
+		role("g-1", "auditors", "works"), role("g-2", "auditors", "trade"), role("g-3", "policy-admins", "works"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		name, expected string
+		area           wire.Area
+	}{
+		"a role":                         {"auditors", "[{" + issuer + " g-1}] true", "works"},
+		"a role that is another group's": {"auditors", "[{" + issuer + " g-2}] true", "trade"},
+		"a role of another area":         {"policy-admins", "[] true", "trade"},
+		"a group with a role":            {"g-1", "[{ g-1}] false", "works"},
+	} {
+		if places, named := roles.Behind(test.name, test.area); fmt.Sprint(places, named) != test.expected {
+			t.Errorf("%s: %v %t", name, places, named)
+		}
+	}
+}
+
 func TestARoleHoldsInAnAreaOfTheInstallation(t *testing.T) {
 	one, both := []wire.Area{"default"}, []wire.Area{"trade", "works"}
 	roles, err := decided(t, one, role("g-1", "policy-admins", ""))

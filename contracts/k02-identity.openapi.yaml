@@ -491,6 +491,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
+  "/v1/groups/{group}/members":
+    $ref: "k02-identity.groups.yaml#/groups-group-members"
   "/v1/data-requests/{request}/person":
     $ref: "k02-identity.data-requests.yaml#/data-requests-person"
   /v1/user-assertions:
