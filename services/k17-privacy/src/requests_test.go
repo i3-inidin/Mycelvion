@@ -34,6 +34,7 @@ type dataRequest struct {
 	State     string           `json:"state"`
 	Due       string           `json:"due"`
 	Delayed   bool             `json:"delayed"`
+	Until     string           `json:"export_until"`
 	Evidence  wire.EvidenceRef `json:"evidence"`
 	Decisions []struct {
 		Decision      string `json:"decision"`

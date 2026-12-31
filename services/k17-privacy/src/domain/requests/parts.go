@@ -80,7 +80,7 @@ func (c Confirmation) fault(kind Kind, exports bool) error {
 		text = "a legal hold only keeps data from an erasure"
 	case c.Export != "" && kind != Access:
 		text = "only an access request hands data over"
-	case c.Result == Done && kind == Access && (c.Export == "" || !exports):
+	case c.Export != "" && !exports, c.Export == "" && kind == Access && c.Result == Done:
 		text = "nobody can fetch the data of the person"
 	case len(c.Objects) > 0 && c.Result != Partial:
 		text = "objects are only open in a partial result"

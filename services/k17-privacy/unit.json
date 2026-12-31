@@ -7,9 +7,12 @@
   "calls": [
     "k02.identity.v1",
     "k03.decision.v1",
+    "k05.assistant.v1",
     "k09.retrieval.v1",
+    "k12.experience.v1",
     "k13.checkpoints.v1",
     "k13.evidence.v1",
+    "k16.budget.v1",
     "k18.key-service.v1"
   ],
   "publishes": "k17.events.v1",

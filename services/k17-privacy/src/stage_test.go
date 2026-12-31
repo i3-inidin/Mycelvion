@@ -65,6 +65,7 @@ type stage struct {
 	unit      *trusttest.Unit
 	directory *directory
 	knowledge *knowledge
+	shelves   *shelves
 	notary    *notary
 	heard     *heard
 	database  *store.Store
@@ -87,7 +88,7 @@ func start(t *testing.T) *stage {
 		return false
 	})
 	made.directory, made.knowledge = startDirectory(t, made.Kernel), startKnowledge(t, made.Kernel)
-	made.notary = startNotary(t, made.Kernel)
+	made.notary, made.shelves = startNotary(t, made.Kernel), startShelves(t, made.Kernel)
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -100,6 +101,9 @@ func start(t *testing.T) *stage {
 	}
 	settings["FACTS_ADDRESS"], settings["K09_ADDRESS"] = made.directory.address, made.knowledge.address
 	settings["K13_CHECKPOINT_ADDRESS"] = made.notary.address
+	for holder, address := range made.shelves.addresses {
+		settings[strings.ToUpper(holder)+"_ADDRESS"] = address
+	}
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
 	own := component()

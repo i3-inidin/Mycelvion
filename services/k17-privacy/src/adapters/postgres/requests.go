@@ -59,11 +59,12 @@ type Requests struct {
 	Records
 	// Holders are those that a new request asks: the registry of the holders.
 	Holders []requests.Holder
-	// Objects erases the objects that the controller has chosen, Keys destroys the rings of a person, and
-	// Proofs makes the proof packages.
+	// Objects erases the objects that the controller has chosen, Keys destroys the rings of a person,
+	// Proofs makes the proof packages, and Sources get what holders have about a person.
 	Objects Eraser
 	Keys    Destroyer
 	Proofs  Maker
+	Sources Sources
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
 }
