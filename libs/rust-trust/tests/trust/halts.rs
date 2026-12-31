@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use http::StatusCode;
 use mycelvion_callctx::Call;
+use mycelvion_contract::with_causes;
 use mycelvion_service::local_installation::{Installation, catalogue};
 use mycelvion_service::{Answer, Outcome, Provided, Request, Server};
 use mycelvion_trust::halt::{self, Follower, Scope, Use};
@@ -82,6 +83,8 @@ async fn a_silent_kill_switch_gives_no_state() {
     let follower = follow(&kernel.installation, kernel.halts.address()).await;
     sleep(Duration::from_millis(300)).await;
     eventually(&follower, &[], "k09.halted.halt_state").await;
-    let reason = follower.outdated().unwrap();
-    assert_eq!(reason, "no halt state from k14 yet");
+    let missing = follower.missing().unwrap();
+    assert_eq!(missing.provider(), Some("k14"));
+    let expected = "k09.halted.halt_state: no halt state from k14 yet";
+    assert_eq!(with_causes(&missing), expected);
 }

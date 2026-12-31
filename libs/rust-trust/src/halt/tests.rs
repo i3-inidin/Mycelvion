@@ -139,7 +139,7 @@ async fn what_is_halted_stays_halted_without_a_current_state() {
     ];
     follower.accept(state(4, halts)).unwrap();
     advance(Duration::from_hours(1)).await;
-    assert!(follower.outdated().is_some());
+    assert!(follower.missing().is_some());
     assert_eq!(follower.halted(Scope::Key), ["k09.data/main@1"]);
 }
 

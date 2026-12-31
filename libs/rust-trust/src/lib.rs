@@ -11,7 +11,7 @@ pub mod revocations;
 
 use std::sync::Arc;
 
-use mycelvion_contract::Cause;
+use mycelvion_contract::{Cause, Problem};
 use mycelvion_service::{Base, Client, Provider};
 
 use crate::evidence::Writer;
@@ -63,7 +63,7 @@ impl<'a> Kernel<'a> {
         let follower = Arc::new(follower);
         self.base.run("halt state", Arc::clone(&follower).run());
         let watched = Arc::clone(&follower);
-        self.watch("halt state", move || watched.outdated());
+        self.watch("halt state", move || watched.missing());
         Ok(follower)
     }
 
@@ -78,7 +78,7 @@ impl<'a> Kernel<'a> {
         let list = Arc::new(Revocations::new(self.client(provider)?));
         self.base.run("revocations", Arc::clone(&list).run());
         let watched = Arc::clone(&list);
-        self.watch("revocations", move || watched.outdated());
+        self.watch("revocations", move || watched.missing());
         Ok(list)
     }
 
@@ -98,7 +98,7 @@ impl<'a> Kernel<'a> {
     fn watch(
         &self,
         name: &'static str,
-        missing: impl Fn() -> Option<String> + Send + Sync + 'static,
+        missing: impl Fn() -> Option<Problem> + Send + Sync + 'static,
     ) {
         if BEFORE_THE_REST.contains(&self.base.name.number()) {
             self.base.health.add_notice(name, missing);
