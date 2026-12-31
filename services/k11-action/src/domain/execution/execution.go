@@ -49,9 +49,16 @@ type Execution struct {
 
 	State State
 	// Reason says more about Failed and Unresolved, as t.step does.
-	Reason    string
-	Guarantee installation.Guarantee
-	Started   time.Time
+	Reason string
+	// Guardian is the one that the action was sent to, if there is one, and BlockReason why it has stopped it.
+	Guardian    string
+	BlockReason string
+	// Contradicted says that the tool has confirmed what the guardian has never sent (Against).
+	Contradicted bool
+	// ResolvedBy is who has found out an outcome that nobody knew, as h.execution says it.
+	ResolvedBy string
+	Guarantee  installation.Guarantee
+	Started    time.Time
 	// Until says when the instance that sends the action has stopped at the latest.
 	Until time.Time
 	// Ended is when the outcome was known, or known to be lost.
@@ -81,11 +88,12 @@ type Receipt struct {
 	Hash wire.Hash
 }
 
-// End returns how the attempt of the plan step ends with the execution (K11 LLD 3.5).
+// End returns how the attempt of the plan step ends with the execution (K11 LLD 3.5). Where tool and guardian
+// contradict each other, a second attempt would hide it, so it has to wait for somebody who looks.
 func (e Execution) End() declaration.End {
 	return declaration.End{
 		Result: declaration.Result(e.State), Reason: e.Reason, Params: e.Declared.Params,
-		Repeatable: e.State == Unresolved && e.Guarantee == installation.Idempotent,
+		Repeatable: e.State == Unresolved && e.Guarantee == installation.Idempotent && !e.Contradicted,
 	}
 }
 
@@ -106,8 +114,8 @@ func (e Execution) lost(reason string) Execution {
 }
 
 // became returns the execution with what the adapter says about it. That a guardian has blocked the action
-// is only a claim as long as K20 has not said so itself: whoever sits between K11 and the tool could make
-// it up to hide an action that took place.
+// is only a claim as long as K20 has not said so itself (Against): whoever sits between K11 and the tool could
+// make it up to hide an action that took place.
 func (e Execution) became(said Outcome) Execution {
 	e.Reference, e.Status = said.Reference, said.Status
 	switch said.State {

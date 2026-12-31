@@ -21,16 +21,19 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
-// disturbed reports whether a refusal says that something in the unit or around it does not work.
-func disturbed(refusal *problem.Problem) bool {
+// disturbed reports whether the refusal of an operation says that something in the unit or around it does not
+// work.
+func disturbed(operation string, refusal *problem.Problem) bool {
 	switch refusal.Class {
 	case problem.Halted, problem.Internal:
 		return true
 	case problem.Unavailable:
 		return !refusal.HasReason("unavailable.not_built")
 	}
-	return refusal.HasReason("forbidden.edge") || refusal.HasReason("forbidden.identity") ||
-		refusal.HasReason("invalid.context")
+	// The shortest request to begin a sign-in names a client that no component is.
+	wrongClient := operation == "pushAuthorization" && refusal.HasReason("forbidden.identity")
+	return refusal.HasReason("forbidden.edge") || refusal.HasReason("invalid.context") ||
+		refusal.HasReason("forbidden.identity") && !wrongClient
 }
 
 func TestEveryOperationHasAnAnswerForTheShortestRequest(t *testing.T) {
@@ -46,7 +49,8 @@ func TestEveryOperationHasAnAnswerForTheShortestRequest(t *testing.T) {
 				continue
 			}
 			called[operation.ID] = true
-			if refusal, err := trial.Call(ctx, calls, operation); err != nil || refusal != nil && disturbed(refusal) {
+			refusal, err := trial.Call(ctx, calls, operation)
+			if err != nil || refusal != nil && disturbed(operation.ID, refusal) {
 				t.Errorf("%s as %s: %v, %v", operation.ID, name, refusal, err)
 			}
 		}

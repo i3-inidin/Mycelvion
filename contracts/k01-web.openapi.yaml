@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.10.0"
+  version: "0.11.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -197,8 +197,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "500": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
     delete:
       tags: [Session]
@@ -226,6 +229,8 @@ paths:
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/GoesOn" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "500": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   /web/v1/session/glance:
     get:
@@ -247,8 +252,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Glance" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "500": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   /web/v1/session/continue:
     post:
@@ -265,8 +273,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
   /web/v1/session/area:
     put:
@@ -295,8 +307,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/SignedOut" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Busy" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "502": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
@@ -350,6 +366,20 @@ components:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: Not allowed; only the class, the reason is in the evidence chain
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Busy:
+      description: K01 has too much to do already, or the person has asked for too much in this minute
+      headers:
+        Retry-After:
+          description: Seconds until there is room again, if K01 knows it
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Failed:
+      description: "A defect of the platform: of K01 (500), or in the answer of a component behind it (502)"
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

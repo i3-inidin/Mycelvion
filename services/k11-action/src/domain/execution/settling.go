@@ -20,13 +20,19 @@ const pause = 500 * time.Millisecond
 // to the first attempt was lost or somebody else was faster, that one counts.
 func (e *Executor) store(ctx context.Context, settled Execution) (Execution, error) {
 	for {
-		err := e.Records.Settle(ctx, settled)
-		switch {
-		case err == nil:
-			return settled, nil
-		case errors.Is(err, declaration.ErrOvertaken):
-			stored, _, err := e.Records.Known(ctx, settled.Caller, settled.Key)
-			return stored, err
+		stored, err := e.Records.Settle(ctx, settled)
+		if errors.Is(err, declaration.ErrOvertaken) {
+			if stored, _, err = e.Records.Known(ctx, settled.Caller, settled.Key); err != nil {
+				return stored, err
+			}
+		}
+		if err == nil {
+			if settled.isDenied(stored) {
+				e.Log.ErrorContext(ctx, "an outcome is in doubt", "run", settled.Declared.Run,
+					"execution", settled.ID, "token", settled.Declared.Token.ID, "guardian", settled.Guardian,
+					"answered", settled.State, "stored", stored.State, "error", ErrContradiction)
+			}
+			return stored, nil
 		}
 		select {
 		case <-ctx.Done():
@@ -68,7 +74,7 @@ func (e *Executor) finish(ctx context.Context, left Execution) error {
 		settled = left.lost(declaration.Internal)
 	}
 	settled.Ended = e.Now()
-	if err := e.Records.Settle(ctx, settled); err != nil && !errors.Is(err, declaration.ErrOvertaken) {
+	if _, err := e.Records.Settle(ctx, settled); err != nil && !errors.Is(err, declaration.ErrOvertaken) {
 		return err
 	}
 	return nil

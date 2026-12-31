@@ -21,7 +21,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.50 | entries are checked with it before they are sent |
+| `k13.event-types.v1` | 0.61 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.6 | called |
 | `k18.key-service.v1` | 0.6 | called |
 | `k02.identity.v1` | 0.25 | called |
@@ -63,6 +63,12 @@ After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6
 - **`Each` and `OfRun` read only the current epoch.** Take them when you tell entries apart by their numbers, because two epochs have the same ones, or when you conclude something from an entry that is missing, because it can be lost. K05 would otherwise say that nobody got an answer to a question whose end was lost.
 
 The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 says for every component which one is right and why. A component that is new there gets a row.
+
+## An entry of somebody else
+
+Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their entries, so only the units that the catalogue names may write them. K13 refuses all others, and `evidence.Reader` looks again. When an entry of such a type has another source, every way of reading ends with `evidence.ErrWriter`, and none of the entries in that answer is given back. The error names the number, the epoch and the source. Do not go around it: keep the unit closed, or the last state, and log the error. What administrators do is in the [README of `k13-acceptor`](../../services/k13-acceptor/README.md#operations).
+
+`Stored.Source` has the whole name, `spiffe://<installation>/<workload>`. In tests `Chain.Forge` keeps an entry that K13 would refuse.
 
 ## Security notes
 

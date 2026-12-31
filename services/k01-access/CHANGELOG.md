@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - K02 hears of every end of a session, also of one by time.
 - Limits for the calls and questions of a person in a minute.
 - Conversations with the assistant, questions with their answers in one piece or as a stream, feedback on answers, search and passages.
+- The contracts name for every operation the errors that can come before its handler.
 - The way of the customer's IDM to K02: what it pushes over SCIM 2.0 goes through the outer door.
 - What belongs to a person: their memory (K12), their budgets (K16), and requests about their own data with what each component has and with the proof (K17).
 - What a person answers for: referrals and unresolved actions (K11), incidents and obligations (K21). Everybody can report what an agent or a tool has done, and look for agents that take requests (K04).

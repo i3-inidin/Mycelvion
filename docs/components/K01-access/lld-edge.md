@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.18 |
+| **Version** | 31 Dec 2026, draft 0.19 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -197,6 +197,8 @@ K01 writes `k01.session` with `ended` for the first two, with `expired` for the 
 ## 4. What leaves the installation
 
 **Errors** are problems (RFC 9457) with only `type`, `title`, `status`, `code`, `class` and `retryable`. K01 removes origin, hops and the reference to the evidence entry (ADR-0042). An error of the class `invalid` says in `detail` which field does not fit, because the caller has to correct it, and one of the class `conflict` what is in the way (1.1). No other error has a `detail`. Every denial has the code `k01.forbidden.denied`, whatever its reason is. The three exceptions tell nothing about rights inside the platform: `forbidden.signed_out`, `forbidden.sign_in` and `forbidden.foreign_page`.
+
+**The contracts name** for every operation the errors that can come before anybody looks at what the request is about: 400, 401, 403, 429, 500 and 503, and 502 when K01 may need a new token from K02 first. Operations for strangers have no 401 and no 403 from this. A problem with another status still leaves K01, as from every component (ADR-0042), so a test of the unit compares the contracts with what the server, the admission and the session can answer. An operation that a version does not have yet answers 501; the contract says that once and not for every operation.
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.26.1
+  version: 0.27.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -142,7 +142,9 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
         "400":
-          description: OAuth error (RFC 6749, 5.2)
+          description: >
+            OAuth error (RFC 6749, 5.2). Its problem has the code k02.invalid.connection when idp_hint names
+            no connection; anything else is a fault of the client
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }

@@ -6,6 +6,8 @@ package client
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -24,11 +26,33 @@ import (
 type Declared struct {
 	Status int
 	Body   []byte
+	// Problem is the same error as a problem, if the form has it in its field problem.
+	Problem *problem.Problem
 }
 
 // Error implements error without the content of the answer.
 func (d *Declared) Error() string {
-	return fmt.Sprintf("answer with status %d", d.Status)
+	text := fmt.Sprintf("answer with status %d", d.Status)
+	if d.Problem != nil {
+		text += ": " + d.Problem.Error()
+	}
+	return text
+}
+
+// carried returns the problem in an answer that has a form of its own, or nothing. The answer matches the
+// contract already, and a form that has no such field, or something else in it, says nothing about the way.
+func carried(body []byte) *problem.Problem {
+	var form struct {
+		Problem jsontext.Value `json:"problem"`
+	}
+	if json.Unmarshal(body, &form) != nil {
+		return nil
+	}
+	received, err := problem.Decode(form.Problem)
+	if err != nil {
+		return nil
+	}
+	return received
 }
 
 // unreachable reports a provider that did not answer, or time that ran out. It leaves out the address
@@ -92,7 +116,8 @@ func (c *Client) refused(operation *contract.Operation, received *problem.Proble
 	return c.catalogue.New(reason, problem.Via(c.provider.Workload, operation.ID, received))
 }
 
-// declared reports an error answer in a form of the contract's own.
+// declared reports an error answer in a form of the contract's own. If it has the problem as well, the way
+// back to the origin goes on.
 func (c *Client) declared(ctx context.Context, operation *contract.Operation, response *http.Response) error {
 	body, err := c.body(ctx, operation, response)
 	if err != nil {
@@ -103,8 +128,12 @@ func (c *Client) declared(ctx context.Context, operation *contract.Operation, re
 		// As with problems: what a refusal of the caller's own request means, its code decides.
 		reason = "internal.unexpected"
 	}
-	return c.failed(reason,
-		fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, &Declared{response.StatusCode, body}))
+	answer := &Declared{Status: response.StatusCode, Body: body, Problem: carried(body)}
+	cause := problem.WithCause(fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, answer))
+	if answer.Problem == nil {
+		return c.catalogue.New(reason, problem.WithProvider(c.provider.Workload), cause)
+	}
+	return c.catalogue.New(reason, problem.Via(c.provider.Workload, operation.ID, answer.Problem), cause)
 }
 
 // Received returns the provider's own answer inside an error of Call, for callers that handle a

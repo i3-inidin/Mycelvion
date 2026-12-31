@@ -147,7 +147,7 @@ func (p *Provider) Push(ctx context.Context, name string, request Request) (stri
 		request.Connection = p.settings.Connections[0].ID()
 	}
 	if _, err := p.connection(request.Connection); err != nil {
-		return "", &Fault{"invalid_request", err}
+		return "", &Fault{"invalid_request", fmt.Errorf("%w: %w", ErrUnknownIDM, err)}
 	}
 	value := rand.Text()
 	return requestPrefix + value, p.settings.Tickets.Put(ctx, Ticket{
