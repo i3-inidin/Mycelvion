@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import type { Whereabouts } from "../../domain/access/whereabouts.ts";
 import {
   type Assistant,
   Conversation,
@@ -21,12 +22,13 @@ export interface ConversationPageProps {
   readonly assistant: Assistant;
   /** Whether the person sees it. Otherwise it waits, together with everything on it. */
   readonly isOpen: boolean;
+  readonly whereabouts: Whereabouts;
 }
 
 /** A conversation that begins with the first question and is gone when the person signs out. */
-export function ConversationPage({ assistant, isOpen }: ConversationPageProps) {
+export function ConversationPage({ assistant, isOpen, whereabouts }: ConversationPageProps) {
   const texts = useTexts().conversation;
-  const [conversation] = useState(() => new Conversation(assistant));
+  const [conversation] = useState(() => new Conversation(assistant, whereabouts));
   useEffect(
     () => () => {
       conversation.stop();

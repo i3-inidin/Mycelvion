@@ -31,7 +31,7 @@ export function Areas({ access, opening, session }: AreasProps) {
   const { timesOpened, onOpen } = opening;
   const isOpen = timesOpened > 0;
   const isMoving = wish !== undefined && wish.trouble === undefined;
-  const isUnsure = useChanging(access.watch.unsure);
+  const isKnown = useChanging(access.watch.area.state) === "known";
 
   async function goTo(to: string): Promise<void> {
     setWish({ to });
@@ -84,7 +84,7 @@ export function Areas({ access, opening, session }: AreasProps) {
               <TroubleNote trouble={wish.trouble} />
             </AreaWay>
           )}
-          <p role="status">{wish !== undefined && sayingOf(wish, area, isUnsure, texts)}</p>
+          <p role="status">{wish !== undefined && sayingOf(wish, area, isKnown, texts)}</p>
         </Choice>
       )}
     </>
@@ -95,13 +95,13 @@ export function Areas({ access, opening, session }: AreasProps) {
 function sayingOf(
   { to, trouble }: Wish,
   area: string,
-  isUnsure: boolean,
+  isKnown: boolean,
   texts: Texts["access"]["areas"],
 ): string {
   if (trouble === undefined) {
     return filled(texts.moving, { area: to });
   }
-  return filled(isUnsure ? texts.unknown : texts.still_here, { area, other: to });
+  return filled(isKnown ? texts.still_here : texts.unknown, { area, other: to });
 }
 
 /** The choice itself. Whoever asks for it goes on at its heading, wherever they were before. */

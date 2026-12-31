@@ -60,6 +60,7 @@
     "heading": "Fragen Sie das Wissen Ihrer Organisation",
     "introduction": "Eine KI antwortet aus den Quellen, die Sie lesen dürfen, und nennt sie. Wo sie nichts Verlässliches findet, sagt sie das.",
     "saying": {
+      "waiting": "Ihre Frage ist noch nicht gesendet. Sie wartet, bis die Plattform gesagt hat, in welchem Bereich Sie sind.",
       "sent": "Ihre Frage ist unterwegs.",
       "planning": "Der Assistent überlegt, wonach er suchen muss.",
       "retrieval": "Der Assistent durchsucht die Quellen, die Sie lesen dürfen.",
