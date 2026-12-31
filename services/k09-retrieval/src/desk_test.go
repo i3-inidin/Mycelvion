@@ -14,7 +14,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 )
 
 const (
@@ -46,7 +45,7 @@ type statementEvent struct {
 func desk(t *testing.T) *shelf {
 	t.Helper()
 	return deskWith(t, func(around *stage) {
-		around.events = knowledgetest.Listen(t, around.Installation, "k09", api.Events, "mycelvion.k09.statements")
+		around.events = knowledgetest.Listen(t, around.Installation, publisher, "mycelvion.k09.statements")
 		maps.Copy(around.settings, around.events.Settings)
 	})
 }

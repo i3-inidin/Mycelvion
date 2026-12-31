@@ -667,10 +667,26 @@ export interface Answer {
    */
   readonly remembered?: ReadonlyArray<Remembered>;
   /**
-   * Only in a conversation: number of claims that were taken out later, because an original or a
-   * statement they rest on was deleted (I-09)
+   * Only in a conversation: number of claims that were taken out later, because nobody can cite any
+   * more what they rest on: an original was deleted, or a statement was rejected, was replaced or
+   * has lost its source (I-09)
    */
   readonly removed_claims?: number;
+  /**
+   * Only in a conversation: number of claims that are held back for now, because K09 does not know
+   * what they rest on, for example after a restore. They are missing in claims, and status is that
+   * of the others. They come back as soon as K09 knows their source again and it is in force; when
+   * it is not, they count in removed_claims. In a ConversationExport they are among the claims,
+   * because the person gets everything that is stored about them (K05 LLD 3.3)
+   */
+  readonly withheld_claims?: number;
+  /**
+   * Like removed_claims, for the sources in conflicting and differing. Whoever shows the answer
+   * says it, so that it does not look as if nobody had contradicted
+   */
+  readonly removed_contradictions?: number;
+  /** Like withheld_claims, for the sources in conflicting and differing */
+  readonly withheld_contradictions?: number;
   /** Entry f.answer */
   readonly evidence: EvidenceRef;
 }

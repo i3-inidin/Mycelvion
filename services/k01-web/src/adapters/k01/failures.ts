@@ -9,7 +9,7 @@ import errors from "./generated/k01.errors.v1.json" with { type: "json" };
 
 const CATALOGUE = Catalogue.load("k01", errors);
 
-/** K01 refuses the proof that a request comes from this application, e.g. after a new sign-in. */
+/** K01 refuses the proof of this page: it belongs to a session before the last sign-in. */
 const FOREIGN_PAGE = "k01.forbidden.foreign_page";
 
 /** Waits for a call to K01. If it has no result, the error says what the person learns. */
@@ -36,8 +36,11 @@ function textOf({ kind, problem }: Failure): TroubleText {
   if (kind === "unreachable") {
     return "no_connection";
   }
-  if (problem === undefined || problem.body.code === FOREIGN_PAGE) {
+  if (problem === undefined) {
     return "reload";
+  }
+  if (problem.body.code === FOREIGN_PAGE) {
+    return "other_session";
   }
   return CATALOGUE.entry(problem.body.code)?.person_message ?? "reload";
 }

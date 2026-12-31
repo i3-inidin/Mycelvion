@@ -23,7 +23,7 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.15 | names of sources, knowledge spaces and relations of statements in JSON |
+| `k09.retrieval.v1` | 0.19 | names of sources, knowledge spaces and relations of statements in JSON, and what can still be cited |
 | `k09.ingest.v1` | 0.8 | names of the sync state in JSON |
 | `k09.events.v1` | 0.3 | events, checked against the contract of the unit |
 | `k13.event-types.v1` | 0.49 | evidence types `w.deletion` and `k09.statement` |

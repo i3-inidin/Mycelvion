@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.58.0
+version: 0.59.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -116,7 +116,7 @@ types:
     writers: [k05]
     fields:
       question: { type: ref, note: "entry f.question of what was asked; every one gets one end" }
-      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
+      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes, without the reference to this entry, and before anything was removed from it or held back" }
       evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
       abstention: { type: code, values: [no_question, no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
@@ -134,12 +134,13 @@ types:
     fields:
       conversation: { type: id, note: "missing with erasure" }
       conversations: { type: ref_list, note: "with erasure: those that went together" }
-      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
-      reason: { type: code, values: [person, retention, erasure, source_deleted] }
+      change: { type: code, values: [closed, destroyed, claims_removed, claims_withheld, claims_given_back], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on an original or a statement that nobody can cite any more (I-09); claims_withheld: K09 does not know what they rest on, e.g. after a restore, so nobody gets them for now; claims_given_back: K09 knows it again, and it is in force" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted, statement_ended], note: "with claims_removed: source_deleted: K09 has said that the original is deleted, or that the statement ended with one; statement_ended: K09 has said only that the statement is not in force any more, e.g. rejected or replaced. For a statement that ended with an original it is what K05 heard first" }
       questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
-      original: { type: id, note: "with source_deleted: the object or statement of K09" }
-      claims: { type: number, note: "with claims_removed: how many were taken out" }
+      original: { type: id, note: "with claims_removed: the object or statement of K09" }
+      originals: { type: ref_list, note: "with claims_withheld and claims_given_back: the objects and statements of K09 in one answer" }
+      claims: { type: number, note: "with claims_removed, claims_withheld and claims_given_back: how many claims are missing, or are there again, because of this entry. 0: the answer names the source only among those that contradict or are outranked, or its claims are missing for another reason too" }
   w.ingest:
     version: 1
     writers: [k09]

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Version** | 31 Dec 2026, draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -138,6 +138,10 @@ An installation may raise these values, never lower them. Entries of class `inte
 On `k09.original.deleted` and `k09.derivative.invalidated` (kind `statement`), K12 removes the references to the original or statement from run records, deletes the corrections people gave to those runs, because a correction can repeat what the answer quoted, and withdraws entries whose only support came from those runs. That a part of kind passage was there stays, so the reports remain right. If records were affected, K12 writes `l.deletion` before it changes them.
 
 A nightly job compares against K09's deletion log: it applies again everything K09 has deleted since the comparison before the last one. The log names the statements that became invalid with each original, and they go as well. So a reference that arrives after the deletion of its original, e.g. with a record that its sender had to hold back, is gone after the next comparison, and a lost event is made up for. After a K09 restore, K12 receives the replayed deletions like new ones; when the log is shorter than what K12 has already seen, it is compared from the beginning. If no comparison has succeeded for two days, the health of the unit says so.
+
+**A statement that was rejected or replaced is not deleted.** K09 keeps its text (K09 LLD 2.2), so I-09 asks for nothing here, and K12 keeps the reference and the correction. The correction can be the very reason why the statement was rejected, and the evaluation is to learn from it (3.3). To take out only the reference would be wrong: when the source of the statement is deleted later, K12 would not find the record any more, and a correction that repeats the deleted content would stay. As it is, the deletion log names every statement that was made from the deleted original, also one that had ended before, so the next comparison finds the record and takes out both.
+
+What must not go on resting on an ended statement are learned entries. With them, from stage 2, K12 follows `k09.statement.changed` and asks K09 about all statements that its entries name (`POST /v1/references`, K09 LLD 3.4), and withdraws the entries whose only support has ended.
 
 ### 3.6 Data requests, legal holds and the end of retention
 

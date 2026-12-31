@@ -36,7 +36,7 @@ What is missing: **every run in an installation fails** with `k15.unavailable.no
 | `k05.assistant.v1` | 0.8 | called: a conversation, a question and its answer, the deletion of the conversation |
 | `k13.checkpoints.v1` | 0.4 | called: the last checkpoint |
 | `k13.evidence.v1` | 0.10 | called: inclusion proofs |
-| `k15.telemetry.v1` | 0.18 | reported: the measurements `quality.share`, `quality.faults`, `quality.latency`, `quality.met` and `quality.age`, besides what every unit reports |
+| `k15.telemetry.v1` | 0.19 | reported: the measurements `quality.share`, `quality.faults`, `quality.latency`, `quality.met` and `quality.age`, besides what every unit reports |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
