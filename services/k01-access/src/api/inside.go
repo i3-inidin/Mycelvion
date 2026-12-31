@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -18,11 +19,10 @@ type Requests interface {
 
 // Inside returns the contracts of the inner door. An operation without a handler answers that it is not
 // built yet.
-func Inside(requests Requests) []server.Provided {
-	return []server.Provided{
-		{Contract: API},
-		{Contract: Internal, Handlers: server.Handlers{"exportRecords": exported(requests)}},
-	}
+func Inside(requests Requests, messages Messages) []server.Provided {
+	handlers := server.Handlers{"exportRecords": exported(requests)}
+	maps.Copy(handlers, senders(messages))
+	return []server.Provided{{Contract: API}, {Contract: Internal, Handlers: handlers}}
 }
 
 // exported returns the handler that hands K17 what K01 has about the person of a request. Nobody is signed

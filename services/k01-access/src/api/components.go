@@ -3,6 +3,7 @@
 package api
 
 import (
+	"maps"
 	"net/url"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -55,13 +56,15 @@ var passedTo = map[string]map[string]string{
 // area gets only their own here.
 var always = map[string]url.Values{"myBudgets": {"mine": {"true"}}}
 
-// answered returns the handlers for the operations that another component answers.
-func answered(components map[string]*client.Client) server.Handlers {
-	handlers := (&assistantWay{components["k05"]}).handlers()
+// answered returns the handlers for what people ask: almost everything another component answers.
+func answered(services Services) server.Handlers {
+	handlers := readers(services.Messages, services.Sessions)
+	maps.Copy(handlers, (&assistantWay{services.Components["k05"]}).handlers())
 	for component, operations := range passedTo {
 		for operation, there := range operations {
 			handlers[operation] = way{
-				calls: components[component], component: component, operation: there, always: always[operation],
+				calls: services.Components[component], component: component, operation: there,
+				always: always[operation],
 			}.pass
 		}
 	}

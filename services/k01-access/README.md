@@ -14,27 +14,28 @@ Built so far:
 - conversations with the assistant, questions with their answers in one piece or as a stream, feedback, search and passages: K05 and K09 answer, K01 hands on;
 - what belongs to a person, or what they answer for: memory, budgets, requests about their own data, referrals, unresolved actions, the directory of agents, reports, incidents and obligations. The component that keeps it answers, K01 hands on;
 - the end of a session: the person signs out or signs in anew, nobody uses it, or K02 gives no token any more;
-- requests of people about what K01 itself has about them: their sessions.
+- messages to people: a component hands them over, and the web application shows them to everybody whom they are for;
+- requests of people about what K01 itself has about them: their sessions and messages.
 
-What is not there yet: access tokens of people's own programs, messages to people, and the other operations of `k01.api.v1` (delegations, the personal assistant with its tasks, standing orders, order keys, requests between agents, activity).
+What is not there yet: access tokens of people's own programs; messages over Teams and mail, those that follow from events of K17 and K21, and what becomes of the messages of people who have left (LLD 5.1); and the other operations of `k01.api.v1` (delegations, the personal assistant with its tasks, standing orders, order keys, requests between agents, activity).
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.11 | provided at both doors: outside for people, inside for K06. Built are the operations in the table of LLD part 4, 1.1; every other one answers `k01.unavailable.not_built` |
-| `k01.internal.v1` | 0.1 | provided at the inner door. Built is `exportRecords`; the operations for messages answer `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.12 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
+| `k01.internal.v1` | 0.1 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.3 | provided at the outer door. The application itself is not there yet: `openApplication`, `openConversation` and `getAsset` answer `k01.unavailable.not_built` |
-| `k02.identity.v1` | 0.23 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k02.identity.v1` | 0.25 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
 | `k04.registry.v1` | 0.10 | called: `listDirectory` |
 | `k05.assistant.v1` | 0.8 | called: conversations, `ask` (always as a stream), `giveFeedback` |
-| `k09.retrieval.v1` | 0.14 | called: `retrieve`, `getPassage` |
-| `k11.action.v1` | 0.9 | called: approvals and executions |
+| `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
+| `k11.action.v1` | 0.10 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
-| `k17.privacy.v1` | 0.7 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.privacy.v1` | 0.8 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |
 | `k21.incidents.v1` | 0.6 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
@@ -86,6 +87,10 @@ The health report has two notices about sessions that have ended: `evidence of e
 
 The notice `data requests` says that requests of people about their own data cannot be carried out or confirmed, with the reason. Without an answer of K17 about legal holds K01 erases nothing. The notice `events` says that the event transport is not there; K01 works on, and hears of new requests later.
 
+The notice `end of retention` says why messages are still there more than 30 days after their end: K17 does not say whether a legal hold keeps them, or the database does not remove them. Nobody finds them any more. K01 tries again every hour.
+
+When a sender asks why people do not have a message, `getMessages` says for how many it is queued, delivered, undeliverable, expired or withdrawn. Queued means that they have not opened the application in the area of the message, or that its rate has not reached them yet.
+
 Somebody who reports an error has a reference, which is the run. It is on the page they saw or in the header `Mycelvion-Run`, and it leads to the log lines and evidence entries of all components.
 
 ## Security notes
@@ -100,6 +105,8 @@ Somebody who reports an error has a reference, which is the run. It is on the pa
 - A sign-in is good once and only in the browser that has begun it. The code of K02 is bound to a key of this one sign-in.
 - The database has the value of a session's cookie only as a hash, and the id_token behind it sealed. Nobody gets a cookie before the evidence chain has the begin of the session. Access tokens are only in memory.
 - A request that changes something needs a proof that only the application can know (`Mycelvion-CSRF`), and the browser must not say that it comes from another site.
-- K17 gets when, where and until when somebody is signed in, and nothing that could open their session. It is the only one that gets it, and only for a request that it has sent itself.
+- What people are told is in the database sealed with a key of K18. Its sender learns for how many people a message is where, and never for whom.
+- People find the messages of the area in which they work. Of their other areas they learn only how many wait there.
+- K17 gets when, where and until when somebody is signed in, and what they were told, but nothing that could open their session. It is the only one that gets it, and only for a request that it has sent itself.
 - The addresses of people's devices are neither in the log nor in the telemetry.
 - Every answer forbids other pages to show it, to read it, or to run scripts in it.
