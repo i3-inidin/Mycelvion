@@ -147,7 +147,7 @@ function aboutOf({ time, area, workflow }: Message, showsArea: boolean, texts: T
     about.push(filled(texts.message.workflow, { workflow }));
   }
   if (showsArea && area !== undefined) {
-    about.push(filled(texts.access.area, { area }));
+    about.push(filled(texts.access.areas.here, { area }));
   }
   return about;
 }

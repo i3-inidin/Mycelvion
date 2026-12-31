@@ -8,7 +8,16 @@
   },
   "access": {
     "starting": "Einen Moment bitte.",
-    "area": "Bereich: {area}",
+    "areas": {
+      "here": "Bereich: {area}",
+      "change": "Bereich wechseln",
+      "heading": "In einem anderen Bereich weitermachen",
+      "gone": "Alles in dieser Anwendung gehört jetzt zum Bereich {area}. Wenn Sie wechseln, verschwindet es in jedem Tab, auch was Sie geschrieben und nicht gesendet haben.",
+      "go_to": "Zu {area} wechseln",
+      "moving": "Die Plattform wechselt zum Bereich {area}.",
+      "still_here": "Sie sind noch im Bereich {area} und nicht in {other}.",
+      "paused": "Wenn nur der Bereich {area} angehalten ist, können Sie in einem anderen weitermachen."
+    },
     "sign_in": "Anmelden",
     "sign_out": "Abmelden",
     "still_in": "Sie sind noch angemeldet.",
@@ -16,9 +25,26 @@
       "heading": "Sie haben sich abgemeldet",
       "text": "Bei Ihrer Organisation sind Sie vielleicht noch angemeldet. An einem Gerät, das auch andere benutzen, melden Sie sich bitte auch dort ab."
     },
+    "ended": {
+      "heading": "Ihre Sitzung ist beendet",
+      "text": "Auf dieser Seite ist nichts davon geblieben, auch nicht, was Sie geschrieben und nicht gesendet hatten. Bitte melden Sie sich wieder an, um weiterzumachen."
+    },
+    "unconfirmed": {
+      "heading": "Ihre Sitzung ist vielleicht noch offen",
+      "text": "Auf dieser Seite ist nichts davon geblieben, aber die Plattform hat ihr Ende nicht bestätigt. Bis dahin kann vielleicht jeder damit weitermachen, der diesen Browser benutzt. Diese Seite fragt noch einmal, wenn die Verbindung wieder da ist oder wenn Sie zu ihr zurückkommen. Wenn Sie darauf nicht warten können, schließen Sie bitte alle Fenster des Browsers. Das genügt nicht, wenn Ihr Browser beim Start die letzten Seiten wieder öffnet."
+    },
     "no_session": {
       "heading": "Sie sind nicht angemeldet",
       "text": "Wenn Sie sich gerade angemeldet haben, behält Ihr Browser die Cookies dieser Seite nicht. Bitte erlauben Sie sie und melden Sie sich noch einmal an."
+    },
+    "ending": {
+      "label": "Ende Ihrer Sitzung",
+      "text": "Ihre Sitzung endet um {time}.",
+      "unused": "Die Plattform hat eine Weile nichts von Ihnen gehört. Was Sie hier lesen und schreiben, erreicht sie erst, wenn Sie etwas senden.",
+      "final": "Sie lässt sich nicht verlängern. Danach können Sie sich wieder anmelden.",
+      "gone": "Mit ihr verschwindet alles auf dieser Seite, auch was Sie geschrieben und nicht gesendet haben.",
+      "go_on": "Angemeldet bleiben",
+      "going_on": "Die Plattform verlängert Ihre Sitzung."
     }
   },
   "navigation": {
@@ -26,7 +52,8 @@
     "questions": "Fragen",
     "unseen": "neu: {number}",
     "elsewhere": "in anderen Bereichen: {number}",
-    "unknown": "nicht lesbar"
+    "unknown": "nicht lesbar",
+    "as_of": "Stand {time}"
   },
   "conversation": {
     "heading": "Fragen Sie das Wissen Ihrer Organisation",
@@ -137,6 +164,8 @@
       "all_seen": "Sie haben alle Nachrichten gesehen.",
       "none": "Hier gibt es keine Nachrichten für Sie."
     },
+    "changed": "Ihre Nachrichten haben sich inzwischen geändert.",
+    "show": "Anzeigen",
     "all_seen": "Ich habe alle gesehen",
     "older": "Ältere Nachrichten zeigen",
     "no_older": "Ältere Nachrichten gibt es nicht.",
@@ -191,6 +220,7 @@
       "no_connection": "Die Plattform antwortet nicht. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
       "not_allowed": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
       "not_available_yet": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
+      "other_session": "Diese Seite gehört zu einer früheren Anmeldung. Bitte laden Sie sie neu.",
       "paused": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
       "queued": "Ihre Anfrage wartet, bis sie an der Reihe ist. Sie müssen nichts tun.",
       "reload": "Diese Seite und die Plattform passen nicht mehr zusammen. Bitte laden Sie die Seite neu.",
