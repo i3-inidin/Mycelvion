@@ -17,6 +17,8 @@ All services of Temporal (frontend, history, matching, worker) run in one proces
 
 Everything else goes to the port of the HTTP interface (7243), which has the same calls for workflows and a few for operators. The companion asks there for the state of the engine. The interface for administrators has no way in: whoever operates Mycelvion does not operate Temporal.
 
+It reports only warnings and errors. A few lines `shard status unknown` at the start are normal: a part asked before another one was there.
+
 `numHistoryShards` can never be changed for an installation that has run once. 64 is enough for several hundred steps a second.
 
 ## Its database
