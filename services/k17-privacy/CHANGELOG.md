@@ -21,4 +21,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
-- After an emergency rotation of the key for checkpoints, a checkpoint by the new key was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first.
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now K17 reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).

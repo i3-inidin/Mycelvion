@@ -25,4 +25,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
-- After an emergency rotation of the key for checkpoints, the acceptor took a checkpoint by the new key for a contradiction, for up to a minute. Now it reads the keys again first.
+- The acceptor took a checkpoint by a key newer than those in memory for a contradiction, for up to a minute. Now it reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
