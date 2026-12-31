@@ -5,4 +5,5 @@ contracts/k09-retrieval.openapi.yaml -> src/adapters/objects/generated/k09.retri
 contracts/k05-assistant.openapi.yaml -> src/adapters/exports/generated/k05.assistant.v1.json
 contracts/k12-experience.openapi.yaml -> src/adapters/exports/generated/k12.experience.v1.json
 contracts/k16-budget.openapi.yaml -> src/adapters/exports/generated/k16.budget.v1.json
+contracts/k21-incidents.openapi.yaml -> src/adapters/exports/generated/k21.incidents.v1.json
 contracts/k13-checkpoints.openapi.yaml -> src/adapters/chain/generated/k13.checkpoints.v1.json
