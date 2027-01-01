@@ -41,4 +41,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A halt of the key `k01.data` itself ends the sessions that it has sealed. Before, people looked signed in, and every operation failed with `k01.halted.keys`.
 - After an emergency rotation of the key of K02, K01 read an id_token by the new key as a wrong answer of K02, for up to a minute. Now it reads the keys again first, and says that the platform is halted when nobody can tell which keys count.

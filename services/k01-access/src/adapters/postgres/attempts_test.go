@@ -22,14 +22,26 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 // open returns an empty database of the unit and the box for what is sealed in it.
 func open(t *testing.T) (*store.Store, *keys.Box) {
 	t.Helper()
+	database, kernel := installed(t)
+	return database, boxOf(t, kernel)
+}
+
+// installed returns an empty database of the unit and the kernel of its installation.
+func installed(t *testing.T) (*store.Store, *trusttest.Kernel) {
+	t.Helper()
 	kernel := trusttest.New(t)
 	steps, err := postgres.Migrations()
 	if err != nil {
 		t.Fatal(err)
 	}
+	return storetest.Open(t, kernel.Installation, steps), kernel
+}
+
+// boxOf returns the box of an instance that has just started, so it knows no key yet.
+func boxOf(t *testing.T, kernel *trusttest.Kernel) *keys.Box {
+	t.Helper()
 	vault := kernel.Client("k01", keys.Provider(kernel.Vault.Address), nil)
-	box := keys.NewService(vault, servicetest.Catalogue(t, "k01")).Box("k01.data")
-	return storetest.Open(t, kernel.Installation, steps), box
+	return keys.NewService(vault, servicetest.Catalogue(t, "k01")).Box("k01.data")
 }
 
 func TestAnAttemptIsGoodOnceForItsBrowser(t *testing.T) {
