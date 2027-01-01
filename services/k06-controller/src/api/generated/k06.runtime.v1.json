@@ -1014,7 +1014,7 @@
     "format": "date-time"
    },
    "k06-runtime.EndReason": {
-    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended. Of a test, failed says that a part of the platform did not do its work. Only a test ends with asked: the agent asked its person something for which the case has no reply\n",
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
     "type": "string",
     "enum": [
      "done",
@@ -1025,8 +1025,7 @@
      "timeout",
      "revoked",
      "feature_off",
-     "left",
-     "asked"
+     "left"
     ]
    },
    "op.listSessions.200": {
@@ -1803,7 +1802,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "$ref": "#/$defs/k06-runtime.EndReason"
+      "$ref": "#/$defs/k06-runtime.TestEndReason"
      },
      "error": {
       "description": "Code of the error with which the test has failed, e.g. k10.unavailable.providers",
@@ -1859,6 +1858,22 @@
        }
       }
      }
+    ]
+   },
+   "k06-runtime.TestEndReason": {
+    "description": "The reasons of a session, and asked: the agent asked its person something for which the case has no reply. Of a test, failed says that a part of the platform did not do its work\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left",
+     "asked"
     ]
    },
    "k06-runtime.Transcript": {
