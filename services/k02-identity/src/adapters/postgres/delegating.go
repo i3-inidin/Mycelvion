@@ -47,7 +47,7 @@ RETURNING ` + delegationColumns + ", cut.moment, cut.before"
 SELECT 'delegation', unnest($1::text[]), $2::timestamptz`
 
 	proveDelegation = "UPDATE delegation SET evidence_sequence = $2, evidence_hash = $3 WHERE id = $1"
-	dropWords       = "UPDATE delegation SET reason_text = NULL, task_ref = NULL WHERE delegator = $1"
+	clearReasons    = "UPDATE delegation SET reason_text = NULL, task_ref = NULL WHERE delegator = $1"
 )
 
 // Receiver implements delegations.Book.
@@ -150,7 +150,7 @@ func EraseDelegations(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) ([]
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, dropWords, string(person))
+	_, err = tx.Exec(ctx, clearReasons, string(person))
 	return ended, err
 }
 

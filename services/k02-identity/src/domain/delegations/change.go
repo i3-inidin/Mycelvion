@@ -144,16 +144,7 @@ func (d *Delegations) revocable(
 	ctx context.Context, by agents.Person, id wire.ID, role End,
 ) (*Delegation, error) {
 	if role == ByAdmin {
-		err := d.access.Require(ctx, agents.Manage, by.Area)
-		if err == nil {
-			return d.inArea(ctx, by, id, nobody)
-		}
-		if refusal.IsDenial(err) {
-			if _, unseen := d.visible(ctx, by, id, nobody); unseen != nil {
-				return nil, unseen
-			}
-		}
-		return nil, err
+		return d.administered(ctx, by, id)
 	}
 	found, err := d.visible(ctx, by, id, nobody)
 	if err != nil {
@@ -169,4 +160,19 @@ func (d *Delegations) revocable(
 		return nil, refusal.New(refusal.Denied, "the caller does not have the role "+string(role))
 	}
 	return found, nil
+}
+
+// administered does the same for an administrator. Whoever is none learns that only about a delegation that they see.
+func (d *Delegations) administered(ctx context.Context, by agents.Person, id wire.ID) (*Delegation, error) {
+	denied := d.access.Require(ctx, agents.Manage, by.Area)
+	switch {
+	case denied == nil:
+		return d.inArea(ctx, by, id, nobody)
+	case !refusal.IsDenial(denied):
+		return nil, denied
+	}
+	if _, unseen := d.visible(ctx, by, id, nobody); unseen != nil {
+		return nil, unseen
+	}
+	return nil, denied
 }
