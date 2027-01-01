@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/personal"
 )
@@ -22,7 +23,8 @@ WHERE person = $1 AND ends > now() ORDER BY signed_in, id`
 
 	agentsOf = `SELECT pseudonym, name, area, state, owner = $1, responsible = $1 FROM agent_definition
 WHERE pseudonym > $2::text COLLATE "C" AND (owner = $1 OR responsible = $1
-  OR pseudonym IN (SELECT agent FROM oversight_review WHERE reviewer = $1))
+  OR pseudonym IN (SELECT agent FROM oversight_review WHERE reviewer = $1)
+  OR pseudonym IN (SELECT agent FROM delegation WHERE delegator = $1))
 ORDER BY pseudonym LIMIT $3`
 	reviewsOf = `SELECT agent, kind, result, time FROM oversight_review
 WHERE reviewer = $1 AND agent = ANY ($2) ORDER BY time, id`
@@ -53,13 +55,13 @@ func SessionsOf(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) ([]person
 	}, sessionsOf, string(person))
 }
 
-// AgentsOf returns the agents that a person answers for or has reviewed, by their pseudonyms and behind
-// a given one, with the reviews of this person.
+// AgentsOf returns the agents that a person answers for, has reviewed or lets act for them, by their
+// pseudonyms and behind a given one, with the reviews of this person.
 func AgentsOf(
 	ctx context.Context, tx pgx.Tx, person wire.Pseudonym, after string, limit int,
 ) ([]personal.Agent, error) {
 	found, err := all(ctx, tx, func(row pgx.CollectableRow) (personal.Agent, error) {
-		agent := personal.Agent{Reviews: []personal.Review{}}
+		agent := personal.Agent{Reviews: []personal.Review{}, Delegations: []delegations.Delegation{}}
 		err := row.Scan(&agent.ID, &agent.Name, &agent.Area, &agent.State, &agent.Owner, &agent.Responsible)
 		return agent, err
 	}, agentsOf, string(person), after, limit)

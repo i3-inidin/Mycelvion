@@ -51,6 +51,7 @@ const (
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k02.persons"},
 	{Provider: api.Events, Subject: "mycelvion.k02.agents"},
+	{Provider: api.Events, Subject: "mycelvion.k02.delegations"},
 	{Provider: api.Events, Subject: "mycelvion.k02.revocations"},
 	{Provider: api.Events, Subject: "mycelvion.k02.findings"},
 }

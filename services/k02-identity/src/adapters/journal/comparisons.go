@@ -13,7 +13,7 @@ func OfComparison(connection reconcile.Connection, result reconcile.Result) Reco
 	if result.MissingGroup {
 		finding = missingGroup
 	}
-	return Record{Type: "k02.reconcile", Fields: map[string]any{
+	return Record{Type: comparisonType, Fields: map[string]any{
 		"idm": connection.ID, "corrections": result.Corrections, "result": result.Outcome, "finding": finding,
 	}}
 }
