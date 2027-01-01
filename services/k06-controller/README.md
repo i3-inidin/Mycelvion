@@ -16,7 +16,7 @@ Identity, contracts, halts, evidence, events and the operator features are real.
 | `k06.events.v1` | 0.4 | published |
 | `k04.manifest.v1` | 0.3 | says whether a definition is one of an agent |
 | `k18.features.v1`, `k18.events.v1` | – | called and watched through [go-features](../../libs/go-features/README.md): `front.agents` |
-| `k08.builder.v1`, `k10.model.v1`, `k11.action.v1` | 0.10, 0.5, 0.14 | for the steps of agents under test; this unit itself calls none of them |
+| `k08.builder.v1`, `k10.model.v1`, `k11.action.v1` | 0.10, 0.6, 0.14 | for the steps of agents under test; this unit itself calls none of them |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
