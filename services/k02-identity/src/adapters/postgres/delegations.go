@@ -110,21 +110,33 @@ func (d *Delegations) read(
 	if err != nil {
 		return nil, err
 	}
-	found, halted := make([]delegations.Delegation, len(rows)), false
+	found, halted := make([]delegations.Delegation, len(rows)), map[wire.KeyRef]bool{}
 	for index, row := range rows {
 		if row.words != nil && row.Delegator == reader {
-			if !halted {
-				row.Reason.Text, err = open(ctx, d.words, row)
-				halted = names.KeyHalted(err)
-			}
-			if err != nil && !halted {
+			if err := d.show(ctx, &row, halted); err != nil {
 				return nil, err
 			}
-			row.Withheld = halted
 		}
 		found[index] = row.Delegation
 	}
 	return found, nil
+}
+
+// show opens the words of a delegation, or says that they are withheld. During a halt K18 gives the key a new
+// version, which opens what came later; so halted remembers the versions, and K18 is asked once about each.
+func (d *Delegations) show(ctx context.Context, row *delegationRow, halted map[wire.KeyRef]bool) error {
+	sealed, err := row.sealed()
+	if err != nil {
+		return err
+	}
+	if !halted[sealed.Key] {
+		row.Reason.Text, err = open(ctx, d.words, *row)
+		halted[sealed.Key] = names.KeyHalted(err)
+	}
+	if row.Withheld = halted[sealed.Key]; row.Withheld {
+		return nil
+	}
+	return err
 }
 
 // rows returns what a query finds. Words are opened after this transaction, because K18 may have to unwrap a key
@@ -206,14 +218,23 @@ func seal(ctx context.Context, words *keys.Box, about delegations.Delegation) ([
 	return json.Marshal(sealed)
 }
 
+// sealed returns the words of a stored reason as they are sealed.
+func (r *delegationRow) sealed() (keys.Sealed, error) {
+	var sealed keys.Sealed
+	if err := json.Unmarshal(r.words, &sealed); err != nil {
+		return sealed, fmt.Errorf("reason of the delegation %s: %w", r.ID, err)
+	}
+	return sealed, nil
+}
+
 // open returns the words of a stored reason.
 func open(ctx context.Context, words *keys.Box, row delegationRow) (string, error) {
 	if row.words == nil {
 		return "", nil
 	}
-	var sealed keys.Sealed
-	if err := json.Unmarshal(row.words, &sealed); err != nil {
-		return "", fmt.Errorf("reason of the delegation %s: %w", row.ID, err)
+	sealed, err := row.sealed()
+	if err != nil {
+		return "", err
 	}
 	opened, err := words.Open(ctx, sealed, placeOf(row.ID))
 	return string(opened), err

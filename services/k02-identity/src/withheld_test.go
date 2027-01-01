@@ -42,6 +42,12 @@ func TestAPersonFindsAndEndsTheirDelegationsWhileTheKeyIsHalted(t *testing.T) {
 	if found := seen(); !slices.Equal(found, []string{"active false ", "active true "}) {
 		t.Errorf("during the halt the person sees %q", found)
 	}
+	// K18 has given the key a new version by now, and the halt closes only the one before.
+	stage.Vault.RenewWrapping("k02.data")
+	elsewhere.lets(agent)
+	if found := seen(); !slices.Equal(found, []string{"active false ", "active true ", "active false " + words}) {
+		t.Errorf("with a new version of the key the person sees %q", found)
+	}
 	if code := elsewhere.ends(made.ID, "delegator"); code != "" {
 		t.Errorf("ended with %q", code)
 	}
@@ -49,7 +55,7 @@ func TestAPersonFindsAndEndsTheirDelegationsWhileTheKeyIsHalted(t *testing.T) {
 	if found := elsewhere.reads(made.ID); found != "revoked delegator "+words {
 		t.Errorf("after the halt it is %q", found)
 	}
-	if found := seen(); !slices.Equal(found, []string{"active false "}) {
+	if found := seen(); !slices.Equal(found, []string{"active false ", "active false " + words}) {
 		t.Errorf("after the halt the person sees %q", found)
 	}
 }

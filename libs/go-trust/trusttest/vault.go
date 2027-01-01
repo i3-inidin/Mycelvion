@@ -62,8 +62,10 @@ type Vault struct {
 	late    bool
 	journal []string
 	failure string
-	// halted are the purposes whose wrapping key is halted.
+	// halted are the purposes whose wrapping key is halted, and single versions of such a key.
 	halted []string
+	// versions is how often a wrapping key has got a new version, by its purpose.
+	versions map[string]int
 }
 
 // signingKeys are the keys of one purpose. One of the classical keys is set for dual purposes.
@@ -92,7 +94,7 @@ func startVault(kernel *Kernel) *Vault {
 	kernel.t.Helper()
 	vault := &Vault{
 		catalogue: problem.MustLoad("k18", errorsOfK18),
-		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
+		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{}, versions: map[string]int{},
 		locked: map[string]string{}, renewed: map[string]int{},
 		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
 	}

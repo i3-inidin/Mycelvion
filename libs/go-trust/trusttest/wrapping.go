@@ -8,6 +8,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -27,6 +28,24 @@ func (v *Vault) HaltWrapping(purpose string) {
 	v.halted = append(v.halted, purpose)
 }
 
+// RenewWrapping gives the halted wrapping key of a purpose a new version, as K18 does within seconds: new values
+// work again, and only what was sealed before stays closed until Release.
+func (v *Vault) RenewWrapping(purpose string) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for index, each := range v.halted {
+		if each == purpose {
+			v.halted[index] = v.latest(purpose)
+		}
+	}
+	v.versions[purpose]++
+}
+
+// latest returns the version of a wrapping key that new values get. The caller holds the lock.
+func (v *Vault) latest(purpose string) string {
+	return fmt.Sprintf("%s/main@%d", purpose, v.versions[purpose]+1)
+}
+
 // Release ends every halt of a wrapping key.
 func (v *Vault) Release() {
 	v.mu.Lock()
@@ -34,11 +53,11 @@ func (v *Vault) Release() {
 	v.halted = nil
 }
 
-// useWrapping does the same as use for a wrapping key, which can be halted on its own. An attempt during the halt
-// counts as well. The caller holds the lock.
-func (v *Vault) useWrapping(operation, purpose string) (map[string]any, error) {
+// useWrapping does the same as use for a wrapping key of a purpose, which can be halted on its own. An attempt
+// during the halt counts as well. The caller holds the lock.
+func (v *Vault) useWrapping(operation, purpose, key string) (map[string]any, error) {
 	note, err := v.use(operation, purpose)
-	if err == nil && slices.Contains(v.halted, purpose) {
+	if err == nil && (slices.Contains(v.halted, purpose) || slices.Contains(v.halted, key)) {
 		return nil, v.catalogue.New("halted.halt")
 	}
 	return note, err
@@ -57,11 +76,11 @@ func (v *Vault) wrap(_ context.Context, request *server.Request) (*server.Answer
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	note, err := v.useWrapping("wrap", order.Purpose)
+	name := v.latest(order.Purpose)
+	note, err := v.useWrapping("wrap", order.Purpose, name)
 	if err != nil {
 		return nil, err
 	}
-	name := order.Purpose + "/main@1"
 	if order.Ring != "" {
 		name = v.keyOf(order.Ring)
 	} else if err := v.addWrapping(name); err != nil {
@@ -101,7 +120,7 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	if err := v.ofPerson(request, purpose, holder); err != nil {
 		return nil, err
 	}
-	note, err := v.useWrapping("unwrap", purpose)
+	note, err := v.useWrapping("unwrap", purpose, order.Key)
 	if err != nil {
 		return nil, err
 	}
