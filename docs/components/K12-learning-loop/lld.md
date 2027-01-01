@@ -91,7 +91,7 @@ Content read is stored only as a reference: a part of kind `passage` with the ID
 
    `user_feedback` comes only through the feedback operation, and only `content_read` can be a passage. So nobody can turn content that was read into a signal by calling it something else.
 2. K12 writes `l.recorded` to K13 (references only) and stores the record. A repeat with the same `Idempotency-Key` has the same entry and the same record.
-3. Feedback from K05 (`POST /v1/runs/{run}/feedback`) adds a `user_feedback` part to K05's record of the run and writes `l.feedback`. A later feedback replaces an earlier one. The run must have been the person's own, and they must say it themself: what an agent sends for them is refused like a run that does not exist.
+3. Feedback from K05 (`POST /v1/runs/{run}/feedback`) adds a `user_feedback` part to K05's record of the run and writes `l.feedback`. A later feedback replaces an earlier one. The run must have been the person's own, and they must say it themself: what an agent sends for them is refused like a run that does not exist. The entry belongs to the run that is rated, not to that of the call, so a repeat with the same `Idempotency-Key` has the same entry in a later call as well (3.5).
 
 ### 3.2 Recall
 

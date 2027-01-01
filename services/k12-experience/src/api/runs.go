@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
@@ -176,7 +177,7 @@ func (r Recorder) rate(ctx context.Context, request *server.Request) (*server.An
 		}
 		rating.Correction = &sealed
 	}
-	return r.add(ctx, record.ID, rating)
+	return r.add(ctx, record, rating)
 }
 
 // own returns the caller's record of a run that was for the person themself. Whether there is a run of
@@ -204,25 +205,30 @@ func (r Recorder) own(ctx context.Context, request *server.Request) (runs.Kept, 
 	return record, nil
 }
 
-// add proves a feedback and then keeps it.
-func (r Recorder) add(ctx context.Context, record wire.ID, rating runs.Rating) (*server.Answer, error) {
+// add proves a feedback and then keeps it. The entry belongs to the run that is rated and not to that of the call. So
+// K13 takes a repeat of the request for one, also when its call has another run (K13 LLD 3.1).
+func (r Recorder) add(ctx context.Context, record runs.Kept, rating runs.Rating) (*server.Answer, error) {
 	fields := map[string]any{"class": rating.Class}
 	if rating.Answer != "" {
 		fields["answer"] = rating.Answer
 	}
-	proof, err := r.Proofs.Write(ctx, entry("l.feedback", rating.Content, fields))
+	call, _ := callctx.From(ctx)
+	call.Run = record.Run
+	rated, cancel := callctx.With(ctx, call)
+	defer cancel()
+	proof, err := r.Proofs.Write(rated, entry("l.feedback", rating.Content, fields))
 	if err != nil {
 		return nil, err
 	}
 	rating.Evidence = proof
-	added, err := r.Records.Rate(ctx, record, rating)
+	added, err := r.Records.Rate(ctx, record.ID, rating)
 	if err != nil {
 		return nil, err
 	}
 	if added {
 		return server.JSON(http.StatusCreated, recorded{proof}), nil
 	}
-	first, found, err := r.Records.Rated(ctx, record, rating.Request)
+	first, found, err := r.Records.Rated(ctx, record.ID, rating.Request)
 	if err != nil {
 		return nil, err
 	}

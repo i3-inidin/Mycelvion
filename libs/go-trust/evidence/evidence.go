@@ -51,8 +51,9 @@ func Provider(address string) client.Provider {
 type Entry struct {
 	// Type is the name in the catalogue, e.g. f.access.
 	Type string
-	// Key makes a repeat harmless: K13 answers the same key and content with the same entry. Without
-	// a key the entry is new every time.
+	// Key makes a repeat harmless: K13 answers the same key and content with the same entry. The run and the purpose
+	// of the call count as content, and so does Version: whoever keeps a key for a later attempt keeps them as well.
+	// Without a key the entry is new every time.
 	Key string
 	// Version is that of the type with which the entry was made. A component that keeps an entry until K13 takes it
 	// keeps the version as well: after an update the content is still of the older one, and a repeat has to say the
