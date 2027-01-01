@@ -1,12 +1,16 @@
 //! The facade: every use and every change of a key goes this way (K18 LLD 4.2). First the checks,
 //! then an entry in the journal, then the key store, then another entry, and only then the answer.
 
+mod adopt;
 mod attest;
 mod compare;
+mod confirm;
 mod create;
 mod describe;
 mod destroy;
 mod evidence;
+mod numbers;
+mod probe;
 mod proofs;
 mod publish;
 mod recognise;
@@ -15,6 +19,7 @@ mod sign;
 mod upkeep;
 mod wrap;
 
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -28,12 +33,15 @@ use super::destruction_list::DestructionList;
 use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
 use super::keys::{KeyTable, KeyVersion, State};
+use super::lock_list::LockList;
 use super::rules::{Rule, Rules};
 use super::sections::Sections;
+use super::signatures::Signatures;
 use super::store::KeyStore;
 
 use proofs::Proofs;
 
+pub use confirm::LockedKey;
 pub use create::CreateOrder;
 pub use describe::Description;
 pub use destroy::DestroyOrder;
@@ -51,17 +59,26 @@ pub struct Ports {
     pub journal: Arc<dyn Journal>,
     /// The sections of all journals.
     pub sections: Arc<dyn Sections>,
+    /// The signatures in all journals.
+    pub signatures: Arc<dyn Signatures>,
     /// The destructions of keys.
     pub destructions: Arc<dyn Destructions>,
     /// The destructions that only the evidence chain knows.
     pub list: Arc<dyn DestructionList>,
+    /// The locks that the evidence chain knows.
+    pub locks: Arc<dyn LockList>,
     /// The evidence chain of K13.
     pub evidence: Arc<dyn Evidence>,
     /// The halts of K14.
     pub halts: Arc<dyn Halts>,
     /// The legal holds of K17.
     pub holds: Arc<dyn LegalHolds>,
+    /// Gives the lowest number that a new version may have now.
+    pub numbers: Numbers,
 }
+
+/// The source of the numbers of versions.
+pub type Numbers = Box<dyn Fn() -> u32 + Send + Sync>;
 
 /// The only way to the keys of an installation.
 pub struct Facade {
@@ -70,15 +87,24 @@ pub struct Facade {
     store: Arc<dyn KeyStore>,
     journal: Arc<dyn Journal>,
     sections: Arc<dyn Sections>,
+    signatures: Arc<dyn Signatures>,
     destructions: Arc<dyn Destructions>,
     list: Arc<dyn DestructionList>,
+    locks: Arc<dyn LockList>,
     evidence: Arc<dyn Evidence>,
     holds: Arc<dyn LegalHolds>,
+    numbers: Numbers,
     /// How long backups keep what is destroyed here.
     backups: Duration,
     proofs: Proofs,
+    /// Whether K13 has refused a section, because it has another one with the same beginning.
+    has_others: AtomicBool,
+    /// Set while this instance knows which sections K13 has, whatever is wrong with the keys.
+    knows_sections: AtomicBool,
     /// The certificates of what a restore has brought back and a person has to decide about.
     undecided: RwLock<Vec<Id>>,
+    /// The version whose number is too far ahead of the clock.
+    ahead: RwLock<Option<KeyRef>>,
 }
 
 impl Facade {
@@ -96,12 +122,18 @@ impl Facade {
             store: ports.store,
             journal: ports.journal,
             sections: ports.sections,
+            signatures: ports.signatures,
             destructions: ports.destructions,
             list: ports.list,
+            locks: ports.locks,
             evidence: ports.evidence,
             holds: ports.holds,
+            numbers: ports.numbers,
             backups,
+            has_others: AtomicBool::default(),
+            knows_sections: AtomicBool::default(),
             undecided: RwLock::default(),
+            ahead: RwLock::default(),
         }
     }
 
@@ -113,6 +145,8 @@ impl Facade {
         key: &str,
         named: Option<&KeyRef>,
     ) -> Result<KeyVersion, Refusal> {
+        // Asked before the table is read, because the key can be made in between.
+        let served = self.proofs.check(rule);
         let found = match named {
             Some(version) => self.table.version(version).await?,
             None => self.table.current(key, Timestamp::now()).await?,
@@ -121,7 +155,7 @@ impl Facade {
         let is_there = |version: &KeyVersion| named.is_some() || version.destroyed_at.is_none();
         let Some(version) = found.filter(is_there) else {
             // Without proof there is perhaps no key yet, which is no mistake of the caller.
-            self.proofs.check(rule)?;
+            served?;
             let name = named.map_or(key, KeyRef::as_str);
             return Err(Refusal::Unknown(name.to_owned()));
         };

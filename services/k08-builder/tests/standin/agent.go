@@ -20,8 +20,11 @@ type Script struct {
 	Steps     []map[string]any
 	Answer    string
 	Citations []string
-	// Reason is why the test ends; empty means that the agent is done.
+	// Reason is why the test ends; empty means that the agent is done. Error is there when it has failed.
 	Reason string
+	Error  string
+	// Untested is what the test does not show.
+	Untested []string
 	// Wait holds the agent back until it is closed.
 	Wait <-chan struct{}
 	// Hides leaves the calls of tools out of the transcript.
@@ -58,14 +61,24 @@ func (r *Runtime) play(about *session, script Script) {
 	made := map[string]any{
 		"outcome": "abstained", "citations": append([]string{}, script.Citations...), "steps": steps,
 		"flags":  map[string]any{"untrusted_input": false, "sensitive_data": false, "external_effect": false},
-		"models": []string{"large-3"}, "cost_cents": 0.5,
+		"models": []string{"large-3"}, "cost_cents": 0.5, "untested": untested(script.Untested),
 	}
 	if script.Answer != "" {
 		made["outcome"], made["answer"] = "answered", script.Answer
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	about.State, about.Ended, about.Reason, about.Transcript = "ended", wire.Now(), reason, made
+	about.State, about.Ended, about.Transcript = "ended", wire.Now(), made
+	about.Reason, about.Error = reason, script.Error
+}
+
+// untested returns the list of a transcript for these codes.
+func untested(codes []string) []map[string]any {
+	made := make([]map[string]any, len(codes))
+	for index, code := range codes {
+		made[index] = map[string]any{"what": code}
+	}
+	return made
 }
 
 // call asks the simulator of K08 for the answer of a tool and returns the step of the agent.
@@ -83,7 +96,10 @@ func (r *Runtime) call(about wire.ID, call Call) map[string]any {
 		"test": about, "tool": call.Tool, "arguments": call.Arguments,
 	}}, &answer)
 	if err != nil {
-		step["result"] = "failed"
+		step["result"], step["error"] = "failed", "k06.internal.unexpected"
+		if received, answered := client.Received(err); answered {
+			step["error"] = received.Code
+		}
 		return step
 	}
 	step["call"] = answer.Call

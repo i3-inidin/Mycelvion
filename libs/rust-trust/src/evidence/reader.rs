@@ -24,7 +24,8 @@ pub struct Stored {
     pub leaf: Hash,
     /// When K13 has accepted it.
     pub time: Timestamp,
-    /// The version of its type.
+    /// The version of its type with which it was written. Entries stay when a type changes, so
+    /// whoever acts upon them reads every version up to that of the catalogue.
     pub version: u32,
     /// The name in the certificate of the unit that wrote it: `spiffe://<installation>/<unit>`.
     pub source: String,
@@ -43,20 +44,28 @@ impl Stored {
     }
 }
 
-/// An entry of an exact type by somebody who may not write it (K13 LLD 2.2). K13 takes none like
-/// this. A component acts upon such entries, so nothing of the answer is given back, and the
-/// reading ends there every time until people have looked at it.
+/// An entry upon which this release may not act (K13 LLD 2.2). Somebody has written one of an exact
+/// type who may not, or its type has a version that this release does not know, because a later one
+/// wrote it. Nothing of the answer is given back, and the reading ends there every time until
+/// people have looked at it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}, hash {leaf}: \
-    this unit may not write the type"
-)]
+#[error("entry {sequence} of epoch {epoch}, type {kind}, by {writer:?}, hash {leaf}: {fault}")]
 pub struct Foreign {
+    fault: Fault,
     writer: String,
     sequence: u64,
     epoch: u64,
     leaf: Hash,
     kind: &'static str,
+}
+
+/// Why nobody may act upon an entry.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+enum Fault {
+    #[error("this unit may not write the type")]
+    Writer,
+    #[error("this release does not know version {0} of the type")]
+    Version(u32),
 }
 
 impl Foreign {
@@ -107,9 +116,9 @@ impl Reader {
     /// # Errors
     ///
     /// Every error is a problem of the component's catalogue: `halted.evidence` when K13 gives no
-    /// entries or shows one that somebody else has written ([`Foreign`]), `internal.bad_response`
-    /// when its answers do not fit together. What was found until then is not returned, because it
-    /// is not everything.
+    /// entries or shows one upon which nobody may act ([`Foreign`]), `internal.bad_response` when
+    /// its answers do not fit together. What was found until then is not returned, because it is
+    /// not everything.
     pub async fn since(
         &self,
         call: &Call,
@@ -164,20 +173,30 @@ impl Reader {
         Ok(page)
     }
 
-    /// Returns an error when somebody has written an entry of an exact type who may not.
+    /// Returns an error when somebody has written an entry of an exact type who may not, or when an
+    /// entry has an unknown version.
     fn check(&self, kind: &'static str, page: &Page) -> Result<(), Problem> {
-        let Some(described) = self.types.evidence_type(kind) else {
+        let Some(newest) = self.types.newest_version(kind) else {
             let reason = format!("the catalogue has no entries of type {kind}");
             return Err(self.catalogue.unexpected(reason));
         };
-        let is_foreign = |entry: &&Stored| {
-            let unit = entry.unit();
-            described.exact() && unit.is_none_or(|unit| !described.allows_writer(&unit))
+        // An older version had no other writers, because an exact type keeps those that it has.
+        let written = self.types.evidence_type(kind).unwrap_or(newest);
+        let fault = |entry: &Stored| {
+            let own = self.types.evidence_version(kind, entry.version);
+            let (described, unit) = (own.unwrap_or(written), entry.unit());
+            if described.exact() && unit.is_none_or(|unit| !described.allows_writer(&unit)) {
+                return Some(Fault::Writer);
+            }
+            let is_known = (1..=newest.version()).contains(&entry.version);
+            (!is_known).then_some(Fault::Version(entry.version))
         };
-        let Some(entry) = page.entries.iter().find(is_foreign) else {
+        let mut entries = page.entries.iter();
+        let Some((entry, fault)) = entries.find_map(|entry| Some((entry, fault(entry)?))) else {
             return Ok(());
         };
         let foreign = Foreign {
+            fault,
             writer: entry.source.clone(),
             sequence: entry.sequence,
             epoch: page.epoch,

@@ -4,6 +4,7 @@
 mod checks;
 mod client;
 mod installation;
+mod reading;
 mod requests;
 mod reserved;
 mod running;

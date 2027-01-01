@@ -185,7 +185,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
-	return Unusable(admission, tool, declared.Action, q.acting), nil
+	return Unusable(admission, tool, target, declared.Action, q.acting), nil
 }
 
 // classify looks the purpose up and finds the data class of the action: that of what went into it or
@@ -195,7 +195,9 @@ func (q *inquiry) classify() (Reason, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, known := current.Purpose(q.declaration.Purpose); !known {
+	purpose, known := current.Purpose(q.declaration.Purpose)
+	// No token gives an agent a purpose that is only for people. A test says its purpose itself.
+	if !known || q.acting.Tested && !purpose.AgentsAllowed {
 		return UnknownPurpose, nil
 	}
 	reached, known := current.Class(q.target.DataClass)
@@ -224,7 +226,7 @@ func (q *inquiry) mayDo(ctx context.Context) (bool, error) {
 	q.question.Resource = decision.Resource{Type: targetType, ID: q.target.Name, Attributes: attributes}
 	q.question.AmountCents = q.parameters.AmountCents()
 	decided, err := q.Rights.Decide(ctx, q.question)
-	q.access = decided
+	q.access, q.declaration.Decision.Access = decided, decided.Evidence
 	if !decided.Allowed() {
 		q.declaration.Decision.Rules = decided.Rules
 	}
@@ -237,7 +239,8 @@ func (q *inquiry) fits(ctx context.Context) (bool, error) {
 		Quantities: q.parameters.Quantities(), Recipients: q.parameters.Recipients(),
 		Target: q.target.Name, Tool: q.target.Tool,
 	})
-	q.declaration.Reservation, q.declaration.Decision.Rules = room.Reservation, room.Short
+	q.declaration.Reservation = room.Reservation
+	q.declaration.Decision.Rules, q.declaration.Decision.Limits = room.Short, room.Evidence
 	return room.Reservation != "", err
 }
 

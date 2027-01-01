@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -33,14 +35,22 @@ WHERE person = $1 AND ` + inForce
 // late counts the requests that wait for too long a time.
 type late struct {
 	requests int
-	// unproven has the number of those that wait only for their proof package.
-	unproven int
+	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, contradicted of
+	// those with a certificate of a key that K18 does not know, and unproven of those that wait only for their proof
+	// package.
+	unrecorded, contradicted, unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 }
 
-// add counts a request if somebody is missing for too long.
-func (l *late) add(request *requests.Request) {
+// add counts a request if somebody is missing for too long, or if something is wrong with a certificate of K18.
+func (l *late) add(request *requests.Request, now time.Time) {
+	if request.Unrecorded(now) {
+		l.unrecorded++
+	}
+	if request.Contradicted() {
+		l.contradicted++
+	}
 	missing := request.Missing()
 	if request.Delayed.IsZero() || len(missing) == 0 {
 		return
@@ -61,6 +71,14 @@ func (l *late) notice() string {
 		said = append(said, fmt.Sprintf("delayed: %d, waiting for %s", l.requests,
 			strings.Join(slices.Sorted(maps.Keys(l.parts)), ", ")))
 	}
+	if l.unrecorded > 0 {
+		said = append(said, fmt.Sprintf("with keys that k18 has destroyed without an entry in k13 for an hour: %d",
+			l.unrecorded))
+	}
+	if l.contradicted > 0 {
+		said = append(said, fmt.Sprintf("with keys of which k18 has given a certificate and says now that there were "+
+			"none: %d", l.contradicted))
+	}
 	if l.unproven > 0 {
 		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
 	}
@@ -69,8 +87,8 @@ func (l *late) notice() string {
 
 // Proceed looks at every request that has not ended, and ends those for which nothing is left to do. The
 // notice names the delayed ones. An error in one request does not hold up the others, but without the
-// evidence chain all of them wait. If K18 does not answer, it gets no more orders in this round, and
-// everything else is done.
+// evidence chain all of them wait, and so they do as long as the database was not compared with it. If K18
+// does not answer, it gets no more orders in this round, and everything else is done.
 func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	open, err := r.unfinished(ctx)
 	if err != nil {
@@ -81,7 +99,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	for _, id := range open {
 		request, failure := r.proceed(ctx, id, orders)
 		stopped, known := problem.As(failure)
-		if known && stopped.HasReason("halted.evidence") {
+		if known && stopped.HasReason("halted.evidence") || errors.Is(failure, losses.ErrNotCompared) {
 			return "", failure
 		}
 		if known && stopped.HasReason("halted.keys") {
@@ -89,7 +107,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 		}
 		err = errors.Join(err, failure)
 		if request != nil {
-			found.add(request)
+			found.add(request, r.Now())
 		}
 		if request != nil && request.Finished() {
 			finished = append(finished, request)
@@ -114,6 +132,9 @@ func (r *Requests) measure(found late) {
 // unfinished returns the requests that have not ended, the oldest first.
 func (r *Requests) unfinished(ctx context.Context) (found []wire.ID, err error) {
 	err = r.Database.Read(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, unfinished)
 		if err != nil {
 			return err
@@ -133,6 +154,9 @@ func (r *Requests) proceed(
 	defer cancel()
 	var unanswered error
 	err = r.Database.Write(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.check(ctx, tx); err != nil {
+			return err
+		}
 		if request, err = r.lock(ctx, tx, lockFree, id); err != nil || request == nil {
 			return err
 		}

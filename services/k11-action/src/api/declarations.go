@@ -88,18 +88,27 @@ func wishOf(request *server.Request) (declaration.Wish, error) {
 	if err != nil {
 		return declaration.Wish{}, invalid("invalid.request", err)
 	}
+	content, err := contentOf(request)
+	if err != nil {
+		return declaration.Wish{}, err
+	}
+	return declaration.Wish{
+		Call: request.Call, Session: session, Key: request.Header.Get("Idempotency-Key"),
+		Content: content, Plan: body.Step.plan, Step: body.Step.number, RetryOf: body.RetryOf,
+		Action: body.Action, Tool: body.Tool, Target: body.Target, Parameters: body.Parameters,
+		DataClass: body.DataClass, Memory: body.Memory,
+	}, nil
+}
+
+// contentOf returns the hash of what a request says. With the same key it has to say the same again.
+func contentOf(request *server.Request) (wire.Hash, error) {
 	content, err := wire.Canonical(map[string]any{
 		"body": jsontext.Value(request.Body), "run": request.Call.Run, "purpose": request.Call.Purpose,
 	})
 	if err != nil {
-		return declaration.Wish{}, Catalogue.New("invalid.request", problem.WithCause(err))
+		return "", Catalogue.New("invalid.request", problem.WithCause(err))
 	}
-	return declaration.Wish{
-		Call: request.Call, Session: session, Key: request.Header.Get("Idempotency-Key"),
-		Content: wire.SHA256(content), Plan: body.Step.plan, Step: body.Step.number, RetryOf: body.RetryOf,
-		Action: body.Action, Tool: body.Tool, Target: body.Target, Parameters: body.Parameters,
-		DataClass: body.DataClass, Memory: body.Memory,
-	}, nil
+	return wire.SHA256(content), nil
 }
 
 // stepRef names a step of a task plan: <plan>/<number>.
@@ -131,6 +140,12 @@ func usesOf(action, tool string) []halt.Use {
 // an action was denied. All others that declare do it for the program of an agent.
 const workflows = "k07"
 
+// isWorkflow reports whether a call comes from that component.
+func isWorkflow(call callctx.Call) bool {
+	component, _, _ := strings.Cut(call.Caller, "-")
+	return component == workflows
+}
+
 // result is a declaration as those see it who have declared it.
 type result struct {
 	ID     wire.ID           `json:"id"`
@@ -143,6 +158,7 @@ type result struct {
 	Referral     wire.ID            `json:"referral,omitzero"`
 	Token        string             `json:"token,omitzero"`
 	TokenExpires wire.Timestamp     `json:"token_expires,omitzero"`
+	Execution    wire.ID            `json:"execution,omitzero"`
 	Evidence     wire.EvidenceRef   `json:"evidence,omitzero"`
 	StepEvidence wire.EvidenceRef   `json:"step_evidence,omitzero"`
 }
@@ -151,10 +167,10 @@ type result struct {
 func describe(about declaration.Declaration, call callctx.Call) result {
 	told := result{
 		ID: about.ID, State: about.State, Result: about.Decision.Result, Referral: about.Decision.Referral,
-		Token: about.Token.Text, TokenExpires: wire.At(about.Token.Expires),
+		Token: about.Token.Text, TokenExpires: wire.At(about.Token.Expires), Execution: about.Execution,
 		Evidence: about.Decision.Evidence, StepEvidence: about.Decision.StepEvidence,
 	}
-	if component, _, _ := strings.Cut(call.Caller, "-"); component == workflows {
+	if isWorkflow(call) {
 		told.Step, told.Reason, told.Rules = about.Decision.Step, about.Decision.Reason, about.Decision.Rules
 	}
 	return told

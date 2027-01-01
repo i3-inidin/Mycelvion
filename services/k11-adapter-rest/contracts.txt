@@ -1,0 +1,4 @@
+contracts/k11-tool.openapi.yaml -> src/api/generated/k11.tool.v1.json
+contracts/k11-errors.yaml -> src/api/generated/k11.errors.v1.json
+contracts/k20-routes.schema.yaml -> src/adapters/guardians/generated/k20.routes.v1.json
+contracts/k20-stop.schema.yaml -> src/adapters/guardians/generated/k20.stop.v1.json

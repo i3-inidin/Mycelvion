@@ -41,6 +41,9 @@ func (r *Request) orders(at time.Time, state KeyState, held ...string) string {
 		if state != KeyMissing && state != KeyHeld {
 			made.ID = wire.NewID()
 		}
+		if state == KeyExecuted {
+			made.Executed, made.Evidence = wire.At(at), wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(nil)}
+		}
 		each.Answer(state, made, at)
 	}
 	return strings.Join(found, ", ")
@@ -61,11 +64,56 @@ func TestKeysGoWhenEveryHolderHasErased(t *testing.T) {
 	if request.Destroyed() || request.State() != Closing || !slices.Equal(request.Missing(), []string{KeyService}) {
 		t.Errorf("while K18 works: %s, waits for %q", request.State(), request.Missing())
 	}
-	if found := request.orders(noon, KeyMissing); found != "k02.order, k12.user, "+chain2026 || !request.Destroyed() {
+	if found := request.orders(noon, KeyExecuted); found != "k02.order, k12.user, "+chain2026 || !request.Destroyed() {
 		t.Errorf("K17 asks K18 again for %q, destroyed: %t", found, request.Destroyed())
 	}
 	if len(request.Missing()) != 0 || request.orders(noon, KeyExecuted) != "" {
 		t.Error("K17 still waits for K18")
+	}
+}
+
+// A restore of K18 can bring a ring back as long as the evidence chain does not have its destruction.
+func TestAKeyIsGoneWhenTheEvidenceChainHasIt(t *testing.T) {
+	request := withKeys(t, Erasure, Done)
+	request.says(t, "k12", Done, noon)
+	request.says(t, "k13", Done, noon)
+	if request.orders(noon, KeyExecuted); !request.Destroyed() || request.Unrecorded(noon.Add(day)) {
+		t.Fatal("with an entry for every key K17 still waits")
+	}
+	for _, state := range []KeyState{KeyExecuted, KeyComplete} {
+		key := &request.Keys[1]
+		key.Answer(state, Certificate{ID: wire.NewID(), Executed: wire.At(noon)}, noon)
+		if request.Destroyed() || request.Finished() || !slices.Equal(request.Missing(), []string{KeyService}) {
+			t.Errorf("%s without an entry: destroyed %t, waits for %q", state, request.Destroyed(), request.Missing())
+		}
+		if request.Unrecorded(noon.Add(soon-time.Second)) || !request.Unrecorded(noon.Add(soon)) {
+			t.Errorf("%s without an entry: people are not told after an hour", state)
+		}
+	}
+	if found := request.orders(noon, KeyExecuted); found != "k12.user" || !request.Destroyed() {
+		t.Errorf("K17 asks again for %q, destroyed: %t", found, request.Destroyed())
+	}
+}
+
+// That there never was a key is an answer, but not after a certificate of it that the evidence chain does not have.
+func TestACertificateIsNotTakenBack(t *testing.T) {
+	request := withKeys(t, Erasure, Done)
+	request.says(t, "k12", Done, noon)
+	request.says(t, "k13", Done, noon)
+	request.orders(noon, KeyMissing)
+	if !request.Destroyed() || request.Contradicted() {
+		t.Fatal("K18 has no key and K17 still waits")
+	}
+	for _, state := range []KeyState{KeyRequested, KeyExecuted} {
+		key, given := &request.Keys[1], Certificate{ID: wire.NewID()}
+		key.Answer(state, given, noon)
+		key.Answer(KeyMissing, Certificate{}, noon)
+		if key.State != KeyContradicted || key.Certificate != given || !request.Contradicted() || request.Destroyed() {
+			t.Errorf("after %s: %s, destroyed %t", state, key.State, request.Destroyed())
+		}
+		if found := request.orders(noon, KeyExecuted); found != "k12.user" || !request.Destroyed() {
+			t.Errorf("K18 has the key again and K17 asks for %q, destroyed: %t", found, request.Destroyed())
+		}
 	}
 }
 
@@ -140,6 +188,17 @@ func TestKeysGoASecondTimeAfterTheErasureInK02(t *testing.T) {
 	}
 	if !request.Destroyed() || len(request.Certificates()) != 9 {
 		t.Errorf("in the end: %s, %d certificates", request.State(), len(request.Certificates()))
+	}
+}
+
+// K18 answers with the certificate of the last time when nothing has come since.
+func TestTwoOrdersWithOneCertificateAreProvenOnce(t *testing.T) {
+	first, second := Certificate{ID: wire.NewID()}, Certificate{ID: wire.NewID()}
+	request := Request{Keys: []Key{
+		{Certificate: first}, {Certificate: second}, {State: KeyMissing}, {Certificate: first},
+	}}
+	if found := request.Certificates(); !slices.Equal(found, []wire.ID{first.ID, second.ID}) {
+		t.Errorf("certificates %q", found)
 	}
 }
 

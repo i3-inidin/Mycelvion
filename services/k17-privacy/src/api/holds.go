@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 )
 
 // The actions of K03 on legal holds.
@@ -110,8 +111,8 @@ func (h legalHolds) propose(ctx context.Context, request *server.Request) (*serv
 		return nil, err
 	}
 	token := request.Call.Token
-	if err := h.people.Check(ctx, token.Area, body.Persons...); err != nil {
-		return nil, err
+	if err := h.people.Check(ctx, token.Area, losses.MadeUpByHold(), body.Persons...); err != nil {
+		return nil, refusal(err)
 	}
 	slices.Sort(body.Persons)
 	slices.Sort(body.Holders)
@@ -183,7 +184,7 @@ func (h legalHolds) check(ctx context.Context, request *server.Request) (*server
 	}
 	found, err := h.register.Keeping(ctx, wire.Pseudonym(request.Query.Get("pseudonym")))
 	if err != nil {
-		return nil, err
+		return nil, refusal(err)
 	}
 	shown := make([]holdReference, len(found))
 	for index, each := range found {

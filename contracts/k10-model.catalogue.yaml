@@ -3,7 +3,8 @@
 # Versioned with k10-model.openapi.yaml. Licence: AGPL-3.0-only
 #
 # Every change needs the K03 right model.manage and is evidenced as k10.catalogue before it takes
-# effect. Entries are never deleted, only withdrawn, because evidence refers to them.
+# effect. Entries are never deleted, only withdrawn, because evidence refers to them. What makes a provider or a
+# model the one that K04 has admitted cannot change (409 k10.conflict.needs_new_entry, K10 LLD 5.1).
 admin-providers:
   get:
     tags: [Catalogue]
@@ -65,7 +66,10 @@ admin-providers-provider:
     tags: [Catalogue]
     operationId: changeProvider
     summary: Change a provider or withdraw it (state)
-    description: "Change a provider or withdraw it (state). The ID in the body is that of the path."
+    description: >
+      Change a provider or withdraw it (state). The ID in the body is that of the path. Endpoint, program, family
+      and location stay (k10.conflict.needs_new_entry): with another one it is a new provider with models of its
+      own, which K04 has to admit.
     x-mycelvion-consumers: [k01]
     parameters:
       - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
@@ -151,7 +155,10 @@ admin-models-model:
     tags: [Catalogue]
     operationId: changeModel
     summary: Change a model or withdraw it (state)
-    description: "Change a model or withdraw it (state). The ID in the body is that of the path."
+    description: >
+      Change a model or withdraw it (state). The ID in the body is that of the path. Provider, name at the
+      provider and version stay (k10.conflict.needs_new_entry): with another one it is a new model, which K04 has
+      to admit.
     x-mycelvion-consumers: [k01]
     parameters:
       - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"

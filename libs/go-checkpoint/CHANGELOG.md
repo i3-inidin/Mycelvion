@@ -17,3 +17,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - `OpenWith` reads the keys of K18 once more when a note has a signature by a key that nobody knows. `OpenBy` says so with `jose.ErrUnknownKey`.
+- `Sign` returns `jose.ErrKeyReplaced` when the signer names a key that the given set does not have. It does not sign once more by itself, because the caller first has to look again at the checkpoint that the new one follows.

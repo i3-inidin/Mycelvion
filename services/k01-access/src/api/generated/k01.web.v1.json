@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.12.0",
+ "version": "0.15.0",
  "consumers": [
   "web application"
  ],
@@ -111,6 +111,40 @@
     },
     "503": {
      "text/html": "op.openMessages.503"
+    }
+   }
+  },
+  {
+   "id": "openHalts",
+   "method": "GET",
+   "path": "/halts",
+   "summary": "Open the web application with what is halted",
+   "security": [],
+   "public": true,
+   "parameters": [
+    {
+     "name": "connection",
+     "in": "query",
+     "required": false,
+     "schema": "op.openHalts.parameter.connection"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/html": "op.openHalts.200"
+    },
+    "400": {
+     "text/html": "op.openHalts.400"
+    },
+    "429": {
+     "text/html": "op.openHalts.429"
+    },
+    "500": {
+     "text/html": "op.openHalts.500"
+    },
+    "503": {
+     "text/html": "op.openHalts.503"
     }
    }
   },
@@ -230,6 +264,12 @@
      "in": "query",
      "required": false,
      "schema": "op.signedIn.parameter.error"
+    },
+    {
+     "name": "error_class",
+     "in": "query",
+     "required": false,
+     "schema": "op.signedIn.parameter.error_class"
     }
    ],
    "request": null,
@@ -526,6 +566,25 @@
     "type": "string",
     "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
    },
+   "op.openHalts.200": {
+    "type": "string"
+   },
+   "op.openHalts.400": {
+    "type": "string"
+   },
+   "op.openHalts.429": {
+    "type": "string"
+   },
+   "op.openHalts.500": {
+    "type": "string"
+   },
+   "op.openHalts.503": {
+    "type": "string"
+   },
+   "op.openHalts.parameter.connection": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+   },
    "op.getAsset.200": {
     "type": "string"
    },
@@ -621,6 +680,10 @@
     "type": "string",
     "maxLength": 64
    },
+   "op.signedIn.parameter.error_class": {
+    "type": "string",
+    "maxLength": 64
+   },
    "k01-web.Session": {
     "type": "object",
     "required": [
@@ -631,6 +694,7 @@
      "unused_until",
      "ends",
      "now",
+     "halted",
      "csrf"
     ],
     "properties": {
@@ -671,6 +735,13 @@
       "description": "The time of this answer by the clock of K01, to which the other times belong. The clock of the browser can be wrong.\n",
       "$ref": "#/$defs/common.Timestamp"
      },
+     "halted": {
+      "description": "What stands still for the person at the moment, so that the application can say how far it reaches; empty when nothing does. It says neither who has ordered a halt nor why: listHalts of k01.api.v1 does, for those who may order or release it. Halts of single agents, tools and other parts are not here; whoever uses one learns it then.\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k01-web.Standstill"
+      }
+     },
      "csrf": {
       "description": "Value for the header Mycelvion-CSRF",
       "type": "string",
@@ -687,6 +758,40 @@
     "description": "RFC 3339 in UTC with milliseconds.",
     "type": "string",
     "format": "date-time"
+   },
+   "k01-web.Standstill": {
+    "type": "object",
+    "required": [
+     "scope",
+     "effect"
+    ],
+    "properties": {
+     "scope": {
+      "description": "installation: everything. area: one of the areas of the person, perhaps not the one in which they are. unknown: K01 does not know what is halted, and treats everything as halted.\n",
+      "type": "string",
+      "enum": [
+       "installation",
+       "area",
+       "unknown"
+      ]
+     },
+     "area": {
+      "description": "Only with the scope area",
+      "$ref": "#/$defs/common.Area"
+     },
+     "effect": {
+      "description": "stop: everything there. read_only: only actions, and what takes part in them; reading and asking go on.\n",
+      "type": "string",
+      "enum": [
+       "stop",
+       "read_only"
+      ]
+     },
+     "since": {
+      "description": "When it was ordered; not with the scope unknown",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
    },
    "op.getSession.200": {
     "$ref": "#/$defs/k01-web.Session"

@@ -25,7 +25,6 @@ type listed struct {
 	entries.Entry
 	Subject string         `json:"subject"`
 	Name    string         `json:"name"`
-	Purpose string         `json:"purpose"`
 	CostRef string         `json:"cost_ref,omitzero"`
 	Created wire.Timestamp `json:"created"`
 
@@ -234,8 +233,8 @@ func (d *directory) addSpace(name, writers string) {
 	d.mu.Lock()
 	d.entries = append(d.entries, listed{Entry: entries.Entry{
 		ID: id, Kind: "knowledge_space", Area: "works", Owner: colleague, Responsible: colleague,
-		Risk: "limited", State: "active",
-	}, Subject: name, Name: name, Purpose: "answer-question", Created: wire.Now()})
+		Purpose: "answer-question", Risk: "limited", State: "active",
+	}, Subject: name, Name: name, Created: wire.Now()})
 	d.mu.Unlock()
 	d.addVersion(id, "1.0.0", members{"writers": writers}, nil)
 }

@@ -8,19 +8,21 @@ use k18_keys::api::{ERRORS, RULES};
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::comparison::{Look, Mark};
-use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Subject};
+use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Reason, Subject};
 use k18_keys::domain::destruction_list::{DestructionList, Found, Listed, Proven, Returned};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
 use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
 use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published};
+use k18_keys::domain::lock_list::{Lock, LockList};
 use k18_keys::domain::rules::Rules;
-use k18_keys::domain::sections::{Section, Sections};
+use k18_keys::domain::sections::{Loss, Missed, Proven as Taken, Section, Sections};
+use k18_keys::domain::signatures::{Entry, Signatures};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::SignatureSet;
-use mycelvion_wire::{EvidenceRef, Id, KeyRef, Timestamp};
+use mycelvion_wire::{EvidenceRef, Hash, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
 
 /// Stands where nothing answers.
@@ -33,11 +35,14 @@ pub fn facade() -> Arc<Facade> {
         store: Arc::new(Away),
         journal: Arc::new(Away),
         sections: Arc::new(Away),
+        signatures: Arc::new(Away),
         destructions: Arc::new(Away),
         list: Arc::new(Away),
+        locks: Arc::new(Away),
         evidence: Arc::new(Away),
         halts: Arc::new(Away),
         holds: Arc::new(Away),
+        numbers: Box::new(|| 1),
     };
     let rules = Rules::parse(RULES).unwrap();
     Arc::new(Facade::new(rules, Duration::ZERO, ports))
@@ -71,6 +76,12 @@ impl Journal for Away {
     }
 }
 
+impl Signatures for Away {
+    fn find<'a>(&'a self, _: &'a [&'a Hash]) -> Pending<'a, Result<Option<Entry>, Refusal>> {
+        no_database()
+    }
+}
+
 impl KeyTable for Away {
     fn outage(&self) -> Option<String> {
         Some("it is away".to_owned())
@@ -96,7 +107,7 @@ impl KeyTable for Away {
         no_database()
     }
 
-    fn add<'a>(&'a self, _: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>> {
+    fn add<'a>(&'a self, _: &'a KeyVersion, _: u32) -> Pending<'a, Result<bool, Refusal>> {
         no_database()
     }
 
@@ -108,6 +119,14 @@ impl KeyTable for Away {
     }
 
     fn left<'a>(&'a self, _: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        no_database()
+    }
+
+    fn all<'a>(&'a self, _: &'a str) -> Pending<'a, Result<Vec<KeyRef>, Refusal>> {
+        no_database()
+    }
+
+    fn highest(&self) -> Pending<'_, Result<Option<KeyRef>, Refusal>> {
         no_database()
     }
 
@@ -160,6 +179,18 @@ impl Sections for Away {
         no_database()
     }
 
+    fn missed<'a>(&'a self, _: &'a [Taken]) -> Pending<'a, Result<Vec<Missed>, Refusal>> {
+        no_database()
+    }
+
+    fn adopt<'a>(&'a self, _: &'a Taken) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn give_up<'a>(&'a self, _: &'a Loss, _: &'a EvidenceRef) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
     fn remove(&self, _: Timestamp) -> Pending<'_, Result<u64, Refusal>> {
         no_database()
     }
@@ -174,6 +205,15 @@ impl Destructions for Away {
         &'a self,
         _: &'a Subject,
         _: &'a Id,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+        no_database()
+    }
+
+    fn newest<'a>(
+        &'a self,
+        _: &'a [Subject],
+        _: &'a [Reason],
+        _: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         no_database()
     }
@@ -229,6 +269,10 @@ impl DestructionList for Away {
         no_database()
     }
 
+    fn found<'a>(&'a self, _: &'a [Proven]) -> Pending<'a, Result<Vec<Returned>, Refusal>> {
+        no_database()
+    }
+
     fn returned(&self) -> Pending<'_, Result<Vec<Returned>, Refusal>> {
         no_database()
     }
@@ -238,6 +282,24 @@ impl DestructionList for Away {
     }
 
     fn find<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>> {
+        no_database()
+    }
+}
+
+impl LockList for Away {
+    fn add<'a>(&'a self, _: &'a [Hash]) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn returned<'a>(&'a self, _: &'a [Hash]) -> Pending<'a, Result<Vec<KeyRef>, Refusal>> {
+        no_database()
+    }
+
+    fn unproven(&self) -> Pending<'_, Result<Vec<Lock>, Refusal>> {
+        no_database()
+    }
+
+    fn has<'a>(&'a self, _: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>> {
         no_database()
     }
 }
@@ -255,11 +317,38 @@ impl Evidence for Away {
         no_evidence()
     }
 
-    fn destroyed<'a>(&'a self, _: &'a Destruction) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+    fn sections(&self, _: Option<Timestamp>) -> Pending<'_, Result<Vec<Taken>, Refusal>> {
+        no_evidence()
+    }
+
+    fn lost<'a>(&'a self, _: &'a Loss) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        no_evidence()
+    }
+
+    fn losses(
+        &self,
+        _: Option<Timestamp>,
+    ) -> Pending<'_, Result<Vec<(Loss, EvidenceRef)>, Refusal>> {
+        no_evidence()
+    }
+
+    fn destroyed<'a>(
+        &'a self,
+        _: &'a Destruction,
+        _: &'a [KeyRef],
+    ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
         no_evidence()
     }
 
     fn destructions(&self, _: Option<Timestamp>) -> Pending<'_, Result<Found, Refusal>> {
+        no_evidence()
+    }
+
+    fn locked<'a>(&'a self, _: &'a Lock) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        no_evidence()
+    }
+
+    fn locks(&self, _: Option<Timestamp>) -> Pending<'_, Result<Vec<Hash>, Refusal>> {
         no_evidence()
     }
 }

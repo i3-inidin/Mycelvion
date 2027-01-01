@@ -7,11 +7,14 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/schedule"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/lost"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/access"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/carrier"
@@ -61,11 +64,15 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, chain, bus, base.Log)
 	changes.Attach(base)
 	entries := postgres.NewCatalogue(database, api.Catalogue, changes)
+	base.Health.AddNotice("providers", entries.Misplaced)
 	engine, err := connectEngine(base, kernel, bus, decisions, chain)
 	if err != nil {
 		return nil, err
 	}
 	engine.Catalogue, engine.Steps = entries, postgres.StepTokens{Database: database}
+	closeLostCalls(base, halts, lost.New(postgres.Settled{Database: database}, journal.Lost{
+		Calls: journal.Calls{Chain: chain}, Written: kernel.Written(), Problems: api.Catalogue,
+	}, journal.Patience))
 	handlers := api.Administration(entries, decisions)
 	maps.Copy(handlers, api.Models(entries, engine.Router))
 	maps.Copy(handlers, api.Calls(engine, halts))
@@ -73,6 +80,26 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	settings := kernel.Guarded(halts, server.Provided{Contract: api.Model, Handlers: handlers})
 	settings.BodyLimit = bodyLimit
 	return base.Serve(settings)
+}
+
+// closeLostCalls starts the search for calls to models that have no end in the evidence chain.
+func closeLostCalls(base *unit.Base, gate server.Gate, finder *lost.Finder[calls.Entry]) {
+	const name = "lost calls"
+	counter := base.Telemetry.Counter("calls.lost", "{call}", telemetry.Provider, telemetry.Model)
+	schedule.New(base, gate).Repeat(schedule.Work{
+		Name: name, Purpose: "operations", Do: func(ctx context.Context) error {
+			found, err := finder.Round(ctx)
+			for _, each := range found.Closed {
+				counter.Add(1, each.Fields.Provider, each.Fields.Model)
+				base.Log.Warn("a call to a model had no end in the evidence chain", "run", each.Run)
+			}
+			for _, each := range found.Taken {
+				base.Log.Warn("a call that seemed to have no end has one", "run", each.Run)
+			}
+			return err
+		},
+	}, finder.Pause())
+	base.Health.AddNotice(name, finder.Fault)
 }
 
 // connectEngine connects the calls to models with those who have a say in them: K02, K03 and K04 in the

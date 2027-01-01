@@ -1,5 +1,5 @@
-// @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.14.0.
+// @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
+// The types of k01.api.v1, version 0.20.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -589,7 +589,75 @@ export interface Operations {
       readonly 200: ReadonlyArray<DirectoryEntry>;
     };
   };
+
+  /** Halts that the person may order or release, the newest first */
+  readonly listHalts: {
+    readonly input: {
+      readonly before?: Id;
+      readonly state?: "pending" | "active" | "observation" | "released" | "lapsed";
+      readonly limit?: number;
+    };
+    readonly answers: {
+      readonly 200: HaltList;
+    };
+  };
+
+  /** Halt something */
+  readonly orderHalt: {
+    readonly input: {
+      readonly "Idempotency-Key": string;
+      readonly body: HaltOrder;
+    };
+    readonly answers: {
+      readonly 201: HaltView;
+    };
+  };
+
+  /** What the person may halt and release */
+  readonly listHaltScopes: {
+    readonly input: {
+      readonly [name: string]: never;
+    };
+    readonly answers: {
+      readonly 200: K01ApiHaltScopes;
+    };
+  };
+
+  /** One halt with its signed release */
+  readonly getHalt: {
+    readonly input: {
+      readonly halt: Id;
+    };
+    readonly answers: {
+      readonly 200: HaltView;
+    };
+  };
+
+  /** Confirm a halt of the installation as the second person */
+  readonly confirmHalt: {
+    readonly input: {
+      readonly halt: Id;
+      readonly body: HaltConfirmation;
+    };
+    readonly answers: {
+      readonly 200: HaltView;
+    };
+  };
+
+  /** Release a halt; for the installation two people have to */
+  readonly releaseHalt: {
+    readonly input: {
+      readonly halt: Id;
+      readonly body: HaltRelease;
+    };
+    readonly answers: {
+      readonly 200: HaltView;
+    };
+  };
 }
+
+/** Action type from k11.action-types.v1 or from an admitted package */
+export type ActionType = string;
 
 export interface ActivityItem {
   readonly time: Timestamp;
@@ -828,10 +896,11 @@ export type Delegation = DelegationNew & ({
    * fresh sign-in review at most every 7 days
    */
   readonly idm_class?: "A" | "B";
-  readonly review_due: Timestamp;
+  /** Until when the person has to confirm it; only a standing one has this */
+  readonly review_due?: Timestamp;
   readonly revoked_at?: Timestamp;
   readonly revoked_reason?: RevocationReason;
-  /** Entry of the last change */
+  /** Entry of the last change that a person has made */
   readonly evidence: EvidenceRef;
 });
 
@@ -841,7 +910,7 @@ export interface DelegationNew {
   readonly reason: {
     /** Short name of the reason; it is in the evidence, so it says nothing about a person */
     readonly code: string;
-    /** In the person's own words; only they see it */
+    /** In the person's own words; only they see it. The answer to a creation leaves it out. */
     readonly text?: string;
   };
   /** Reference to a task in another system, e.g. a ticket number */
@@ -849,6 +918,10 @@ export interface DelegationNew {
   /** once closes the delegation when its single task grant closes (ADR-0020) */
   readonly mode: "once" | "interactive" | "standing";
   readonly autonomy: Autonomy;
+  /**
+   * When it begins; at once without it. A time that is over by more than 30 seconds is refused,
+   * because nobody can allow something for the past.
+   */
   readonly valid_from?: Timestamp;
   /** At most 90 days ahead; the area can allow less */
   readonly expires: Timestamp;
@@ -912,13 +985,23 @@ export interface DestroyedKey {
   /**
    * waiting: K18 has not answered yet. requested, executed, complete and failed are the states of
    * the certificate: an executed key is in backups until backup_free_from, a complete one in none
-   * any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
+   * any more. The request waits for K18 until the certificate has its `evidence` as well.
+   * nothing_held: K18 knows of no such key, neither one that is there nor one that it has
+   * destroyed. A restore of K18 before the erasure can have lost it. refused_legal_hold: a legal
+   * hold keeps it. contradicted: K18 has given the certificate that is named here, which has no
+   * evidence, and has said since that there never was such a key. The request stays open, and
+   * somebody has to look.
    */
-  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold";
+  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold" | "contradicted";
   /** Destruction certificate of K18 */
   readonly certificate?: Id;
   readonly executed?: Timestamp;
   readonly backup_free_from?: Timestamp;
+  /**
+   * The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back
+   * without anybody noticing.
+   */
+  readonly evidence?: EvidenceRef;
 }
 
 /** One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022) */
@@ -934,6 +1017,12 @@ export interface DirectoryEntry {
   readonly accepts: ReadonlyArray<string>;
   readonly state: "active" | "paused";
 }
+
+/**
+ * stop: every call the halt covers. read_only: actions and the components that take part in them;
+ * reading and models go on.
+ */
+export type Effect = "stop" | "read_only";
 
 /**
  * done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed
@@ -1058,7 +1147,10 @@ export interface Execution {
   readonly action?: string;
   readonly tool?: string;
   readonly target?: string;
-  /** Only for people who have to resolve the execution */
+  /**
+   * Only for people, and only as long as one of them has to find out what became of the action
+   * (guarantee unverifiable)
+   */
   readonly parameters?: {
     readonly [name: string]: unknown;
   };
@@ -1070,7 +1162,12 @@ export interface Execution {
    * has sent nothing (state blocked) or a person
    */
   readonly resolved_by?: "target" | "observer" | "guardian" | "person";
-  /** Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked */
+  /**
+   * Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the
+   * guardian has blocked an attempt whose step may still have been carried out: another attempt may
+   * have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an
+   * agent
+   */
   readonly block_reason?: string;
   readonly receipt?: SignatureSet;
   /** Id in the target (message id, ticket id) */
@@ -1160,7 +1257,126 @@ export interface Flags {
   readonly external_effect: boolean;
 }
 
+/**
+ * What K14 has to order from another component because of the halt, besides the state and the
+ * events that everybody follows (K14 LLD 3.6).
+ */
+export interface FollowUp {
+  readonly component: string;
+  /** When the component confirmed it; absent as long as K14 tries */
+  readonly done?: Timestamp;
+}
+
+/** A halt with the people and texts behind it, for those who may see halts. */
+export interface Halt {
+  readonly id: Id;
+  readonly scope: K14HaltScope;
+  readonly target?: Target;
+  /** As ordered; during the observation a halt stops actions only */
+  readonly effect: Effect;
+  readonly reason: {
+    readonly code: ReasonCode;
+    readonly text?: string;
+  };
+  readonly review_ref?: ReviewRef;
+  /**
+   * pending: waits for the second person and stops nothing yet. active: in force. observation:
+   * released, but it still stops actions, and a new halt or an anomaly makes it active again.
+   * released: over. lapsed: over without ever being in force, because nobody confirmed it in time.
+   */
+  readonly state: "pending" | "active" | "observation" | "released" | "lapsed";
+  /** Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself */
+  readonly authors: ReadonlyArray<K02AccessTokenPseudonym>;
+  readonly created: Timestamp;
+  readonly revision: Revision;
+  /**
+   * When the halt came into force; if it has come back from its observation, when it did so the
+   * last time. Absent if it was never in force; it can be absent if that was before version 0.8 of
+   * the contract
+   */
+  readonly since?: Timestamp;
+  readonly returned?: Return;
+  /** Until then the second person can confirm; only while pending */
+  readonly confirm_until?: Timestamp;
+  readonly observation_until?: Timestamp;
+  /** End of a halt that is released or lapsed */
+  readonly released?: Timestamp;
+  readonly release?: Release;
+  readonly follow_ups?: ReadonlyArray<FollowUp>;
+}
+
+/** What the second person says when they confirm a halt of the installation. */
+export interface HaltConfirmation {
+  readonly revision: Revision;
+}
+
+/** What K14 says about halts, with the time by the clock of K01. */
+export interface HaltList {
+  readonly now: Timestamp;
+  readonly halts: ReadonlyArray<Halt>;
+}
+
+/**
+ * Without an access token only K21 orders, by rule, and only for an agent, a tool or an action
+ * type. A target whose form cannot be one of its scope is refused, because its halt would stop
+ * nothing. For a task it is the run, not the ID of the task or the session, which has the same
+ * form.
+ */
+export type HaltOrder = ({
+  readonly scope: OrderableScope;
+  readonly target?: Target;
+  readonly effect: Effect;
+  readonly reason: {
+    readonly code: "incident" | "misuse" | "test" | "report" | "other";
+    /** For the people who decide about the release; stays in K14 */
+    readonly text?: string;
+  };
+  readonly review_ref?: ReviewRef;
+}) & ({
+  readonly scope?: "installation";
+  readonly target?: never;
+} | {
+  readonly scope?: "area";
+  readonly target: Area;
+  readonly review_ref?: never;
+} | {
+  readonly scope?: "agent";
+  readonly target: unknown;
+  readonly review_ref?: never;
+} | {
+  readonly scope?: "tool";
+  readonly target: Tool;
+  readonly review_ref?: never;
+} | {
+  readonly scope?: "action_type";
+  readonly target: ActionType;
+  readonly review_ref?: never;
+} | {
+  readonly scope?: "task" | "token";
+  readonly target: Id;
+  readonly review_ref?: never;
+} | {
+  readonly scope?: "key";
+  readonly target: KeyRef;
+  readonly review_ref?: never;
+});
+
+/** What a person says when they release a halt. */
+export interface HaltRelease {
+  readonly revision: Revision;
+  /** Why the halt can end; stays in K14, only its hash is signed and proved */
+  readonly justification: string;
+  /** Without it, the time the operator has set for the scope */
+  readonly observation_minutes?: number;
+}
+
 export type HaltScope = "agent" | "tool" | "action_type";
+
+export interface HaltView {
+  readonly now: Timestamp;
+  readonly halt: Halt;
+  readonly target_check?: TargetCheck;
+}
 
 /** Hash prefixed with its algorithm, e.g. sha256:<hex>. */
 export type Hash = string;
@@ -1273,10 +1489,23 @@ export interface Instruction {
   readonly customer_ref?: CustomerRef;
 }
 
+export interface K01ApiHaltScopes {
+  readonly now: Timestamp;
+  readonly scopes: K14HaltHaltScopes;
+}
+
 /** p- person, a- agent definition, s- service identity, sa- service account (ADR-0025). */
 export type K02AccessTokenPseudonym = string;
 
 export type K02IdentityPseudonym = K02AccessTokenPseudonym;
+
+/**
+ * <mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or
+ * send), change (alter what exists), delete, disclose (give information to someone other than the
+ * person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the
+ * scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
+ */
+export type K02IdentityScope = string;
 
 /** The weakest status among the evidence behind it (K05 LLD 2.4) */
 export type K05AssistantStatus = "authoritative" | "reviewed" | "proven" | "proposal";
@@ -1288,6 +1517,24 @@ export type K06RuntimeAgent = string;
 export type K12ExperienceReference = string;
 
 export type K12ExperienceStatus = "proposal" | "proven" | "reviewed" | "withdrawn" | "expired";
+
+/** What a person may do. The scope area means only the area in which they are. */
+export interface K14HaltHaltScopes {
+  /**
+   * Whether K03 has decided this. If not, the scopes to halt come from remembered roles, and nobody
+   * can release anything at the moment.
+   */
+  readonly decided: boolean;
+  /** What they may halt; they may also confirm a halt of the installation if it is here */
+  readonly order: ReadonlyArray<OrderableScope>;
+  readonly release: ReadonlyArray<OrderableScope>;
+}
+
+/**
+ * What a halt covers (K14 LLD 2). Halts of scope system come only from the watchers of K14; they
+ * cover the whole installation, need no second person and end when their signal returns.
+ */
+export type K14HaltScope = "installation" | "area" | "agent" | "tool" | "action_type" | "task" | "token" | "key" | "system";
 
 /** Pseudonym of the agent */
 export type K21IncidentsAgent = string;
@@ -1439,6 +1686,9 @@ export interface OrderKeyNew {
   };
 }
 
+/** A scope that people can halt */
+export type OrderableScope = "installation" | "area" | "agent" | "tool" | "action_type" | "task" | "token" | "key";
+
 /** Pseudonym of a person (K02), never a name */
 export type Person = string;
 
@@ -1476,7 +1726,7 @@ export interface PlanStep {
    * k01:external/<entry>
    */
   readonly target: string;
-  readonly scopes: ReadonlyArray<Scope>;
+  readonly scopes: ReadonlyArray<K02IdentityScope>;
   /** From the K03 data class catalogue */
   readonly data_class: string;
   /** Estimated duration in seconds; the step token's lifetime, capped by kind */
@@ -1542,6 +1792,12 @@ export interface Question {
 export type QuestionText = string;
 
 /**
+ * evidence_missing and keys_unavailable come only from the watchers of K14; state_lost is the halt
+ * with which K14 begins after the loss of its own data (K14 LLD 3.8).
+ */
+export type ReasonCode = "incident" | "misuse" | "test" | "report" | "other" | "evidence_missing" | "keys_unavailable" | "state_lost";
+
+/**
  * A declaration that waits for a person. The person sees the normalised parameters, what the
  * detectors found and which rule asks for the decision, in words.
  */
@@ -1585,6 +1841,26 @@ export type Relations = ReadonlyArray<{
   readonly kind: "supports" | "contradicts" | "replaces" | "related";
   readonly statement: Id;
 }>;
+
+/** The release by people; a system halt that ends by itself has none. */
+export interface Release {
+  /**
+   * Who has agreed and why. While the halt is active, this is the first person, and the halt goes
+   * into observation as soon as a second one agrees.
+   */
+  readonly approvals: ReadonlyArray<{
+    readonly author: K02AccessTokenPseudonym;
+    readonly justification: string;
+    readonly approved: Timestamp;
+  }>;
+  /** Until then the second person can approve; only while one is missing */
+  readonly confirm_until?: Timestamp;
+  readonly observation_minutes: number;
+  /** The signed release (key purpose k14.release); only in the answer of getHalt */
+  readonly statement?: SignatureSet & {
+    readonly payload?: unknown;
+  };
+}
 
 /** Something that the person wants to be remembered, and what came of it (K05 LLD 4) */
 export interface Remembered {
@@ -1668,6 +1944,7 @@ export interface Request {
 export interface RequestDecided {
   readonly decision: "settle" | "reject";
   readonly holder?: Component;
+  /** Empty when K17 knows the decision only from the evidence chain, which never has the words */
   readonly justification: string;
   readonly at: Timestamp;
 }
@@ -1735,7 +2012,52 @@ export interface RetrievalResult {
   readonly evidence: ReadonlyArray<Evidence>;
 }
 
-export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change";
+/**
+ * Why the halt came back from its observation, the last time. Absent if it never did; it can be
+ * absent if that was before version 0.8 of the contract. What it was ordered for stands in reason
+ * as before.
+ */
+export type Return = ({
+  /**
+   * halt: another halt came into force, for the same target or, if this one is of the installation,
+   * for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing
+   * again.
+   */
+  readonly cause: "halt" | "anomaly" | "signal";
+  /**
+   * The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.
+   */
+  readonly halt?: Id;
+  /** What the anomaly is about, as in k15.events.v1 */
+  readonly dimension?: "agent" | "tool" | "action_type" | "component";
+  /** Which agent, tool, type of actions or component that is */
+  readonly subject?: Subject;
+}) & ({
+  readonly cause?: "halt";
+  readonly dimension?: never;
+  readonly subject?: never;
+} | {
+  readonly cause?: "anomaly";
+  readonly halt?: never;
+} | {
+  readonly cause?: "signal";
+  readonly halt?: never;
+  readonly dimension?: never;
+  readonly subject?: never;
+});
+
+/** Reference to the documented review that stands in for the second person (K14 LLD 3.3) */
+export type ReviewRef = string;
+
+/**
+ * Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a
+ * first person agrees to its release and when that consent lapses. Whoever confirms or releases a
+ * halt gives back the one they have seen, so that nobody releases a halt without knowing that it
+ * has come back and why, or that they are the second person and what the first one has said.
+ */
+export type Revision = number;
+
+export type RevocationReason = "delegator" | "responsible" | "admin" | "deprovisioned" | "erasure" | "kill_switch" | "review_missed" | "area_change" | "agent_retired";
 
 /** Rule and its version, <rule>@<version> */
 export type RuleVersion = string;
@@ -1750,16 +2072,8 @@ export interface Schedule {
   readonly max_lateness?: string;
 }
 
-/**
- * <mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or
- * send), change (alter what exists), delete, disclose (give information to someone other than the
- * person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the
- * scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
- */
-export type Scope = string;
-
 /** The resource of every scope follows a pattern of k03.catalogues.v1 */
-export type Scopes = ReadonlyArray<Scope>;
+export type Scopes = ReadonlyArray<K02IdentityScope>;
 
 /** Version of what is registered, <major>.<minor>.<patch> */
 export type SemVer = string;
@@ -1889,7 +2203,7 @@ export interface StandingOrderContent {
   readonly delegation: Id;
   /** The task in the person's words */
   readonly task: string;
-  readonly scopes: ReadonlyArray<Scope>;
+  readonly scopes: ReadonlyArray<K02IdentityScope>;
   /**
    * Only resources the signer owns (own mailbox, own files, own calendar) or sources whose rights
    * K09 holds
@@ -1938,6 +2252,14 @@ export interface StepState {
  */
 export type StepStatus = "pending" | "token_issued" | "done" | "failed" | "unresolved" | "blocked" | "unknown";
 
+/**
+ * Name under which the platform uses what is registered: for an agent the ID of its entry, which
+ * K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11;
+ * for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its
+ * name; for an app the name of the system.
+ */
+export type Subject = string;
+
 export interface TakenConsequence {
   readonly id: Id;
   readonly consequence: Consequence;
@@ -1959,6 +2281,21 @@ export interface TakenConsequence {
   readonly created: Timestamp;
   readonly changed?: Timestamp;
 }
+
+/**
+ * What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run
+ * of the task, the jti of the token, or the key with its version. Installation and system have
+ * none. With its scope it is the name of a resource of K03, which bounds its length.
+ */
+export type Target = string;
+
+/**
+ * Only after an order with a target: whether what it halts is there. The halt is in force in any
+ * case. found: K02 knows the agent, K04 a tool with this subject, or it is the area of the person.
+ * not_found: they know none that this person may see, so the halt perhaps stops nothing.
+ * not_checked: nobody answers for this scope, or not at the moment.
+ */
+export type TargetCheck = "found" | "not_found" | "not_checked";
 
 export type TaskPlan = TaskPlanNew & ({
   readonly id: Id;
@@ -1997,6 +2334,13 @@ export type Text = string;
 
 /** RFC 3339 in UTC with milliseconds. */
 export type Timestamp = string;
+
+/**
+ * ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g. erp-
+ * payments. A halt names a tool without its version and covers all of them. The ID of the entry is
+ * refused: a halt with it in place of the ID of the tool would stop nothing.
+ */
+export type Tool = string;
 
 /**
  * Derived from who can write, never from where something is stored (ADR-0037). External content

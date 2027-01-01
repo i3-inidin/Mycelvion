@@ -67,11 +67,32 @@ test("whoever cannot sign out learns that they are still in", async (t) => {
   const { access } = open(t, refusals);
   await access.enter();
   await access.signOut();
+  await setImmediate();
   const state = access.state.now();
-  assert.equal(state.kind === "signed_in" && state.stillIn?.text, "no_connection");
+  assert.equal(state.kind === "signed_in" && state.notOut?.text, "no_connection");
+  assert.equal(access.watch.area.isKnown(), true);
   delete refusals.end;
   await access.signOut();
   assert.deepEqual(access.state.now(), { kind: "signed_out", why: "left" });
+});
+
+test("nobody says that a person is still in before K01 has named the session again", async (t) => {
+  const refusals: Refusals = { end: "no_connection", glance: "no_connection" };
+  const { access } = open(t, refusals);
+  await access.enter();
+  await access.signOut();
+  refusals.end = "try_again_later";
+  await access.signOut();
+  await setImmediate();
+  const state = access.state.now();
+  assert.equal(state.kind === "signed_in" && state.notOut?.text, "try_again_later");
+  // The refusal is about the second wish only. The first one may have ended the session.
+  assert.equal(access.watch.area.isKnown(), false);
+  delete refusals.end;
+  refusals.glance = "sign_in";
+  access.comeBack();
+  await setImmediate();
+  assert.deepEqual(access.state.now(), { kind: "signed_out", why: "ended" });
 });
 
 test("a fault of the program is none of the texts for people", async (t) => {

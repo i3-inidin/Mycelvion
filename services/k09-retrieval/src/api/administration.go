@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	// manage is the right to set up sources and knowledge spaces.
+	// manage is the right to set up sources and knowledge spaces, and to look after the indexes.
 	manage = "knowledge.manage"
 	// decisions is how many resources K03 decides in one call.
 	decisions = 1000
@@ -49,12 +49,13 @@ type administrator struct {
 	service *administration.Service
 }
 
-// Administration returns the handlers for sources and knowledge spaces.
+// Administration returns the handlers for sources, knowledge spaces and indexes.
 func Administration(entries Entries, rights Rights, service *administration.Service) server.Handlers {
 	made := &administrator{entries, rights, service}
 	return server.Handlers{
 		"listSources": made.listSources, "configureSource": made.configureSource, "changeSource": made.changeSource,
 		"listSpaces": made.listSpaces, "configureSpace": made.configureSpace,
+		"getIndexes": made.getIndexes, "repeatWork": made.repeatWork,
 	}
 }
 
@@ -155,12 +156,12 @@ func (a *administrator) configureSpace(ctx context.Context, request *server.Requ
 	return server.JSON(http.StatusOK, configured), nil
 }
 
-// require returns an error unless the person may set up a source or space of the area.
+// require returns an error unless the person may set up a source or space of the area, or look after the area.
 func (a *administrator) require(ctx context.Context, area wire.Area, id string) error {
 	return a.rights.Require(ctx, decision.Question{Action: manage, Resource: scope(area, id)})
 }
 
-// scope returns what K03 knows about a source or space that is set up.
+// scope returns what K03 knows about a source or space that is set up, or about the area.
 func scope(area wire.Area, id string) decision.Resource {
 	return decision.Resource{Type: "KnowledgeScope", ID: id, Attributes: map[string]any{"area": area}}
 }

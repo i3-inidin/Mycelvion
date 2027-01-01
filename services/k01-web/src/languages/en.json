@@ -22,6 +22,7 @@
     "sign_in": "Sign in",
     "sign_out": "Sign out",
     "still_in": "You are still signed in.",
+    "perhaps_in": "It is not known yet whether you are signed out. The application is asking the platform.",
     "left": {
       "heading": "You have signed out",
       "text": "You may still be signed in at your organisation. On a device that others use as well, please sign out there too."
@@ -214,15 +215,142 @@
     "incomplete": "A part of this message is missing, so the application cannot show what it says. Your administrator can help with the reference below.",
     "reference": "Message"
   },
+  "halts": {
+    "heading": "Halts",
+    "introduction": "Here are the halts that you may order or end. There can be others for which other people are responsible.",
+    "refused": "Only people who may order or end halts see them here. This does not say whether something is halted.",
+    "look_again": "Look again",
+    "as_of": "As of {time}",
+    "old": "This is how it was at {time}. It can be different now.",
+    "incomplete": "Not all halts could be read. Older ones are missing here.",
+    "undecided": "At the moment the platform cannot decide who may do what. Until it can, nobody can end a halt.",
+    "over": "Halts that are over: {number}",
+    "group": {
+      "waiting": "Waiting for a second person",
+      "in_force": "In force",
+      "observation": "Under observation"
+    },
+    "saying": {
+      "looking": "The application is looking for the halts.",
+      "confirm": "The platform is taking your confirmation.",
+      "release": "The platform is taking your consent.",
+      "confirmed": "You have confirmed the halt. It is in force.",
+      "agreed": "You have agreed that the halt ends. It stays in force until a second person agrees too.",
+      "released": "The halt has been lifted and is now under observation. Actions stay stopped until that is over.",
+      "none": "There is no halt that you may order or end. This does not say that nothing is halted."
+    }
+  },
+  "halt": {
+    "scope": {
+      "installation": "The whole installation",
+      "area": "The area {target}",
+      "agent": "The agent {target}",
+      "tool": "The tool {target}",
+      "action_type": "Actions of the type {target}",
+      "task": "The task {target}",
+      "token": "The action token {target}",
+      "key": "The key {target}",
+      "system": "A halt by the platform itself"
+    },
+    "state": {
+      "pending_stop": "Stops nothing yet. Once confirmed, it stops everything.",
+      "pending_read_only": "Stops nothing yet. Once confirmed, it stops all actions; reading goes on.",
+      "stop": "Everything is stopped.",
+      "read_only": "All actions are stopped; reading goes on.",
+      "observation": "Actions stay stopped; reading goes on. A new halt of the same, or an anomaly there, brings the whole halt back.",
+      "observation_of_all": "Actions stay stopped; reading goes on. Any new halt or any anomaly brings the whole halt back.",
+      "released": "This halt is over.",
+      "lapsed": "This halt has never been in force, because nobody has confirmed it in time."
+    },
+    "waiting": {
+      "confirm": "A second person can confirm it until {time}. After that it lapses.",
+      "other_confirms": "You have ordered it. Somebody else has to confirm it until {time}, or it lapses.",
+      "agree": "Somebody has agreed that it ends. A second person can agree until {time}. Until then it stays in force.",
+      "other_agrees": "You have agreed that it ends. Somebody else has to agree until {time}. Until then it stays in force."
+    },
+    "consent_lapsed": "Somebody had agreed that this halt ends. That no longer counts, so it takes two people anew.",
+    "confirm": "Confirm this halt",
+    "reason": "Reason",
+    "reasons": {
+      "incident": "an incident",
+      "misuse": "misuse",
+      "test": "a test",
+      "report": "a report from somebody",
+      "other": "something else",
+      "evidence_missing": "the platform cannot prove what it does, because the evidence chain takes no entries. The halt ends by itself after that is over.",
+      "keys_unavailable": "the keys of the platform cannot be reached. The halt ends by itself after that is over.",
+      "state_lost": "the platform has lost what it knew about halts"
+    },
+    "ordered": "Ordered",
+    "confirmed": "Confirmed by",
+    "since": "Came into force",
+    "since_again": "Came into force again",
+    "returned": {
+      "halt": "This halt was under observation before and has come back, because another halt had come into force.",
+      "anomaly": "This halt was under observation before and has come back, because the platform had found an anomaly.",
+      "signal": "This halt was under observation before and has come back, because what the platform needs was missing again.",
+      "by": "ID of the other halt",
+      "about": "Where the anomaly was",
+      "component": "The component {target}"
+    },
+    "review": "Documented review instead of a second person",
+    "agreed": "Agreed that it ends",
+    "minutes": "Minutes of observation",
+    "observation_until": "Under observation until",
+    "ended": "Over since",
+    "author": {
+      "you": "you",
+      "platform": "the platform itself",
+      "rule": "a rule of the platform"
+    },
+    "follow_up": {
+      "tokens": "Action tokens revoked",
+      "other": "What {component} has to do",
+      "done": "done at {time}",
+      "open": "not confirmed yet, the platform goes on trying"
+    },
+    "restore": {
+      "text": "Please end this halt only after all of this is done. The platform cannot check it.",
+      "before": "You know what was halted before, and have halted again what has to stay halted.",
+      "keys": "The keys that had been destroyed are destroyed again (K18).",
+      "tokens": "All action tokens and access tokens are revoked (K19, K02).",
+      "chain": "The evidence chain is checked for gaps, and the restore is recorded in it (K13).",
+      "units": "Every part whose database was put back has been started again, all instances of it.",
+      "rules": "In every area the rules are in force that should be."
+    },
+    "failed": {
+      "changed_since": "It is not certain whether this has counted. The halt has changed meanwhile. How it stands with it now is above.",
+      "nothing": "It is not certain how it stands with this halt now. Please look again before you repeat this.",
+      "not_done": "Nothing has come of it. How it stands with the halt is above."
+    }
+  },
+  "release": {
+    "open": "End this halt",
+    "comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and a new halt of the same or an anomaly there brings the whole halt back.",
+    "all_comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and any new halt or any anomaly brings the whole halt back.",
+    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force. If this page is a while old, please look again first: somebody can have agreed meanwhile.",
+    "second_of_two": "Somebody has already agreed. Please read why before you agree too. The longer observation of the two counts.",
+    "why": "Why can it end?",
+    "why_hint": "{shortest} to {longest} characters. Everybody who may see this halt can read it, so please name no people.",
+    "too_short": "Please write at least {shortest} characters.",
+    "too_long": "This is too long: at most {longest} characters are possible.",
+    "minutes": "Minutes of observation",
+    "minutes_hint": "1 to {minutes}. If you leave it empty, the time counts that the operator has set.",
+    "no_minutes": "Please write a whole number from 1 to {minutes}, or nothing.",
+    "send": "Agree that it ends"
+  },
   "trouble": {
     "heading": "That did not work",
     "reference": "Reference for your administrator",
     "again": "Try again",
     "load_again": "Load the page again",
     "text": {
+      "another_person": "Somebody else has to do this. It needs two different people.",
       "being_looked_at": "There is an error in the platform. Your administrator can see it.",
       "changed_meanwhile": "This is no longer possible. Please load the page again.",
       "check_input": "Something in your input does not fit. Please check it and try again.",
+      "halt_changed": "This halt has changed meanwhile.",
+      "halts_unknown": "At the moment nobody can say what is halted. If this lasts, the platform stops everything by itself.",
       "no_connection": "The platform does not answer. Please check your connection and try again.",
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
@@ -232,7 +360,9 @@
       "queued": "Your request is waiting for its turn. You do not have to do anything.",
       "reload": "This page and the platform do not fit together any more. Please load the page again.",
       "sign_in": "The sign-in has expired. Please sign in again.",
-      "try_again_later": "This is not possible at the moment. Please try again in a few minutes."
+      "too_many_halts": "There are too many halts already. The whole installation can still be halted.",
+      "try_again_later": "This is not possible at the moment. Please try again in a few minutes.",
+      "undecided": "At the moment the platform cannot decide who may do this. Every halt stays as it is."
     }
   }
 }

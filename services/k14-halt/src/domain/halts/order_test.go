@@ -11,7 +11,7 @@ import (
 // One person halts anything but the installation, at once.
 func TestOrder(t *testing.T) {
 	targets := map[Scope]string{
-		Area: "sales", Agent: agent, Tool: "mail/send", ActionType: "offer.send",
+		Area: "sales", Agent: agent, Tool: "mail-gateway", ActionType: "offer.send",
 		Task: string(wire.NewID()), Token: string(wire.NewID()), Key: "k19.action-token/k19@3",
 	}
 	for scope, target := range targets {
@@ -46,7 +46,11 @@ func TestInstallationNeedsTwoPeople(t *testing.T) {
 	f.refused(f.apply(Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(anna)}}), SamePerson)
 	f.refused(f.apply(Command{Confirm: &Confirm{Halt: wire.NewID(), Cause: cause(bert)}}), Unknown)
 
-	confirm := Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(bert)}}
+	unseen := Confirm{Halt: pending.ID, Revision: pending.Revision + 1, Cause: cause(bert)}
+	f.refused(f.apply(Command{Confirm: &unseen}), Changed)
+	f.phase(pending.ID, Pending)
+
+	confirm := Command{Confirm: &Confirm{Halt: pending.ID, Revision: pending.Revision, Cause: cause(bert)}}
 	halt := f.halted(f.apply(confirm))
 	if halt.State != Active || !halt.ConfirmUntil.IsZero() ||
 		!slices.Equal(halt.Authors, []wire.Pseudonym{anna, bert}) {
@@ -103,7 +107,7 @@ func TestSecondPersonOrdersTheSame(t *testing.T) {
 // A repeat finds the halt it has created; the same key with another order is a mistake.
 func TestRepeatOfAnOrder(t *testing.T) {
 	f := newFixture(t)
-	order := newOrder(anna, Tool, "mail/send")
+	order := newOrder(anna, Tool, "mail-gateway")
 	halt := f.halted(f.apply(Command{Order: &order}))
 	repeat := order
 	repeat.ID = wire.NewID()
@@ -127,11 +131,11 @@ func TestLimit(t *testing.T) {
 	f := newFixture(t)
 	for range maxOpen {
 		f.book.Records = append(f.book.Records, &Record{Halt: Halt{
-			ID: wire.NewID(), Scope: Tool, Target: "mail/send", State: Active,
+			ID: wire.NewID(), Scope: Tool, Target: "mail-gateway", State: Active,
 			Authors: []wire.Pseudonym{anna}, Created: wire.At(f.now),
 		}, Origin: origin()})
 	}
-	order := newOrder(anna, Tool, "crm/update")
+	order := newOrder(anna, Tool, "crm-gateway")
 	f.refused(f.apply(Command{Order: &order}), LimitReached)
 	f.left(nil, nil)
 	f.installation()

@@ -45,6 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `UnknownForm`: a request that no contract knows can get its refusal in a form of its own, such as a page for a browser, and has a run.
 - `Provided.Strangers`: a form of errors for callers without a certificate, who may learn less than a component.
 - An error in a form of its own that has the field `problem` keeps the way to its origin: `client.Declared.Problem`.
+- `schedule`: work that no request asks for, once or again and again, and not during a halt. It was a part of K05 before.
 
 ### Changed
 
@@ -57,9 +58,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.
 - A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider. When the operation has a form of its own for problems, the event has it too.
 - A halt ends running streams, and with `WhileOpen` any other long work.
+- Times are sorted into three ranges more, with the limits 15, 20 and 30 ms, so that K15 can tell whether decisions keep their targets. A timer has 22 series instead of 19 for every combination of values.
 
 ### Fixed
 
+- The error about a malformed value in a body names its place, and no longer repeats the value in the answer and the log.
+- A whole number in a body that is written like `2.0` or is larger than its type ends with `invalid.request` and its place, and no longer as a defect of the component (`internal.unexpected`).
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
 - Over HTTP/1.1 an answer can take longer than the 30 seconds in which a request has to come in.
 - A caller that leaves while the handler works is no error of the component: there is neither an entry of a refusal nor an alarm.

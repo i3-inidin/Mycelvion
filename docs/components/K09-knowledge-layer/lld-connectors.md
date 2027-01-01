@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (the adapter for a directory of files 2.1; before: syncs of sources without tokens and long syncs 3, what is tried again and what is not 4, health 5) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md), above all 2.4 (setting up a source), 3.1 (ingest), 3.2 (rights per standard) and 3.4 (deletion) |
 | **Contracts** | [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), which every worker answers; [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), which it calls |
 | **Decisions** | [ADR-0003](../../decisions/ADR-0003.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0035](../../decisions/ADR-0035.md), [ADR-0037](../../decisions/ADR-0037.md), [ADR-0044](../../decisions/ADR-0044.md) |

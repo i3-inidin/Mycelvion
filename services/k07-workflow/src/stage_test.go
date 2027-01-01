@@ -45,7 +45,8 @@ func begin(t *testing.T) *stage {
 	made := &stage{Kernel: trusttest.New(t), t: t, clients: map[wire.Pseudonym]*client.Client{}}
 	made.Rules.Allow(func(asked trusttest.Asked) bool {
 		about := asked.Resource.Attributes
-		return asked.Action == "workflow.start" && asked.Resource.Type == "Target" && about["kind"] == "workflow" &&
+		return asked.Action == "workflow.start" && asked.DataClass == "internal" &&
+			asked.Resource.Type == "Target" && about["kind"] == "workflow" &&
 			about["area"] == string(areas[asked.Subject]) && about["owner"] == string(asked.Subject)
 	})
 	settings := enginetest.Start(t, made.Installation).Settings

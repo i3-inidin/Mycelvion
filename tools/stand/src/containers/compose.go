@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
@@ -180,10 +180,14 @@ func inside(volume installation.Volume) string {
 }
 
 // chosen has, by workload, what whoever runs an installation decides: K04 also registers workflows, because
-// K07 runs here, and after a halt K14 watches as shortly as it can (K14 LLD 3.4), because the checks wait.
+// K07 runs here. Because the checks wait for them, K14 watches after a halt as shortly as it can (K14 LLD 3.4),
+// and the connector looks at its files every minute. The test configuration of K11 has a tool whose adapter is no
+// unit yet, so nobody answers at its address.
 var chosen = map[string]map[string]string{
-	"k04": {"KINDS": "agent,model,workflow"},
-	"k14": {"OBSERVATION_MINUTES": "1", "OBSERVATION_INSTALLATION_MINUTES": "1"},
+	"k04":                 {"KINDS": "agent,model,workflow"},
+	"k11":                 {"K11_ADAPTER_SMTP_ADDRESS": "https://k11-adapter-smtp:8443"},
+	"k14":                 {"OBSERVATION_MINUTES": "1", "OBSERVATION_INSTALLATION_MINUTES": "1"},
+	"k09-connector-files": {"SYNC_INTERVAL": "1m"},
 }
 
 // settings returns the settings of an instance of a unit without the prefix of its component. Except

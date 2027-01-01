@@ -73,7 +73,7 @@
       "$ref": "#/$defs/k20-configuration.TargetName"
      },
      "place": {
-      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. Only the guardian compares it, and only with this member. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well, and the parameter must be able to have it as its value. That is so for every target when the path names the target. For an action type with a place in k11.action-types.v1 it is this parameter, and the route has either place or place_inside; the guardian does not start with none of them, both, or another parameter.\n",
+      "description": "The parameter that has to say the same as the resource of the target, e.g. location of file.write, because the tool could follow either of them. It is a text that every request has. The guardian compares it before the tool, and the adapter of K11 before K11 consumes the token, each with the resource in its own configuration and only with this member. Both are compared character by character, without any conversion: parameters arrive in Unicode NFC (K11 LLD 2.2), so the resource has to be in it as well, and the parameter must be able to have it as its value. That is so for every target when the path names the target. For an action type with a place in k11.action-types.v1 it is this parameter, and the route has either place or place_inside; the guardian does not start with none of them, both, or another parameter.\n",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
      },

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Knows who somebody is and issues the access tokens of the platform. The customer's IDM is the only source: K02 has no accounts of its own. Design: [HLD](../../docs/components/K02-identity/hld.md), [LLD](../../docs/components/K02-identity/lld.md), sign-in of people in its [part 4](../../docs/components/K02-identity/lld-sign-in.md).
+Knows who somebody is and issues the access tokens of the platform. The customer's IDM is the only source: K02 has no accounts of its own. Design: [HLD](../../docs/components/K02-identity/hld.md), [LLD](../../docs/components/K02-identity/lld.md), sign-in of people in its [part 4](../../docs/components/K02-identity/lld-sign-in.md), how the IDM's people come in and lose the platform in its [part 6](../../docs/components/K02-identity/lld-provisioning.md).
 
 Built so far:
 
@@ -28,10 +28,10 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.27 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `listGroupMembers`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.29 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `listGroupMembers`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
-| `k02.events.v1` | 0.4 | published |
+| `k02.events.v1` | 0.5 | published |
 | `k02.scim.v1` | 0.3 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.9 | read at the start |
 | `k04.registry.v1` | 0.11 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
@@ -177,13 +177,14 @@ Health as in every unit. These notices in the health report need an administrato
 | `events of changes` | The event transport does not take events. Verifiers still learn within ten seconds from the list what was cut off |
 | `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
+| `answers of <connection>` | In the last hour somebody could not sign in because of the connection, and usually only an administrator can change that. Either the IDM does not accept K02 as its client, or its answer cannot be used: `id_token`, `auth_time`, `subject`, `groups` or `unusable`. With a new connection it is most likely `auth_time`: some IDMs send this claim only when an administrator adds it. After an emergency rotation of `k02.external-token` an IDM may not accept K02 until it reads the new key; if people can sign in again, there is nothing to do. The run leads to the log line, which says exactly what is wrong. One such sign-in is enough, and it stays for an hour, because the next person may have no trouble. The notice is that of the instance where it happened |
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 | `catalogues` | K03 has not said yet which scopes there are. Nobody can create an agent or change what it is allowed; everything else works. K02 asks again every two seconds |
 | `data requests` | A request of a person cannot be carried out, for example because K13 or K17 does not answer. Nothing is lost; K02 tries again every five seconds |
 | `erasures from before a restore` | People whom K02 has erased can be in its database again, usually after a backup was put back. The text says how many are left, or that K17 does not answer. K02 works in the meantime and can still show their names |
 | `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
-Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
+Each says when and why. Nothing has to be repeated by hand: K02 tries again by itself, and people sign in again. K15 raises the alert `UnitNeedsAdministrator` when a notice is there for ten minutes.
 
 What the notice `comparison with <connection>` can say:
 
@@ -198,7 +199,7 @@ What the notice `comparison with <connection>` can say:
 | `groups of the configuration that the IDM does not have: …` | Their members stay in them for 24 hours. Then a group that leads to an area or lets people in takes that away. Correct the identifier in the configuration, or remove it |
 | `people not compared, because …` | Those people keep what they have. The text says how many and why |
 
-When somebody cannot sign in, K01 learns only what the person can do now. The log line `sign-in refused` has the reason and the run, the evidence entry `k02.sign-in` the same; [LLD part 4, 3](../../docs/components/K02-identity/lld-sign-in.md) explains each reason. The line `sign-in not possible` means that something K02 needs did not answer. A person who sees a page of K02 itself finds the run on it.
+When somebody cannot sign in, K01 learns only what the person can do now. The log line `sign-in refused` has the reason and the run (level `WARN` when an administrator has to do something about the connection), the evidence entry `k02.sign-in` the same; [LLD part 4, 3](../../docs/components/K02-identity/lld-sign-in.md) explains each reason. The line `sign-in not possible` means that something K02 needs did not answer, or that the IDM does not accept K02 as its client; the error in the line says which. A person who sees a page of K02 itself finds the run on it.
 
 The sessions of a person are over as soon as K02 learns that the IDM has suspended them. Restarting K02 ends none, because sessions are in the database.
 

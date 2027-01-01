@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.13 (units and the way of the sandbox 1, what a sandbox has to give 1.1, order of a start 2.3, presence of the person 3.2, triggers from the signed order 5, sessions and fires at rest 7, errors 8; tests of agents 3.1; how K06 knows a front session 2, error for a feature that is off 8; front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-session-proxy.md](lld-session-proxy.md): the session proxy and the only way of a sandbox to the platform |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); [`k06-errors.yaml`](../../../contracts/k06-errors.yaml); evidence types `k06.session` and `k06.trigger` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
@@ -123,19 +123,24 @@ Only the person the agent acts for creates the delegation and signs the standing
 
 ### 3.1 Tests of agents
 
-K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-builder/lld.md) 4). It starts them with `startTest`, on its own account and with the purpose `system.agent-test`. The request has all that the session needs: the definition, which nobody has registered or admitted yet, the input and the data of the case. So there is no agent at K02, no delegation and no person.
+K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-builder/lld.md) 4). It starts them with `startTest`, on its own account and with the purpose `system.agent-test`. The request has all that the session needs: the definition, which nobody has registered or admitted yet, the purpose of the agent's entry in K04, the model that answers in this test, the input and the data of the case. So there is no agent at K02, no delegation and no person.
 
 | The agent wants | It gets |
 |---|---|
 | Passages, memory | Those of the case, with their data class and trust. K06 asks neither K09 nor K12 |
 | To read with a tool | The answer of K08's simulator (`callSimulatedTool`), or an error when the case has none for this call |
-| An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with the token of the test principal. Nothing is executed |
-| A model | A real call of K10 with a model of the definition |
+| An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with the token of the test principal. K11 judges with the purpose of the agent and the autonomy of the case. Nothing is executed |
+| A model | A real call of K10 with the model of the test (`fixed:<model>`), under the purpose `agent-test` (K03 LLD 6) and with the data class `internal`, whatever class the case gives its texts |
+| To ask its person | The next of the `replies` of the case. A question after the last one ends the test with `asked`. When a trigger started the agent, the refusal that it gets in every session without a person |
 | Something its definition does not name | A refusal, as in every session |
 
 The rule of two (4), the autonomy, and the limits of steps and time work as in every session, because they are what is tested. Test sessions wait behind all others when the sandboxes are full. They have no events, because an event names the agent by its pseudonym at K02, and there is none; their entries in the evidence chain have the mode `test`.
 
 `getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
+
+- **How a test ends.** `done` when the agent has come to its end, also without an answer. `limit` and `timeout` are those of the agent: of its steps and of its own time. `failed`, with the code of the error, when a part of the platform did not do its work, also if the agent could have gone on without it: nobody knows what it would have done. An error that the agent itself has brought about, such as a call for which the case has no answer, or a request that is too long for the model, is a step that has failed, and the test goes on.
+- **What a test does not show** (`untested`). K06 asks neither K03 nor K16 in a test, K11 leaves out some rules, and the area for tests can have other rules than that of the agent. The transcript names everything of this kind that it came to in this test, and is empty if there was nothing. K08 puts it into its report, so that whoever admits the agent knows it.
+- **Two purposes.** K08 and K06 call each other under `system.agent-test`: a component asks a component. K10 gets `agent-test` on the account of K06 (K02 gives it `read:model` in the area for tests), because K03 decides about models and knows no `system.*`.
 
 ### 3.2 Presence of the person
 

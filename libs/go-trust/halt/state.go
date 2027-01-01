@@ -47,6 +47,8 @@ type Halt struct {
 	Target string  `json:"target,omitzero"`
 	Effect string  `json:"effect"`
 	State  string  `json:"state"`
+	// Created is when it was ordered.
+	Created wire.Timestamp `json:"created"`
 }
 
 // Use names something a call uses and a halt can cover, but the call context does not show: a tool,

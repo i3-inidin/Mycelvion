@@ -14,6 +14,10 @@ import (
 // reached a majority of the nodes.
 var ErrNoMajority = errors.New("no majority of the nodes confirms the halts")
 
+// Form is the form of the commands. Since the first one, whoever confirms or releases a halt says which
+// revision they have seen. Without a form, the command is from before.
+const Form = 1
+
 // Purpose is the purpose of everything that K14 does by itself.
 const Purpose = "system.halt"
 
@@ -21,15 +25,17 @@ const Purpose = "system.halt"
 // by then happens.
 type Command struct {
 	// At is set by the leader. The book never goes back in time.
-	At      wire.Timestamp `json:"at"`
-	Found   *Found         `json:"found,omitzero"`
-	Order   *Order         `json:"order,omitzero"`
-	Confirm *Confirm       `json:"confirm,omitzero"`
-	Approve *Approve       `json:"approve,omitzero"`
-	Signal  *Signal        `json:"signal,omitzero"`
-	Anomaly *Anomaly       `json:"anomaly,omitzero"`
-	Roles   *Roles         `json:"roles,omitzero"`
-	Sent    *Sent          `json:"sent,omitzero"`
+	At wire.Timestamp `json:"at"`
+	// Form is set by the leader to the form that this version writes.
+	Form    int      `json:"form,omitzero"`
+	Found   *Found   `json:"found,omitzero"`
+	Order   *Order   `json:"order,omitzero"`
+	Confirm *Confirm `json:"confirm,omitzero"`
+	Approve *Approve `json:"approve,omitzero"`
+	Signal  *Signal  `json:"signal,omitzero"`
+	Anomaly *Anomaly `json:"anomaly,omitzero"`
+	Roles   *Roles   `json:"roles,omitzero"`
+	Sent    *Sent    `json:"sent,omitzero"`
 	// Late says that K13 takes entries again after some had to wait.
 	Late *Origin `json:"late,omitzero"`
 }
@@ -82,13 +88,17 @@ type Order struct {
 
 // Confirm is the consent of the second person to a halt.
 type Confirm struct {
-	Halt  wire.ID `json:"halt"`
-	Cause Cause   `json:"cause"`
+	Halt wire.ID `json:"halt"`
+	// Revision is the one that the person has seen.
+	Revision int   `json:"revision,omitzero"`
+	Cause    Cause `json:"cause"`
 }
 
 // Approve is a person's consent to a release.
 type Approve struct {
-	Halt     wire.ID  `json:"halt"`
+	Halt wire.ID `json:"halt"`
+	// Revision is the one that the person has seen.
+	Revision int      `json:"revision,omitzero"`
 	Approval Approval `json:"approval"`
 	// Before are the approvals the person has seen. The statement covers them, so nothing else may
 	// have happened in between.
@@ -100,6 +110,12 @@ type Approve struct {
 	Cause         Cause          `json:"cause"`
 }
 
+// outdated reports whether the person behind a command has seen something else than the halt as it is now. A
+// command from before there were revisions does not say what they have seen; it means what it meant then.
+func (c *Command) outdated(record *Record, seen int) bool {
+	return c.Form > 0 && record.Changes != seen
+}
+
 // Fault is why the book refuses a command, as a reason of the error catalogue.
 type Fault string
 
@@ -107,6 +123,7 @@ type Fault string
 const (
 	Unknown      Fault = "invalid.not_found"
 	WrongState   Fault = "conflict.halt_state"
+	Changed      Fault = "conflict.halt_changed"
 	SamePerson   Fault = "conflict.same_person"
 	LimitReached Fault = "conflict.halt_limit"
 	KeyReused    Fault = "conflict.idempotency"

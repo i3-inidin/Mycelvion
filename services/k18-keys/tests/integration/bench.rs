@@ -4,6 +4,7 @@ mod around;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use k18_keys::adapters::database::Entries;
@@ -18,7 +19,8 @@ use mycelvion_callctx::Call;
 use mycelvion_jose_pq::{Algorithm, Header, SignatureSet};
 use mycelvion_wire::KeyRef;
 
-use self::around::{Counted, Halted, Held, Limited, Taken};
+pub use self::around::Taken;
+use self::around::{Counted, Halted, Held, Limited};
 use crate::postgres::TestDatabase;
 use crate::running::until;
 
@@ -39,6 +41,9 @@ pub struct Bench {
     pub halts: Arc<Halted>,
     /// The legal holds that it asks for.
     pub holds: Arc<Held>,
+    /// The lowest number that a new version may have. The tests count from 1, unless they are about
+    /// the numbers.
+    pub numbers: Arc<AtomicU32>,
     /// Its database.
     pub database: Arc<TestDatabase>,
 }
@@ -84,39 +89,46 @@ impl Bench {
     }
 
     /// Starts a facade with a database, the evidence chain and the file of a key store. While K13
-    /// is away the facade cannot compare the first two.
+    /// is away or says something unusable, the facade cannot compare the first two.
     pub async fn start(
         database: Arc<TestDatabase>,
         evidence: Arc<Taken>,
-        lacks: Option<Kind>,
+        without: Option<Kind>,
         keys: PathBuf,
     ) -> Self {
         let table = Arc::new(database.tables().await);
         let (entries, writer) = Entries::new(Arc::clone(table.access()));
         tokio::spawn(async { drop(writer.await) });
         let store = TestStore::open(keys).unwrap();
-        let store = Arc::new(Counted::new(store, lacks));
+        let store = Arc::new(Counted::new(store, without));
         let journal = Arc::new(Limited::new(entries));
         let (halts, holds): (Arc<Halted>, Arc<Held>) = (Arc::default(), Arc::default());
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
         let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
         let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
-        let (used_holds, list) = (Arc::clone(&holds), Arc::clone(&table));
+        let (list, locks) = (Arc::clone(&table), Arc::clone(&table));
+        let signatures = Arc::clone(&table);
+        let used_holds = Arc::clone(&holds);
+        let numbers = Arc::new(AtomicU32::new(1));
+        let used_numbers = Arc::clone(&numbers);
         let ports = Ports {
             table,
             store: used_store,
             journal: used_journal,
             sections,
+            signatures,
             destructions,
             list,
+            locks,
             evidence: used_evidence,
             halts: used_halts,
             holds: used_holds,
+            numbers: Box::new(move || used_numbers.load(Ordering::Relaxed)),
         };
         let facade = Facade::new(Rules::parse(RULES).unwrap(), BACKUPS, ports);
         facade.look_after_evidence().await.unwrap();
-        let is_away = *evidence.is_away.lock().unwrap();
-        assert_eq!(facade.compare().await.is_err(), is_away);
+        let is_refused = !evidence.answers();
+        assert_eq!(facade.compare().await.is_err(), is_refused);
         facade.look_after_store().await;
         Self {
             facade,
@@ -125,6 +137,7 @@ impl Bench {
             evidence,
             halts,
             holds,
+            numbers,
             database,
         }
     }

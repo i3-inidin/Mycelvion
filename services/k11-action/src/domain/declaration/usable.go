@@ -23,7 +23,12 @@ type Actor struct {
 	Autonomy installation.Autonomy
 	// Open says that nobody knows the autonomy yet. Only a dry run goes on without it.
 	Open bool
+	// Tested says that an agent acts that has no pseudonym, because it is only tested.
+	Tested bool
 }
+
+// isAgent reports whether an agent acts, and not the person alone.
+func (a Actor) isAgent() bool { return a.Agent != "" || a.Tested }
 
 // ActorOf returns who acts with a token.
 func ActorOf(token *callctx.Token) Actor {
@@ -36,19 +41,24 @@ func Requester(call callctx.Call) string {
 	return strings.Join([]string{call.Caller, string(call.Token.Subject), string(call.Token.Acting())}, " ")
 }
 
-// Unusable returns why somebody cannot use a tool for an action, or an empty text.
-func Unusable(admission installation.Admission, tool installation.Tool, action string, by Actor) Reason {
+// Unusable returns why somebody cannot use a tool for an action, or an empty text. K03 allows an action on a target
+// of the principal's own because it is theirs. An adapter that does not learn who that is could only guess.
+func Unusable(
+	admission installation.Admission, tool installation.Tool, target installation.Target, action string, by Actor,
+) Reason {
 	switch manifest := admission.Manifest; {
 	case !admission.Admitted:
 		return ToolNotAdmitted
 	case !slices.Contains(admission.ActionTypes, action) || !manifest.Offers(action):
 		return ActionNotAdmitted
-	case by.Agent != "" && !by.Open && !admission.Autonomy.Reaches(by.Autonomy):
+	case by.isAgent() && !by.Open && !admission.Autonomy.Reaches(by.Autonomy):
 		return AutonomyTooHigh
 	case manifest.Guarded != (tool.Guardian != nil):
 		return GuardianUnknown
 	case action == opensTicket:
 		return RequesterUnknown
+	case target.Own() && !tool.LearnsPerson:
+		return OwnerUnknown
 	}
 	return ""
 }

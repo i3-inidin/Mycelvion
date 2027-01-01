@@ -39,6 +39,18 @@ func Start(base *unit.Base, name string, pause time.Duration, work Work) {
 	base.Go(name, made.run)
 }
 
+// After returns work whose first round waits until something else is ready, which has a notice of its own.
+func After(ready <-chan struct{}, work Work) Work {
+	return func(ctx context.Context) (string, error) {
+		select {
+		case <-ready:
+			return work(ctx)
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+}
+
 // run does one round after the other. A failure is logged once and not again before a round has worked; the
 // next round then comes after a minute at the latest.
 func (r *rounds) run(ctx context.Context) error {

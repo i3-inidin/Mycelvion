@@ -12,6 +12,19 @@ const CATALOGUE = Catalogue.load("k01", errors);
 /** K01 refuses the proof of this page: it belongs to a session before the last sign-in. */
 const FOREIGN_PAGE = "k01.forbidden.foreign_page";
 
+/** The texts of this application for errors about which it can say more than the catalogue. */
+const OWN: ReadonlyMap<string, TroubleText> = new Map([
+  [FOREIGN_PAGE, "other_session"],
+  ["k01.halted.halt_state", "halts_unknown"],
+  ["k01.halted.undecided", "undecided"],
+  ["k01.conflict.halt_state", "halt_changed"],
+  ["k01.conflict.halt_changed", "halt_changed"],
+  ["k01.conflict.halt_limit", "too_many_halts"],
+]);
+
+/** K01 does not know something, or may not say that it does. */
+const MISSING = "k01.invalid.not_found";
+
 /** K01 does not end a session whose time is not over. */
 const GOES_ON = "k01.conflict.goes_on";
 
@@ -39,8 +52,17 @@ export function troubleOf(failure: Failure): Trouble {
  * later sign-in.
  */
 export function keepsSession({ cause }: Trouble): boolean {
-  const code = cause instanceof Failure ? cause.problem?.body.code : undefined;
+  const code = codeIn(cause);
   return code === GOES_ON || code === FOREIGN_PAGE;
+}
+
+/** Tells whether K01 does not know what a call was about, or may not say that it does. */
+export function isMissing({ cause }: Trouble): boolean {
+  return codeIn(cause) === MISSING;
+}
+
+function codeIn(cause: unknown): string | undefined {
+  return cause instanceof Failure ? cause.problem?.body.code : undefined;
 }
 
 /** Returns the text for a failed call. A code that is not in the catalogue is of a newer K01. */
@@ -51,8 +73,6 @@ function textOf({ kind, problem }: Failure): TroubleText {
   if (problem === undefined) {
     return "reload";
   }
-  if (problem.body.code === FOREIGN_PAGE) {
-    return "other_session";
-  }
-  return CATALOGUE.entry(problem.body.code)?.person_message ?? "reload";
+  const { code } = problem.body;
+  return OWN.get(code) ?? CATALOGUE.entry(code)?.person_message ?? "reload";
 }

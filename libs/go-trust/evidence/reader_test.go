@@ -87,9 +87,14 @@ func TestAComponentLearnsWhatHasBeenAdded(t *testing.T) {
 func TestAComponentReadsAllEpochs(t *testing.T) {
 	follower := newFollower(t)
 	follower.reads("at first", follower.add(5))
+	epoch := uint64(1)
 	for _, left := range []int{4, 0, 1} {
 		follower.chain.Lose(left)
+		if now, err := follower.Epoch(follower.ctx, "f.access"); err != nil || now != epoch+1 {
+			t.Errorf("after epoch %d: epoch %d, %v", epoch, now, err)
+		}
 		follower.known = follower.known[:len(follower.known)-5+left]
+		epoch++
 		_, err := follower.After(follower.ctx, "f.access", follower.mark, follower.take)
 		if !errors.Is(err, evidence.ErrEpoch) {
 			t.Errorf("nobody learns of the loss: %v", err)

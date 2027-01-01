@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -37,8 +38,9 @@ var ErrStale = errors.New("the sign-in was used already, has expired or never ex
 // Directory decides who may use the platform.
 type Directory interface {
 	// SignIn takes over what the IDM says about somebody who has just signed in there. With one of
-	// the directory's errors it returns the person as well, if they are known.
-	SignIn(ctx context.Context, seen directory.Observation) (*directory.Person, error)
+	// the directory's errors it returns the person as well, if they are known. Unnamed says that it could
+	// not take over the names, because their key is halted.
+	SignIn(ctx context.Context, seen directory.Observation) (person *directory.Person, unnamed bool, err error)
 }
 
 // Kind says what a value in a browser stands for.
@@ -75,6 +77,8 @@ type Outcome struct {
 	Principal wire.Pseudonym
 	// Reason is empty when the person was signed in.
 	Reason Reason
+	// Unnamed says that the names may be old ones, because their key is halted.
+	Unnamed bool
 }
 
 // Records takes every outcome before it has an effect.
@@ -97,11 +101,12 @@ type Settings struct {
 // Provider leads people through their IDM and back to the client.
 type Provider struct {
 	settings Settings
+	troubles troubles
 }
 
 // NewProvider returns a provider.
 func NewProvider(settings Settings) *Provider {
-	return &Provider{settings}
+	return &Provider{settings: settings, troubles: troubles{last: map[string]trouble{}}}
 }
 
 // Step is where the browser of a person goes next.
@@ -114,6 +119,8 @@ type Step struct {
 	// Failure says why the browser goes back to the client without a code. It is a Refusal, or
 	// something that will pass.
 	Failure error
+	// Unnamed says that the names of the person may be old ones, because their key is halted.
+	Unnamed bool
 }
 
 // pushed is a request with the run it belongs to.
@@ -221,14 +228,19 @@ func (p *Provider) Begin(ctx context.Context, client wire.Pseudonym, uri, browse
 // end sends the browser back to the client without a code, if the client can do something about the
 // error. A defect stays an error: somebody has to look at it.
 func (p *Provider) end(step *Step, request Request, err error) (*Step, error) {
-	answer := unavailable
+	answer := url.Values{"error": {unavailable}}
 	var refusal *Refusal
-	if errors.As(err, &refusal) {
-		answer = refusal.answer()
-	} else if !passes(err) {
+	switch {
+	case errors.As(err, &refusal):
+		answer.Set("error", refusal.answer())
+	case errors.Is(err, ErrNotAccepted):
+		answer.Set("error", serverError) // trying again does not help, an administrator has to look at the connection
+	case !passes(err):
 		return nil, err
+	case isHalt(err):
+		answer.Set(errorClass, string(problem.Halted))
 	}
-	step.Address, step.Failure = p.back(request, url.Values{"error": {answer}}), err
+	step.Address, step.Failure = p.back(request, answer), err
 	return step, nil
 }
 

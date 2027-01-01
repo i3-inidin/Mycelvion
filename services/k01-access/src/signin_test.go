@@ -155,6 +155,17 @@ func TestAPersonLearnsWhyTheyAreNotSignedIn(t *testing.T) {
 	}
 }
 
+// K02 can meet the halt when the browser comes back from the IDM. K01 has not asked it anything then.
+func TestAHaltAtTheReturnFromTheIDMIsAHalt(t *testing.T) {
+	entrance := enter(t, nil)
+	entrance.kernel.Issuer.Visit(trusttest.Visitor{Halted: true})
+	response, text := entrance.open(http.MethodGet, "/sign-in")
+	if response.StatusCode != http.StatusServiceUnavailable || response.Request.URL.Path != "/signed-in" ||
+		!strings.Contains(text, "is paused") {
+		t.Errorf("status %d at %s, the page says:\n%s", response.StatusCode, response.Request.URL.Path, text)
+	}
+}
+
 func TestNobodySignsInWithoutK02(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.kernel.Issuer.Fail("temporarily_unavailable")

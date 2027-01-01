@@ -64,6 +64,8 @@ type Token struct {
 // Position is where the ledger stands: its epoch and the number of the last revocation.
 type Position struct {
 	Epoch, Number int64
+	// Chain is the epoch of the evidence chain in which that of the ledger has begun.
+	Chain uint64
 }
 
 // Open reports whether the token can still be used, or still leave K19.

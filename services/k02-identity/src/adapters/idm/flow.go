@@ -84,10 +84,12 @@ func (c *Connection) Complete(
 		return nil, err
 	}
 	made, err := c.statement(payload, attempt)
-	if err == nil {
-		c.log.InfoContext(ctx, "signature of the IDM accepted", "algorithm", algorithm)
+	if err != nil {
+		return nil, err
 	}
-	return made, err
+	made.Assertion = wire.SHA256([]byte(text))
+	c.log.InfoContext(ctx, "signature of the IDM accepted", "algorithm", algorithm)
+	return made, nil
 }
 
 // redeem exchanges a code for the id_token of the person. The IDM's other tokens are dropped: K02
@@ -114,8 +116,10 @@ func (c *Connection) redeem(ctx context.Context, from *provider, verifier, code 
 		return "", bad("%w", err)
 	case read.Error == "invalid_grant":
 		return "", signin.Refuse(signin.ByIDM, errors.New("the IDM does not take the code"))
+	case read.Error == "invalid_client" || read.Error == "unauthorized_client":
+		return "", fmt.Errorf("%w: status %d, error %s", signin.ErrNotAccepted, status, read.Error)
 	}
-	// Anything else is not about the person, e.g. invalid_client when the IDM does not know K02's key.
+	// Anything else is not about the person either.
 	return "", fmt.Errorf("%w: it does not redeem a code, status %d, error %.80q", signin.ErrNoIDM, status, read.Error)
 }
 

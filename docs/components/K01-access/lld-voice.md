@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (stage 4; the unit `k01-voice`, whom it calls and who may administer lines, 2.1) |
+| **Status** | Draft |
 | **Part 1, part 2** | [lld.md](lld.md), [lld-external.md](lld-external.md) (outward-facing agents, identity levels) |
 | **Decisions** | [ADR-0029](../../decisions/ADR-0029.md) (phone agent), [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0028](../../decisions/ADR-0028.md) (feature switches) |
 | **Contracts** | [`k01-voice.asyncapi.yaml`](../../../contracts/k01-voice.asyncapi.yaml) (`k01.voice.v1`), [`k01-voice-lines.openapi.yaml`](../../../contracts/k01-voice-lines.openapi.yaml) (`k01.voice-lines.v1`); speech in [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml); evidence `k01.call` |
@@ -79,7 +79,7 @@ A **voice line** binds phone numbers to one front agent. It is configured per li
 | `recording` | `off`, `transcript`, `audio-and-transcript` (needs `front.call-recording`) | `off` |
 | `retention_days` | Transcript (at most 90) and audio (at most 30) | 90, 30 |
 | `code_by_speech` | Spoken one-time codes allowed (6.3) | `false` |
-| `data_class` | Data class of the call for K10 routing (8): `confidential` or `restricted` | `confidential` |
+| `data_class` | Data class of the call for K10 routing (8); only `confidential` | `confidential` |
 | `transfer_targets` | E.164 numbers or SIP URIs of the service team, each with service hours and a time zone | – |
 | `fallback` | Number the provider forwards to when the line refuses a call (e.g. feature off) | none |
 | `limits` | Overrides of 7 | – |
@@ -178,7 +178,7 @@ A withheld number counts as one caller per line, with 5 concurrent calls and no 
 
 ## 8. Speech through K10
 
-`k01-voice` calls `POST /v1/transcriptions` per caller turn and `POST /v1/speech` per sentence. It calls with its K22 certificate and no token, purpose `customer-service`, run = the conversation's run, and header `Mycelvion-Requester` with the `x-` pseudonym for evidence. K10 accepts these task types only from the `k01-voice` SPIFFE ID and decides `model.use` for principal `Service::"k01-voice"` with the call's data class (K10 LLD 2.1). The data class of a call is `confidential` unless the line sets a higher one. Audio is never masked; only models cleared for that class are candidates.
+`k01-voice` calls `POST /v1/transcriptions` per caller turn and `POST /v1/speech` per sentence. It calls with its K22 certificate and no token, purpose `customer-service`, run = the conversation's run, and header `Mycelvion-Requester` with the `x-` pseudonym for evidence. K10 accepts these task types only from the `k01-voice` SPIFFE ID and decides `model.use` for principal `Service::"k01-voice"` with the call's data class (K10 LLD 2.1). The data class of a call is `confidential`. No line can set `restricted`, because the purpose `customer-service` does not have it, so K03 would allow no model and the line could neither hear nor speak. Audio is never masked; only models cleared for that class are candidates.
 
 ## 9. Data protection
 

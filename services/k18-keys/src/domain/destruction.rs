@@ -60,6 +60,20 @@ impl Subject {
         }
     }
 
+    /// Returns what a certificate has to be about to prove the end of this: the same, and for a
+    /// version of a ring also the whole ring.
+    #[must_use]
+    pub fn proven_by(&self) -> Vec<Self> {
+        let ring = match self {
+            Self::Ring(_) => None,
+            Self::Key(version) => version.key().split_once('/'),
+        };
+        let ring = ring.and_then(|(purpose, name)| Ring::of_key(purpose, name).ok());
+        let mut subjects = vec![self.clone()];
+        subjects.extend(ring.map(Self::Ring));
+        subjects
+    }
+
     /// Reports whether a version of this key is meant.
     #[must_use]
     pub fn covers(&self, version: &KeyRef) -> bool {
@@ -123,6 +137,14 @@ impl Reason {
     #[must_use]
     pub const fn ends_data(self) -> bool {
         matches!(self, Self::DataSubjectErasure | Self::RetentionEnd)
+    }
+
+    /// Returns the reasons that a certificate may have to prove an end for this reason. The end of
+    /// data needs one that says so: after a restore nothing else ends it again.
+    #[must_use]
+    pub fn proven_by(self) -> Vec<Self> {
+        let proves = |reason: &Self| reason.ends_data() || !self.ends_data();
+        Self::ALL.into_iter().filter(proves).collect()
     }
 }
 
@@ -219,6 +241,15 @@ pub trait Destructions: Send + Sync {
         &'a self,
         subject: &'a Subject,
         request: &'a Id,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
+
+    /// Finds the newest destruction of one of these, for one of these reasons, that names a
+    /// version, whoever has asked for it.
+    fn newest<'a>(
+        &'a self,
+        subjects: &'a [Subject],
+        reasons: &'a [Reason],
+        version: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 
     /// Adds a destruction and locks its versions at the same moment, unless its process has asked

@@ -34,14 +34,21 @@ type Told func(ctx context.Context, tx pgx.Tx, request wire.ID) error
 // Journal implements postgres.Journal.
 type Journal struct {
 	chain  *evidence.Writer
+	own    *evidence.Reader
 	bus    *events.Bus
 	told   Told
 	events *outbox.Relay
 }
 
+// Chain is the way to the evidence chain: what K17 writes there, and what it finds of its own.
+type Chain struct {
+	Write *evidence.Writer
+	Read  *evidence.Reader
+}
+
 // New returns the journal over the database of the unit.
-func New(database *store.Store, chain *evidence.Writer, bus *events.Bus, told Told, log *slog.Logger) *Journal {
-	made := &Journal{chain: chain, bus: bus, told: told}
+func New(database *store.Store, chain Chain, bus *events.Bus, told Told, log *slog.Logger) *Journal {
+	made := &Journal{chain: chain.Write, own: chain.Read, bus: bus, told: told}
 	made.events = outbox.NewStep(database, log, eventKind, made.publish)
 	return made
 }

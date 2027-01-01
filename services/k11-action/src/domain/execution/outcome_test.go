@@ -61,14 +61,35 @@ func TestAHaltCountsUntilTheLastMoment(t *testing.T) {
 	w.endsWith(ended{execution.Failed, declaration.Halted, false})
 }
 
+// Only a halt is recorded as one. An auditor would look in vain for that behind a K18 that is away.
 func TestTheAdapterKnowsWhetherAnythingWasSent(t *testing.T) {
-	for reason, failure := range map[string]error{
-		declaration.Halted:      problem.Shared("k11").New("halted.halt"),
-		declaration.NotExecuted: problem.Shared("k11").New("unavailable.provider"),
+	k11 := problem.Shared("k11")
+	// through returns what K11 gets when somebody behind the adapter has refused.
+	through := func(component, code string) error {
+		received := problem.Shared(component[:3]).New(code)
+		adapter := k11.New("halted.provider", problem.Via(component, "forward", received))
+		return k11.New("halted.provider", problem.Via("k11-adapter-smtp", "performAction", adapter))
+	}
+	for name, each := range map[string]struct {
+		failure error
+		reason  string
+	}{
+		"a halt":                          {k11.New("halted.halt"), declaration.Halted},
+		"no state of the halts":           {k11.New("halted.halt_state"), declaration.Halted},
+		"a halt at the guardian":          {through("k20-smtp", "halted.halt"), declaration.Halted},
+		"no state at the guardian":        {through("k20-smtp", "halted.halt_state"), declaration.Halted},
+		"a guardian without keys":         {through("k20-smtp", "halted.keys"), declaration.NotExecuted},
+		"a guardian without its evidence": {through("k20-smtp", "halted.evidence"), declaration.NotExecuted},
+		"a halt at somebody else":         {through("k18", "halted.halt"), declaration.NotExecuted},
+		"no keys":                         {k11.New("halted.keys"), declaration.NotExecuted},
+		"no evidence":                     {k11.New("halted.evidence"), declaration.NotExecuted},
+		"no tool":                         {k11.New("unavailable.provider"), declaration.NotExecuted},
 	} {
-		w := newWorld(t)
-		w.failures["perform"] = failure
-		w.endsWith(ended{execution.Failed, reason, true})
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.failures["perform"] = each.failure
+			w.endsWith(ended{execution.Failed, each.reason, true})
+		})
 	}
 }
 
@@ -107,8 +128,8 @@ func TestTheAnswerOfTheToolIsTheOutcome(t *testing.T) {
 			}
 			end := made.End()
 			wanted := declaration.End{
-				Result: declaration.Result(made.State), Reason: made.Reason, Params: w.declared.Params,
-				Repeatable: each.repeatable,
+				Result: declaration.Result(made.State), Reason: made.Reason, Repeatable: each.repeatable,
+				Action: "mail.send", Tool: "mail-gateway@1.4.0", Params: w.declared.Params,
 			}
 			if end != wanted {
 				t.Errorf("the attempt ends with %+v instead of %+v", end, wanted)
@@ -117,6 +138,25 @@ func TestTheAnswerOfTheToolIsTheOutcome(t *testing.T) {
 				t.Errorf("counts %t, keeps %s", made.Counts(), made.Parameters)
 			}
 		})
+	}
+}
+
+// The tool takes both attempts for one action, so a second one that did nothing says nothing about the first.
+func TestASecondAttemptSaysNothingAboutTheFirst(t *testing.T) {
+	const lost = execution.Unresolved
+	for state, doubted := range map[execution.State]bool{
+		execution.Done: false, lost: false, execution.Failed: true, execution.Blocked: true,
+	} {
+		stored := execution.Execution{State: state, Guarantee: installation.Idempotent}
+		stored.Declared.Attempt.Number = 2
+		made := stored.Following()
+		if (made.State == lost) != (state != execution.Done) || made.Doubted != doubted || made.End().Repeatable {
+			t.Errorf("%s becomes %+v", state, made)
+		}
+		// K16 has counted the first attempt already.
+		if made.Counts() == doubted {
+			t.Errorf("%s counts: %t", state, made.Counts())
+		}
 	}
 }
 

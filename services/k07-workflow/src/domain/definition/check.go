@@ -151,7 +151,7 @@ func (d *Definition) checkCampaign(step *Step, found *Problems) {
 			found.add(step.place+"/reminders/"+strconv.Itoa(index), "comes only when the deadline is over")
 		}
 	}
-	if len(step.MemberTask.RecordTo) > 0 && d.Purpose != attestation {
+	if step.MemberTask.RecordTo != nil && d.Purpose != attestation {
 		found.add(step.place+"/member_task/record_to", "is only for the purpose "+attestation)
 	}
 }

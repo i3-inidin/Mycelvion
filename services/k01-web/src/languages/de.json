@@ -22,6 +22,7 @@
     "sign_in": "Anmelden",
     "sign_out": "Abmelden",
     "still_in": "Sie sind noch angemeldet.",
+    "perhaps_in": "Es ist noch nicht bekannt, ob Sie abgemeldet sind. Die Anwendung fragt die Plattform danach.",
     "left": {
       "heading": "Sie haben sich abgemeldet",
       "text": "Bei Ihrer Organisation sind Sie vielleicht noch angemeldet. An einem Gerät, das auch andere benutzen, melden Sie sich bitte auch dort ab."
@@ -214,15 +215,142 @@
     "incomplete": "Ein Teil dieser Nachricht fehlt, deshalb kann die Anwendung nicht zeigen, was darin steht. Ihre Administration kann mit der Referenz darunter helfen.",
     "reference": "Nachricht"
   },
+  "halts": {
+    "heading": "Stopps",
+    "introduction": "Hier stehen die Stopps, die Sie anordnen oder beenden dürfen. Es kann weitere geben, für die andere zuständig sind.",
+    "refused": "Nur wer Stopps anordnen oder beenden darf, sieht sie hier. Das sagt nicht, ob etwas angehalten ist.",
+    "look_again": "Neu nachsehen",
+    "as_of": "Stand {time}",
+    "old": "So war es am {time}. Inzwischen kann es anders sein.",
+    "incomplete": "Nicht alle Stopps ließen sich lesen. Ältere fehlen hier.",
+    "undecided": "Im Moment kann die Plattform nicht entscheiden, wer was darf. Bis dahin kann niemand einen Stopp beenden.",
+    "over": "Beendete Stopps: {number}",
+    "group": {
+      "waiting": "Warten auf eine zweite Person",
+      "in_force": "In Kraft",
+      "observation": "Unter Beobachtung"
+    },
+    "saying": {
+      "looking": "Die Anwendung sucht nach den Stopps.",
+      "confirm": "Die Plattform nimmt Ihre Bestätigung entgegen.",
+      "release": "Die Plattform nimmt Ihre Zustimmung entgegen.",
+      "confirmed": "Sie haben den Stopp bestätigt. Er ist in Kraft.",
+      "agreed": "Sie haben zugestimmt, dass der Stopp endet. Er bleibt in Kraft, bis eine zweite Person auch zustimmt.",
+      "released": "Der Stopp ist aufgehoben und steht jetzt unter Beobachtung. Aktionen bleiben angehalten, bis sie vorbei ist.",
+      "none": "Es gibt keinen Stopp, den Sie anordnen oder beenden dürfen. Das heißt nicht, dass nichts angehalten ist."
+    }
+  },
+  "halt": {
+    "scope": {
+      "installation": "Die ganze Installation",
+      "area": "Der Bereich {target}",
+      "agent": "Der Agent {target}",
+      "tool": "Das Werkzeug {target}",
+      "action_type": "Aktionen der Art {target}",
+      "task": "Die Aufgabe {target}",
+      "token": "Das Aktionstoken {target}",
+      "key": "Der Schlüssel {target}",
+      "system": "Ein Stopp der Plattform selbst"
+    },
+    "state": {
+      "pending_stop": "Hält noch nichts an. Sobald er bestätigt ist, hält er alles an.",
+      "pending_read_only": "Hält noch nichts an. Sobald er bestätigt ist, hält er alle Aktionen an; Lesen geht weiter.",
+      "stop": "Alles ist angehalten.",
+      "read_only": "Alle Aktionen sind angehalten; Lesen geht weiter.",
+      "observation": "Aktionen bleiben angehalten; Lesen geht weiter. Ein neuer Stopp für dasselbe oder eine Auffälligkeit dort bringt den ganzen Stopp zurück.",
+      "observation_of_all": "Aktionen bleiben angehalten; Lesen geht weiter. Jeder neue Stopp und jede Auffälligkeit bringt den ganzen Stopp zurück.",
+      "released": "Dieser Stopp ist vorbei.",
+      "lapsed": "Dieser Stopp war nie in Kraft, weil ihn niemand rechtzeitig bestätigt hat."
+    },
+    "waiting": {
+      "confirm": "Eine zweite Person kann ihn bis {time} bestätigen. Danach verfällt er.",
+      "other_confirms": "Sie haben ihn angeordnet. Jemand anderes muss ihn bis {time} bestätigen, sonst verfällt er.",
+      "agree": "Jemand hat zugestimmt, dass er endet. Eine zweite Person kann bis {time} zustimmen. So lange bleibt er in Kraft.",
+      "other_agrees": "Sie haben zugestimmt, dass er endet. Jemand anderes muss bis {time} zustimmen. So lange bleibt er in Kraft."
+    },
+    "consent_lapsed": "Jemand hatte zugestimmt, dass dieser Stopp endet. Das zählt nicht mehr, es braucht also noch einmal zwei Personen.",
+    "confirm": "Diesen Stopp bestätigen",
+    "reason": "Grund",
+    "reasons": {
+      "incident": "ein Vorfall",
+      "misuse": "Missbrauch",
+      "test": "ein Test",
+      "report": "eine Meldung von jemandem",
+      "other": "etwas anderes",
+      "evidence_missing": "Die Plattform kann nicht nachweisen, was sie tut, weil die Nachweiskette keine Einträge annimmt. Der Stopp endet von selbst, wenn das vorbei ist.",
+      "keys_unavailable": "Die Schlüssel der Plattform sind nicht erreichbar. Der Stopp endet von selbst, wenn das vorbei ist.",
+      "state_lost": "Die Plattform hat verloren, was sie über Stopps wusste."
+    },
+    "ordered": "Angeordnet",
+    "confirmed": "Bestätigt von",
+    "since": "In Kraft getreten",
+    "since_again": "Wieder in Kraft getreten",
+    "returned": {
+      "halt": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil ein anderer Stopp in Kraft getreten war.",
+      "anomaly": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil die Plattform etwas Auffälliges gefunden hatte.",
+      "signal": "Dieser Stopp war schon unter Beobachtung und ist zurückgekommen, weil etwas, das die Plattform braucht, wieder gefehlt hatte.",
+      "by": "ID des anderen Stopps",
+      "about": "Wo etwas auffällig war",
+      "component": "Die Komponente {target}"
+    },
+    "review": "Dokumentierte Prüfung anstelle einer zweiten Person",
+    "agreed": "Dem Ende zugestimmt",
+    "minutes": "Minuten der Beobachtung",
+    "observation_until": "Unter Beobachtung bis",
+    "ended": "Vorbei seit",
+    "author": {
+      "you": "Sie selbst",
+      "platform": "die Plattform selbst",
+      "rule": "eine Regel der Plattform"
+    },
+    "follow_up": {
+      "tokens": "Aktionstoken widerrufen",
+      "other": "Was {component} zu tun hat",
+      "done": "erledigt am {time}",
+      "open": "noch nicht bestätigt, die Plattform versucht es weiter"
+    },
+    "restore": {
+      "text": "Bitte beenden Sie diesen Stopp erst, wenn das alles getan ist. Die Plattform kann es nicht prüfen.",
+      "before": "Sie wissen, was vorher angehalten war, und haben wieder angehalten, was angehalten bleiben muss.",
+      "keys": "Die Schlüssel, die vernichtet waren, sind wieder vernichtet (K18).",
+      "tokens": "Alle Aktionstoken und Zugriffstoken sind widerrufen (K19, K02).",
+      "chain": "Die Nachweiskette ist auf Lücken geprüft, und die Wiederherstellung ist darin vermerkt (K13).",
+      "units": "Jeder Teil, dessen Datenbank zurückgespielt wurde, ist neu gestartet, mit allen Instanzen.",
+      "rules": "In jedem Bereich gelten die Regeln, die gelten sollen."
+    },
+    "failed": {
+      "changed_since": "Es ist nicht sicher, ob das gezählt hat. Der Stopp hat sich inzwischen geändert. Wie es jetzt mit ihm steht, steht oben.",
+      "nothing": "Es ist nicht sicher, wie es jetzt um diesen Stopp steht. Bitte sehen Sie neu nach, bevor Sie das wiederholen.",
+      "not_done": "Daraus ist nichts geworden. Wie es um den Stopp steht, sehen Sie oben."
+    }
+  },
+  "release": {
+    "open": "Diesen Stopp beenden",
+    "comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und ein neuer Stopp für dasselbe oder eine Auffälligkeit dort bringt den ganzen Stopp zurück.",
+    "all_comes_back": "Nach seinem Ende steht der Stopp eine Weile unter Beobachtung. So lange bleiben Aktionen angehalten, und jeder neue Stopp und jede Auffälligkeit bringt den ganzen Stopp zurück.",
+    "first_of_two": "Dafür sind zwei Personen nötig. Nachdem Sie zugestimmt haben, hat eine zweite Person zehn Minuten Zeit, auch zuzustimmen. So lange bleibt der Stopp in Kraft. Ist diese Seite schon etwas älter, sehen Sie bitte vorher neu nach: Inzwischen kann jemand zugestimmt haben.",
+    "second_of_two": "Jemand hat schon zugestimmt. Bitte lesen Sie den Grund, bevor Sie auch zustimmen. Von beiden Beobachtungen zählt die längere.",
+    "why": "Warum kann er enden?",
+    "why_hint": "{shortest} bis {longest} Zeichen. Alle, die diesen Stopp sehen dürfen, können das lesen. Bitte nennen Sie deshalb keine Personen.",
+    "too_short": "Bitte schreiben Sie mindestens {shortest} Zeichen.",
+    "too_long": "Das ist zu lang: Höchstens {longest} Zeichen sind möglich.",
+    "minutes": "Minuten der Beobachtung",
+    "minutes_hint": "1 bis {minutes}. Wenn Sie nichts eintragen, gilt die Zeit, die der Betreiber festgelegt hat.",
+    "no_minutes": "Bitte schreiben Sie eine ganze Zahl von 1 bis {minutes} oder nichts.",
+    "send": "Dem Ende zustimmen"
+  },
   "trouble": {
     "heading": "Das hat nicht geklappt",
     "reference": "Referenz für Ihre Administration",
     "again": "Noch einmal versuchen",
     "load_again": "Seite neu laden",
     "text": {
+      "another_person": "Das muss jemand anderes tun. Dafür sind zwei verschiedene Personen nötig.",
       "being_looked_at": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
       "changed_meanwhile": "Das ist so nicht mehr möglich. Bitte laden Sie die Seite neu.",
       "check_input": "Etwas an Ihrer Eingabe passt nicht. Bitte prüfen Sie sie und versuchen Sie es noch einmal.",
+      "halt_changed": "Dieser Stopp hat sich inzwischen geändert.",
+      "halts_unknown": "Im Moment kann niemand sagen, was angehalten ist. Wenn das so bleibt, hält die Plattform von selbst alles an.",
       "no_connection": "Die Plattform antwortet nicht. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
       "not_allowed": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
       "not_available_yet": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
@@ -232,7 +360,9 @@
       "queued": "Ihre Anfrage wartet, bis sie an der Reihe ist. Sie müssen nichts tun.",
       "reload": "Diese Seite und die Plattform passen nicht mehr zusammen. Bitte laden Sie die Seite neu.",
       "sign_in": "Die Anmeldung ist abgelaufen. Bitte melden Sie sich noch einmal an.",
-      "try_again_later": "Das ist im Moment nicht möglich. Bitte versuchen Sie es in einigen Minuten noch einmal."
+      "too_many_halts": "Es gibt schon zu viele Stopps. Die ganze Installation lässt sich trotzdem noch anhalten.",
+      "try_again_later": "Das ist im Moment nicht möglich. Bitte versuchen Sie es in einigen Minuten noch einmal.",
+      "undecided": "Im Moment kann die Plattform nicht entscheiden, wer das darf. Jeder Stopp bleibt, wie er ist."
     }
   }
 }

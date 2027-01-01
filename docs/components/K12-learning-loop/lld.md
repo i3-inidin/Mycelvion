@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (the time at which K12 hears that somebody has left counts by its own clock 3.6); draft 0.8 (a note from the future hides nobody 3.6; how the store of somebody whom K02 will never know again could end 7); draft 0.7 (K02 is asked about everybody with a personal store once a week 3.6; a store whose ring is destroyed 2.3; K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -108,7 +108,7 @@ Recalled entries are references in K13 evidence of the caller (which entry was u
 ### 3.3 Evaluate, condense, promote (stage 2)
 
 - **L2:** after a run, the evaluator waits for external signals (tool response, corrections, user decision, H5 reconciliation) up to 7 days and sets the outcome.
-- **L3:** a model call (via K10, data class of the run) proposes lessons from the run's signal parts only; each lesson is matched to existing entries (confirm, contradict) or becomes a new `proposal` with the run as reference.
+- **L3:** a model call (via K10, data class of the run) proposes lessons from the run's signal parts only; each lesson is matched to existing entries (confirm, contradict) or becomes a new `proposal` with the run as reference. The purpose `learn` ends at `confidential`, so no lesson is drawn from a run with a higher class: K03 allows no model for it. Signals and counters (L2, L4) need none and go on.
 - **L4:** counters per entry; `proven` when the thresholds of its effect class are met and the success rate is above the comparison without the entry where measurable; back to `proposal` after the failures of its class or a new tool version; `expired` after its class's period without confirmation (3.3.1).
 - **Moving up levels:** user entries never move up by themselves; patterns without content move up automatically; content moves up only with the user's consent (HLD 4.2). Private stores are never compared with each other.
 
@@ -160,7 +160,7 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 
 **End of retention:** every night at 02:00 UTC K12 deletes run records older than 13 months with their feedback, in steps of 1,000, each proven with `l.deletion` before it is done. What a service account has done, and the numbers that an erasure has left, belong to no person, so no legal hold can cover them. The pseudonyms behind the hashes and the hash key of a year go with the last record that used them. A night that fails is tried again every ten minutes; after two days the health of the unit says so.
 
-**People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 proves the end with `l.deletion`, has K18 destroy the ring and deletes the store, unless K02 has reported the person as provisioned or active again by then. Their run records stay until the end of retention.
+**People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 proves the end with `l.deletion`, has K18 destroy the ring and, when that is proven, deletes the store, unless K02 has reported the person as provisioned or active again by then. Their run records stay until the end of retention.
 
 - **A note is only a reason to ask.** An event can come again after a newer one. K12 notes everybody of whom it hears that they left, with the latest time at which that became true at K02 (`time` of the event), and with the time at which it has last heard it, by its own clock. Only news from after the time at K02 takes the note away. So an old event can note somebody who is there again, but it can never make K12 forget somebody who has left.
 - **K02 has the last word.** A destroyed ring cannot be restored. So after K17 has said that no legal hold covers the person, and before anything is proven or destroyed, K12 asks K02 how it stands with them (`getFacts`, purpose `system.deletions`):
@@ -174,7 +174,13 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 | Anything else that is not clear: another state, not since when, or since a time that has not come yet | Destroys nothing and asks again every ten minutes. The stores of others are not held up |
 | An error, a refusal or no answer | Destroys nothing and asks again every ten minutes |
 
-Somebody can come back between the answer of K02 and the end of their store. Their ring is destroyed then, but the note is gone and the store stays, closed for good; it goes with their next request (2.3). For that deletion K12 writes no entry of its own: the entry `k18.key.destroyed` of K18 is the proof, because with the ring everything in the store was lost already.
+- **The store goes last.** K18 can accept the end of a ring and only lock it, because its key store does not answer, or destroy it while K13 does not answer. If K18 is then put back to a backup from before, it finds only in the evidence chain that the ring has to go again, and otherwise the one who asked has to ask again (K18 LLD 6.2). So K12 deletes the store, and with it the note, only when the certificate names its entry in the chain (`evidence`). Until then it repeats the whole step every ten minutes, with the same process, which is also the run of both calls: K18 returns the same certificate, and K13 takes `l.deletion` for a repeat and keeps it once. In a new run it would refuse the entry (K13 LLD 3.1), and the store would never end. The stores of others are not held up.
+- **A key that K18 does not know** proves nothing. Every store had a ring, and for one that is destroyed K18 has a certificate. So a restore has lost it, and a later backup can bring it back (K18 LLD 6.2, L18-10). Nobody would have it destroyed then: the evidence chain has no entry about its end, and the note would be gone with the store. That the time of the person is over changes nothing. So their store and the note stay as well.
+  - K12 sees it by the refusal `k18.invalid.not_found`, or by a certificate whose `versions` do not name the version of the key of this store (`personal.store.key`). The second happens when the person had come back after an earlier end of their ring, and K18 knows only the ring from before.
+  - Such a store does not hold up the night, because that can stay so for long and must not hide that something else fails. K12 asks again the next night. The health of the unit says at once how many stores it is (`lost rings`).
+  - If a later backup brings the key back, K12 has it destroyed with the same process the next night. If there is none, an administrator deletes the row, as for everybody else.
+
+Somebody can come back between the answer of K02 and the end of their store, also while it waits for the proof of K18. Their ring is destroyed then, but the note is gone and the store stays, closed for good; it goes with their next request (2.3). For that deletion K12 writes no entry of its own: the entry `k18.key.destroyed` of K18 is the proof, because with the ring everything in the store was lost already.
 
 The 30 days count from the latest of three times: when K12 has last heard that the person left, by its own clock; when that became true, by the event; and `revoked_before`. Only when all are long enough ago does the store end. The last two come from the clock of K02. So a clock that is behind shortens nothing, and neither does a K02 that knows only of an earlier time after a restore.
 
@@ -225,7 +231,7 @@ No row stands for fewer than five people, as in K16 (K16 LLD 4). Rows with too f
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a store whose ring is destroyed or only locked, a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not know them, or does not answer; an event that never came), no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a store whose ring is destroyed or only locked, a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, people who have left (an old event after their return; a process that comes late; K02 says that they are there, have just left again, or nothing clear; K02 does not know them, or does not answer; an event that never came; a ring that is only locked, or whose end the evidence chain does not have yet, or that K18 has lost, as a whole or only its newest version), no per-person data in shared tables or reports.
 
 ---
 

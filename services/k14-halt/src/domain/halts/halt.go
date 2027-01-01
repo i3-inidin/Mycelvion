@@ -69,20 +69,27 @@ const (
 
 // Halt is a halt with the people and texts behind it, as people see it.
 type Halt struct {
-	ID               wire.ID          `json:"id"`
-	Scope            Scope            `json:"scope"`
-	Target           string           `json:"target,omitzero"`
-	Effect           Effect           `json:"effect"`
-	Reason           Reason           `json:"reason"`
-	ReviewRef        string           `json:"review_ref,omitzero"`
-	State            Phase            `json:"state"`
-	Authors          []wire.Pseudonym `json:"authors"`
-	Created          wire.Timestamp   `json:"created"`
-	ConfirmUntil     wire.Timestamp   `json:"confirm_until,omitzero"`
-	ObservationUntil wire.Timestamp   `json:"observation_until,omitzero"`
-	Released         wire.Timestamp   `json:"released,omitzero"`
-	Release          *Release         `json:"release,omitzero"`
-	FollowUps        []FollowUp       `json:"follow_ups,omitzero"`
+	ID        wire.ID          `json:"id"`
+	Scope     Scope            `json:"scope"`
+	Target    string           `json:"target,omitzero"`
+	Effect    Effect           `json:"effect"`
+	Reason    Reason           `json:"reason"`
+	ReviewRef string           `json:"review_ref,omitzero"`
+	State     Phase            `json:"state"`
+	Authors   []wire.Pseudonym `json:"authors"`
+	Created   wire.Timestamp   `json:"created"`
+	// Revision is another one whenever the halt has changed, also when somebody has agreed to its release.
+	// Whoever confirms or releases a halt says which one they have seen. The book counts the changes instead
+	// (Record.Changes), so it is empty there.
+	Revision int `json:"revision,omitzero"`
+	// Since is when the halt came into force, the last time if it has come back. Returned says why it did.
+	Since            wire.Timestamp `json:"since,omitzero"`
+	Returned         *Return        `json:"returned,omitzero"`
+	ConfirmUntil     wire.Timestamp `json:"confirm_until,omitzero"`
+	ObservationUntil wire.Timestamp `json:"observation_until,omitzero"`
+	Released         wire.Timestamp `json:"released,omitzero"`
+	Release          *Release       `json:"release,omitzero"`
+	FollowUps        []FollowUp     `json:"follow_ups,omitzero"`
 }
 
 // Reason says why there is a halt: a code and the words of the person who ordered it.
@@ -90,6 +97,26 @@ type Reason struct {
 	Code Code   `json:"code"`
 	Text string `json:"text,omitzero"`
 }
+
+// Return says why a halt is in force again although its observation had begun.
+type Return struct {
+	Cause ReturnCause `json:"cause"`
+	// Halt is the new halt that has disturbed the observation.
+	Halt wire.ID `json:"halt,omitzero"`
+	// Dimension and Subject are what an anomaly is about.
+	Dimension Scope  `json:"dimension,omitzero"`
+	Subject   string `json:"subject,omitzero"`
+}
+
+// ReturnCause is the kind of thing that ends an observation.
+type ReturnCause string
+
+// The causes of k14.halt.v1.
+const (
+	ByHalt    ReturnCause = "halt"
+	ByAnomaly ReturnCause = "anomaly"
+	BySignal  ReturnCause = "signal"
+)
 
 // Release is how people end a halt.
 type Release struct {
@@ -136,6 +163,9 @@ func (h *Halt) copied() Halt {
 		release := *h.Release
 		release.Approvals = slices.Clone(release.Approvals)
 		made.Release = &release
+	}
+	if h.Returned != nil {
+		made.Returned = new(*h.Returned)
 	}
 	return made
 }

@@ -75,28 +75,29 @@ func TestStatementMustFit(t *testing.T) {
 	f.halted(f.approve(anna, id, 60))
 	halt, _ := f.book.Halt(id)
 	late := Approve{
-		Halt: id, Before: halt.Approvals(), Minutes: 60, Cause: cause(bert),
+		Halt: id, Revision: halt.Revision, Before: halt.Approvals(), Minutes: 60, Cause: cause(bert),
 		Approval:  Approval{Author: bert, Justification: "all is corrected", Approved: wire.At(f.now)},
 		Statement: []byte(`{}`), StatementHash: wire.SHA256([]byte(`{}`)),
 	}
 	f.later(secondPerson) // the consent of the first person has lapsed
-	f.refused(f.apply(Command{Approve: &late}), WrongState)
+	f.refused(f.apply(Command{Approve: &late}), Changed)
 	f.phase(id, Active)
 
 	unsigned := late
 	f.halted(f.approve(anna, id, 60))
 	halt, _ = f.book.Halt(id)
-	unsigned.Before, unsigned.Statement = halt.Approvals(), nil
-	f.refused(f.apply(Command{Approve: &unsigned}), WrongState)
+	unsigned.Revision, unsigned.Before, unsigned.Statement = halt.Revision, halt.Approvals(), nil
+	f.refused(f.apply(Command{Approve: &unsigned}), Changed)
 	f.phase(id, Active)
 }
 
-// The same consent twice, as after the loss of the leader, changes nothing.
+// The same consent twice, as after the loss of the leader, changes nothing, also when the halt has come back
+// between the two.
 func TestRepeatOfAnApproval(t *testing.T) {
 	f := newFixture(t)
-	id := f.order(anna, Tool, "mail/send").ID
+	ordered := f.order(anna, Tool, "mail-gateway")
 	approve := Command{Approve: &Approve{
-		Halt: id, Minutes: 15, Cause: cause(anna),
+		Halt: ordered.ID, Revision: ordered.Revision, Minutes: 15, Cause: cause(anna),
 		Approval:  Approval{Author: anna, Justification: "all is corrected", Approved: wire.At(f.now)},
 		Statement: []byte(`{}`), StatementHash: wire.SHA256([]byte(`{}`)),
 	}}
@@ -107,13 +108,17 @@ func TestRepeatOfAnApproval(t *testing.T) {
 		t.Errorf("halt %+v", halt)
 	}
 	f.left(nil, nil)
+
+	f.order(bert, Tool, "mail-gateway")
+	f.refused(f.apply(approve), Changed)
+	f.phase(ordered.ID, Active)
 }
 
 // A new halt ends the observation of the same target, and of the installation whatever it is about.
 func TestReturnFromObservation(t *testing.T) {
 	f := newFixture(t)
 	agentHalt := f.order(anna, Agent, agent).ID
-	toolHalt := f.order(anna, Tool, "mail/send").ID
+	toolHalt := f.order(anna, Tool, "mail-gateway").ID
 	installation := f.installation().ID
 	for _, id := range []wire.ID{agentHalt, toolHalt} {
 		f.halted(f.approve(anna, id, 15))
@@ -122,7 +127,7 @@ func TestReturnFromObservation(t *testing.T) {
 	f.halted(f.approve(bert, installation, 60))
 	f.left(f.waiting())
 
-	f.order(bert, Tool, "mail/send")
+	f.order(bert, Tool, "mail-gateway")
 	f.phase(agentHalt, Observation)
 	if halt := f.phase(toolHalt, Active); halt.Release != nil || !halt.ObservationUntil.IsZero() {
 		t.Errorf("halt %+v", halt)

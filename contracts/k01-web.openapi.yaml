@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.12.0"
+  version: "0.15.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -80,6 +80,24 @@ paths:
       summary: Open the web application with the messages of the person
       description: >
         The same page as at /. Only the application asks for the messages (myMessages of k01.api.v1).
+      parameters:
+        - $ref: "#/components/parameters/Connection"
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "400": { $ref: "#/components/responses/Page" }
+        "429": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /halts:
+    get:
+      tags: [Application]
+      operationId: openHalts
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with what is halted
+      description: >
+        The same page as at /. Only the application asks for the halts (listHalts of k01.api.v1). The page has
+        an address of its own, so that people can keep it for the case that nothing else works.
       parameters:
         - $ref: "#/components/parameters/Connection"
       responses:
@@ -170,6 +188,13 @@ paths:
         - { name: iss, in: query, required: true, schema: { type: string, maxLength: 512 } }
         - { name: code, in: query, schema: { type: string, maxLength: 256 } }
         - { name: error, in: query, schema: { type: string, maxLength: 64 } }
+        - name: error_class
+          in: query
+          description: >
+            halted, with the error temporarily_unavailable, when a halt has stopped K02 (k02.identity.v1,
+            callback). Every other value counts as none. Anybody can write it into the address, so it only
+            chooses what the person reads
+          schema: { type: string, maxLength: 64 }
       responses:
         "303":
           description: >
@@ -268,7 +293,8 @@ paths:
       description: >
         For a person who says that they want to go on. K01 gets a new token from K02 for it every time, so
         the session waits for the whole time again at both. The application calls this only when the
-        person has asked for it. The end of the session in any case (ends) stays where it is.
+        person has asked for it. The end of the session in any case (ends) stays where it is. It works during
+        every halt, because K02 gives tokens then.
       responses:
         "200":
           description: The session goes on
@@ -292,8 +318,8 @@ paths:
         asks for from now on belongs to the chosen one. K01 gets a token from K02 for the chosen area first.
         If K02 does not answer, the person stays where they are. If it refuses the token, for example because
         the person does not belong to the area any more, the session is over (k01.forbidden.signed_out), and
-        a new sign-in brings the areas of today. Choosing an area works also when the area is halted in which they
-        are, but not when the chosen one or the installation is.
+        a new sign-in brings the areas of today. This works during every halt, also into an area that is
+        halted: whoever wants to release its halt has to be there (k01.api.v1).
       requestBody:
         required: true
         content:
@@ -393,7 +419,7 @@ components:
   schemas:
     Session:
       type: object
-      required: [person, area, areas, signed_in, unused_until, ends, now, csrf]
+      required: [person, area, areas, signed_in, unused_until, ends, now, halted, csrf]
       properties:
         person:
           description: Pseudonym of the person, so that the application can tell what is their own
@@ -430,10 +456,40 @@ components:
             The time of this answer by the clock of K01, to which the other times belong. The clock of the
             browser can be wrong.
           $ref: "common.yaml#/$defs/Timestamp"
+        halted:
+          description: >
+            What stands still for the person at the moment, so that the application can say how far it
+            reaches; empty when nothing does. It says neither who has ordered a halt nor why: listHalts of
+            k01.api.v1 does, for those who may order or release it. Halts of single agents, tools and
+            other parts are not here; whoever uses one learns it then.
+          type: array
+          items: { $ref: "#/components/schemas/Standstill" }
         csrf:
           description: Value for the header Mycelvion-CSRF
           type: string
           pattern: "^[A-Za-z0-9_-]{43}$"
+    Standstill:
+      type: object
+      required: [scope, effect]
+      properties:
+        scope:
+          description: >
+            installation: everything. area: one of the areas of the person, perhaps not the one in which
+            they are. unknown: K01 does not know what is halted, and treats everything as halted.
+          type: string
+          enum: [installation, area, unknown]
+        area:
+          description: Only with the scope area
+          $ref: "common.yaml#/$defs/Area"
+        effect:
+          description: >
+            stop: everything there. read_only: only actions, and what takes part in them; reading and
+            asking go on.
+          type: string
+          enum: [stop, read_only]
+        since:
+          description: When it was ordered; not with the scope unknown
+          $ref: "common.yaml#/$defs/Timestamp"
     Glance:
       type: object
       required: [session, messages]

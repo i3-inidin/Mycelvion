@@ -1,5 +1,5 @@
-// Command mycelvion-installer checks whether an installation has everything it needs (K18 LLD 5.5). A person
-// starts it. It repairs nothing, and it asks the units over their contracts.
+// Command mycelvion-installer prepares an installation for its units (K18 LLD part 5), and checks whether it has
+// everything it needs (K18 LLD 5.5). A person starts it. It does not know what runs the units.
 package main
 
 import (
@@ -21,8 +21,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/domain/readiness"
 )
 
-// What the program returns, for whoever starts it from another program. Only the first one means that the
-// installation has everything.
+// What the program returns, for whoever starts it from another program. Only the first one means that
+// everything is as it has to be.
 const (
 	pass = iota
 	fail
@@ -31,9 +31,9 @@ const (
 )
 
 const (
-	// enrolment is how long K22 has to give the check its certificate.
+	// enrolment is how long K22 has to give the program its certificate.
 	enrolment = time.Minute
-	// whole is how long all looks together may take.
+	// whole is how long everything after that may take.
 	whole = 5 * time.Minute
 )
 
@@ -49,28 +49,55 @@ func main() {
 
 // run carries out what the arguments ask for and returns the result as a number.
 func run(ctx context.Context, arguments []string, output, problems io.Writer) int {
-	result, err := answer(ctx, arguments, output)
+	returned, err := carryOut(ctx, arguments, output)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
 		return pass
 	case err != nil:
 		_, _ = fmt.Fprintf(problems, "mycelvion-installer: %v\n", err) // there is nobody left to tell
 		return notDone
-	case result == readiness.Pass:
+	default:
+		return returned
+	}
+}
+
+// carryOut finds out which command is meant and carries it out.
+func carryOut(ctx context.Context, arguments []string, output io.Writer) (int, error) {
+	command, err := config.Read(arguments, output)
+	switch {
+	case err != nil:
+		return notDone, err
+	case command.Preparation != nil:
+		return prepare(ctx, *command.Preparation, output)
+	case command.Transport != nil:
+		return configure(*command.Transport, output)
+	default:
+		result, err := answer(ctx, *command.Readiness, output)
+		return numberOf(result), err
+	}
+}
+
+// numberOf returns what the result of a check is for another program.
+func numberOf(result readiness.Result) int {
+	switch result {
+	case readiness.Pass:
 		return pass
-	case result == readiness.Fail:
+	case readiness.Fail:
 		return fail
 	default:
 		return unknown
 	}
 }
 
+// enrol gets the certificate of the program.
+func enrol(ctx context.Context, access config.Access) (*identity.Identity, error) {
+	ctx, cancel := context.WithTimeout(ctx, enrolment)
+	defer cancel()
+	return identity.Enrol(ctx, access.Enrolment)
+}
+
 // answer checks an installation and writes the report.
-func answer(ctx context.Context, arguments []string, output io.Writer) (readiness.Result, error) {
-	settings, err := config.Read(arguments, output)
-	if err != nil {
-		return readiness.Unknown, err
-	}
+func answer(ctx context.Context, settings config.Readiness, output io.Writer) (readiness.Result, error) {
 	kept, err := create(settings.Report)
 	if err != nil {
 		return readiness.Unknown, err
@@ -88,7 +115,7 @@ func answer(ctx context.Context, arguments []string, output io.Writer) (readines
 }
 
 // check looks at an installation.
-func check(ctx context.Context, settings config.Config) (readiness.Report, error) {
+func check(ctx context.Context, settings config.Readiness) (readiness.Report, error) {
 	report := readiness.Report{
 		Installation: settings.Installation.Name, Run: wire.NewID(), Program: version, Started: time.Now(),
 	}
@@ -108,11 +135,9 @@ func check(ctx context.Context, settings config.Config) (readiness.Report, error
 }
 
 // choose returns what the check looks at. Without a certificate there is little left.
-func choose(ctx context.Context, settings config.Config) ([]readiness.Look, error) {
+func choose(ctx context.Context, settings config.Readiness) ([]readiness.Look, error) {
 	looks := []readiness.Look{readiness.Known(readiness.Confirmed(settings.Confirmed))}
-	ctx, cancel := context.WithTimeout(ctx, enrolment)
-	defer cancel()
-	own, err := identity.Enrol(ctx, settings.Enrolment)
+	own, err := enrol(ctx, settings.Access)
 	if err == nil {
 		return append(looks, units.Look(own, settings.Installation.Units)), nil
 	}

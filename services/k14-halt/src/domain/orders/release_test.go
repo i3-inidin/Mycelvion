@@ -12,11 +12,18 @@ import (
 
 const words = "the offers are corrected"
 
-// release lets a person agree to the end of a halt.
+// release lets a person agree to the end of a halt as it is now.
 func (f *fixture) release(person wire.Pseudonym, id wire.ID, minutes int) (halts.Halt, error) {
 	f.Helper()
+	halt, _ := f.ledger.book.Halt(id)
+	return f.releaseSeen(person, halt, minutes)
+}
+
+// releaseSeen lets a person agree to the end of a halt as they have seen it.
+func (f *fixture) releaseSeen(person wire.Pseudonym, halt halts.Halt, minutes int) (halts.Halt, error) {
+	f.Helper()
 	ctx, call := f.call(person)
-	return f.Release(ctx, call, id, Consent{Justification: words, Minutes: minutes})
+	return f.Release(ctx, call, halt.ID, Consent{Revision: halt.Revision, Justification: words, Minutes: minutes})
 }
 
 // statement returns what K18 has signed last, with a number of consents.
@@ -33,7 +40,7 @@ func (f *fixture) statement(consents int) statement {
 // A release needs a decision of K03 and the signature of K18; without one of them the halt stays.
 func TestNoRelease(t *testing.T) {
 	f := newFixture(t)
-	id := f.halted(anna, halts.Tool, "mail/send").ID
+	id := f.halted(anna, halts.Tool, "mail-gateway").ID
 	f.allow(func(person wire.Pseudonym, question Question) bool {
 		return person == anna && question.Action == ToRelease
 	})
@@ -53,7 +60,8 @@ func TestNoRelease(t *testing.T) {
 // What K18 signs says which halt ends, where, and who agreed to what. The entry refers to it.
 func TestRelease(t *testing.T) {
 	f := newFixture(t)
-	id := f.halted(anna, halts.Tool, "mail/send").ID
+	ordered := f.halted(anna, halts.Tool, "mail-gateway")
+	id := ordered.ID
 	halt, err := f.release(anna, id, 0)
 	if err != nil || halt.State != halts.Observation || halt.Release.ObservationMinutes != 15 ||
 		halt.Release.Statement != nil {
@@ -61,8 +69,8 @@ func TestRelease(t *testing.T) {
 	}
 	agreed := halt.Release.Approvals[0].Approved
 	want := statement{
-		Type: statementType, Installation: "test", Halt: id,
-		Scope: halts.Tool, Target: "mail/send", Effect: halts.Stop,
+		Type: statementType, Installation: "test", Halt: id, Revision: ordered.Revision,
+		Scope: halts.Tool, Target: "mail-gateway", Effect: halts.Stop,
 		Approvals:          []signed{{anna, wire.SHA256([]byte(words)), agreed}},
 		ObservationMinutes: 15, Issued: agreed,
 	}
@@ -106,6 +114,52 @@ func TestReleaseOfTheInstallation(t *testing.T) {
 	}
 }
 
+// Nobody releases a halt that has come back since they looked at it, and K18 signs nothing for them.
+func TestReleaseOfWhatHasComeBack(t *testing.T) {
+	f := newFixture(t)
+	page := f.halted(anna, halts.Tool, "mail-gateway")
+	if _, err := f.releaseSeen(anna, page, 0); err != nil {
+		t.Fatal(err)
+	}
+	f.halted(bert, halts.Tool, "mail-gateway")
+	f.signer.signed = nil
+	_, err := f.releaseSeen(anna, page, 0)
+	f.fails("a halt that has come back", err, halts.Changed)
+	if halt, _ := f.ledger.book.Halt(page.ID); halt.State != halts.Active || f.signer.signed != nil {
+		t.Errorf("halt %+v, signed %s", halt, f.signer.signed)
+	}
+}
+
+// Two people agree in the same moment, and neither has seen the other. Only one consent counts; the other person
+// looks again and agrees to what is there now.
+func TestReleaseInTheSameMoment(t *testing.T) {
+	f := newFixture(t)
+	f.halted(anna, halts.Installation, "")
+	page := f.halted(bert, halts.Installation, "")
+	agreed := false
+	f.allow(func(person wire.Pseudonym, _ Question) bool {
+		if person == bert && !agreed { // while K03 decides about the one, the other agrees
+			agreed = true
+			if _, err := f.releaseSeen(anna, page, 0); err != nil {
+				t.Error(err)
+			}
+		}
+		return true
+	})
+	_, err := f.releaseSeen(bert, page, 0)
+	f.fails("a consent without having seen the other one", err, halts.Changed)
+	if f.signer.signed != nil {
+		t.Errorf("signed %s", f.signer.signed)
+	}
+	halt, err := f.release(bert, page.ID, 0)
+	if err != nil || halt.State != halts.Observation {
+		t.Fatalf("halt %+v, %v", halt, err)
+	}
+	if text := f.statement(2); text.Approvals[0].Author != anna || text.Approvals[1].Author != bert {
+		t.Errorf("signed %s", f.signer.signed)
+	}
+}
+
 // The operator sets how long a halt is observed; the installation has its own time.
 func TestObservationTime(t *testing.T) {
 	f := newFixture(t)
@@ -130,6 +184,6 @@ func TestSystemHalt(t *testing.T) {
 	_, err := f.release(anna, id, 0)
 	f.fails("release", err, halts.WrongState)
 	ctx, call := f.call(anna)
-	_, err = f.Confirm(ctx, call, id)
+	_, err = f.Confirm(ctx, call, id, 1)
 	f.fails("confirm", err, halts.WrongState)
 }

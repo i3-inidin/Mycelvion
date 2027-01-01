@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (dependency matrix of the trust kernel in 5.2; K18 secrets, ADR-0038; stage 0 and build order in 9, ADR-0032; consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
+| **Status** | Draft |
 | **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0040](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
@@ -317,7 +317,7 @@ At the personal level, an explicit instruction from the user applies immediately
 | Component | To start | During a call | Only afterwards | When it is missing |
 |---|---|---|---|---|
 | K22 Certificate authority | Installation root, key store | Key store | K13 | Key store: no certificate is issued. K13: entries wait, K22 goes on |
-| K18 Keys (`k18-keys`) | K22, its database, key store | K14 (state), K02 (keys of a person), K17 (legal hold before a destruction) | K13 (takes the journal, knows what is destroyed) | Database or key store: halts. K14: as during a halt. K13: after 15 minutes only the keys for checkpoints work; after a start, keys that can end (tokens, task plans, rings) wait until it has said which are destroyed, unless its database was in use within the last five minutes (K18 LLD 6.2). K02, K17: only what needs them halts |
+| K18 Keys (`k18-keys`) | K22, its database, key store | K14 (state), K02 (keys of a person), K17 (legal hold before a destruction) | K13 (takes the journal, knows what is destroyed or locked) | Database or key store: halts. K14: as during a halt. K13: after 15 minutes only the keys for checkpoints work; after a start, rings and signing keys wait until it has said which are destroyed or locked, unless its database was in use within the last five minutes (K18 LLD 6.2). K02, K17: only what needs them halts |
 | K18 Features and secrets | K22, `k18-keys`, K13, K14, their database | K13 and K03 for a change, K13 for reading a secret, `k18-keys` for sealed values | Event transport | K13: no change, no secret. K03: no change. Feature state unknown for 60 seconds: switched off |
 | K13 Evidence chain | K22, K18 (signature of the last checkpoint), its log and database | K18 for personal parts; K02 and K03 for a person who reads | K18 (new checkpoints), time-stamping service, event transport | Log or database: halts, and K14 stops the installation. K18: only entries with personal parts halt, after a start all. Time stamps: added later, the gap is recorded |
 | K14 Kill switch | K22, its volume, a majority of its nodes | K02 and K03 for the order of a person, K18 to release | K13, K19, K15, event transport | Majority: no orders, crossings halt after 30 seconds. K13 or K18: K14 itself halts the installation. K02 or K03: remembered roles can halt for a while, never release |

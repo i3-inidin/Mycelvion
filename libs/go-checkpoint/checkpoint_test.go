@@ -251,6 +251,39 @@ func TestOnlyTheTwoAgreedAlgorithmsSign(t *testing.T) {
 	}
 }
 
+// replaced is a signer whose keys are locked while somebody signs with them.
+type replaced struct {
+	*checkpointtest.Signer
+
+	asked int
+}
+
+func (r *replaced) SignBoth(context.Context, jose.DualRequest) (classical, postQuantum []byte, err error) {
+	r.asked++
+	return nil, nil, jose.ErrKeyReplaced
+}
+
+// The caller has to look again at what the checkpoint follows, so nothing here signs with other keys than it knows.
+func TestAReplacedKeyEndsTheSigning(t *testing.T) {
+	old, current := checkpointtest.New(t, "1"), checkpointtest.New(t, "2")
+	for name, published := range map[string][]jose.PublicKey{
+		"both keys are new":       old.Keys,
+		"the classical one":       {old.Keys[0], current.Keys[1]},
+		"the post-quantum one":    {current.Keys[0], old.Keys[1]},
+		"nobody has read the set": nil,
+	} {
+		signed, _, err := checkpoint.Sign(t.Context(), current, checkpointtest.Publish(t, published...), tree)
+		if signed != nil || !errors.Is(err, jose.ErrKeyReplaced) {
+			t.Errorf("%s: %q, %v", name, signed, err)
+		}
+	}
+	during := &replaced{Signer: old}
+	signed, _, err := checkpoint.Sign(t.Context(), during, checkpointtest.Publish(t, old.Keys...), tree)
+	if signed != nil || !errors.Is(err, jose.ErrKeyReplaced) || during.asked != 1 {
+		t.Errorf("between choosing and signing: %q after %d questions, %v", signed, during.asked, err)
+	}
+}
+
 // broken signs something else than it was asked for.
 type broken struct{ *checkpointtest.Signer }
 

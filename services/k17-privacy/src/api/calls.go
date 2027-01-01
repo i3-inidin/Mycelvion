@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/losses"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/pilot"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
@@ -28,8 +29,9 @@ type Rights interface {
 
 // People knows who can be named in an area; identity.People does.
 type People interface {
-	// Check returns an error unless all of them are people of the area that K02 has not erased.
-	Check(ctx context.Context, area wire.Area, persons ...wire.Pseudonym) error
+	// Check returns an error unless all of them are people of the area that K02 has not erased, or erased ones
+	// about whom the database can lack something of the kinds in lost since a restore.
+	Check(ctx context.Context, area wire.Area, lost []string, persons ...wire.Pseudonym) error
 }
 
 // refusals has the errors of the contract for what the domain refuses. A caller learns why only where
@@ -55,6 +57,8 @@ var refusals = []struct {
 	{requests.ErrOver, "conflict.export_over", false},
 	{requests.ErrPlace, "invalid.request", true},
 	{pilot.ErrUnfit, "invalid.request", true},
+	{losses.ErrNotCompared, "halted.comparison", true},
+	{losses.ErrHolds, "halted.comparison", true},
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is.

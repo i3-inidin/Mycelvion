@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.10.0",
+ "version": "0.13.0",
  "consumers": [
   "k01",
   "k02",
@@ -1318,7 +1318,7 @@
       ]
      },
      "state": {
-      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
+      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. The request waits for K18 until the certificate has its `evidence` as well. nothing_held: K18 knows of no such key, neither one that is there nor one that it has destroyed. A restore of K18 before the erasure can have lost it. refused_legal_hold: a legal hold keeps it. contradicted: K18 has given the certificate that is named here, which has no evidence, and has said since that there never was such a key. The request stays open, and somebody has to look.\n",
       "type": "string",
       "enum": [
        "waiting",
@@ -1327,7 +1327,8 @@
        "complete",
        "failed",
        "nothing_held",
-       "refused_legal_hold"
+       "refused_legal_hold",
+       "contradicted"
       ]
      },
      "certificate": {
@@ -1339,6 +1340,10 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back without anybody noticing.\n",
+      "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
@@ -1361,6 +1366,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "justification": {
+      "description": "Empty when K17 knows the decision only from the evidence chain, which never has the words",
       "type": "string"
      },
      "at": {
@@ -2131,6 +2137,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "justification": {
+      "description": "Missing for a proposal, and for a step that K17 knows only from the evidence chain",
       "type": "string"
      }
     }

@@ -4,10 +4,13 @@
 mod bench;
 mod caller;
 mod chain;
+mod confirm;
 mod destruction;
 mod facade;
 mod journal;
 mod keys;
+mod locks;
+mod lost;
 mod openbao;
 mod operations;
 mod other_store;

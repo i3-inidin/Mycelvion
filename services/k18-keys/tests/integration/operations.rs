@@ -5,7 +5,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use mycelvion_jose_pq::{Algorithm, PublicKey};
 use mycelvion_mldsa_mu::representative;
 use mycelvion_trust::halt::Scope;
-use mycelvion_wire::Hash;
+use mycelvion_wire::{Hash, KeyRef};
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
@@ -151,6 +151,10 @@ async fn a_ring_is_created_once() {
 
         let ring = json!({"holder": PERSON, "year": 2026, "retention": "standard"});
         let create = json!({"purpose": "k13.person", "ring": ring});
+        let mut fraction = create.clone();
+        fraction["ring"]["year"] = json!(2026.0);
+        let refused = k13.post("/v1/keys", &fraction).await.unwrap_err();
+        assert_eq!(refused, "k18.invalid.request");
         let created = k13.post("/v1/keys", &create).await.unwrap();
         let again = k13.post("/v1/keys", &create).await.unwrap_err();
         assert_eq!(again, "k18.conflict.exists");
@@ -227,10 +231,12 @@ async fn a_halt_stops_everything_but_what_ends_it() {
         signs(&k14, "k14.release", &release).await;
 
         // A key that is halted itself gets a successor and never signs again.
-        halts.set(&[(Scope::Key, "k19.action-token/post-quantum@1")]);
+        let old = keys(&k19, "k19.action-token").await;
+        let old = old[0].key_id();
+        halts.set(&[(Scope::Key, old)]);
         let is_replaced = async || {
             let keys = keys(&k14, "k19.action-token").await;
-            keys.iter().all(|key| key.key_id().ends_with("@2")) && !keys.is_empty()
+            keys.iter().all(|key| key.key_id() != old) && !keys.is_empty()
         };
         until(is_replaced).await;
         halts.set(&[]);
@@ -245,6 +251,57 @@ async fn a_halt_stops_everything_but_what_ends_it() {
 }
 
 #[tokio::test]
+async fn a_component_learns_what_counts_of_a_locked_key() {
+    let database = TestDatabase::new().await;
+    let test = watch(&database, async |unit| {
+        unit.is_whole().await;
+        let k13 = unit.caller("k13").await;
+        let keys = keys(&k13, "k13.checkpoint").await;
+        let signed = k13.post("/v1/sign", &order("k13.checkpoint", &keys)).await;
+        let signed = signed.unwrap();
+        let parts = keys.iter().zip([&signed, &signed["additional"]]);
+        let claims = parts.map(|(key, part)| {
+            let input = match key.algorithm() {
+                Algorithm::EdDsa => Hash::sha256(MESSAGE),
+                _ => Hash::sha256(&representative(key.raw(), MESSAGE).unwrap()),
+            };
+            let signature = part["signature"].as_str().unwrap();
+            let signature = URL_SAFE_NO_PAD.decode(signature).unwrap();
+            json!({"key": key.key_id(), "input": input, "signature": Hash::sha256(&signature)})
+        });
+        let claims: Vec<Value> = claims.collect();
+
+        unit.kernel.halts.set(&[(Scope::Key, keys[1].key_id())]);
+        let path = "/v1/jwks/k13.checkpoint/locked";
+        let is_locked = async || {
+            let answer = k13.get(path).await.unwrap();
+            answer["locked"][0].get("locked_at").is_some()
+        };
+        until(is_locked).await;
+        let locked = k13.get(path).await.unwrap();
+        assert_eq!(locked.get("keys"), None);
+        let mut expected = json!(keys[1]);
+        let members = expected.as_object_mut().unwrap();
+        members.remove("x-mycelvion-state").unwrap();
+        assert_eq!(locked["locked"][0]["key"], expected);
+
+        let path = "/v1/signatures/confirm";
+        let ask = |claims: &[Value]| json!({"purpose": "k13.checkpoint", "signatures": claims});
+        let made = k13.post(path, &ask(&claims)).await.unwrap();
+        assert_eq!(made["result"], "made");
+        assert_eq!(made["journal"], signed["journal"]);
+        let mut other = claims;
+        other[0]["signature"] = other[1]["signature"].clone();
+        let unknown = k13.post(path, &ask(&other)).await.unwrap();
+        assert_eq!(unknown, json!({"result": "not_found"}));
+        // An answer is no use of a key. Only signing has entries.
+        let entries = journal(&database, &k13).await;
+        assert_eq!(entries, ["sign requested", "sign ok"]);
+    });
+    test.await;
+}
+
+#[tokio::test]
 async fn a_component_rotates_its_own_key() {
     let database = TestDatabase::new().await;
     let test = watch(&database, async |unit| {
@@ -252,10 +309,16 @@ async fn a_component_rotates_its_own_key() {
         let k01 = unit.caller("k01").await;
         let create = json!({"purpose": "k01.edge-tls"});
         let first = k01.post("/v1/keys", &create).await.unwrap();
-        let path = "/v1/keys/k01.edge-tls%2Fclassical@1";
+        let number = |key: &Value| {
+            let key = KeyRef::parse(key["ref"].as_str().unwrap()).unwrap();
+            key.version().unwrap()
+        };
+        // The minutes since 1970, as many as there were when this was written, or more.
+        assert!(number(&first) > 29_800_000);
+        let path = format!("/v1/keys/k01.edge-tls%2Fclassical@{}", number(&first));
         let next = k01.start(&format!("{path}/rotate")).await.unwrap();
-        assert_eq!(next["ref"], "k01.edge-tls/classical@2");
-        let states = [first, k01.get(path).await.unwrap(), next];
+        assert!(number(&next) > number(&first));
+        let states = [first, k01.get(&path).await.unwrap(), next];
         let states = states.map(|key| key["state"].as_str().unwrap().to_owned());
         assert_eq!(states, ["active", "verify_only", "active"]);
     });

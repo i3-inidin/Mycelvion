@@ -39,6 +39,19 @@ func TestAFormChecksATextAndItsParts(t *testing.T) {
 	}
 }
 
+func TestAFormFromElsewhereCanBeBroken(t *testing.T) {
+	form, err := ReadForm(note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Check("answer", []byte(`{"lines": ["a long one"]}`)); err == nil {
+		t.Error("it takes what it must not take")
+	}
+	if _, err := ReadForm(`{"type": 5}`); err == nil {
+		t.Error("nobody notices that it is broken")
+	}
+}
+
 func TestABrokenFormStopsTheProgram(t *testing.T) {
 	for name, build := range map[string]func(){
 		"no JSON":      func() { MustForm("{") },

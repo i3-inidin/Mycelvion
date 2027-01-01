@@ -5,8 +5,10 @@ package signin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
@@ -52,11 +54,19 @@ type Statement struct {
 	// Class and Methods say how, if the IDM tells (claims acr and amr).
 	Class   string
 	Methods []string
+	// Assertion is the hash of what the IDM has signed. It proves the sign-in later; K02 never keeps what
+	// is behind it.
+	Assertion wire.Hash
 }
 
 // ErrNoIDM says that an IDM cannot be asked at the moment. Nobody can sign in there; nothing is wrong
 // with the person.
 var ErrNoIDM = errors.New("the IDM does not answer as it should")
+
+// ErrNotAccepted says that an IDM answers, but does not accept K02 as its client. Usually every sign-in fails until an
+// administrator of the IDM has corrected the entry for K02. After an emergency rotation of K02's key for IDMs it ends
+// by itself, as soon as the IDM reads the new key.
+var ErrNotAccepted = fmt.Errorf("%w: it does not accept K02 as its client", ErrNoIDM)
 
 // ErrUnknownIDM says that a request names a connection that the configuration does not have. Usually a person has
 // followed a wrong link.

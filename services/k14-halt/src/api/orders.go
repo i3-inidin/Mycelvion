@@ -20,14 +20,24 @@ const usualLimit = 100
 
 // listHalts returns the halts that a person may see.
 func (s *Service) listHalts(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	limit := usualLimit
+	page := orders.Page{
+		Phase:  halts.Phase(request.Query.Get("state")),
+		Before: wire.ID(request.Query.Get("before")),
+		Limit:  usualLimit,
+	}
 	if text := request.Query.Get("limit"); text != "" {
 		var err error
-		if limit, err = strconv.Atoi(text); err != nil {
+		if page.Limit, err = strconv.Atoi(text); err != nil {
 			return nil, err // the contract allows numbers only
 		}
 	}
-	found, err := s.people.List(ctx, request.Call, halts.Phase(request.Query.Get("state")), limit)
+	found, err := s.people.List(ctx, request.Call, page)
+	return answer(http.StatusOK, found, err)
+}
+
+// listHaltScopes returns what a person may halt and release.
+func (s *Service) listHaltScopes(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	found, err := s.people.Scopes(ctx, request.Call)
 	return answer(http.StatusOK, found, err)
 }
 
@@ -49,13 +59,20 @@ func (s *Service) orderHalt(ctx context.Context, request *server.Request) (*serv
 
 // confirmHalt takes the consent of the second person to a halt.
 func (s *Service) confirmHalt(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	halt, err := s.people.Confirm(ctx, request.Call, wire.ID(request.Path["halt"]))
+	var body struct {
+		Revision int `json:"revision"`
+	}
+	if err := request.Decode(&body); err != nil {
+		return nil, err
+	}
+	halt, err := s.people.Confirm(ctx, request.Call, wire.ID(request.Path["halt"]), body.Revision)
 	return answer(http.StatusOK, halt, err)
 }
 
 // releaseHalt takes a person's consent to the end of a halt.
 func (s *Service) releaseHalt(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var body struct {
+		Revision      int    `json:"revision"`
 		Justification string `json:"justification"`
 		Minutes       int    `json:"observation_minutes"`
 	}
@@ -63,7 +80,7 @@ func (s *Service) releaseHalt(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	halt, err := s.people.Release(ctx, request.Call, wire.ID(request.Path["halt"]), orders.Consent{
-		Justification: body.Justification, Minutes: body.Minutes,
+		Revision: body.Revision, Justification: body.Justification, Minutes: body.Minutes,
 	})
 	return answer(http.StatusOK, halt, err)
 }

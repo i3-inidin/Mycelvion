@@ -37,8 +37,10 @@ func (h *Halt) Refuses(person wire.Pseudonym) Fault {
 	return ""
 }
 
-// approve takes a person's consent to a release. With the last one the observation begins.
-func (b *Book) approve(at wire.Timestamp, approve Approve) Outcome {
+// approve takes a person's consent to a release. With the last one the observation begins. The first one is a
+// change that the second person has to have seen, and so is its end.
+func (b *Book) approve(at wire.Timestamp, command Command) Outcome {
+	approve := command.Approve
 	record := b.find(approve.Halt)
 	if record == nil {
 		return Outcome{Fault: Unknown}
@@ -50,11 +52,13 @@ func (b *Book) approve(at wire.Timestamp, approve Approve) Outcome {
 	if fault := record.Refuses(approve.Approval.Author); fault != "" {
 		return Outcome{Fault: fault}
 	}
+	if command.outdated(record, approve.Revision) {
+		return Outcome{Fault: Changed}
+	}
 	last := len(before)+1 == record.Consents()
 	if !slices.EqualFunc(before, approve.Before, Approval.same) || last != (approve.Statement != nil) {
-		// Another consent came or lapsed after K14 had prepared this one, so the signed statement does
-		// not say what would happen now.
-		return Outcome{Fault: WrongState}
+		// The signed statement does not say what would happen now.
+		return Outcome{Fault: Changed}
 	}
 	release := &Release{
 		Approvals:          append(slices.Clone(before), approve.Approval),

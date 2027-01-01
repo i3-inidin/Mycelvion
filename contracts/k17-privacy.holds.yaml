@@ -10,8 +10,11 @@ legal-holds:
     summary: Propose a legal hold (legal-hold.manage); it keeps data once a second person has confirmed it
     description: >
       Propose a legal hold for people in the area of the caller. It keeps nothing until a second person
-      has confirmed it (decideLegalHold). A person whom K02 does not know or who is not in the area is
-      k17.invalid.person, a component that is no holder k17.invalid.holder.
+      has confirmed it (decideLegalHold). A person whom K02 does not know or has erased, or who is not in
+      the area, is k17.invalid.person. If K17 lacks a hold of the area that the evidence chain has, erased
+      people can be named too (K17 LLD 3.6). That is so after a restore of the database of K17, and after a
+      proposal that failed when its entry was written already. Until K17 has compared its database with the
+      evidence chain the answer is k17.halted.comparison. A component that is no holder is k17.invalid.holder.
     parameters:
       - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
@@ -40,7 +43,9 @@ legal-holds:
       Holds in force that name a person. A holder asks before it deletes data of the person, for a request
       or at the end of retention, K18 before it destroys a ring; on the component's own account with the
       purpose system.data-requests. A hold keeps the data of the holders it names. The answer is good for
-      this one deletion: nobody keeps it. Without an answer the data stays (K17 LLD 3.1).
+      this one deletion: nobody keeps it. Without an answer the data stays (K17 LLD 3.1). K17 answers
+      k17.halted.comparison when it cannot know every hold: until it has compared its database with the evidence
+      chain after a start, and as long as the database lacks holds that are in force there (K17 LLD 3.6).
     security:
       - mtls: []
     parameters:

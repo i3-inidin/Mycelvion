@@ -5,6 +5,7 @@ package secrets_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,6 +151,55 @@ func TestACredentialThatHasExpiredIsRefused(t *testing.T) {
 		t.Errorf("the holder gets %+v, %v", given, err)
 	}
 	unit.expect("entries", unit.chain.said(), "created 1", "read 1")
+}
+
+func TestAValueInAnotherFieldIsFound(t *testing.T) {
+	key := strings.Repeat("0a", 16)
+	for name, each := range map[string]struct {
+		secret, value, reason, field string
+	}{
+		"nowhere else":                  {"models", key, because, ""},
+		"as the name":                   {key, key, because, "name"},
+		"in the name, in capitals":      {"key-" + key, strings.ToUpper(key), because, "name"},
+		"in the reason":                 {"models", key, "replaces " + key + " after a leak", "reason"},
+		"in the reason, with a newline": {"models", key + "\n", "the new key is " + key, "reason"},
+		"in the reason, on two lines":   {"models", "line\r\nafter line", "it is Line\nafter line, I think", "reason"},
+		"only spaces":                   {"models", "  ", because, ""},
+	} {
+		wanted := secrets.NewVersion{Value: each.value, Reason: each.reason}
+		if field := wanted.Misplaced(secrets.Secret{Owner: holder, Name: each.secret}); field != each.field {
+			t.Errorf("%s: %q and not %q", name, field, each.field)
+		}
+	}
+}
+
+func TestNobodyReplacesAValueThatTheyHaveNotSeen(t *testing.T) {
+	unit := open(t)
+	put := func(value string, seen int) string {
+		wanted := secrets.NewVersion{
+			Kind: "other", Value: value, Overlap: secrets.StandardOverlap, Reason: because, BasedOn: &seen,
+		}
+		if _, err := unit.Put(t.Context(), models, wanted, justNow(dora)); err != nil {
+			return codeOf(err)
+		}
+		return "stored"
+	}
+	const changed = "k18.conflict.changed_meanwhile"
+	unit.expect("a new secret", []string{put("first", 1), put("first", 0), put("first", 0)},
+		changed, "stored", changed)
+	unit.expect("one after the other", []string{put("second", 1), put("third", 1)}, "stored", changed)
+	unit.expect("states", unit.states(), "2 current", "1 overlap")
+	// The page still shows the version that was destroyed after a leak, and not one of the overlap.
+	if _, err := unit.Destroy(t.Context(), models, []int{2}, leaked, justNow(emil)); err != nil {
+		t.Fatal(err)
+	}
+	unit.expect("after a leak", []string{put("second", 2), put("second", 1), put("third", 0)},
+		changed, changed, "stored")
+	unit.expect("values", []string{unit.read(0), unit.read(1), unit.read(2)},
+		"third", "first", "k18.invalid.not_found")
+	// Whoever does not say what they have seen replaces whatever there is.
+	unit.has("fourth")
+	unit.expect("news", unit.told(), "created 1", "rotated 2", "destroyed 2", "created 3", "rotated 4")
 }
 
 func TestAnErrorChangesNothing(t *testing.T) {

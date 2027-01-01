@@ -18,12 +18,15 @@ const statementType = "mycelvion.halt-release.v1"
 
 // Consent is a person's wish to end a halt.
 type Consent struct {
+	// Revision is that of the halt as the person has seen it.
+	Revision      int
 	Justification string
 	// Minutes is the length of the observation, or zero for the one that the operator has set.
 	Minutes int
 }
 
-// Release takes a person's consent. With the last one that is needed the observation begins.
+// Release takes a person's consent. With the last one that is needed the observation begins. Whoever agrees has
+// seen the halt as it is now, and with it the consent of the first person, if there is one.
 func (s *Service) Release(
 	ctx context.Context, call callctx.Call, id wire.ID, consent Consent,
 ) (halts.Halt, error) {
@@ -42,18 +45,21 @@ func (s *Service) Release(
 	if fault := halt.Refuses(person); fault != "" {
 		return halts.Halt{}, fault
 	}
-	approve := halts.Approve{
-		Halt: id, Before: before, Minutes: s.minutes(&halt, consent.Minutes),
+	if halt.Revision != consent.Revision {
+		return halts.Halt{}, halts.Changed // K18 signs nothing that the book would refuse
+	}
+	approve := &halts.Approve{
+		Halt: id, Revision: consent.Revision, Before: before, Minutes: s.minutes(&halt, consent.Minutes),
 		Approval: halts.Approval{Author: person, Justification: consent.Justification, Approved: wire.Now()},
 		Cause:    causeOf(call, halts.ByDecision, person),
 	}
 	approve.Cause.Area, approve.Cause.Decision = call.Token.Area, verdict.Decision
 	if len(before)+1 == halt.Consents() {
-		if err := s.sign(ctx, &halt, &approve); err != nil {
+		if err := s.sign(ctx, &halt, approve); err != nil {
 			return halts.Halt{}, err
 		}
 	}
-	return s.propose(ctx, halts.Command{Approve: &approve})
+	return s.propose(ctx, halts.Command{Approve: approve})
 }
 
 // minutes returns how long the halt will be observed: the longest time that anybody wants.
@@ -76,6 +82,7 @@ type statement struct {
 	Type               string         `json:"type"`
 	Installation       string         `json:"installation"`
 	Halt               wire.ID        `json:"halt"`
+	Revision           int            `json:"revision"`
 	Scope              halts.Scope    `json:"scope"`
 	Target             string         `json:"target,omitzero"`
 	Effect             halts.Effect   `json:"effect"`
@@ -95,7 +102,7 @@ type signed struct {
 func (s *Service) sign(ctx context.Context, halt *halts.Halt, approve *halts.Approve) error {
 	made := statement{
 		Type: statementType, Installation: s.Installation,
-		Halt: halt.ID, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
+		Halt: halt.ID, Revision: halt.Revision, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
 		ObservationMinutes: approve.Minutes, Issued: approve.Approval.Approved,
 	}
 	for _, approval := range slices.Concat(approve.Before, []halts.Approval{approve.Approval}) {

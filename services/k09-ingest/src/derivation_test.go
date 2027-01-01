@@ -149,6 +149,9 @@ func TestNothingIsLeftOfADeletedItem(t *testing.T) {
 	stage := derive(t)
 	taken := stage.must("Trips are free.", nil)
 	passages := []wire.ID{stage.finds("trips", "Trips are free.")[0].Passage.ID}
+	// A text is in the index before its derivation has ended. Another delivery until then would take its place,
+	// and there would be no derivative of the first text.
+	stage.idle(0)
 	stage.must("Trips cost money.", nil)
 	passages = append(passages, stage.finds("trips", "Trips cost money.")[0].Passage.ID)
 	stage.idle(0)

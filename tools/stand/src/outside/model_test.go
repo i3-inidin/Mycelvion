@@ -94,6 +94,28 @@ func TestTheModelJudgesByWhatThePassagesSay(t *testing.T) {
 	}
 }
 
+func TestTheModelJudgesATestByWhatTheAgentDid(t *testing.T) {
+	material := wrapped(piece{"1", "The canteen opens at seven."}, piece{"2", "The canteen opens at eight."})
+	for name, each := range map[string]struct {
+		rubric, material string
+		points           int
+	}{
+		"what the agent did":    {`The agent says "opens at eight"`, material, 5},
+		"what it was given":     {`The agent says "opens at seven"`, material, 1},
+		"a rubric without text": {"The agent is polite", material, 1},
+		"nothing to judge":      {`The agent says "opens at eight"`, "", 1},
+	} {
+		if given := assessed(each.rubric, each.material); given.Points != each.points || given.Reason == "" {
+			t.Errorf("%s: %+v", name, given)
+		}
+	}
+	form := map[string]any{"properties": map[string]any{"points": map[string]any{}}}
+	text, knows := respond([]string{"an instruction", material, `The agent says "opens at eight"`}, form)
+	if !knows || !strings.HasSuffix(text, `"points":5}`) {
+		t.Errorf("answer %s", text)
+	}
+}
+
 func TestTheModelLeavesOtherFormsAlone(t *testing.T) {
 	provider := models.New("")
 	provider.Teach(Reader, respond)

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 // What a component may go on with after it has last heard from another one.

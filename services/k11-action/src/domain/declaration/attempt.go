@@ -19,8 +19,31 @@ type End struct {
 	// harm although nobody knows what the first one did.
 	Repeatable bool
 	Evidence   wire.EvidenceRef
-	// Params is the hash of the parameters that were sent, if any were.
+	// Action, Tool and Params are what was sent, if anything was: the type, the tool with its version, and the
+	// hash of the parameters.
+	Action string
+	Tool   string
 	Params wire.Hash
+}
+
+// isRepeatedBy reports whether a declaration is about the request that was sent. The tool takes both for one only
+// then: another version of it can have another guarantee, or look for the key in another place.
+func (e End) isRepeatedBy(next Declaration) bool {
+	return e.Action == next.Action && e.Tool == next.Tool && e.Params == next.Params
+}
+
+// MayHaveActed reports whether the action of an attempt may have taken place.
+func (e End) MayHaveActed() bool {
+	return e.Result == Done || e.Result == Unresolved || e.Result == Unknown
+}
+
+// After returns the end of a second attempt as it is when the first one may have acted. Failed would say that
+// nothing has happened, and somebody could order the same again (K11 LLD 3.5).
+func (e End) After(mayHaveActed bool) End {
+	if mayHaveActed && e.Result == Failed {
+		e.Result = Unresolved
+	}
+	return e
 }
 
 // Result is the result of an attempt (t.step).
@@ -42,7 +65,8 @@ const (
 	NotExecuted = "not_executed"
 	// TokenExpired means that nothing was sent before the step token ended.
 	TokenExpired = "token_expired"
-	// Halted means that a halt came between the use of the action token and the tool. Nothing was sent.
+	// Halted means that a halt came between the use of the action token and the tool, or that nobody knew the
+	// state of the halts any more. Nothing was sent.
 	Halted = "halted"
 	// TargetError means that the tool has refused the action.
 	TargetError = "target_error"
@@ -128,10 +152,11 @@ func (d Declaration) follows(first *Seen) error {
 	switch end := first.End; {
 	case end.Result == Failed:
 		return nil
-	case end.Result == Unresolved && end.Repeatable && end.Params == d.Params:
+	case end.Result == Unresolved && end.Repeatable && end.isRepeatedBy(d):
 		return nil
 	case end.Result == Unresolved && end.Repeatable:
-		return fmt.Errorf("%w: after an unknown outcome the parameters have to stay the same", ErrStep)
+		return fmt.Errorf("%w: after an unknown outcome the action, the tool with its version and the "+
+			"parameters have to stay the same", ErrStep)
 	}
 	return fmt.Errorf("%w: nothing follows an attempt that has ended with %s", ErrStep, first.End.Result)
 }

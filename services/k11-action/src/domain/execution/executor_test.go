@@ -1,6 +1,7 @@
 package execution_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -77,7 +78,7 @@ func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
 			w := newWorld(t)
 			w.admission.Manifest.Class, w.admission.Manifest.Guarded = each.class, each.guarded
 			if !each.guarded {
-				w.executor.Installation = connected(t)
+				w.executor.Installation = connected(t, true)
 			}
 			if _, err := w.execute(w.order()); err != nil {
 				t.Fatal(err)
@@ -92,10 +93,12 @@ func TestOnlyWhoChecksThemGetsTokenAndReceipt(t *testing.T) {
 	}
 }
 
-// connected returns an installation in which no guardian stands before the mail gateway.
-func connected(t *testing.T) *installation.Installation {
+// connected returns an installation in which no guardian stands before the mail gateway, and whose adapter learns
+// for whom a mail is, or does not.
+func connected(t *testing.T, learns bool) *installation.Installation {
 	t.Helper()
-	made, err := installation.New(nil, []installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp"}},
+	made, err := installation.New(nil,
+		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: learns}},
 		[]installation.Target{{Name: mailbox, Tool: "mail-gateway", DataClass: "internal"}})
 	if err != nil {
 		t.Fatal(err)
@@ -180,6 +183,19 @@ func TestARequestThatIsNotForThisDeclarationIsRefused(t *testing.T) {
 	}
 }
 
+// K03 lets people act on what is theirs. An adapter that does not learn whose the target is could take another one.
+func TestAnOwnTargetWhoseOwnerTheToolDoesNotLearnIsNotReached(t *testing.T) {
+	w := newWorld(t)
+	w.admission.Manifest.Guarded, w.executor.Installation = false, connected(t, false)
+	_, err := w.execute(w.order())
+	if !errors.Is(err, declaration.ErrDenied) || !strings.HasSuffix(err.Error(), "owner_unknown") {
+		t.Errorf("the answer is %v", err)
+	}
+	if !slices.Equal(w.asked, before[:4]) {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
 // K03 lets everybody open a ticket in their own name only. Even one that was allowed is not sent without it.
 func TestATicketWhoseRequesterTheToolDoesNotLearnIsNotSent(t *testing.T) {
 	const action = "ticket.create"
@@ -253,6 +269,34 @@ func TestADenialThatCannotBeKeptIsAnError(t *testing.T) {
 		w := newWorld(t)
 		w.book, w.failures[name] = book(t, "input.facts.recipients.count > 0"), down
 		if _, err := w.execute(w.order()); !errors.Is(err, down) || w.wasAsked("spent") || w.wasAsked("begin") {
+			t.Errorf("%s: %v, asked %q", name, err, w.asked)
+		}
+	}
+}
+
+// raced are records in which another request begins while this one is checked.
+type raced struct {
+	*world
+
+	rival execution.Execution
+}
+
+func (r raced) Begin(context.Context, execution.Execution) error {
+	r.known = &r.rival
+	return declaration.ErrState
+}
+
+func TestTwoRequestsAtTheSameMomentSendOnce(t *testing.T) {
+	for name, each := range map[string]struct {
+		content wire.Hash
+		wanted  error
+	}{
+		"the same request":                  {newWorld(t).order().Content, execution.ErrSending},
+		"another request with the same key": {wire.SHA256([]byte("two")), declaration.ErrOtherRequest},
+	} {
+		w := newWorld(t)
+		w.executor.Records = raced{w, execution.Execution{State: execution.Sending, Content: each.content}}
+		if _, err := w.execute(w.order()); !errors.Is(err, each.wanted) || w.wasAsked("consume") {
 			t.Errorf("%s: %v, asked %q", name, err, w.asked)
 		}
 	}

@@ -3,6 +3,7 @@ package outside
 import (
 	"encoding/json/v2"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 )
@@ -53,6 +54,35 @@ func TestTheFolderKeepsWhatIsWritten(t *testing.T) {
 	}
 	if last := written(t, system)[0]; last.ID != "F-2" || !slices.Equal(last.Requests, []string{"request of POST"}) {
 		t.Errorf("the new file is %+v", last)
+	}
+}
+
+// direct lets a client talk to the ERP system without a connection.
+type direct struct{ http.Handler }
+
+// RoundTrip implements http.RoundTripper.
+func (d direct) RoundTrip(request *http.Request) (*http.Response, error) {
+	recorder := httptest.NewRecorder()
+	d.ServeHTTP(recorder, request)
+	return recorder.Result(), nil
+}
+
+func TestTheStandSeesWhatTheFolderHas(t *testing.T) {
+	directory := created(t)
+	access, err := Access(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	system := newERP(access)
+	for _, expected := range [][]string{{}, {"note.txt"}} {
+		found, err := Files(t.Context(), direct{system}, directory)
+		if err != nil || !slices.Equal(found, expected) {
+			t.Errorf("the files are %q, not %q: %v", found, expected, err)
+		}
+		asked(t, system, access, "POST "+allFiles, note01)
+	}
+	if _, err := Files(t.Context(), direct{newERP("another")}, directory); err == nil {
+		t.Error("a folder that nobody may look into looks empty")
 	}
 }
 

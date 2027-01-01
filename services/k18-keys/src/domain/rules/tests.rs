@@ -82,6 +82,7 @@ fn what_ends_a_halt_goes_on_during_it() {
     let rules = Rules::parse(RULES).unwrap();
     let continues = |purpose: &str, stop| rules.of(purpose).unwrap().continues(stop);
     assert!(continues("k14.release", Stop::Halt));
+    assert!(continues("k01.data", Stop::Halt));
     assert!(!continues("k14.release", Stop::Evidence));
     assert!(continues("k13.checkpoint", Stop::Evidence));
     assert!(!continues("k19.action-token", Stop::Halt));
@@ -100,6 +101,7 @@ fn a_rule_that_contradicts_itself_is_refused() {
         json!({"max_per_second": 0}),
         json!({"max_per_day": 5}),
         json!({"continues": ["always"]}),
+        json!({"confirm": true}),
     ] {
         assert!(changed(fields.clone()).is_err(), "{fields}");
     }

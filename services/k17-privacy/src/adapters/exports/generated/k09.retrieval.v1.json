@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-retrieval.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.retrieval.v1",
- "version": "0.20.0",
+ "version": "0.21.0",
  "consumers": [
   "k01",
   "k05",
@@ -593,6 +593,105 @@
     },
     "503": {
      "application/problem+json": "op.configureSpace.503"
+    }
+   }
+  },
+  {
+   "id": "getIndexes",
+   "method": "GET",
+   "path": "/v1/indexes",
+   "summary": "The indexes of the area, and the work that is left for them",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getIndexes.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getIndexes.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getIndexes.200"
+    },
+    "403": {
+     "application/problem+json": "op.getIndexes.403"
+    },
+    "503": {
+     "application/problem+json": "op.getIndexes.503"
+    }
+   }
+  },
+  {
+   "id": "repeatWork",
+   "method": "POST",
+   "path": "/v1/indexes/repeats",
+   "summary": "Try work again that was given up",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.repeatWork.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.repeatWork.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.repeatWork.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.repeatWork.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.repeatWork.200"
+    },
+    "400": {
+     "application/problem+json": "op.repeatWork.400"
+    },
+    "403": {
+     "application/problem+json": "op.repeatWork.403"
+    },
+    "409": {
+     "application/problem+json": "op.repeatWork.409"
+    },
+    "503": {
+     "application/problem+json": "op.repeatWork.503"
     }
    }
   },
@@ -2262,6 +2361,173 @@
    },
    "op.configureSpace.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "k09-retrieval.Indexes": {
+    "type": "object",
+    "required": [
+     "generation",
+     "work",
+     "given_up"
+    ],
+    "properties": {
+     "generation": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The generation in use; 0 while the area has none"
+     },
+     "model": {
+      "type": "string",
+      "description": "Model of its vectors; missing while it has none"
+     },
+     "work": {
+      "description": "What is left, for each kind. Work about something that a restored database does not know belongs to no area and is not in it\n",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "waiting",
+        "refused",
+        "given_up"
+       ],
+       "properties": {
+        "kind": {
+         "$ref": "#/$defs/k09-retrieval.WorkKind"
+        },
+        "waiting": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Work that is done or tried again by itself"
+        },
+        "refused": {
+         "description": "Work that waits because no model may be used for its data class",
+         "type": "integer",
+         "minimum": 0
+        },
+        "given_up": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Work that nobody tries again by themselves"
+        }
+       }
+      }
+     },
+     "given_up": {
+      "description": "The work that was given up, by what it has in common",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "reason",
+        "count"
+       ],
+       "properties": {
+        "kind": {
+         "$ref": "#/$defs/k09-retrieval.WorkKind"
+        },
+        "source": {
+         "$ref": "#/$defs/common.Id",
+         "description": "Source of the items"
+        },
+        "space": {
+         "$ref": "#/$defs/k09-retrieval.SpaceId",
+         "description": "Knowledge space of the statements"
+        },
+        "reason": {
+         "$ref": "#/$defs/k09-retrieval.WorkReason"
+        },
+        "count": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     }
+    }
+   },
+   "k09-retrieval.WorkKind": {
+    "description": "derive reads the text of an item and makes its passages; embed gives them their vectors; publish puts a statement into the indexes; remove takes what is deleted or has ended out of every store\n",
+    "type": "string",
+    "enum": [
+     "derive",
+     "embed",
+     "publish",
+     "remove"
+    ]
+   },
+   "k09-retrieval.WorkReason": {
+    "description": "Why work was given up: unreadable when the original is broken, protected or too large, otherwise the code of the last error\n",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+   },
+   "op.getIndexes.200": {
+    "$ref": "#/$defs/k09-retrieval.Indexes"
+   },
+   "op.getIndexes.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIndexes.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getIndexes.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getIndexes.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k09-retrieval.WorkSelection": {
+    "description": "Work with all that is named here",
+    "type": "object",
+    "properties": {
+     "kind": {
+      "$ref": "#/$defs/k09-retrieval.WorkKind"
+     },
+     "source": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Work on the items of this source"
+     },
+     "reason": {
+      "$ref": "#/$defs/k09-retrieval.WorkReason"
+     }
+    }
+   },
+   "op.repeatWork.request": {
+    "$ref": "#/$defs/k09-retrieval.WorkSelection"
+   },
+   "op.repeatWork.200": {
+    "type": "object",
+    "required": [
+     "repeated"
+    ],
+    "properties": {
+     "repeated": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "op.repeatWork.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.repeatWork.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.repeatWork.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.repeatWork.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.repeatWork.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.repeatWork.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.repeatWork.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
    },
    "k09-retrieval.Deletion": {
     "type": "object",

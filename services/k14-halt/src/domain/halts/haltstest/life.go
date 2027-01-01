@@ -25,13 +25,14 @@ func Life(t *testing.T) ([]halts.Entry, []halts.Event) {
 	l.apply(halts.Command{Found: &halts.Found{ID: wire.NewID(), Origin: Origin()}})
 	l.apply(order(halts.Installation, ""))
 	l.pass(10 * time.Minute) // nobody has confirmed the order
-	halt := l.apply(order(halts.Installation, "")).ID
-	l.apply(halts.Command{Confirm: &halts.Confirm{Halt: halt, Cause: cause(another)}})
+	pending := l.apply(order(halts.Installation, ""))
+	l.apply(confirm(pending))
+	halt := pending.ID
 	l.agree(halt, person)
 	l.pass(10 * time.Minute) // nobody else has agreed to the release
 	l.agree(halt, person)
 	l.agree(halt, another)
-	l.apply(order(halts.Tool, "mail/send")) // brings the halt of the installation back
+	l.apply(order(halts.Tool, "mail-gateway")) // brings the halt of the installation back
 	l.agree(halt, person)
 	l.agree(halt, another)
 	l.pass(15 * time.Minute) // nothing has disturbed the observation
@@ -48,7 +49,7 @@ func Life(t *testing.T) ([]halts.Entry, []halts.Event) {
 func (l *life) apply(command halts.Command) halts.Halt {
 	l.Helper()
 	l.now = l.now.Add(time.Second)
-	command.At = wire.At(l.now)
+	command.At, command.Form = wire.At(l.now), halts.Form
 	outcome := l.book.Apply(command)
 	if outcome.Fault != "" {
 		l.Fatal(outcome.Fault)

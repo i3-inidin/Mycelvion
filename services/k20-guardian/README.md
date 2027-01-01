@@ -20,7 +20,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k11.detector-corpus.v1` | 0.2 | tests: the detectors find what those of K11 find |
 | `k11.rule-corpus.v1` | 0.1 | tests: a rule means what it means in K11 |
 | `k11.rulebook.v1` | 0.3 | tests: the functions that a rule can call |
-| `k11.action.v1` | 0.12 | asked for the rule documents in force, every minute |
+| `k11.action.v1` | 0.13 | asked for the rule documents in force, every minute |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |
 | `k19.action-token.v1` | 0.4 | asked for the state of every token |
 | `k20.stop.v1` | 0.2 | what a sender gets in place of the answer of the tool |
@@ -44,7 +44,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)), 
 | `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, mail domains of the organisation, senders, targets, routes and limits ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
 | `MYCELVION_K20_K11_ADDRESS` | – | Where K11 is |
 | `MYCELVION_K20_K19_ADDRESS` | – | Where K19 is |
-| `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool |
+| `MYCELVION_K20_TOOL_LISTEN` | `:8444` | Where the unit takes the requests to the tool. The way for the senders is opened at the port in `unit.json`, so another port needs another rule in the network |
 
 The unit reads the document once, when it starts. A document that does not match its contract, that contradicts itself, or whose trust anchor cannot be read, ends the start.
 
@@ -56,7 +56,7 @@ Health as in every unit; without a current halt state, prohibitions that count, 
 
 The adapter of K11 has no routes of its own. It asks for those of the document with `GET /` at the address for the requests to the tool, without an action token, and only the senders of the document get an answer (`k20.routes.v1`). A wrong route in the document is therefore used by the adapter as well and shows nowhere as a block: **check each route against the documentation of the tool before you approve the document.** Two resources that differ only in upper and lower case are two targets here, although a tool may take them for one.
 
-Some action types have a parameter that names a place at the tool, e.g. `location` of `file.write` and `system` of `ticket.create`. A route for them says what that place is, or the unit does not start: `"place": "location"` when it has to be the target, `"place_inside": "location"` when it is something inside the target, which only `file.write` can have. **With `place_inside` nobody compares the parameter**, so an agent that may write to the target reaches every place in it. The unit logs these parameters at every start, and `GET /` shows them to senders; there is no notice in the health report, because it would never go away. K11 does not compare yet in either case. Nobody asks for `place` in a route for an action type from a package: look whether it has such a parameter before you approve the document.
+Some action types have a parameter that names a place at the tool, e.g. `location` of `file.write` and `system` of `ticket.create`. A route for them says what that place is, or the unit does not start: `"place": "location"` when it has to be the target, `"place_inside": "location"` when it is something inside the target, which only `file.write` can have. **With `place_inside` nobody compares the parameter**, so an agent that may write to the target reaches every place in it. The unit logs these parameters at every start, and `GET /` shows them to senders; there is no notice in the health report, because it would never go away. With `place` the adapter of K11 compares too, before the action token is used, as soon as K11 carries out actions. Nobody asks for `place` in a route for an action type from a package: look whether it has such a parameter before you approve the document.
 
 The unit reads the rule documents of K11 when it starts and every minute after that, and uses the last ones for five minutes at the most. `prohibitions` is a notice when they are not renewed, and when a rule cannot be read; every request that such a rule is about ends with `k20.halted.rules`. The log names the prohibitions in force whenever they have changed, and for each rule without an answer the rule, the line and the reason.
 

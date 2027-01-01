@@ -10,7 +10,7 @@ Built so far are the catalogue (providers, models with their quality results, an
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
+| `k10.model.v1` | 0.6 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed`, `rerank` and `health`; `transcribe` and `speak` answer `k10.unavailable.not_built` |
 | `k10.configuration.v1` | 0.3 | read at the start |
 | `k10.events.v1` | 0.4 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality`, `k10.rules.changed`; `k10.step.refused` not yet |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
@@ -59,6 +59,10 @@ Health as in every unit. One log line per request, without content. The notice `
 Each instance has a circuit breaker of its own for every provider. The operation `health` shows them to K15 (`degraded` if one is not closed), and the event `k10.provider.state` tells every change; if the event transport is away, only the last state is told later.
 
 Every call to a provider has two entries `f.model`: one with the result `sent` before the provider gets anything, and one with its end. Without K13 nothing is sent. The error `k10.halted.call_unproven` means that a provider may have the data, but the caller has no answer, because K13 did not confirm the end with the token of the person or agent. Its origin says why: a refusal of K02 or `k13.forbidden.identity` when the access of the person ended during the call; otherwise K02 or K13 did not answer. The log line of the call says whether K10 has written the end on its own account. The entry that the error names says which model and provider it was (LLD 3.6).
+
+The counter `mycelvion.k10.calls.lost` and the log line `a call to a model had no end in the evidence chain` stand for a call that the unit has closed with the reason `k10.internal.lost`: an instance has died during the call, or K13 did not answer at its end. The provider may have the data, and nobody got a complete answer. K16 has the cost if the answer had come; if the instance died before, only the bill of the provider shows it. See why the instance has ended, or what K13 had. Some such calls after a failure of K13 are normal. Two instances can report the same call; the chain has one end. The line `a call that seemed to have no end has one` means that an instance was very slow, or that the clock of K13 was set back.
+
+The notice `lost calls` in the health report says why such calls stay without their end for now: K13 or the database does not answer, and the unit tries again every few minutes. `the clock of the database has gone back` means that this clock was ahead before, or is behind now: the unit reads the calls of the last day again at its next look, and the notice ends with that, within about four minutes. If it comes again, look at the clock. If it says `this unit may not write the type`, the chain has an entry that another unit has written. That is a security incident and does not end by itself: [what to do](../k13-acceptor/README.md#operations).
 
 The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did not take. The caller has got its answer; the amount is in the entry `f.model` of the run that the log line names, and is missing in the budgets and reports of K16.
 

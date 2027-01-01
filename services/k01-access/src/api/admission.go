@@ -12,8 +12,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -28,9 +26,16 @@ const (
 	proofHeader = "Mycelvion-CSRF"
 )
 
-// alone are the operations that need nobody but K01. They run during a halt and when K02 does not answer,
-// so that the application can say what is going on.
+// alone are the operations that need nobody but K01. They work also when K02 does not answer, so that the
+// application can say what is going on.
 var alone = []string{"getSession", "glanceAtSession", "signOut"}
+
+// halting are the operations with which people order halts and end them, in K14.
+var halting = []string{"listHalts", "listHaltScopes", "getHalt", "orderHalt", "confirmHalt", "releaseHalt"}
+
+// ofSession returns the operations of the session itself. All of them work during a halt, because whoever is to
+// end it has to be signed in, and in the area of the halt.
+func ofSession() []string { return append([]string{goingOn, choosing}, alone...) }
 
 // purposes has the purpose of every operation that people call. What somebody calls says what for; the
 // caller cannot choose.
@@ -48,7 +53,7 @@ var purposes = purposesOf(map[string][]string{
 	},
 	"operations": {
 		"reportBehaviour", "listIncidents", "getIncident", "updateIncident", "revalidateIncident",
-		"listObligations",
+		"listObligations", "listHalts", "listHaltScopes", "getHalt", "orderHalt", "confirmHalt", "releaseHalt",
 	},
 	"personal-memory": {
 		"myDelegations", "delegate", "revokeMyDelegation", "reviewMyDelegations", "myBudgets", "myAssistant",
@@ -70,17 +75,10 @@ func purposesOf(operations map[string][]string) map[string]string {
 	return turned
 }
 
-// Halts knows what is halted.
-type Halts interface {
-	// CheckUse returns nil when no halt covers the call or anything it uses.
-	CheckUse(call callctx.Call, uses ...halt.Use) *problem.Problem
-}
-
 // admission decides who comes in at the outer door.
 type admission struct {
 	sessions *session.Service
 	limits   *limit.Service
-	halts    Halts
 	// origins refuses what the browser itself says comes from another site.
 	origins http.CrossOriginProtection
 }
@@ -126,7 +124,7 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
 	if operation.ID == goingOn || operation.ID == choosing {
-		return call, a.withoutToken(ctx, call, value, operation.ID)
+		return call, a.withoutToken(ctx, value, operation.ID)
 	}
 	token, err := a.sessions.Open(ctx, value)
 	if err != nil {
@@ -136,35 +134,25 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
 }
 
-// withoutToken lets in who wants to go on with a session, in the same area or in another one. There is no token
-// yet that would say in which area that is, so K01 itself looks whether this one is halted. For another one the
-// handler does so, which knows it. That the area is halted in which somebody works does not keep them there.
-func (a *admission) withoutToken(ctx context.Context, call callctx.Call, value, operation string) error {
+// withoutToken lets in who wants to go on with a session, in the same area or in another one. The handler gets
+// the token for it.
+func (a *admission) withoutToken(ctx context.Context, value, operation string) error {
 	found, err := a.sessions.Look(ctx, value)
 	if err != nil {
 		return notOpen(err)
 	}
-	if operation == goingOn {
-		if err := haltOf(a.halts, call, found.Area); err != nil {
-			return err
-		}
-	}
 	return a.count(ctx, limit.Who{Person: found.Person, Client: session.Client}, operation)
 }
 
-// haltOf returns the problem of a halt that stops a call in an area, or nil.
-func haltOf(halts Halts, call callctx.Call, area wire.Area) error {
-	if halted := halts.CheckUse(call, halt.Use{Scope: halt.Area, Target: string(area)}); halted != nil {
-		return halted
-	}
-	return nil
-}
-
-// count refuses the request of a person who has used up this minute.
+// count refuses the request of a person who has used up this minute. What they do with halts counts for
+// itself: nobody who has asked for much is kept from stopping something.
 func (a *admission) count(ctx context.Context, who limit.Who, operation string) error {
 	kinds := []limit.Kind{limit.Calls}
-	if operation == "ask" {
+	switch {
+	case operation == "ask":
 		kinds = append(kinds, limit.Questions)
+	case slices.Contains(halting, operation):
+		kinds = []limit.Kind{limit.Halts}
 	}
 	for _, kind := range kinds {
 		wait, err := a.limits.Take(ctx, who, kind)

@@ -4,6 +4,7 @@ package config_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,6 +46,9 @@ func TestTheConfigurationSaysHowAToolIsReached(t *testing.T) {
 	gateway, known := read.Tool("mail-gateway")
 	if !known || gateway.Adapter != "k11-adapter-smtp" || gateway.Guardian != nil {
 		t.Errorf("tool %+v, %t", gateway, known)
+	}
+	if adapters := read.Adapters(); !slices.Equal(adapters, []string{"k11-adapter-rest", "k11-adapter-smtp"}) {
+		t.Errorf("adapters %q", adapters)
 	}
 	// K20 has the same tool in the example of its own configuration.
 	payments, known := read.Tool("erp-payments")

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (ADR-0020) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K02, 3.3, 4.4, 5.1, I-01, I-06, I-13, I-15, I-16; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0012](../../decisions/ADR-0012.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0017](../../decisions/ADR-0017.md); analysis 2 (Custos), 8 (Keyportis); [K18 LLD](../K18-keys-package-operations/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |

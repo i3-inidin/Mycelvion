@@ -1,5 +1,6 @@
 //! The contract `k18.key-service.v1` and the operations behind it.
 
+mod confirming;
 mod destructions;
 mod keys;
 mod publishing;
@@ -43,11 +44,10 @@ impl Api {
         Self { facade, catalogue }
     }
 
-    /// Reads a body that fits the contract. If it cannot be read then, program and contract do not
-    /// fit together.
+    /// Reads a body that fits the contract.
     fn read<T: DeserializeOwned>(&self, request: &Request) -> Result<T, Problem> {
         let body = request.read();
-        body.map_err(|error| self.catalogue.unexpected(error))
+        body.map_err(|error| error.problem(&self.catalogue))
     }
 
     /// Turns a refusal into the problem the caller gets.
@@ -73,7 +73,9 @@ pub fn provided(api: &Arc<Api>) -> Result<Provided, Unusable> {
         .handle("getDestructionCertificate", api, destructions::certificate)
         .handle("health", api, |api, _| ready(Ok(publishing::health(&api))))
         .handle("jwksForPurpose", api, publishing::keys_of_purpose)
-        .handle("jwksAll", api, publishing::all_keys);
+        .handle("jwksAll", api, publishing::all_keys)
+        .handle("getLockedKeys", api, confirming::locked_keys)
+        .handle("confirmSignatures", api, confirming::confirm);
     Ok(provided)
 }
 

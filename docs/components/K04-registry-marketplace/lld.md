@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.21 (what is tested about the 5 ms of a check, and what is not measured, 7, 9; form of the ID of a tool 2.3; what K21 does when nothing is blocked 3.2; when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -212,7 +212,7 @@ So a check does not become slower because the registry grows.
 
 Nothing that was proven is lost. The test of the time took the best of five rounds on a CI runner, with the race detector. Green, it said that this runner had been fast enough once, not that an installation is; red, it could not tell a slow check from a busy runner. What it was there for, that a check stays fast in a full registry, is now tested on every machine alike, and more strictly: a lost index is found also where a fast machine would hide it.
 
-The new test does not see a check that does the same work more slowly. Whether K04 keeps the 5 ms is a question for a measurement of the whole platform, without the race detector. There is none for K04 yet (9).
+The new test does not see a check that does the same work more slowly. The time itself is measured on the whole platform, without the race detector: `stand check speed` asks K04 whether a workflow is admitted ([tools/stand](../../../tools/stand/README.md#speed)). It compares the time with the 5 ms, but a run that misses them does not fail yet, and the registry of the stand is small (9).
 
 ---
 
@@ -232,7 +232,7 @@ The new test does not see a check that does the same work more slowly. Whether K
 |---|---|---|
 | A change is effective and evidenced (3, step 4) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a change that did not take place; the caller got an error | K13 learns who decided only from the forwarded token, which K04 does not keep. The other order would let a change take effect without its proof (I-03) |
 | The check reads an index in memory that is rebuilt from events (1) | It reads the database, with an index for the question | An index in memory follows a change by the way of its event, so a revoked admission would count a little longer in one instance than in the other. A check reads a few rows, also with 20,000 admissions (7) |
-| 99 of 100 checks have their answer within 5 ms (1) | The time is not measured, the work is (7) | A unit test measured it and failed when its runner was busy. On a CI runner such a number says as much about the runner as about K04; the reference hardware is not chosen (ADR-0032, E0-9) |
+| 99 of 100 checks have their answer within 5 ms (1) | The tests of the unit count the work of a check. Its time is measured in an acceptance run, and missing the 5 ms does not fail it (7) | On a CI runner the time says as much about the runner as about K04: a unit test that measured it failed when its runner was busy. The reference hardware is not chosen (ADR-0032, E0-9) |
 | Owner and responsible person are people (2) | K04 checks the form of the pseudonym, not whether the person is still active | K02 has no operation that tells K04 |
 | Directory of agents (3.3) | Not built: `listDirectory` answers `k04.unavailable.not_built` | K02 has no agents and deployments yet. Nothing in its contract tells K04 which deployments there are, for whom, under which handle, and which of them are listed |
 | Allow-list of external agents (3.3) | Not built: `listExternalAgents` and `addExternalAgent` answer the same | Outward-facing agents come in stage 3 |

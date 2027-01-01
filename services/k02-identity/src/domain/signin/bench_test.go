@@ -36,6 +36,8 @@ type bench struct {
 	asked signin.Attempt
 	// known is the person in the directory.
 	known *directory.Person
+	// unnamed says that the key of the names is halted.
+	unnamed bool
 	// The errors of the parts around the provider.
 	noWay, noAnswer, noEntry, noRow, noPerson error
 
@@ -48,7 +50,8 @@ type bench struct {
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	made := &bench{
-		t: t, said: signin.Statement{SignedIn: time.Now(), Class: "1", Methods: []string{"pwd"}},
+		t: t, said: signin.Statement{SignedIn: time.Now(), Class: "1", Methods: []string{"pwd"},
+			Assertion: wire.SHA256([]byte("said by the IDM"))},
 		known:   &directory.Person{Pseudonym: person, State: directory.Active},
 		tickets: map[string][]byte{}, runs: map[wire.ID]bool{},
 	}
@@ -88,9 +91,9 @@ func (i idm) Complete(_ context.Context, attempt signin.Attempt, _ signin.Answer
 }
 
 // SignIn implements signin.Directory.
-func (b *bench) SignIn(ctx context.Context, _ directory.Observation) (*directory.Person, error) {
+func (b *bench) SignIn(ctx context.Context, _ directory.Observation) (*directory.Person, bool, error) {
 	b.note(ctx)
-	return b.known, b.noPerson
+	return b.known, b.unnamed, b.noPerson
 }
 
 // Put implements signin.Tickets.

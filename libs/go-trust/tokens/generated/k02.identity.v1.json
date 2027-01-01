@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.accounts.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.agents.yaml contracts/k02-identity.data-requests.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.groups.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.27.2",
+ "version": "0.29.0",
  "consumers": [
   "k01",
   "k03",
@@ -5359,7 +5359,6 @@
        "delegator",
        "area",
        "state",
-       "review_due",
        "evidence"
       ],
       "properties": {
@@ -5423,7 +5422,12 @@
         ]
        },
        "review_due": {
-        "$ref": "#/$defs/common.Timestamp"
+        "description": "Until when the person has to confirm it; only a standing one has this",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
        },
        "revoked_at": {
         "$ref": "#/$defs/common.Timestamp"
@@ -5432,7 +5436,7 @@
         "$ref": "#/$defs/k02-identity.RevocationReason"
        },
        "evidence": {
-        "description": "Entry of the last change",
+        "description": "Entry of the last change that a person has made",
         "allOf": [
          {
           "$ref": "#/$defs/common.EvidenceRef"
@@ -5472,7 +5476,7 @@
         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
        },
        "text": {
-        "description": "In the person's own words; only they see it",
+        "description": "In the person's own words; only they see it. The answer to a creation leaves it out.",
         "type": "string",
         "maxLength": 200
        }
@@ -5497,7 +5501,12 @@
       "$ref": "#/$defs/k02-identity.Autonomy"
      },
      "valid_from": {
-      "$ref": "#/$defs/common.Timestamp"
+      "description": "When it begins; at once without it. A time that is over by more than 30 seconds is refused, because nobody can allow something for the past.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
      },
      "expires": {
       "description": "At most 90 days ahead; the area can allow less",
@@ -5515,7 +5524,8 @@
      "erasure",
      "kill_switch",
      "review_missed",
-     "area_change"
+     "area_change",
+     "agent_retired"
     ]
    },
    "op.listDelegations.200": {

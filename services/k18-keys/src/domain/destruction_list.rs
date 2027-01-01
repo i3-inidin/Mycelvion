@@ -2,7 +2,7 @@
 //! A database that was put back does not.
 
 use mycelvion_callctx::Pending;
-use mycelvion_wire::{Hash, Id, KeyRef, Malformed};
+use mycelvion_wire::{Hash, Id, KeyRef};
 use serde::{Deserialize, Serialize};
 
 use super::Refusal;
@@ -47,28 +47,26 @@ pub struct Proven {
     /// How much is destroyed.
     pub subject: Extent,
     /// The hash of the reference of every version. Entries stay for good and the name of a ring has
-    /// the pseudonym of its holder, so the names are not there.
+    /// the pseudonym of its holder, so the names are not there. When a whole ring is destroyed, the
+    /// versions that it had lost before are among them, because its end holds for them, too.
     pub keys: Vec<Hash>,
     /// Why.
     pub reason: Reason,
 }
 
 impl Proven {
-    /// Says it about a certificate.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Malformed`] when the key has no name of the right form.
-    pub fn new(content: &Content) -> Result<Self, Malformed> {
-        Ok(Self {
+    /// Says it about a certificate and the versions for which it holds.
+    #[must_use]
+    pub fn new(content: &Content, versions: &[KeyRef]) -> Self {
+        Self {
             certificate: content.id.clone(),
             subject: match content.subject {
                 Subject::Ring(_) => Extent::Ring,
                 Subject::Key(_) => Extent::Key,
             },
-            keys: content.keys()?.iter().map(hash).collect(),
+            keys: versions.iter().map(hash).collect(),
             reason: content.reason,
-        })
+        }
     }
 }
 
@@ -108,27 +106,6 @@ pub struct Returned {
     pub versions: Vec<KeyRef>,
     /// Whether all of them are locked.
     pub is_locked: bool,
-}
-
-/// Puts together what one order destroys: the versions of a key for which the list says the same.
-/// Two orders for the same ring and the same certificate would be one, and the second one lost.
-#[must_use]
-pub fn joined(all: Vec<Returned>) -> Vec<Returned> {
-    let mut joined: Vec<Returned> = Vec::new();
-    for next in all {
-        let key = next.versions.first().map(KeyRef::key);
-        let same = joined
-            .iter_mut()
-            .find(|one| one.listed == next.listed && one.versions.first().map(KeyRef::key) == key);
-        if let Some(one) = same {
-            one.versions.extend(next.versions);
-            one.versions.sort_by_key(KeyRef::version);
-            one.is_locked &= next.is_locked;
-        } else {
-            joined.push(next);
-        }
-    }
-    joined
 }
 
 /// What K18 does with something that is there again.
@@ -189,6 +166,9 @@ pub trait DestructionList: Send + Sync {
     /// Notes that an instance whose keys all work uses this database. Returns the new mark, or
     /// nothing when the database was put back since the mark was read.
     fn work_on<'a>(&'a self, mark: &'a Mark) -> Pending<'a, Result<Option<Mark>, Refusal>>;
+
+    /// Lists what is there of these destructions and has no other certificate. Nothing is kept.
+    fn found<'a>(&'a self, proven: &'a [Proven]) -> Pending<'a, Result<Vec<Returned>, Refusal>>;
 
     /// Lists the versions that have to be destroyed again.
     fn returned(&self) -> Pending<'_, Result<Vec<Returned>, Refusal>>;

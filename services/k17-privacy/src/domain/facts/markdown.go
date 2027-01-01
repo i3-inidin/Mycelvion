@@ -76,11 +76,11 @@ func (s Sheet) purposes(text *lines) {
 	}
 	text.add("\nThe purposes:\n")
 	for _, each := range s.Purposes {
-		who := "only people"
+		who := "Not for agents"
 		if each.AgentsAllowed {
-			who = "people and agents"
+			who = "For people and agents"
 		}
-		text.add("- **%s**: %s. For %s. Data: %s. Legal basis: %s. %s", each.Purpose, each.Description, who,
+		text.add("- **%s**: %s. %s. Data: %s. Legal basis: %s. %s", each.Purpose, each.Description, who,
 			strings.Join(each.DataClasses, ", "), each.LegalBasis, kept("The data is kept", each.RetentionDays))
 	}
 }

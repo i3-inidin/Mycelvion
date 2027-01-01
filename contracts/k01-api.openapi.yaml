@@ -5,11 +5,11 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.14.0"
+  version: "0.20.0"
   description: >
     Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
-    translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K16, K17 and K21 with a token
-    exchanged per audience. The web application calls it with its session (k01.web.v1), a person's own
+    translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K14, K16, K17 and K21 with a
+    token exchanged per audience. The web application calls it with its session (k01.web.v1), a person's own
     program with an access token. K01 sets purpose and run itself, whatever the client sends, and names
     the run of every answer in the header Mycelvion-Run: it is the reference for support. Errors have
     neither origin nor hops. Whoever has neither a session nor a token gets 401 k01.forbidden.signed_out
@@ -19,7 +19,8 @@ info:
     in the actor chain is refused. The only exception are inbound agent requests (ADR-0022), the way
     another agent of the platform asks a person's agent; they carry no rights of the requester. Schemas
     are those of the internal contracts and of k01-api.schemas.yaml; what belongs to a person is in
-    k01-api.self-service.yaml, and what agents do for them in k01-api.agents.yaml.
+    k01-api.self-service.yaml, what agents do for them in k01-api.agents.yaml, and what people do with
+    halts in k01-api.halts.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -49,6 +50,7 @@ tags:
 - name: Incidents
 - name: Agent requests
 - name: Agents
+- name: Halts
 paths:
   "/api/v1/agents/{agent}/requests":
     post:
@@ -443,6 +445,16 @@ paths:
     $ref: "k01-api.agents.yaml#/me-activity"
   /api/v1/directory:
     $ref: "k01-api.agents.yaml#/directory"
+  /api/v1/halts:
+    $ref: "k01-api.halts.yaml#/halts"
+  /api/v1/halt-scopes:
+    $ref: "k01-api.halts.yaml#/halt-scopes"
+  "/api/v1/halts/{halt}":
+    $ref: "k01-api.halts.yaml#/halts-halt"
+  "/api/v1/halts/{halt}/confirmations":
+    $ref: "k01-api.halts.yaml#/halts-halt-confirmations"
+  "/api/v1/halts/{halt}/release":
+    $ref: "k01-api.halts.yaml#/halts-halt-release"
 components:
   securitySchemes:
     mtls:
@@ -490,6 +502,12 @@ components:
         $ref: "common.yaml#/$defs/Id"
     Incident:
       name: incident
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Halt:
+      name: halt
       in: path
       required: true
       schema:

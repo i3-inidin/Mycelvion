@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.67.0",
+ "version": "0.77.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -81,7 +81,7 @@
    "writers": [
     "k10"
    ],
-   "exact": false,
+   "exact": true,
    "retention": "standard",
    "fields": "type.f.model",
    "persons": ""
@@ -187,6 +187,17 @@
    "persons": ""
   },
   {
+   "type": "k09.index",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "exact": false,
+   "retention": "standard",
+   "fields": "type.k09.index",
+   "persons": ""
+  },
+  {
    "type": "l.recorded",
    "version": 1,
    "writers": [
@@ -232,7 +243,7 @@
   },
   {
    "type": "k02.sign-in",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k02"
    ],
@@ -522,7 +533,7 @@
   },
   {
    "type": "h.decision",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k11"
    ],
@@ -720,7 +731,7 @@
   },
   {
    "type": "k07.run",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k07"
    ],
@@ -840,6 +851,17 @@
    "persons": ""
   },
   {
+   "type": "k17.loss",
+   "version": 1,
+   "writers": [
+    "k17"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k17.loss",
+   "persons": ""
+  },
+  {
    "type": "k17.configuration",
    "version": 1,
    "writers": [
@@ -856,9 +878,20 @@
    "writers": [
     "k18"
    ],
-   "exact": false,
+   "exact": true,
    "retention": "standard",
    "fields": "type.k18.journal.section",
+   "persons": ""
+  },
+  {
+   "type": "k18.journal.loss",
+   "version": 1,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.journal.loss",
    "persons": ""
   },
   {
@@ -870,6 +903,17 @@
    "exact": true,
    "retention": "standard",
    "fields": "type.k18.key.destroyed",
+   "persons": ""
+  },
+  {
+   "type": "k18.key.locked",
+   "version": 1,
+   "writers": [
+    "k18"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.k18.key.locked",
    "persons": ""
   },
   {
@@ -1729,6 +1773,41 @@
     },
     "additionalProperties": false
    },
+   "type.k09.index": {
+    "type": "object",
+    "properties": {
+     "area": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "repeated"
+      ]
+     },
+     "work": {
+      "type": "string",
+      "enum": [
+       "derive",
+       "embed",
+       "publish",
+       "remove"
+      ]
+     },
+     "source": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "count": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.l.recorded": {
     "type": "object",
     "properties": {
@@ -1873,6 +1952,12 @@
      "reason": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "names_kept": {
+      "type": "string",
+      "enum": [
+       "key_halted"
+      ]
      }
     },
     "additionalProperties": false
@@ -3042,6 +3127,16 @@
      },
      "facts_hash": {
       "$ref": "#/$defs/common.Hash"
+     },
+     "access": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "limits": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      }
     },
     "additionalProperties": false
@@ -3978,6 +4073,18 @@
      "origin": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_by": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_step": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refused_reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      }
     },
     "additionalProperties": false
@@ -4333,6 +4440,35 @@
     },
     "additionalProperties": false
    },
+   "type.k17.loss": {
+    "type": "object",
+    "properties": {
+     "loss": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "access",
+       "erasure",
+       "rectification",
+       "objection",
+       "legal_hold",
+       "proposed_hold"
+      ]
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "handled"
+      ]
+     },
+     "until": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k17.configuration": {
     "type": "object",
     "properties": {
@@ -4369,6 +4505,25 @@
      },
      "last_hash": {
       "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k18.journal.loss": {
+    "type": "object",
+    "properties": {
+     "instance": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "last": {
+      "type": "number"
+     },
+     "last_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "known": {
+      "type": "number"
      }
     },
     "additionalProperties": false
@@ -4413,6 +4568,24 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k18.key.locked": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "halt"
+      ]
      }
     },
     "additionalProperties": false

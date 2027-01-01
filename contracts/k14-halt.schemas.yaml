@@ -13,6 +13,62 @@ $defs:
       cover the whole installation, need no second person and end when their signal returns.
     type: string
     enum: [installation, area, agent, tool, action_type, task, token, key, system]
+  OrderableScope:
+    description: A scope that people can halt
+    type: string
+    enum: [installation, area, agent, tool, action_type, task, token, key]
+  HaltScopes:
+    description: What a person may do. The scope area means only the area in which they are.
+    type: object
+    required: [decided, order, release]
+    properties:
+      decided:
+        description: >
+          Whether K03 has decided this. If not, the scopes to halt come from remembered roles, and nobody
+          can release anything at the moment.
+        type: boolean
+      order:
+        description: What they may halt; they may also confirm a halt of the installation if it is here
+        type: array
+        uniqueItems: true
+        items: { $ref: "#/$defs/OrderableScope" }
+      release:
+        type: array
+        uniqueItems: true
+        items: { $ref: "#/$defs/OrderableScope" }
+    additionalProperties: false
+  Revision:
+    description: >
+      Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a first
+      person agrees to its release and when that consent lapses. Whoever confirms or releases a halt gives
+      back the one they have seen, so that nobody releases a halt without knowing that it has come back and
+      why, or that they are the second person and what the first one has said.
+    type: integer
+    minimum: 1
+  HaltConfirmation:
+    description: What the second person says when they confirm a halt of the installation.
+    type: object
+    required: [revision]
+    properties:
+      revision: { $ref: "#/$defs/Revision" }
+    additionalProperties: false
+  HaltRelease:
+    description: What a person says when they release a halt.
+    type: object
+    required: [revision, justification]
+    properties:
+      revision: { $ref: "#/$defs/Revision" }
+      justification:
+        description: Why the halt can end; stays in K14, only its hash is signed and proved
+        type: string
+        minLength: 10
+        maxLength: 1000
+      observation_minutes:
+        description: Without it, the time the operator has set for the scope
+        type: integer
+        minimum: 1
+        maximum: 1440
+    additionalProperties: false
   Target:
     description: >
       What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run
@@ -21,6 +77,14 @@ $defs:
     type: string
     maxLength: 240
     pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+  Tool:
+    description: >
+      ID of a tool, in the form that K11, K20 and K04 use: the subject of its entry in K04, e.g.
+      erp-payments. A halt names a tool without its version and covers all of them. The ID of the entry is
+      refused: a halt with it in place of the ID of the tool would stop nothing.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+    not: { pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" }
   Effect:
     description: >
       stop: every call the halt covers. read_only: actions and the components that take part in them;
@@ -41,12 +105,12 @@ $defs:
   HaltOrder:
     description: >
       Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.
+      A target whose form cannot be one of its scope is refused, because its halt would stop nothing. For
+      a task it is the run, not the ID of the task or the session, which has the same form.
     type: object
     required: [scope, effect, reason]
     properties:
-      scope:
-        type: string
-        enum: [installation, area, agent, tool, action_type, task, token, key]
+      scope: { $ref: "#/$defs/OrderableScope" }
       target: { $ref: "#/$defs/Target" }
       effect: { $ref: "#/$defs/Effect" }
       reason:
@@ -67,7 +131,12 @@ $defs:
         required: [target]
       - properties: { scope: { const: agent }, target: { pattern: "^a-[0-9a-z]{26}$" }, review_ref: false }
         required: [target]
-      - properties: { scope: { enum: [tool, action_type] }, review_ref: false }
+      - properties: { scope: { const: tool }, target: { $ref: "#/$defs/Tool" }, review_ref: false }
+        required: [target]
+      - properties:
+          scope: { const: action_type }
+          target: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+          review_ref: false
         required: [target]
       - properties: { scope: { enum: [task, token] }, target: { $ref: "common.yaml#/$defs/Id" }, review_ref: false }
         required: [target]
@@ -76,7 +145,7 @@ $defs:
   Halt:
     description: A halt with the people and texts behind it, for those who may see halts.
     type: object
-    required: [id, scope, effect, reason, state, authors, created]
+    required: [id, scope, effect, reason, state, authors, created, revision]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       scope: { $ref: "#/$defs/Scope" }
@@ -106,6 +175,13 @@ $defs:
         maxItems: 2
         items: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
       created: { $ref: "common.yaml#/$defs/Timestamp" }
+      revision: { $ref: "#/$defs/Revision" }
+      since:
+        description: >
+          When the halt came into force; if it has come back from its observation, when it did so the last
+          time. Absent if it was never in force; it can be absent if that was before version 0.8 of the contract
+        $ref: "common.yaml#/$defs/Timestamp"
+      returned: { $ref: "#/$defs/Return" }
       confirm_until:
         description: Until then the second person can confirm; only while pending
         $ref: "common.yaml#/$defs/Timestamp"
@@ -118,12 +194,46 @@ $defs:
         type: array
         items: { $ref: "#/$defs/FollowUp" }
     additionalProperties: false
+  Return:
+    description: >
+      Why the halt came back from its observation, the last time. Absent if it never did; it can be absent if
+      that was before version 0.8 of the contract. What it was ordered for stands in reason as before.
+    type: object
+    required: [cause]
+    properties:
+      cause:
+        description: >
+          halt: another halt came into force, for the same target or, if this one is of the installation,
+          for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing again.
+        type: string
+        enum: [halt, anomaly, signal]
+      halt:
+        description: >
+          The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.
+        $ref: "common.yaml#/$defs/Id"
+      dimension:
+        description: What the anomaly is about, as in k15.events.v1
+        type: string
+        enum: [agent, tool, action_type, component]
+      subject:
+        description: Which agent, tool, type of actions or component that is
+        $ref: "k04-registry.schemas.yaml#/$defs/Subject"
+    additionalProperties: false
+    oneOf:
+      - properties: { cause: { const: halt }, dimension: false, subject: false }
+        required: [halt]
+      - properties: { cause: { const: anomaly }, halt: false }
+        required: [dimension, subject]
+      - properties: { cause: { const: signal }, halt: false, dimension: false, subject: false }
   Release:
     description: The release by people; a system halt that ends by itself has none.
     type: object
     required: [approvals, observation_minutes]
     properties:
       approvals:
+        description: >
+          Who has agreed and why. While the halt is active, this is the first person, and the halt goes into
+          observation as soon as a second one agrees.
         type: array
         minItems: 1
         maxItems: 2
@@ -151,11 +261,14 @@ $defs:
   ReleaseStatement:
     description: What K14 signs when people release a halt (K14 LLD 3.4).
     type: object
-    required: [type, installation, halt, scope, effect, approvals, observation_minutes, issued]
+    required: [type, installation, halt, revision, scope, effect, approvals, observation_minutes, issued]
     properties:
       type: { const: mycelvion.halt-release.v1 }
       installation: { type: string }
       halt: { $ref: "common.yaml#/$defs/Id" }
+      revision:
+        description: The halt as the last person has seen it, with the consent of the first one if there is one
+        $ref: "#/$defs/Revision"
       scope: { $ref: "#/$defs/Scope" }
       target: { $ref: "#/$defs/Target" }
       effect: { $ref: "#/$defs/Effect" }

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.12.1"
+  version: "0.15.0"
   description: >
     Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5) and the
     rulebook (K11 LLD). Agents call with the step token of their plan step (audience k11, DPoP with the
@@ -190,7 +190,8 @@ paths:
       description: >
         Execute a declared action with its action token (H4). Everything is checked before a token is
         consumed, so a faulty request burns nothing; afterwards nothing is ever sent twice. An answer
-        that is lost gives the state unresolved, never done or failed.
+        that is lost gives the state unresolved, never done or failed. The same request with the same key
+        gets the same outcome; while the first one is still at work, it gets conflict.execution_running.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -232,6 +233,7 @@ paths:
       summary: An execution, for its principal, its agent and the people who answer for the tool
       description: >
         An execution with its state, for its principal, its agent and the people who answer for the tool.
+        As long as the action is on its way, its state is unresolved and evidence is missing.
         Unresolved ones are resolved per the tool's outcome guarantee (K11 LLD 2.4).
       parameters:
         - $ref: "#/components/parameters/Execution"

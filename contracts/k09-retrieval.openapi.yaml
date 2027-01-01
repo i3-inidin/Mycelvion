@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.20.0
+  version: 0.21.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -31,6 +31,7 @@ tags:
   - name: Statements
   - name: Spaces
   - name: Sources
+  - name: Indexes
   - name: Deletions
   - name: Data requests
   - name: External requesters
@@ -328,6 +329,60 @@ paths:
               schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/ConfiguredSpace" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/indexes:
+    get:
+      tags: [Indexes]
+      operationId: getIndexes
+      x-mycelvion-consumers: [k01]
+      summary: The indexes of the area, and the work that is left for them
+      description: >
+        The indexes of the area of the token, how much work is left for them, and what was given up and why
+        (K03 action knowledge.manage on KnowledgeScope area/<area>). It has numbers and names of sources, but
+        nothing that says which items they are.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The indexes as they are now
+          content:
+            application/json:
+              schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/Indexes" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/indexes/repeats:
+    post:
+      tags: [Indexes]
+      operationId: repeatWork
+      x-mycelvion-consumers: [k01]
+      summary: Try work again that was given up
+      description: >
+        Order work of the area again that was given up, with all its attempts, e.g. once its reason is gone
+        (K03 action knowledge.manage on KnowledgeScope area/<area>). Without a member the request is about
+        all of it. What fails again is given up again.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/WorkSelection" }
+      responses:
+        "200":
+          description: The work is ordered; how much it is, also 0
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [repeated]
+                properties:
+                  repeated: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/deletions:
     get:

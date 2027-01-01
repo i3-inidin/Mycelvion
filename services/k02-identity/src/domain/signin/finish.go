@@ -4,6 +4,7 @@
 package signin
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -19,10 +20,12 @@ import (
 // Grant is what a code stands for: who has signed in, and who may redeem it.
 type Grant struct {
 	Person wire.Pseudonym `json:"person"`
-	// SignedIn is when the person proved to the IDM who they are; Class and Methods say how.
-	SignedIn time.Time `json:"signed_in"`
-	Class    string    `json:"class"`
-	Methods  []string  `json:"methods"`
+	// SignedIn is when the person proved to the IDM who they are; Class and Methods say how, and Assertion
+	// is the hash of what the IDM has said.
+	SignedIn  time.Time `json:"signed_in"`
+	Class     string    `json:"class"`
+	Methods   []string  `json:"methods"`
+	Assertion wire.Hash `json:"assertion,omitzero"`
 	// The rest is from the request.
 	Client    wire.Pseudonym `json:"client"`
 	Redirect  string         `json:"redirect"`
@@ -59,23 +62,26 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	request := attempt.Request
 	if attempt.Browser != wire.SHA256([]byte(back.Browser)) {
 		// The client that began this belongs to somebody else, so this browser does not go there.
-		return nil, p.refuse(ctx, request, "", Refuse(OtherBrowser, errors.New("no cookie, or another one")))
+		stranger := Outcome{Connection: request.Connection, Principal: request.Client}
+		return nil, p.refuse(ctx, stranger, Refuse(OtherBrowser, errors.New("no cookie, or another one")))
 	}
 	step := &Step{Run: attempt.Run, Connection: request.Connection}
-	granted, err := p.identify(ctx, attempt, back)
+	granted, err := p.identify(ctx, attempt, back, step)
+	outcome := Outcome{
+		Connection: request.Connection, Principal: cmp.Or(granted.Person, request.Client), Unnamed: step.Unnamed,
+	}
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
-		err = p.refuse(ctx, request, granted.Person, refusal)
+		err = p.refuse(ctx, outcome, refusal)
 	}
 	if err != nil {
+		p.troubles.note(step, err)
 		return p.end(step, request, err)
 	}
 	code := rand.Text()
 	err = p.settings.Tickets.Put(ctx, Ticket{Kind: ForCode, Value: code, Content: granted, Life: codeLife})
 	if err == nil {
-		_, err = p.settings.Records.SignedIn(ctx, Outcome{
-			Connection: request.Connection, Principal: granted.Person,
-		})
+		_, err = p.settings.Records.SignedIn(ctx, outcome)
 	}
 	if err != nil {
 		return p.end(step, request, err)
@@ -84,16 +90,11 @@ func (p *Provider) Finish(ctx context.Context, back Return) (*Step, error) {
 	return step, nil
 }
 
-// refuse records a refusal and returns it, or the reason why it cannot be recorded.
-func (p *Provider) refuse(
-	ctx context.Context, request Request, person wire.Pseudonym, refusal *Refusal,
-) error {
-	if person == "" {
-		person = request.Client
-	}
-	evidence, err := p.settings.Records.SignedIn(ctx, Outcome{
-		Connection: request.Connection, Principal: person, Reason: refusal.Reason,
-	})
+// refuse records a sign-in that ends with a refusal, and returns the refusal, or the reason why it cannot be
+// recorded.
+func (p *Provider) refuse(ctx context.Context, outcome Outcome, refusal *Refusal) error {
+	outcome.Reason = refusal.Reason
+	evidence, err := p.settings.Records.SignedIn(ctx, outcome)
 	if err != nil {
 		return err
 	}
@@ -102,8 +103,8 @@ func (p *Provider) refuse(
 }
 
 // identify asks the IDM who came back and the directory whether they may use the platform. With an
-// error the grant names the person, if they are known.
-func (p *Provider) identify(ctx context.Context, attempt begun, back Return) (Grant, error) {
+// error the grant names the person, if they are known. It notes in the step when the names stay the old ones.
+func (p *Provider) identify(ctx context.Context, attempt begun, back Return, step *Step) (Grant, error) {
 	request := attempt.Request
 	granted := Grant{
 		Client: request.Client, Redirect: request.Redirect, Nonce: request.Nonce, Scope: request.Scope,
@@ -124,9 +125,11 @@ func (p *Provider) identify(ctx context.Context, attempt begun, back Return) (Gr
 		return granted, Refuse(SignInTime, errors.New("the person did not sign in anew"))
 	}
 	granted.SignedIn, granted.Class, granted.Methods = said.SignedIn, said.Class, said.Methods
-	person, err := p.settings.Directory.SignIn(ctx, directory.Observation{
+	granted.Assertion = said.Assertion
+	person, unnamed, err := p.settings.Directory.SignIn(ctx, directory.Observation{
 		Subject: said.Subject, Names: said.Names, Groups: said.Groups,
 	})
+	step.Unnamed = unnamed
 	if person != nil {
 		granted.Person = person.Pseudonym
 	}

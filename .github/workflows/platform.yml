@@ -27,7 +27,7 @@ jobs:
     name: all units together
     runs-on: ubuntu-latest
     # Building all images alone takes between six and ten minutes, depending on the runner.
-    timeout-minutes: ${{ inputs.all && 75 || 30 }}
+    timeout-minutes: ${{ inputs.all && 95 || 30 }}
     env:
       IMAGE_TAG: ${{ github.sha }}
       UNITS: ${{ join(fromJSON(inputs.images), ' ') }}
@@ -70,6 +70,10 @@ jobs:
       - name: Check the keys of every component
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check keys'
+      - name: Measure how fast a decision and an entry are
+        # Before the checks that halt the platform or take parts of it away.
+        if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check speed'
       - name: Check how long a halt takes to stop every unit
         if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check halts'
@@ -79,6 +83,10 @@ jobs:
       - name: Check what happens while a part of the platform is away
         if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
         run: '"$RUNNER_TEMP/stand" check outages'
+      - name: Check what is left after a restore from a backup
+        # The last one, because nothing of the installation is as before afterwards.
+        if: ${{ !cancelled() && inputs.all && steps.start.outcome == 'success' }}
+        run: '"$RUNNER_TEMP/stand" check restore'
       - name: Report the state of all containers
         if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" report'

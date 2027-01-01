@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (an entry before every call to a provider and one for its end, 3.3, 3.4, 3.6, 6, 7; draft 0.9: event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -33,7 +33,7 @@ flowchart LR
 | Router | Filter and score candidates (section 3) | Go, in process |
 | Masking | Detect and pseudonymise personal data, restore in answers | In the gateway, with the Microsoft Presidio analyzer (MIT) as a program behind a companion; own recognisers per area |
 | Provider adapters | Map the internal API to provider APIs | Go; one family per form of interface (1.2) |
-| Quality runner | Runs test sets per task type against each admitted model | Go job, weekly and on new model versions |
+| Quality runner | Runs test sets per task type against each admitted model | Go job, weekly and for every new model |
 | Catalogue | Providers, models, capabilities, prices, locations, scores, routing rules | PostgreSQL |
 
 **Language (ADR-0001):** Go, consistent with the other crossings. Provider SDKs are not used in the hot path; adapters speak HTTP directly to keep streaming and timeouts under control.
@@ -51,7 +51,7 @@ flowchart LR
 
 The gateway calls the adapter over `k10.provider.v1`: one decided call to one model, with its certificate and without a token, because the decision about the person is made before. The adapter keeps nothing, repeats nothing and never chooses another model. It has two barriers of its own: it calls only hosts on a list that the operator gives it as a setting (empty by default; `forbidden.provider_host`), and it follows the halts of K14 itself.
 
-**Model servers in the installation** (I-20) are programs that are not ours either. The provider entry then names the certificate of the companion in front of the server (`program`, e.g. `k10-vllm`). The adapter calls it over our TLS, needs neither credential nor list, and nobody else in the installation can reach the models.
+**Model servers in the installation** (I-20) are programs that are not ours either. The provider entry then names the certificate of the companion in front of the server (`program`, e.g. `k10-vllm`) and has the location `local`. K10 refuses one without the other: no address outside can be called part of the installation. The adapter calls it over our TLS, needs neither credential nor list, and nobody else in the installation can reach the models.
 
 ### 1.2 Calls to providers
 
@@ -129,7 +129,7 @@ Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (
 
 ### 3.1 Phase 1: filter (hard limits)
 
-For each model in the catalogue that is not withdrawn, and whose provider is not:
+For each model in the catalogue that is not withdrawn, and whose provider is not. A provider with the location `local` and without `program`, which only an entry from before can be (5.1), gets no call either; the health report names it (`providers`) and says what to do:
 
 1. Admitted in K04 for this area (cached ≤ 60 s; an event of K04 ends an answer earlier). The data classes of the admission narrow those of the catalogue entry. A model that the data class of the call is not left for is out at once.
 2. K03 `model.use` with the call's data class, principal, agent and purpose → allow (batched over all candidates in one `DecideBatch`). K03 is told only the data classes that remain after 1, and has the last word about every model that is still possible.
@@ -194,7 +194,7 @@ The limit of the first part holds for every attempt, and no later pause may be l
 
 ### 3.5 Passages
 
-The gateway puts the passages of `context` into one message of role `user`: right before the last one of that role, or after the instructions if there is none, so it never parts a proposal from its answer. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID, or its number if it has none, and a mark that is random per call, so no passage can end itself or pretend to be another one. Messages of role `system` come only from the caller and only at the beginning.
+The gateway puts the passages of `context` into one message of role `user`: right before the last one of that role, or after the instructions if there is none, so it never parts a proposal from its answer. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID, or its number if it has none, and a mark that is random per call, so no passage can end itself or pretend to be another one. Every model of a call gets the same mark, and masking changes neither these lines nor the ID (4.1). Messages of role `system` come only from the caller and only at the beginning.
 
 ### 3.6 Evidence
 
@@ -205,7 +205,7 @@ K10 writes two `f.model` for every provider that gets the call: one before, beca
 | `sent` | Before anything goes to the provider. It has the model, the provider, the data class and `sent_hash`. The other results belong to an end |
 | `complete` | The answer that the caller got |
 | `broken` | The answer broke off (`reason` says why) |
-| `stopped` | Ended by a halt, the caller or its deadline |
+| `stopped` | Ended by a halt, the caller or its deadline; or lost, see below |
 | `failed` | No answer; the next candidate may have followed (`fallbacks` counts them) |
 | `refused` | One entry without a provider and without one before it: no model may or can take the call, and nothing has left. The problem that the caller gets refers to it |
 
@@ -213,7 +213,22 @@ K10 writes two `f.model` for every provider that gets the call: one before, beca
 
 **An end names its beginning** in `refers_to`, and this reference is also its key at K13, so a call has one end. When K13 confirms the beginning too late, there is a beginning although nothing was sent; it says that the provider may have the data, not that it has.
 
-**The end of a call whose token does not count any more.** The access of a person or an agent can end while a model works. K02 then gives K10 no token for K13, or K13 refuses the one that K10 has. The data may have left all the same, so K10 writes the ends once more on its own account. Such an entry names nobody and has no area (K13 LLD, L13-5); the beginning that it refers to has both. So an auditor of the area sees such a call without its end until L13-5 is decided. K10 does the same when K02 does not answer, or K13 cannot check the token. The caller gets `k10.halted.call_unproven` and no answer, and the step of an agent is `failed`. If the access ends before a provider got anything, K10 writes the result of an agent's step in the same way; for a person there is nothing to prove then. When K13 itself does not answer, K10 does not try again. Then the beginning stays without an end, as it does when K10 dies in the middle of a call; section 11 says what is missing for that.
+**The end of a call whose token does not count any more.** The access of a person or an agent can end while a model works. K02 then gives K10 no token for K13, or K13 refuses the one that K10 has. The data may have left all the same, so K10 writes the ends once more on its own account. Such an entry names nobody and has no area (K13 LLD, L13-5); the beginning that it refers to has both. So an auditor of the area sees such a call without its end until L13-5 is decided. K10 does the same when K02 does not answer, or K13 cannot check the token. The caller gets `k10.halted.call_unproven` and no answer, and the step of an agent is `failed`. If the access ends before a provider got anything, K10 writes the result of an agent's step in the same way; for a person there is nothing to prove then. When K13 itself does not answer, K10 does not try again in this call. The call is then lost for now.
+
+**Lost calls.** A beginning stays without an end when an instance dies during the call, when K13 does not confirm the end, or when K13 confirms the beginning too late. So every instance looks into the evidence chain at its start and then about every four minutes, and closes such calls: with the result `stopped`, the reason `k10.internal.lost` and what the beginning says about model, provider and data class, in the run of the call. This entry does not have tokens and cost. K16 has the cost if the answer had come, e.g. when only K13 was away. If the instance died before that, the cost is missing in the budgets as well, and only the bill of the provider shows it; the reservation ends by itself. The provider may have the data, and nobody has got a complete answer. The counter `calls.lost` shows such calls, by provider and model.
+
+- **Only calls on which no instance works any more.** A call has to be older than the longest call of any task type (3.4) with the time for one closing, and five minutes more, together a little over eight minutes. The margin is for the closings of a call with several providers, which can take it to almost four minutes, for clocks that differ and for an instance that stood still. The time comes from the database, so it is the same for all instances. If its clock is ahead of that of K13 by more than the margin, K10 closes calls that are still running; their callers get no answer.
+- **One end.** All instances write the same entry with the same key, so K13 has it once. An instance that comes back after even longer finds that its call has an end already: K13 refuses its own, and its caller gets `k10.halted.call_unproven` and no answer. If its end comes first, that one counts, and the search goes on with the next call. The same holds when a call has an end that the search does not see, because the clock of K13 was set back.
+- **On K10's own account**, so the end names neither a person nor an area; the beginning has both.
+- **Only the current epoch of the chain** (K13 LLD 5.1). After a loss an end can be among what is lost, and then "nobody got a complete answer" would be untrue. So a call that was open when an epoch ended stays without an end for good.
+- **Only `k10` may write these entries** (K13 LLD 2.2), not `k10-adapter`, which talks to systems outside. When K10 finds one by anybody else, it closes no call any more and says so with the notice `lost calls`, which names the entry. New calls go on.
+
+The database keeps until when all calls have their end, so a look reads only what came after that. When one call cannot be closed, the others are, and the time stays where it is. It never goes beyond the newest entry that was read, so a clock of the database that is ahead alone leaves no call out.
+
+**A clock that was set back.** When the clocks of the database and of K13 were ahead together and somebody corrects them, calls that begin then can have an earlier time than what was settled before. A look notices that, because the settled time is newer than any look leaves it: at most now less the time that a call has to be old. The look then goes a day back and says so with the notice `lost calls`, and the next one reads that day again; reading twice does no harm. To notice it in time, the instances look twice in the time that a call has to be old. Two cases are left, in which a lost call stays without its end (L10-8):
+
+- All instances end after the correction and before one of them has looked, and the next look comes when the clock has passed the old settled time again, or more than a day after the call.
+- The clock of K13 falls behind that of the database by more than the time that a call has to be old (K13 LLD, L13-13).
 
 The rule holds for every provider, also for a model server in the installation: K10 knows only from its catalogue where a provider is, and an auditor should not have to rely on that.
 
@@ -253,7 +268,7 @@ Masking replaces each detected value with a stable placeholder per call (`<PERSO
 
 ### 4.1 How it works
 
-- **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay.
+- **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay. The gateway puts the lines around the passages (3.5) there only after the search: the program can take a random mark for a name, and it judges the same mark differently in its two lines. The model would then not know where a passage ends, or could not name it, and an answer that a source has would be missing.
 - **Once for a call.** The gateway asks the program when the first model needs the mask, and every later model gets the same masked version. For a model that needs none it asks nobody.
 - **In every language of the installation.** A text can have several, so the program looks at each text once for every language that the configuration of the installation names (`masking.languages` in `k10.configuration.v1`; without it German and English). All findings count together, and those that overlap are one value. Whatever the program finds besides the five kinds with a name (`PERSON`, `EMAIL`, `PHONE`, `IBAN`, `ADDRESS`) becomes an `ID`. Cities, companies and dates alone stay, because an answer needs them.
 - **What only the installation knows.** Customer, contract or case numbers have a form that only the operator can tell. It is a regular expression in `masking.patterns` of `k10.configuration.v1`, for one area or for all. The gateway looks for it itself, in the same texts and in addition to the program, and what fits becomes an `ID`. The expressions are those of RE2, so no text can make the search slow. With one that cannot be read the gateway does not start: a pattern left out would let personal data go. Patterns alone are no mask; without the program nothing is masked.
@@ -274,14 +289,16 @@ Masking replaces each detected value with a stable placeholder per call (`<PERSO
 | `routing_rule` | area, group or user, task type, mode, allow and deny lists, quality floor |
 | `quality_score` | model, task type, test set version, score, measured at |
 
-Test sets per task type are versioned in the repository (demo data set, ADR-0009). A new model version starts with no score and is used only for `fixed:` calls until it has been measured. The state of a model is `measuring` until its version has a result, then `available`; only `withdrawn` is a decision of a person.
+Test sets per task type are versioned in the repository (demo data set, ADR-0009). A new version of a model is a model of its own (5.1). It starts with no score and is used only for `fixed:` calls until it has been measured. The state of a model is `measuring` until it has a result, then `available`; only `withdrawn` is a decision of a person.
 
 ### 5.1 Administration
 
 - **Right:** K03 action `model.manage` on `ModelCatalogue::"installation"` (providers, models) or `ModelCatalogue::"area/<area>"` (routing rules of the area of the token), by default for the IDM group `model-admins` (`default.model.admins-manage`), never for agents. The view is part of K01. Admitting a model stays with K04, and what it may receive with K03: an entry in the catalogue alone lets nothing through.
 - **Changes** name the revision they are based on (`If-Match`). If somebody else was faster, nothing changes (`k10.conflict.revision`). Rules of an area are replaced as a whole.
 - **K10 refuses an entry that does not fit:** a model of an unknown provider, a text model without a price for its output, a rule about a model or provider that is not in the catalogue, an endpoint with a user name or a query. A misspelt name in a deny-list would otherwise deny nothing.
-- **Nothing is deleted.** A provider or model is withdrawn, because evidence refers to it.
+- **What was admitted stays what it is.** K04 admits a model by its ID in this catalogue, and counts provider, version and location as rights that need a new admission ([K04 LLD 2.2](../K04-registry-marketplace/lld.md)). So K10 changes neither endpoint, program, family or location of a provider, nor provider, name at the provider or version of a model (`k10.conflict.needs_new_entry`), also not while the entry is withdrawn. Otherwise the admission, the data classes and the quality results of the old one would hold for another host, and one person could send restricted texts there. What can change is the rest: the credential, the contract flags (`no_training`, `retention_days`), the list of hosts for the network, abilities, sizes and prices, data classes within the admission, and the state. Whoever has admitted a model because of a contract flag is not asked again when it changes.
+- **Another address, another version:** a new provider or model under a new ID, its admission in K04, the routing rules, and then the old one is withdrawn. Until the admission nothing goes to the new one, and the old one works as long as nobody withdraws it. For vectors this needs a new index (K09 LLD 3.1), because nobody has shown that both give the same ones.
+- **Nothing is deleted.** A provider or model is withdrawn, because evidence refers to it. To withdraw a provider works also when its entry would no longer be taken today.
 - **Evidence first** (I-03): K10 writes `k10.catalogue` while the transaction of the change is still open and commits only with the reference of the entry. So nothing decides about a call that is not evidenced. If the commit itself fails, the entry stands for a change without effect, and the repeated request writes the next one. The event `k10.model.changed`, `k10.provider.changed` or, for the rules of an area, `k10.rules.changed` is stored in the same transaction and names the entry.
 - **Who was refused can ask again.** Whether a model is left for a call (3.1) depends on the catalogue, on the rules of the area, on the admission in K04 and on K03. Whoever keeps a refusal, like K09 for its vectors, follows the events of K10 and K04 about them. Such an event says only that another answer is possible. A change of the policies of K03 is not among them.
 - Every call reads catalogue and rules from the database, so a change takes effect with the next call and no instance works with an old copy.
@@ -294,7 +311,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 - **Rules decide what is right, never another model:** what an answer has to say, what it must not say, and how long it may be. The same answer always gets the same score. An answer that is cut off or withheld by a filter is wrong.
 - **When:** at the start and then every five minutes the runner reads the catalogue. It measures a model that has no result for its version and the version of the set, or one that is a week old (K10-D5).
 - **How:** with `generate` and `fixed:<model>`, the data class `public`, the purpose `operations` and a token that K02 gives the component itself (client credentials). So admission, access decision, rules, masking, budget and evidence are those of every call; the area of the token pays. The questions of a set and the result are one run.
-- **No result without all answers.** If a question cannot be asked, the set ends without a result. The unit says why in its health report and leaves the model alone for an hour. The last result stays; a new version has none and can only be used where it is named.
+- **No result without all answers.** If a question cannot be asked, the set ends without a result. The unit says why in its health report and leaves the model alone for an hour. The last result stays; a new model has none and can only be used where it is named.
 - **Not measured** are `image`, `embed`, `rerank` and speech. An area names its model for them with a `fixed:` rule.
 
 ---
@@ -308,7 +325,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Timeouts | Per task type (3.4) |
 | Egress | Only `k10-adapter` may reach provider hosts (network rule plus its own list of hosts, 1.1) |
 | Secrets | Provider credentials in K18, owner `k10-adapter`, rotated per provider policy. The adapter keeps the current version in memory, reads it again after its time, on `k18.secret.changed`, and once per minute at most when a provider refuses it |
-| Measurements | `providers.duration`: calls to providers by provider, operation and code. `costs.uncommitted`: calls whose cost K16 did not take, by model and code. `masking.duration`: the search for personal data of a call, by outcome |
+| Measurements | `providers.duration`: calls to providers by provider, operation and code. `costs.uncommitted`: calls whose cost K16 did not take, by model and code. `calls.lost`: calls without an end that K10 has closed, by provider and model (3.6). `masking.duration`: the search for personal data of a call, by outcome |
 | Local models | vLLM (Apache-2.0) with OpenAI-compatible API on GPU nodes, behind a companion (1.1); optional |
 
 ---
@@ -319,7 +336,8 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 |---|---|
 | K03 or K04 unreachable | Halt (503); never route without the data class decision and the admission |
 | K16 unreachable | Halt for budgeted calls; configurable grace (default 0) |
-| K13 unreachable | Before the call: halt, nothing is sent (`k10.halted.evidence`). After it: no answer (`k10.halted.call_unproven`), and the entry before the call remains (3.6) |
+| K13 unreachable | Before the call: halt, nothing is sent (`k10.halted.evidence`). After it: no answer (`k10.halted.call_unproven`), and the entry before the call remains until K13 answers and K10 closes the call (3.6) |
+| K10 dies during a call | The caller gets no answer. The next look of an instance closes the call (3.6) |
 | The token of the person or agent ends during a call | No answer (`k10.halted.call_unproven`). K10 writes the end on its own account (3.6) |
 | Database of K10 unreachable | `k10.unavailable.provider` before anything else happens. The token of a step whose use nobody can note is not used |
 | K16 does not take the commit after an answer | The caller gets the answer. The amount is in `f.model`; an error in the log with the run and the counter `costs.uncommitted` say that K16 misses it. The reservation ends by itself |
@@ -336,7 +354,8 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 
 - No prompts or answers in logs; evidence holds hashes only.
 - Provider credentials never leave `k10-adapter`; callers cannot pass their own keys. Agents hold approvals only, never a provider key (I-22).
-- An administrator who changes the endpoint of a provider cannot send data or a credential to a host of their own: the host must be on the operator's list too, which only the installation's configuration sets.
+- An administrator who adds a provider cannot send data or a credential to a host of their own: the host must be on the operator's list too, which only the installation's configuration sets.
+- The list does not say for which data a host was cleared; the admission does. That is why an address is never changed but added as a new provider, whose models a second person admits (5.1).
 - Tool calls proposed by models are returned to the caller as proposals; K10 never executes tools (that is K11).
 - Response size and token limits per call protect budgets and downstream components.
 - The token of a step counts once for all instances together. K10 keeps its ID until an hour after its end, because an expired token is refused anyway.
@@ -348,12 +367,12 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Level | Content |
 |---|---|
 | Routing | Every data class against every provider location: a disallowed combination never reaches the adapter |
-| Masking | Labelled test set against the real program, recall per entity type; round trip restoration, also in parts; personal data in every place of a call never reaches the adapter |
+| Masking | Labelled test set against the real program, recall per entity type; round trip restoration, also in parts; personal data in every place of a call never reaches the adapter; the lines around passages stay whatever the program finds |
 | Budget | Reservation refused → cheaper candidate or error; no overspend under concurrency |
 | Steps | A token used twice, also at the same time; every kind of mismatch; a result for every way in which a call can end |
 | Fallback | Simulated provider errors, circuit breaker states |
 | Contract | OpenAPI against implementation; adapters against stand-ins of the providers that stream, break off, are slow, refuse and send nonsense |
-| Halt and evidence | A halt ends a running stream; without K13 nothing is sent; every provider that got the data has its entry from before the call and one end, also when the person is suspended or K13 fails in between, for whole answers, streams and steps |
+| Halt and evidence | A halt ends a running stream; without K13 nothing is sent; every provider that got the data has its entry from before the call and one end, also when the person is suspended or K13 fails in between, for whole answers, streams and steps; a call without an end is closed once, by several instances too, and never while one can still work on it |
 | Quality | Test sets per task type produce scores used by routing |
 
 ---
@@ -369,6 +388,9 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | L10-5 | An image is a reference (`image_ref`), but no contract says from whom K10 gets it, nor where it puts one that a model made | Until then requests with an image and the task type `image` are answered with `k10.unavailable.not_built` |
 | L10-6 | The published image of the Presidio analyzer has a language model for English only, and a program in an installation cannot fetch one. With one model for each language, the English one takes many German words for names (measured, `services/k10-masking`) | One model for several languages, `xx_ent_wiki_sm` of spaCy (11 MB, MIT), together with the published image in an image of our own, which is built, pinned and published like every other image of the platform. It found every name in both test sets, took four other words for names, reads each text once and holds half the memory of the English model. It was not made for Estonian, for which spaCy has no model; that needs a test set of its own |
 | L10-7 | The aim of 95 % for names (4) is reached with the invented sentences of the tests. For persons in their own texts, the makers of the language models give 93 % for `en_core_web_lg` and 90 % for `xx_ent_wiki_sm` | A public set of labelled texts as a second measure, and its result in the documents for the operator. Texts that must not leave have a data class that keeps them inside in any case |
+| L10-8 | Until where every call has its end is a time (3.6). After a clock was set back, two cases are left in which a lost call stays without its end | Keep the epoch and the number of the first entry that is not settled instead: numbers only grow within an epoch, whatever a clock does. It needs a search by number in the current epoch, and a beginning for databases that have only the time. One change for K05 and K10, because both use `libs/go-trust/lost` |
+| L10-9 | A new provider can name the credential of another one. The key of one host then goes to another, though only to one on the operator's list | One credential for one provider: K10 refuses a reference that another entry has, also a withdrawn one |
+| L10-10 | K04 can admit a model before K10 has it, and nobody compares provider, version and location with the manifest. The address is not in the manifest, so whoever admits does not see where texts go | K04 asks K10 at the admission for what the catalogue has, refuses a model that is missing or differs, and shows the address. Until then the people compare (installation guide, step 11) |
 
 ---
 
@@ -381,7 +403,7 @@ Where the code knowingly differs from this design.
 | Speech and images (2) | `POST /v1/transcriptions`, `POST /v1/speech`, the task type `image` and messages with images are answered with `k10.unavailable.not_built` | Speech belongs to stage 4 (2.1); for images see L10-5 |
 | Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
-| Every call gets its end (3.6) | A call has none when K10 dies in the middle of it, or when K13 is away at its end. The entry before the call says that the provider may have the data, but nobody looks for such entries | Another instance closes them; that comes next |
+| A step of an agent has a `t.step` (3.3) | A step whose call is lost (3.6) has none | The entry before the call does not name the plan and the step. So the agent has nothing to cite for a second attempt (K02 LLD part 2, 5), and its plan ends at its deadline |
 | K21 hears of refused step tokens (3.6) | Only `t.step` says it | The event is newer than this part of the code |
 | Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
 | At most 150 ms more with masking (6) | Holds for calls with up to about 5,000 bytes of text in one language | The program reads about 35,000 bytes per second and language (4.1). More workers help when many calls come at once, but not a single long one |

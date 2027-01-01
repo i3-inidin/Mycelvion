@@ -5,6 +5,7 @@ package execution_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"log/slog"
 	"slices"
 	"testing"
@@ -72,7 +73,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	connected, err := installation.New([]string{"example.org"},
 		[]installation.Tool{{
-			ID: "mail-gateway", Adapter: "k11-adapter-smtp",
+			ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: true,
 			Guardian: &installation.Guardian{Name: "k20-smtp", Endpoint: "smtp://k20-smtp:465"},
 		}},
 		[]installation.Target{{
@@ -268,6 +269,18 @@ func (w *world) Release(context.Context, wire.ID) { _ = w.ask("release") }
 
 func (w *world) Declaration(context.Context, wire.ID) (declaration.Declaration, error) {
 	return w.declared, w.ask("declaration")
+}
+
+func (w *world) Execution(context.Context, wire.ID) (execution.Execution, error) {
+	err := w.ask("execution")
+	if w.known == nil {
+		return execution.Execution{}, declaration.ErrUnknown
+	}
+	return *w.known, err
+}
+
+func (w *world) Parameters(context.Context, wire.ID) (jsontext.Value, error) {
+	return []byte(toBen), w.ask("parameters")
 }
 
 func (w *world) Known(context.Context, string, string) (execution.Execution, bool, error) {

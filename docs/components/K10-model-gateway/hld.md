@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (what is proven before and after a call, 5; interfaces, 4) |
+| **Status** | Draft |
 | **Build stage** | 1 (complete, ADR-0013) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K10, 3.1 F5, I-02, I-03, I-07, I-14, I-19, I-20; [ADR-0007](../../decisions/ADR-0007.md), [ADR-0013](../../decisions/ADR-0013.md), [ADR-0017](../../decisions/ADR-0017.md); [K03 LLD](../K03-access-decision/lld.md), [K16 HLD](../K16-costs/hld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -64,7 +64,7 @@ K10 is **crossing 2**: the only route from the platform to any model. It is prov
 | K10-D2 | **Two-phase routing:** hard filter (data class, admission, capability, context, budget) then scoring (quality per task type, cost, latency, health) | Hard limits can never be traded against price or quality |
 | K10-D3 | **Masking by reversible pseudonymisation** per call, using Microsoft Presidio (MIT) recognisers plus area-specific patterns | Personal data does not leave the installation for providers that are not allowed to receive it; answers stay readable |
 | K10-D4 | **Budget reservation before the call**, commit after (K16) | Hard stop without overshooting by long answers |
-| K10-D5 | **Quality scores from our own test sets** per task type, refreshed weekly and on every new model version | Automatic routing needs measured quality, not vendor claims |
+| K10-D5 | **Quality scores from our own test sets** per task type, refreshed weekly and for every new model | Automatic routing needs measured quality, not vendor claims |
 
 ## 7. Risks
 

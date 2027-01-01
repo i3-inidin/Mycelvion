@@ -35,6 +35,9 @@ const (
 	grounds = "Smith has filed a suit"
 )
 
+// stranger is a pseudonym that K02 does not know, e.g. one with a typing error.
+const stranger wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp49"
+
 // proposal is a hold on data of K12 and K16 about some people.
 func proposal(persons ...wire.Pseudonym) map[string]any {
 	return map[string]any{"case_reference": matter, "persons": persons, "holders": []string{"k16", "k12"}}
@@ -69,8 +72,7 @@ func (s *stage) decided(person wire.Pseudonym, id wire.ID, decision, state strin
 func (s *stage) kept(component string, person wire.Pseudonym) string {
 	s.t.Helper()
 	var found []map[string]any
-	query := client.Input{Query: url.Values{"pseudonym": {string(person)}}}
-	if code := s.ask(component, "checkLegalHolds", query, &found); code != "" {
+	if code := s.ask(component, "checkLegalHolds", about(person), &found); code != "" {
 		s.t.Fatalf("legal holds of %s: %q", person, code)
 	}
 	lines := make([]string, len(found))
@@ -235,7 +237,6 @@ func TestWhoSeesTheRegister(t *testing.T) {
 // Somebody who has left has no area at K02 any more. Their data can be kept all the same.
 func TestWhoCanBeNamed(t *testing.T) {
 	s := start(t)
-	const stranger wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp49"
 	s.directory.know(mats, "erased")
 	over := proposal(mia)
 	over["review_due"] = wire.At(s.now())

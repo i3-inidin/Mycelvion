@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 
@@ -45,20 +47,31 @@ type Catalogue struct {
 	store    *store.Store
 	problems *problem.Catalogue
 	prover   Prover
+	// misplaced are the providers that get no call because of their entry, as the last reading has found them.
+	misplaced atomic.Pointer[[]string]
 }
 
 // Open connects the unit with its database and brings the schema to this version.
 func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
-	steps, err := fs.Sub(migrations, "migrations")
+	steps, err := Migrations()
 	if err != nil {
-		return nil, fmt.Errorf("read migrations: %w", err)
+		return nil, err
 	}
 	return store.Open(ctx, base, steps, "")
 }
 
+// Migrations returns the steps to the schema of this version.
+func Migrations() (fs.FS, error) {
+	steps, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("read migrations: %w", err)
+	}
+	return steps, nil
+}
+
 // NewCatalogue returns the catalogue in a database.
 func NewCatalogue(database *store.Store, problems *problem.Catalogue, prover Prover) *Catalogue {
-	return &Catalogue{database, problems, prover}
+	return &Catalogue{store: database, problems: problems, prover: prover}
 }
 
 // Read returns the catalogue with the rules of an area.
@@ -84,7 +97,30 @@ func (c *Catalogue) Read(ctx context.Context, area wire.Area) (*catalogue.View, 
 	if err != nil {
 		return nil, err
 	}
+	c.look(view.Providers)
 	return view, nil
+}
+
+// look keeps the names of the providers that get no call because of their entry.
+func (c *Catalogue) look(providers []catalogue.Provider) {
+	var found []string
+	for _, provider := range providers {
+		if provider.State != catalogue.Withdrawn && provider.Misplaced() {
+			found = append(found, provider.ID)
+		}
+	}
+	c.misplaced.Store(&found)
+}
+
+// Misplaced says for the health report which providers get no call because of their entry, and what to do.
+func (c *Catalogue) Misplaced() error {
+	found := c.misplaced.Load()
+	if found == nil || len(*found) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s: the location is local, but no program of the installation is named, so no call goes "+
+		"there; withdraw the provider and add a new one with its program or its real location",
+		strings.Join(*found, ", "))
 }
 
 // Change carries out a request in one transaction. A repeat with the same Idempotency-Key gets the

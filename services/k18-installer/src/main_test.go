@@ -162,21 +162,21 @@ func TestTheCommandLineHasToBeUnderstood(t *testing.T) {
 	right, kept := s.description(), s.file("report.json", []byte("the last one"))
 	whole := []string{"-bundle-key", s.key, "-credential", s.credential}
 	for sentence, arguments := range map[string][]string{
-		"say what to do":                    {},
-		"There is one command: readiness":   {"install", right},
-		"name the file of one installation": {command},
-		"read a file":                       {command, right + ".gone"},
-		"the file about the installation: ": {command, s.key},
-		"k22 stands twice in the file":      {command, twice},
-		"the installation has no k22":       {command, alone},
-		"the option -bundle-key is missing": {command, right},
-		"the check needs a credential":      {command, "-bundle-key", s.key, right},
-		"bundle key is not PEM":             {command, "-bundle-key", s.credential, right},
-		"R-12, R-13, R-14, R-17, R-18":      {command, "-confirm", "R-01=all good", right},
-		"say where the record for R-12 is":  {command, "-confirm", "R-12", right},
-		"flag provided but not defined":     {command, "-repair", right},
-		"make a file for the report: ":      append(append([]string{command, "-report", kept}, whole...), right),
-		"the check has no certificate: ":    append(append([]string{command, "-state", nowhere}, whole...), right),
+		"say what to do":                     {},
+		"transport, prepare and readiness; ": {"install", right},
+		"name the file of one installation":  {command},
+		"read a file":                        {command, right + ".gone"},
+		"the file about the installation: ":  {command, s.key},
+		"k22 stands twice in the file":       {command, twice},
+		"the installation has no k22":        {command, alone},
+		"the option -bundle-key is missing":  {command, right},
+		"the program needs a credential for": {command, "-bundle-key", s.key, right},
+		"bundle key is not PEM":              {command, "-bundle-key", s.credential, right},
+		"R-12, R-13, R-14, R-17, R-18":       {command, "-confirm", "R-01=all good", right},
+		"say where the record for R-12 is":   {command, "-confirm", "R-12", right},
+		"flag provided but not defined":      {command, "-repair", right},
+		"make a file for the report: ":       append(append([]string{command, "-report", kept}, whole...), right),
+		"the check has no certificate: ":     append(append([]string{command, "-state", nowhere}, whole...), right),
 	} {
 		var output, problems bytes.Buffer
 		if returned := run(t.Context(), arguments, &output, &problems); returned != notDone {
@@ -202,6 +202,16 @@ func TestTheProgramSaysWhatItNeeds(t *testing.T) {
 				t.Errorf("there is no %q in\n%s", sentence, &output)
 			}
 		}
+	}
+}
+
+func TestTheHelpOfOneCommandLeavesOutTheOther(t *testing.T) {
+	var output, problems bytes.Buffer
+	if returned := run(t.Context(), []string{"prepare", "-h"}, &output, &problems); returned != pass {
+		t.Errorf("the program returned %d and says %s", returned, &problems)
+	}
+	if text := output.String(); !strings.Contains(text, "-package directory") || strings.Contains(text, "-confirm") {
+		t.Errorf("the help is\n%s", text)
 	}
 }
 

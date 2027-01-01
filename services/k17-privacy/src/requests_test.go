@@ -57,12 +57,13 @@ type dataRequest struct {
 		Justification string `json:"justification"`
 	} `json:"decisions"`
 	Keys []struct {
-		Purpose        string         `json:"purpose"`
-		Retention      string         `json:"retention"`
-		State          string         `json:"state"`
-		Certificate    wire.ID        `json:"certificate"`
-		Executed       wire.Timestamp `json:"executed"`
-		BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
+		Purpose        string           `json:"purpose"`
+		Retention      string           `json:"retention"`
+		State          string           `json:"state"`
+		Certificate    wire.ID          `json:"certificate"`
+		Executed       wire.Timestamp   `json:"executed"`
+		BackupFreeFrom wire.Timestamp   `json:"backup_free_from"`
+		Evidence       wire.EvidenceRef `json:"evidence"`
 	} `json:"keys"`
 	Holders []struct {
 		Component   string    `json:"component"`

@@ -48,10 +48,12 @@ type Signer struct {
 
 	// known is what was kept outside of the installation and is not proven to be in the tree yet. proven is
 	// the last checkpoint whose signatures this process has made or checked itself, and silent says that the
-	// last event could not be sent. Only Run uses them.
+	// last event could not be sent. since is how new the keys of K18 have to be; it is zero except when a look
+	// begins again. Only Run uses them.
 	known  []Known
 	proven Signed
 	silent bool
+	since  time.Time
 
 	mu    sync.Mutex
 	last  Signed
