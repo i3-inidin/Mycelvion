@@ -4,6 +4,7 @@ import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
 import { type Trouble, troubleIn } from "../trouble.ts";
 import { type Memory, SignIn } from "./sign-in.ts";
+import type { Standstill } from "./standstill.ts";
 import { type News, Watch } from "./watch.ts";
 
 /** When a session ends if nobody does anything. */
@@ -24,6 +25,8 @@ export interface Session {
   readonly areas: readonly string[];
   /** The connection to the IDM over which they have signed in, if their sign-in named one. */
   readonly connection?: string;
+  /** What stands still for the person. */
+  readonly halted: readonly Standstill[];
   readonly end: End;
 }
 
