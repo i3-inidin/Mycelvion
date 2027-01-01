@@ -10,6 +10,7 @@
     "starting": "Einen Moment bitte.",
     "areas": {
       "here": "Bereich: {area}",
+      "elsewhere": "Diese Seite zeigt noch den Bereich {area}. Sie sind im Bereich {other}.",
       "change": "Bereich wechseln",
       "heading": "In einem anderen Bereich weitermachen",
       "gone": "Alles in dieser Anwendung gehört jetzt zum Bereich {area}. Wenn Sie wechseln, verschwindet es in jedem Tab, auch was Sie geschrieben und nicht gesendet haben.",
@@ -19,6 +20,12 @@
       "unknown": "Es ist noch nicht bekannt, ob Sie im Bereich {area} oder in {other} sind. Die Anwendung fragt die Plattform danach.",
       "still_here": "Sie sind noch im Bereich {area} und nicht in {other}.",
       "paused": "Wenn nur der Bereich {area} angehalten ist, können Sie in einem anderen weitermachen."
+    },
+    "other_area": {
+      "where": "Sie sind jetzt im Bereich {other}, wahrscheinlich wegen eines anderen Tabs oder Fensters. Was Sie hier eingegeben haben, ist für den Bereich {area} und noch da. Wenn Sie zurückgehen, wechseln Ihre anderen Tabs mit, und was Sie dort geschrieben und nicht gesendet haben, ist weg.",
+      "go_back": "Zurück zu {area}",
+      "go_on": "In {other} weitermachen",
+      "back": "Sie sind wieder im Bereich {area}. Bitte senden Sie es noch einmal."
     },
     "sign_in": "Anmelden",
     "sign_out": "Abmelden",
@@ -436,6 +443,7 @@
       "not_allowed": "Das ist Ihnen nicht erlaubt. Wenn das ein Irrtum ist, kann Ihre Administration helfen.",
       "not_available_yet": "Dieser Teil der Plattform ist in dieser Version noch nicht enthalten.",
       "not_supported": "Dieser Browser oder das Netz dazwischen wird nicht unterstützt. Bitte wenden Sie sich an Ihre Administration.",
+      "other_area": "Die Plattform hat das abgelehnt. Sie sind nicht mehr in dem Bereich, den diese Seite zeigt.",
       "other_session": "Diese Seite gehört zu einer früheren Anmeldung. Bitte laden Sie sie neu.",
       "paused": "Die Plattform ist angehalten. Bitte versuchen Sie es später noch einmal.",
       "queued": "Ihre Anfrage wartet, bis sie an der Reihe ist. Sie müssen nichts tun.",

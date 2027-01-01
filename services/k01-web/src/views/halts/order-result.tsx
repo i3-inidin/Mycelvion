@@ -72,7 +72,8 @@ function resultOf(halt: Halt, person: string): "in_force" | "confirms" | "waits"
       return isOfOther ? "confirms" : "in_force";
     case "waiting":
       return halt.state === "pending" ? "waits" : "changed";
-    default:
+    case "observation":
+    case "over":
       return "changed";
   }
 }

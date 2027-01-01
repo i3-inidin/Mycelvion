@@ -116,6 +116,42 @@ test("an order can be given when nobody can say who may do what or what is halte
   await page.getByText("The halt is in force since").waitFor();
 });
 
+test("an old page can go back to its area and halts it then", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.areas = ["estonia", "latvia"];
+  });
+  await choose(page, "the area estonia");
+  // Another browser window with the same session, of which this page does not hear.
+  k01.area = "latvia";
+  await page.getByRole("button", { name: "Halt this now" }).click();
+  assert.match(await alert(page), /You are not in the area any more that this page shows/);
+  await page.getByText("You are in the area latvia now").waitFor();
+  await page.getByText("This page still shows the area estonia.").waitFor();
+  await page.getByText("Nothing has been halted by this.").waitFor();
+  assert.equal(await page.getByText("You are not allowed").count(), 0);
+  await assertAccessible(page);
+  await page.getByRole("button", { name: "Go back to estonia" }).press("Enter");
+  await page.getByText("You are in the area estonia again.").waitFor();
+  assert.deepEqual([k01.area, k01.brake.halts.length], ["estonia", 0]);
+  assert.equal(await page.getByLabel("Why?").inputValue(), "incident");
+  await page.getByRole("button", { name: "Halt this now" }).click();
+  await page.getByText("The halt is in force since").waitFor();
+  assert.equal(k01.brake.halts[0]?.target, "estonia");
+});
+
+test("whoever goes on in the other area gets the page of that one", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.areas = ["estonia", "latvia"];
+  });
+  await choose(page, "the area estonia");
+  k01.area = "latvia";
+  await page.getByRole("button", { name: "Halt this now" }).click();
+  await page.getByRole("button", { name: "Go on in latvia" }).click();
+  await page.getByText("Area: latvia").waitFor();
+  await choose(page, "the area latvia");
+  assert.equal(await page.getByRole("alert").count(), 0);
+});
+
 test("whoever may not halt anything is not asked for it", async (t) => {
   const { page } = await open(t, (k01) => {
     k01.brake.scopes = { decided: true, order: [], release: ["agent"] };

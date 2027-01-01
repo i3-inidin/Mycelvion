@@ -3,7 +3,7 @@
 
 import { Changing } from "../changing.ts";
 import type { Count } from "../messages/inbox.ts";
-import { type Trouble, troubleIn } from "../trouble.ts";
+import { Trouble, troubleIn, type TroubleText } from "../trouble.ts";
 import type { Session, Sessions } from "./access.ts";
 import { isSame, type Standstill } from "./standstill.ts";
 import { Whereabouts } from "./whereabouts.ts";
@@ -25,6 +25,12 @@ const GRACE = 5_000;
 
 /** Milliseconds for which another tab waits at most for K01 when it goes on with the session. */
 const OTHERS = 30_000;
+
+/**
+ * What K01 says to somebody who wants something of an area in which they are not: that they may not
+ * do it, or that there is no such thing.
+ */
+const REFUSALS: ReadonlySet<TroubleText> = new Set(["not_allowed", "check_input"]);
 
 /** Milliseconds by which a timer can be early or late against the clock. */
 const MARGIN = 1_000;
@@ -84,6 +90,8 @@ interface Round {
   othersUntil: number;
   /** Why the person could not go on the last time. */
   trouble?: Trouble | undefined;
+  /** Whether the page stays although the person is in another area, until they have decided. */
+  isStaying: boolean;
 }
 
 /** Watches over the session. A look never lets it live longer; only the person can do that. */
@@ -94,6 +102,8 @@ export class Watch {
   readonly glimpse = new Changing<Glimpse | undefined>(undefined);
   /** What is known about the area in which the person is. */
   readonly area = new Whereabouts();
+  /** The area in which the person is, as long as the page stays although it shows another one. */
+  readonly elsewhere = new Changing<string | undefined>(undefined);
   /** What stands still for the person, as far as K01 has said it last. */
   readonly halted = new Changing<readonly Standstill[]>([]);
   readonly #sessions: Sessions;
@@ -109,7 +119,8 @@ export class Watch {
   /** Begins to watch over a session that K01 has just described. */
   begin(session: Session): void {
     this.stop();
-    const round = { session, isLooking: false, hasNews: false, open: 0, othersUntil: 0 };
+    const isQuiet = { isLooking: false, hasNews: false, isStaying: false };
+    const round: Round = { session, ...isQuiet, open: 0, othersUntil: 0 };
     this.#round = round;
     this.area.begin();
     this.halted.set(session.halted);
@@ -123,6 +134,7 @@ export class Watch {
     this.#round = undefined;
     this.state.set({ kind: "quiet" });
     this.glimpse.set(undefined);
+    this.elsewhere.set(undefined);
     this.halted.set([]);
   }
 
@@ -182,7 +194,14 @@ export class Watch {
     const { state } = this.area;
     const before = state.now();
     state.set("changing");
-    const trouble = await this.waitFor(work);
+    const trouble = await this.waitFor(async () => {
+      const session = await work();
+      if (round !== undefined) {
+        // The person has decided where to go on.
+        round.isStaying = false;
+      }
+      return session;
+    });
     if (this.#round !== round) {
       return trouble;
     }
@@ -191,6 +210,40 @@ export class Watch {
     state.set(isKnown ? "known" : "unknown");
     this.wake();
     return trouble;
+  }
+
+  /**
+   * Finds out whether K01 has refused something only because the person is in another area by now.
+   * Another tab can have changed it without this page having heard so. Then the page stays as it
+   * is, so that nothing is lost of what the person wanted there. Returns what to tell them.
+   */
+  async explain(trouble: Trouble): Promise<Trouble> {
+    const round = this.#round;
+    if (round === undefined || !REFUSALS.has(trouble.text)) {
+      return trouble;
+    }
+    round.isStaying = true;
+    try {
+      const { session } = await this.#sessions.glance();
+      round.hasNews = round.isLooking;
+      this.#take(round, session);
+    } catch (thrown) {
+      // Without an answer nothing more is known than that K01 has refused it.
+      troubleIn(thrown);
+    }
+    if (this.#round === round && this.elsewhere.now() !== undefined) {
+      return new Trouble("other_area", trouble.reference, trouble);
+    }
+    round.isStaying = false;
+    return trouble;
+  }
+
+  /** Goes on in the area in which the person is by now, for which the application begins anew. */
+  goOnElsewhere(): void {
+    if (this.#round !== undefined && this.elsewhere.now() !== undefined) {
+      this.stop();
+      this.#guard.changed();
+    }
   }
 
   /**
@@ -272,7 +325,8 @@ export class Watch {
       return false;
     }
     const { person, area, connection } = round.session;
-    if (session.person !== person || session.area !== area) {
+    const isElsewhere = session.area !== area;
+    if (session.person !== person || (isElsewhere && !round.isStaying)) {
       this.stop();
       this.#guard.changed();
       return false;
@@ -281,11 +335,16 @@ export class Watch {
       // Somebody has gone on with the session, so nothing stands in the way any more.
       round.trouble = undefined;
     }
-    round.session = session;
+    round.session = { ...session, area };
     if (session.connection !== connection) {
       this.#guard.signedInOver(session.connection);
     }
-    this.area.confirm();
+    this.elsewhere.set(isElsewhere ? session.area : undefined);
+    if (isElsewhere) {
+      this.area.doubt();
+    } else {
+      this.area.confirm();
+    }
     if (!isSame(this.halted.now(), session.halted)) {
       this.halted.set(session.halted);
     }

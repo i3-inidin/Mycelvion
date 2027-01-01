@@ -48,6 +48,8 @@ class FakeHalts implements Halts {
   gone = 0;
   /** How many times the book has told that something has changed. */
   changes = 0;
+  /** What the person learns when K01 refuses something. */
+  refusal: TroubleText = "not_allowed";
 
   constructor(halts: Halt[]) {
     this.halts = halts;
@@ -282,8 +284,10 @@ test("the same order goes out again with the same key until it has an answer", a
   assert.deepEqual(stateOf(book), ["failed", true]);
   k01.failing.set("order", "undecided");
   await ordering.send({ ...ORDER });
-  assert.deepEqual(stateOf(book), ["failed", false]);
+  // The refusal of the repeat says nothing about the first one, which can have arrived.
+  assert.deepEqual(stateOf(book), ["failed", true]);
   await ordering.send({ ...ORDER, effect: "read_only" });
+  assert.deepEqual(stateOf(book), ["failed", false]);
   k01.failing.clear();
   await ordering.send({ ...ORDER, effect: "read_only" });
   assert.deepEqual(stateOf(book), ["done", undefined]);
@@ -299,6 +303,19 @@ test("the same order goes out again with the same key until it has an answer", a
   ordering.forget();
   assert.deepEqual(stateOf(book), ["none", undefined]);
   assert.equal(k01.changes, 2);
+});
+
+test("whoever is in another area by now learns that, and not that they have no right", async () => {
+  const { book, k01 } = bookWith([haltWith("1")]);
+  await book.look();
+  k01.refusal = "other_area";
+  k01.failing.set("order", "not_allowed").set("release 1 1", "not_allowed");
+  await book.ordering.send(ORDER);
+  const order = book.ordering.state.now();
+  assert.ok(order.kind === "failed" && !order.isUncertain);
+  assert.equal(order.trouble.text, "other_area");
+  await book.release(haltWith("1"), CONSENT);
+  assert.equal(book.state.now().failure?.trouble.text, "other_area");
 });
 
 test("a halt can be ordered when nobody can say what is halted", async () => {
@@ -371,8 +388,12 @@ function stateOf({ ordering }: HaltBook): [string, boolean | undefined] {
 /** Returns the book of a person over a K01 with some halts. */
 function bookWith(halts: Halt[]): { readonly book: HaltBook; readonly k01: FakeHalts } {
   const k01 = new FakeHalts(halts);
-  const book = new HaltBook(k01, ME, () => {
-    k01.changes += 1;
+  const book = new HaltBook(k01, ME, {
+    changed: () => {
+      k01.changes += 1;
+    },
+    explain: (trouble) =>
+      Promise.resolve(trouble.text === "not_allowed" ? troubleOf(k01.refusal) : trouble),
   });
   return { book, k01 };
 }

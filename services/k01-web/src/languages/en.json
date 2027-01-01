@@ -10,6 +10,7 @@
     "starting": "One moment, please.",
     "areas": {
       "here": "Area: {area}",
+      "elsewhere": "This page still shows the area {area}. You are in the area {other}.",
       "change": "Change the area",
       "heading": "Go on in another area",
       "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
@@ -19,6 +20,12 @@
       "unknown": "It is not known yet whether you are in the area {area} or in {other}. The application is asking the platform.",
       "still_here": "You are still in the area {area}, not in {other}.",
       "paused": "If only the area {area} is paused, you can go on in another one."
+    },
+    "other_area": {
+      "where": "You are in the area {other} now, probably because of another tab or window. What you have entered here is for the area {area}, and it is still there. If you go back, your other tabs come along, and what you have written there and not sent is gone.",
+      "go_back": "Go back to {area}",
+      "go_on": "Go on in {other}",
+      "back": "You are in the area {area} again. Please send it once more."
     },
     "sign_in": "Sign in",
     "sign_out": "Sign out",
@@ -436,6 +443,7 @@
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
       "not_supported": "This browser or the network in between is not supported. Please ask your administrator.",
+      "other_area": "The platform has refused this. You are not in the area any more that this page shows.",
       "other_session": "This page belongs to an earlier sign-in. Please load it again.",
       "paused": "The platform is paused. Please try again later.",
       "queued": "Your request is waiting for its turn. You do not have to do anything.",

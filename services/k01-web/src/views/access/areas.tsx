@@ -34,6 +34,7 @@ export function Areas({ access, opening, session }: AreasProps) {
   const isOpen = timesOpened > 0;
   const isMoving = wish !== undefined && wish.trouble === undefined;
   const isKnown = useChanging(access.watch.area.state) === "known";
+  const other = useChanging(access.watch.elsewhere);
 
   async function goTo(to: string): Promise<void> {
     setWish({ to });
@@ -44,7 +45,11 @@ export function Areas({ access, opening, session }: AreasProps) {
 
   return (
     <>
-      <p>{filled(texts.here, { area })}</p>
+      <p>
+        {other === undefined
+          ? filled(texts.here, { area })
+          : filled(texts.elsewhere, { area, other })}
+      </p>
       <button
         aria-disabled={isMoving}
         aria-expanded={isOpen}

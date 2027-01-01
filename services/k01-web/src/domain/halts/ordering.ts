@@ -34,13 +34,24 @@ export interface Ways {
   readonly take: (halt: Halt) => void;
 }
 
+/** What has gone out and has not worked yet. */
+interface Sent {
+  readonly content: string;
+  readonly key: string;
+  /**
+   * Whether an answer was lost. It stays so when a repeat is refused: the refusal does not say what
+   * became of the first one.
+   */
+  isUncertain: boolean;
+}
+
 /** The order of a person. It is sent again only when they want it. */
 export class Ordering {
   /** How it stands. */
   readonly state = new Changing<OrderState>({ kind: "none" });
   readonly #ways: Ways;
-  /** What was sent last and has no answer yet, with its key. */
-  #sent: { readonly content: string; readonly key: string } | undefined;
+  /** What was sent last and has not worked yet. */
+  #sent: Sent | undefined;
 
   constructor(ways: Ways) {
     this.#ways = ways;
@@ -57,16 +68,18 @@ export class Ordering {
     this.state.set({ kind: "sending" });
     const content = JSON.stringify(order);
     if (this.#sent?.content !== content) {
-      this.#sent = { content, key: crypto.randomUUID() };
+      this.#sent = { content, key: crypto.randomUUID(), isUncertain: false };
     }
+    const sent = this.#sent;
     try {
-      const ordered = await this.#ways.send(order, this.#sent.key);
+      const ordered = await this.#ways.send(order, sent.key);
       this.#sent = undefined;
       this.#ways.take(ordered.halt);
       this.state.set({ kind: "done", ...ordered });
     } catch (thrown) {
       const trouble = troubleIn(thrown);
-      this.state.set({ kind: "failed", trouble, isUncertain: UNSURE.has(trouble.text) });
+      sent.isUncertain ||= UNSURE.has(trouble.text);
+      this.state.set({ kind: "failed", trouble, isUncertain: sent.isUncertain });
     }
   }
 

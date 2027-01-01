@@ -12,7 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - People learn two minutes before that their session ends, and can go on with it. After the end nothing personal is left in any tab, and the session has ended at K01 too, or the page says that nobody has confirmed it and tries again. A session that goes on in another tab does not end because of that.
 - People confirm halts as the second person and end them, but only as they have seen them: if a halt has come back meanwhile, the page says why first. The page says whether that has worked, whether nothing has come of it, or that it is not certain.
 - Everybody sees when something is halted, how far it reaches and since when.
-- People halt what they are responsible for. The page says before what will stop, and afterwards whether the halt is in force, waits for a second person, or may stop nothing because nobody knows its target.
+- People halt what they are responsible for. The page says before what will stop, and afterwards whether the halt is in force, waits for a second person, or may stop nothing because nobody knows its target. Whoever is in another area by now than the page shows learns that, and can go back without losing what they have entered.
 - People confirm halts as the second person and end them. The page says whether that has worked, whether nothing has come of it, or that it is not certain.
 - People who are responsible for halts see them on a page of their own, which also opens when nothing else works. It never says that nothing is halted.
 - The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.

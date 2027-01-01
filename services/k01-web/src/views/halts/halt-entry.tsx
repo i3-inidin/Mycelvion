@@ -13,6 +13,7 @@ import {
 import type { Failure, Success } from "../../domain/halts/halts.ts";
 import type { Consent } from "../../domain/halts/release.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
+import { OtherAreaNote } from "../access/other-area.tsx";
 import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
 import { momentOf } from "../times.ts";
@@ -95,6 +96,7 @@ function Failed({ failure }: { readonly failure: Failure }) {
   return (
     <>
       <TroubleNote trouble={failure.trouble} />
+      {failure.trouble.text === "other_area" && <OtherAreaNote />}
       <p>{failed[failure.known]}</p>
     </>
   );
