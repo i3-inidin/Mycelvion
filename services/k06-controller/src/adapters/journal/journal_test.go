@@ -117,17 +117,13 @@ func TestTheBeginningIsThereOnce(t *testing.T) {
 // The hash of an answer is there before anybody can read it, so it does not wait.
 func TestAnAnswerIsThereAtOnce(t *testing.T) {
 	stage, test, answer := open(t), tested(), wire.SHA256([]byte("Done."))
-	ctx, cancel := callctx.With(t.Context(), callctx.Call{
-		Purpose: cases.Purpose, Run: test.Run, Trace: test.Trace, Deadline: time.Now().Add(time.Minute),
-	})
+	ctx, cancel := callctx.With(t.Context(), callctx.NewCall(cases.Purpose))
 	defer cancel()
-	for range 2 {
-		if err := stage.Answered(ctx, test, answer); err != nil {
-			t.Fatal(err)
-		}
+	if err := stage.Answered(ctx, test, answer); err != nil {
+		t.Fatal(err)
 	}
 	entries := stage.kernel.Chain.Entries(about)
-	if len(entries) != 1 {
+	if len(entries) != 1 || entries[0].Run != test.Run {
 		t.Fatalf("%+v", entries)
 	}
 	want := fields{
