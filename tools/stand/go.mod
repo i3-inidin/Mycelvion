@@ -48,6 +48,7 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../../libs/go-problem
 	github.com/i3-inidin/Mycelvion/libs/go-service => ../../libs/go-service
 	github.com/i3-inidin/Mycelvion/libs/go-standins => ../../libs/go-standins
+	github.com/i3-inidin/Mycelvion/libs/go-store => ../../libs/go-store
 	github.com/i3-inidin/Mycelvion/libs/go-trust => ../../libs/go-trust
 	github.com/i3-inidin/Mycelvion/libs/go-wire => ../../libs/go-wire
 )

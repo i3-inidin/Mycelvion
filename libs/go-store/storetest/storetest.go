@@ -126,6 +126,14 @@ func Settings(t *testing.T, installation *servicetest.Installation) map[string]s
 	}
 }
 
+// Administrator returns the address of the server and the password of its administrator postgres, for tests of
+// whoever prepares databases. All tests of a process share the server.
+func Administrator(t *testing.T, installation *servicetest.Installation) (address, password string) {
+	t.Helper()
+	server := launch(t, installation)
+	return server.Address, server.password
+}
+
 // Open returns a store with the given migrations, for tests of an adapter without its unit.
 func Open(
 	t *testing.T, installation *servicetest.Installation, migrations fs.FS, options ...store.Option,
