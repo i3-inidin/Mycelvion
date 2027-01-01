@@ -70,8 +70,8 @@ func (p *Preparation) options(flags *flag.FlagSet) {
 }
 
 // complete reads the file about the installation and checks the options.
-func (p *Preparation) complete(path string) error {
-	if err := p.read(path, administrator); err != nil {
+func (p *Preparation) complete(arguments []string) error {
+	if err := p.read(arguments, administrator); err != nil {
 		return err
 	}
 	switch {

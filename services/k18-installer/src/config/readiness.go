@@ -65,6 +65,6 @@ func byPeople() string {
 }
 
 // complete reads the file about the installation and checks that the check can get its certificate.
-func (r *Readiness) complete(path string) error {
-	return r.read(path, checker)
+func (r *Readiness) complete(arguments []string) error {
+	return r.read(arguments, checker)
 }

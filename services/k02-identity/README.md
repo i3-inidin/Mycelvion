@@ -78,7 +78,7 @@ The configuration is a JSON document of the contract [`k02.configuration.v1`](..
 
 `audiences` says for which components each one gets tokens, by the name in its certificate. It changes with a release, not with a decision of the operator, and K02 does not start without it.
 
-Update the list **before** the units of a new release start: a call that it lacks is refused with `invalid_target`. No command prints it yet (K02 LLD, L02-25). Until then, take it from the descriptions of the release, the files `services/*/unit.json` and `services/*/unit.<part>.json`. Each one whose `calls` is not empty gives an entry: `name` is its `workload`, and `for` has the numbers of the contracts in `calls`, each once. For example, `"calls": ["k02.identity.v1", "k09.retrieval.v1"]` gives `["k02", "k09"]`. Such a list can name components that only take calls without a token; that permits a little more than needed, and nothing is missing.
+Update the list **before** the units of a new release start: a call that it lacks is refused with `invalid_target`. `mycelvion-installer audiences` writes it from the package of the release, and with `-document` it says what is missing in this document or too much ([k18-installer](../k18-installer/README.md)). While units of the release before still run, the list needs their entries as well.
 
 `services` lists the components that may act without a person, by the name in their certificate. A component that is not listed gets no token of its own.
 

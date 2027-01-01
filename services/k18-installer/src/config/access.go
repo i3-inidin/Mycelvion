@@ -32,8 +32,8 @@ func (a *Access) files(flags *flag.FlagSet) {
 }
 
 // read reads the file about the installation and checks that the program can get a certificate for this name.
-func (a *Access) read(path, workload string) error {
-	if err := from(&a.Installation, parse)(path); err != nil {
+func (a *Access) read(arguments []string, workload string) error {
+	if err := described(&a.Installation, arguments); err != nil {
 		return err
 	}
 	k22, found := a.Installation.Unit(authority.Workload)
@@ -49,6 +49,14 @@ func (a *Access) read(path, workload string) error {
 	name, err := identity.NewName(a.Installation.Name, workload)
 	a.Enrolment.Name, a.Enrolment.Address = name, k22.Addresses[0].String()
 	return err
+}
+
+// described reads the file about the installation, which is the only argument of a command.
+func described(into *installation.Installation, arguments []string) error {
+	if len(arguments) != 1 {
+		return errors.New("name the file of one installation; the option -help says more")
+	}
+	return from(into, parse)(arguments[0])
 }
 
 // trimmed returns a text without the end of its line.
