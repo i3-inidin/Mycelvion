@@ -55,10 +55,19 @@ func Left(process wire.ID) evidence.Entry {
 	return proof(map[string]any{"cause": Leaving, "request": process, "personal_store": true}, nil)
 }
 
-// proof returns an entry whose key stands for its fields and for the records behind them.
+// kind is the type of every entry about a deletion.
+const kind = "l.deletion"
+
+// proof returns an entry whose key stands for its fields and for the records behind them. It stands for the version
+// of the type as well: K13 refuses a repeat in another one, so a step that is repeated after an update can have a
+// second entry, but is never refused.
 func proof(fields map[string]any, records []wire.ID) evidence.Entry {
-	step := sha256.Sum256(fmt.Append(nil, fields, records))
-	return evidence.Entry{Type: "l.deletion", Key: hex.EncodeToString(step[:]), Fields: fields}
+	version := 0
+	if current, known := evidence.Types.EvidenceType(kind); known {
+		version = current.Version
+	}
+	step := sha256.Sum256(fmt.Append(nil, kind, "@", version, " ", fields, records))
+	return evidence.Entry{Type: kind, Version: version, Key: hex.EncodeToString(step[:]), Fields: fields}
 }
 
 // Run returns the run to which the entry of a step belongs. It follows from the key and so from the step, and is the

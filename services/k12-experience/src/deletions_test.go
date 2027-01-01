@@ -180,7 +180,7 @@ func TestADeletionIsProvenOnceAndRepeated(t *testing.T) {
 	s := start(t, k09.speaks)
 	gone := wire.NewID()
 	s.uses("one", gone)
-	mend := s.breaks()
+	mend := s.breaks("record")
 	k09.says(t, "k09.original.deleted", map[string]any{"object": gone, "deletion_sequence": 1, "reason": "erasure"})
 	s.unit.Log.Attribute(t, "event not handled", "id")
 	if proofs := s.Chain.Entries("l.deletion"); len(proofs) != 1 || !strings.Contains(s.everything(), string(gone)) {

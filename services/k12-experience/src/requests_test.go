@@ -161,7 +161,7 @@ func TestAnErasureWaitsForItsProof(t *testing.T) {
 func TestAStepOfAnErasureIsProvenOnceAndRepeated(t *testing.T) {
 	o, person := opens(t), privacytest.Somebody()
 	o.give(t, person)
-	mend := o.breaks()
+	mend := o.breaks("record")
 	request := o.Open(t, privacy.Erasure, person)
 	privacytest.AwaitNotice(t, o.unit.Report, true)
 	if proofs := o.Chain.Entries("l.deletion"); len(proofs) != 1 || !o.has(t, person) {

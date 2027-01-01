@@ -47,4 +47,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   `lost rings` says for how many stores that is so.
 - When run records could not be deleted after that had been proven, K13 refused the proof of the next attempt, so they
   stayed. That was so at the end of retention, after a deletion in K09 and in an erasure. The entry now belongs to a run
-  that is the same at every attempt.
+  that is the same at every attempt. A step that was proven before this update and did not succeed is proven once more.
