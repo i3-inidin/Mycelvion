@@ -21,6 +21,9 @@ const (
 	typeMLDSA65 = "\xffgithub.com/i3-inidin/Mycelvion/ml-dsa-65"
 )
 
+// idSize is the number of bytes that name the key. In a line of a note the signature follows them.
+const idSize = 4
+
 // signatory is a key that signs for one tree. It implements note.Verifier.
 type signatory struct {
 	name string
@@ -75,7 +78,7 @@ func signatoryFor(origin string, key jose.PublicKey) (signatory, error) {
 		return signatory{}, err
 	}
 	sum := sha256.Sum256(slices.Concat([]byte(origin), []byte("\n"), []byte(kind), public))
-	return signatory{name: origin, id: binary.BigEndian.Uint32(sum[:4]), key: key}, nil
+	return signatory{name: origin, id: binary.BigEndian.Uint32(sum[:idSize]), key: key}, nil
 }
 
 // material returns a public key as its standard writes it: RFC 8032 for Ed25519, FIPS 204 for ML-DSA. Its

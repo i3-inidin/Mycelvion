@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Time stamps by RFC 3161: the question, the check of the answer and of a kept time stamp, and an authority for tests.
 - `timestamptest.Template` and `timestamptest.With`: an authority for a program in which no test runs, with a certificate from somebody else.
 - `timestamp.ParseCertificates`: certificates from a configuration. One that is damaged is an error and no longer left out.
+- `OpenPast` and `OpenAmong`: checkpoints by keys that K18 has locked, for the component that signs checkpoints. `Opened.Confirm` asks K18 whether it has made the signatures.
 - `OpenBy`: which two of the given keys have signed a note, for whoever keeps the keys beside it or hands it to somebody without the keys of the installation.
 
 ### Fixed

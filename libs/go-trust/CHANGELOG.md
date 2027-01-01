@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Stand-ins for K13 and K14 in tests.
 - The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
+- `keys.Service.Past`: which keys of a purpose K18 has locked, and whether it has made a signature with one of them. The stand-in for K18 answers this as well, and `Vault.Forget` lets its journal lose what it has signed.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
 - An index for texts that are stored only in sealed form.
 - Tokens for calls to the next component, and the cut-off list for tokens of callers.

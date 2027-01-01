@@ -101,6 +101,15 @@ func OpenWith(
 // classical and then the post-quantum one, as Sign returns them. The error is also jose.ErrUnknownKey when a signature
 // is missing and there is one for this tree by another key.
 func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, []jose.PublicKey, error) {
+	said, claims, err := open(signed, origin, keys)
+	if err != nil {
+		return Checkpoint{}, nil, err
+	}
+	return said, []jose.PublicKey{claims[0].Key, claims[1].Key}, nil
+}
+
+// open returns what a note says and its two signatures, first the classical one.
+func open(signed []byte, origin string, keys []jose.PublicKey) (Checkpoint, []jose.Claim, error) {
 	known, trusted := make([]note.Verifier, 0, len(keys)), map[uint32]jose.PublicKey{}
 	for _, key := range keys {
 		signer, err := signatoryFor(origin, key)
@@ -116,10 +125,14 @@ func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, [
 	if err != nil {
 		return Checkpoint{}, nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	by := map[jose.Algorithm]jose.PublicKey{}
+	by := map[jose.Algorithm]jose.Claim{}
 	for _, each := range opened.Sigs {
+		line, err := base64.StdEncoding.DecodeString(each.Base64)
+		if err != nil || len(line) < idSize {
+			return Checkpoint{}, nil, fmt.Errorf("%w: a signature that holds is no Base64", ErrInvalid)
+		}
 		key := trusted[each.Hash]
-		by[key.Algorithm] = key
+		by[key.Algorithm] = jose.Claim{Key: key, Message: []byte(opened.Text), Signature: line[idSize:]}
 	}
 	classical, isClassical := by[jose.EdDSA]
 	postQuantum, isPostQuantum := by[jose.MLDSA65]
@@ -134,7 +147,7 @@ func OpenBy(signed []byte, origin string, keys ...jose.PublicKey) (Checkpoint, [
 	if err != nil {
 		return Checkpoint{}, nil, err
 	}
-	return said, []jose.PublicKey{classical, postQuantum}, nil
+	return said, []jose.Claim{classical, postQuantum}, nil
 }
 
 // missing returns the error about a note without both signatures. A note names a key only by a hash, so a key that is
