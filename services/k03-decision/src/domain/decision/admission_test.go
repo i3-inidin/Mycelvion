@@ -66,6 +66,45 @@ func TestEveryModelOfAQuestionNeedsItsOwnAdmission(t *testing.T) {
 	}
 }
 
+// The purpose limits what a model gets, although model and admission would take everything. Special data stays in the
+// installation.
+func TestThePurposeLimitsWhatAModelGets(t *testing.T) {
+	classes := []string{"public", "internal", "confidential", "restricted", "personal-special"}
+	large := facts.Registered{Kind: "model", Subject: "large-3", Area: "sales"}
+	for _, id := range []string{
+		"answer-question", "ingest", "act-on-behalf", "learn", "personal-memory", "audit", "compliance-attestation",
+		"customer-service", "operations",
+	} {
+		world := newWorld(t)
+		world.admitted[large] = facts.Admission{Admitted: true, DataClasses: classes}
+		purpose, known := world.engine.Catalogues.Purpose(id)
+		if !known {
+			t.Fatalf("the catalogue has no purpose %s", id)
+		}
+		call := callOf(anna)
+		call.Caller, call.Purpose = "k10", id
+		for _, class := range classes {
+			for _, location := range []string{"eu", "local"} {
+				asks := models(class, "large-3")
+				asks.Resources[0].Attributes["location"] = location
+				asks.Resources[0].Attributes["data_classes"] = []any{class}
+				var denying []string
+				if class == "personal-special" && location != "local" {
+					denying = append(denying, "baseline.model.special-data-local")
+				}
+				if !slices.Contains(purpose.DataClasses, class) {
+					denying = append(denying, "baseline.purpose.input-data-class")
+				}
+				finding := world.decide(call, asks).Findings[0]
+				rules := slices.Sorted(slices.Values(finding.Rules))
+				if finding.Allowed != (denying == nil) || (denying != nil && !slices.Equal(rules, denying)) {
+					t.Errorf("%s data for %s in a model at %s: %+v", class, id, location, finding)
+				}
+			}
+		}
+	}
+}
+
 // What a person does without a model or an agent does not depend on the registry (K03 LLD 9).
 func TestPeopleReadWithoutTheRegistry(t *testing.T) {
 	world := newWorld(t)

@@ -146,7 +146,7 @@ sequenceDiagram
 
 **The cookie** `__Host-k01-session` has 256 random bits, `HttpOnly`, `Secure` and `SameSite=Strict`. No script can read it, no other site can send it. It ends with the browser.
 
-**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`), and what the page is made of (`getAsset`).
+**The pages are the same for everybody.** After a sign-in the browser comes from another site, so it sends no `Strict` cookie with its first request. The application is therefore a set of files without content, and asks for its session itself (`getSession`). These files need no proof and are operations of `k01.web.v1` like everything else: the page of the application at each of its addresses (`openApplication`, `openConversation`, `openMessages`, `openHalts`), and what the page is made of (`getAsset`).
 
 ### 3.1 How the application gets into the browser
 
@@ -227,7 +227,7 @@ People reach K14 only through K01 (K14 LLD 3.2, L14-1). A halt that nobody can e
 | `chooseArea` | Whoever releases the halt of an area has to work in it, and perhaps nobody is there |
 | `getSession`, `glanceAtSession`, `signOut` | They need nobody but K01 |
 | `signIn`, `signedIn`, and `authorize`, `callback` and `clientKeys` of K02 | The person who can end the halt is perhaps not signed in. K02 knows no halt (K02 LLD part 1, 7.4), but without K13 or K18 it lets nobody sign in; then they get the page `halted.provider` (section 2) |
-| `openApplication`, `openConversation`, `openMessages`, `getAsset` | The application has to say what is going on |
+| `openApplication`, `openConversation`, `openMessages`, `openHalts`, `getAsset` | The application has to say what is going on |
 
 What the customer's IDM pushes goes on as well (section 5). A token that a person gets during a halt opens nothing more than this: every other operation of K01 is stopped before it is used, and so is every other component. K18 opens the sessions during a halt, because the key rule of `k01.data` says so (K18 LLD 4.3). So nothing may be sealed with this key that leads further during a halt than the session does. As soon as K01 keeps something of that kind, such as the address for a web push or access to a connected account, it gets a key purpose of its own, as L01-E4 in [part 2](lld-external.md) says for `k01-front`.
 

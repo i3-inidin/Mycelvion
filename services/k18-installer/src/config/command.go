@@ -12,16 +12,17 @@ import (
 
 const about = `Prepares an installation of Mycelvion for its units, and checks whether it has everything it needs.
 
-The installation is a file that says where it answers (k18.installation.v1). Each command gets a
-certificate from K22. For that it needs the bundle key of the installation, and a credential for the
-name of the command or the certificate that it got before.
+The installation is a file that says where it answers (k18.installation.v1). The commands prepare and
+readiness get a certificate from K22. For that they need the bundle key of the installation, and a
+credential for the name of the command or the certificate that it got before.
 
 `
 
-// Command is what the command line asks for: exactly one of the two.
+// Command is what the command line asks for: exactly one of the three.
 type Command struct {
 	Readiness   *Readiness
 	Preparation *Preparation
+	Transport   *Transport
 }
 
 // command is one thing that the program can do.
@@ -35,7 +36,7 @@ type command interface {
 // Read reads the command line. When somebody asks for help, it writes the help and returns flag.ErrHelp.
 func Read(arguments []string, help io.Writer) (Command, error) {
 	check, prepare := &Readiness{Confirmed: map[readiness.ID]string{}}, newPreparation()
-	name := ""
+	carrier, name := &Transport{}, ""
 	if len(arguments) > 0 {
 		name, arguments = arguments[0], arguments[1:]
 	}
@@ -44,11 +45,13 @@ func Read(arguments []string, help io.Writer) (Command, error) {
 		return Command{Readiness: check}, read(check, arguments, help)
 	case "prepare":
 		return Command{Preparation: prepare}, read(prepare, arguments, help)
+	case "transport":
+		return Command{Transport: carrier}, read(carrier, arguments, help)
 	case "-help", "--help", "-h":
-		return Command{}, describe(help, prepare, check)
+		return Command{}, describe(help, carrier, prepare, check)
 	default:
-		return Command{}, errors.New("say what to do. The commands are prepare and readiness; the option -help " +
-			"says more")
+		return Command{}, errors.New("say what to do. The commands are transport, prepare and readiness; the " +
+			"option -help says more")
 	}
 }
 

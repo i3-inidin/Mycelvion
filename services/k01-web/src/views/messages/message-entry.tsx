@@ -8,6 +8,7 @@ import { filled, type Texts } from "../../languages/languages.ts";
 import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
 import { isLink } from "../links.ts";
+import { momentOf } from "../times.ts";
 import { TroubleNote } from "../trouble-note.tsx";
 
 /** What a message needs. */
@@ -141,8 +142,7 @@ function headingOf(content: Content, { message: texts }: Texts): string {
 
 /** Returns since when a message is there, and where it comes from. */
 function aboutOf({ time, area, workflow }: Message, showsArea: boolean, texts: Texts): string[] {
-  const times = new Intl.DateTimeFormat(texts.code, { dateStyle: "medium", timeStyle: "short" });
-  const about = [times.format(time)];
+  const about = [momentOf(time, texts.code)];
   if (workflow !== undefined) {
     about.push(filled(texts.message.workflow, { workflow }));
   }
