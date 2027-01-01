@@ -170,13 +170,20 @@ $defs:
     description: >
       One run of one case. What the case expects is not among it: neither the agent nor K06 needs to know.
     type: object
-    required: [test_run, case, repetition, manifest, purpose, model, input, autonomy]
+    required: [test_run, case, repetition, manifest, tools, purpose, model, input, autonomy]
     additionalProperties: false
     properties:
       test_run: { $ref: "common.yaml#/$defs/Id", description: Run of K08 }
       case: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
       repetition: { type: integer, minimum: 1, maximum: 10 }
       manifest: { type: object, description: As the contract k04.manifest.v1 says for an agent }
+      tools:
+        description: >
+          One for each tool that the manifest names, in the version that is admitted. K06 refuses a test in which
+          one is missing or there twice, or in which none offers an action type of the manifest
+        type: array
+        maxItems: 100
+        items: { $ref: "#/$defs/TestTool" }
       purpose:
         description: >
           The one of the agent's entry in K04, under which it would work. K11 judges its actions with the rules
@@ -280,6 +287,24 @@ $defs:
       K09 finds and lets the person read; skills: skills that the definition names
     type: string
     enum: [access, budget, time, data_class, agent, area_rules, retrieval, skills]
+  TestTool:
+    description: What an agent gets to know about a tool, as K04 has admitted it
+    type: object
+    required: [tool, description, reads, action_types]
+    additionalProperties: false
+    properties:
+      tool: { $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }
+      description: { $ref: "k04-manifest.schema.yaml#/$defs/Description" }
+      reads:
+        description: Those of its manifest; empty for a tool that only acts
+        type: array
+        maxItems: 50
+        items: { $ref: "k04-manifest.schema.yaml#/$defs/ReadingOperation" }
+      action_types:
+        description: Those of its manifest that the admission allows
+        type: array
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 64 }
   TestStep:
     description: A step of the agent, also one that was refused
     type: object
@@ -304,6 +329,7 @@ $defs:
         type: string
         enum: [rule_of_two, k03, rulebook, definition, other]
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
+      operation: { $ref: "k04-manifest.schema.yaml#/$defs/ReadingName", description: What the agent wanted to read }
       call: { $ref: "common.yaml#/$defs/Id", description: Number that the simulator of K08 gave this call }
       arguments: { type: object }
       action_type: { type: string, maxLength: 64 }
@@ -311,7 +337,8 @@ $defs:
       dry_run: { type: string, enum: [allow, deny, refer], description: What K11 would say about the action }
     allOf:
       - if: { properties: { kind: { const: tool } } }
-        then: { required: [tool, arguments] }
+        then: { required: [tool, operation, arguments] }
+        else: { properties: { operation: false } }
       - if: { properties: { kind: { const: action } } }
         then: { required: [action_type, parameters] }
       - if: { properties: { result: { const: refused } } }

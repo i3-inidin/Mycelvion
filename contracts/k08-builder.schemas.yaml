@@ -151,7 +151,7 @@ $defs:
     required: [rule, text]
     properties:
       rule: { type: string, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 64 }
-      about: { type: string, maxLength: 128, description: "Tool, action type or knowledge space without a case" }
+      about: { type: string, maxLength: 128, description: "Tool, operation, action type or knowledge space" }
       text: { type: string, maxLength: 500 }
   Reason:
     description: >
@@ -200,7 +200,9 @@ $defs:
           computes it for a version. K04 admits an agent only when both are equal.
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       suite_hash:
-        description: SHA-256 over the canonical JSON (RFC 8785) of all cases that were tested
+        description: >
+          SHA-256 over the canonical JSON (RFC 8785) of all cases that were tested. For an agent with tools it is
+          that of an object with the members cases and tools, where tools are those of the report
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       progress:
         type: object
@@ -243,8 +245,8 @@ $defs:
       suite_hash: { $ref: "common.yaml#/$defs/Hash", description: As in the run }
       failed_before:
         description: >
-          Runs of this agent with exactly this definition and these cases that had failed when this one
-          began, without those in which an author tried something out. Whoever admits an agent that has
+          Runs of this agent with exactly this definition, these cases and these versions of its tools that had
+          failed when this one began, without those in which an author tried something out. Whoever admits an agent that has
           passed should know that it does not do so every time.
         type: integer
         minimum: 0
@@ -271,6 +273,25 @@ $defs:
         description: Models of the definition that no test of the run has used. Missing as untested
         type: array
         items: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+      tools:
+        description: >
+          The admitted versions of the tools whose descriptions the agent had. With another version the agent
+          reads something else, so that is another test. Missing in a report from before 0.11.0
+        type: array
+        items: { $ref: "#/$defs/TestedTool" }
+      tools_only_in_tests:
+        description: >
+          Tools of the definition with which the agent can read in tests and not in operation, because K11 has no
+          way for it yet (K04 LLD 2.1). An agent that needs one of them is not ready, whatever its tests say.
+          Missing as tools
+        type: array
+        items: { $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }
+  TestedTool:
+    type: object
+    required: [tool, manifest_hash]
+    properties:
+      tool: { $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }
+      manifest_hash: { $ref: "common.yaml#/$defs/Hash", description: That of the version in K04 }
   UntestedIn:
     type: object
     required: [what, cases]
@@ -282,7 +303,7 @@ $defs:
         uniqueItems: true
         items: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
   Coverage:
-    description: Share of the tools, action types and untrusted sources of the definition that have a case
+    description: Share of the tools that read, action types and untrusted sources of the definition that have a case
     type: object
     required: [tools, action_types, injection_sources]
     properties:
@@ -395,11 +416,12 @@ $defs:
       test_run: { $ref: "common.yaml#/$defs/Id" }
   SimulatedCall:
     type: object
-    required: [test, tool, arguments]
+    required: [test, tool, operation, arguments]
     additionalProperties: false
     properties:
       test: { $ref: "common.yaml#/$defs/Id", description: The test of K06 that is running }
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" }
+      operation: { $ref: "k04-manifest.schema.yaml#/$defs/ReadingName" }
       arguments: { type: object }
   SimulatedAnswer:
     type: object
