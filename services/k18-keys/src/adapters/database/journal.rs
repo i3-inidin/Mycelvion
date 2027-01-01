@@ -1,13 +1,13 @@
-//! The journal in the database (K18 LLD 4.6). Every instance has a chain of its own, which it holds
-//! with a lock of the database for as long as its connection lives. So nobody else can go on with
-//! the same chain, and an instance that starts again takes over the first one that is free.
+//! The journal in the database (K18 LLD 4.6). Every instance writes chains of its own and begins a
+//! new one with every connection. Nobody goes on with a chain that somebody else has begun.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use mycelvion_callctx::Pending;
 use mycelvion_contract::{Cause, with_causes};
-use mycelvion_store::{Access, Fault, Parameter, Row, Session, Type, answered};
-use mycelvion_wire::{Hash, Timestamp};
+use mycelvion_store::{Access, Parameter, Session, Type, answered};
+use mycelvion_wire::{Id, Timestamp};
 use tokio::sync::{mpsc, oneshot};
 use tracing::{info, warn};
 
@@ -19,14 +19,8 @@ const QUEUE: usize = 1024;
 /// The records that are written together at most.
 const TOGETHER: usize = 256;
 
-/// Takes a chain when nobody has it. The first number of the lock says what it is for.
-const TAKE: &str = "SELECT pg_try_advisory_lock(0x6b31386a, $1)";
-
-/// Without its lock a chain is free for the next connection.
-const LEAVE: &str = "SELECT pg_advisory_unlock_all()";
-
-const LAST: &str = "SELECT sequence, hash FROM journal WHERE instance = $1
-    ORDER BY sequence DESC LIMIT 1";
+/// How long an instance goes on with a chain. An old one has an end, so all of it can go some day.
+const LONGEST: Duration = Duration::from_hours(24);
 
 const APPEND: &str = "INSERT INTO journal (instance, sequence, time, entry, hash)
     SELECT $1, * FROM unnest($2, $3, $4, $5)";
@@ -69,10 +63,11 @@ struct Writer {
     held: Option<Held>,
 }
 
-/// A chain and the connection whose lock holds it.
+/// A chain and the connection that writes it.
 struct Held {
     session: Session,
     chain: Chain,
+    began: Instant,
 }
 
 impl Writer {
@@ -96,7 +91,7 @@ impl Writer {
     }
 
     /// Appends records to the chain in one transaction. After a failure nobody knows whether they
-    /// are there, so the chain is taken again and read before the next ones.
+    /// are there, so the next ones begin another chain.
     async fn write(&mut self, records: &[Record]) -> Result<Vec<JournalRef>, Refusal> {
         let held = self.hold().await?;
         let mut chain = held.chain.clone();
@@ -125,53 +120,27 @@ impl Writer {
             (&hashes, Type::TEXT_ARRAY),
         ];
         answered(held.session.execute_typed(APPEND, &rows)).await?;
-        let session = held.session;
-        self.held = Some(Held { session, chain });
+        self.held = Some(Held { chain, ..held });
         Ok(places)
     }
 
-    /// Returns the chain that this instance holds, or takes one.
+    /// Returns the chain that this instance writes, or begins one. The name is new every time, so a
+    /// database that was put back never goes on with a chain that K13 knows further.
     async fn hold(&mut self) -> Result<Held, Refusal> {
-        match self.held.take() {
-            Some(held) if held.session.is_usable() => return Ok(held),
-            Some(old) if !old.session.is_closed() => {
-                answered(old.session.batch_execute(LEAVE)).await?;
-            }
-            _ => {}
-        }
-        let session = self.access.open().await?;
-        let node = take(&session).await?;
-        let instance = format!("k18-{node}");
-        let named: [Parameter<'_>; 1] = [(&instance, Type::TEXT)];
-        let last = answered(session.query_typed_opt(LAST, &named)).await?;
-        let last = last.as_ref().map(end).transpose();
-        let last = last.map_err(Refusal::Defect)?;
-        let count = last.as_ref().map_or(0, |(sequence, _)| *sequence);
-        info!(node, count, "goes on with a chain of entries");
-        let chain = Chain::after(&instance, last);
-        Ok(Held { session, chain })
+        let session = match self.held.take() {
+            Some(held) if !held.session.is_usable() => self.access.open().await?,
+            Some(held) if held.began.elapsed() < LONGEST => return Ok(held),
+            Some(held) => held.session,
+            None => self.access.open().await?,
+        };
+        let instance = format!("k18-{}", Id::generate());
+        info!(instance, "begins a chain of entries");
+        Ok(Held {
+            session,
+            chain: Chain::after(&instance, None),
+            began: Instant::now(),
+        })
     }
-}
-
-/// Takes the first chain that nobody has and returns its number.
-async fn take(session: &Session) -> Result<i32, Refusal> {
-    for number in 1_i32.. {
-        let named: [Parameter<'_>; 1] = [(&number, Type::INT4)];
-        let answer = answered(session.query_typed_one(TAKE, &named)).await?;
-        if answer.try_get(0).map_err(Fault::from)? {
-            return Ok(number);
-        }
-    }
-    Err(Refusal::Defect(
-        "every chain of the journal is taken".into(),
-    ))
-}
-
-/// Reads the place and the hash of the last entry of a chain.
-fn end(row: &Row) -> Result<(u64, Hash), Cause> {
-    let sequence: i64 = row.try_get(0)?;
-    let hash: &str = row.try_get(1)?;
-    Ok((u64::try_from(sequence)?, Hash::parse(hash)?))
 }
 
 /// Returns the part of an outcome that belongs to one record. A failure is the same for all.

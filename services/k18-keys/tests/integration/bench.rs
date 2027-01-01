@@ -18,7 +18,8 @@ use mycelvion_callctx::Call;
 use mycelvion_jose_pq::{Algorithm, Header, SignatureSet};
 use mycelvion_wire::KeyRef;
 
-use self::around::{Counted, Halted, Held, Limited, Taken};
+pub use self::around::Taken;
+use self::around::{Counted, Halted, Held, Limited};
 use crate::postgres::TestDatabase;
 use crate::running::until;
 
@@ -84,7 +85,7 @@ impl Bench {
     }
 
     /// Starts a facade with a database, the evidence chain and the file of a key store. While K13
-    /// is away the facade cannot compare the first two.
+    /// is away or says something unusable, the facade cannot compare the first two.
     pub async fn start(
         database: Arc<TestDatabase>,
         evidence: Arc<Taken>,
@@ -119,8 +120,8 @@ impl Bench {
         };
         let facade = Facade::new(Rules::parse(RULES).unwrap(), BACKUPS, ports);
         facade.look_after_evidence().await.unwrap();
-        let is_away = *evidence.is_away.lock().unwrap();
-        assert_eq!(facade.compare().await.is_err(), is_away);
+        let is_refused = !evidence.answers();
+        assert_eq!(facade.compare().await.is_err(), is_refused);
         facade.look_after_store().await;
         Self {
             facade,

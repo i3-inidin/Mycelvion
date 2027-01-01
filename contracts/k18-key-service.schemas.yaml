@@ -244,6 +244,9 @@ $defs:
     required: [instance, sequence, hash]
     properties:
       instance:
+        description: >
+          The chain, k18-<id>. An instance of K18 begins a new one with every connection to its database
+          and after a day, so the first entry of a chain is no sign of a new installation.
         type: string
       sequence:
         type: integer
