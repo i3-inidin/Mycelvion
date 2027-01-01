@@ -17,7 +17,7 @@ const KeyService = "k18"
 const firstYear = 2026
 
 // classes are the retention classes of the evidence chain (K13 LLD 2.3). An installation can change how
-// long they last, so K17 asks for every year.
+// long they last, so K17 names every one.
 var classes = []string{"short", "standard", "long"}
 
 // Rings are the keys of one purpose that belong to the person, as the registry of the holders has them.
@@ -25,6 +25,21 @@ type Rings struct {
 	Purpose string
 	// ByYear says that there is a ring for every year and retention class of the evidence chain.
 	ByYear bool
+	// Began is when the evidence chain began: it has no ring of an earlier year. The zero time says that nobody
+	// knows, and then the person can have one of every year since the first one.
+	Began time.Time
+}
+
+// Since returns the holders with their rings when the evidence chain of the installation began at a time.
+func Since(holders []Holder, began time.Time) []Holder {
+	known := slices.Clone(holders)
+	for index, holder := range known {
+		known[index].Rings = slices.Clone(holder.Rings)
+		for place := range holder.Rings {
+			known[index].Rings[place].Began = began
+		}
+	}
+	return known
 }
 
 // Ring is one key of the person. Year and Class are only set for the evidence chain.
@@ -77,13 +92,18 @@ type Certificate struct {
 	Text string `json:"text"`
 }
 
-// all returns the rings of the purpose that there can be by now.
+// all returns the rings of the purpose that there can be by now. K13 takes the year of a ring from its clock, in UTC. A
+// beginning that is still to come shows that the clock has been wrong, so it leaves out no year.
 func (r Rings) all(now time.Time) []Ring {
 	if !r.ByYear {
 		return []Ring{{Purpose: r.Purpose}}
 	}
 	var found []Ring
-	for year := firstYear; year <= now.Year(); year++ {
+	first, last := firstYear, now.UTC().Year()
+	if began := r.Began.UTC().Year(); began <= last {
+		first = max(first, began)
+	}
+	for year := first; year <= last; year++ {
 		for _, class := range classes {
 			found = append(found, Ring{r.Purpose, year, class})
 		}
@@ -155,11 +175,14 @@ func (r *Request) renew() {
 	}
 }
 
+// Destroys says whether the time has come for the keys of the person: every holder of an erasure has confirmed.
+func (r *Request) Destroys() bool { return r.Kind == Erasure && r.confirmed() }
+
 // Orders returns what K18 gets to destroy now. Held are the holders whose data a legal hold keeps: their
 // rings wait for its end. Nothing is destroyed before every holder has confirmed, because an entry about
 // the person that comes later would make a new ring.
 func (r *Request) Orders(holders []Holder, held []string, now time.Time) []*Key {
-	if r.Kind != Erasure || !r.confirmed() {
+	if !r.Destroys() {
 		return nil
 	}
 	r.addKeys(holders, now)

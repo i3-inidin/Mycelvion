@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -88,6 +89,19 @@ func (c *Chain) Prove(ctx context.Context, places []wire.EvidenceRef) (proof.Evi
 	}
 	slices.SortFunc(found.Entries, func(a, b proof.Entry) int { return cmp.Compare(a.Sequence, b.Sequence) })
 	return found, nil
+}
+
+// Began returns when the evidence chain of the installation began. The zero time says that a loss has left nothing of
+// its beginning, so nobody knows.
+func (c *Chain) Began(ctx context.Context) (time.Time, error) {
+	var said struct {
+		Time wire.Timestamp `json:"time"`
+	}
+	_, err := c.Entries.Call(ctx, "getBeginning", client.Input{}, &said)
+	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
+		return time.Time{}, nil
+	}
+	return said.Time.Time, err
 }
 
 // last returns the newest checkpoint. Only what its note says counts, and both signatures under it.

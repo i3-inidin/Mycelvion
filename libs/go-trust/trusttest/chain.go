@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -39,6 +40,8 @@ type Chain struct {
 	others  map[otherVersion]bool
 	prove   Proof
 	failure string
+	// began is the beginning that Begin has set.
+	began time.Time
 }
 
 // otherVersion is a version of a type that the catalogue does not have.
@@ -85,6 +88,7 @@ func startChain(kernel *Kernel) *Chain {
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
 		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
 		"searchEntries": chain.searchEntries, "getEntry": chain.getEntry, "inclusionProof": chain.inclusionProof,
+		"getBeginning": chain.getBeginning,
 	})
 	return chain
 }

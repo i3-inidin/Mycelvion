@@ -30,6 +30,11 @@ type Destroyer interface {
 	Destroy(ctx context.Context, person wire.Pseudonym, order *requests.Key, checked time.Time) error
 }
 
+// Beginning says when the evidence chain of the installation began, or the zero time if nobody knows; chain.Chain does.
+type Beginning interface {
+	Began(ctx context.Context) (time.Time, error)
+}
+
 // keyRow is an order as it is stored.
 type keyRow struct {
 	Purpose     string                `json:"purpose"`
@@ -47,9 +52,16 @@ type keyRow struct {
 func (r *Requests) destroy(
 	ctx context.Context, request *requests.Request, held []string, checked time.Time,
 ) (bool, error) {
+	if !request.Destroys() {
+		return false, nil
+	}
+	holders, err := r.keepers(ctx, request.Kind)
+	if err != nil {
+		return false, err
+	}
 	before, end := slices.Clone(request.Keys), time.Now().Add(turn)
 	var failure error
-	for _, order := range request.Orders(r.Holders, held, checked) {
+	for _, order := range request.Orders(holders, held, checked) {
 		if time.Now().After(end) {
 			break
 		}
@@ -58,6 +70,19 @@ func (r *Requests) destroy(
 		}
 	}
 	return !slices.Equal(before, request.Keys), failure
+}
+
+// keepers returns the holders with the rings that a person can have. Only an erasure names rings. When K13 does not
+// answer, nothing is named: a year that is missing would leave a ring that nobody destroys.
+func (r *Requests) keepers(ctx context.Context, kind requests.Kind) ([]requests.Holder, error) {
+	if kind != requests.Erasure {
+		return r.Holders, nil
+	}
+	began, err := r.Beginning.Began(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return requests.Since(r.Holders, began), nil
 }
 
 // saveKeys keeps what has become of the orders.
