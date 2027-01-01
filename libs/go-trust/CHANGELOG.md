@@ -4,10 +4,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
-### Changed
-
-- The stand-in for K03 denies what a purpose rules out in every installation, whatever the test allows: a purpose that the shipped catalogue does not have, such as `system.*`, and one that is not for agents, for actions or for the data class of the resource. `Asked` has the purpose, and why it was denied.
-
 ### Added
 
 - A destruction certificate of K18 says where the evidence chain has it (`keys.Certificate.Evidence`), and `Vault.Unrecord` keeps it away in the stand-in. `Vault.Clock` gives the certificates the clock of a test, and `Vault.Forget` lets the stand-in lose a ring as a restore does.
@@ -60,6 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- The stand-in for K03 denies what a purpose rules out in every installation, whatever the test allows: a purpose that the shipped catalogue does not have, such as `system.*`, and one that is not for agents, for actions or for the data class of the resource. `Asked` has the purpose, and why it was denied.
 - `evidence.Reader.After` reads all epochs of the evidence chain (K13 LLD 6.1), so a component also finds what it has written before a loss. `Each` and `OfRun` stay in the current one, also when a loss comes between two pages. `After` takes and returns an `evidence.Mark` instead of the last entry, and `evidence.ErrEpoch` says that entries were lost since and the component has to begin again. `Mark.Epoch` is the epoch that takes entries, so a component can tell what is from before a loss. `trusttest.Chain.Lose` begins a new epoch in tests.
 - The conditions of readiness name the component that is missing (K02, K03, K14).
 - The stand-in for K13 names the epoch in the answer to a search, as the contract demands.
