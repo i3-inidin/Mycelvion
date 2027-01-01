@@ -85,13 +85,50 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 		t.Errorf("a repeat gives certificate %v instead of %v, %v", again, first, err)
 	}
 	order.Request = wire.NewID()
-	_, err = own.DestroyRing(ctx, ring, order)
-	isRefused(t, "a ring that is gone", err, "invalid.not_found")
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != first {
+		t.Errorf("another process gets certificate %v instead of %v, %v", again, first, err)
+	}
+	never := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2027, Retention: "standard"}
+	_, err = own.DestroyRing(ctx, never, order)
+	isRefused(t, "a ring that never was", err, "invalid.not_found")
 	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
 	if next, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1"); err != nil || next.Key == key.Key {
 		t.Errorf("a ring that is created again has %+v, %v", next, err)
+	}
+}
+
+// A ring whose keys were destroyed one by one has no certificate of its own until somebody asks for it.
+func TestARingWhoseKeysWentOneByOneIsProven(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k13", kernel.Vault.Address)
+	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "long"}
+	if kernel.Vault.Compromise(ring) {
+		t.Error("a ring that never was has a key")
+	}
+	for range 2 {
+		if err := own.CreateRing(ctx, ring); err != nil {
+			t.Fatal(err)
+		}
+		if !kernel.Vault.Compromise(ring) {
+			t.Fatal("the ring has no key")
+		}
+	}
+	order := keys.Destruction{Reason: "data_subject_erasure", Request: wire.NewID(), Checked: time.Now()}
+	kernel.Vault.Hold(ring, true)
+	_, err := own.DestroyRing(ctx, ring, order)
+	isRefused(t, "a ring that a legal hold keeps", err, "conflict.legal_hold")
+	kernel.Vault.Hold(ring, false)
+	// The key store has nothing left to do, so it does not matter that it is slow.
+	kernel.Vault.Delay(true)
+	made, err := own.DestroyRing(ctx, ring, order)
+	if err != nil || made.State != keys.Executed || !strings.Contains(made.Text, `"versions":[1,2]`) {
+		t.Errorf("certificate %+v, %v", made, err)
+	}
+	order.Request = wire.NewID()
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != made {
+		t.Errorf("another process gets certificate %v instead of %v, %v", again, made, err)
 	}
 }
 

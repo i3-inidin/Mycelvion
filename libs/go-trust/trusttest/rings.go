@@ -61,15 +61,22 @@ func (v *Vault) ofPerson(request *server.Request, purpose, holder string) error 
 	return nil
 }
 
-// keyOf returns the newest key of a ring: k13.person/p-…/2026/standard has k13.person/p-…-2026-standard@1,
-// and the next version after its destruction. The caller holds the lock.
-func (v *Vault) keyOf(ring string) string {
+// newest returns the name that all keys of a ring share, and the version that it has or gets next:
+// k13.person/p-…/2026/standard has k13.person/p-…-2026-standard@1, and the next one after its destruction.
+// The caller holds the lock.
+func (v *Vault) newest(ring string) (name string, version int) {
 	purpose, rest, _ := strings.Cut(ring, "/")
-	name := purpose + "/" + strings.ReplaceAll(rest, "/", "-") + "@"
-	version := 1
+	name = purpose + "/" + strings.ReplaceAll(rest, "/", "-") + "@"
+	version = 1
 	for v.ended[name+strconv.Itoa(version)] != nil {
 		version++
 	}
+	return name, version
+}
+
+// keyOf returns the newest key of a ring. The caller holds the lock.
+func (v *Vault) keyOf(ring string) string {
+	name, version := v.newest(ring)
 	return name + strconv.Itoa(version)
 }
 
@@ -84,15 +91,50 @@ func (v *Vault) gone(key string) error {
 	return v.catalogue.New("forbidden.destroyed")
 }
 
+// Compromise destroys the key of a ring alone, as somebody orders it when others may know this key. The ring
+// has no certificate of its own then. It says whether there was a key.
+func (v *Vault) Compromise(ring keys.Ring) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	name, version := v.newest(ring.ID())
+	key := name + strconv.Itoa(version)
+	if _, exists := v.wrapping[key]; !exists {
+		return false
+	}
+	delete(v.wrapping, key)
+	made := certificate([]int{version}, "compromise", wire.NewID())
+	made["key"] = key
+	execute(made)
+	v.ended[key] = made
+	return true
+}
+
+// certificate returns one about versions of a key that are only locked yet.
+func certificate(versions []int, reason string, request wire.ID) map[string]any {
+	return map[string]any{
+		"id": wire.NewID(), "versions": versions, "reason": reason, "request": request,
+		"state": keys.Requested, "requested": wire.Now(), "grade": "N2",
+	}
+}
+
+// execute writes into a certificate that the key store has destroyed the versions.
+func execute(made map[string]any) {
+	now := wire.Now()
+	made["state"], made["executed"], made["backup_free_from"] = keys.Executed, now, wire.At(now.Add(backups))
+}
+
+// ending is the order to destroy a ring.
+type ending struct {
+	Ring    string         `json:"ring"`
+	Reason  string         `json:"reason"`
+	Request wire.ID        `json:"request"`
+	Checked wire.Timestamp `json:"hold_checked"`
+}
+
 // destroy forgets the key of a ring. A repeat for the same process gets the same certificate as it is by
 // then.
 func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Answer, error) {
-	var order struct {
-		Ring    string         `json:"ring"`
-		Reason  string         `json:"reason"`
-		Request wire.ID        `json:"request"`
-		Checked wire.Timestamp `json:"hold_checked"`
-	}
+	var order ending
 	if err := request.Decode(&order); err != nil {
 		return nil, err
 	}
@@ -105,26 +147,52 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 	if _, err := v.use("destroy", purpose); err != nil {
 		return nil, err
 	}
-	process := destruction{order.Ring, order.Request}
-	made, repeated := v.destroyed[process]
+	made, repeated := v.destroyed[destruction{order.Ring, order.Request}]
 	if !repeated {
-		name := v.keyOf(order.Ring)
-		if _, known := v.wrapping[name]; !known {
-			return nil, v.catalogue.New("invalid.not_found")
+		var err error
+		if made, err = v.end(order); err != nil {
+			return nil, err
 		}
-		if v.held[order.Ring] && slices.Contains(afterHolds, order.Reason) {
-			return nil, v.catalogue.New("conflict.legal_hold")
-		}
-		delete(v.wrapping, name)
-		made = map[string]any{
-			"id": wire.NewID(), "ring": order.Ring, "state": keys.Requested, "requested": wire.Now(), "grade": "N2",
-		}
-		v.destroyed[process], v.ended[name] = made, made
 	}
 	if made["state"] == keys.Requested && !v.late {
-		now := wire.Now()
-		made["state"], made["executed"], made["backup_free_from"] = keys.Executed, now, wire.At(now.Add(backups))
+		execute(made)
 	}
 	location := fmt.Sprintf("/v1/destructions/%s", made["id"])
 	return server.JSON(http.StatusAccepted, maps.Clone(made)).WithHeader("Location", location), nil
+}
+
+// end ends a ring for a process that has not done so before. When nothing of the ring is left, the process
+// gets the certificate that says so, whoever asked for it. A ring whose keys went one by one has none: it
+// gets one that names all of them (K18 LLD 4.8). The caller holds the lock.
+func (v *Vault) end(order ending) (map[string]any, error) {
+	name, version := v.newest(order.Ring)
+	versions, isLeft := []int{version}, true
+	if _, exists := v.wrapping[name+strconv.Itoa(version)]; !exists {
+		version--
+		switch last := v.ended[name+strconv.Itoa(version)]; {
+		case last == nil:
+			return nil, v.catalogue.New("invalid.not_found")
+		case last["state"] == keys.Requested:
+			// It is only locked, so it is still there for another process.
+			versions = []int{version}
+		case last["ring"] == order.Ring:
+			return last, nil
+		default:
+			isLeft, versions = false, nil
+			for before := range version {
+				versions = append(versions, before+1)
+			}
+		}
+	}
+	if v.held[order.Ring] && slices.Contains(afterHolds, order.Reason) {
+		return nil, v.catalogue.New("conflict.legal_hold")
+	}
+	made, key := certificate(versions, order.Reason, order.Request), name+strconv.Itoa(version)
+	made["ring"] = order.Ring
+	if !isLeft {
+		execute(made)
+	}
+	delete(v.wrapping, key)
+	v.destroyed[destruction{order.Ring, order.Request}], v.ended[key] = made, made
+	return made, nil
 }
