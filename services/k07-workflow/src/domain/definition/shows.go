@@ -44,6 +44,8 @@ type Planned struct {
 	// Tool is the name of the tool without a version, because a definition names none.
 	Tool   string
 	Target string
+	// DataClass is that of the later step. K11 gets it, or it leaves out the rules for certain classes.
+	DataClass string
 	// Parameters are as the expression gives them, not in the normal form of K11.
 	Parameters jsontext.Value
 }
@@ -59,6 +61,7 @@ func (d *Definition) Planned(task *Step, run expressions.Values) (planned Planne
 		return Planned{}, true, unusable(action.place + "/params")
 	}
 	return Planned{
-		ActionType: action.ActionType, Tool: action.Tool, Target: action.Target, Parameters: parameters,
+		ActionType: action.ActionType, Tool: action.Tool, Target: action.Target, DataClass: action.DataClass,
+		Parameters: parameters,
 	}, true, nil
 }

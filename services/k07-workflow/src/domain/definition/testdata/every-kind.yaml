@@ -3,6 +3,7 @@ name: every-kind
 version: 0.1.0
 description: Orders something and waits for it.
 purpose: act-on-behalf
+inputs_data_class: internal
 inputs:
   order: { type: string, pattern: "^ORD-[0-9]{6}$", title: Number of the order }
   wish: { type: string, maxLength: 500, title: What it is for }
@@ -17,6 +18,7 @@ schemas:
 forms:
   review:
     type: object
+    data_class: internal # the rating
     required: [rating]
     properties:
       rating: { type: integer, minimum: 1, maximum: 5 }
@@ -32,6 +34,7 @@ steps:
     kind: agent
     agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
     scopes: ["read:knowledge"]
+    data_class: internal
     input: "'An offer for ' + string(inputs.count) + ' pieces of ' + inputs.order + ': ' + inputs.wish"
     extraction_schema: { $ref: "#/schemas/offer" }
     timeout: PT1H
@@ -60,6 +63,7 @@ steps:
     kind: action
     agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
     scopes: ["write:target/order"]
+    data_class: internal
     action_type: order.create
     tool: shop-gateway
     target: shop:orders
