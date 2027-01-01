@@ -24,6 +24,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/people"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/comparison"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
@@ -73,10 +74,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	if chosen.Workers > 0 {
 		gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
+		words, meaning := fulltext.Open(base), vectors.Open(base)
 		work(base, chosen.Workers, &derivation.Service{
 			Records: database, Originals: keeper, Sealed: own.Box(knowledge.Sealing), Texts: extraction.Open(base),
-			Index: fulltext.Open(base), Vectors: vectors.Open(base), Models: embedding.New(gateway, api.Catalogue),
+			Index: words, Vectors: meaning, Models: embedding.New(gateway, api.Catalogue),
 			Classes: kernel.Catalogues(), Chain: chain, Gate: halts, Problems: api.Catalogue, Log: base.Log,
+		})
+		compare(base, &comparison.Service{
+			Records: database, Words: words, Vectors: meaning, Gate: halts, Problems: api.Catalogue, Log: base.Log,
 		})
 	}
 	settings.BodyLimit, settings.InFlight = chosen.BodyLimit, chosen.InFlight
@@ -84,6 +89,18 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		{Contract: api.Ingest, Handlers: api.Deliveries(service, database.Once)},
 	}
 	return base.Serve(settings)
+}
+
+// compare starts the comparison of the indexes with the metadata. It needs the workers, which remove what it finds.
+func compare(base *unit.Base, service *comparison.Service) {
+	strays := base.Telemetry.Counter("index.strays", "{object}")
+	service.Strays = func(count int) { strays.Add(count) }
+	base.Go("comparison of the indexes", func(ctx context.Context) error {
+		if err := base.Ready(ctx); err != nil {
+			return err
+		}
+		return service.Run(ctx)
+	})
 }
 
 // work starts the workers of the derivation, as many for each kind of work, and the count of what they have

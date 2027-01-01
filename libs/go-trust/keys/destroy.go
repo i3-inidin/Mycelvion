@@ -4,6 +4,9 @@ package keys
 
 import (
 	"context"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -37,6 +40,8 @@ const (
 type Certificate struct {
 	ID    wire.ID `json:"id"`
 	State string  `json:"state"`
+	// Versions are those of the key of the ring that it is about. K18 can only name those that it knows.
+	Versions []int64 `json:"versions"`
 	// Executed is when the key store had destroyed the ring, and BackupFreeFrom from when on no backup has
 	// it either. Both are zero before.
 	Executed       wire.Timestamp `json:"executed"`
@@ -49,6 +54,14 @@ type Certificate struct {
 	Until int64 `json:"until"`
 	// Text is the certificate as K18 has sent it, for those who verify its signature later.
 	Text string `json:"-"`
+}
+
+// Names reports whether the certificate is about the version of a key with which something is sealed. After a
+// restore, K18 can have lost the newest one and answer with the certificate of those before it.
+func (c Certificate) Names(key wire.KeyRef) bool {
+	_, version, _ := strings.Cut(string(key), "@")
+	number, err := strconv.ParseInt(version, 10, 64)
+	return err == nil && slices.Contains(c.Versions, number)
 }
 
 // DestroyRing destroys a ring. K18 refuses with a conflict as long as a legal hold covers its person.

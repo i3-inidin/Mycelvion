@@ -25,7 +25,7 @@ What is built:
 | `k21.configuration.v1` | 0.2 | read at the start |
 | `k02.events.v1`, `k04.events.v1`, `k05.events.v1`, `k06.events.v1`, `k08.events.v1`, `k09.events.v1`, `k10.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
 | `k04.registry.v1` | 0.11 | called for those who answer for a tool or another entry, and for the admission of an agent |
-| `k14.halt.v1` | 0.8 | called to order halts, and followed |
+| `k14.halt.v1` | 0.9 | called to order halts, and followed |
 | `k17.privacy.v1`, `k17.events.v1` | – | called and followed through [go-privacy](../../libs/go-privacy/README.md): requests of people, their confirmation, and legal holds with their reviews |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

@@ -20,6 +20,8 @@ type Object struct {
 	Description string           `json:"description,omitzero"`
 	Required    []string         `json:"required,omitzero"`
 	Properties  map[string]Field `json:"properties"`
+	// DataClass is that of what people fill in. Only forms have one, and it can be empty (K07 LLD 8.1).
+	DataClass string `json:"data_class,omitzero"`
 }
 
 // Field describes one value, in the words of JSON Schema.

@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.10.0
+version: 0.11.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
@@ -106,8 +106,8 @@ errors:
     person_message: changed_meanwhile
     admin_message: >
       As in K14: the page showed a halt with another revision, e.g. because it has come back from its
-      observation since. This request has changed nothing. The page reads the halt again and shows why it came
-      back before the person releases it.
+      observation, or because somebody has agreed to its release or that consent has run out. This request has
+      changed nothing. The page reads the halt again and shows what is new, and the person decides anew.
     alert: none
   - code: conflict.same_person
     status: 409

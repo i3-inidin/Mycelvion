@@ -36,6 +36,9 @@ func (e *Executor) store(ctx context.Context, settled Execution) (Execution, err
 		}
 		select {
 		case <-ctx.Done():
+			// It is about to end as one that nobody knows. Whoever has to find out can read here what it was.
+			e.Log.ErrorContext(ctx, "an outcome is lost", "run", settled.Declared.Run, "execution", settled.ID,
+				"state", settled.State, "error", err)
 			return Execution{}, err
 		case <-time.After(pause):
 		}

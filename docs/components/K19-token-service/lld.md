@@ -151,8 +151,9 @@ K20 and K11 refuse a token that is revoked or of an earlier epoch. They follow `
 Tokens outlive a loss of the ledger for up to 180 s. Without a countermeasure a restored ledger could accept a token again that was used after the backup. So every token carries the epoch of the ledger, and a new epoch ends all tokens before it.
 
 - An epoch is the time of its start in seconds since 1970, and always higher than every epoch the ledger or K13 knows. So a restored ledger cannot fall back to a number that was used already. The first epoch begins at the first start of the installation.
-- **After every restore:** K18 announces `k18.restore`; K19 begins a new epoch before the crossings open again (K18 LLD 6.2), even if nothing seems to be missing.
+- **After every restore:** K18 announces `k18.restore`; K19 begins a new epoch before the crossings open again (K18 LLD 6.2), even if nothing seems to be missing. Nobody sends this event yet (12), so for now only the start finds a loss. What it cannot find stands below.
 - **At every start:** each instance compares the ledger with K19's own entries of the last 70 minutes in K13, over all epochs of the evidence chain (K13 LLD 5.1). An entry `h.token.issued` without a token, `h.token.consumed` for a token that is still open, or `h.token.revoked` with a higher number or a later epoch than the ledger's shows that data was lost, whatever the reason. Then K19 begins a new epoch. Until the comparison has succeeded, every operation answers `k19.halted.evidence`, and the instance is not ready.
+- **When the evidence chain has lost entries too**, it cannot show what the ledger lacks, and a ledger from the same backup fits what is left. So the ledger keeps the epoch of the evidence chain in which its own has begun. At every start the instance compares it with the epoch in which K13 takes entries now. If they differ, K19 begins a new epoch. Only the number counts and no clock, neither that of K13 nor that of K19. As long as K13 knows of an epoch it does not give its number again (K13 LLD, L13-9), and the last one counts, however often the chain has begun anew. The new epoch keeps that number, so the next start and the other instances begin none. When K13 does not say in which epoch it is, the instance stays closed as in every comparison that fails. Tokens that were issued between the beginning of the chain and the start of K19 end as well, although nothing of them is lost.
 - The ledger changes before K13 hears of it, never the other way round. An instance that starts beside others therefore never finds a difference that is none. If several start at once, one of them begins the epoch.
 
 What a new epoch does, in one transaction:
@@ -161,7 +162,13 @@ What a new epoch does, in one transaction:
 - The attempts of lost tokens count as taken. A plan lives at most 60 minutes, so no step gets a second token because of a restore. Only a token that the restored ledger knows, and that had not left K19 there, makes room for another one; it was never used, because a use is proven before K11 learns of it.
 - It is also a cut-off for access tokens from before it. Revocations can be lost with the data, and K02 does not send them again.
 
-**What stays unseen:** a restore that K18 does not announce, if K19 has issued, used and revoked nothing in the last 70 minutes. If the copy is older than an epoch, K19 then goes on with a number that K11 and K20 take for outdated: they refuse its tokens, and nothing happens twice. The next restore that is announced repairs it. An instance that runs while somebody puts its database back without K18 compares it only at its next start; whoever does that has to restart K19.
+**What stays unseen**, as long as K18 does not announce a restore:
+
+- **Everything came back from one backup, and K13 got no checkpoint from outside.** Then K13 sees no loss either and goes on in the same epoch (K13 LLD 6.1, step 1), and so does K19. A token that was used or revoked after the backup counts again until its own end, at most 180 s. The operator keeps checkpoints outside for this and names them to K13 before its start ([Restore from a backup](../../operations/restore.md), section 1 and step 5).
+- The evidence chain is whole, and a revocation had not reached K13 yet (L19-7).
+- The evidence chain is whole, and K19 has issued, used and revoked nothing in the last 70 minutes.
+
+If the copy is older than an epoch, K19 then goes on with a number that K11 and K20 take for outdated: they refuse its tokens, and nothing happens twice. The next restore that is announced repairs it. An instance that runs while somebody puts its database back without K18 compares it only at its next start; whoever does that has to restart K19.
 
 A new epoch is a revocation with scope `installation` and reason `restore`; the entry and the event `k19.epoch.changed` name the new epoch.
 
@@ -173,7 +180,7 @@ PostgreSQL through `libs/go-store`, with synchronous replication (K18 LLD).
 
 | Table | Content |
 |---|---|
-| `ledger` | One row: the epoch and the number of the last revocation. Its lock orders revocations and the tokens that enter or leave |
+| `ledger` | One row: the epoch, the number of the last revocation, and the epoch of the evidence chain (6). Its lock orders revocations and the tokens that enter or leave |
 | `token` | `jti`; plan, step and attempt; state and reason; whether it has left K19; epoch, start and end; the claims; what it can be revoked by (people, agents, runtimes, delegation, area, run, action, tool, signing key) with the times of access token and sign-in; key and hash of the request. Of a token that was lost and came back (6), only what K13 has about it |
 | `revocation` | Number, scope, target and cut-off of the revocations of the last hour, for requests under way and for access tokens from before a cut-off |
 | `outbox` | Entries for K13 and events that are not sent yet |
@@ -211,7 +218,7 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | K11 is faulty or taken over and asks for a token nobody allowed | K19 asks K03 and K16 itself, with the token of the person; without a valid step token of an agent there is nothing to ask with | Denial by K03 after an `allow` of K11 |
 | A decision is reused for another step, person or action | The signature of K11 covers all of them; each is compared with the access token; one token per attempt | Every member changed, one at a time |
 | Double use by a repeated or parallel request | One transaction with the locked row decides; an answer that is lost counts as used | Concurrent use with several instances |
-| Double use after the ledger was lost or restored | Epoch, comparison with K13 at every start, lost attempts count as taken | Ledger set back to every earlier state |
+| Double use after the ledger was lost or restored | Epoch, comparison with K13 at every start, also with the epoch of the chain, lost attempts count as taken | Ledger set back to every earlier state; ledger and chain set back together |
 | A token leaves although it was just revoked | Number of the revocation and lock (5.2) | Revocation at every step of an issue |
 | Reading the database gives a usable token | The token is never stored; a new signature needs K18 and the certificate of K19 | – |
 | A forged token | ML-DSA-65 with a key that only K18 holds; each verifier checks it with the published keys | K11 and K20 |
@@ -229,6 +236,7 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | L19-4 | ADR-0038 has K19 compare `retry_of` with K13. Without a token K13 shows an entry only to the component that wrote it, and with one only to auditors and the person (K13 LLD 5.1) | K13 lets K02 and K19 read entries of the type `t.step` by their number. For K19 the gain is small, because the entry and the statement about it both come from K11 |
 | L19-5 | K18 cannot see when K19 has revoked after a restore: it does not follow `k19.events.v1` | K18 follows `k19.epoch.changed` before it reports `tokens_revoked` |
 | L19-6 | The ledger keeps pseudonyms of people until a day after the end of a token, and K19 is not in the registry of the components that keep data of people (K17 LLD 2) | K17 names K19 among those it does not ask: what the ledger says about a person is in the evidence chain too, and after a day nothing of it is left. To delete it earlier could give a plan step a second token |
+| L19-7 | Only the database is put back, and the evidence chain is whole. A revocation whose entry was still waiting in the outbox when the units stopped is then lost, and nothing shows it. Its token counts again until its own end, at most 180 s, and an access token from before its cut-off until its own | The announcement of K18 (5.1), which begins a new epoch in any case. Until then the time helps: after a restore that takes longer than an access token lives, neither is left |
 
 ---
 
@@ -236,4 +244,5 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
+| K18 announces a restore (5.1, 6) | K19 follows the event, but nobody sends it. K19 finds a loss only when it starts | The restore as a run of K18 is not built (K18 LLD) |
 | Latency (9) | Not measured yet; `requests.duration` and `calls.duration` have it for every operation | Needs a load test of the whole action path |

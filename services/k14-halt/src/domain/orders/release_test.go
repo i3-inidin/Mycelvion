@@ -130,8 +130,8 @@ func TestReleaseOfWhatHasComeBack(t *testing.T) {
 	}
 }
 
-// Two people release the installation in the same moment, both as they have seen it before. The consent of
-// one does not make that of the other fail.
+// Two people agree in the same moment, and neither has seen the other. Only one consent counts; the other person
+// looks again and agrees to what is there now.
 func TestReleaseInTheSameMoment(t *testing.T) {
 	f := newFixture(t)
 	f.halted(anna, halts.Installation, "")
@@ -146,7 +146,12 @@ func TestReleaseInTheSameMoment(t *testing.T) {
 		}
 		return true
 	})
-	halt, err := f.releaseSeen(bert, page, 0)
+	_, err := f.releaseSeen(bert, page, 0)
+	f.fails("a consent without having seen the other one", err, halts.Changed)
+	if f.signer.signed != nil {
+		t.Errorf("signed %s", f.signer.signed)
+	}
+	halt, err := f.release(bert, page.ID, 0)
 	if err != nil || halt.State != halts.Observation {
 		t.Fatalf("halt %+v, %v", halt, err)
 	}

@@ -186,8 +186,8 @@ halts-halt-release:
       released it too within ten minutes; the first one gets k01.conflict.same_person when they try
       again. System halts end only by themselves (k01.conflict.halt_state). The revision is the
       one that the person had in front of them, never one that the application fetches for the click. If the
-      halt has changed its state since, e.g. because it has come back, nothing happens
-      (k01.conflict.halt_changed).
+      halt has changed since, because somebody else has agreed to the release, that consent has lapsed or the
+      halt has come back, nothing happens (k01.conflict.halt_changed).
     requestBody:
       required: true
       content:
