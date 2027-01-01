@@ -121,7 +121,7 @@ func (a *Agents) visible(ctx context.Context, by Person, agent Definition) error
 	if agent.Area != by.Area {
 		return refusal.Unknown()
 	}
-	if agent.State == Active || agent.answeredBy(by.ID) {
+	if agent.State == Active || agent.AnsweredBy(by.ID) {
 		return nil
 	}
 	err := a.access.Require(ctx, Read, agent.Area)
