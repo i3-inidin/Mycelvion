@@ -55,7 +55,7 @@ func TestAHaltKeepsNobodyFromTheirSession(t *testing.T) {
 		for _, area := range []string{"works", "default"} {
 			status, chosen := entrance.ask(
 				http.MethodPut, "/web/v1/session/area", `{"area":"`+area+`"}`, "Mycelvion-CSRF", own.Proof)
-			if status != http.StatusOK || chosen.Area != area {
+			if status != http.StatusOK || string(chosen.Area) != area {
 				t.Errorf("%s: the person cannot go to %s: status %d, %+v", part.Scope, area, status, chosen)
 			}
 		}
