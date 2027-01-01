@@ -37,7 +37,7 @@ type Ring struct {
 // KeyState is how far the destruction of a ring is.
 type KeyState string
 
-// The states of the contract. All between the first and the last two are those of the certificate.
+// The states of the contract. Those from requested to failed are of the certificate.
 const (
 	KeyWaiting   KeyState = "waiting"
 	KeyRequested KeyState = "requested"
@@ -46,6 +46,8 @@ const (
 	KeyFailed    KeyState = "failed"
 	KeyMissing   KeyState = "nothing_held"
 	KeyHeld      KeyState = "refused_legal_hold"
+	// KeyContradicted is a key with a certificate of which K18 has said since that there never was one.
+	KeyContradicted KeyState = "contradicted"
 )
 
 // Key is an order to K18 to destroy a ring.
@@ -89,8 +91,14 @@ func (r Rings) all(now time.Time) []Ring {
 	return found
 }
 
-// Answer records what K18 has said about the order.
+// Answer records what K18 has said about the order. K17 asks again only as long as the evidence chain does not have
+// the destruction. If K18 says then that there never was a key of which it has given a certificate, it has lost both,
+// and nobody knows whether the key can come back. So the certificate stays, and people have to look.
 func (k *Key) Answer(state KeyState, certificate Certificate, now time.Time) {
+	if state == KeyMissing && k.Certificate.ID != "" {
+		k.State, k.Asked = KeyContradicted, now
+		return
+	}
 	k.State, k.Certificate, k.Asked = state, certificate, now
 }
 
@@ -205,6 +213,11 @@ func (r *Request) Unrecorded(now time.Time) bool {
 	return slices.ContainsFunc(r.Keys, func(each Key) bool {
 		return each.destroyed() && !each.gone() && !now.Before(each.Certificate.Executed.Add(soon))
 	})
+}
+
+// Contradicted says whether K18 has given a certificate of a ring and has said since that there never was one.
+func (r *Request) Contradicted() bool {
+	return slices.ContainsFunc(r.Keys, func(each Key) bool { return each.State == KeyContradicted })
 }
 
 // Destroyed says whether an erasure has left nothing: every holder has erased, and no ring of the person

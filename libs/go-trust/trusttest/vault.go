@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -62,8 +63,10 @@ type Vault struct {
 	held       map[string]bool
 	late       bool
 	unrecorded bool
-	journal    []string
-	failure    string
+	// now is the clock of the certificates.
+	now     func() time.Time
+	journal []string
+	failure string
 	// halted are the purposes whose wrapping key is halted.
 	halted []string
 }
@@ -97,6 +100,7 @@ func startVault(kernel *Kernel) *Vault {
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
 		locked: map[string]string{}, renewed: map[string]int{},
 		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
+		now: time.Now,
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,

@@ -188,6 +188,35 @@ func TestAnErasureWaitsForTheEntriesOfK18(t *testing.T) {
 	}
 }
 
+// K18 can have lost a ring and its destruction before the evidence chain has it. The certificate that it has given is
+// no proof then, and that there never was such a key is not true: nothing counts as erased, and people read both.
+func TestAnErasureDoesNotEndWhenK18DeniesAKey(t *testing.T) {
+	const denied = "with keys of which k18 has given a certificate and says now that there were none: 1"
+	s := start(t)
+	s.keyed()
+	s.Vault.Unrecord(true)
+	made := s.allErase()
+	before := s.shows(made.ID, "k02.order executed", "k12.user executed", "k13.person long nothing_held",
+		"k13.person short nothing_held", "k13.person standard executed")
+	s.Vault.Forget(ringsOfMia[1])
+	s.notice("requests of people: "+denied, true)
+	s.Vault.Unrecord(false)
+	s.wait("the entries about the other keys", func() bool {
+		found := s.sees(mia, made.ID)
+		return found.Keys[0].Evidence.Hash != "" && found.Keys[4].Evidence.Hash != ""
+	})
+	found := s.shows(made.ID, "k02.order executed", "k12.user contradicted", "k13.person long nothing_held",
+		"k13.person short nothing_held", "k13.person standard executed")
+	if found.State != "closing" || found.Keys[1].Certificate != before.Keys[1].Certificate {
+		t.Errorf("%s, %+v instead of %+v", found.State, found.Keys[1], before.Keys[1])
+	}
+	s.pass(14 * day)
+	s.notice("requests of people: delayed: 1, waiting for k18; "+denied, true)
+	if entries := s.Chain.Entries("k17.erasure"); len(entries) != 0 {
+		t.Errorf("proven although K18 contradicts itself: %+v", entries)
+	}
+}
+
 // What a legal hold of K17 keeps goes when the hold ends. If only K18 sees a hold, K17 asks it again after
 // an hour.
 func TestALegalHoldKeepsKeys(t *testing.T) {

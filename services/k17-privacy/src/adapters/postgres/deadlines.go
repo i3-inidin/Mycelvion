@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -34,15 +35,22 @@ WHERE person = $1 AND ` + inForce
 // late counts the requests that wait for too long a time.
 type late struct {
 	requests int
-	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, and unproven of
-	// those that wait only for their proof package.
-	unrecorded, unproven int
+	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, contradicted of
+	// those with a certificate of a key that K18 does not know, and unproven of those that wait only for their proof
+	// package.
+	unrecorded, contradicted, unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
 }
 
-// add counts a request if somebody is missing for too long.
-func (l *late) add(request *requests.Request) {
+// add counts a request if somebody is missing for too long, or if something is wrong with a certificate of K18.
+func (l *late) add(request *requests.Request, now time.Time) {
+	if request.Unrecorded(now) {
+		l.unrecorded++
+	}
+	if request.Contradicted() {
+		l.contradicted++
+	}
 	missing := request.Missing()
 	if request.Delayed.IsZero() || len(missing) == 0 {
 		return
@@ -66,6 +74,10 @@ func (l *late) notice() string {
 	if l.unrecorded > 0 {
 		said = append(said, fmt.Sprintf("with keys that k18 has destroyed without an entry in k13 for an hour: %d",
 			l.unrecorded))
+	}
+	if l.contradicted > 0 {
+		said = append(said, fmt.Sprintf("with keys of which k18 has given a certificate and says now that there were "+
+			"none: %d", l.contradicted))
 	}
 	if l.unproven > 0 {
 		said = append(said, fmt.Sprintf("without a proof package for an hour: %d", l.unproven))
@@ -95,10 +107,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 		}
 		err = errors.Join(err, failure)
 		if request != nil {
-			found.add(request)
-		}
-		if request != nil && request.Unrecorded(r.Now()) {
-			found.unrecorded++
+			found.add(request, r.Now())
 		}
 		if request != nil && request.Finished() {
 			finished = append(finished, request)

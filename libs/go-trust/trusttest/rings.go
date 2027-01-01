@@ -4,6 +4,7 @@ package trusttest
 
 import (
 	"context"
+	"crypto/cipher"
 	"fmt"
 	"maps"
 	"net/http"
@@ -58,6 +59,25 @@ func (v *Vault) Unrecord(away bool) {
 	v.unrecorded = away
 }
 
+// Clock sets the clock of the certificates, for a unit that runs by one of its own.
+func (v *Vault) Clock(now func() time.Time) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.now = now
+}
+
+// Forget lets the stand-in know nothing about a ring any more, as after a restore of K18 to a backup from before
+// the ring was made.
+func (v *Vault) Forget(ring keys.Ring) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	id := ring.ID()
+	name, _ := v.newest(id)
+	maps.DeleteFunc(v.wrapping, func(key string, _ cipher.AEAD) bool { return strings.HasPrefix(key, name) })
+	maps.DeleteFunc(v.ended, func(key string, _ map[string]any) bool { return strings.HasPrefix(key, name) })
+	maps.DeleteFunc(v.destroyed, func(made destruction, _ map[string]any) bool { return made.ring == id })
+}
+
 // ofPerson refuses the ring of a person to everybody else, whatever else they may do.
 func (v *Vault) ofPerson(request *server.Request, purpose, holder string) error {
 	if !slices.Contains(userBound, purpose) {
@@ -110,25 +130,25 @@ func (v *Vault) Compromise(ring keys.Ring) bool {
 		return false
 	}
 	delete(v.wrapping, key)
-	made := certificate([]int{version}, "compromise", wire.NewID())
+	made := v.certificate([]int{version}, "compromise", wire.NewID())
 	made["key"] = key
-	execute(made)
+	v.execute(made)
 	v.ended[key] = made
 	return true
 }
 
-// certificate returns one about versions of a key that are only locked yet.
-func certificate(versions []int, reason string, request wire.ID) map[string]any {
+// certificate returns one about versions of a key that are only locked yet. The caller holds the lock.
+func (v *Vault) certificate(versions []int, reason string, request wire.ID) map[string]any {
 	return map[string]any{
 		"id": wire.NewID(), "versions": versions, "reason": reason, "request": request,
-		"state": keys.Requested, "requested": wire.Now(), "grade": "N2",
+		"state": keys.Requested, "requested": wire.At(v.now()), "grade": "N2",
 	}
 }
 
-// execute writes into a certificate that the key store has destroyed the versions.
-func execute(made map[string]any) {
-	now := wire.Now()
-	made["state"], made["executed"], made["backup_free_from"] = keys.Executed, now, wire.At(now.Add(backups))
+// execute writes into a certificate that the key store has destroyed the versions. The caller holds the lock.
+func (v *Vault) execute(made map[string]any) {
+	now := v.now()
+	made["state"], made["executed"], made["backup_free_from"] = keys.Executed, wire.At(now), wire.At(now.Add(backups))
 }
 
 // ending is the order to destroy a ring.
@@ -163,7 +183,7 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 		}
 	}
 	if made["state"] == keys.Requested && !v.late {
-		execute(made)
+		v.execute(made)
 	}
 	if made["state"] == keys.Executed && made["evidence"] == nil && !v.unrecorded {
 		place, hash := uint64(len(v.ended)), wire.SHA256(fmt.Append(nil, made["id"]))
@@ -204,10 +224,10 @@ func (v *Vault) end(order ending) (map[string]any, error) {
 	for each := first; each <= version; each++ {
 		versions = append(versions, each)
 	}
-	made, key := certificate(versions, order.Reason, order.Request), name+strconv.Itoa(version)
+	made, key := v.certificate(versions, order.Reason, order.Request), name+strconv.Itoa(version)
 	made["ring"] = order.Ring
 	if !isLeft {
-		execute(made)
+		v.execute(made)
 	}
 	delete(v.wrapping, key)
 	v.destroyed[destruction{order.Ring, order.Request}], v.ended[key] = made, made
