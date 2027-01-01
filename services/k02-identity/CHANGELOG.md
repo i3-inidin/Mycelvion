@@ -40,6 +40,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- When the token endpoint can remember no further proof of possession, it answers `temporarily_unavailable`, and no longer `invalid_dpop_proof` with an entry that the proof was wrong.
 - While the key `k02.data` is halted, people whom K02 knows can sign in with the names it has. Before, nobody could whom only their sign-ins keep current, not even those who can end the halt. The entry of the sign-in says so. **K13 is updated before K02:** an older K13 refuses this entry, and then the sign-in fails as long as the halt lasts.
 - While the key `k02.data` is halted, a suspension that an IDM pushes counts at once, and a comparison with a listing goes on without the names. Before, whoever was suspended at the IDM or lost their groups there kept the platform until the halt ended.
 - A push without `active`, for example with a new name, leaves the suspension of a listing to the listing. Before, somebody who came back into an allowed group stayed suspended until the IDM pushed `active=true`.
