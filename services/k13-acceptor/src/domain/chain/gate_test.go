@@ -174,6 +174,49 @@ func names(t *testing.T, running *chain.Chain, source string) {
 	}
 }
 
+// Whoever releases the halt reads which checkpoint K18 does not confirm, also after another start. One that it does
+// confirm is not worth a word.
+func TestTheTwoPeopleReadOfACheckpointWithoutARecord(t *testing.T) {
+	const doubt = "K18 has no record of the checkpoint of 3 entries of epoch 1"
+	for _, isConfirmed := range []bool{true, false} {
+		t.Run(fmt.Sprint(isConfirmed), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				over, _ := three(t)
+				next := over.restored(t, 2, truth)
+				running, stop := start(t, next)
+				time.Sleep(time.Second)
+				write(t, running, goneOn(t, chain.Signed{Epoch: 1, Size: 3, Root: wire.SHA256(nil)}, isConfirmed))
+				for range 2 {
+					waits(t, running, "a", true)
+					if text := running.Confirmed().Error(); strings.Contains(text, doubt) == isConfirmed {
+						t.Errorf("an administrator reads %s", text)
+					}
+					stop()
+					running, stop = start(t, next)
+				}
+				defer stop()
+				write(t, running, released(t, "b", nil))
+				waits(t, running, "b", false)
+			})
+		})
+	}
+}
+
+// goneOn returns the entry about a checkpoint by a locked key from which the signing has gone on.
+func goneOn(t *testing.T, from chain.Signed, isConfirmed bool) intake.Draft {
+	t.Helper()
+	said, err := wire.Canonical(map[string]any{
+		"epoch": from.Epoch, "size": from.Size, "root": from.Root, "confirmed": isConfirmed,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := by("k13", "change")
+	made.Entry.Type, made.Entry.Fields = "system.checkpoint_key", said
+	made.Entry.Source = "spiffe://test/k13-checkpoint"
+	return made
+}
+
 // The confirmation of one epoch says nothing about the next one.
 func TestEveryEpochIsConfirmedAnew(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

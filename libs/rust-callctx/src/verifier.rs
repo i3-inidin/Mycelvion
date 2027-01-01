@@ -41,8 +41,9 @@ pub enum TokenFault {
     /// available. The component halts then (ADR-0014).
     #[error("access token cannot be verified")]
     Unverifiable(#[source] Cause),
-    /// The token counts, but its proof cannot be remembered, because too many calls with a proof
-    /// have come in the last two minutes. The call is refused without a word against its token.
+    /// Signature and times of the token are right, but its proof cannot be remembered, because too
+    /// many calls with a proof have come in the last two minutes. Whether the token was revoked is
+    /// not checked then.
     #[error("no place for another proof of possession, {0} are remembered")]
     Overloaded(usize),
 }

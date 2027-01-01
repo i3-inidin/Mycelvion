@@ -21,14 +21,14 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.81 | entries are checked with it before they are sent |
+| `k13.evidence.v1` | 0.11 | called |
+| `k13.event-types.v1` | 0.82 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.9 | called |
 | `k18.key-service.v1` | 0.8 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
 | `k03.catalogues.v1` | 0.29 | read from K03; the shipped file is what the stand-in for K03 answers |
-| `k13.errors.v1` | 0.2 | what the stand-in for K13 returns |
+| `k13.errors.v1` | 0.3 | what the stand-in for K13 returns |
 | `k18.errors.v1` | 0.4 | what the stand-in for K18 returns |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
@@ -58,6 +58,7 @@ Not a program.
 - **A signature by an unknown key is not wrong yet:** after an emergency rotation K18 signs at once with a key that the set in memory does not have (K18 LLD 4.7). So check signatures of other components with `keys.Service.Published`; access tokens are checked like this anyway. It reads the keys once more before it refuses, and without an answer the error is `jose.ErrNoKeys`: halt then, and do not refuse.
 - **Invented keys are no lever.** All calls together cause ten such looks in a second at most for each purpose, one after the other; whoever comes in between waits for the next one. A version that is older than one in the set was locked and is refused without a look.
 - **Signing changes over by itself.** When K18 says that the key which a component names is halted or locked, `jose.SignCompact` and `jose.SignSet` sign once more with the key that is active now. While K18 has none, the component halts with `halted.keys`.
+- **A locked key is in no key set.** `keys.Service.Past` lists the locked keys of a purpose and asks K18 whether it has made a signature, for the one component that signs with the purpose and only if its key rule says `confirm`. An answer `jose.ErrUnconfirmed` is no proof of a forgery.
 - `keys.Service.KeySetSince` is for many signatures that are checked together, as K03 does with its policy sets, and for K02, which passes the keys on.
 
 ## Epochs of the evidence chain

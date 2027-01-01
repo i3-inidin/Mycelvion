@@ -53,6 +53,26 @@ func TestTheUnitGoesOnFromTheLastCheckpoint(t *testing.T) {
 	chained(t, unit.entries(), 4)
 }
 
+// After a halt of its key the last checkpoint counts as long as K18 has a record of it.
+func TestTheUnitGoesOnFromACheckpointByALockedKey(t *testing.T) {
+	unit := start(t)
+	unit.three(servicetest.Run(t), "first")
+	unit.sign()
+	unit.end()
+	unit.kernel.Vault.Lock("k13.checkpoint", "forbidden.state")
+	unit.kernel.Vault.Renew("k13.checkpoint")
+	unit.run()
+	unit.Address()
+	if said := unit.attempt("next")(); said != "written" {
+		t.Error(said)
+	}
+	unit.end()
+	unit.kernel.Vault.ForgetSignatures()
+	unit.run()
+	until(t, "k13.halted.checkpoint_key", unit.attempt("late"))
+	unit.healthIs(state{Acceptor: "halted", Log: "degraded"})
+}
+
 // Volume and database are empty, as after a restore that brought back neither. Only the checkpoint says
 // that there were entries.
 func TestALogWithoutTheEntriesThatWereSignedTakesNothing(t *testing.T) {

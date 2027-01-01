@@ -93,6 +93,13 @@ func (c *Chain) find(number uint64) (confirmed, error) {
 	return confirmed{}, fmt.Errorf("epoch %d: %w", number, ErrNotFound)
 }
 
+// Oldest returns when the first entry of the installation was accepted, or ErrNotFound when a loss has left nothing of
+// the first epoch. The first entry of a later one says nothing about the time before it.
+func (c *Chain) Oldest(ctx context.Context) (wire.Timestamp, error) {
+	found, err := c.Entry(ctx, first, 0)
+	return found.Entry.Time, err
+}
+
 // trace finds the epochs that have ended. Each epoch says in its first entry what is left of the one before it.
 func (c *Chain) trace(ctx context.Context) error {
 	if c.traced {

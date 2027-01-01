@@ -33,7 +33,10 @@ func (r *Register) Cross(ctx context.Context, crossing checkpoints.Crossing) err
 			err = fmt.Errorf("%w: it has ended with %d of %d entries, and now it is said to have ended with %d of %d",
 				checkpoints.ErrContradiction, kept.Restored.Size, kept.Reached, closed.Restored.Size, closed.Reached)
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return put(ctx, tx, entriesOf(crossing.Changes))
 	})
 	if err != nil {
 		return fmt.Errorf("close epoch %d: %w", closed.Restored.Epoch, err)

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k01-front",
@@ -327,6 +327,46 @@
     },
     "503": {
      "application/problem+json": "op.treeHead.503"
+    }
+   }
+  },
+  {
+   "id": "getBeginning",
+   "method": "GET",
+   "path": "/v1/beginning",
+   "summary": "When the evidence chain of this installation began",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getBeginning.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getBeginning.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getBeginning.200"
+    },
+    "404": {
+     "application/problem+json": "op.getBeginning.404"
+    },
+    "503": {
+     "application/problem+json": "op.getBeginning.503"
     }
    }
   },
@@ -1063,6 +1103,33 @@
     "type": "string"
    },
    "op.treeHead.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k13-evidence.Beginning": {
+    "type": "object",
+    "required": [
+     "time"
+    ],
+    "properties": {
+     "time": {
+      "description": "When K13 accepted the first entry of the first epoch, by its own clock",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.getBeginning.200": {
+    "$ref": "#/$defs/k13-evidence.Beginning"
+   },
+   "op.getBeginning.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getBeginning.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getBeginning.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getBeginning.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "k13-evidence.Proof": {

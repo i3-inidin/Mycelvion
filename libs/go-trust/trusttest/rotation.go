@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // Lock halts the keys with which a purpose signs now. K18 publishes them no more and refuses them for a reason:
@@ -26,7 +27,7 @@ func (v *Vault) LockOnly(purpose, name, reason string) {
 		if !strings.HasPrefix(key.KeyID, purpose+"/"+name) {
 			return false
 		}
-		v.locked[key.KeyID] = reason
+		v.locked[key.KeyID], v.past[purpose] = reason, append(v.past[purpose], lockedKey{key, wire.Now()})
 		return true
 	})
 }

@@ -65,7 +65,7 @@ func forge(t *testing.T, of checkpoints.Tree) checkpoints.Signed {
 }
 
 // changes are what somebody can do to the log, to the register, or to both, after eight entries were
-// signed. The last ones have the tree of another history that is one entry longer.
+// signed. Those from "another entry and more" on have the tree of another history that is one entry longer.
 var changes = map[string]func(t *testing.T, of *stage){
 	"fewer entries": func(_ *testing.T, of *stage) { of.tree = history("a", 7) },
 	"another entry": func(_ *testing.T, of *stage) { of.tree = history("b", 8) },
@@ -81,11 +81,16 @@ var changes = map[string]func(t *testing.T, of *stage){
 	"and something else than a note": func(_ *testing.T, of *stage) {
 		of.tree, of.kept[0].Note = history("b", 9), []byte("mycelvion/example")
 	},
-	"and a forged checkpoint": func(t *testing.T, of *stage) {
+}
+
+// forgeries are checkpoints by a key that K18 does not know. That can be the fault of K18 as well, so the signer has
+// another reason for its halt.
+var forgeries = map[string]func(t *testing.T, of *stage){
+	"another entry, more, and a forged checkpoint": func(t *testing.T, of *stage) {
 		of.tree = history("b", 9)
 		of.kept[0] = forge(t, treeOf(1, of.tree, 8))
 	},
-	"and a newer forged checkpoint": func(t *testing.T, of *stage) {
+	"another entry, more, and a newer forged checkpoint": func(t *testing.T, of *stage) {
 		of.tree = history("b", 10)
 		of.kept = append(of.kept, forge(t, treeOf(1, of.tree, 9)))
 	},
@@ -93,7 +98,13 @@ var changes = map[string]func(t *testing.T, of *stage){
 
 // Nothing is signed then, and K14 hears of it with every look. As soon as everything is as it was, signing
 // goes on.
-func TestWhatContradictsTheLastCheckpointIsNotSigned(t *testing.T) {
+func TestWhatContradictsTheLastCheckpointIsNotSigned(t *testing.T) { changed(t, changes, halt) }
+
+func TestAfterAForgedCheckpointNothingIsSigned(t *testing.T) { changed(t, forgeries, unconfirmed) }
+
+// changed checks that the signer halts after every change and says so with an event, and goes on afterwards.
+func changed(t *testing.T, changes map[string]func(t *testing.T, of *stage), event string) {
+	t.Helper()
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
 			of := newStage(t)
@@ -109,13 +120,13 @@ func TestWhatContradictsTheLastCheckpointIsNotSigned(t *testing.T) {
 					count = len(of.kept)
 				})
 				time.Sleep(later + soon)
-				if looks := of.halted(t, running, count); looks < 2 {
+				if looks := of.haltedBy(t, running, count, event); looks < 2 {
 					t.Errorf("%d looks said that K13 is halted", looks)
 				}
 				of.set(func() { of.tree, of.epoch, of.kept = tree, 1, kept })
 				of.grow(1)
 				time.Sleep(soon)
-				of.expect(t, running, checkpoints.Ready, []uint64{8, 9}, halt, of.created(9))
+				of.expect(t, running, checkpoints.Ready, []uint64{8, 9}, event, of.created(9))
 			})
 		})
 	}
@@ -230,44 +241,51 @@ func TestOldCheckpointsCountAfterAChangeOfKeys(t *testing.T) {
 		of.grow(1)
 		time.Sleep(later)
 		of.expect(t, running, checkpoints.Ready, []uint64{8, 9}, of.created(8), of.created(9))
-		// Without the key of the last checkpoint nobody can tell whether it was changed.
+		// K18 does not know the key of the last checkpoint any more, so nobody can tell who has signed it.
 		of.set(func() { of.published = of.published[:2] })
 		of.grow(1)
 		time.Sleep(later)
-		of.expect(t, running, checkpoints.Delayed, []uint64{8, 9})
+		of.haltedBy(t, running, 2, unconfirmed)
 	})
 }
 
 // K18 changes the keys while the unit remembers the old ones. After a usual change it goes on with the same look.
-// After an emergency rotation the last checkpoint does not count any more. The new key signs nothing then, although
-// the unit has looked at that checkpoint with the keys that it remembers.
+// After an emergency rotation the last checkpoint counts only with a record in K18. Without it the new key signs
+// nothing, although the unit has looked at that checkpoint with the keys that it remembers.
 func TestAKeyIsReplacedBetweenTheCheckAndTheSignature(t *testing.T) {
 	for name, test := range map[string]struct {
-		locked bool
-		state  checkpoints.State
-		sizes  []uint64
+		locked, lost bool
 	}{
-		"usual change":       {false, checkpoints.Ready, []uint64{8, 9}},
-		"emergency rotation": {true, checkpoints.Delayed, []uint64{8}},
+		"usual change":                          {false, false},
+		"emergency rotation":                    {true, false},
+		"emergency rotation without the record": {true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			of := newStage(t)
 			of.grow(8)
 			run(t, of, func(t *testing.T, running *checkpoints.Signer) {
-				old, next := of.keys, checkpointtest.New(t, "2")
+				of.expect(t, running, checkpoints.Ready, []uint64{8}, of.created(8))
+				old := of.keys
+				of.rotate(t)
 				of.set(func() {
-					of.keys, of.remembered, of.published = next, old, next.Keys
+					of.remembered = old
 					if !test.locked {
-						of.published = slices.Concat(old.Keys, next.Keys)
+						of.locked, of.published = nil, slices.Concat(old.Keys, of.published)
+					}
+					if test.lost {
+						of.made = nil
 					}
 				})
 				of.grow(1)
 				time.Sleep(later)
-				events := []string{of.created(8)}
-				if !test.locked {
-					events = append(events, of.created(9))
+				if test.lost {
+					of.haltedBy(t, running, 1, unconfirmed)
+					return
 				}
-				of.expect(t, running, test.state, test.sizes, events...)
+				of.expect(t, running, checkpoints.Ready, []uint64{8, 9}, of.created(9))
+				if (len(of.changes) == 1) != test.locked {
+					t.Errorf("changes %+v", of.changes)
+				}
 			})
 		})
 	}

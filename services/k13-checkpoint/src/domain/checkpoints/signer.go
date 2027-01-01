@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 )
 
 const (
@@ -24,13 +25,34 @@ const (
 // State says how the signing goes (Health.signing in k13.checkpoints.v1).
 type State string
 
-// The states of a signer. It is halted when the tree contradicts the last checkpoint, and delayed when
-// somebody it needs did not answer.
+// The states of a signer. It is halted when the tree contradicts the last checkpoint or nobody knows whether K18 has
+// signed that one, and delayed when somebody it needs did not answer.
 const (
 	Ready   State = "ready"
 	Delayed State = "delayed"
 	Halted  State = "halted"
 )
+
+// Reason says why a signer is halted (k13.halted in k13.events.v1).
+type Reason string
+
+// The reasons.
+const (
+	Consistency   Reason = "consistency"
+	CheckpointKey Reason = "checkpoint_key"
+)
+
+// reasonOf returns why an error halts the signer, or nothing if it does not.
+func reasonOf(err error) Reason {
+	switch {
+	case errors.Is(err, ErrContradiction):
+		return Consistency
+	case errors.Is(err, ErrUnconfirmed):
+		return CheckpointKey
+	default:
+		return ""
+	}
+}
 
 // Ports are what a signer works with.
 type Ports struct {
@@ -48,16 +70,19 @@ type Signer struct {
 
 	// known is what was kept outside of the installation and is not proven to be in the tree yet. proven is
 	// the last checkpoint whose signatures this process has made or checked itself, and silent says that the
-	// last event could not be sent. since is how new the keys of K18 have to be; it is zero except when a look
-	// begins again. Only Run uses them.
+	// last event could not be sent. since is how new the keys of K18 have to be, and locked are those that it has
+	// locked; both are zero except when a look begins again. Only Run uses them.
 	known  []Known
 	proven Signed
 	silent bool
 	since  time.Time
+	locked []jose.LockedKey
 
 	mu    sync.Mutex
 	last  Signed
 	state State
+	// reason is why the signer is halted, or empty.
+	reason Reason
 	// fault is why the tree is not signed, and missing why the register is not complete.
 	fault, missing error
 }
@@ -126,12 +151,12 @@ func (s *Signer) look(ctx context.Context) {
 	}
 }
 
-// settle keeps how a look went and reports whether it found a contradiction that was not known. A known
+// settle keeps how a look went and reports whether it found a reason to halt that was not known. A known
 // one stands until a look proves that it is over; one that got no answer proves nothing.
 func (s *Signer) settle(err error) (found bool) {
-	state := Ready
+	state, reason := Ready, reasonOf(err)
 	switch {
-	case errors.Is(err, ErrContradiction):
+	case reason != "":
 		state = Halted
 	case err != nil:
 		state = Delayed
@@ -142,26 +167,31 @@ func (s *Signer) settle(err error) (found bool) {
 	if before == Halted && state == Delayed {
 		return false
 	}
-	s.state, s.fault = state, err
-	if state == before {
+	found = reason != "" && reason != s.reason
+	s.state, s.reason, s.fault = state, reason, err
+	if state == before && !found {
 		return false
 	}
 	switch state {
 	case Halted:
-		s.log.Error("the tree contradicts the last checkpoint and is not signed", "error", err)
+		s.log.Error("the tree does not go on from the last checkpoint and is not signed", "reason", string(reason),
+			"error", err)
 	case Delayed:
 		s.log.Warn("the tree cannot be signed", "error", err)
 	default:
 		s.log.Info("the tree is signed while it grows")
 	}
-	return state == Halted
+	return found
 }
 
-// sendHalt tells K14 that the evidence chain contradicts itself.
+// sendHalt tells K14 that nobody can rely on the evidence chain.
 func (s *Signer) sendHalt(ctx context.Context) {
+	s.mu.Lock()
+	reason := s.reason
+	s.mu.Unlock()
 	s.send(ctx, "k13.halted", struct {
-		Reason string `json:"reason"`
-	}{"consistency"})
+		Reason Reason `json:"reason"`
+	}{reason})
 }
 
 // send publishes an event. One that gets lost is not sent again: the next one says more.

@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,13 +62,16 @@ type Requests struct {
 	// Holders are those that a new request asks: the registry of the holders.
 	Holders []requests.Holder
 	// Objects erases the objects that the controller has chosen, Keys destroys the rings of a person,
-	// Proofs makes the proof packages, and Sources get what holders have about a person.
-	Objects Eraser
-	Keys    Destroyer
-	Proofs  Maker
-	Sources Sources
+	// Proofs makes the proof packages, and Sources get what holders have about a person. Beginning says since when
+	// there can be rings in the evidence chain.
+	Objects   Eraser
+	Keys      Destroyer
+	Proofs    Maker
+	Sources   Sources
+	Beginning Beginning
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
+	Log     *slog.Logger
 }
 
 // Told marks in a transaction that the event of an opening is out.
@@ -81,7 +85,11 @@ func (r *Requests) Open(
 	ctx context.Context, request *server.Request, wanted requests.Request,
 ) (requests.Request, error) {
 	id, err := r.change(ctx, request, func(tx pgx.Tx) (wire.ID, error) {
-		made := wanted.Open(r.Holders, r.Now())
+		holders, err := r.keepers(ctx, wanted.Kind)
+		if err != nil {
+			return "", err
+		}
+		made := wanted.Open(holders, r.Now())
 		note, err := r.seal(ctx, made.Note, notePlace(made.ID))
 		if err != nil {
 			return "", err

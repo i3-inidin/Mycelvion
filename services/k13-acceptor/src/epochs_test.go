@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"net/http"
 	"net/url"
@@ -89,10 +90,25 @@ func (a *acceptor) reads(ctx context.Context, left chain.Signed, written []wire.
 		beginning.Type != chain.Beginning || !maps.Equal(beginning.Fields, expected) {
 		a.t.Errorf("the first entry of the second epoch: %+v, %v", beginning, err)
 	}
+	a.began(ctx)
 	included, leaf := a.proof("/v1/proofs/inclusion?epoch=1&sequence=1&size=3"), raw(a.t, written[1].Hash)
 	err := proof.VerifyInclusion(rfc6962.DefaultHasher, 1, 3, leaf, included, raw(a.t, left.Root))
 	if err != nil {
 		a.t.Error(err)
+	}
+}
+
+// began checks that K17 learns when the first entry of the first epoch was accepted, whichever epoch it is now.
+func (a *acceptor) began(ctx context.Context) {
+	a.t.Helper()
+	var first, said struct {
+		Time wire.Timestamp `json:"time"`
+	}
+	place := client.Input{Path: map[string]string{"sequence": "0"}, Query: url.Values{"epoch": {"1"}}}
+	_, read := a.client("k05", nil).Call(ctx, "getEntry", place, &first)
+	_, asked := a.client("k17", nil).Call(ctx, "getBeginning", client.Input{}, &said)
+	if err := errors.Join(read, asked); err != nil || said.Time.IsZero() || said.Time.String() != first.Time.String() {
+		a.t.Errorf("the chain began at %s instead of %s, %v", said.Time, first.Time, err)
 	}
 }
 

@@ -22,11 +22,11 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.checkpoints.v1` | 0.4 | provided |
+| `k13.checkpoints.v1` | 0.5 | provided |
 | `k13.configuration.v1` | 0.2 | read at the start |
-| `k13.evidence.v1` | 0.10 | called: `treeHead`, `consistencyProof`, for the beginning of an epoch `getEntry` and `inclusionProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
-| `k13.events.v1` | 0.4 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
-| `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint` |
+| `k13.evidence.v1` | 0.11 | called: `treeHead`, `consistencyProof`, for the beginning of an epoch `getEntry` and `inclusionProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap`, `system.checkpoint_key` and refused calls |
+| `k13.events.v1` | 0.5 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
+| `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint`, and after a halt of its key for the locked keys and the confirmation of signatures |
 | RFC 3161 | – | called: the time-stamping authorities that the operator has chosen |
 
 ## Run locally
@@ -78,16 +78,24 @@ How the signing goes is in `health` of the contract, and as a notice in the read
 | State | What happened | What to do |
 |---|---|---|
 | `ready` | Every tree that has grown gets its checkpoint | Nothing |
-| `delayed` | `k13-acceptor`, K18 or the database did not answer, K18 does not publish the key of the last checkpoint, or a checkpoint from outside does not count | Look at the one the notice names. Entries are still taken; signing goes on by itself |
-| `halted` | The tree does not contain the last checkpoint, that checkpoint was changed, or a new epoch says less about a loss than was signed | An incident. K14 has stopped the installation. Keep volume, databases and logs as they are and find out what was changed; after a restore follow LLD 6.1 |
+| `delayed` | `k13-acceptor`, K18 or the database did not answer, K18 is still locking the key of the last checkpoint, or a checkpoint from outside does not count | Look at the one the notice names. Entries are still taken; signing goes on by itself |
+| `halted` | The tree does not contain the last checkpoint, that checkpoint was changed, a new epoch says less about a loss than was signed, or nobody knows who has signed the last checkpoint (`checkpoint_key`, see below) | An incident. K14 has stopped the installation. Keep volume, databases and logs as they are and find out what was changed; after a restore follow LLD 6.1 |
 
 A halt ends by itself only when the comparison is right again, for example after the right volume was put back. Nobody can acknowledge it away.
 
-**After a halt of the key `k13.checkpoint`** in K14, K18 locks this key for good and publishes it no more (K18 LLD 4.7). The unit then cannot check the last checkpoint, so it signs nothing more, not even with the new key. It stays `delayed`, and the notice says `the key … of a checkpoint is not published by K18`. This does not end by itself, and releasing the halt of the key does not help (LLD 10, L13-8). Until a release solves it:
+**After a halt of the key `k13.checkpoint`** in K14, K18 locks this key for good and makes a new one (K18 LLD 4.7). The unit then asks K18 whether it has signed the last checkpoint, and goes on with the new key (LLD 4.1). For some seconds it may be `delayed`. The log has the warning `K18 has confirmed the last checkpoint by a locked key, a new one goes on`, and the evidence chain the entry `system.checkpoint_key`. Nothing has to be done, and both units of K13 may be started at any time.
 
-- `k13-acceptor` goes on taking entries, but **must not be started again**: at a start it checks the last checkpoint, cannot do so either, and halts with `consistency`, although nothing was changed. K14 then stops the installation. Put off updates and work on its machine. If it stops for another reason, the installation stays halted until that release.
-- Every entry stays in the log and in the tree. What is missing is the signature over the entries since the last checkpoint, and with it their time stamp.
-- Delete nothing from the register, and begin no new epoch: no entry is lost. A database without checkpoints would only hide that the log is not compared with anything.
+**`halted` with the reason `checkpoint_key`** says that K18 has no record of the last checkpoint, and that its key is locked or unknown. `k13-acceptor` halts for the same reason when it starts. There are two explanations, and the unit cannot tell them apart:
+
+- **K18 is older than the checkpoint**, after a restore of its database or when a standby took over that did not have everything yet. Put a newer state of it back, with the storage of its key store from the same backup. As soon as K18 finds the signatures, everything goes on by itself.
+- **Somebody else has signed the checkpoint** and written it into the register. This is an incident. Compare it with the checkpoints that were kept outside, and with the last time stamp.
+
+Delete nothing from the register. A database without checkpoints would only hide that the log is not compared with anything. What is possible when there is no newer state of K18:
+
+| | No entries are lost | Entries are lost as well |
+|---|---|---|
+| **The key is locked**, and K18 has no record | K13 stays halted | A new epoch can begin (LLD 6.1). The log has the error `a new epoch has begun after a checkpoint by a locked key that K18 has no record of`, and the evidence chain the entry `system.checkpoint_key` with `confirmed: false`. The readiness report of `k13-acceptor` says so as long as the epoch waits for the two people |
+| **K18 does not know the key at all** | K13 stays halted | K13 stays halted, and no epoch begins (LLD, L13-15). There is no setting against it |
 
 **Keep checkpoints outside of the installation.** After log and register came back from the same backup, they fit together, and nothing inside shows which entries are lost. So fetch these two answers regularly, for example every hour, and keep the last ones where neither the administrators nor the backup of the installation can change them. No certificate is needed for that:
 

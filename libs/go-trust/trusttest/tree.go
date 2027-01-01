@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -101,6 +102,32 @@ func (c *Chain) getEntry(_ context.Context, request *server.Request) (*server.An
 		return nil, c.catalogue.New("invalid.not_found")
 	}
 	return server.JSON(http.StatusOK, in.stored(number, place)), nil
+}
+
+// Begin says when the chain has begun, for a component under test that has a clock of its own. Without it that is the
+// time of the first entry.
+func (c *Chain) Begin(at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.began = at
+}
+
+// getBeginning returns when the first entry of the first epoch was written, if a loss has left it.
+func (c *Chain) getBeginning(context.Context, *server.Request) (*server.Answer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.failure != "" {
+		return nil, c.catalogue.New(c.failure)
+	}
+	first := append(slices.Clone(c.past), c.tree)[0]
+	if len(first.times) == 0 {
+		return nil, c.catalogue.New("invalid.not_found")
+	}
+	began := first.times[0]
+	if !c.began.IsZero() {
+		began = wire.At(c.began)
+	}
+	return server.JSON(http.StatusOK, map[string]any{"time": began}), nil
 }
 
 // inclusionProof returns the proof that the test makes.

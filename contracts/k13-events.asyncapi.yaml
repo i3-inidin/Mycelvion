@@ -8,7 +8,7 @@ info:
   tags:
   - name: k13
     description: "K13 Evidence chain"
-  version: 0.4.0
+  version: 0.5.0
   description: >
     K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
     sequence numbers, sizes and hashes. Several units of K13 send them; the source
@@ -130,10 +130,11 @@ components:
         The evidence chain cannot be relied on. The acceptor sends it when the log fails, when it
         cannot compare the log with the last checkpoint after a start, when an entry or the tree is
         not what was written or signed, and as long as two people have not confirmed a new epoch (K13
-        LLD 6.1); k13-checkpoint sends it when the tree does not contain the last checkpoint. Each
-        says it again every 5 seconds while it is true, the acceptor with its heartbeat,
-        k13-checkpoint with this event. Each unit speaks for itself, so the halt lasts as long as one
-        of them says so.
+        LLD 6.1); k13-checkpoint sends it when the tree does not contain the last checkpoint. Both
+        send checkpoint_key when the key of that one is locked and K18 has no record of its
+        signatures, so that nobody knows who has made them (K13 LLD 4.1). Each says it again every 5
+        seconds while it is true, the acceptor with its heartbeat, k13-checkpoint with this event.
+        Each unit speaks for itself, so the halt lasts as long as one of them says so.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -144,4 +145,4 @@ components:
                 properties:
                   reason:
                     type: string
-                    enum: [log, keys, consistency, epoch]
+                    enum: [log, keys, consistency, checkpoint_key, epoch]

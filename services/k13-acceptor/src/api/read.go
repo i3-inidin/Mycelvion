@@ -89,6 +89,15 @@ func (a *API) searchEntries(ctx context.Context, request *server.Request) (*serv
 	return server.JSON(http.StatusOK, page), nil
 }
 
+// getBeginning returns when the chain of the installation began, which names nobody.
+func (a *API) getBeginning(ctx context.Context, _ *server.Request) (*server.Answer, error) {
+	began, err := a.chain.Oldest(ctx)
+	if err != nil {
+		return nil, explain(err)
+	}
+	return server.JSON(http.StatusOK, map[string]any{"time": began}), nil
+}
+
 // storedIn returns an entry of an epoch in the form of the contract, without its personal parts: only audit
 // packages have them.
 func storedIn(epoch uint64, found chain.Placed) storedEntry {

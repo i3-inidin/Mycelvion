@@ -53,8 +53,11 @@ type Vault struct {
 	wrapping  map[string]cipher.AEAD
 	// locked says for a version of a key why it signs no more, and renewed how many versions of a purpose came
 	// after the first one.
-	locked    map[string]string
-	renewed   map[string]int
+	locked  map[string]string
+	renewed map[string]int
+	// past are the locked keys of a purpose, and records the signatures that were made.
+	past      map[string][]lockedKey
+	records   []record
 	destroyed map[destruction]map[string]any
 	// ended has the last certificate of every key that is destroyed, alone or with its ring.
 	ended map[string]map[string]any
@@ -100,13 +103,14 @@ func startVault(kernel *Kernel) *Vault {
 	vault := &Vault{
 		catalogue: problem.MustLoad("k18", errorsOfK18),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{}, versions: map[string]int{},
-		locked: map[string]string{}, renewed: map[string]int{},
+		locked: map[string]string{}, renewed: map[string]int{}, past: map[string][]lockedKey{},
 		destroyed: map[destruction]map[string]any{}, ended: map[string]map[string]any{}, held: map[string]bool{},
 		now: time.Now,
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
 		"createKey": vault.create, "destroy": vault.destroy, "health": vault.health,
+		"getLockedKeys": vault.lockedKeys, "confirmSignatures": vault.confirm,
 	})
 	return vault
 }
@@ -240,10 +244,16 @@ func (v *Vault) sign(_ context.Context, request *server.Request) (*server.Answer
 	if err != nil {
 		return nil, v.catalogue.New("invalid.request", problem.WithDetail(err.Error()))
 	}
+	made := []map[string]any{answer}
 	if order.Additional != "" {
-		if answer["additional"], err = private.sign(order.AdditionalKey, order.Additional, order); err != nil {
+		other, err := private.sign(order.AdditionalKey, order.Additional, order)
+		if err != nil {
 			return nil, v.catalogue.New("invalid.request", problem.WithDetail(err.Error()))
 		}
+		answer["additional"], made = other, append(made, other)
+	}
+	if err := v.remember(order, note, made...); err != nil {
+		return nil, err
 	}
 	answer["journal"] = note
 	return server.JSON(http.StatusOK, answer), nil

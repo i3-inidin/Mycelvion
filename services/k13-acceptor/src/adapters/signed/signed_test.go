@@ -94,19 +94,43 @@ func TestAnAnswerThatNobodyAskedFor(t *testing.T) {
 	}
 }
 
-func TestANoteThatThisInstallationDidNotSignIsAContradiction(t *testing.T) {
+func TestANoteWithoutSignaturesIsAContradiction(t *testing.T) {
 	checkpoints, register, _ := open(t)
-	stranger := checkpointtest.New(t, "1")
-	for name, note := range map[string][]byte{
-		"by somebody else": stranger.Note(t, checkpoint.Checkpoint{
-			Origin: checkpoint.Origin("test", tree.Epoch), Size: tree.Size, Root: tree.Root,
-		}),
-		"without signatures": []byte("mycelvion/test/epoch-2\n7\nAAAA\n"),
-	} {
-		register.Put(tree, note)
-		if last, err := checkpoints.Latest(t.Context(), chain.Which{}); !errors.Is(err, chain.ErrContradiction) {
-			t.Errorf("%s: %+v, %v", name, last, err)
-		}
+	register.Put(tree, []byte("mycelvion/test/epoch-2\n7\nAAAA\n"))
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); !errors.Is(err, chain.ErrContradiction) {
+		t.Errorf("%+v, %v", last, err)
+	}
+}
+
+// K18 can have forgotten a new key after a restore, so nobody says that the note is forged.
+func TestANoteByAKeyThatK18DoesNotKnowIsDoubtful(t *testing.T) {
+	checkpoints, register, _ := open(t)
+	register.Put(tree, checkpointtest.New(t, "1").Note(t, checkpoint.Checkpoint{
+		Origin: checkpoint.Origin("test", tree.Epoch), Size: tree.Size, Root: tree.Root,
+	}))
+	last, err := checkpoints.Latest(t.Context(), chain.Which{})
+	if !errors.Is(err, chain.ErrUnrecorded) || errors.Is(err, chain.ErrContradiction) || last != (chain.Signed{}) {
+		t.Errorf("%+v, %v", last, err)
+	}
+}
+
+func TestACheckpointByALockedKeyCountsWhenK18HasMadeIt(t *testing.T) {
+	checkpoints, register, kernel := open(t)
+	register.Sign(tree)
+	kernel.Vault.Lock("k13.checkpoint", "forbidden.state")
+	kernel.Vault.Renew("k13.checkpoint")
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil || last != tree {
+		t.Errorf("%+v, %v", last, err)
+	}
+	kernel.Vault.ForgetSignatures()
+	last, err := checkpoints.Latest(t.Context(), chain.Which{})
+	if !errors.Is(err, chain.ErrUnrecorded) || last != tree {
+		t.Errorf("without a record: %+v, %v", last, err)
+	}
+	kernel.Vault.Fail("halted.provider")
+	last, err = checkpoints.Latest(t.Context(), chain.Which{})
+	if err == nil || errors.Is(err, chain.ErrUnrecorded) || errors.Is(err, chain.ErrContradiction) {
+		t.Errorf("without an answer: %+v, %v", last, err)
 	}
 }
 

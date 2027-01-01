@@ -28,8 +28,9 @@ import (
 
 const (
 	installation = "example"
-	// halt is the event that stops the installation.
-	halt = `k13.halted {"reason":"consistency"}`
+	// halt and unconfirmed are the events that stop the installation.
+	halt        = `k13.halted {"reason":"consistency"}`
+	unconfirmed = `k13.halted {"reason":"checkpoint_key"}`
 )
 
 // errDown is the failure of whatever a test has taken away.
@@ -48,12 +49,16 @@ type stage struct {
 	// have ended.
 	kept    []checkpoints.Signed
 	stamped map[checkpoints.Tree]wire.Timestamp
+	changes []checkpoints.KeyChange
 	closed  map[uint64]checkpoints.Closed
 	// known is what somebody has kept outside of the installation.
 	known []checkpoints.Known
 	// keys signs, and published are the keys of all versions.
 	keys      *checkpointtest.Signer
 	published []jose.PublicKey
+	// locked are the keys that a halt has locked, and made the pairs of signatures in the journal of K18.
+	locked []jose.LockedKey
+	made   []string
 	// remembered is what the unit still takes for the keys that sign and count, or nil if it knows those of K18.
 	remembered *checkpointtest.Signer
 	// read is when the unit read the remembered keys, a moment after its look has begun.
@@ -182,7 +187,10 @@ func (s *stage) SignBoth(ctx context.Context, of jose.DualRequest) (classical, p
 		s.remembered = nil // the client of K18 reads the keys again when K18 refuses one
 		return nil, nil, jose.ErrKeyReplaced
 	}
-	return s.keys.SignBoth(ctx, of)
+	if classical, postQuantum, err = s.keys.SignBoth(ctx, of); err == nil {
+		s.made = append(s.made, string(classical)+string(postQuantum))
+	}
+	return classical, postQuantum, err
 }
 
 func (s *stage) Published(_ context.Context, since time.Time) (jose.KeySet, error) {
@@ -299,6 +307,12 @@ func (s *stage) expect(
 // halted checks that nothing was signed and that every look said so, and returns how many did.
 func (s *stage) halted(t *testing.T, running *checkpoints.Signer, count int) (looks int) {
 	t.Helper()
+	return s.haltedBy(t, running, count, halt)
+}
+
+// haltedBy is halted for an event.
+func (s *stage) haltedBy(t *testing.T, running *checkpoints.Signer, count int, expected string) (looks int) {
+	t.Helper()
 	if state, _ := running.Report(); state != checkpoints.Halted || running.Fault() == nil {
 		t.Errorf("%s because of %v", state, running.Fault())
 	}
@@ -307,7 +321,7 @@ func (s *stage) halted(t *testing.T, running *checkpoints.Signer, count int) (lo
 	if len(s.kept) != count {
 		t.Errorf("%d checkpoints, expected %d", len(s.kept), count)
 	}
-	if other := slices.IndexFunc(s.heard, func(event string) bool { return event != halt }); other >= 0 {
+	if other := slices.IndexFunc(s.heard, func(event string) bool { return event != expected }); other >= 0 {
 		t.Errorf("heard %s", s.heard[other])
 	}
 	looks, s.heard = len(s.heard), nil

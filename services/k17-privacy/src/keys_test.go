@@ -244,6 +244,32 @@ func TestALegalHoldKeepsKeys(t *testing.T) {
 	}
 }
 
+// K17 names the keys of the evidence chain only for the years since it began, and for all when nobody knows that.
+func TestOnlyYearsOfTheEvidenceChainHaveKeys(t *testing.T) {
+	s := start(t)
+	s.pass(365 * 24 * time.Hour)
+	classes := []string{"k13.person long waiting", "k13.person short waiting", "k13.person standard waiting"}
+	named := func(years int) []string {
+		found := []string{"k02.order waiting", "k12.user waiting"}
+		return append(found, slices.Repeat(classes, years)...)
+	}
+	s.shows(s.opens(mia, "erasure").ID, named(2)...)
+	s.Chain.Begin(s.now())
+	made := s.opens(mats, "erasure")
+	if found := s.sees(mats, made.ID).Keys; len(found) != len(named(1)) {
+		t.Errorf("when the chain has begun this year: %+v", found)
+	}
+	s.Chain.Begin(s.now().Add(365 * 24 * time.Hour))
+	made = s.opens(lena, "erasure")
+	if found := s.sees(lena, made.ID).Keys; len(found) != len(named(2)) {
+		t.Errorf("when the chain says that it begins next year: %+v", found)
+	}
+	warned := func(line string) bool { return strings.Contains(line, "began at a time that is still to come") }
+	if !slices.ContainsFunc(s.unit.Log.Messages(), warned) {
+		t.Error("nobody hears that a clock is wrong")
+	}
+}
+
 // If K02 can erase the person only later, keys that came since the first destruction go too.
 func TestNewKeysGoAfterTheErasureInK02(t *testing.T) {
 	s := start(t)

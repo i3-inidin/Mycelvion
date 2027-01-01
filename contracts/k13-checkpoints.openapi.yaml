@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.5.0
   description: >
     The signed checkpoints of the evidence chain (K13 LLD 4.1). The unit k13-checkpoint answers. It
     signs the tree that k13-acceptor reports, after it has proved that the tree contains the one it
@@ -162,7 +162,8 @@ components:
           description: >
             ready: every tree that has grown gets its checkpoint. delayed: the evidence chain, K18 or
             the store did not answer; the next attempt follows by itself. halted: the tree does not
-            contain the last checkpoint, so nothing is signed and K14 is told (K13 LLD 4.1).
+            contain the last checkpoint, or the key of that one is locked and K18 has no record of
+            its signatures. Then nothing is signed and K14 is told (K13 LLD 4.1).
           type: string
           enum: [ready, delayed, halted]
         last_checkpoint:

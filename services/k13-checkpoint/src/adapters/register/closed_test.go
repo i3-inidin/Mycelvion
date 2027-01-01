@@ -2,6 +2,7 @@ package register
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -94,6 +95,28 @@ func TestAnEpochEndsOnce(t *testing.T) {
 	}
 	if _, err := register.Find(t.Context(), 1, 9); !errors.Is(err, checkpoints.ErrNotFound) {
 		t.Errorf("what was refused is there: %v", err)
+	}
+}
+
+// What K18 does not confirm comes into the evidence chain together with the epoch, and has no place in its journal.
+func TestAChangeOfTheKeyComesWithItsEpoch(t *testing.T) {
+	register, keys := open(t), checkpointtest.New(t, "1")
+	last := signed(t, keys, 1, 12)
+	register.add(t, checkpoints.Tree{}, last)
+	change := crossing(t, last.Tree, 10)
+	change.Changes = []checkpoints.KeyChange{{
+		Epoch: 1, Size: 12, Root: wire.SHA256(nil), Locked: []string{"k13.checkpoint/classical@1"},
+		LockedAt: wire.At(time.Date(2026, time.December, 31, 12, 0, 0, 0, time.UTC)),
+		Keys:     []string{"k13.checkpoint/classical@2"},
+	}}
+	if err := register.Cross(t.Context(), change); err != nil {
+		t.Fatal(err)
+	}
+	entry := `system.checkpoint_key@1 {"epoch":1,"size":12,"root":"` + string(wire.SHA256(nil)) +
+		`","locked_keys":["k13.checkpoint/classical@1"],"locked_at":"2026-12-31T12:00:00.000Z",` +
+		`"keys":["k13.checkpoint/classical@2"],"confirmed":false}`
+	if entries := register.Stamps().written(t); !slices.Equal(entries, []string{entry}) {
+		t.Errorf("entries %q", entries)
 	}
 }
 

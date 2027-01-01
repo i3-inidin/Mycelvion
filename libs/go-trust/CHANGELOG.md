@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The stand-in for K13 can stop after a number of entries: `Chain.FailAfter`.
 - The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
+- `keys.Service.Past`: which keys of a purpose K18 has locked, and whether it has made a signature with one of them. The stand-in for K18 answers this as well, and `Vault.ForgetSignatures` lets its journal lose what it has signed.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
 - An index for texts that are stored only in sealed form.
 - Tokens for calls to the next component, and the cut-off list for tokens of callers.
@@ -55,7 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
 - `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
-- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
+- `getBeginning` of the stand-in for K13, and `Chain.Begin`, which sets that time for a component under test with a clock of its own.
 - `keys.Certificate.Until`: the last version of a ring for which the end of its data holds, also when K18 does not know it. `Names` counts all up to it.
 - `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests; `Vault.RenewWrapping` gives it a new version during the halt.
 

@@ -109,6 +109,13 @@ $defs:
       sequence: { type: integer, minimum: 0 }
       leaf: { $ref: "#/$defs/Leaf" }
       time: { $ref: "common.yaml#/$defs/Timestamp" }
+  Beginning:
+    type: object
+    required: [time]
+    properties:
+      time:
+        description: When K13 accepted the first entry of the first epoch, by its own clock
+        $ref: "common.yaml#/$defs/Timestamp"
   TreeHead:
     type: object
     required: [epoch, size, root]
