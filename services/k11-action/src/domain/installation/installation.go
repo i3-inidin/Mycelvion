@@ -118,6 +118,16 @@ func (i *Installation) Tool(id string) (Tool, bool) {
 	return found, known
 }
 
+// Adapters returns the units that reach the tools, each of them once.
+func (i *Installation) Adapters() []string {
+	var found []string
+	for _, tool := range i.tools {
+		found = append(found, tool.Adapter)
+	}
+	slices.Sort(found)
+	return slices.Compact(found)
+}
+
 // Target returns a target by its name.
 func (i *Installation) Target(name string) (Target, bool) {
 	found, known := i.targets[name]

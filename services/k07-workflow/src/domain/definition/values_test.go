@@ -126,14 +126,15 @@ func TestAMessageIsFilledInEveryLanguage(t *testing.T) {
 
 func TestATaskShowsTheActionThatComes(t *testing.T) {
 	made := everyKind(t)
-	preview, shown, err := made.Preview(step(t, made, "approve"), run("ORD-000001"))
-	if err != nil || !shown || preview.ActionType != "order.create" || preview.Tool != "shop-gateway" ||
-		preview.Target != "shop:orders" || string(preview.Parameters) != `{"count":3,"order":"ORD-000001"}` {
-		t.Errorf("%+v, %v", preview, err)
+	planned, shown, err := made.Planned(step(t, made, "approve"), run("ORD-000001"))
+	if err != nil || !shown || planned.ActionType != "order.create" || planned.Tool != "shop-gateway" ||
+		planned.Target != "shop:orders" || planned.DataClass != "internal" ||
+		string(planned.Parameters) != `{"count":3,"order":"ORD-000001"}` {
+		t.Errorf("%+v, %v", planned, err)
 	}
-	_, _, err = made.Preview(step(t, made, "approve"), expressions.Values{})
+	_, _, err = made.Planned(step(t, made, "approve"), expressions.Values{})
 	refuses(t, "no values", err, refusal.InvalidExpression, "/steps/4/params")
-	if _, shown, err := made.Preview(step(t, made, "tell"), run("ORD-000001")); shown || err != nil {
+	if _, shown, err := made.Planned(step(t, made, "tell"), run("ORD-000001")); shown || err != nil {
 		t.Errorf("a step without a preview has one: %v", err)
 	}
 }

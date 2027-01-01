@@ -1,6 +1,7 @@
 package execution_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -268,6 +269,34 @@ func TestADenialThatCannotBeKeptIsAnError(t *testing.T) {
 		w := newWorld(t)
 		w.book, w.failures[name] = book(t, "input.facts.recipients.count > 0"), down
 		if _, err := w.execute(w.order()); !errors.Is(err, down) || w.wasAsked("spent") || w.wasAsked("begin") {
+			t.Errorf("%s: %v, asked %q", name, err, w.asked)
+		}
+	}
+}
+
+// raced are records in which another request begins while this one is checked.
+type raced struct {
+	*world
+
+	rival execution.Execution
+}
+
+func (r raced) Begin(context.Context, execution.Execution) error {
+	r.known = &r.rival
+	return declaration.ErrState
+}
+
+func TestTwoRequestsAtTheSameMomentSendOnce(t *testing.T) {
+	for name, each := range map[string]struct {
+		content wire.Hash
+		wanted  error
+	}{
+		"the same request":                  {newWorld(t).order().Content, execution.ErrSending},
+		"another request with the same key": {wire.SHA256([]byte("two")), declaration.ErrOtherRequest},
+	} {
+		w := newWorld(t)
+		w.executor.Records = raced{w, execution.Execution{State: execution.Sending, Content: each.content}}
+		if _, err := w.execute(w.order()); !errors.Is(err, each.wanted) || w.wasAsked("consume") {
 			t.Errorf("%s: %v, asked %q", name, err, w.asked)
 		}
 	}

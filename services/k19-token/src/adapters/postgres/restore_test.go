@@ -64,6 +64,37 @@ func TestNothingFromBeforeARestoreWorks(t *testing.T) {
 	}
 }
 
+// Ledger and evidence chain can come back from the same backup. Then they fit together, and only the new epoch of the
+// chain shows that something is lost.
+func TestALedgerThatComesBackWithTheChainBeginsAnEpoch(t *testing.T) {
+	made := open(t)
+	if _, err := made.keeper().Check(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	used, left := made.issued(wire.NewID(), 1, "a"), made.issued(wire.NewID(), 1, "b")
+	made.seal(used)
+	made.seal(left)
+	copied, proven := made.save(), made.chain
+	if !made.use(used.Claims.ID) {
+		t.Fatal("the token cannot be used")
+	}
+	// The chain can have lost entries more than once since the backup.
+	for _, epoch := range []uint64{2, 5} {
+		made.restore(copied)
+		made.chain = proven
+		made.chain.Chain = epoch
+		if begun, err := made.keeper().Check(t.Context()); err != nil || !begun {
+			t.Errorf("epoch %d of the chain: %v, %v", epoch, begun, err)
+		}
+		if made.use(used.Claims.ID) || made.use(left.Claims.ID) {
+			t.Errorf("epoch %d of the chain: a token from before counts", epoch)
+		}
+		if again, err := made.keeper().Check(t.Context()); err != nil || again {
+			t.Errorf("epoch %d of the chain: another start needs another epoch: %v, %v", epoch, again, err)
+		}
+	}
+}
+
 // keeper returns the keeper of an instance that has just started.
 func (s *stage) keeper() *epochs.Keeper { return epochs.NewKeeper(s.instances[0], s, s.now) }
 

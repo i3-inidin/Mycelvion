@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.14.0"
+  version: "0.15.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -80,6 +80,24 @@ paths:
       summary: Open the web application with the messages of the person
       description: >
         The same page as at /. Only the application asks for the messages (myMessages of k01.api.v1).
+      parameters:
+        - $ref: "#/components/parameters/Connection"
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "400": { $ref: "#/components/responses/Page" }
+        "429": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /halts:
+    get:
+      tags: [Application]
+      operationId: openHalts
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with what is halted
+      description: >
+        The same page as at /. Only the application asks for the halts (listHalts of k01.api.v1). The page has
+        an address of its own, so that people can keep it for the case that nothing else works.
       parameters:
         - $ref: "#/components/parameters/Connection"
       responses:

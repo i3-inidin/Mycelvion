@@ -349,6 +349,7 @@ Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and st
 | L05-2 | Multi-turn grounding across earlier answers | Earlier claims are re-cited from their passages, never used as evidence themselves |
 | L05-3 | Answer languages | Answer in the question's language; passages may be in another language (translation is a claim of the composer and is verified like any claim) |
 | L05-4 | Until where every question has its end is a time (2.6), so after a clock was set back a lost question can stay without its end in two cases | As for the calls of K10: the number of an entry instead of a time (K10 LLD, L10-8) |
+| L05-5 | A model of the planning judges the data class of a question, so it gets the question before anybody knows the class. K05 asks for that model with the highest class of the conversation, and at least with that of content without a label. Special categories of personal data in the first question of a conversation can therefore reach a model outside the installation | Open between two ways: ask a model at the installation's own location for the class first, where one is admitted, which costs time for every question; or recognise such data without a model before the planning, which misses what no pattern describes |
 
 ---
 
@@ -359,5 +360,6 @@ What the code does differently from this document, or does not do yet:
 | Section | Deviation |
 |---|---|
 | 2.3 | There is no setting of an area for claims with partial support; they are always dropped (L05-1) |
+| 2.1 | Under a purpose that ends at `internal`, such as `compliance-attestation`, K05 cannot answer: it asks for the model of the planning with the class `confidential` at least, and K03 allows none for it. Nobody asks K05 under such a purpose yet |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |
 | 6, 8 | There is no test set, and the pilot targets are not measured. That needs the demo data set, a real model on the test stand and the quality runner of K15. The tests of K05 use models that say what the test wants, so they show the reactions of the program, not the quality of answers |

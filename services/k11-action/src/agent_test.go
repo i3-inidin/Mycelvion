@@ -99,6 +99,7 @@ type told struct {
 	Referral     wire.ID          `json:"referral"`
 	Token        string           `json:"token"`
 	TokenExpires wire.Timestamp   `json:"token_expires"`
+	Execution    wire.ID          `json:"execution"`
 	Evidence     wire.EvidenceRef `json:"evidence"`
 	StepEvidence wire.EvidenceRef `json:"step_evidence"`
 }
