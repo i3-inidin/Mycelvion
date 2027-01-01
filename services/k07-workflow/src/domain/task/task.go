@@ -48,8 +48,12 @@ type Result struct {
 	Values  jsontext.Value `json:"values"`
 }
 
-// errUnbound stops a decision about content that nobody has bound, so that it is never taken for a bound one.
-var errUnbound = errors.New("the task has to bind what is decided about, and has no binding")
+// What K07 itself has done wrong. Nobody decides then: a decision about content that nobody has bound would be
+// taken for a bound one, and a binding of a task that binds nothing says something that is not so.
+var (
+	errUnbound = errors.New("the task has to bind what is decided about, and has no binding")
+	errBound   = errors.New("the task binds nothing, and has a binding")
+)
 
 // Admits reports whether four eyes let a person complete the task: nobody decides about a run of their own,
 // or twice in the same run.
@@ -102,6 +106,8 @@ func (t *Task) binds(seen wire.Hash) error {
 	switch {
 	case bound && t.Binding == "":
 		return errUnbound
+	case !bound && t.Binding != "":
+		return errBound
 	case bound && seen == "":
 		return refusal.New(refusal.InvalidRequest, "binding: the task has one, which the decision has to name")
 	case !bound && seen != "":

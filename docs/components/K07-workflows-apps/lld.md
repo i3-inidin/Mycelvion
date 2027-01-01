@@ -157,7 +157,7 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
 - **Frozen selection:** if the next action works on a set of objects (e.g. a query), the set is resolved into ids before the task is created and is part of the preview. Objects that appear later are not covered.
 - **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
 - **Reason:** with `reason_required: true`, completion needs a `reason` (≤ 2,000 characters). K07 stores the reason with the task; `k07.run` records its hash and the binding hash.
-- **Order of the checks:** four eyes, whether the task is still open and its time not over, the binding, the outcome, the reason, the form. The first one that fails is the answer, and the task stays as it is. A task whose decision has to bind something and that has no binding is a fault of K07, never a decision without one.
+- **Order of the checks:** four eyes, whether the task is still open and its time not over, the binding, the outcome, the reason, the form. The first one that fails is the answer, and the task stays as it is. A task whose decision has to bind something and that has no binding is a fault of K07, never a decision without one; so is a binding of a task that binds nothing.
 - **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or fails (`k07.conflict.time_over`). It never counts as approved.
 
 ### 3.2 Hand-over hooks from K01 front (ADR-0027, ADR-0029)

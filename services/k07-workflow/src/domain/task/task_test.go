@@ -72,7 +72,7 @@ func TestADecisionHasToFollowTheRules(t *testing.T) {
 		change func(about *task.Task, said *task.Result)
 		reason refusal.Reason
 	}{
-		"for oneself":      {starter, func(*task.Task, *task.Result) {}, refusal.FourEyes},
+		"for oneself":       {starter, func(*task.Task, *task.Result) {}, refusal.FourEyes},
 		"for a second time": {earlier, func(*task.Task, *task.Result) {}, refusal.FourEyes},
 		"after somebody": {
 			other, func(about *task.Task, _ *task.Result) { about.State = task.Done }, refusal.TaskDone,
@@ -107,18 +107,26 @@ func TestADecisionHasToFollowTheRules(t *testing.T) {
 	}
 }
 
-func TestATaskWithoutItsBindingIsAFault(t *testing.T) {
-	about, said := open(t), approved()
-	about.Binding, said.Binding = "", ""
-	_, err := about.Complete(other, now, said)
-	if _, refused := errors.AsType[*refusal.Refusal](err); err == nil || refused {
-		t.Errorf("a decision about something that is not bound: %v", err)
+// decides is the decision of the task in the example. Without it the task binds nothing.
+const decides = "    decision: { binds_to: [inputs, outputs, preview], four_eyes: true }\n"
+
+// Nobody who decides can do anything about a binding that K07 has lost, or has for a task that binds nothing.
+func TestAWrongBindingIsAFault(t *testing.T) {
+	lost, free := open(t), open(t, decides, "")
+	lost.Binding = ""
+	for name, about := range map[string]*task.Task{"without its binding": lost, "with one it cannot have": free} {
+		said := approved()
+		said.Binding = about.Binding
+		_, err := about.Complete(other, now, said)
+		if _, refused := errors.AsType[*refusal.Refusal](err); err == nil || refused {
+			t.Errorf("a task %s: %v", name, err)
+		}
 	}
 }
 
 func TestATaskWithoutADecisionIsForEverybody(t *testing.T) {
-	about, said := open(t, "    decision: { binds_to: [inputs, outputs, preview], four_eyes: true }\n", ""), approved()
-	about.Due = time.Time{}
+	about, said := open(t, decides, ""), approved()
+	about.Due, about.Binding = time.Time{}, ""
 	_, err := about.Complete(starter, now, said)
 	if refused, is := errors.AsType[*refusal.Refusal](err); !is || refused.Reason != refusal.InvalidRequest {
 		t.Errorf("with a binding that the task does not have: %v", err)
