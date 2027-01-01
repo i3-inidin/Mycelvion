@@ -98,8 +98,9 @@ func TestASessionThatDidNotStartSaysWhy(t *testing.T) {
 	if silent.EndIfDue(start.Add(quiet-1)) || !silent.EndIfDue(start.Add(quiet)) {
 		t.Errorf("a sandbox that does not come: %s", silent.State)
 	}
-	if silent.EndReason != session.Failed || silent.Fault != "unavailable.sandbox" {
-		t.Errorf("%s, %s", silent.EndReason, silent.Fault)
+	if silent.EndReason != session.Failed || silent.Fault != "unavailable.sandbox" ||
+		silent.Error != "k06.unavailable.sandbox" {
+		t.Errorf("%s, %s, %s", silent.EndReason, silent.Fault, silent.Error)
 	}
 	refused := starting(t)
 	refused.Fail("forbidden.delegation", start)
