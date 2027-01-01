@@ -22,6 +22,7 @@
     "sign_in": "Sign in",
     "sign_out": "Sign out",
     "still_in": "You are still signed in.",
+    "perhaps_in": "It is not known yet whether you are signed out. The application is asking the platform.",
     "left": {
       "heading": "You have signed out",
       "text": "You may still be signed in at your organisation. On a device that others use as well, please sign out there too."
