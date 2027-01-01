@@ -21,14 +21,14 @@ func toTokens(s *stage, log *slog.Logger) *Courier {
 func TestRevocations(t *testing.T) {
 	play(t, toTokens, func(s *stage) {
 		s.expect(time.Hour)
-		first := s.node.Order(t, halts.Tool, "mail/send")
+		first := s.node.Order(t, halts.Tool, "mail-gateway")
 		s.node.Order(t, halts.Key, "k19.action-token/k19@3")
-		s.expect(0, "mail/send")
+		s.expect(0, "mail-gateway")
 		s.done(first.ID, true)
 		s.node.Release(t, first.ID, 15)
-		s.expect(time.Minute, "mail/send")
-		second := s.node.Order(t, halts.Tool, "mail/send") // disturbs the observation of the first one
-		s.expect(0, "mail/send", "mail/send", "mail/send")
+		s.expect(time.Minute, "mail-gateway")
+		second := s.node.Order(t, halts.Tool, "mail-gateway") // disturbs the observation of the first one
+		s.expect(0, "mail-gateway", "mail-gateway", "mail-gateway")
 		s.done(first.ID, true)
 		s.done(second.ID, true)
 		s.says("")
@@ -41,15 +41,15 @@ func TestRevocations(t *testing.T) {
 // One halt whose tokens K19 does not revoke holds up nobody, and is tried again.
 func TestOneRefused(t *testing.T) {
 	play(t, toTokens, func(s *stage) {
-		s.change(false, "mail/send")
-		first := s.node.Order(t, halts.Tool, "mail/send")
-		s.node.Order(t, halts.Tool, "crm/update")
-		s.node.Order(t, halts.Tool, "crm/delete")
-		s.expect(6*time.Second, "crm/update", "crm/delete")
+		s.change(false, "mail-gateway")
+		first := s.node.Order(t, halts.Tool, "mail-gateway")
+		s.node.Order(t, halts.Tool, "crm-gateway")
+		s.node.Order(t, halts.Tool, "crm-delete")
+		s.expect(6*time.Second, "crm-gateway", "crm-delete")
 		s.says("1 wait for k19")
 		s.done(first.ID, false)
 		s.change(false, "")
-		s.expect(5*time.Second, "crm/update", "crm/delete", "mail/send")
+		s.expect(5*time.Second, "crm-gateway", "crm-delete", "mail-gateway")
 		s.done(first.ID, true)
 		s.says("")
 	})
@@ -59,7 +59,7 @@ func TestOneRefused(t *testing.T) {
 func TestOver(t *testing.T) {
 	play(t, toTokens, func(s *stage) {
 		s.change(true, "")
-		halt := s.node.Order(t, halts.Tool, "mail/send")
+		halt := s.node.Order(t, halts.Tool, "mail-gateway")
 		s.node.Release(t, halt.ID, 1)
 		s.expect(time.Minute)
 		s.node.Order(t, halts.Key, "k19.action-token/k19@3") // time alone changes nothing on this node

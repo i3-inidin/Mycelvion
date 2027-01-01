@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.4 (step tokens, reviews of legal holds, reports about components; requests of people about their data; interfaces as in the contracts) |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K21, I-12; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.6, 3.7; [K11 LLD](../K11-action-gateway/lld.md), [K20 LLD](../K20-guardians/lld.md), [K15 LLD](../K15-observability-quality/lld.md) |
 | **LLD** | [lld.md](lld.md) |

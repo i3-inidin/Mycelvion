@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 1.12 (versions of evidence types, and a new caller that meets an older provider, section 2; draft 1.11: test sets and quality runs of K15; versions of drafts, what breaks and how CI checks it, sections 2 and 6; names in telemetry `k15.telemetry.v1`; consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Status** | Draft |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 

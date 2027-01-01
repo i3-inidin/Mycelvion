@@ -60,6 +60,10 @@ pub struct Rule {
     pub max_per_second: u32,
     #[serde(default)]
     continues: Vec<Stop>,
+    /// Set when their component learns which versions are locked, and whether K18 has made a
+    /// signature.
+    #[serde(default)]
+    pub confirm: bool,
     /// Set when the keys exist only after their component has created them.
     #[serde(default)]
     pub on_request: bool,
@@ -189,6 +193,10 @@ impl Rule {
             (
                 !self.destroy.is_empty() && !has_ring,
                 "callers that destroy what is no ring",
+            ),
+            (
+                self.confirm && (!self.signs() || !self.is_in_catalogue() || self.ends()),
+                "signatures to confirm although its keys do not stay",
             ),
             (self.max_per_second == 0, "no use at all"),
         ];

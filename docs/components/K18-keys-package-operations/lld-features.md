@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (K18 reads all epochs of the evidence chain, and an activation that is over stays without effect, 4.5, 6; draft 0.7: an entry is known by its hash, also in a new epoch, 4.5; draft 0.6: the second person in the history, 3; who enforces what corrected, 2.1; one state version and sealed reasons, 3; the area of the token, 4.1; answers and codes of a refusal, how the second person finds the activation, 4.3; reading by components, 4.4; order of a change and comparison with the evidence chain, 4.5; E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
 | **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), errors in [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |

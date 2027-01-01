@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (drafts belong to an entry of K04 2; expressions, complete test sets and cases that K08 adds 3; templates 3.1; course of a run, states, simulator and judge 4; publishing 5; steps of a revalidation 6; deviations of the code 11) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k08-builder.openapi.yaml`](../../../contracts/k08-builder.openapi.yaml), [`k08-test-case.schema.yaml`](../../../contracts/k08-test-case.schema.yaml), [`k08-events.asyncapi.yaml`](../../../contracts/k08-events.asyncapi.yaml); evidence type `k08.test-run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

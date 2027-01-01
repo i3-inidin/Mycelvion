@@ -135,6 +135,24 @@ func TestWhoeverSaysNoEndsTheAttempt(t *testing.T) {
 	}
 }
 
+// No adapter learns yet for whom an action is, so nobody gets a token for a target of their own.
+func TestAnOwnTargetGetsNoToken(t *testing.T) {
+	s := start(t)
+	claims := neighbourstest.StepToken(1)
+	claims.Step.Target = neighbourstest.OwnMailbox
+	by := s.permit(claims, wire.NewID())
+	made, refused := s.declare(by, with(by.mail(lunch), "target", neighbourstest.OwnMailbox))
+	if refused != "" || made.State != "denied" || made.Token != "" {
+		t.Errorf("%q, %+v", refused, made)
+	}
+	if why := s.fields("h.decision", "reason"); !slices.Equal(why, []any{"owner_unknown"}) {
+		t.Errorf("the reasons are %q", why)
+	}
+	if held, orders := s.budget.Held(), s.tokens.Orders(); len(held) != 0 || len(orders) != 0 {
+		t.Errorf("K16 holds %s, and K19 has given %d tokens", held, len(orders))
+	}
+}
+
 func TestARuleCanAskForAPerson(t *testing.T) {
 	s := start(t)
 	by := s.first()

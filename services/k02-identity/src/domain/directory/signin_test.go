@@ -36,7 +36,7 @@ func TestWhoMaySignIn(t *testing.T) {
 			observe(t, own, seen)
 		}
 		seen := ada("", false, test.groups...)
-		person, err := own.SignIn(t.Context(), seen)
+		person, _, err := own.SignIn(t.Context(), seen)
 		if !errors.Is(err, test.refused) || (person != nil) != test.known || (len(people.All) == 1) != test.known {
 			t.Errorf("%s: %+v, %v, %d people", name, person, err, len(people.All))
 		}
@@ -51,16 +51,16 @@ func TestSomebodyWithoutAnAreaCannotSignIn(t *testing.T) {
 	}
 	people, rules := directorytest.NewPeople(), directory.Rules{issuer: {Allowed: []string{"g-staff"}}}
 	own := directory.New(people, directorytest.Vault{}, areas, rules)
-	if person, err := own.SignIn(t.Context(), ada("", false, "g-staff")); !errors.Is(err, directory.ErrNoArea) ||
+	if person, _, err := own.SignIn(t.Context(), ada("", false, "g-staff")); !errors.Is(err, directory.ErrNoArea) ||
 		person != nil || len(people.All) != 0 {
 		t.Errorf("new without an area: %+v, %v", person, err)
 	}
-	person, err := own.SignIn(t.Context(), ada("", false, "g-staff", "g-works"))
+	person, _, err := own.SignIn(t.Context(), ada("", false, "g-staff", "g-works"))
 	if err != nil || len(person.Areas) != 1 || person.Areas[0] != "works" {
 		t.Errorf("with an area: %+v, %v", person, err)
 	}
 	// The groups at the IDM have changed since.
-	person, err = own.SignIn(t.Context(), ada("", false, "g-staff"))
+	person, _, err = own.SignIn(t.Context(), ada("", false, "g-staff"))
 	if !errors.Is(err, directory.ErrNoArea) || person == nil || len(person.Areas) != 0 {
 		t.Errorf("without an area any more: %+v, %v", person, err)
 	}

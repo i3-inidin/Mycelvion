@@ -23,6 +23,9 @@ type Tool struct {
 	Adapter string `json:"adapter"`
 	// Guardian stands in front of the tool; nil when none does.
 	Guardian *Guardian `json:"guardian"`
+	// LearnsPerson says that the adapter tells the tool for whom an action is. No adapter does yet, and it is no
+	// setting: an operator could say it although it is not true.
+	LearnsPerson bool `json:"-"`
 }
 
 // Guardian is a guardian of K20.

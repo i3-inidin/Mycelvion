@@ -38,12 +38,12 @@ func describe(entry *halts.Entry) string {
 // Every change gets into the chain at once, in the order of the changes and in the run of its cause.
 func TestJournal(t *testing.T) {
 	play(t, toChain, func(s *stage) {
-		first := s.node.Order(t, halts.Tool, "mail/send")
-		s.expect(0, "mail/send active")
+		first := s.node.Order(t, halts.Tool, "mail-gateway")
+		s.expect(0, "mail-gateway active")
 		s.node.Release(t, first.ID, 15)
-		s.expect(0, "mail/send active", "observation")
-		s.node.Order(t, halts.Tool, "mail/send") // disturbs the observation of the first one
-		s.expect(time.Hour, "mail/send active", "observation", "mail/send active", "mail/send returned")
+		s.expect(0, "mail-gateway active", "observation")
+		s.node.Order(t, halts.Tool, "mail-gateway") // disturbs the observation of the first one
+		s.expect(time.Hour, "mail-gateway active", "observation", "mail-gateway active", "mail-gateway returned")
 		s.says("")
 	})
 }
@@ -53,8 +53,8 @@ func TestJournal(t *testing.T) {
 func TestLongAbsence(t *testing.T) {
 	play(t, toChain, func(s *stage) {
 		s.change(true, "")
-		s.node.Order(t, halts.Tool, "mail/send")
-		s.node.Order(t, halts.Tool, "crm/update")
+		s.node.Order(t, halts.Tool, "mail-gateway")
+		s.node.Order(t, halts.Tool, "crm-gateway")
 		before := s.node.Commands()
 		s.expect(10 * time.Minute)
 		if after := s.node.Commands(); after != before {
@@ -62,7 +62,7 @@ func TestLongAbsence(t *testing.T) {
 		}
 		s.says("2 wait for k13, the oldest for 10m0s: no answer")
 		s.change(false, "")
-		s.expect(5*time.Second, "gap before 2", "mail/send active", "crm/update active")
+		s.expect(5*time.Second, "gap before 2", "mail-gateway active", "crm-gateway active")
 		s.says("")
 	})
 }
@@ -71,10 +71,10 @@ func TestLongAbsence(t *testing.T) {
 func TestShortAbsence(t *testing.T) {
 	play(t, toChain, func(s *stage) {
 		s.change(true, "")
-		s.node.Order(t, halts.Tool, "mail/send")
+		s.node.Order(t, halts.Tool, "mail-gateway")
 		s.expect(24 * time.Second)
 		s.change(false, "")
-		s.expect(5*time.Second, "mail/send active")
+		s.expect(5*time.Second, "mail-gateway active")
 	})
 }
 
@@ -82,12 +82,12 @@ func TestShortAbsence(t *testing.T) {
 // The mark before it stays the only one.
 func TestEntryRefused(t *testing.T) {
 	play(t, toChain, func(s *stage) {
-		s.change(false, "mail/send active")
-		s.node.Order(t, halts.Tool, "mail/send")
-		s.node.Order(t, halts.Tool, "crm/update")
+		s.change(false, "mail-gateway active")
+		s.node.Order(t, halts.Tool, "mail-gateway")
+		s.node.Order(t, halts.Tool, "crm-gateway")
 		s.expect(time.Hour, "gap before 2")
 		s.says("2 wait for k13, the oldest for 1h0m0s: no answer")
 		s.change(false, "")
-		s.expect(5*time.Second, "gap before 2", "mail/send active", "crm/update active")
+		s.expect(5*time.Second, "gap before 2", "mail-gateway active", "crm-gateway active")
 	})
 }

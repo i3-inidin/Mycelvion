@@ -83,8 +83,11 @@ func (q *inquiry) allow(ctx context.Context) error {
 		Question: q.question, Access: q.access,
 	})
 	if errors.Is(err, ErrDenied) {
-		// Which rule of K03 says no by now is only in the entry of K03.
-		q.declaration.Decision.Rules = nil
+		// The decision rests on what K03 has told K19. Which of its rules says no by now is only in that entry.
+		q.declaration.Decision.Rules, q.declaration.Decision.Access = nil, wire.EvidenceRef{}
+		if refused, named := errors.AsType[*DeniedError](err); named {
+			q.declaration.Decision.Access = refused.Access
+		}
 		return q.deny(ctx, StepAccess)
 	}
 	if err != nil {

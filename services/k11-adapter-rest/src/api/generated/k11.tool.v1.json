@@ -1,0 +1,536 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-tool.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k11.tool.v1",
+ "version": "0.3.1",
+ "consumers": [
+  "k11"
+ ],
+ "operations": [
+  {
+   "id": "performAction",
+   "method": "POST",
+   "path": "/v1/actions",
+   "summary": "Send one decided action to a tool, once",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.performAction.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.performAction.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.performAction.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.performAction.200"
+    },
+    "400": {
+     "application/problem+json": "op.performAction.400"
+    },
+    "403": {
+     "application/problem+json": "op.performAction.403"
+    },
+    "422": {
+     "application/problem+json": "op.performAction.422"
+    },
+    "501": {
+     "application/problem+json": "op.performAction.501"
+    },
+    "503": {
+     "application/problem+json": "op.performAction.503"
+    }
+   }
+  },
+  {
+   "id": "checkTool",
+   "method": "POST",
+   "path": "/v1/checks",
+   "summary": "Ask whether an action could be sent now",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkTool.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkTool.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.checkTool.request"
+    }
+   },
+   "responses": {
+    "204": {},
+    "400": {
+     "application/problem+json": "op.checkTool.400"
+    },
+    "403": {
+     "application/problem+json": "op.checkTool.403"
+    },
+    "422": {
+     "application/problem+json": "op.checkTool.422"
+    },
+    "501": {
+     "application/problem+json": "op.checkTool.501"
+    },
+    "503": {
+     "application/problem+json": "op.checkTool.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k11-tool.ToolAction": {
+    "type": "object",
+    "required": [
+     "execution",
+     "connection",
+     "action",
+     "mode",
+     "target",
+     "parameters",
+     "correlation",
+     "idempotency_key"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "execution": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "connection": {
+      "$ref": "#/$defs/k11-tool.Connection"
+     },
+     "action": {
+      "$ref": "#/$defs/k11-action.ActionType"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "write",
+       "change",
+       "delete"
+      ]
+     },
+     "target": {
+      "$ref": "#/$defs/k11-action.Target"
+     },
+     "resource": {
+      "$ref": "#/$defs/k11-tool.Resource"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Normalised parameters (K11 LLD 2.2)"
+     },
+     "bodies": {
+      "description": "Contents K11 has added, in the order in which content_hash names them",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+       "$ref": "#/$defs/k11-tool.Body"
+      }
+     },
+     "token": {
+      "description": "The action token, only for a guardian or a tool that checks it itself (class A). It names people and agents by pseudonym, so nobody else gets it.\n",
+      "$ref": "#/$defs/common.Signature"
+     },
+     "receipt": {
+      "description": "The receipt, for the same recipients as the token",
+      "$ref": "#/$defs/common.SignatureSetHeader"
+     },
+     "correlation": {
+      "description": "ID of the action token, by which the log of the tool names the action (K11 LLD 2.4)",
+      "$ref": "#/$defs/common.Id"
+     },
+     "idempotency_key": {
+      "description": "The same for both attempts of a step",
+      "$ref": "#/$defs/k02-identity.PlanStepRef"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k11-tool.Connection": {
+    "description": "How to reach the tool, from its manifest in K04 and the configuration of K11",
+    "type": "object",
+    "required": [
+     "tool",
+     "version",
+     "endpoint"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tool": {
+      "description": "ID of the tool. Its credential is secret/<name of the adapter>/<tool> (K18 LLD part 3).",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+     },
+     "version": {
+      "description": "The declared version of the tool. A guardian stops an action for another one than it was configured for, so the adapter compares them first.\n",
+      "type": "string",
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
+     },
+     "endpoint": {
+      "description": "Where the adapter connects to: the guardian, if there is one, or else the tool. The host of a tool has to be on the operator's list of the adapter.\n",
+      "type": "string",
+      "format": "uri",
+      "maxLength": 500,
+      "pattern": "^(https|smtp)://"
+     },
+     "guardian": {
+      "description": "Name of the guardian in its certificate. The adapter then connects with the certificates of the installation and to nobody else.\n",
+      "type": "string",
+      "pattern": "^k20(-[a-z0-9]+)*$"
+     },
+     "idempotency_header": {
+      "description": "Header in which the tool takes an idempotency key (K04 manifest, outcome)",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+     },
+     "correlation_field": {
+      "description": "Header or field in which the tool keeps the correlation value (K04 manifest, outcome)",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+     }
+    }
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k11-action.Target": {
+    "description": "Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The operator names the targets in the configuration of K11 (K11 LLD 2.5); self is the principal's own.\n",
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 256,
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+   },
+   "k11-tool.Resource": {
+    "description": "What the tool calls the target, from the configuration of K11, e.g. the address of a mailbox\n",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 512
+   },
+   "k11-tool.Body": {
+    "type": "object",
+    "required": [
+     "media_type",
+     "content"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "media_type": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z]+/[a-z0-9.+-]+$"
+     },
+     "content": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "maxLength": 14000000
+     }
+    }
+   },
+   "common.Signature": {
+    "description": "JWS per RFC 7515, compact or detached (empty payload).",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+   },
+   "common.SignatureSetHeader": {
+    "description": "A SignatureSet as compact JSON, base64url-encoded, for use in HTTP headers.",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+$"
+   },
+   "k02-identity.PlanStepRef": {
+    "description": "One step of a task plan, form <plan id>/<step number>.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+   },
+   "op.performAction.request": {
+    "$ref": "#/$defs/k11-tool.ToolAction"
+   },
+   "k11-tool.ToolOutcome": {
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "state": {
+      "description": "done: the tool has confirmed the action; failed: the tool says that it has refused it, or its content was never handed over; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say\n",
+      "type": "string",
+      "enum": [
+       "done",
+       "failed",
+       "blocked",
+       "unresolved"
+      ]
+     },
+     "target_ref": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "ID in the tool, e.g. the message ID of a mail"
+     },
+     "status": {
+      "description": "Status code of the protocol, e.g. 550 or 409; never a text of the tool",
+      "type": "string",
+      "maxLength": 16
+     },
+     "block": {
+      "description": "What the guardian said; the gateway believes it only with the event of K20 (K11 LLD 4)",
+      "type": "object",
+      "required": [
+       "reason",
+       "token"
+      ],
+      "properties": {
+       "reason": {
+        "type": "string",
+        "pattern": "^[a-z][a-z_]{1,62}$"
+       },
+       "token": {
+        "$ref": "#/$defs/common.Id"
+       }
+      }
+     }
+    }
+   },
+   "op.performAction.200": {
+    "$ref": "#/$defs/k11-tool.ToolOutcome"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.performAction.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.performAction.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.performAction.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.performAction.501": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.performAction.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.performAction.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.performAction.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k11-tool.ToolCheck": {
+    "description": "What is known of an action before its token is used",
+    "type": "object",
+    "required": [
+     "connection",
+     "action",
+     "target",
+     "parameters"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "connection": {
+      "$ref": "#/$defs/k11-tool.Connection"
+     },
+     "action": {
+      "$ref": "#/$defs/k11-action.ActionType"
+     },
+     "target": {
+      "$ref": "#/$defs/k11-action.Target"
+     },
+     "resource": {
+      "$ref": "#/$defs/k11-tool.Resource"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Normalised parameters (K11 LLD 2.2)"
+     }
+    }
+   },
+   "op.checkTool.request": {
+    "$ref": "#/$defs/k11-tool.ToolCheck"
+   },
+   "op.checkTool.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.422": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.501": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkTool.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.checkTool.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

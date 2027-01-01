@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"net/url"
 	"slices"
@@ -50,6 +51,47 @@ func TestAPersonSignsIn(t *testing.T) {
 	}
 	if again := door.found(); again.Version != person.Version {
 		t.Error("the second sign-in changed the person")
+	}
+}
+
+func TestAHaltOfTheKeyOfTheNamesKeepsNobodyOut(t *testing.T) {
+	door := openDoor(t)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Fatalf("K01 reads %v", answer)
+	}
+	before := door.found()
+	door.Vault.HaltWrapping("k02.data")
+	married := idmtest.Person{
+		Subject: "7f1c", User: "ada", Display: "Ada Married", Groups: []string{"g-staff", "g-trade"},
+	}
+	door.idm.SignIn(married, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Fatalf("during the halt K01 reads %v", answer)
+	}
+	during := door.found()
+	if !slices.Equal(during.Areas, []wire.Area{"trade"}) ||
+		!bytes.Equal(during.Names.Fingerprint, before.Names.Fingerprint) {
+		t.Errorf("during the halt %+v", during)
+	}
+	newcomer := married
+	newcomer.Subject, newcomer.User = "4b2a", "grace"
+	door.idm.SignIn(newcomer, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" ||
+		answer.Get("error_class") != "halted" {
+		t.Errorf("for somebody new K01 reads %v", answer)
+	}
+	door.Vault.Release()
+	door.idm.SignIn(married, 0)
+	if answer := door.signIn(door.browser(home), nil); answer.Get("code") == "" {
+		t.Errorf("after the halt K01 reads %v", answer)
+	}
+	if after := door.found(); bytes.Equal(after.Names.Fingerprint, before.Names.Fingerprint) {
+		t.Error("after the halt the names are still the old ones")
+	}
+	known := string(before.Pseudonym) + " staff success"
+	// Nothing was decided about the newcomer, so there is no entry.
+	if found := door.signIns(); !slices.Equal(found, []string{known, known + "  key_halted", known}) {
+		t.Errorf("recorded %q", found)
 	}
 }
 
