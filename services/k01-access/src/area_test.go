@@ -46,10 +46,18 @@ func TestARequestGoesOnlyIntoTheAreaForWhichItIsMeant(t *testing.T) {
 		if _, halts := withHalts[operation.ID]; halts {
 			continue
 		}
-		for meant, code := range map[string]string{"default": "k01.conflict.area", "": "k01.invalid.request"} {
-			header := slices.Concat([]string{repeatable, "one", areaHeader, meant}, proof)
-			if response, text := entrance.tries(operation, header...); !strings.Contains(text, `"`+code+`"`) {
-				t.Errorf("%s for the area %q: status %d, %s", operation.ID, meant, response.StatusCode, text)
+		for _, each := range []struct {
+			meant []string
+			code  string
+		}{
+			{[]string{areaHeader, "default"}, "k01.conflict.area"},
+			{[]string{areaHeader, "not-theirs"}, "k01.conflict.area"},
+			{[]string{areaHeader, ""}, "k01.invalid.request"},
+			{[]string{areaHeader, "works", areaHeader, "works"}, "k01.invalid.request"},
+		} {
+			header := slices.Concat([]string{repeatable, "one"}, each.meant, proof)
+			if response, text := entrance.tries(operation, header...); !strings.Contains(text, `"`+each.code+`"`) {
+				t.Errorf("%s with %q: status %d, %s", operation.ID, each.meant, response.StatusCode, text)
 			}
 		}
 	}
@@ -65,8 +73,9 @@ func TestARequestGoesOnlyIntoTheAreaForWhichItIsMeant(t *testing.T) {
 	}
 }
 
-// Whoever wants to stop something does not have to look first in which area another tab has gone on.
-func TestAnOrderOfAHaltNeverFailsForTheAreaOfAPage(t *testing.T) {
+// K01 holds nothing about halts back, whatever area the page shows. Who may halt an area is for K03, which looks at the
+// area of the session.
+func TestK01PassesHaltsOnForThePageOfAnyArea(t *testing.T) {
 	entrance := enter(t, nil)
 	entrance.signIn("default", "works")
 	_, own := entrance.ask(http.MethodGet, "/web/v1/session", "")

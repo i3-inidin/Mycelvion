@@ -106,7 +106,10 @@ func (e *entrance) send(method, path, body string, header ...string) (*http.Resp
 		request.Header.Set(areaHeader, string(e.area))
 	}
 	for pair := range slices.Chunk(header, 2) {
-		request.Header.Set(pair[0], pair[1])
+		request.Header.Del(pair[0])
+	}
+	for pair := range slices.Chunk(header, 2) {
+		request.Header.Add(pair[0], pair[1])
 	}
 	response, err := e.browser.Do(request)
 	if err != nil {
