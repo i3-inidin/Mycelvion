@@ -86,6 +86,12 @@ type behalf struct {
 	Autonomy  installation.Autonomy `json:"autonomy"`
 }
 
+// tested says how an agent would work that is only tested.
+type tested struct {
+	Purpose  string                `json:"purpose"`
+	Autonomy installation.Autonomy `json:"autonomy"`
+}
+
 // trialOf reads which action somebody wants to know about.
 func trialOf(request *server.Request) (declaration.Trial, error) {
 	var body struct {
@@ -95,6 +101,7 @@ func trialOf(request *server.Request) (declaration.Trial, error) {
 		Parameters jsontext.Value `json:"parameters"`
 		DataClass  string         `json:"data_class"`
 		OnBehalf   *behalf        `json:"on_behalf"`
+		UnderTest  *tested        `json:"under_test"`
 		Rule       jsontext.Value `json:"rule_document"`
 	}
 	if err := request.Decode(&body); err != nil {
@@ -116,7 +123,13 @@ func trialOf(request *server.Request) (declaration.Trial, error) {
 		// A step names an agent (K07 LLD 2). Without it the answer would be about something else.
 		return declaration.Trial{}, invalid("invalid.request", errors.New("an action of a workflow has an agent"))
 	}
+	if err := checkTest(component, whom, body.UnderTest); err != nil {
+		return declaration.Trial{}, invalid("invalid.request", err)
+	}
 	acting := declaration.Actor{Agent: whom.Agent, Autonomy: whom.Autonomy}
+	if said := body.UnderTest; said != nil {
+		whom.Purpose, acting.Autonomy, acting.Tested = said.Purpose, said.Autonomy, true
+	}
 	// A token always says it, so there a missing autonomy is none.
 	acting.Open = body.OnBehalf != nil && whom.Agent != "" && whom.Autonomy == ""
 	return declaration.Trial{
@@ -141,6 +154,19 @@ func whomOf(call callctx.Call, said *behalf) (behalf, error) {
 		return behalf{}, errors.New("autonomy in on_behalf without an agent")
 	}
 	return *said, nil
+}
+
+// checkTest returns an error when it is not clear whether an agent is tested. The token of a test names none (K06
+// LLD 3.1). Without this the action would count as that of a person, and nobody would notice that the autonomy of
+// the agent was not checked.
+func checkTest(component string, whom behalf, said *tested) error {
+	switch without := component == tester && whom.Agent == ""; {
+	case said != nil && !without:
+		return errors.New("under_test is only for a test whose token names no agent")
+	case said == nil && without:
+		return errors.New("under_test is missing, and the token names no agent")
+	}
+	return nil
 }
 
 // preview is the answer.
