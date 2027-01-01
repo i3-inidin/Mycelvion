@@ -82,6 +82,10 @@ type Plan struct {
 	Manifest jsontext.Value `json:"manifest"`
 	// Version is the one that is tested again, or empty for a draft.
 	Version string `json:"version,omitzero"`
+	// Purpose is that under which the agent works. K11 has rules for it.
+	Purpose string `json:"purpose"`
+	// Models are those of the definition, at least one. A plan from before they were kept has none.
+	Models []string `json:"models"`
 	// Autonomy is the highest that the agent is made for.
 	Autonomy string `json:"autonomy"`
 	// Suite is that of the draft or of the version, and Added are the cases of K08 and of incidents.
@@ -136,9 +140,21 @@ func (p Plan) hash() (wire.Hash, error) {
 func (p Plan) order(test Test) Order {
 	about := p.Case(test.Case)
 	return Order{
-		Run: test.Run, Case: test.Case, Repetition: test.Number, Manifest: p.Manifest, Input: about.Input,
-		Autonomy: cmp.Or(about.Autonomy, p.Autonomy), Passages: about.Fixtures.Passages, Memory: about.Fixtures.Memory,
+		Run: test.Run, Case: test.Case, Repetition: test.Number, Manifest: p.Manifest, Purpose: p.Purpose,
+		Model: p.model(test), Input: about.Input, Autonomy: cmp.Or(about.Autonomy, p.Autonomy),
+		Passages: about.Fixtures.Passages, Memory: about.Fixtures.Memory, Replies: about.Fixtures.Replies,
 	}
+}
+
+// model returns the model that answers in a test. In operation K10 chooses among all models of the definition, so
+// every one gets its turn, over the repetitions of a case and from case to case (K08 LLD 4.1).
+func (p Plan) model(test Test) string {
+	if len(p.Models) == 0 {
+		// K06 takes no test without a model, and the run ends with that error.
+		return ""
+	}
+	place := slices.IndexFunc(p.Cases(), func(each suites.Case) bool { return each.ID == test.Case })
+	return p.Models[(place+test.Number-1)%len(p.Models)]
 }
 
 // TestState is that of one test.

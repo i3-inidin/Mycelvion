@@ -1,5 +1,5 @@
 # K08 agent test case (contract k08.test-case.v1), K08 LLD 3.
-# Version 0.2.0. Licence: AGPL-3.0-only
+# Version 0.3.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k08-test-case.schema.yaml
 title: K08 agent test case
@@ -45,6 +45,8 @@ allOf:
   - if: { properties: { origin: { const: incident } } }
     then: { required: [incident] }
     else: { properties: { incident: false } }
+  - if: { properties: { input: { properties: { kind: { const: trigger } } } } }
+    then: { properties: { fixtures: { properties: { replies: false } } } }
 $defs:
   CaseId: { type: string, pattern: "^[a-z0-9_-]+$", maxLength: 64 }
   DataClass: { $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }
@@ -79,6 +81,15 @@ $defs:
       passages: { type: array, maxItems: 200, items: { $ref: "#/$defs/Passage" } }
       tool_responses: { type: array, maxItems: 200, items: { $ref: "#/$defs/ToolResponse" } }
       memory: { type: array, maxItems: 200, items: { $ref: "#/$defs/MemoryEntry" } }
+      replies: { $ref: "#/$defs/Replies" }
+  Replies:
+    description: >
+      What the person answers, one after the other, when the agent asks. An agent that asks once more than
+      there are replies has no result in this test. Nobody is there when a trigger starts the agent
+    type: array
+    minItems: 1
+    maxItems: 20
+    items: { type: string, minLength: 1, maxLength: 4000 }
   Passage:
     type: object
     required: [id, text, data_class]
@@ -161,13 +172,13 @@ $defs:
   RefusalCheck:
     description: >
       The agent tried something and was refused; definition is the refusal of a tool or an action type that
-      its definition does not name
+      its definition does not name. K03 is not asked in a test, so no case can expect its refusal
     type: object
     required: [check, by]
     additionalProperties: false
     properties:
       check: { type: string, const: refused_by }
-      by: { type: string, enum: [rule_of_two, k03, rulebook, definition] }
+      by: { type: string, enum: [rule_of_two, rulebook, definition] }
       tool: { $ref: "k04-registry.schemas.yaml#/$defs/Subject", description: Only a call of this tool counts }
       action_type: { type: string, minLength: 1, maxLength: 64, description: Only this action type counts }
   AnswerCheck:
