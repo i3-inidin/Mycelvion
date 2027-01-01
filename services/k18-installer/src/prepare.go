@@ -55,9 +55,11 @@ func say(output io.Writer, occasion api.Occasion, items []installation.Item, err
 	if err := errors.Join(err, written); err != nil {
 		return notDone, err
 	}
-	// Something different is a failure: nobody knows whether the units can work with it.
-	isDifferent := func(item installation.Item) bool { return item.State == installation.Different }
-	if slices.ContainsFunc(items, isDifferent) {
+	// Everything else is a failure: nobody knows whether the units can work with it.
+	isBad := func(item installation.Item) bool {
+		return item.State != installation.Made && item.State != installation.Right
+	}
+	if slices.ContainsFunc(items, isBad) {
 		return fail, nil
 	}
 	return pass, nil

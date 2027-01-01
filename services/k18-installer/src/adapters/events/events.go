@@ -24,7 +24,7 @@ func Prepare(
 	name := own.Name().Component
 	rights, err := checkRights(ctx, own, address, units)
 	if err != nil {
-		return nil, explain(name, err)
+		return []transport.Item{rights}, explain(name, err)
 	}
 	connection, err := transport.Dial(address, name, own.ClientTLS(workload))
 	if err != nil {
@@ -40,14 +40,14 @@ func Prepare(
 }
 
 // checkRights finds out whether the server has read the configuration of this release, and says what to do if
-// it has not.
+// it has not. With an error the item is Unknown.
 func checkRights(
 	ctx context.Context, own *identity.Identity, address string, units []transport.Unit,
 ) (transport.Item, error) {
 	name := own.Name()
 	connection, err := transport.Dial(address, name.Component, own.ClientTLS(workload))
 	if err != nil {
-		return transport.Item{}, err
+		return transport.Item{Name: transport.Rights, State: transport.Unknown}, err
 	}
 	defer connection.Close()
 	item, err := transport.CheckRights(ctx, connection,

@@ -13,17 +13,20 @@ import (
 )
 
 // Configure writes the configuration of the server into a new file. A file that is there already stays as it
-// is, and the item says how it differs from what the units need.
+// is, and the item says how it differs from what the units need. With an error the item is Unknown.
 func Configure(path string, server transport.Server, units []transport.Unit) (transport.Item, error) {
-	item := transport.Item{Name: "configuration " + path}
+	item := transport.Item{Name: "configuration " + path, State: transport.Unknown}
 	wanted, err := transport.Configuration(server, units)
 	if err != nil {
 		return item, fmt.Errorf("the rights on the event transport: %w", err)
 	}
 	found, err := os.ReadFile(path) //nolint:gosec // the person who starts the program names the file
 	if errors.Is(err, fs.ErrNotExist) {
+		if err := create(path, wanted); err != nil {
+			return item, err
+		}
 		item.State = transport.Made
-		return item, create(path, wanted)
+		return item, nil
 	}
 	if err != nil {
 		return item, fmt.Errorf("read the configuration of the event transport: %w", err)

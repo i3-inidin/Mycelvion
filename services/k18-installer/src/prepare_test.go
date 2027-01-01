@@ -178,7 +178,8 @@ func TestPrepareNeedsTheCredentialOnlyWhenTheServersAnswer(t *testing.T) {
 
 	s.database, s.events = database, s.silent()
 	contains(t, s.prepare(notDone, options...), "made       login k13_checkpoint\n",
-		"made       database k13_checkpoint\n", "mycelvion-installer: the event transport: ",
+		"made       database k13_checkpoint\n", "unknown    rights on the event transport\n",
+		"Made: 2. Right: 0. Different: 0. Unknown: 1.\n", "mycelvion-installer: the event transport: ",
 		"the next start needs a new credential")
 	contains(t, s.prepare(notDone, options...), "the program has no certificate: ")
 }
@@ -190,7 +191,8 @@ func TestPrepareGoesOnWithTheCertificateOfBefore(t *testing.T) {
 	}, s.servers("k13-checkpoint", s.silent())...)
 	for _, state := range []string{"made", "right"} {
 		said := s.prepare(notDone, options...)
-		contains(t, said, state+"  ", " login k13_checkpoint\n", "mycelvion-installer: the event transport: ")
+		contains(t, said, state+"  ", " login k13_checkpoint\n", "unknown    rights on the event transport\n",
+			"mycelvion-installer: the event transport: ")
 		if strings.Contains(said, "credential") {
 			t.Errorf("with a file for the certificate:\n%s", said)
 		}

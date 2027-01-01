@@ -53,7 +53,7 @@ Settings of a unit with events, in addition to those of [go-service](../go-servi
 - Streams keep events for seven days by default, one stream per component.
 - The unit reports `events.published`, `events.handled` (done, failed, refused, repeated) and `events.delay` to K15, by subject.
 
-- **Has the server read its new rights?** It takes them only after the signal `HUP`, and nobody can read them from it. So the configuration gives the administrator one more right: to publish to a subject with the SHA-256 of everything in it except where the server finds its files. `transport.CheckRights` sends an empty message there. A server that still has the configuration of another release refuses it. Nobody can listen to this subject, and no stream keeps it. It does not show what somebody has changed by hand in the file; `transport.Compare` does.
+- **Has the server read its new rights?** It takes them only after the signal `HUP`, and nobody can read them from it. So the configuration gives the administrator one more right: to publish to a subject with the SHA-256 of everything in it except where the server finds its files. `transport.CheckRights` sends an empty message there. A server that still has the configuration of another release refuses it. One that does not answer within five seconds leaves the item `unknown`, with the error. Nobody can listen to this subject, and no stream keeps it. It does not show what somebody has changed by hand in the file; `transport.Compare` does.
 
 ## Security notes
 
