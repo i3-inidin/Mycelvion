@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-tool.openapi.yaml by tools/contracts/generate.py",
  "contract": "k11.tool.v1",
- "version": "0.3.0",
+ "version": "0.3.1",
  "consumers": [
   "k11"
  ],
@@ -291,7 +291,7 @@
     ],
     "properties": {
      "state": {
-      "description": "done: the tool has confirmed the action; failed: the tool has refused it and nothing took place; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say\n",
+      "description": "done: the tool has confirmed the action; failed: the tool says that it has refused it, or its content was never handed over; blocked: a guardian has stopped it; unresolved: the answer was lost or does not say\n",
       "type": "string",
       "enum": [
        "done",

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (what a dry run says 3.6, who learns why an action is denied 3.1; what proves a guardian block, before the outcome and after it 4, what stops an execution and what follows its outcome 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -274,7 +274,7 @@ sequenceDiagram
   | A check does not pass, or somebody does not answer | Nothing is stored and nothing used up | The error | None: the agent can ask again |
   | The rules forbid the content by now, e.g. after an update of K11 | The permission is taken back: `h.decision` with `deny`, the token ends at K19, K16 gets its room back | `k11.forbidden.denied` | `refused`, `not_executed` |
   | K19 does not say yes to the use of the token, or its answer is lost | Nothing is sent, and the token ends | `failed` | `failed`, `not_executed` |
-  | A halt after the use of the token | Nothing is sent | `failed` | `failed`, `halted` |
+  | A halt after the use of the token, or nobody knows the state of the halts any more, also at the adapter or at the guardian | Nothing is sent | `failed` | `failed`, `halted`. Any other error of the class `halted`, e.g. without the keys of K18, is `not_executed` |
   | The adapter answers, or does not | See 4.1 | The state | By the outcome |
   | The database does not take the outcome | K11 tries again for 15 seconds, because only this instance knows the outcome | The state, or the error | By the outcome |
   | K13 does not take the entries | The outcome is stored, and its entries follow | `k11.halted.evidence`; the same request gets the outcome as soon as its entries are there | By the outcome |
@@ -326,7 +326,7 @@ As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and th
 |---|---|---|
 | An error (problem), or no connection to the adapter | Nothing was sent | `failed` |
 | `done` | The tool has confirmed the action | `done` |
-| `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
+| `failed` | The tool says that it has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
 | `blocked` | A guardian has stopped it | `blocked` with the event that proves it (above), else `unresolved` |
 | `unresolved`, an error 500, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
 
@@ -341,6 +341,29 @@ The same action can then be executed later, as long as its action token lasts. O
 `performAction` checks the same again, because something can change in between. By then the token is used up: the same error makes the execution `failed`, and it stands only in the log.
 
 **What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
+
+**REST** (`k11-adapter-rest`): the adapter has no routes of its own. Before every check and every action it asks the guardian which requests it takes ([`k20.routes.v1`](../../../contracts/k20-routes.schema.yaml), K20 LLD 2.3), so there is one place where they are written down. For a tool without a guardian it answers `not_built` before it asks anybody, because a tool must not say itself what it may get. It sends nothing unless
+
+- the guardian is that of the same tool and knows the declared version, and its headers for the idempotency key and the correlation are those of the manifest;
+- exactly one route is for this action type and target;
+- every parameter in the path has one spelling only: a whole number, or a text without a slash, a backslash, a percent sign, a semicolon, a question mark, a number sign and control characters;
+- the parameter that the route calls its `place` is, letter by letter, what the tool calls the target; one that the route calls `place_inside` names something inside the target and is not compared (K20 LLD 5.1);
+- the body has no more than 1 MiB;
+- at least two seconds are left for the action (`unavailable.deadline`), because later nobody would learn what became of it.
+
+It looks for halts of the tool, of the action type and of the action token before it asks the guardian, as the gateway has done before; the guardian looks again directly before the tool. All three name the tool by its ID in K04, without the version.
+
+Every other parameter is a member of the JSON object in the body; `DELETE` has no body and takes no further ones. The credential in K18 is the whole value of its header. Each request goes out once, over a connection of its own, and no redirection is followed. What an answer means depends on the header `Mycelvion-Guardian`:
+
+| Answer | Outcome |
+|---|---|
+| `forwarded` with 2xx, except 202 and 207 | `done` |
+| `forwarded` with 408, and with 409 when the tool takes an idempotency key | `unresolved`: 408 does not say how far the tool has come, and the second attempt has the key of the first one (2.4), so 409 can mean that the first one is still at work |
+| `forwarded` with any other 4xx | `failed`. After 401 the credential is read again from K18 |
+| `forwarded` with anything else | `unresolved` |
+| `stopped` with a block that names this action token | `blocked` |
+| `stopped` for another reason, e.g. a halt, a tool that is down, or a token the guardian cannot read | An error: nothing was sent |
+| `unanswered`, no such header, an answer that breaks its contract, or no answer | `unresolved` |
 
 **SMTP** (`mail.send`): TLS from the first byte (RFC 8314). One message with one transaction: when the server refuses one recipient, the adapter ends the transaction, and nobody gets the mail. The two headers are longer than a line may be, so they are folded after every 76 characters, and the reader removes all white space from their values. A guardian answers a block, which HTTP answers with `403` and a problem, with the status `554 5.7.1` and the text `mycelvion-block <reason> <token jti>`. The message ID is `<<token jti>@<domain of the sender>>`; it is the `target_ref` of the execution.
 
@@ -436,10 +459,12 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration and their dry run are refused with `not_built`, for `workflow.start` also a dry run without parameters | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | Every ticket has the principal as its requester (2, K03 LLD 3.2) | Every `ticket.create` is denied with the reason `requester_unknown`, in a dry run, at the declaration and again before the execution | K11 knows people by pseudonym only and cannot tell a ticket system yet who the requester is. K03 lets everybody open a ticket only because it is in their own name, so K11 sends none without it |
-| A target `self` is the principal's own (2.5, K03 LLD 3.2) | K11 knows the tool and the kind of such a target, but not whose it is, and the call to an adapter (`k11.tool.v1`) has no field for the person. `k11-adapter-rest` answers `not_built` for each of them | K03 allows these actions because owner and principal are the same person, so an adapter that guesses could write into somebody else's mailbox. Nothing is executed yet. Before the first adapter is connected, K11 denies them like a ticket, until the adapter learns the person |
+| A target `self` is the principal's own (2.5, K03 LLD 3.2) | Every action on such a target is denied with the reason `owner_unknown`, in a dry run, at the declaration and again before the execution. `k11-adapter-rest` answers `not_built` for each of them | K11 knows the tool and the kind of the target, but not whose it is, and the call to an adapter (`k11.tool.v1`) has no field for the person. K03 allows these actions because owner and principal are the same person, so an adapter that guesses could write into somebody else's mailbox. It ends for each adapter that learns the person |
 | The correlation value stands in the field that the manifest names (2.4) | `k11-adapter-rest` puts it into a header only, and only when the guardian names the same header. A tool that keeps it in a member of the body, e.g. a ticket's external reference, gets `not_built` | `k20.routes.v1` names a header, and a member that the guardian does not know would be blocked |
+| An adapter reaches the guardians of its tools (4.1, K18 LLD 6.3) | No description says so, so a network made from the descriptions would not let `k11-adapter-rest` through to them, and every action would end with `unavailable.target` | `k18.unit.v1` knows contracts with a provider, but which guardians there are is in the configuration of the operator (`guardian` of a tool in `k11.configuration.v1`, `senders` in `k20.configuration.v1`). Proposal: a description may also say that its unit connects to the partners that the document of a contract names, with the contract and the field, and whoever runs the units opens the ways from the document itself |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | K21 hears of a declaration for another step (3.1) | Only `system.refused` says it | The event is newer than this part of the code |
+| Adapters (4.1) | `k11-adapter-rest` is built, and no operation of the gateway uses it yet. It reaches tools only through a guardian, takes no attachments, and names no `target_ref`. The adapters for other protocols are not built | A tool without a guardian and one of class A follow later; what the answer of a tool calls the new object is different for each tool and needs a place in its manifest |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

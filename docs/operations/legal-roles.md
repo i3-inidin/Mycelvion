@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **Scope** | Who is controller, processor, provider and deployer for an installation of Mycelvion, and what the platform supplies to each role |
 | **Origin** | External architecture review of 16 Dec 2026 (ADR-0028 covers the operator's decisions, not the roles of vendor and customer); continued by Yves on 16 Dec 2026 |
 | **Legal frame** | EU law and Estonian law (INIDIN OÜ is established in Estonia) |

@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -124,7 +126,7 @@ func (j *job) send(ctx context.Context) Execution {
 	said, err := j.Adapters.Perform(ctx, j.shipment())
 	if err != nil {
 		j.warn(ctx, "an action was not sent by its adapter", err)
-		return begun.unsent(whyUnsent(err))
+		return begun.unsent(j.whyUnsent(err))
 	}
 	if said.State == Blocked && begun.Guardian != "" {
 		j.awaitBlock(ctx)
@@ -132,12 +134,26 @@ func (j *job) send(ctx context.Context) Execution {
 	return begun.became(said)
 }
 
-// whyUnsent returns the reason for an error of an adapter. It follows the halts of K14 itself.
-func whyUnsent(err error) string {
-	if refused, found := problem.As(err); found && refused.Class == problem.Halted {
+// whyUnsent returns the reason for an error of an adapter. The adapter and the guardian follow the halts of K14
+// themselves. Other errors of their class, e.g. without the keys of K18, are no halt, and whoever reads the
+// evidence would look for one that never was.
+func (j *job) whyUnsent(err error) string {
+	refused, found := problem.As(err)
+	if !found {
+		return declaration.NotExecuted
+	}
+	byGuardian := func(hop problem.Hop) bool { return hop.Component == j.way.Guardian && namesHalt(hop.Code) }
+	if namesHalt(refused.Code) ||
+		refused.HasReason("halted.provider") && slices.ContainsFunc(refused.Hops, byGuardian) {
 		return declaration.Halted
 	}
 	return declaration.NotExecuted
+}
+
+// namesHalt reports whether a code stands for a halt, or for a state of the halts that nobody knows.
+func namesHalt(code string) bool {
+	_, reason, _ := strings.Cut(code, ".")
+	return reason == "halted.halt" || reason == "halted.halt_state"
 }
 
 // warn notes what the outcome alone does not say.

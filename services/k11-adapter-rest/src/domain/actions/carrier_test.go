@@ -1,12 +1,15 @@
 package actions_test
 
 import (
+	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -133,6 +136,18 @@ func TestWhatCannotBeSentIsRefusedBeforeTheTokenIsUsed(t *testing.T) {
 	}
 }
 
+func TestWithoutTimeForTheToolNothingIsSent(t *testing.T) {
+	for left, wanted := range map[time.Duration]string{time.Second: "k11.unavailable.deadline", time.Minute: ""} {
+		w := newWorld(t)
+		ctx, cancel := context.WithTimeout(t.Context(), left)
+		_, err := w.carrier.Perform(ctx, note())
+		cancel()
+		if code, _ := codeOf(err); code != wanted || (len(w.sent) == 1) != (wanted == "") {
+			t.Errorf("with %s left: %v, sent %d", left, err, len(w.sent))
+		}
+	}
+}
+
 func TestACheckSendsNothing(t *testing.T) {
 	w := newWorld(t)
 	if err := w.carrier.Check(t.Context(), note().Planned); err != nil || len(w.sent) != 0 {
@@ -145,10 +160,15 @@ func TestACheckSendsNothing(t *testing.T) {
 	}
 }
 
-// An operator leaves out the place when the parameter names something inside the target.
-func TestWithoutAPlaceNothingIsCompared(t *testing.T) {
+// The operator has said that the parameter names something inside the target.
+func TestAPlaceInsideTheTargetIsNotCompared(t *testing.T) {
 	w, decided := newWorld(t), note()
-	w.routes.Routes[0].Place, decided.Parameters["location"] = "", jsontext.Value(`"minutes/2027"`)
+	w.routes = actions.Routes{}
+	inside := strings.Replace(guide, `"place"`, `"place_inside"`, 1)
+	if err := json.Unmarshal([]byte(inside), &w.routes); err != nil {
+		t.Fatal(err)
+	}
+	decided.Parameters["location"] = jsontext.Value(`"minutes/2027"`)
 	if outcome, err := w.carrier.Perform(t.Context(), decided); err != nil || outcome.State != actions.Done {
 		t.Errorf("%+v, %v", outcome, err)
 	}

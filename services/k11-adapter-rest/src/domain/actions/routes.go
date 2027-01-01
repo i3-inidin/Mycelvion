@@ -47,8 +47,8 @@ type Route struct {
 	Path   string `json:"path"`
 	// Target is there when the path does not name one.
 	Target string `json:"target"`
-	// Place is the parameter with which the action says by itself where it goes, e.g. location. Without it the
-	// operator has decided that the parameter names something inside the target.
+	// Place is the parameter with which the action says by itself where it goes, e.g. location. An operator can
+	// say instead that it names something inside the target (place_inside); then there is nothing to compare.
 	Place string `json:"place"`
 }
 

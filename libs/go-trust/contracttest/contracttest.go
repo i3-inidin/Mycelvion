@@ -29,7 +29,7 @@ const (
 )
 
 // parts of components that contracts name as consumers besides the components themselves.
-var parts = []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-files"}
+var parts = []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-rest"}
 
 // Unit is what is checked.
 type Unit struct {
