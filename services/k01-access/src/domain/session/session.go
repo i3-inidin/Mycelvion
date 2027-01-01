@@ -72,7 +72,8 @@ type Store interface {
 	// Renew notes when K01 asked for the token that K02 has given, and how long the session waits there for
 	// the next one. It returns ErrOver when somebody has ended the session meanwhile.
 	Renew(ctx context.Context, value string, asked time.Time, idle time.Duration) error
-	// Identity returns the id_token of a session, for a new access token.
+	// Identity returns the id_token of a session, for a new access token, or ErrOver when there is no such session or
+	// its key is halted.
 	Identity(ctx context.Context, value string) (string, error)
 	Move(ctx context.Context, value string, area wire.Area) error
 	// Remove takes back a session that nobody has used, without a word to anybody.

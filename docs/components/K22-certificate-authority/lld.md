@@ -56,7 +56,7 @@ flowchart LR
 
 Profile **`mycelvion-component`** (a variant of Catenarch's `workload` profile; Catenarch's own `workload` profile allows only classical keys): subject empty; exactly one URI name `spiffe://<installation>/<component>`, optionally the component's DNS service names; key ML-DSA-65 only; key usage `digitalSignature`; extended key usage `clientAuth`, `serverAuth`; default 86,400 s, maximum 86,400 s. The profile is pinned in the RA, so a request cannot ask for another.
 
-Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k10-adapter`, `k10-quality-runner`, `k11-adapter-<protocol>`, `k11-observer`, `k18-installer` for the readiness check, `k20-<translator>`; for the companion of a program that is not ours the name of the program, `k10-masking` or one per model server such as `k10-vllm`). The list ships with the package and is signed with it.
+Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k10-adapter`, `k10-quality-runner`, `k11-adapter-<protocol>`, `k11-observer`, `k18-installer` for the readiness check, `k18-setup` for the preparation of an installation (K18 LLD part 5), `k20-<translator>`; for the companion of a program that is not ours the name of the program, `k10-masking` or one per model server such as `k10-vllm`). The list ships with the package and is signed with it.
 
 ## 4. Enrolment and renewal
 

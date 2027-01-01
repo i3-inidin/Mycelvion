@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Draft |
-| **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 3** [lld-secrets.md](lld-secrets.md) |
+| **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 3** [lld-secrets.md](lld-secrets.md) · **Part 5** [lld-preparation.md](lld-preparation.md) |
 | **Decisions** | [ADR-0002](../../decisions/ADR-0002.md) (one package per customer), [ADR-0011](../../decisions/ADR-0011.md) (licences), [ADR-0036](../../decisions/ADR-0036.md) (event transport), [ADR-0043](../../decisions/ADR-0043.md) (one description per unit) |
 | **Contracts** | [`k18-unit.schema.yaml`](../../../contracts/k18-unit.schema.yaml), [`k18-installation.schema.yaml`](../../../contracts/k18-installation.schema.yaml), [`k18-readiness.schema.yaml`](../../../contracts/k18-readiness.schema.yaml), [`k18-unit-health.openapi.yaml`](../../../contracts/k18-unit-health.openapi.yaml) |
 
@@ -31,6 +31,7 @@ charts/mycelvion/
   key-rules.json              only to replace the key rules of the release (4.3), signed
   feature-catalogue.yaml      switchable features and hard limits (part 2), signed
   network.yaml                allowed connections (6.3), made from the descriptions of the units
+descriptions/                 what each unit needs, for the installer (part 5)
 ```
 
 - Each unit describes in its `unit.json` ([`k18.unit.v1`](../../../contracts/k18-unit.schema.yaml), ADR-0043) which contracts it provides and calls, which events it publishes and follows, whether it has a database, what it reaches outside, and who comes in from outside; the last is true only of units of K01. Several units provide the same contract only if each of them says that it is one of several, such as the connectors of K09; whoever calls it gets the address of each. Allowed connections, event rights and addresses are made from these descriptions and the contracts; nobody writes them a second time. A program that runs as several units has one description for each, `unit.<part>.json` beside the first; they have the database and the configuration in common. Units of one component with programs of their own can work with one database as well, as the two of K09 do; one of them has it, the other names that one. A program that people start themselves, such as the verifier of K13, says so, and no installation runs it. The same holds for a set of files that another unit gives out, such as the web application of K01, which runs in the browsers of people: it names that unit, and its files are in the image of that unit.
@@ -39,6 +40,7 @@ charts/mycelvion/
 - **The database of such a program**, for example of the engine of K07, is a database of the installation like any other: one database and one role for the program, a certificate and a password for every connection. The program gets neither of them. It asks its companion, which signs in at the server and then passes the connection on. A program that wants several databases gets a schema for each in the one it has. Its description can name an image and commands that make and renew its tables; whoever runs the program runs them before every start, in the place of the program.
 - **A program that ends by itself** although nothing in it is broken, such as the engine of K07 when its database is not there yet, says so in its description, with the reason. Whoever runs it starts it again whenever it ends, and reports every such start. For every other program, and for every unit of ours, an end is a fault that has to be seen: nobody hides it by starting them again.
 - An installation is created from `values.yaml` + a profile + a site + the customer's values.
+- **The descriptions are in the package as files**, in `descriptions/` with the paths that they have in the repository: every `unit.json` with the files beside it, the contracts in the form that the units embed, and the shipped rules of K03. The installer (part 5) and whoever runs the units read the same files. They are signed with the package.
 - Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
 - **Event transport (ADR-0036):** NATS with JetStream as a sub-chart; one server in `small`, three nodes with stream replication 3 in `standard`. mTLS only with K22 certificates (TLS 1.3, `X25519MLKEM768`); each SPIFFE ID maps to a NATS user that may publish only under `mycelvion.<kNN>.>` and subscribe only to the subjects its contracts consume. The readiness check verifies the mapping and that an unknown certificate is refused.
 
@@ -52,7 +54,7 @@ charts/mycelvion/
 
 ### 5.3 Offline package
 
-A signed archive with chart, all images, SBOMs, signatures, the cosign verification key and verification instructions. For installations without internet; updates arrive the same way. Time stamps for K13 are then added later (ADR-0006).
+A signed archive with chart, descriptions of the units (5.1), all images, SBOMs, signatures, the cosign verification key and verification instructions. For installations without internet; updates arrive the same way. Time stamps for K13 are then added later (ADR-0006).
 
 ### 5.4 Deployment site A: Azure
 
@@ -107,7 +109,7 @@ Every unit answers one question of other components itself: can you do your work
 |---|---|
 | Channels | `stable` (default, every 2 weeks) and `fast` (weekly); security fixes immediately in both |
 | Source | Flux `OCIRepository` with cosign signature verification against INIDIN OÜ's verification key; unsigned charts are never applied |
-| Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule |
+| Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule. Then a person runs `mycelvion-installer prepare` with the new package, with a new credential for `k18-setup` (part 5, 1; [installation guide](../../operations/installation.md), 4) |
 | Databases | Only "expand, then contract": version n adds, version n+1 at the earliest removes. So n-1 keeps running on the new schema. |
 | Rollout | Component by component; health checks: readiness, error rate, contract probes, no gap in the K13 chain |
 | Rollback | Automatic by Flux if a health check fails for 10 minutes. Exception: the update of K14 to the halts with revisions is never rolled back, because the version before cannot read the new log and everything would halt (K14 LLD 3.8) |

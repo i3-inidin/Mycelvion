@@ -1,4 +1,4 @@
-// Package installation says where an installation answers, as far as its readiness check needs it.
+// Package installation says where an installation answers, as far as the installer needs it.
 package installation
 
 import (
@@ -12,6 +12,8 @@ type Installation struct {
 	// Name is the name of the installation in the certificates of its units.
 	Name  string
 	Units []Unit
+	// Events are host and port of the event transport; empty when nobody has written it down.
+	Events string
 }
 
 // Unit is something that answers with a certificate of K22: a unit, or a program that is not ours, at its

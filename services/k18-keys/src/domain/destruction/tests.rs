@@ -48,6 +48,20 @@ fn a_ring_and_a_version_of_its_key_are_told_apart() {
 }
 
 #[test]
+fn the_end_of_a_ring_also_proves_that_of_its_versions() {
+    let parse = |text| Subject::parse(text).unwrap();
+    let token = "k02.access-token/post-quantum@1";
+    for (text, subjects) in [
+        (RING, vec![RING]),
+        (VERSION, vec![VERSION, RING]),
+        (token, vec![token]),
+    ] {
+        let subjects: Vec<_> = subjects.into_iter().map(parse).collect();
+        assert_eq!(parse(text).proven_by(), subjects, "{text}");
+    }
+}
+
+#[test]
 fn every_reason_has_one_name() {
     for reason in Reason::ALL {
         assert_eq!(json!(reason), json!(reason.name()));
@@ -56,6 +70,11 @@ fn every_reason_has_one_name() {
     assert_eq!(Reason::parse("curiosity"), None);
     let ends = Reason::ALL.map(Reason::ends_data);
     assert_eq!(ends, [true, true, false, false]);
+    for reason in Reason::ALL {
+        let proven_by = Reason::ALL.map(|other| reason.proven_by().contains(&other));
+        let needs = if reason.ends_data() { ends } else { [true; 4] };
+        assert_eq!(proven_by, needs, "{}", reason.name());
+    }
 }
 
 #[test]
