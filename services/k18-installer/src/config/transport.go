@@ -46,8 +46,8 @@ func (t *Transport) options(flags *flag.FlagSet) {
 }
 
 // complete reads the file about the installation and checks the options.
-func (t *Transport) complete(path string) error {
-	if err := from(&t.Installation, parse)(path); err != nil {
+func (t *Transport) complete(arguments []string) error {
+	if err := described(&t.Installation, arguments); err != nil {
 		return err
 	}
 	t.Server.Installation, t.Server.Administrator = t.Installation.Name, administrator

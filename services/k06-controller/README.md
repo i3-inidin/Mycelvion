@@ -4,7 +4,7 @@
 
 Starts, limits and ends the sessions of agents and their triggers. Design: [HLD](../../docs/components/K06-agent-runtime/hld.md), [LLD](../../docs/components/K06-agent-runtime/lld.md).
 
-Identity, contracts, halts, evidence, events and the operator features are real. So are the beginning and the end of the tests that K08 orders (LLD 3.1); what an agent does in them is not built yet. Every other operation answers `k06.unavailable.not_built`. A session of a front agent is refused before that while `front.agents` is off in its area.
+Identity, contracts, halts, evidence, events and the operator features are real. So are the beginning, the end and the transcript of the tests that K08 orders (LLD 3.1). What an agent does in them is there as well, with the calls of K08, K10 and K11, but the unit `k06-proxy` that will let an agent do it is not built yet. Every other operation answers `k06.unavailable.not_built`. A session of a front agent is refused before that while `front.agents` is off in its area.
 
 **No agent runs yet.** Nobody has decided which runtime makes the sandboxes (LLD 1.1). As long as the unit has none, a test answers `k06.unavailable.not_built` as well. There is no sandbox that only pretends to be one, except in the tests of this unit.
 
@@ -16,6 +16,7 @@ Identity, contracts, halts, evidence, events and the operator features are real.
 | `k06.events.v1` | 0.4 | published |
 | `k04.manifest.v1` | 0.3 | says whether a definition is one of an agent |
 | `k18.features.v1`, `k18.events.v1` | – | called and watched through [go-features](../../libs/go-features/README.md): `front.agents` |
+| `k08.builder.v1`, `k10.model.v1`, `k11.action.v1` | 0.10, 0.7, 0.16 | for the steps of agents under test; this unit itself calls none of them |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -24,7 +25,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. They run the unit against stand-ins of the trust kernel and of the feature switches. One checks every operation of its contracts. The runtime of the sandboxes is one of the tests, whose sandboxes exist only as names ([`stage_test.go`](src/stage_test.go)).
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. They run the unit against stand-ins of the trust kernel and of the feature switches. One checks every operation of its contracts. The runtime of the sandboxes is one of the tests, whose sandboxes exist only as names ([`stage_test.go`](src/stage_test.go)). The steps of an agent are tested without the unit, against a world in memory ([`world_test.go`](src/domain/cases/world_test.go)) and against stand-ins of K08, K10 and K11.
 
 ## Configuration
 

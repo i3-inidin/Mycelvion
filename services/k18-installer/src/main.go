@@ -71,6 +71,8 @@ func carryOut(ctx context.Context, arguments []string, output io.Writer) (int, e
 		return prepare(ctx, *command.Preparation, output)
 	case command.Transport != nil:
 		return configure(*command.Transport, output)
+	case command.Audiences != nil:
+		return list(*command.Audiences, output)
 	default:
 		result, err := answer(ctx, *command.Readiness, output)
 		return numberOf(result), err

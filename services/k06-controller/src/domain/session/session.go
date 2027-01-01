@@ -38,6 +38,8 @@ const (
 	Revoked    Reason = "revoked"
 	FeatureOff Reason = "feature_off"
 	Left       Reason = "left"
+	// Asked is there for tests only: the agent has asked somebody, and the case has no reply.
+	Asked Reason = "asked"
 )
 
 // Errors of a session that does not let something happen.
@@ -122,9 +124,11 @@ type Session struct {
 
 	// Question names the text of an open question. Pending has the declarations about which
 	// somebody has to decide. Told counts what the agent program was told.
+	// Replies counts the replies of its case that the agent of a test has got.
 	Question wire.ID   `json:"question,omitzero"`
 	Pending  []wire.ID `json:"pending,omitzero"`
 	Told     int       `json:"told,omitzero"`
+	Replies  int       `json:"replies,omitzero"`
 	Signals  Signals   `json:"signals,omitzero"`
 	Answer   Answer    `json:"answer,omitzero"`
 
