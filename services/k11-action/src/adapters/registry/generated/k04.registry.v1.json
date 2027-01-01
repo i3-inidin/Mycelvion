@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.10.1",
+ "version": "0.11.0",
  "consumers": [
   "k01",
   "k02",
@@ -1151,7 +1151,7 @@
       ]
      },
      "subject": {
-      "description": "Required for every kind except agent, whose subject is the ID of the entry. Never changes; one active entry per kind, area and subject.\n",
+      "description": "Required for every kind except agent, whose subject is the ID of the entry. Never changes; one active entry per kind, area and subject. That of a skill has the form of SkillName. That of a tool has the form that K11, K20 and K14 use, ^[a-z0-9][a-z0-9-]{1,62}$, but not that of an ID (common.yaml, Id): a halt with the ID of the entry in its place would stop nothing.\n",
       "allOf": [
        {
         "$ref": "#/$defs/k04-registry.Subject"
