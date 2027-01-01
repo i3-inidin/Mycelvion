@@ -3,12 +3,14 @@ package checks
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
 
 func TestTheTrustKernelStartsBeforeTheOthers(t *testing.T) {
@@ -105,6 +107,23 @@ func TestTheFirstFaultEndsTheRestore(t *testing.T) {
 	}
 	if err := inOrder(t.Context(), one("alone", nil)); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAnErrorOfTheStandIsNotTakenForOneOfAUnit(t *testing.T) {
+	own := problem.Shared("k02").New("internal.unexpected")
+	if err := named(fmt.Errorf("use a key: %w", own)); !errors.Is(err, own) ||
+		!strings.Contains(errorText(err), "an error of the stand, which has called as K02") {
+		t.Error(err)
+	}
+	for name, err := range map[string]error{
+		"no error":                 nil,
+		"the answer of a unit":     failed(t, "k10", "internal.unexpected"),
+		"something without a code": errors.New("the disk is full"),
+	} {
+		if said := named(err); errorText(said) != errorText(err) {
+			t.Errorf("%s: %v", name, said)
+		}
 	}
 }
 

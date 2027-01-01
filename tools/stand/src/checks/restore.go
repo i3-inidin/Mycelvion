@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 )
@@ -61,7 +63,7 @@ func Restore(ctx context.Context, stand *containers.Stand, units *installation.I
 	fmt.Fprintln(&r.table, "Nobody could use an action token here, because nothing in the stand gets one yet.")
 	fmt.Fprintln(&r.table)
 	r.table.WriteString("| Put back | What had happened after the backup | Afterwards |\n|---|---|---|\n")
-	err := r.run(ctx)
+	err := named(r.run(ctx))
 	fmt.Print(r.table.String())
 	return errors.Join(err, summed("What is left after a restore", r.table.String()))
 }
@@ -82,6 +84,20 @@ func inOrder(ctx context.Context, steps ...step) error {
 		}
 	}
 	return nil
+}
+
+// named says whose error it is when no unit has answered with it. The stand calls as one component after another, and
+// what goes wrong on its own side has the code of that component. Nobody is to look for the fault there.
+func named(err error) error {
+	var declared *client.Declared
+	_, answered := client.Received(err)
+	own, isOwn := problem.As(err)
+	if answered || !isOwn || errors.As(err, &declared) {
+		return err
+	}
+	caller, _, _ := strings.Cut(own.Code, ".")
+	return fmt.Errorf("%w\n(%s is an error of the stand, which has called as %s; no unit has answered with it)",
+		err, own.Code, strings.ToUpper(caller))
 }
 
 // run goes through the whole check. If it breaks off, no other check of this installation runs any more.

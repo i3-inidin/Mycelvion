@@ -198,6 +198,8 @@ func (c callers) journaled(ctx context.Context) (journalEntry, error) {
 	if err != nil {
 		return journalEntry{}, err
 	}
+	ctx, end := callctx.With(ctx, callctx.NewCall("operations"))
+	defer end()
 	var answer struct {
 		Journal journalEntry `json:"journal"`
 	}
@@ -213,6 +215,8 @@ func (c callers) takenOver(ctx context.Context, used journalEntry) error {
 	if err != nil {
 		return err
 	}
+	ctx, end := callctx.With(ctx, callctx.NewCall("operations"))
+	defer end()
 	return until(ctx, takingOver, func() error {
 		var answer struct {
 			Entries []struct {

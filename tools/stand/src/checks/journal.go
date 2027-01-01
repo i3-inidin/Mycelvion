@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 )
 
@@ -39,13 +40,15 @@ func (r *restoring) admitted(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	err = until(ctx, arriving, func() error {
+	asking, end := callctx.With(ctx, callctx.NewCall("operations"))
+	defer end()
+	err = until(asking, arriving, func() error {
 		var answer struct {
 			Entries []struct {
 				Fields journalLoss `json:"fields"`
 			} `json:"entries"`
 		}
-		_, err := calls.Call(ctx, "searchEntries", client.Input{Query: url.Values{
+		_, err := calls.Call(asking, "searchEntries", client.Input{Query: url.Values{
 			"type": {"k18.journal.loss"}, "from": {r.used.since.String()}, "limit": {"1000"},
 		}}, &answer)
 		if err != nil {
