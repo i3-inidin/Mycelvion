@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
@@ -99,6 +100,31 @@ func TestAStoppedTestLeavesNothing(t *testing.T) {
 	stage.until("the end is in the evidence chain", func() bool {
 		changes, reason := stage.happened(made.ID)
 		return len(changes) == 2 && changes[1] == "ended" && reason == "stopped"
+	})
+}
+
+// The end of a test can come while its sandbox is being made. Whoever deletes it finds none then.
+func TestATestThatEndsBeforeItsSandboxIsThereLeavesNothing(t *testing.T) {
+	stage := begin(t, nil)
+	stage.rooms.before = func(claim sandbox.Claim) {
+		if _, code := stage.ask(cases.Purpose, "stopTest", about(claim.Session)); code != "" {
+			t.Errorf("stop: %q", code)
+		}
+		end := time.Now().Add(patience)
+		for !stage.rooms.hadToGo(claim.Name) && time.Now().Before(end) {
+			time.Sleep(50 * time.Millisecond)
+		}
+		if !stage.rooms.hadToGo(claim.Name) {
+			t.Error("nobody has looked for the sandbox")
+		}
+	}
+	made := stage.runs(nil)
+	if made.State != session.Ended || made.EndReason != session.Stopped {
+		t.Errorf("K08 hears of a test that is %s, %q", made.State, made.EndReason)
+	}
+	stage.until("the sandbox is gone", func() bool {
+		_, exists := stage.rooms.has(made.ID)
+		return !exists
 	})
 }
 

@@ -275,3 +275,18 @@ func TestTheEndClosesWhatIsOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestASandboxThatComesAfterTheEndHasToGo(t *testing.T) {
+	made, later := starting(t), start.Add(time.Second)
+	made.Claimed(later)
+	if made.Seen != later || len(made.Take().Closings) != 0 {
+		t.Errorf("%+v", made)
+	}
+	made.End(session.Stopped, later)
+	closed := made.Take().Closings
+	made.Claimed(later)
+	again := made.Take()
+	if len(again.Facts) != 0 || len(again.Closings) != 1 || again.Closings[0] != closed[len(closed)-1] {
+		t.Errorf("%+v, then %+v", closed, again)
+	}
+}

@@ -127,11 +127,25 @@ func (s *Session) open() []Closing {
 		open = append(open, Closing{Kind: DeclarationOpen, Name: string(declaration)})
 	}
 	open = append(open, s.rights()...)
-	sandbox := Closing{Kind: SandboxOpen, Name: s.Room.Place}
 	if s.EndReason == Killed {
-		return append([]Closing{sandbox}, open...)
+		return append([]Closing{s.sandbox()}, open...)
 	}
-	return append(open, sandbox)
+	return append(open, s.sandbox())
+}
+
+// Claimed says that the sandbox of the session is there. When the session has ended meanwhile, whoever closed it
+// may have found no sandbox yet, so the sandbox has to go once more.
+func (s *Session) Claimed(now time.Time) {
+	if s.State == Ended {
+		s.writes.Closings = append(s.writes.Closings, s.sandbox())
+		return
+	}
+	s.Seen = now
+}
+
+// sandbox returns that the sandbox has to go.
+func (s *Session) sandbox() Closing {
+	return Closing{Kind: SandboxOpen, Name: s.Room.Place}
 }
 
 // rights returns what K02 has to close.

@@ -33,6 +33,10 @@ type rooms struct {
 	// lacks is a demand that the runtime does not enforce, and broken lets every claim fail.
 	lacks  sandbox.Demand
 	broken bool
+	// before is called at a claim as long as there is no sandbox yet, and ended has the names of all sandboxes
+	// that had to go.
+	before func(claim sandbox.Claim)
+	ended  []string
 }
 
 func newRooms() *rooms { return &rooms{claims: map[string]sandbox.Claim{}} }
@@ -53,6 +57,9 @@ func (r *rooms) Assures(context.Context, sandbox.Class) (sandbox.Assurance, erro
 
 // Claim implements sandbox.Runtime.
 func (r *rooms) Claim(_ context.Context, claim sandbox.Claim) error {
+	if r.before != nil {
+		r.before(claim)
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.broken {
@@ -67,6 +74,7 @@ func (r *rooms) End(_ context.Context, name string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.claims, name)
+	r.ended = append(r.ended, name)
 	return nil
 }
 
@@ -83,6 +91,13 @@ func (r *rooms) has(id wire.ID) (sandbox.Claim, bool) {
 	defer r.mu.Unlock()
 	claim, exists := r.claims[string(id)]
 	return claim, exists
+}
+
+// hadToGo reports whether somebody has wanted a sandbox to go, whether it was there or not.
+func (r *rooms) hadToGo(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Contains(r.ended, name)
 }
 
 // stage is a running unit with everything around it.

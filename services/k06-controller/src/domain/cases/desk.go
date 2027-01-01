@@ -125,7 +125,18 @@ func (d *Desk) begin(ctx context.Context, made *session.Session, ticket string) 
 	if err := d.Rooms.Claim(ctx, claim); err != nil {
 		return nil, d.fail(ctx, made, noSandbox, fmt.Errorf("%w: %w", sandbox.ErrNone, err))
 	}
-	return made, nil
+	return d.claimed(ctx, made)
+}
+
+// claimed notes that the sandbox of a test is there, also when K08 waits no longer, and returns the test as it is
+// now: a halt or a stop may have ended it before there was a sandbox to delete.
+func (d *Desk) claimed(ctx context.Context, made *session.Session) (*session.Session, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noting)
+	defer cancel()
+	return d.Sessions.Change(ctx, made.ID, func(changed *session.Session) error {
+		changed.Claimed(d.Now())
+		return nil
+	})
 }
 
 // reject keeps a test whose input the agent must not have. Any other session would not start; here K08 has to
