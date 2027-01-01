@@ -29,9 +29,10 @@ import (
 )
 
 const (
-	// entrance is the component that people come in by, and clientID its name at K02.
-	entrance = containers.Entrance
-	clientID = "s-" + entrance
+	// entrance is the component that people come in by. For their sessions the stand plays a unit of its own, and
+	// clientID is the name of that one at K02.
+	entrance = "k01"
+	clientID = "s-" + containers.Entrance
 
 	identityContract = "k02.identity.v1"
 	platformAddress  = "https://" + outside.PlatformHost
@@ -94,8 +95,8 @@ func (c callers) holder(ctx context.Context, as string) (*holder, error) {
 	return &holder{key, calls, c.stand.Address(c.units.Provider(identityContract))}, nil
 }
 
-// person is somebody who has signed in at K01, which keeps the id_token of the session. It implements
-// client.Tokens.
+// person is somebody who has signed in over the entrance of the stand, which keeps the id_token of the session. It
+// implements client.Tokens.
 type person struct {
 	*holder
 	// name is the one at the identity provider.
@@ -109,7 +110,7 @@ type person struct {
 // signIn takes somebody through the sign-in at the customer's identity provider. All of it belongs to the
 // run of the context.
 func (c callers) signIn(ctx context.Context, name string) (*person, error) {
-	at, err := c.holder(ctx, entrance)
+	at, err := c.holder(ctx, containers.Entrance)
 	if err != nil {
 		return nil, err
 	}

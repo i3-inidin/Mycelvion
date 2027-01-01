@@ -82,7 +82,7 @@ func run(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
 	}
-	stand := containers.New(units, place, *tag, append(checks.Names(), checks.Former))
+	stand := containers.New(units, place, *tag, append(checks.Names(), checks.Former, containers.Entrance))
 	switch command := flags.Arg(0); command {
 	case "edges":
 		fmt.Print(units.Edges())

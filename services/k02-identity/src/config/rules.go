@@ -117,7 +117,14 @@ func (c Configuration) TokenServices() (tokens.Services, error) {
 	return tokens.NewServices(listed...)
 }
 
-// TokenAudiences returns which component gets tokens for which others.
+const (
+	// itself is the unit of K02 that gives the tokens, and decider whom it asks about the rights of people.
+	itself  = "k02"
+	decider = "k03"
+)
+
+// TokenAudiences returns which component gets tokens for which others. Without a token for K03, K02 could only refuse
+// what people want from it, as if they had no right to it.
 func (c Configuration) TokenAudiences() (tokens.Audiences, error) {
 	audiences := make(tokens.Audiences, len(c.Audiences))
 	for _, each := range c.Audiences {
@@ -125,6 +132,10 @@ func (c Configuration) TokenAudiences() (tokens.Audiences, error) {
 			return nil, fmt.Errorf("the audiences of %q are listed twice", each.Name)
 		}
 		audiences[each.Name] = each.For
+	}
+	if !slices.Contains(audiences[itself], decider) {
+		return nil, fmt.Errorf("the audiences have no entry of %q for %q, so K02 could not ask about the rights of "+
+			"people; take the whole list from the units of the release", itself, decider)
 	}
 	return audiences, nil
 }
