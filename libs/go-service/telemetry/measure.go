@@ -22,8 +22,12 @@ const (
 )
 
 // bounds are the limits of the ranges into which times are sorted, in seconds. Among them are the targets
-// for which K15 has an alert (K15 LLD 3): only at a limit can it tell whether a time is above the target.
-var bounds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 3, 5, 6, 10, 15, 30, 60}
+// for which K15 has an alert (K15 LLD 3), and those of a decision (K03 LLD 8) and of a token (K02 LLD 7.1): only
+// at a limit can it tell whether a time is above the target. Each one more is a series more in K15 for every
+// combination of values.
+var bounds = []float64{
+	0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 3, 5, 6, 10, 15, 30, 60,
+}
 
 // instrument is one measurement with a series for every combination of values.
 type instrument struct {
