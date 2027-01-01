@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Part 1** | [lld.md](lld.md): sessions, modes, rule of two, triggers |
 | **Contracts** | [`k06-session.openapi.yaml`](../../../contracts/k06-session.openapi.yaml), [`k06-session.schemas.yaml`](../../../contracts/k06-session.schemas.yaml) (`k06.session.v1`); the operations it passes on are those of [`k02.identity.v1`](../../../contracts/k02-identity.openapi.yaml), [`k09.retrieval.v1`](../../../contracts/k09-retrieval.openapi.yaml), [`k10.model.v1`](../../../contracts/k10-model.openapi.yaml) and [`k11.action.v1`](../../../contracts/k11-action.openapi.yaml) |

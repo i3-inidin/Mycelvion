@@ -1,10 +1,12 @@
 package declaration_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
@@ -99,10 +101,30 @@ func TestTheFirstNoEndsTheDecision(t *testing.T) {
 			}, declaration.StepRules, "", []string{"default.text.recipient-outside@1"},
 		},
 		"K03, when K19 asks it again": {
-			func(w *world, _ *declaration.Wish) { w.failures["k19"] = declaration.ErrDenied },
+			func(w *world, _ *declaration.Wish) {
+				w.failures["k19"] = &declaration.DeniedError{Access: saidToK19, Cause: errors.New("denied")}
+			},
 			declaration.StepAccess, "", nil,
 		},
 	})
+}
+
+// restsOn checks that a decision names the entries with the last answers of K03 and of K16.
+func (w *world) restsOn(decided declaration.Decision) {
+	w.t.Helper()
+	var access, limits wire.EvidenceRef
+	if w.wasAsked("k03") {
+		access = saidByK03
+	}
+	if w.failures["k19"] != nil {
+		access = saidToK19
+	}
+	if w.wasAsked("k16") {
+		limits = saidByK16
+	}
+	if decided.Access != access || decided.Limits != limits {
+		w.t.Errorf("rests on the entries %v and %v", decided.Access, decided.Limits)
+	}
 }
 
 // isDenied checks that every case ends in a denial at its step, and that nothing is left behind.
@@ -120,6 +142,7 @@ func isDenied(t *testing.T, cases map[string]denial) {
 			if made.State != declaration.Denied || decided.Result != rulebook.Deny || made.Token.ID != "" {
 				t.Errorf("state %s, result %s, token %q", made.State, decided.Result, made.Token.ID)
 			}
+			w.restsOn(decided)
 			if decided.Step != each.step || decided.Reason != each.reason {
 				t.Errorf("denied at %s for %q", decided.Step, decided.Reason)
 			}

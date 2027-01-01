@@ -32,6 +32,7 @@ func TestEverybodyIsAskedInTheFixedOrder(t *testing.T) {
 	if made.State != declaration.Allowed || made.Token.Text != "signed" || made.Decision.Result != rulebook.Allow {
 		t.Errorf("state %s, token %q, result %q", made.State, made.Token.Text, made.Decision.Result)
 	}
+	w.restsOn(made.Decision)
 	if len(w.ended) != 1 || w.ended[0].Token.ID != made.Token.ID || w.ended[0].Reservation == "" {
 		t.Errorf("stored %+v", w.ended)
 	}

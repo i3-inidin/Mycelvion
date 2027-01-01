@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **Scope** | Databases of the units, the key store and the log of the evidence chain, from a backup of the same installation, at sites A, B and C |
 | **Tried by** | `stand check restore` in every acceptance run ([test installation](../../tools/stand/README.md)): only the databases are put back while the evidence chain is whole |
 

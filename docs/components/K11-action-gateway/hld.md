@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (contracts of the rulebook, the decision, the adapters and the configuration, 4; outcome guarantees, ADR-0034) |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K11, 3.3, I-02, I-03, I-06, I-07, I-17, I-18; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0017](../../decisions/ADR-0017.md) (O-01, O-02); analysis 3 (Actarius), 9 (Sigillarch); [K03 LLD](../K03-access-decision/lld.md), [K16 LLD](../K16-costs/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |

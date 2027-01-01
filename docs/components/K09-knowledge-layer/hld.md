@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.2 (rights freshness by data class, ADR-0035) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K09, 3.1, 3.2, I-02, I-04, I-08, I-09, I-10, I-13, I-15; [ADR-0003](../../decisions/ADR-0003.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0016](../../decisions/ADR-0016.md); analysis 4 (Mnemosarch), 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |

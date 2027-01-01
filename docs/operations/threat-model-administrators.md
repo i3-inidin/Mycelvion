@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.1 |
+| **Status** | Draft |
 | **Scope** | People with technical privileges over an installation: at the operator, at a partner, at INIDIN OÜ, and at the hosting provider |
 | **Origin** | External architecture review of 16 Dec 2026 (no overall model for administrators with root access); continued by Yves on 16 Dec 2026 |
 

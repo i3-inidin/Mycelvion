@@ -21,6 +21,10 @@ const (
 	manage = "secret.manage"
 	// atOnce is how many secrets K03 decides about in one call.
 	atOnce = 1000
+	// itself is the workload of this unit. It holds no secret.
+	itself = "k18-secrets"
+	// every stands for all secrets of an owner. No secret can have this name.
+	every = "*"
 )
 
 // errProxy is why a request does not count that no person makes by themself.
@@ -48,8 +52,9 @@ func Administration(kept *secrets.Administration, rights Rights) server.Handlers
 	}
 }
 
-// list returns the secrets that the person may manage. When there are some, but none for them, they are
-// no administrator, and K03 has the proof of that.
+// list returns the secrets that the person may manage. When it has none for them, K03 says whether they may
+// manage any at all. The question is the same whether there are secrets of others or not, so the answer
+// does not tell.
 func (a *administration) list(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	if !actsAlone(request) {
 		return nil, Catalogue.New("forbidden.denied", problem.WithCause(errProxy))
@@ -59,7 +64,6 @@ func (a *administration) list(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	allowed := []secrets.Meta{}
-	var refused decision.Batch
 	for some := range slices.Chunk(found, atOnce) {
 		resources := make([]decision.Resource, len(some))
 		for index, one := range some {
@@ -74,13 +78,23 @@ func (a *administration) list(ctx context.Context, request *server.Request) (*se
 				allowed = append(allowed, some[index])
 			}
 		}
-		refused = decided
 	}
-	if len(found) > 0 && len(allowed) == 0 {
-		return nil, Catalogue.New("forbidden.denied", problem.WithEvidence(refused.Evidence),
-			problem.WithCause(errors.New("k03 allows none of the secrets")))
+	if len(allowed) == 0 {
+		question := decision.Question{Action: manage, Resource: resourceOf(anyOf(request.Query.Get("owner")))}
+		if err := a.rights.Require(ctx, question); err != nil {
+			return nil, err
+		}
 	}
 	return server.JSON(http.StatusOK, allowed), nil
+}
+
+// anyOf stands for all secrets of an owner. Without one it is this unit, so K03 allows that only to somebody
+// who may manage secrets whoever holds them.
+func anyOf(owner string) secrets.Secret {
+	if owner == "" {
+		owner = itself
+	}
+	return secrets.Secret{Owner: owner, Name: every}
 }
 
 // get returns a secret with its versions and why there are any.
@@ -96,11 +110,15 @@ func (a *administration) get(ctx context.Context, request *server.Request) (*ser
 	return server.JSON(http.StatusOK, found), nil
 }
 
-// put stores a new value.
+// put stores a new value. Whether the value is in another field is the first question of all, because every
+// later one, and every refusal, puts the name into the evidence chain.
 func (a *administration) put(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	wanted := secrets.NewVersion{Overlap: secrets.StandardOverlap}
 	if err := request.Decode(&wanted); err != nil {
 		return nil, err
+	}
+	if field := wanted.Misplaced(secretIn(request)); field != "" {
+		return nil, Catalogue.New("invalid.request", problem.WithDetail(field))
 	}
 	secret, by, err := a.admit(ctx, request)
 	if err != nil {
