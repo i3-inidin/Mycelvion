@@ -20,9 +20,9 @@ impl Facade {
     ///
     /// # Errors
     ///
-    /// Returns [`Refusal::Unknown`] when there is no such key, [`Refusal::Invalid`] when the ring
-    /// does not fit the purpose, [`Refusal::Evidence`] while nobody knows what is destroyed, or
-    /// that the table cannot be read.
+    /// Returns [`Refusal::Unknown`] when there is no such key, [`Refusal::Store`] while it is not
+    /// made yet, [`Refusal::Invalid`] when the ring does not fit the purpose, [`Refusal::Evidence`]
+    /// while nobody knows what is destroyed, or that the table cannot be read.
     pub async fn verification_keys(
         &self,
         purpose: &str,
@@ -33,12 +33,16 @@ impl Facade {
         let rule = rule.filter(|rule| rule.signs()).ok_or_else(unknown)?;
         let target = Target::new(rule, ring)?;
         self.admission.comparison().check(rule)?;
+        // Asked before the table is read, because the key can be made in between.
+        let served = self.proofs.check(rule);
         let mut versions = Vec::new();
         for kind in rule.kinds() {
             let key = target.key(kind);
             versions.extend(self.table.published(Published::Key(&key)).await?);
         }
         if versions.is_empty() {
+            // K18 makes the key itself, so whoever asks too early has made no mistake.
+            served?;
             return Err(unknown());
         }
         self.key_set(&versions)

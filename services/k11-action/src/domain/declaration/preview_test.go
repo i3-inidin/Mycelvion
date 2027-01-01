@@ -75,6 +75,9 @@ func TestAPreviewSaysWhoWouldEndTheAction(t *testing.T) {
 			w.admission.ActionTypes = []string{"ticket.create"}
 			w.admission.Manifest.ActionTypes = w.admission.ActionTypes
 		}, rulebook.Deny, declaration.StepValidation, declaration.RequesterUnknown, false},
+		"an own target whose owner the tool does not learn": {func(w *world, _ *declaration.Trial) {
+			w.desk.Installation = connect(w.t, false)
+		}, rulebook.Deny, declaration.StepValidation, declaration.OwnerUnknown, false},
 		"an agent whose autonomy nobody knows yet": {func(_ *world, tried *declaration.Trial) {
 			tried.Acting = declaration.Actor{Agent: clerk, Open: true}
 		}, rulebook.Allow, "", "", true},
