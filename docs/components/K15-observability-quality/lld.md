@@ -117,6 +117,7 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 | Telemetry drops | Allow-list drops or `telemetry.lost` rising | `TelemetryDropped`, `TelemetryLost` |
 | Budget | Area budget at 90 %: `mycelvion.k16.budgets.used` ≥ 0.9 | `AreaBudgetNearlyUsed` |
 | Quality | The last completed run of a test set misses a pilot target, or has a rights violation; no run was completed for two days | `QualityTargetMissed`, `RightsViolation`, `QualityRunMissing` |
+| Request of a person | A component has not confirmed a request for data, erasure, rectification or objection after 14 days; the request that is due first has less than seven days left of its legal month, whoever it waits for (K17 LLD 3.3) | `DataRequestDelayed`, `DataRequestNearlyDue` |
 | State of a unit | It is silent or not ready, needs an administrator, runs out of database connections, or cannot get rid of messages or handle events | `UnitSilent`, `UnitNotReady`, `InstanceNotReady`, `UnitNeedsAdministrator`, `DatabaseConnectionsShort`, `MessagesWait`, `EventsNotHandled` |
 
 ---

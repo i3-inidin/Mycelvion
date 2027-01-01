@@ -26,7 +26,7 @@ It is a finding when there were at least 20 of them and they are at least 4 stan
 | Contract | Version | Role |
 |---|---|---|
 | `k15.events.v1` | 0.3 | published: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.19 | the measurements `requests.duration`, `refusals` and `ready` of all units are read, `baseline.days`, `anomalies.found` and `telemetry.dropped` reported |
+| `k15.telemetry.v1` | 0.20 | the measurements `requests.duration`, `refusals` and `ready` of all units are read, `baseline.days`, `anomalies.found` and `telemetry.dropped` reported |
 
 The unit provides no operations. Prometheus has an interface of its own, which is no contract of ours; the unit uses only the question about one moment (`/api/v1/query`), which Loki has too (`/loki/api/v1/query`), and of Tempo the question for one number (`/api/metrics/query`).
 

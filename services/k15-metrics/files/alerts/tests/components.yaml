@@ -156,3 +156,36 @@ tests:
         exp_alerts:
           - exp_labels: { test_set: handbook, level: warning }
             exp_annotations: { summary: No quality run of the test set handbook was completed for 2d 2h 0m 0s }
+
+  - name: requests of people that take too long
+    input_series:
+      # Two instances see the same requests. One holder is missing from minute 10 on.
+      - { series: 'mycelvion_k17_data_requests_delayed{instance="a", kind="access", provider="k09"}', values: 0x9 2x10 }
+      - { series: 'mycelvion_k17_data_requests_delayed{instance="b", kind="access", provider="k09"}', values: 0x9 2x10 }
+      - { series: 'mycelvion_k17_data_requests_delayed{instance="a", kind="access", provider="k16"}', values: 0x20 }
+      - { series: 'mycelvion_k17_data_requests_delayed{instance="a", kind="erasure", provider="k18"}', values: 0x20 }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: DataRequestDelayed }
+      - eval_time: 15m
+        alertname: DataRequestDelayed
+        exp_alerts:
+          - exp_labels: { kind: access, provider: k09, level: warning }
+            exp_annotations: { summary: "Requests of people (access) that still wait for k09 after 14 days: 2" }
+
+  - name: requests of people and the day by which the law wants an answer
+    input_series:
+      # Seven days are left, then six; the request about erasure is two hours late from minute 10 on.
+      - { series: 'mycelvion_k17_data_requests_remaining_seconds{instance="a", kind="access"}', values: 604800x9 518400x10 }
+      - { series: 'mycelvion_k17_data_requests_remaining_seconds{instance="b", kind="access"}', values: 604800x9 518400x10 }
+      - { series: 'mycelvion_k17_data_requests_remaining_seconds{kind="erasure"}', values: 700000x9 -7200x10 }
+      - { series: 'mycelvion_k17_data_requests_remaining_seconds{kind="objection"}', values: 2000000x20 }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: DataRequestNearlyDue }
+      - eval_time: 15m
+        alertname: DataRequestNearlyDue
+        exp_alerts:
+          - exp_labels: { kind: access, level: page }
+            exp_annotations:
+              summary: A request of a person (access) has to be answered by law within 6d 0h 0m 0s
+          - exp_labels: { kind: erasure, level: page }
+            exp_annotations: { summary: The legal deadline for a request of a person (erasure) has passed }

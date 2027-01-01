@@ -50,7 +50,7 @@ Every unit has one operation more than its component: `getUnitHealth` says wheth
 |---|---|---|
 | `errors.reasons.v1` | 0.5 | the codes above |
 | `k18.unit-health.v1` | 0.1 | provided for every unit (`unit.HealthContract`); no `unit.json` names it |
-| `k15.telemetry.v1` | 0.19 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.20 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally

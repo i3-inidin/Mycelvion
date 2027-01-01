@@ -112,6 +112,8 @@ The state follows from the parts of the holders and is not set by anybody. There
 
 **Deadline.** The request is due one month after its opening, on the last day of the month if the day does not exist. After 14 days K17 publishes `k17.request.delayed` once if holders are missing or K18 has not destroyed every key, writes it to K13 and marks the request. Its health report names the number of delayed requests and the missing components, and the measurement `k17.data-requests.delayed` counts them by kind and component.
 
+A decision that nobody takes can miss the day too, although no holder is missing. So the measurement `k17.data-requests.remaining` says for each kind how much time is left for the request that is due first, whoever it waits for. What only a legal hold keeps does not count: the person has been told, and everything else is done (3.1). K15 makes two alerts of these measurements (K15 LLD 3): one for each component that is missing after 14 days, and one that calls the person on duty when seven days are left. Neither names a request or a person. K21 opens no incident and keeps no obligation for a request, so nobody is told twice; what a holder cannot do because of a fault is an alert or an incident of its own.
+
 **Decisions** need `privacy.manage` and a justification, which the person concerned can read:
 
 - `settle` closes the `partial` part of a holder. For an erasure the data protection officer names those of the listed objects that are to be erased; K17 has K09 erase them on behalf of that person (`POST /v1/erasures`) and settles the part when K09 has accepted. All others stay. No other holder erases single objects, and nothing is erased that K09 has not listed. The order:

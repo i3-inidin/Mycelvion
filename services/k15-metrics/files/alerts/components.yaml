@@ -86,3 +86,24 @@ groups:
         labels: { level: warning }
         annotations:
           summary: "No quality run of the test set {{ $labels.test_set }} was completed for {{ $value | humanizeDuration }}"
+
+      # The law gives a month for a request of a person (GDPR Art. 12(3)). K17 counts after 14 days who is
+      # missing (K17 LLD 3.3), so that at least two weeks are left.
+      - alert: DataRequestDelayed
+        expr: max by (kind, provider) (mycelvion_k17_data_requests_delayed) > 0
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            Requests of people ({{ $labels.kind }}) that still wait for {{ $labels.provider }} after 14 days:
+            {{ $value }}
+
+      # Whoever keeps the person waiting, also a decision of the controller that nobody has taken. A week has
+      # working days in it, also around holidays.
+      - alert: DataRequestNearlyDue
+        expr: min by (kind) (mycelvion_k17_data_requests_remaining_seconds) < 7 * 86400
+        labels: { level: page }
+        annotations:
+          summary: >-
+            {{ if lt $value 0.0 }}The legal deadline for a request of a person ({{ $labels.kind }}) has passed
+            {{- else }}A request of a person ({{ $labels.kind }}) has to be answered by law within
+            {{ $value | humanizeDuration }}{{ end }}

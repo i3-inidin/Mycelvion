@@ -32,7 +32,7 @@ const (
 WHERE person = $1 AND ` + inForce
 )
 
-// late counts the requests that wait for too long a time.
+// late counts the requests that wait for too long a time, and knows which ones are due first.
 type late struct {
 	requests int
 	// unrecorded has the number of those with a destroyed key that the evidence chain does not have, contradicted of
@@ -41,10 +41,21 @@ type late struct {
 	unrecorded, contradicted, unproven int
 	// parts has their number by the component that they wait for, and by kind.
 	parts map[string]map[requests.Kind]int
+	// due has the day by which the first request of a kind has to be answered.
+	due map[requests.Kind]time.Time
 }
 
-// add counts a request if somebody is missing for too long, or if something is wrong with a certificate of K18.
+// newLate returns the count before the first request.
+func newLate() late {
+	return late{parts: map[string]map[requests.Kind]int{}, due: map[requests.Kind]time.Time{}}
+}
+
+// add counts a request if somebody is missing for too long, or if something is wrong with a certificate of K18, and
+// notes when it is due.
 func (l *late) add(request *requests.Request, now time.Time) {
+	if first, known := l.due[request.Kind]; request.Owed() && (!known || request.Due.Before(first)) {
+		l.due[request.Kind] = request.Due
+	}
 	if request.Unrecorded(now) {
 		l.unrecorded++
 	}
@@ -94,7 +105,7 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	if err != nil {
 		return "", err
 	}
-	found, orders := late{parts: map[string]map[requests.Kind]int{}}, true
+	found, orders := newLate(), true
 	var finished []*requests.Request
 	for _, id := range open {
 		request, failure := r.proceed(ctx, id, orders)
@@ -119,7 +130,8 @@ func (r *Requests) Proceed(ctx context.Context) (notice string, err error) {
 	return found.notice(), errors.Join(err, failure)
 }
 
-// measure reports for each component how many requests wait for it, also that there are none.
+// measure reports for each component how many requests wait for it, also that there are none, and for each
+// kind how much time is left for the request that is due first.
 func (r *Requests) measure(found late) {
 	for _, kind := range requests.Kinds {
 		r.Measure(kind, requests.KeyService, found.parts[requests.KeyService][kind])
@@ -127,6 +139,11 @@ func (r *Requests) measure(found late) {
 			r.Measure(kind, holder.Component, found.parts[holder.Component][kind])
 		}
 	}
+	now, left := r.Now(), map[requests.Kind]time.Duration{}
+	for kind, due := range found.due {
+		left[kind] = due.Sub(now)
+	}
+	r.Remaining(left)
 }
 
 // unfinished returns the requests that have not ended, the oldest first.

@@ -28,6 +28,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | `k10.model.v1` | 0.6 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); the catalogues of K03 also for the fact sheet |
+| `k15.telemetry.v1` | 0.20 | reported: the measurements `data-requests.delayed` and `data-requests.remaining`, besides what every unit reports |
 
 ## Run locally
 
@@ -90,7 +91,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 |---|---|
 | `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
 | `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
-| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
+| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component, and K15 makes an alert of it |
 | `requests of people: with keys that k18 has destroyed without an entry in k13 for an hour: <n>` | K18 has destroyed keys for so many erasures, and its entries about that do not reach K13. K17 counts none of these keys as destroyed, because a restore of K18 would bring them back. Look at the health report of K18. It sends the entries by itself when K13 takes them |
 | `requests of people: with keys of which k18 has given a certificate and says now that there were none: <n>` | K18 came back from a backup from before these keys were made, and the evidence chain does not have their destruction. K17 does not count them as destroyed and goes on asking. `keys` in the request shows them as `contradicted` with the certificate. Find out which backup K18 came back from, and whether another one can still have the keys. The request goes on when K18 knows the key or its certificate again (LLD, L17-20) |
 | `requests of people: without a proof package for an hour: <n>` | For so many requests everything is done, but K13 has not signed a checkpoint over their last entry. Look at the health report of the unit of K13 that signs checkpoints |
@@ -101,6 +102,8 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `pilots: over, and nobody has ended them: <n>` | The end of so many pilots has passed. Somebody ends the pilot or sets another end; until then K01 is told that it is over |
 | `deletions at the end of retention: they wait: <reason>` | Requests and legal holds stay longer than they should, also as long as a legal hold is lacking after a restore. The next look follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
+
+The measurement `k17.data-requests.remaining` says for each kind of request how many seconds are left until the first one is due, below zero after that day. When seven days are left, K15 calls the person on duty, also if only a decision of the data protection officer is missing.
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated; if only the erasure fails, its entry stays in the evidence chain, and K09 can still erase what it had proven until then (LLD 3.3). Without a holder nobody can fetch what it has about a person; the seven days go on. Holders learn about legal holds as long as the database answers, once it was compared with the evidence chain after the start; without an answer they delete nothing.
 
