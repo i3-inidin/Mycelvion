@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -92,6 +93,32 @@ func TestSomebodyWhoLeavesIsCutOff(t *testing.T) {
 	}
 	if entries := stage.Chain.Entries("k02.person"); len(entries) != 2 {
 		t.Errorf("%d entries", len(entries))
+	}
+}
+
+// An entry that has waited while K02 was updated is still of the older version of its type.
+func TestAnEntryThatWaitsKeepsItsVersion(t *testing.T) {
+	kind, _ := evidence.Types.EvidenceType("k02.person")
+	for name, test := range map[string]struct {
+		waits    string
+		expected int
+	}{
+		"of an older release":               {`{"version":7,`, 7},
+		"from before K02 kept the versions": {"{", kind.Version},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stage := start(t)
+			stage.Chain.Accept("k02.person", 7)
+			stage.Chain.Fail("halted.provider")
+			stage.observe(ada(true, "g-works"))
+			execute(t, stage.inside(), `UPDATE outbox SET content = convert_to(regexp_replace(
+  convert_from(content, 'UTF8'), '^\{"version":[0-9]+,', $1), 'UTF8') WHERE kind = 'entry'`, test.waits)
+			stage.Chain.Fail("")
+			stage.expect("k02.person.provisioned")
+			if entry := stage.Chain.Only(t, "k02.person"); entry.Version != test.expected {
+				t.Errorf("sent with the version %d", entry.Version)
+			}
+		})
 	}
 }
 
