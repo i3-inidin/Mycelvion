@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 )
 
 // allowed returns how many connections the server of a stand is told to allow.

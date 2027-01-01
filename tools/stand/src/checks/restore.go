@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 // arriving bounds how long it may take after the start of the trust kernel until people can sign in.

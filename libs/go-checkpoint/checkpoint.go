@@ -41,6 +41,10 @@ func Origin(installation string, epoch uint64) string {
 // Sign returns the note of a checkpoint with both signatures and the two keys that made them, so that
 // the keys can be kept as long as the note. The published keys are those of the signer. K18 makes both
 // signatures in one call, so they share one entry of its journal.
+//
+// The error is jose.ErrKeyReplaced when a key was replaced since the published ones were read. Unlike jose.SignSet
+// this does not sign once more by itself: with the same keys the caller has checked the checkpoint that the new one
+// follows, and an emergency rotation can be the reason why that one counts no more. So the caller begins again.
 func Sign(
 	ctx context.Context, signer jose.DualSigner, published jose.KeySet, of Checkpoint,
 ) (signed []byte, by []jose.PublicKey, err error) {
