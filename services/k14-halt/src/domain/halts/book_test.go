@@ -56,7 +56,9 @@ func TestVersion(t *testing.T) {
 	changed(true, "halt")
 	pending := f.order(anna, Installation, "")
 	changed(false, "waits for a second person")
-	f.apply(Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(bert)}})
+	f.halted(f.apply(Command{Confirm: &Confirm{
+		Halt: pending.ID, Revision: pending.Revision, Cause: cause(bert),
+	}}))
 	changed(true, "confirmed")
 	f.approve(anna, halt.ID, 15)
 	changed(true, "released")

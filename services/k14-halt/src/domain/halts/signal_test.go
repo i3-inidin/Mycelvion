@@ -48,7 +48,9 @@ func TestSignal(t *testing.T) {
 	}
 
 	f.signal(true)
-	f.phase(id, Active)
+	if halt := f.phase(id, Active); halt.Returned == nil || *halt.Returned != (Return{Cause: BySignal}) {
+		t.Errorf("returned %+v", halt.Returned)
+	}
 	f.signal(false)
 	f.later(15 * time.Minute)
 	f.phase(id, Released)
@@ -74,11 +76,13 @@ func TestSignalAndObservation(t *testing.T) {
 	f.halted(f.approve(anna, installation, 60))
 	f.halted(f.approve(bert, installation, 60))
 	f.signal(true)
-	f.phase(installation, Active)
+	system := f.book.systemHalt(EvidenceMissing).ID
+	if halt := f.phase(installation, Active); halt.Returned == nil || halt.Returned.Halt != system {
+		t.Errorf("returned %+v", halt.Returned)
+	}
 	f.phase(tool, Observation)
 
 	f.signal(false)
-	system := f.book.systemHalt(EvidenceMissing).ID
 	f.order(bert, Tool, "mail-gateway")
 	f.phase(system, Observation)
 }
