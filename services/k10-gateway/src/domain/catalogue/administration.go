@@ -68,6 +68,9 @@ type Records interface {
 	// Rules returns revision 0 for an area without rules.
 	Rules(ctx context.Context, area wire.Area) (Rules, error)
 	Names(ctx context.Context) (Names, error)
+	// Holder returns the provider that names a credential, also a withdrawn one, or nothing. Until the
+	// transaction ends no other provider gets one.
+	Holder(ctx context.Context, credential string) (string, error)
 
 	// The Keep functions store an entry; revision 1 is a new one. An ID that is taken is
 	// conflict.exists.
@@ -100,57 +103,6 @@ func (a *Administration) Freshly(signedIn time.Time) error {
 			problem.WithCause(fmt.Errorf("the person has signed in %s ago", age.Round(time.Second))))
 	}
 	return nil
-}
-
-// AddProvider adds a provider.
-func (a *Administration) AddProvider(ctx context.Context, records Records, entry Provider) (*Provider, error) {
-	entry.Revision = 1
-	return a.keepProvider(ctx, records, entry, kindAdded)
-}
-
-// ChangeProvider replaces a provider as long as it still has the revision that the person has seen.
-func (a *Administration) ChangeProvider(
-	ctx context.Context, records Records, entry Provider, on Base,
-) (*Provider, error) {
-	before, err := records.Provider(ctx, entry.ID)
-	if err != nil {
-		return nil, err
-	}
-	if before == nil {
-		return nil, a.problems.New("invalid.not_found")
-	}
-	if before.Revision != on.Revision {
-		return nil, a.problems.New("conflict.revision")
-	}
-	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
-		return nil, err
-	}
-	if !before.onlyWithdrawnBy(entry) {
-		if err := a.Freshly(on.SignedIn); err != nil {
-			return nil, err
-		}
-	}
-	entry.Revision = on.Revision + 1
-	return a.keepProvider(ctx, records, entry, kindOf(before.State, entry.State))
-}
-
-// keepProvider checks, stores and proves a provider. To withdraw one works whatever is wrong with its entry.
-func (a *Administration) keepProvider(
-	ctx context.Context, records Records, entry Provider, kind string,
-) (*Provider, error) {
-	if entry.State == "" {
-		entry.State = Available
-	}
-	if fault := entry.fault(); fault != "" && kind != kindWithdrawn {
-		return nil, a.unfit(fault)
-	}
-	if err := records.KeepProvider(ctx, entry); err != nil {
-		return nil, err
-	}
-	return &entry, records.Prove(ctx, Change{
-		Object: objectProvider, ID: entry.ID, Kind: kind, Revision: entry.Revision, Entry: entry,
-		Events: []Event{{"k10.provider.changed", map[string]any{"provider": entry.ID, "state": entry.State}, true}},
-	})
 }
 
 // AddModel adds a model. It has no quality results yet, so only a rule or a call that names it can
