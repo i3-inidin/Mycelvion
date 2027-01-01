@@ -77,15 +77,16 @@ func (r *review) Begin(insufficient bool, contradiction *composing.Contradiction
 
 // Claim implements composing.Listener. It does not wait for the check.
 func (r *review) Claim(claim composing.Claim) {
-	if r.insufficient {
-		return
-	}
 	cited, all := r.released(claim.Passages)
 	one := &examined{text: claim.Text, cited: cited}
 	r.mu.Lock()
 	r.claims = append(r.claims, one)
 	r.mu.Unlock()
-	if !all {
+	switch {
+	case r.insufficient:
+		r.finish(one, Disclaimed, nil)
+		return
+	case !all:
 		r.finish(one, Invented, nil)
 		return
 	}

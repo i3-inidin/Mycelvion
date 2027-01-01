@@ -24,6 +24,8 @@ const (
 	Partial     Drop = "partial"
 	// Outranked says that it rests on the lower side of a contradiction.
 	Outranked Drop = "outranked"
+	// Disclaimed says that the draft itself takes the question for unanswered and has the claim all the same.
+	Disclaimed Drop = "disclaimed"
 )
 
 // Verdict is what is left of a draft.

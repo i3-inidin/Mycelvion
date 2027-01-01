@@ -11,6 +11,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
+| `schedule` | Does the work that no request asks for, once or again and again, and not during a halt |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, a log without the addresses of their devices, and errors without their origin |
