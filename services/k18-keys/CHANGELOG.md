@@ -9,11 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The use of a destroyed key is refused with `forbidden.destroyed`. `forbidden.state` now means a key that is only locked or replaced.
 - The entry `k18.key.destroyed` also says how much is destroyed, why, and which versions, each by the hash of its reference. An entry from before counts only while the database still has its certificate.
 - A ring that is being destroyed as a whole gets no new version because it is locked.
+- `destroy` returns the certificate of the last destruction when nothing of a ring or key is left, whoever asked for it. `k18.invalid.not_found` now means that there never was one.
 - The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
 - K01 can open its sessions during a halt (`k01.data` in the key rules), so that people can end it.
 
 ### Fixed
 
+- A whole number in a request that is written like `2026.0` ends with `invalid.request` and its place, and no longer as a defect of the unit (`internal.unexpected`).
 - The verification keys of a purpose whose first keys were not made yet did not exist (`invalid.not_found`), so a unit that asked within the first seconds of an installation ended. Now the purpose is halted (`halted.store`) until K18 has made them.
 - A purpose whose only key was locked at the start, for example after a restore, was refused for up to 30 seconds more although it had a new key. The instance that creates the key now lets it work within seconds.
 - A key store that is not the one of the database, for example a new one, or one whose storage is not put back yet, says of every key that there is none. Destructions counted as executed then, although the keys could come back. A ring that was created there was gone again with that store. Now the keys of the journal have to work right before anything is destroyed or created.

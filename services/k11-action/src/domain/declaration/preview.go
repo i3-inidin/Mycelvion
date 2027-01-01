@@ -107,6 +107,9 @@ func (q *inquiry) foresee(ctx context.Context) (Preview, error) {
 	if q.acting.Open {
 		q.missing = append(q.missing, rulebook.MemberAutonomy)
 	}
+	if q.acting.Tested {
+		q.missing = append(q.missing, rulebook.MemberAgent)
+	}
 	if err := q.judge(ctx, book, earlier, nil); err != nil {
 		return Preview{}, err
 	}
