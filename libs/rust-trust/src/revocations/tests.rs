@@ -7,7 +7,7 @@ use mycelvion_contract::with_causes;
 use mycelvion_wire::Timestamp;
 use tokio::time::{advance, pause};
 
-use super::{Revocations, provider};
+use super::{FIRST_PAUSE, PAUSE, Revocations, provider};
 use crate::local_kernel::LocalKernel;
 
 const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
@@ -44,11 +44,14 @@ async fn the_list_has_what_was_revoked() {
 #[tokio::test]
 async fn an_old_list_decides_nothing() {
     let (_kernel, list) = list().await;
+    assert_eq!(list.pause(), FIRST_PAUSE);
     list.ask().await.unwrap();
     pause();
     advance(Duration::from_secs(58)).await;
     assert!(list.missing().is_none());
+    assert_eq!(list.pause(), PAUSE);
     advance(Duration::from_secs(2)).await;
     assert_eq!(list.missing().unwrap().provider(), Some("k02"));
     assert!(list.revoked_before("area", "sales").is_err());
+    assert_eq!(list.pause(), FIRST_PAUSE);
 }
