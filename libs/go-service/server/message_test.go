@@ -32,14 +32,14 @@ func TestAMalformedValueThatTheSchemaAllowsIsAMistakeOfTheCaller(t *testing.T) {
 		// place is where the value is.
 		place string
 	}{
-		"a hash that is too short":            {`{"text":"sha256:a"}`, &hashed{}, wrong, "/text"},
-		"a time that is not in UTC":           {`{"text":"a","at":"2026-12-31T11:00:00+01:00"}`, &counted{}, wrong, "/at"},
-		"a whole number with a fraction":      {`{"text":"a","count":2.0}`, &counted{}, wrong, "/count"},
-		"a whole number with an exponent":     {`{"text":"a","count":2e0}`, &counted{}, wrong, "/count"},
-		"a number that is too large":          {`{"text":"a","count":300}`, &counted{}, wrong, "/count"},
-		"a number that is far too large":      {`{"text":"a","count":1e30}`, &counted{}, wrong, "/count"},
-		"the first of several":                {`{"text":"a","more":[1,2,3.0,4,5.0]}`, &counted{}, wrong, "/more/2"},
-		"a type that the schema does not say": {`{"text":"a"}`, &unknown{}, defect, ""},
+		"a hash that is too short":       {`{"text":"sha256:a"}`, &hashed{}, wrong, "/text"},
+		"a time that is not in UTC":      {`{"text":"a","at":"2026-12-31T11:00:00+01:00"}`, &counted{}, wrong, "/at"},
+		"a whole number with a fraction": {`{"text":"a","count":2.0}`, &counted{}, wrong, "/count"},
+		"a whole number as a power":      {`{"text":"a","count":2e0}`, &counted{}, wrong, "/count"},
+		"a number that is too large":     {`{"text":"a","count":300}`, &counted{}, wrong, "/count"},
+		"a number that is far too large": {`{"text":"a","count":1e30}`, &counted{}, wrong, "/count"},
+		"the first of several":           {`{"text":"a","more":[1,2,3.0,4,5.0]}`, &counted{}, wrong, "/more/2"},
+		"a type unlike the schema":       {`{"text":"a"}`, &unknown{}, defect, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			running := start(t, func(settings *server.Settings) {
