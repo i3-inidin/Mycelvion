@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (sign-in while the key of the names is halted, section 3; draft 0.9: K01 learns that a halt stopped a sign-in, section 3; draft 0.8: what a 503 means for an IDM that pushes, section 2; a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 1 Jan 2027, draft 0.12 (who tells the administrator about a broken connection, section 3; a missing `auth_time` has a reason of its own, section 1; draft 0.10: sign-in while the key of the names is halted, section 3; draft 0.9: K01 learns that a halt stopped a sign-in, section 3; draft 0.8: what a 503 means for an IDM that pushes, section 2; a wrong link to a connection, section 3; K01 says that a session has ended, also by time, section 4; K01 learns how long a session goes on without a token, section 4; what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -28,13 +28,14 @@ K02 is a client of the IDM over OpenID Connect: authorization code flow, PKCE (S
 | `idm_refused` | The IDM has not signed the person in, or does not take its own code any more |
 | `other_idm` | The answer comes from another issuer than the one that was asked |
 | `id_token` | Signature, algorithm, issuer, audience (K02 alone), `azp`, `nonce`, `exp`, `iat` or `nbf`; an extension that K02 does not know (`crit`); another kind of token |
-| `sign_in_time` | The claim `auth_time` is missing, lies in the future, or is older than the caller allows (`max_age`) |
+| `auth_time` | The claim `auth_time` is missing or lies in the future |
+| `sign_in_time` | The person signed in longer ago than the caller allows (`max_age`), or not anew although the caller asked for it (`prompt=login`) |
 | `subject` | The claim with the immutable identifier is missing |
 | `groups` | The groups are no list, or the IDM only says where to find them because there are too many |
 
-K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (part 1, 6.4), and sensitive steps need a fresh one. An IDM that does not tell it is refused; K02 does not take the time of the token instead.
+K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (part 1, 6.4), and sensitive steps need a fresh one. An IDM that does not tell it is refused (`auth_time`), and an administrator learns of it (section 3), because signing in again does not help. K02 does not take the time of the token instead.
 
-If the IDM cannot be asked or does not recognise K02, that is no refusal of the person: K01 gets `temporarily_unavailable` (section 3), and the log has the IDM's error.
+If the IDM cannot be asked or does not accept K02 as its client, that is no refusal of the person, so there is no entry, and the log has the IDM's error. K01 gets `temporarily_unavailable` when the IDM cannot be asked, and `server_error` when it does not accept K02, because then trying again does not help (section 3).
 
 **Keys for the IDM.** K02 signs its statement with `k02.external-token` in K18. K18 makes this key only on request, so K02 asks for it as soon as there is a connection for sign-in, again and again until it is there; the health report says so (`key for IDMs`). The public keys are at `/v1/client-keys`. An IDM that reads them there (`jwks_uri`) notices a rotation, every 30 days, by itself.
 
@@ -120,10 +121,12 @@ sequenceDiagram
 | `no_area` | Somebody whose groups lead to no area (part 1, 3.3) | `access_denied` |
 | `sign_in_time` | Somebody who signed in at the IDM too long ago | `login_required` |
 | `cut_off` | Somebody who signed in at the IDM before their access was cut off (part 1, 6.4) | `login_required` |
-| `other_idm`, `id_token`, `subject`, `groups`, `unusable` | Nobody can tell: the IDM's answer cannot be used, and an administrator has to look at the connection | `server_error` |
+| `other_idm`, `id_token`, `auth_time`, `subject`, `groups`, `unusable` | Nobody can tell: the IDM's answer cannot be used, and an administrator has to look at the connection | `server_error` |
 | `other_browser` | A browser that has not begun this sign-in. It stays at a page of K02, because the sign-in belongs to somebody else | None |
 
-After `login_required` K01 starts again with `prompt=login`. If K13, K18, the database or the IDM does not answer, nobody is refused: K01 gets `temporarily_unavailable`, and because nothing was decided there is no entry.
+**Who tells the administrator.** A single `server_error` raises no alert at K01, because everybody can write an error into the address of their own browser; it takes five in 15 minutes (K15 LLD 3). At a small organisation nobody else may try for hours. So K02 says it itself, after the first one: for `id_token`, `auth_time`, `subject`, `groups` and `unusable`, and when the IDM does not accept K02 as its client, it has a notice in its health report for an hour, and K15 raises an alert after ten minutes (`UnitNeedsAdministrator`). K02 has these answers from the IDM directly, so nobody without an account there can bring them about. Somebody with an account can cause `unusable`, with a name that the directory does not take, or `id_token`, with the code of another attempt if the IDM does not enforce PKCE. That gives a warning and nothing else. `other_idm` is not among them, because it can come from a changed address. The notice names the connection, the reason and the run, never the person. After an emergency rotation of `k02.external-token` an IDM may not accept K02 until it reads the new key. That ends by itself: when people can sign in again, there is nothing to do.
+
+After `login_required` K01 starts again with `prompt=login`. If K13, K18, the database or the IDM does not answer, nobody is refused: K01 gets `temporarily_unavailable`, and because nothing was decided there is no entry. There is none either when the IDM does not accept K02 as its client, but K01 gets `server_error`.
 
 **While the key of the names is halted** in K14 (`k02.data`, scope `key`), K18 answers `k18.halted.halt`. The people who can end the halt have to be able to sign in, so somebody whom K02 knows comes in without it. K02 checks everything in the table as always, because state, groups, areas and cut-offs need no key. It only keeps the names that it had: the entry `k02.sign-in` has `names_kept: key_halted`, also when the sign-in ends with a refusal, and the log a warning. The next sign-in after the halt brings the names up to date. Until then the export for a person (part 1, 3.7) may have old ones; during the halt nobody can open them at all. Somebody new gets `temporarily_unavailable` with the mark of a halt (below), because K02 could neither keep their names nor find them again. Every other failure of K18 stops the sign-in.
 
