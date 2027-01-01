@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (dependency matrix of the trust kernel in 5.2; K18 secrets, ADR-0038; stage 0 and build order in 9, ADR-0032; consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
+| **Status** | Draft |
 | **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0040](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 

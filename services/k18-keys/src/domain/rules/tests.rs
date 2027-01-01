@@ -100,6 +100,7 @@ fn a_rule_that_contradicts_itself_is_refused() {
         json!({"max_per_second": 0}),
         json!({"max_per_day": 5}),
         json!({"continues": ["always"]}),
+        json!({"confirm": true}),
     ] {
         assert!(changed(fields.clone()).is_err(), "{fields}");
     }

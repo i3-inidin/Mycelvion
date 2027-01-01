@@ -17,6 +17,7 @@ use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published};
 use k18_keys::domain::lock_list::{Lock, LockList};
 use k18_keys::domain::rules::Rules;
 use k18_keys::domain::sections::{Section, Sections};
+use k18_keys::domain::signatures::{Entry, Signatures};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
@@ -34,6 +35,7 @@ pub fn facade() -> Arc<Facade> {
         store: Arc::new(Away),
         journal: Arc::new(Away),
         sections: Arc::new(Away),
+        signatures: Arc::new(Away),
         destructions: Arc::new(Away),
         list: Arc::new(Away),
         locks: Arc::new(Away),
@@ -69,6 +71,12 @@ impl Halts for Away {
 
 impl Journal for Away {
     fn write(&self, _: Record) -> Pending<'_, Result<JournalRef, Refusal>> {
+        no_database()
+    }
+}
+
+impl Signatures for Away {
+    fn find<'a>(&'a self, _: &'a [&'a Hash]) -> Pending<'a, Result<Option<Entry>, Refusal>> {
         no_database()
     }
 }

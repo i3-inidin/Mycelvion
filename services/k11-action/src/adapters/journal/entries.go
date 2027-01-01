@@ -28,7 +28,9 @@ const (
 
 // waiting is an entry in the outbox, with the run it belongs to.
 type waiting struct {
-	Type    string         `json:"type"`
+	Type string `json:"type"`
+	// Version is that of the type when the entry was made; it is sent with the same one (K13 LLD 2.2).
+	Version int            `json:"version"`
 	Purpose string         `json:"purpose"`
 	Run     wire.ID        `json:"run"`
 	Fields  jsontext.Value `json:"fields"`
@@ -104,6 +106,7 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, entry waiting, said map[
 	if err := declared.CheckFields(entry.Fields); err != nil {
 		return fmt.Errorf("fields of %s: %w", entry.Type, err)
 	}
+	entry.Version = declared.Version
 	if follows := entry.Tells; follows != nil {
 		if _, err := j.to.Bus.New(wire.NewID(), follows.Kind, follows.Data); err != nil {
 			return err
@@ -125,8 +128,9 @@ func (j *Journal) write(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	}
 	inRun, cancel := within(ctx, entry.Purpose, entry.Run)
 	defer cancel()
-	written, err := j.to.Chain.Write(inRun,
-		evidence.Entry{Type: entry.Type, Key: string(message.ID), Fields: entry.Fields})
+	written, err := j.to.Chain.Write(inRun, evidence.Entry{
+		Type: entry.Type, Version: entry.Version, Key: string(message.ID), Fields: entry.Fields,
+	})
 	if err != nil {
 		return err
 	}

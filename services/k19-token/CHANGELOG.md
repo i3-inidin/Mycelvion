@@ -28,3 +28,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - After an emergency rotation of the key of K11, K19 refused decisions by the new key for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
 - The comparison with the evidence chain also finds tokens from before a loss there. The unit read only the epoch after the loss.
+- An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

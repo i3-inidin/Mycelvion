@@ -34,9 +34,17 @@ type Chain struct {
 	tree
 	past []tree
 	// places holds the entry of every key a component has used in this epoch.
-	places  map[string]int
+	places map[string]int
+	// others are the versions of types that Accept has added.
+	others  map[otherVersion]bool
 	prove   Proof
 	failure string
+}
+
+// otherVersion is a version of a type that the catalogue does not have.
+type otherVersion struct {
+	kind   string
+	number int
 }
 
 // tree has the entries of an epoch, with the time and the leaf of each.
@@ -73,6 +81,7 @@ type Person struct {
 func startChain(kernel *Kernel) *Chain {
 	kernel.t.Helper()
 	chain := &Chain{catalogue: problem.MustLoad("k13", errorsOfK13), places: map[string]int{}}
+	chain.others = map[otherVersion]bool{}
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
 		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
 		"searchEntries": chain.searchEntries, "getEntry": chain.getEntry, "inclusionProof": chain.inclusionProof,
@@ -87,6 +96,19 @@ func (c *Chain) Fail(reason string) {
 	defer c.mu.Unlock()
 	c.failure = reason
 }
+
+// Accept lets the chain take entries of a type in another version than that of the catalogue, whatever their fields
+// say. It is for tests of an entry that waits while its component is updated.
+func (c *Chain) Accept(kind string, version int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.others[otherVersion{kind, version}] = true
+}
+
+// Aged is a statement that gives every entry in the outbox of a component version 1, as if it had waited there since
+// an earlier release. The version is before the fields, so nothing that they say is changed.
+const Aged = `UPDATE outbox SET content = convert_to(regexp_replace(convert_from(content, 'UTF8'),
+  '^(\{("type":"[^"]*",)?"version":)[0-9]+', '\11'), 'UTF8')`
 
 // Lose begins a new epoch after a loss: the chain has only the first entries, and the next one is the first of
 // another tree (K13 LLD 6.1). The entry of K13 about it is missing here.
@@ -183,7 +205,10 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 		return nil, c.catalogue.New(c.failure)
 	}
 	for index := range entries {
-		fault := check(request.Call.Caller, entries[index])
+		var fault string
+		if !c.others[otherVersion{entries[index].Type, entries[index].Version}] {
+			fault = check(request.Call.Caller, entries[index])
+		}
 		if fault == "" {
 			fault = attribute(request.Call, &entries[index])
 		}

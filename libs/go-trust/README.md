@@ -23,12 +23,12 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k13.evidence.v1` | 0.10 | called |
 | `k13.event-types.v1` | 0.68 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.7 | called |
-| `k18.key-service.v1` | 0.6 | called |
+| `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
 | `k03.catalogues.v1` | 0.28 | read from K03; the shipped file is what the stand-in for K03 answers |
 | `k13.errors.v1` | 0.2 | what the stand-in for K13 returns |
-| `k18.errors.v1` | 0.3 | what the stand-in for K18 returns |
+| `k18.errors.v1` | 0.4 | what the stand-in for K18 returns |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
 ## Run locally
@@ -73,6 +73,12 @@ The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 
 Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their entries, so only the units that the catalogue names may write them. K13 refuses all others, and `evidence.Reader` looks again. When an entry of such a type has another source, every way of reading ends with `evidence.ErrWriter`, and none of the entries in that answer is given back. The error names the number, the epoch, the source and the hash. Do not go around it: keep the unit closed, or the last state, and log the error. What administrators do is in the [README of `k13-acceptor`](../../services/k13-acceptor/README.md#operations).
 
 `Stored.Source` has the whole name, `spiffe://<installation>/<workload>`. In tests `Chain.Forge` keeps an entry that K13 would refuse.
+
+## Versions of an entry
+
+Entries stay for good, and their types change. `Stored.Version` is the version with which an entry was written. Whoever acts upon entries reads every version up to the current one. When a type gets a new version, look at every component that reads it. A version newer than the catalogue ends the reading with `evidence.ErrVersion`, in the same way as a wrong writer: a newer release has written the entry, during an update or before a rollback. So an instance of the older release stops reading in a normal update too, as soon as one of the newer release writes the raised type.
+
+A component that keeps an entry in its database until K13 takes it also keeps the version of the type (`Entry.Version`), and gives it to `Write` every time. After an update the content is still that of the older version, and K13 knows a repeat only when it says the same. Such an entry was checked when it was made; the library sends it without checking it against its own catalogue again, and K13 decides. Without a version the entry has the current one. In tests `Chain.Accept` lets the chain take another version, and the statement `trusttest.Aged` gives one to every entry that waits.
 
 ## Security notes
 

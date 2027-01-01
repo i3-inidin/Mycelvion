@@ -61,14 +61,35 @@ func TestAHaltCountsUntilTheLastMoment(t *testing.T) {
 	w.endsWith(ended{execution.Failed, declaration.Halted, false})
 }
 
+// Only a halt is recorded as one. An auditor would look in vain for that behind a K18 that is away.
 func TestTheAdapterKnowsWhetherAnythingWasSent(t *testing.T) {
-	for reason, failure := range map[string]error{
-		declaration.Halted:      problem.Shared("k11").New("halted.halt"),
-		declaration.NotExecuted: problem.Shared("k11").New("unavailable.provider"),
+	k11 := problem.Shared("k11")
+	// through returns what K11 gets when somebody behind the adapter has refused.
+	through := func(component, code string) error {
+		received := problem.Shared(component[:3]).New(code)
+		adapter := k11.New("halted.provider", problem.Via(component, "forward", received))
+		return k11.New("halted.provider", problem.Via("k11-adapter-smtp", "performAction", adapter))
+	}
+	for name, each := range map[string]struct {
+		failure error
+		reason  string
+	}{
+		"a halt":                          {k11.New("halted.halt"), declaration.Halted},
+		"no state of the halts":           {k11.New("halted.halt_state"), declaration.Halted},
+		"a halt at the guardian":          {through("k20-smtp", "halted.halt"), declaration.Halted},
+		"no state at the guardian":        {through("k20-smtp", "halted.halt_state"), declaration.Halted},
+		"a guardian without keys":         {through("k20-smtp", "halted.keys"), declaration.NotExecuted},
+		"a guardian without its evidence": {through("k20-smtp", "halted.evidence"), declaration.NotExecuted},
+		"a halt at somebody else":         {through("k18", "halted.halt"), declaration.NotExecuted},
+		"no keys":                         {k11.New("halted.keys"), declaration.NotExecuted},
+		"no evidence":                     {k11.New("halted.evidence"), declaration.NotExecuted},
+		"no tool":                         {k11.New("unavailable.provider"), declaration.NotExecuted},
 	} {
-		w := newWorld(t)
-		w.failures["perform"] = failure
-		w.endsWith(ended{execution.Failed, reason, true})
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.failures["perform"] = each.failure
+			w.endsWith(ended{execution.Failed, each.reason, true})
+		})
 	}
 }
 

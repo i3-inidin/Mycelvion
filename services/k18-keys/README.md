@@ -12,9 +12,9 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.key-service.v1` | 0.6 | provided |
-| `k18.errors.v1` | 0.3 | the errors of the unit |
-| `k18.key-rules.v1` | 0.6 | which component may do what with which key; compiled in |
+| `k18.key-service.v1` | 0.7 | provided |
+| `k18.errors.v1` | 0.4 | the errors of the unit |
+| `k18.key-rules.v1` | 0.8 | which component may do what with which key; compiled in |
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
 | `k13.evidence.v1` | – | called through rust-trust; every section of the journal and every destruction is an entry there, and so is every lock of a signing key; the unit reads its own entries about both |
 | `k14.halt.v1` | – | followed through rust-trust; the facade asks before every use, because some purposes go on during a halt |
@@ -70,6 +70,7 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
     ```
 
   - `this unit may not write the type`, `has destroyed what k18 never does` or `is locked, which does not sign`: somebody has used a certificate of K18 to write about keys. The first one K13 should have refused; the [README of `k13-acceptor`](../k13-acceptor/README.md#operations) says what to do there. Nothing was destroyed or locked because of it. Halt the unit with that certificate, find out who it was, and do not make the entry fit: entries stay for good, so K18 needs a new version of the program that knows this one entry, by the hash in the message. **Do not restart the running instances of `k18-keys` until that version is there.** An instance that has compared before goes on; every one that starts reads the entry and stays closed for tokens, signatures and rings. No setting skips an entry: whoever can change settings could then have a true destruction skipped, too, and a restore would bring the key back.
+- **The log says `this release does not know version … of the type`:** a newer `k18-keys` has written the entry, during an update or before somebody put the older one back. Nothing was destroyed or locked because of it. Install the version that knows it, on every instance. **Do not restart the running instances until that version is there:** as above, one that has compared before goes on, and one that starts stays closed.
 - **Update from a version before the destruction list:** first K13, then K18. K13 refuses a type, and a new version of one, that it does not know; the destruction or the lock is done all the same, and its entry waits and is repeated.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
 - **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.

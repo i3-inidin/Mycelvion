@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (what is proven before and after a call, 5; interfaces, 4) |
+| **Status** | Draft |
 | **Build stage** | 1 (complete, ADR-0013) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K10, 3.1 F5, I-02, I-03, I-07, I-14, I-19, I-20; [ADR-0007](../../decisions/ADR-0007.md), [ADR-0013](../../decisions/ADR-0013.md), [ADR-0017](../../decisions/ADR-0017.md); [K03 LLD](../K03-access-decision/lld.md), [K16 HLD](../K16-costs/hld.md) |
 | **LLD** | [lld.md](lld.md) |
