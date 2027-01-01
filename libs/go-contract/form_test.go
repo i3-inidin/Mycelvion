@@ -42,6 +42,14 @@ func TestAFormChecksATextAndItsParts(t *testing.T) {
 	}
 }
 
+func TestAFaultNamesTheMemberThatAnotherOneNeeds(t *testing.T) {
+	form := MustForm(`{"dependentRequired": {"street": ["city"]}}`)
+	err := form.Check("address", []byte(`{"street": "Long Lane"}`))
+	if err == nil || err.Error() != "address does not match the contract: / lacks city" {
+		t.Errorf("a street without a city: %v", err)
+	}
+}
+
 func TestAFormOfSomebodyElseStaysInItsText(t *testing.T) {
 	for text, fault := range map[string]string{
 		note: "",

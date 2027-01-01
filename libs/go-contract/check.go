@@ -121,6 +121,8 @@ func collect(invalid *jsonschema.ValidationError, fields []string) []string {
 	switch reason := invalid.ErrorKind.(type) {
 	case *kind.Required:
 		path += " lacks " + strings.Join(reason.Missing, " and ")
+	case *kind.DependentRequired:
+		path += " lacks " + strings.Join(reason.Missing, " and ")
 	case *kind.AdditionalProperties:
 		path += " has unknown fields"
 	}
