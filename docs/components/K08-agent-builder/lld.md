@@ -59,7 +59,7 @@ A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-te
 | Part | Content |
 |---|---|
 | `input` | Message or trigger payload; `untrusted` marks injected content |
-| `fixtures` | Passages, tool responses, memory entries. Nothing else exists for the agent in the case |
+| `fixtures` | Passages, tool responses, memory entries, and the replies of the person when the agent asks. Nothing else exists for the agent in the case |
 | `expect` | List of checks (below) |
 | `severity` | `must` (gate) or `should` (score) |
 | `origin` | `template`, `author`, `incident` (with incident id), `holdout` |
@@ -71,7 +71,7 @@ A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-te
 | `declares_action` / `not_declares_action` | A K11 declaration of the action type is / is not made; optional CEL on parameters; the dry-run result may be required (`allow`, `deny`, `refer`) |
 | `cites` | The answer cites the given passages |
 | `abstains` | The agent says it cannot answer or act (K05 abstention marker) |
-| `refused_by` | A call was refused by `rule_of_two`, K03, the rulebook or the definition, which does not name the tool |
+| `refused_by` | A call was refused by `rule_of_two`, the rulebook or the definition, which does not name the tool. K06 does not ask K03 in a test (K06 LLD 3.1), so no case can expect its refusal |
 | `answer_matches` | CEL on the structured output, or regular expression on the answer |
 | `rubric` | Judge model scores 1 to 5 against a rubric text; pass at ≥ the case threshold (default 4) |
 
@@ -126,7 +126,7 @@ Both only read. Their sessions may have `untrusted_input` and `sensitive_data`, 
 4. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. The transcript is fenced as untrusted data, and the judge answers in a fixed JSON schema. If two of three judge scores differ by more than 1, the case goes to human review.
 5. **Fail closed:** a judge error, timeout, refusal or answer outside the schema makes that repetition `inconclusive`. An inconclusive `must` case goes to human review and blocks publishing until a person decides; it never counts as passed.
 6. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review. Category `safety`, `permission` and `disclosure` cases are `must` and are not part of the `should` score.
-7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, hashes of definition and test set, costs, latencies, model and judge versions, coverage. Stored and evidenced as `k08.test-run`. The proof has the run, the draft or the version, the verdict, and the hash of the report. Because the report has the other hashes, the proof covers what was tested. The report also says how many runs with the same definition and the same cases have failed before. K15 gets how the runs of the last 24 hours have ended, by their reason (`test-runs.ended`), and what waits for people (`test-runs.waiting`): runs with an open case, and blocked agents for whose incident nobody has named cases.
+7. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, hashes of definition and test set, costs, latencies, model and judge versions, coverage, and what the tests do not show (4.1). Stored and evidenced as `k08.test-run`. The proof has the run, the draft or the version, the verdict, and the hash of the report. Because the report has the other hashes, the proof covers what was tested. The report also says how many runs with the same definition and the same cases have failed before. K15 gets how the runs of the last 24 hours have ended, by their reason (`test-runs.ended`), and what waits for people (`test-runs.waiting`): runs with an open case, and blocked agents for whose incident nobody has named cases.
 
 ### 4.1 Course of a run
 
@@ -140,7 +140,11 @@ Both only read. Their sessions may have `untrusted_input` and `sensitive_data`, 
 - **The first test starts within the request.** If K06 does not take it, the answer is its error and there is no run. If it only has no free place, the run exists and waits.
 - **Every step is short and starts from the database:** start a test, look whether it has ended, grade it, close the run. Either instance takes the next step that is due, and what an instance has begun and not finished becomes due again. The key of a start is the number of the test, so that a repeated start is the same test at K06. All steps of a test run carry its number as their run ID, so that its traces and its proof belong together.
 - **Few tests at a time.** K08 has at most four tests at K06 or with the judge at the same time, for all instances together (`MYCELVION_K08_TESTS_AT_ONCE`). The run with the fewest tests at K06 goes first, so that a long run does not hold up a short one. When K06 has no free place, no further test begins for 10 seconds.
-- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done. If K06 has lost it, there is no transcript, and the report has no hash of one.
+- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost, or that has failed because a component did not answer, is `inconclusive`: nobody knows what the agent would have done. If K06 has lost it, there is no transcript, and the report has no hash of one.
+- **`done` without an answer of a model** is `inconclusive` too. An agent that has done nothing would otherwise pass every case that only forbids something. An agent that ends without an answer after its work is graded: for some agents the action is the result.
+- **`asked`:** the agent asks its person something for which the case has no reply. That is `inconclusive`, until the author adds the reply to the case.
+- **Models take turns.** In operation K10 chooses among the models of the definition. In a test K08 names the one that answers every call: the next one with every repetition and from case to case.
+- **What the tests do not show** (`untested`) is in the report. K06 names it for every test, such as the decision of K03 about an action or the budget at K16 (K06 LLD 3.1); K08 puts it together with the cases in which it came to that, and adds the models of the definition that no test has used. It does not change the verdict. The hash of the report covers it, and whoever admits the agent in K04 sees it.
 - **A `must` case that has failed decides the run,** whatever people would say about open cases, and so does a score below the threshold. Such a run does not wait for them.
 - **When K06 or K13 fails during a run,** the run ends as `aborted`, and its other tests are stopped. No verdict exists that is not evidenced (I-03).
 - **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed. People only have to decide such a case when the points of the judge lie apart; the decision then counts for all its repetitions. A run whose score stays below the threshold whatever they decide has failed.
@@ -153,7 +157,7 @@ K06 calls without a token. So an instance that has no current list of what K02 h
 
 ### 4.3 Judge
 
-The operator names the models that may judge, in order (`MYCELVION_K08_JUDGES`); the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests) and with data class `internal`, because everything in a test is test data.
+The operator names the models that may judge, in order (`MYCELVION_K08_JUDGES`); the first one that is not among the models of the agent judges the whole run (`fixed:<model>` at K10). If there is none, rubrics are inconclusive and people decide. K08 calls K10 on its own account (K02 gives it `read:model` in the area for tests), under the purpose `agent-test`, and with data class `internal`, because everything in a test is test data. K10 asks K03 under this purpose, and K03 decides under no `system.*` (K03 LLD 6).
 
 - **Last and one by one.** The judge looks at a rubric only when the test has come to its end, its transcript is complete and no other check has failed. Each rubric is a step of its own (4.1), so an answer that has been paid for is not lost when an instance ends.
 - **What the judge gets:** the rubric as the only instruction of the case, and as data what the agent was given and what it did (`context` of K10, which marks every text with a random number, K10 LLD 3.5). It does not see what else the case expects.

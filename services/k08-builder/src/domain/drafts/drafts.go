@@ -204,20 +204,27 @@ func (d *Drafts) changeable(ctx context.Context, book Book, id wire.ID, revision
 
 // Unpublished returns a draft on its way to a version to a person who may manage its entry.
 func (d *Drafts) Unpublished(ctx context.Context, book Book, id wire.ID) (Draft, error) {
+	draft, _, err := d.unpublished(ctx, book, id)
+	return draft, err
+}
+
+// unpublished returns a draft on its way to a version, with its entry.
+func (d *Drafts) unpublished(ctx context.Context, book Book, id wire.ID) (Draft, entries.Entry, error) {
 	draft, err := book.Draft(ctx, id)
 	if err != nil {
-		return Draft{}, err
+		return Draft{}, entries.Entry{}, err
 	}
 	if draft == nil {
-		return Draft{}, refusal.Unknown()
+		return Draft{}, entries.Entry{}, refusal.Unknown()
 	}
-	if _, err := d.gate.Buildable(ctx, draft.Entry); err != nil {
-		return Draft{}, err
+	entry, err := d.gate.Buildable(ctx, draft.Entry)
+	if err != nil {
+		return Draft{}, entries.Entry{}, err
 	}
 	if draft.Published != "" {
-		return Draft{}, isPublished()
+		return Draft{}, entries.Entry{}, isPublished()
 	}
-	return *draft, nil
+	return *draft, entry, nil
 }
 
 // Delete removes a draft that has not become a version.

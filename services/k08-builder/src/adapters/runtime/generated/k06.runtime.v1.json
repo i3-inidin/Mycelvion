@@ -1806,7 +1806,7 @@
       "$ref": "#/$defs/k06-runtime.EndReason"
      },
      "error": {
-      "description": "Code of the error with which the test has failed, e.g. k10.unavailable.provider",
+      "description": "Code of the error with which the test has failed, e.g. k10.unavailable.providers",
       "allOf": [
        {
         "$ref": "#/$defs/common.ProblemCode"

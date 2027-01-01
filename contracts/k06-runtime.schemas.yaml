@@ -212,7 +212,7 @@ $defs:
       ended: { $ref: "common.yaml#/$defs/Timestamp" }
       end_reason: { $ref: "#/$defs/EndReason" }
       error:
-        description: "Code of the error with which the test has failed, e.g. k10.unavailable.provider"
+        description: "Code of the error with which the test has failed, e.g. k10.unavailable.providers"
         allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
       transcript: { $ref: "#/$defs/Transcript" }
     if: { properties: { state: { const: ended } } }
