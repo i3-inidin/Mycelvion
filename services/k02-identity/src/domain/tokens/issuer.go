@@ -36,6 +36,7 @@ type Settings struct {
 	// Address is the public address of K02, which every token names as its issuer.
 	Address   string
 	Services  Services
+	Audiences Audiences
 	Directory Directory
 	Sessions  Sessions
 	Records   Records
@@ -117,6 +118,9 @@ func (i *Issuer) ownAccount(ctx context.Context, request Request) (callctx.Token
 	if !listed {
 		return claims, refuse(unauthorizedClient, NotListed, nil)
 	}
+	if err := i.settings.Audiences.permit(request); err != nil {
+		return claims, err
+	}
 	if claims.Area == "" {
 		claims.Area = service.Areas[0]
 	}
@@ -137,6 +141,9 @@ func (i *Issuer) ownAccount(ctx context.Context, request Request) (callctx.Token
 // person asked for.
 func (i *Issuer) exchange(ctx context.Context, request Request) (callctx.Token, error) {
 	given, err := i.read(ctx, request)
+	if err == nil {
+		err = i.settings.Audiences.permit(request)
+	}
 	if err != nil {
 		return given, err
 	}

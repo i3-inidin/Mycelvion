@@ -156,6 +156,11 @@ impl Facade {
         let Some(version) = found.filter(is_there) else {
             // Without proof there is perhaps no key yet, which is no mistake of the caller.
             served?;
+            if let Some(version) = named
+                && self.list.is_ended(version).await?
+            {
+                return Err(Refusal::Destroyed(version.to_string()));
+            }
             let name = named.map_or(key, KeyRef::as_str);
             return Err(Refusal::Unknown(name.to_owned()));
         };

@@ -243,6 +243,9 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 		return refuse(http.StatusUnauthorized, "invalid_client"), nil
 	}
 	key, err := i.proofs.Key(request.Original, time.Now())
+	if errors.Is(err, callctx.ErrOverloaded) {
+		return refuse(http.StatusServiceUnavailable, unavailable), nil
+	}
 	if err != nil {
 		return refuse(http.StatusBadRequest, "invalid_dpop_proof"), nil
 	}

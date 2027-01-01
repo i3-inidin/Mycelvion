@@ -35,7 +35,7 @@ func (s *Sessions) ByID(ctx context.Context, id wire.ID) (*session.Session, erro
 // ByKey returns the session whose agent program has the key with a thumbprint.
 func (s *Sessions) ByKey(ctx context.Context, thumbprint string) (*session.Session, error) {
 	if thumbprint == "" {
-		return nil, ErrUnknown
+		return nil, session.ErrUnknown
 	}
 	return s.find(ctx, sessionByKey, thumbprint)
 }
@@ -60,7 +60,7 @@ func one(ctx context.Context, tx pgx.Tx, statement, name string) (*session.Sessi
 	var revision int64
 	err := tx.QueryRow(ctx, statement, name).Scan(&content, &revision)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrUnknown
+		return nil, session.ErrUnknown
 	}
 	if err != nil {
 		return nil, err

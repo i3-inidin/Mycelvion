@@ -9,7 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The use of a destroyed key is refused with `forbidden.destroyed`. `forbidden.state` now means a key that is only locked or replaced.
 - The entry `k18.key.destroyed` also says how much is destroyed, why, and which versions, each by the hash of its reference. An entry from before counts only while the database still has its certificate.
 - A ring that is being destroyed as a whole gets no new version because it is locked.
-- `destroy` returns the certificate of the last destruction when nothing of a ring or key is left, whoever asked for it. `k18.invalid.not_found` now means that there never was one.
+- `destroy` returns the certificate of the last destruction when nothing of a ring or key is left, whoever asked for it, unless data is to end.
 - The way to the database is the library rust-store, which all Rust units share. Settings and behaviour stay the same.
 - K01 can open its sessions during a halt (`k01.data` in the key rules), so that people can end it.
 - New versions of a key get the time as their number, in minutes since 1970, and at least one more than the last. A database that was put back gave numbers away again whose keys it had forgotten, and what these had signed then looked forged. Two instances that create the next version at the same moment still agree on one. The notice `clock` names a version whose number is more than an hour ahead of the clock. During the update, instances of the version before cannot create versions any more; they go on signing.
@@ -17,6 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The end of data holds for a whole ring up to a number, and the certificate and the entry `k18.key.destroyed` (version 3) name it (`until`). An erasure of a ring that a restore had lost was answered with `invalid.not_found`, and one whose newest version was lost got an older certificate: a later backup then brought the key back, and nobody destroyed it. Now every order gets a certificate of its own, also for a ring that the unit does not know. Update K13 first.
+- A version that the evidence chain calls destroyed and that the database does not know is refused with `forbidden.destroyed`, and no longer with `invalid.not_found`.
+- After a start without K13 no ring is created before the first comparison. It could have got a number that the chain calls ended.
 - A whole number in a request that is written like `2026.0` ends with `invalid.request` and its place, and no longer as a defect of the unit (`internal.unexpected`).
 - A request for a ring whose versions were destroyed one by one, each after a compromise, was answered with `invalid.not_found`, so that K17 proved an erasure with "nothing held". It now gets a certificate for the whole ring that names all its versions, and after a restore they are destroyed again instead of only locked. A request for a version that ended with its whole ring gets the certificate of the ring.
 - An erasure of a ring that was gone after a compromise got `invalid.not_found` when its versions had been destroyed one by one, so that K17 proved it with "nothing held", and otherwise a certificate that does not say that the data ends. It now gets a certificate of its own, and after a restore the ring is destroyed again instead of only locked. A legal hold counts for it. A request for a version that ended with its whole ring gets the certificate of the ring.

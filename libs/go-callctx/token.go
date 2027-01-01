@@ -36,6 +36,10 @@ var ErrRevoked = errors.New("revoked")
 // the cut-off list are not available. The component halts then (ADR-0014).
 var ErrUnverifiable = errors.New("access token cannot be verified")
 
+// ErrOverloaded is wrapped when a token counts and its proof cannot be remembered, because too many calls with a proof
+// have come in the last two minutes. The call is refused without a word against its token.
+var ErrOverloaded = errors.New("no place for another proof of possession")
+
 //go:embed generated/k02.access-token.v1.json
 var tokenContract []byte
 
@@ -141,7 +145,7 @@ type Verifier struct {
 	Keys jose.Keys
 	// Cutoffs returns what was revoked.
 	Cutoffs Cutoffs
-	// Proofs checks the proofs of possession; its zero value is ready.
+	// Proofs checks the proofs of possession.
 	Proofs Proofs
 	// Clock is the time source; nil means the system clock.
 	Clock func() time.Time

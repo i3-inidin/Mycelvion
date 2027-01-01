@@ -62,6 +62,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A call whose proof of possession finds no place in the memory ends with `unavailable.overloaded`, and no longer with `forbidden.identity`.
 - The error about a malformed value in a body names its place, and no longer repeats the value in the answer and the log.
 - A whole number in a body that is written like `2.0` or is larger than its type ends with `invalid.request` and its place, and no longer as a defect of the component (`internal.unexpected`).
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.

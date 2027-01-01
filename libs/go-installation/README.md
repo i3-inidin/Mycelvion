@@ -6,6 +6,7 @@ Knows the units of an installation and their connections from what each unit say
 
 - `Load` reads the descriptions, the contracts that they name and the groups in the shipped rules of K03, and refuses a connection that no contract allows.
 - `Installation` answers who provides a contract, who may use a program, who sends to a unit that takes requests without a contract of ours (`senders`), which streams of events are needed, and which contracts nobody provides yet.
+- `Audiences` says for which components each unit needs access tokens. K02 gives tokens only by this list (`audiences` in `k02.configuration.v1`), so whoever installs the units writes it into the document of K02.
 - `Configure` adds the documents with which a test installation configures the units (`tests/configuration.json`, [guideline 1.2](../../docs/guidelines/01-repository-structure.md)). A real installation has its own. A document that names a sender that is no unit is refused.
 
 | Package | What it does |

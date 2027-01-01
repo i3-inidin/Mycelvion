@@ -3,14 +3,14 @@
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_trust::evidence::{Entry, Foreign, Reader, Stored, Writer};
 use mycelvion_wire::{EvidenceRef, Hash, KeyRef, Timestamp};
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{from_value, to_value};
 use time::OffsetDateTime;
 
 use crate::domain::Refusal;
 use crate::domain::destruction::{Content, Destruction};
-use crate::domain::destruction_list::{Found, Proven, hash};
+use crate::domain::destruction_list::{Extent, Found, Proven, hash};
 use crate::domain::evidence::Evidence;
 use crate::domain::lock_list::Lock;
 use crate::domain::sections::{Content as Entries, KIND, Loss, Proven as Taken, Section};
@@ -225,9 +225,21 @@ fn sort(entry: Stored, found: &mut Found) -> Result<(), Refusal> {
         let certificate = from_value(certificate.unwrap_or_default());
         certificate.map(|certificate| found.nameless.push(certificate))
     } else {
-        from_value(entry.fields).map(|proven| found.proven.push(proven))
+        proven(entry).map(|proven| found.proven.push(proven))
     };
     read.map_err(|error| unreadable(place, &error))
+}
+
+/// Reads an entry that says which keys are destroyed. Since version 3 the end of data holds for a
+/// ring up to a number.
+fn proven(entry: Stored) -> Result<Proven, serde_json::Error> {
+    let proven: Proven = from_value(entry.fields)?;
+    let ends_ring = proven.subject == Extent::Ring && proven.reason.ends_data();
+    let lacks_end = entry.version > 2 && ends_ring && proven.end.is_none();
+    if lacks_end || !proven.names_keys() {
+        return Err(serde_json::Error::custom("it does not say which keys"));
+    }
+    Ok(proven)
 }
 
 fn unreadable(place: u64, error: &serde_json::Error) -> Refusal {
