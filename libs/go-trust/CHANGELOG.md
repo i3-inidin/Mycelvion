@@ -49,6 +49,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `trusttest.OAuth`: the form of K02's errors, for tests that play K02 themselves. The stand-in has the connections `staff` and `partners`, and refuses a sign-in over any other one.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
+- `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
 - `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 

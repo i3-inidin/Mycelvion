@@ -14,6 +14,8 @@ var (
 	evidenceText []byte
 	//go:embed generated/k13.event-types.v1.json
 	typesText []byte
+	//go:embed generated/k13.event-types.released.v1.json
+	releasedText []byte
 	//go:embed generated/k13.errors.v1.json
 	errorsText []byte
 	//go:embed generated/k13.events.v1.json
@@ -23,6 +25,8 @@ var (
 	Evidence = contract.MustLoad(evidenceText)
 	// Types are the types of entries with their writers and fields.
 	Types = contract.MustLoad(typesText)
+	// Released are the versions of types that only earlier releases wrote.
+	Released = contract.MustLoad(releasedText)
 	// Catalogue has the errors of K13.
 	Catalogue = problem.MustLoad("k13", errorsText)
 	// Events are the events of K13.

@@ -3,6 +3,7 @@
 import type { Access, AccessState } from "../../domain/access/access.ts";
 import { useTexts } from "../language.ts";
 import { TroubleNote } from "../trouble-note.tsx";
+import { useChanging } from "../use-changing.ts";
 import type { Opening } from "./area-way.tsx";
 import { Areas } from "./areas.tsx";
 
@@ -17,7 +18,8 @@ export interface SessionBarProps {
 /** Lets the person leave, and says in which area they work if they have several. */
 export function SessionBar({ access, opening, state }: SessionBarProps) {
   const texts = useTexts().access;
-  const { session, stillIn } = state;
+  const { session, notOut } = state;
+  const isSure = useChanging(access.watch.area.state) === "known";
   return (
     <>
       <button
@@ -28,10 +30,10 @@ export function SessionBar({ access, opening, state }: SessionBarProps) {
       >
         {texts.sign_out}
       </button>
-      {stillIn !== undefined && (
+      {notOut !== undefined && (
         <div className="wide">
-          <p>{texts.still_in}</p>
-          <TroubleNote trouble={stillIn} />
+          <p role="status">{isSure ? texts.still_in : texts.perhaps_in}</p>
+          <TroubleNote trouble={notOut} />
         </div>
       )}
       {session.areas.length > 1 && <Areas access={access} opening={opening} session={session} />}

@@ -135,15 +135,22 @@ export class Watch {
     }
   }
 
+  /** Looks at once, and until K01 has named the session again, nobody knows how it stands. */
+  lookInDoubt(): void {
+    this.area.doubt();
+    this.wake();
+  }
+
   /** Goes by what another tab has told. While it goes on with the session, nothing ends it here. */
   hear(news: News): void {
     const round = this.#round;
     if (round !== undefined) {
       round.othersUntil = news === "going_on" ? Date.now() + OTHERS : 0;
       if (news === "changed") {
-        this.area.doubt();
+        this.lookInDoubt();
+      } else {
+        this.wake();
       }
-      this.wake();
     }
   }
 

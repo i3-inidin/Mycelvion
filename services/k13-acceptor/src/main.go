@@ -57,7 +57,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	verifier, decisions, rules := kernel.Verifier(), kernel.Decisions(), intake.NewRules(api.Types)
+	verifier, decisions, rules := kernel.Verifier(), kernel.Decisions(), intake.NewRules(api.Types, api.Released)
 	settings, err := config.Read(base.Settings)
 	if err != nil {
 		return nil, err
