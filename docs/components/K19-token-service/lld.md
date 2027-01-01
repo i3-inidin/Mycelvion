@@ -76,7 +76,7 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 | | Step | If not |
 |---|---|---|
 | 1 | The caller is K11, the access token is valid and names a plan step; no halt applies to installation, area, agent or run. A halt in observation counts too (K14 LLD 3.4) | `forbidden.*`, `halted.*` |
-| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step. The question to K03 is about the same action and target. No halt applies to tool or action type | `k19.forbidden.decision`, `halted.*` |
+| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step. The question to K03 is about the same action and target. No halt applies to the action type or to the tool; a halt names a tool without its version and covers all of them (K14 LLD 2) | `k19.forbidden.decision`, `halted.*` |
 | 3 | K03 answers `allow` to K19 | `k19.forbidden.denied` |
 | 4 | The reservation is `open` at K16 | `k19.forbidden.reservation` |
 | 5 | At least 10 s are left until `exp` | `k19.forbidden.too_late` |

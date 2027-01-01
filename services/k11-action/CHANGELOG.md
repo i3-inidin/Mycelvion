@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - After an emergency rotation of the key of K19, K11 refused action tokens by the new key for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
 - No ticket leaves K11 whose requester the tool does not learn: `ticket.create` is denied with the reason `requester_unknown` until K11 can tell the tool who it is.
+- No action reaches a target of the principal's own (`self`) as long as its adapter does not learn who that is: it is denied with the reason `owner_unknown` (`k11.action.v1` 0.13).
 - A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 
 ### Changed

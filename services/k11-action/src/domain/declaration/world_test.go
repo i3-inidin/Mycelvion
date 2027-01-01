@@ -83,15 +83,7 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connected, err := installation.New([]string{"example.org"},
-		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp"}},
-		[]installation.Target{
-			{Name: mailbox, Tool: "mail-gateway", Kind: "mailbox", DataClass: "internal"},
-			{Name: invoices, Tool: "mail-gateway", Kind: "mailbox", Area: "finance", DataClass: "secret"},
-		})
-	if err != nil {
-		t.Fatal(err)
-	}
+	connected := connect(t, true)
 	made := &world{
 		t: t, failures: map[string]error{}, allowed: true, fits: true, book: book,
 		admission: installation.Admission{
@@ -105,6 +97,21 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 		Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
 	}
 	return made
+}
+
+// connect returns an installation with two mailboxes and an adapter that learns whose a mail is, or does not.
+func connect(t *testing.T, learns bool) *installation.Installation {
+	t.Helper()
+	connected, err := installation.New([]string{"example.org"},
+		[]installation.Tool{{ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: learns}},
+		[]installation.Target{
+			{Name: mailbox, Tool: "mail-gateway", Kind: "mailbox", DataClass: "internal"},
+			{Name: invoices, Tool: "mail-gateway", Kind: "mailbox", Area: "finance", DataClass: "secret"},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return connected
 }
 
 // token returns the step token of the agent for the first attempt of step 3.

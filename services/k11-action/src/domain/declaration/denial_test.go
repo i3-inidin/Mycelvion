@@ -78,6 +78,10 @@ func TestADeclarationThatIsNotValidIsDenied(t *testing.T) {
 				w.admission.Manifest.ActionTypes = w.admission.ActionTypes
 			}, declaration.StepValidation, declaration.RequesterUnknown, nil,
 		},
+		"an own target whose owner the tool does not learn": {
+			func(w *world, _ *declaration.Wish) { w.desk.Installation = connect(w.t, false) },
+			declaration.StepValidation, declaration.OwnerUnknown, nil,
+		},
 	})
 }
 
