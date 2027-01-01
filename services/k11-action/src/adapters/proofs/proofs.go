@@ -75,7 +75,12 @@ func (p *Proofs) Decided(
 			Rules       []string           `json:"rules,omitempty"`
 			Rulebook    string             `json:"rulebook_version,omitzero"`
 			Facts       wire.Hash          `json:"facts_hash,omitzero"`
-		}{about.ID, made.Result, made.Step, made.Reason, made.Referral, made.Rules, made.Rulebook, made.Facts},
+			Access      string             `json:"access,omitzero"`
+			Limits      string             `json:"limits,omitzero"`
+		}{
+			about.ID, made.Result, made.Step, made.Reason, made.Referral, made.Rules, made.Rulebook, made.Facts,
+			formOf(made.Access), formOf(made.Limits),
+		},
 	}}
 	if made.Result == rulebook.Deny {
 		entries = append(entries, end(about))
@@ -88,6 +93,14 @@ func (p *Proofs) Decided(
 		return written[0], wire.EvidenceRef{}, nil
 	}
 	return written[0], written[1], nil
+}
+
+// formOf returns a reference to an entry as entries do, or nothing if there is none.
+func formOf(entry wire.EvidenceRef) string {
+	if entry == (wire.EvidenceRef{}) {
+		return ""
+	}
+	return entry.Form()
 }
 
 // end says that the attempt of a denied declaration is over and that nothing was done.

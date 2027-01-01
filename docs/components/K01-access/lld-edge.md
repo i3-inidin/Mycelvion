@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.22 |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1 Jan 2027, draft 0.1 (moved from part 1, draft 0.31) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md), above all 3.1 (identities), 7.3 (configuration) and 8 (failure cases) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0026](../../decisions/ADR-0026.md) (reporting line) |
 | **Contracts** | [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml), [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |

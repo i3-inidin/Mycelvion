@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.11 (limits of values, reminders and records of confirmations are checked 2.1; whose hand-overs a definition gets 8); draft 0.10 (how a definition gets into K04 2.1, which ones somebody is offered 3, 9); draft 0.9 (what expressions read 2.1, 4); draft 0.8 (the connection with the engine 7; a proposal where the state of a run is kept 9); draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

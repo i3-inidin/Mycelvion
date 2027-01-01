@@ -18,7 +18,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.70.0
+version: 0.71.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -544,7 +544,7 @@ types:
       step: { type: number }
       attempt: { type: number }
   h.decision:
-    version: 2
+    version: 3
     writers: [k11]
     fields:
       declaration: { type: id }
@@ -555,6 +555,8 @@ types:
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
+      access: { type: ref, note: "entry f.access of K03 that the decision rests on: its last answer, also a no that K19 has got; missing when K03 has not answered, and in a denial at the execution, where nobody is asked again" }
+      limits: { type: ref, note: "entry of K16 about the check of the limits; missing when K16 has not answered, and in a denial at the execution" }
   h.approval:
     version: 1
     writers: [k11]

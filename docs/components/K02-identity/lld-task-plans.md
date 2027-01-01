@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (who asks for a grant and with what, scopes refused instead of left out, how a grant ends 3; who files a plan and which steps K03 is asked about 4; orders that an event starts 6.6; deviations 12; tokens for the components that decide about a step 4.4; `retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) · **Part 5** [lld-agents.md](lld-agents.md) (delegations, runtimes, checks at every exchange) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |

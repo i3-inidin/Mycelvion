@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.11 (masking leaves the lines around passages alone 3.5, 4.1; draft 0.10: an entry before every call to a provider and one for its end, 3.3, 3.4, 3.6, 6, 7; draft 0.9: event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

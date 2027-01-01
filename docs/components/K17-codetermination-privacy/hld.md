@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (holder registry, legal holds and the way data is handed over, section 4) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K17, I-09, I-12, I-13; [K13 LLD](../K13-evidence-chain/lld.md) 2.3 and 5.2, [K18 LLD](../K18-keys-package-operations/lld.md) (destruction certificates), [K03 catalogues](../../../contracts/k03-catalogues.yaml) |
 | **LLD** | [lld.md](lld.md) |

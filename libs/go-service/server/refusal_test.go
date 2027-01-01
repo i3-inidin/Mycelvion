@@ -91,8 +91,14 @@ func TestAMalformedValueThatTheSchemaAllowsIsAMistakeOfTheCaller(t *testing.T) {
 					return nil, request.Decode(each.into)
 				}
 			})
-			if _, code := running.call("k05", http.MethodPost, "/v1/notes", each.body, nil); code != each.code {
-				t.Errorf("answered with %q and not with %q", code, each.code)
+			_, received := running.exchange("k05", http.MethodPost, "/v1/notes", each.body, nil)
+			if received == nil || received.Code != each.code {
+				t.Fatalf("answered with %v and not with %q", received, each.code)
+			}
+			// The detail is the text of the error, which the log has as well.
+			if place := strings.HasSuffix(received.Detail, ": /text"); place != (each.code == "k09.invalid.request") ||
+				strings.Contains(received.Detail, "sha256") {
+				t.Errorf("the detail is %q", received.Detail)
 			}
 		})
 	}

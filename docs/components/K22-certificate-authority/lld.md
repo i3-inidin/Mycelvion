@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.5 (how long a revocation takes, 5; name of the readiness check, 3; names of the units of K10, 3; first enrolment checks K22 before it sends the credential, 4) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k22-certificates.openapi.yaml`](../../../contracts/k22-certificates.openapi.yaml); evidence types `k22.certificate`, `k22.trust-bundle` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 | **Upstream** | Catenarch repository (Go 1.27, AGPL-3.0): `contracts/openapi.yaml`, `profiles/`, design documents 10, 15, 17, 18 |
