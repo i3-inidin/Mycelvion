@@ -171,8 +171,10 @@ func TestTwoPeople(t *testing.T) {
 	if effects := i.stops(); len(effects) != 1 || effects[0] != halt.Stop {
 		t.Errorf("two people stop %v", effects)
 	}
-	i.expect(anna, "releaseHalt", id, consent(page), "active")
-	i.expect(bert, "releaseHalt", id, consent(page), "observation")
+	agreed := i.expect(anna, "releaseHalt", id, consent(page), "active")
+	i.expect(anna, "releaseHalt", id, consent(page), "k14.conflict.same_person")
+	i.expect(bert, "releaseHalt", id, consent(page), "k14.conflict.halt_changed")
+	i.expect(bert, "releaseHalt", id, consent(agreed), "observation")
 	if effects := i.stops(); len(effects) != 1 || effects[0] != halt.ReadOnly {
 		t.Errorf("the observation stops %v", effects)
 	}

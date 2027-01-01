@@ -10,12 +10,14 @@ import (
 // seen lets a person agree to the release of a halt as they have seen it, which can be long ago.
 func (f *fixture) seen(person wire.Pseudonym, halt Halt) Outcome {
 	f.Helper()
-	current, _ := f.book.Halt(halt.ID)
-	return f.apply(Command{Approve: &Approve{
-		Halt: halt.ID, Revision: halt.Revision, Before: current.Approvals(), Minutes: 15, Cause: cause(person),
-		Approval:  Approval{Author: person, Justification: "the offers are corrected", Approved: wire.At(f.now)},
-		Statement: []byte(`{}`), StatementHash: wire.SHA256([]byte(`{}`)),
-	}})
+	approve := Approve{
+		Halt: halt.ID, Revision: halt.Revision, Before: halt.Approvals(), Minutes: 15, Cause: cause(person),
+		Approval: Approval{Author: person, Justification: "the offers are corrected", Approved: wire.At(f.now)},
+	}
+	if len(approve.Before)+1 == halt.Consents() {
+		approve.Statement, approve.StatementHash = []byte(`{}`), wire.SHA256([]byte(`{}`))
+	}
+	return f.apply(Command{Approve: &approve})
 }
 
 // A halt that has come back is not released by somebody who does not know that yet, and nothing changes.
@@ -46,19 +48,43 @@ func TestHaltThatHasComeBack(t *testing.T) {
 	}
 }
 
-// The consent of the first person, and that it has lapsed, makes no new revision: the second person can use
-// the one from before.
-func TestConsentMakesNoRevision(t *testing.T) {
+// The second person has to have seen the consent of the first one, and also that it has lapsed: what they agree to
+// is then another thing.
+func TestSecondPersonSeesTheFirst(t *testing.T) {
 	f := newFixture(t)
 	page := f.installation()
-	f.halted(f.approve(anna, page.ID, 60))
-	if halt := f.phase(page.ID, Active); halt.Revision != page.Revision {
-		t.Errorf("revision %d after the consent, %d before", halt.Revision, page.Revision)
+	first := f.halted(f.approve(anna, page.ID, 60))
+	if first.Revision <= page.Revision || first.State != Active {
+		t.Errorf("halt %+v, %d before the consent", first, page.Revision)
 	}
+	f.refused(f.seen(bert, page), Changed)
 	f.later(secondPerson)
-	f.halted(f.approve(anna, page.ID, 60))
-	if halt := f.halted(f.seen(bert, page)); halt.State != Observation {
+	f.refused(f.seen(bert, first), Changed)
+
+	lapsed := f.phase(page.ID, Active)
+	again := f.halted(f.seen(bert, lapsed))
+	if again.State != Active || len(again.Release.Approvals) != 1 {
+		t.Errorf("the first consent after the lapse: %+v", again)
+	}
+	if halt := f.halted(f.seen(anna, again)); halt.State != Observation {
 		t.Errorf("halt %+v", halt)
+	}
+}
+
+// Whoever agrees once more from their old page learns that somebody else has to, and not that the halt has
+// changed: they have changed it themselves. The same consent sent again gets the halt as it is.
+func TestFirstPersonAgain(t *testing.T) {
+	f := newFixture(t)
+	page := f.installation()
+	approve := Command{Approve: &Approve{
+		Halt: page.ID, Revision: page.Revision, Minutes: 60, Cause: cause(anna),
+		Approval: Approval{Author: anna, Justification: "all is corrected", Approved: wire.At(f.now)},
+	}}
+	first := f.halted(f.apply(approve))
+	f.now = f.now.Add(time.Second)
+	f.refused(f.seen(anna, page), SamePerson)
+	if halt := f.halted(f.apply(approve)); halt.Revision != first.Revision || len(halt.Release.Approvals) != 1 {
+		t.Errorf("halt %+v, after the first time %+v", halt, first)
 	}
 }
 
@@ -96,12 +122,12 @@ func TestEveryStateHasItsRevision(t *testing.T) {
 	higher(Released)
 }
 
-// A log from before there were revisions is carried out as it was then. The first command of this version
-// gives every halt one, and it is the same whatever snapshot a node began with.
+// A log from before there were revisions is carried out as it was then: its releases name none. The halts have
+// theirs all the same, because their changes were always counted.
 func TestLogFromBefore(t *testing.T) {
 	var book Book
 	now := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
-	apply := func(command Command) Halt {
+	apply := func(command Command) {
 		t.Helper()
 		now = now.Add(time.Second)
 		command.At = wire.At(now)
@@ -109,7 +135,6 @@ func TestLogFromBefore(t *testing.T) {
 		if outcome.Fault != "" {
 			t.Fatal(outcome.Fault)
 		}
-		return outcome.Halt
 	}
 	release := func(id wire.ID) {
 		t.Helper()
@@ -124,17 +149,9 @@ func TestLogFromBefore(t *testing.T) {
 	apply(Command{Order: &first})
 	release(first.ID)
 	apply(Command{Order: &second}) // brings the first one back
-	if halt, _ := book.Halt(first.ID); halt.Revision != 0 || halt.State != Active || !book.Due(now) {
-		t.Errorf("halt %+v", halt)
-	}
-
-	apply(Command{Form: Form})
 	for id, changes := range map[wire.ID]int{first.ID: 3, second.ID: 1} {
-		if halt, _ := book.Halt(id); halt.Revision != changes {
-			t.Errorf("revision %d after %d changes", halt.Revision, changes)
+		if halt, _ := book.Halt(id); halt.Revision != changes || halt.State != Active {
+			t.Errorf("halt %+v after %d changes", halt, changes)
 		}
-	}
-	if book.Due(now) {
-		t.Error("the halts need revisions again")
 	}
 }
