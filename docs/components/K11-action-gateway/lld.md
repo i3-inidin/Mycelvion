@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (what a dry run says 3.6, who learns why an action is denied 3.1; what proves a guardian block, before the outcome and after it 4, what stops an execution and what follows its outcome 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -120,7 +120,7 @@ K11 uses an admission for as long as K04 says, at most 60 seconds, and forgets i
 
 A halt of the agent, of the action type or of the tool stops a declaration before anything else happens (K14); K19 looks again before it gives the token. K14 halts a tool with all its versions.
 
-The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it and what said no there: the rules of K03, the limits of K16 or the rules of the rulebook. The evidence chain names a tool as `<tool>:<version>`, because in its entries `@` stands only before a number or a hash.
+The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it and what said no there: the rules of K03, the limits of K16 or the rules of the rulebook. The entry `h.decision` also names the entries of K03 and K16 with the answers it rests on (`access`, `limits`), so that in a run with several actions everybody can see which belong together. When K03 says no to K19 after it has said yes to K11, `access` is the entry of that no. A denial at the execution (4) names neither, because only the rulebook is asked again there. The evidence chain names a tool as `<tool>:<version>`, because in its entries `@` stands only before a number or a hash.
 
 **One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
 
@@ -131,7 +131,7 @@ The declaration is stored and in K13 before the first question, and the decision
 | The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
 | Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
 | The attempt has ended already | `409 k11.conflict.step_used` | – |
-| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
+| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; a target `self` whose owner the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |

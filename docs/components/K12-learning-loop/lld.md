@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (the time at which K12 hears that somebody has left counts by its own clock 3.6); draft 0.8 (a note from the future hides nobody 3.6; how the store of somebody whom K02 will never know again could end 7); draft 0.7 (K02 is asked about everybody with a personal store once a week 3.6; a store whose ring is destroyed 2.3; K02 is asked before a personal store is destroyed, and an event is only a reason to ask 3.6, 8); draft 0.6 (statements that have ended without a deletion 3.5; statements in the nightly comparison 3.5; origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

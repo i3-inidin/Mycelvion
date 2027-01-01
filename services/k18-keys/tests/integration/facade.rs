@@ -8,7 +8,7 @@ use mycelvion_jose_pq::Algorithm;
 use mycelvion_wire::KeyRef;
 use serde_json::json;
 
-use crate::bench::{Bench, call};
+use crate::bench::{Bench, call, code};
 
 const TOKEN: &str = "k19.action-token/post-quantum@1";
 
@@ -84,4 +84,25 @@ async fn a_purpose_is_served_only_with_all_its_algorithms() {
     };
     let refused = bench.facade.sign(&call("k03"), both).await.unwrap_err();
     assert_eq!(refused.code(), "halted.store");
+}
+
+#[tokio::test]
+async fn a_key_that_is_not_made_yet_is_worth_another_question() {
+    let bench = Bench::new(None).await;
+    // K11 cannot start without this one, and asks for it as soon as it can.
+    let forget = "DELETE FROM keys WHERE purpose = 'k11.rule-document'";
+    bench.change(forget).await;
+    let (keys, lacks) = (bench.database.keys(), Kind::Signing(Algorithm::EdDsa));
+    let bench = Bench::start(bench.database, bench.evidence, Some(lacks), keys).await;
+    for (purpose, expected) in [
+        ("k11.rule-document", "halted.store"),
+        ("k11.nothing", "invalid.not_found"),
+    ] {
+        let refused = code(bench.facade.verification_keys(purpose, None).await);
+        assert_eq!(refused.as_deref(), Some(expected), "{purpose}");
+    }
+    let bench = bench.restart().await;
+    let keys = bench.facade.verification_keys("k11.rule-document", None);
+    let keys = keys.await.unwrap();
+    assert!(keys.find("k11.rule-document/classical@1").is_some());
 }

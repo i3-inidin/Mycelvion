@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Status** | Draft |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K07, I-06, I-07, I-16; [ADR-0003](../../decisions/ADR-0003.md), [ADR-0004](../../decisions/ADR-0004.md), [ADR-0019](../../decisions/ADR-0019.md); [K04 LLD](../K04-registry-marketplace/lld.md), [K06 LLD](../K06-agent-runtime/lld.md), [K11 LLD](../K11-action-gateway/lld.md) |
 | **LLD** | [lld.md](lld.md) |

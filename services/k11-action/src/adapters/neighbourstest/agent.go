@@ -18,8 +18,10 @@ const (
 	Clerk wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp51"
 	// Area is where both work.
 	Area wire.Area = "default"
-	// Mailbox is the target of the step: Anna's own mailbox.
-	Mailbox = "smtp:mailbox/self"
+	// Mailbox is the target of the step: one that the area shares.
+	Mailbox = "smtp:mailbox/agents"
+	// OwnMailbox is that of whoever the action is for.
+	OwnMailbox = "smtp:mailbox/self"
 	// Runtime is the thumbprint of the key of the agent's runtime.
 	Runtime = "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
 	// Purpose is what Anna wants the agent to do it for.

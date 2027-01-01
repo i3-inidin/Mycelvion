@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, measurement for K15 3.5, administration and FOCUS 4.1 and 4.2, data requests, erasure and end of retention 4.3, deviations 8; cost caps for calls, ADR-0029) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k16-budget.openapi.yaml`](../../../contracts/k16-budget.openapi.yaml), [`k16-events.asyncapi.yaml`](../../../contracts/k16-events.asyncapi.yaml); errors in [`k16-errors.yaml`](../../../contracts/k16-errors.yaml); evidence types `k16.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

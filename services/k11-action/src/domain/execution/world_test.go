@@ -72,7 +72,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	connected, err := installation.New([]string{"example.org"},
 		[]installation.Tool{{
-			ID: "mail-gateway", Adapter: "k11-adapter-smtp",
+			ID: "mail-gateway", Adapter: "k11-adapter-smtp", LearnsPerson: true,
 			Guardian: &installation.Guardian{Name: "k20-smtp", Endpoint: "smtp://k20-smtp:465"},
 		}},
 		[]installation.Target{{
