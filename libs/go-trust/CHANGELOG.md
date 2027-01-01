@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.
 - The stand-in for K18 refuses a destroyed key with `forbidden.destroyed`, and a ring that is created again has the next version of its key.
+- The stand-in for K18 answers like K18 when nothing of a ring is left: with the certificate that says so, or with a new one for a ring whose keys went one by one. `Vault.Compromise` destroys the key of a ring alone. Before, a second process learned that there never was such a ring.
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
 - `evidence.Reader.Since`: the entries of a type since a time, over all epochs of the evidence chain, for a component that repeats what its database has lost.
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.

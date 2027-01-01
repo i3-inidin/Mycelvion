@@ -40,12 +40,14 @@ type stage struct {
 	units map[string][]string
 	// key and credential are the paths of files.
 	key, credential string
+	// name is the one for which K22 takes the credential, events the address of the event transport.
+	name, events string
 }
 
 // newStage returns an installation in which everything answers as it has to.
 func newStage(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Installation: servicetest.New(t), t: t}
+	made := &stage{Installation: servicetest.New(t), t: t, name: "k18-installer"}
 	made.units = map[string][]string{
 		"k22": {made.authority(made.Authority)}, "k05-assistant": {made.unit("k05-assistant", works)},
 	}
@@ -112,6 +114,33 @@ func (s *stage) nobody() string {
 	return "https://" + listener.Addr().String()
 }
 
+// silent returns host and port at which somebody takes every connection and ends it without a word.
+func (s *stage) silent() string {
+	s.t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			_ = connection.Close() // the other side sees the end either way
+		}
+	}()
+	s.t.Cleanup(func() {
+		if err := listener.Close(); err != nil {
+			s.t.Error(err)
+		}
+		<-ended
+	})
+	return listener.Addr().String()
+}
+
 // authority answers at the address of K22 with the certificates of an authority. It knows the operations that
 // a component needs for its first certificate.
 func (s *stage) authority(of *localca.Authority) string {
@@ -148,7 +177,7 @@ func (s *stage) authority(of *localca.Authority) string {
 			send(w, http.StatusForbidden, map[string]string{"code": "CREDENTIAL_INVALID"}, err)
 			return
 		}
-		issued, err := of.Issue(identity.Name{Installation: "test", Component: "k18-installer"}, order.Request)
+		issued, err := of.Issue(identity.Name{Installation: "test", Component: s.name}, order.Request)
 		send(w, http.StatusCreated, issued, err)
 	})
 	return s.Listen("k22", false, api)
@@ -171,7 +200,11 @@ func (s *stage) description() string {
 	for workload, addresses := range s.units {
 		units = append(units, map[string]any{"workload": workload, "addresses": addresses})
 	}
-	text, err := json.Marshal(map[string]any{"installation": "test", "units": units})
+	content := map[string]any{"installation": "test", "units": units}
+	if s.events != "" {
+		content["events"] = s.events
+	}
+	text, err := json.Marshal(content)
 	if err != nil {
 		s.t.Fatal(err)
 	}

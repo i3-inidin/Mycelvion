@@ -8,7 +8,7 @@ use k18_keys::api::{ERRORS, RULES};
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
 use k18_keys::domain::comparison::{Look, Mark};
-use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Subject};
+use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Reason, Subject};
 use k18_keys::domain::destruction_list::{DestructionList, Found, Listed, Proven, Returned};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
@@ -209,7 +209,12 @@ impl Destructions for Away {
         no_database()
     }
 
-    fn newest<'a>(&'a self, _: &'a Subject) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+    fn newest<'a>(
+        &'a self,
+        _: &'a [Subject],
+        _: &'a [Reason],
+        _: &'a KeyRef,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         no_database()
     }
 
