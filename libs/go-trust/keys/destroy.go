@@ -25,7 +25,8 @@ type Destruction struct {
 const (
 	// Requested means that nobody can use the ring any more.
 	Requested = "requested"
-	// Executed means that the key store has destroyed it, and Complete that no backup has it either.
+	// Executed means that the key store has destroyed it, and Complete that no backup has it either. Whether the
+	// evidence chain has that, too, only the certificate says.
 	Executed = "executed"
 	Complete = "complete"
 	// Failed means that the key store cannot destroy it.
@@ -40,6 +41,9 @@ type Certificate struct {
 	// it either. Both are zero before.
 	Executed       wire.Timestamp `json:"executed"`
 	BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
+	// Evidence is where the evidence chain has the destruction. It can come later than Executed. Until then a restore
+	// of K18 can bring the ring back without anybody noticing, so only a certificate with it proves that data ends.
+	Evidence wire.EvidenceRef `json:"evidence"`
 	// Text is the certificate as K18 has sent it, for those who verify its signature later.
 	Text string `json:"-"`
 }
