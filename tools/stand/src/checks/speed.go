@@ -72,7 +72,8 @@ func (c callers) tasks() []task {
 			share: 0.99, target: 15 * time.Millisecond, source: "K03 LLD 8", prepare: c.deciding,
 		},
 		{
-			contract: decisionContract, operation: "decideBatch", purpose: searching, proof: "k03.decision.batch",
+			contract: decisionContract, operation: "decideBatch", purpose: searching,
+			proof: fmt.Sprintf("k03.decision.batch read %d", hits),
 			share: 0.99, target: 20 * time.Millisecond, source: "K03 LLD 8", prepare: c.decidingMany,
 		},
 		{
