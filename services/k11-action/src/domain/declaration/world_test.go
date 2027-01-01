@@ -63,6 +63,7 @@ type world struct {
 
 	question decision.Question
 	needs    declaration.Needs
+	planned  declaration.Planned
 	order    declaration.Order
 	proven   []declaration.Declaration
 	ended    []declaration.Declaration
@@ -93,8 +94,8 @@ func newWorld(t *testing.T, rules ...*rulebook.Rule) *world {
 	}
 	made.desk = &declaration.Desk{
 		Installation: connected, Types: actiontype.Product(), Detector: detect.New(connected.Domains),
-		Tools: made, Catalogues: made, Rights: made, Limits: made, Books: made, Tokens: made, Proofs: made,
-		Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
+		Tools: made, Catalogues: made, Rights: made, Limits: made, Books: made, Adapters: made, Tokens: made,
+		Proofs: made, Records: made, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return noon },
 	}
 	return made
 }
@@ -199,6 +200,11 @@ func (w *world) Release(ctx context.Context, _ wire.ID) {
 
 func (w *world) InForce(context.Context, wire.Area) (*rulebook.Book, error) {
 	return w.book, w.ask("rules")
+}
+
+func (w *world) Check(_ context.Context, planned declaration.Planned) error {
+	w.planned = planned
+	return w.ask("adapter")
 }
 
 func (w *world) Issue(_ context.Context, order declaration.Order) (declaration.Token, error) {

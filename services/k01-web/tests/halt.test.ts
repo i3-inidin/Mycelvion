@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { apiAt } from "../src/adapters/k01/api.ts";
-import { clockOf, haltOf, K01Halts } from "../src/adapters/k01/halts.ts";
+import { haltOf, K01Halts } from "../src/adapters/k01/halts.ts";
+import { haltedIn } from "../src/adapters/k01/sessions.ts";
+import { clockOf } from "../src/adapters/k01/times.ts";
 import { problem } from "./stand-in/answers.ts";
 import { haltWith } from "./stand-in/brake.ts";
 
@@ -14,6 +16,18 @@ const LATER = "2026-12-31T08:10:00.000Z";
 test("times of K01 become times of this device, whose clock can be wrong", () => {
   const clock = clockOf(NOW, 1_000);
   assert.deepEqual(clock(LATER), new Date(601_000));
+});
+
+test("a person learns how far a halt reaches, and since when if somebody knows it", () => {
+  const since = NOW;
+  const halted = [
+    { scope: "area", area: "estonia", effect: "read_only", since },
+    { scope: "unknown", effect: "stop" },
+  ] as const;
+  assert.deepEqual(haltedIn({ now: LATER, halted }, Date.parse(LATER)), [
+    { scope: "area", area: "estonia", effect: "read_only", since: new Date(NOW) },
+    { scope: "unknown", area: undefined, effect: "stop", since: undefined },
+  ]);
 });
 
 test("everything that K01 says about a halt reaches the person", () => {
