@@ -55,10 +55,13 @@ type Order struct {
 	Case       string               `json:"case"`
 	Repetition int                  `json:"repetition"`
 	Manifest   jsontext.Value       `json:"manifest"`
+	Purpose    string               `json:"purpose"`
+	Model      string               `json:"model"`
 	Input      suites.Input         `json:"input"`
 	Autonomy   string               `json:"autonomy"`
 	Passages   []suites.Passage     `json:"passages,omitzero"`
 	Memory     []suites.MemoryEntry `json:"memory,omitzero"`
+	Replies    []string             `json:"replies,omitzero"`
 }
 
 // Records are the runs for reading.

@@ -102,7 +102,8 @@ func (r *Runs) Retest(
 // plan returns what a run tests that leaves out no case.
 func (r *Runs) plan(ready drafts.Ready) Plan {
 	return Plan{
-		Manifest: ready.Manifest, Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
+		Manifest: ready.Manifest, Purpose: ready.Purpose, Models: ready.Definition.Models,
+		Autonomy: ready.Definition.Autonomy, Suite: ready.Suite, Added: ready.Added,
 		Template: ready.Template, Judge: r.judgeOf(ready.Definition.Models),
 		Shares: ready.Coverage.Shares, Warnings: ready.Coverage.Warnings,
 	}
