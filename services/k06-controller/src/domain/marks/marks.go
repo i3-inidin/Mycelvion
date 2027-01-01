@@ -69,9 +69,17 @@ func (s Set) List() []Mark {
 }
 
 // Header returns the set as the crossings expect it in Mycelvion-Session.
-func (s Set) Header() string {
+func (s Set) Header() string { return s.parted("; ") }
+
+// Entry returns the set as entries in the evidence chain have it: like the header, but without the spaces,
+// which their field does not allow (K06 LLD 4).
+func (s Set) Entry() string { return s.parted(";") }
+
+// parted returns the three marks with something between them.
+func (s Set) parted(between string) string {
 	digits := map[bool]int{true: 1}
-	return fmt.Sprintf("ui=%d; sd=%d; ee=%d", digits[s.Untrusted], digits[s.Sensitive], digits[s.External])
+	return fmt.Sprintf("ui=%d%ssd=%d%see=%d",
+		digits[s.Untrusted], between, digits[s.Sensitive], between, digits[s.External])
 }
 
 // Refusal is the error of something that the rule of two does not let happen.

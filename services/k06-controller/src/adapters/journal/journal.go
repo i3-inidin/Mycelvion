@@ -71,7 +71,7 @@ type fields struct {
 func of(changed *session.Session, change session.Change) fields {
 	return fields{
 		Session: changed.ID, Agent: changed.Agent, Version: changed.Version, Mode: changed.Mode, Change: change,
-		Flags: changed.Marks.Header(),
+		Flags: changed.Marks.Entry(),
 	}
 }
 

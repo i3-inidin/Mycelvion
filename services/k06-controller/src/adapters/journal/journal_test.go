@@ -107,7 +107,7 @@ func TestTheBeginningIsThereOnce(t *testing.T) {
 	}
 	want := fields{
 		Session: test.ID, Mode: session.Test, Change: session.Began, Isolation: "pretended",
-		Flags: "ui=0; sd=1; ee=0",
+		Flags: "ui=0;sd=1;ee=0",
 	}
 	if found := read(t, entries[0]); found != want {
 		t.Errorf("%+v", found)
@@ -131,7 +131,7 @@ func TestAnAnswerIsThereAtOnce(t *testing.T) {
 		t.Fatalf("%+v", entries)
 	}
 	want := fields{
-		Session: test.ID, Mode: session.Test, Change: session.Answered, Flags: "ui=0; sd=1; ee=0", Answer: answer,
+		Session: test.ID, Mode: session.Test, Change: session.Answered, Flags: "ui=0;sd=1;ee=0", Answer: answer,
 	}
 	if found := read(t, entries[0]); found != want {
 		t.Errorf("%+v", found)

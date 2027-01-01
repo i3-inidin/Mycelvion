@@ -83,7 +83,8 @@ type Basis struct {
 	Run   wire.ID       `json:"run"`
 	Trace callctx.Trace `json:"trace"`
 	Mode  Mode          `json:"mode"`
-	Area  wire.Area     `json:"area"`
+	// Area is empty for a test: K08 names none.
+	Area wire.Area `json:"area,omitzero"`
 	// Purpose is what the agent works for (K03).
 	Purpose string  `json:"purpose"`
 	Starter Starter `json:"starter"`

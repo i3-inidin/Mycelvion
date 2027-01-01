@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/definition"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/library"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/refusal"
 )
 
 // Answers answers the contract k07.workflow.v1.
@@ -59,9 +60,9 @@ func person(token *callctx.Token) library.Person {
 // explain makes a problem of a refusal. Every other error stays as it is.
 func explain(err error) error {
 	if wrong, is := errors.AsType[definition.Problems](err); is {
-		err = library.Refuse(library.InvalidDefinition, wrong.Error())
+		err = refusal.New(refusal.InvalidDefinition, wrong.Error())
 	}
-	if refused, is := errors.AsType[*library.Refusal](err); is {
+	if refused, is := errors.AsType[*refusal.Refusal](err); is {
 		return Catalogue.New(string(refused.Reason), problem.WithDetail(refused.Detail), problem.WithCause(refused))
 	}
 	return err

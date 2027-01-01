@@ -4,13 +4,13 @@
 
 Runs admitted workflows with their steps, tasks for people and hooks. Design: [HLD](../../docs/components/K07-workflows-apps/hld.md), [LLD](../../docs/components/K07-workflows-apps/lld.md).
 
-People register definitions, which are checked here and kept and admitted in K04 (`registerDefinition`), and see which ones they may start (`listDefinitions`). Every other operation answers `k07.unavailable.not_built` until it is built: there are no runs yet, and nothing uses the connection with the engine.
+People register definitions, which are checked here and kept and admitted in K04 (`registerDefinition`), and see which ones they may start (`listDefinitions`). Every other operation answers `k07.unavailable.not_built` until it is built: there are no runs yet, and nothing uses the connection with the engine. `startRun` and the operations on tasks are among them, although the rules for inputs, messages and tasks exist (`src/domain/definition`, `src/domain/task`): nothing calls them until it is decided where a run keeps its state (K07 LLD 9).
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k07.workflow.v1` | 0.5 | provided |
+| `k07.workflow.v1` | 0.6 | provided |
 | `k07.events.v1` | 0.2 | published |
 | `k07.definition.v1` | 0.2 | read: what a definition may say |
 | `k04.registry.v1` | 0.11 | called: entries, versions and admissions of definitions |

@@ -77,6 +77,9 @@ func TestMarksLookAsTheContractsSay(t *testing.T) {
 	if header := set.Header(); header != "ui=1; sd=0; ee=1" {
 		t.Error(header)
 	}
+	if entry := set.Entry(); entry != "ui=1;sd=0;ee=1" {
+		t.Error(entry)
+	}
 	text, err := json.Marshal(set)
 	if err != nil || string(text) != `{"untrusted_input":true,"sensitive_data":false,"external_effect":true}` {
 		t.Errorf("%s, %v", text, err)
