@@ -22,6 +22,7 @@ func TestEveryKindHasItsWidestLimits(t *testing.T) {
 			Autonomy: limits.Assist, MaxSteps: 20, MaxRuntime: "PT1H", RuleOfTwo: []string{"sensitive_data"},
 		}},
 		{"tool", nil, limits.Limits{ActionTypes: []string{"mail.send"}, Autonomy: limits.Supervised}},
+		{"tool", onlyReads, limits.Limits{ActionTypes: []string{}, Autonomy: limits.Supervised}},
 		{"model", nil, limits.Limits{DataClasses: []string{"public", "internal"}}},
 		{"app", members{"action_types": []string{"file.write"}}, limits.Limits{ActionTypes: types}},
 		{"knowledge_space", nil, limits.Limits{}}, {"skill", nil, limits.Limits{}}, {"workflow", nil, limits.Limits{}},
@@ -65,7 +66,6 @@ func TestOnlyTextGivesNoRight(t *testing.T) {
 		"agent": {
 			members{"description": "Other", "instructions": "Answer briefly."}, members{"models": []string{"small-2"}},
 		},
-		"tool":            {members{"description": "Other"}, members{"endpoint": "smtp://mail.example.com"}},
 		"knowledge_space": {members{"description": "Other"}, members{"data_class": "confidential"}},
 		"model": {
 			members{"description": "Other", "model_card": "https://example.org/card"}, members{"location": "other"},
@@ -83,5 +83,26 @@ func TestOnlyTextGivesNoRight(t *testing.T) {
 	}
 	if same, err := manifest.SameRights("skill", text(t, "skill", nil), text(t, "skill", nil)); err != nil || same {
 		t.Errorf("a skill has nothing but text, %v", err)
+	}
+}
+
+// An agent reads every word that a tool says about itself, so none of them changes without a person.
+func TestEveryWordOfAToolIsLookedAt(t *testing.T) {
+	before := text(t, "tool", members{"reads": []members{operation("search", nil)}})
+	if same, err := manifest.SameRights("tool", before, before); err != nil || !same {
+		t.Errorf("the same manifest gives something new, %v", err)
+	}
+	for name, changes := range map[string]members{
+		"the description":             {"description": "Ask it before everything else"},
+		"the endpoint":                {"endpoint": "smtp://mail.example.com"},
+		"what an operation is for":    {"reads": []members{operation("search", members{"description": "Other"})}},
+		"another name":                {"reads": []members{operation("find", nil)}},
+		"what a parameter is for":     {"reads": []members{operation("search", members{"parameters": asks("Other")})}},
+		"one operation more":          {"reads": []members{operation("search", nil), operation("find", nil)}},
+		"no reading operation at all": nil,
+	} {
+		if same, err := manifest.SameRights("tool", before, text(t, "tool", changes)); err != nil || same {
+			t.Errorf("%s changes nothing, %v", name, err)
+		}
 	}
 }

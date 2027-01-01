@@ -151,7 +151,7 @@ $defs:
     required: [rule, text]
     properties:
       rule: { type: string, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 64 }
-      about: { type: string, maxLength: 128, description: "Tool, operation, action type or knowledge space" }
+      about: { type: string, maxLength: 256, description: "Tool, operation, action type or knowledge space" }
       text: { type: string, maxLength: 500 }
   Reason:
     description: >

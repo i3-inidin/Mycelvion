@@ -73,8 +73,9 @@ type content struct {
 	PeopleRelated  bool     `json:"people_related"`
 	AboutPeople    []string `json:"about_people"`
 
-	ToolClass string `json:"tool_class"`
-	Guardian  bool   `json:"guardian"`
+	ToolClass string    `json:"tool_class"`
+	Guardian  bool      `json:"guardian"`
+	Reads     []reading `json:"reads"`
 	Outcome   struct {
 		Guarantee string `json:"guarantee"`
 	} `json:"outcome"`
@@ -127,7 +128,7 @@ func (c content) of(kind string) (Manifest, error) {
 	case "agent":
 		return c.agent()
 	case "tool":
-		return Manifest{Limits: limits.Limits{ActionTypes: c.ActionTypes, Autonomy: c.ceiling()}}, nil
+		return c.tool()
 	case "skill":
 		parts := skill.FindStringSubmatch(c.Body)
 		if parts == nil {
