@@ -4,6 +4,7 @@ package deletions
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"time"
@@ -36,11 +37,12 @@ func Proof(cause string, object wire.ID, records []wire.ID) evidence.Entry {
 }
 
 // Erased returns the entry about a step of an erasure that a person has asked for. It names the request
-// and never the person.
-func Erased(request wire.ID, records []wire.ID, personal bool) evidence.Entry {
+// and never the person. The store is the wrapped key of their personal store, or nil when there is none. Somebody can
+// begin another store while the request goes on, and its end is a step of its own.
+func Erased(request wire.ID, records []wire.ID, store []byte) evidence.Entry {
 	return proof(map[string]any{
-		"cause": Erasure, "request": request, "records": len(records), "personal_store": personal,
-	}, records)
+		"cause": Erasure, "request": request, "records": len(records), "personal_store": store != nil,
+	}, records, store)
 }
 
 // Ended returns the entry about records whose time is over.
@@ -51,13 +53,30 @@ func Ended(records []wire.ID) evidence.Entry {
 // Left returns the entry about the personal store of somebody who has left. It names the process with
 // which K18 destroys their ring, and never the person.
 func Left(process wire.ID) evidence.Entry {
-	return proof(map[string]any{"cause": Leaving, "request": process, "personal_store": true}, nil)
+	return proof(map[string]any{"cause": Leaving, "request": process, "personal_store": true})
 }
 
-// proof returns an entry whose key stands for its fields and for the records behind them.
-func proof(fields map[string]any, records []wire.ID) evidence.Entry {
-	step := sha256.Sum256(fmt.Append(nil, fields, records))
-	return evidence.Entry{Type: "l.deletion", Key: hex.EncodeToString(step[:]), Fields: fields}
+// kind is the type of every entry about a deletion.
+const kind = "l.deletion"
+
+// proof returns an entry whose key stands for its fields and for what is behind them. It stands for the version of
+// the type as well: K13 refuses a repeat in another one, so a step that is repeated after an update can have a
+// second entry, but is never refused.
+func proof(fields map[string]any, behind ...any) evidence.Entry {
+	version := 0
+	if current, known := evidence.Types.EvidenceType(kind); known {
+		version = current.Version
+	}
+	step := sha256.Sum256(fmt.Append(nil, kind, "@", version, " ", fields, behind))
+	return evidence.Entry{Type: kind, Version: version, Key: hex.EncodeToString(step[:]), Fields: fields}
+}
+
+// Run returns the run to which the entry of a step belongs. It follows from the key and so from the step, and is the
+// same for every attempt. As an ID it is a UUIDv7, but its time is zero, because it stands for no moment.
+func Run(entry evidence.Entry) wire.ID {
+	sum := sha256.Sum256([]byte("run/" + entry.Key))
+	high, low := binary.BigEndian.Uint16(sum[:2])&0xfff, binary.BigEndian.Uint16(sum[2:4])&0x3fff
+	return wire.ID(fmt.Sprintf("00000000-0000-7%03x-%04x-%x", high, 0x8000|low, sum[4:10]))
 }
 
 // Night returns when the work of a night was due the last time.

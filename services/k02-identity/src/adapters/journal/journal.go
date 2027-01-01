@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,6 +52,12 @@ type Event struct {
 	// Proven events carry the reference of the entry.
 	Proven bool
 }
+
+// atOnce is how many entries K13 takes in one call (K13 LLD 3.1).
+const atOnce = 500
+
+// errNeverWaits says that an entry does not go through the outbox.
+var errNeverWaits = errors.New("such an entry is written at once and never waits in the outbox")
 
 // patience is how long a change may wait for its entry before K02 takes no more changes (K02 LLD 7.2).
 const patience = 5 * time.Minute
@@ -155,13 +162,43 @@ func (j *Journal) Prove(ctx context.Context, tx pgx.Tx, record Record) (wire.Evi
 	if err != nil {
 		return wire.EvidenceRef{}, err
 	}
-	proof, err := j.chain.Write(ctx, evidence.Entry{
-		Type: record.Type, Fields: record.Fields, Persons: record.Others, Principal: record.Person,
-	})
+	proof, err := j.chain.Write(ctx, record.entry())
 	if err != nil {
 		return wire.EvidenceRef{}, err
 	}
 	return proof, j.announce(ctx, tx, next, proof, time.Now())
+}
+
+// ProveAll does what Prove does for several records, in their order and with few calls. It returns the proof of
+// the last one.
+func (j *Journal) ProveAll(ctx context.Context, tx pgx.Tx, records []Record) (last wire.EvidenceRef, err error) {
+	next, entries := make([][]follower, len(records)), make([]evidence.Entry, len(records))
+	for index, record := range records {
+		if next[index], err = j.followers(record); err != nil {
+			return wire.EvidenceRef{}, err
+		}
+		entries[index] = record.entry()
+	}
+	proofs := make([]wire.EvidenceRef, 0, len(records))
+	for some := range slices.Chunk(entries, atOnce) {
+		written, err := j.chain.WriteAll(ctx, some)
+		if err != nil {
+			return wire.EvidenceRef{}, err
+		}
+		proofs = append(proofs, written...)
+	}
+	for index, proof := range proofs {
+		if err := j.announce(ctx, tx, next[index], proof, time.Now()); err != nil {
+			return wire.EvidenceRef{}, err
+		}
+		last = proof
+	}
+	return last, nil
+}
+
+// entry returns the entry of a record that somebody has decided or asked for.
+func (r Record) entry() evidence.Entry {
+	return evidence.Entry{Type: r.Type, Fields: r.Fields, Persons: r.Others, Principal: r.Person}
 }
 
 // followers returns the events of a record as they wait for the reference of its entry. One that its
@@ -198,8 +235,8 @@ func (j *Journal) announce(
 	return nil
 }
 
-// check returns the fields of a record's entry when they match the catalogue of evidence types, and the version
-// of the type that they fit.
+// check returns the fields of a record's entry when it may wait and they match the catalogue of evidence types, and
+// the version of the type that they fit.
 func check(record Record) (fields jsontext.Value, version int, err error) {
 	kind, known := evidence.Types.EvidenceType(record.Type)
 	if !known {
@@ -210,6 +247,9 @@ func check(record Record) (fields jsontext.Value, version int, err error) {
 	}
 	if err := kind.CheckFields(fields); err != nil {
 		return nil, 0, fmt.Errorf("fields of %s: %w", record.Type, err)
+	}
+	if !mayWait(record.Type, fields) {
+		return nil, 0, fmt.Errorf("%s: %w", record.Type, errNeverWaits)
 	}
 	return fields, kind.Version, nil
 }
@@ -229,6 +269,9 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, message outbox.Message) 
 	var entry waiting
 	if err := json.Unmarshal(message.Content, &entry); err != nil {
 		return fmt.Errorf("record in the outbox: %w", err)
+	}
+	if !mayWait(entry.Type, entry.Fields) {
+		return fmt.Errorf("record %s in the outbox, type %.80q: %w", message.ID, entry.Type, errNeverWaits)
 	}
 	ctx, cancel := callctx.With(ctx, callctx.Call{Purpose: entry.Purpose, Run: entry.Run, Trace: entry.Trace})
 	defer cancel()

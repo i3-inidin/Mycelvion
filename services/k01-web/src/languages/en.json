@@ -10,14 +10,22 @@
     "starting": "One moment, please.",
     "areas": {
       "here": "Area: {area}",
+      "elsewhere": "This page still shows the area {area}. You are in the area {other}.",
       "change": "Change the area",
       "heading": "Go on in another area",
       "gone": "Everything in this application now belongs to the area {area}. When you change it, that is gone in every tab, also what you have written and not sent.",
       "go_to": "Go to {area}",
+      "go_to_halted": "Go to {area}, which is halted",
       "moving": "The platform is changing to the area {area}.",
       "unknown": "It is not known yet whether you are in the area {area} or in {other}. The application is asking the platform.",
       "still_here": "You are still in the area {area}, not in {other}.",
       "paused": "If only the area {area} is paused, you can go on in another one."
+    },
+    "other_area": {
+      "where": "You are in the area {other} now, probably because of another tab or window. What you have entered here is for the area {area}, and it is still there. If you go back, your other tabs come along, and what you have written there and not sent is gone.",
+      "go_back": "Go back to {area}",
+      "go_on": "Go on in {other}",
+      "back": "You are in the area {area} again. Please send it once more."
     },
     "sign_in": "Sign in",
     "sign_out": "Sign out",
@@ -52,6 +60,18 @@
       "go_on": "Stay signed in",
       "going_on": "The platform is extending your session."
     }
+  },
+  "standstill": {
+    "installation": {
+      "stop": "Everything is halted. Only halts can be ordered and ended.",
+      "read_only": "All actions are halted. Asking and reading go on."
+    },
+    "area": {
+      "stop": "The area {area} is halted.",
+      "read_only": "All actions in the area {area} are halted. Asking and reading go on there."
+    },
+    "unknown": "At the moment nobody can say what is halted, so everything is.",
+    "since": "Since {time}."
   },
   "navigation": {
     "label": "Pages",
@@ -324,11 +344,79 @@
       "not_done": "Nothing has come of it. How it stands with the halt is above."
     }
   },
+  "order": {
+    "open": "Halt something",
+    "what": "What should stop?",
+    "choose": "Please choose",
+    "scope": {
+      "installation": "the whole installation",
+      "area": "the area {area}",
+      "agent": "an agent",
+      "tool": "a tool",
+      "action_type": "a type of action",
+      "task": "a task",
+      "token": "an action token",
+      "key": "a key"
+    },
+    "target": "Which one exactly?",
+    "target_hint": {
+      "agent": "The pseudonym of the agent. It begins with a- and has 26 more characters.",
+      "tool": "The name of the tool as the registry has it, for example erp-payments, without a version.",
+      "action_type": "For example mail.send",
+      "task": "The run of the task, not the ID of the task: the platform cannot tell you if you have mistaken one for the other.",
+      "token": "The ID of the token (jti)",
+      "key": "Purpose, name and version, for example k19.action-token/main@4"
+    },
+    "target_fault": {
+      "agent": "This is no pseudonym of an agent. The ID of its entry in the registry would stop nothing.",
+      "tool": "This is no name of a tool. The ID of its entry in the registry, or a version, would stop nothing.",
+      "action_type": "This is no type of action.",
+      "task": "This is no run of a task.",
+      "token": "This is no ID of a token.",
+      "key": "This is no name of a key with its version."
+    },
+    "effect": "What should stop there?",
+    "effects": {
+      "stop": "Everything",
+      "read_only": "Only actions; reading goes on"
+    },
+    "why": "Why?",
+    "text": "What has happened? (optional)",
+    "text_hint": "At most {longest} characters. Those who decide about the end of the halt read it. Please name no people.",
+    "too_long": "This is too long: at most {longest} characters are possible.",
+    "review": "Documented review (optional)",
+    "review_hint": "If somebody has documented a review, enter where it is, without spaces. Then the halt is in force at once, without a second person. The platform does not check it: you answer for it.",
+    "review_fault": "This cannot be the reference of a review. It has no spaces and at most 256 characters.",
+    "waiting": "A halt of the whole installation is already waiting for a second person, further down on this page. If you confirm that one, it is in force at once.",
+    "will": {
+      "stop": "This stops everything here: {what}.",
+      "read_only": "This stops all actions here: {what}. Reading goes on.",
+      "second": "It stops nothing until a second person confirms it within ten minutes."
+    },
+    "send": "Halt this now",
+    "sending": "The platform is taking your order.",
+    "uncertain": "It is not certain whether the halt is in force. Please send it again as it is: the platform takes it only once.",
+    "refused": "Most likely the platform does not take the name of what you want to halt, because it cannot be the name of such a thing. A halt of it would stop nothing. Please check what you have chosen and the name.",
+    "not_done": "Nothing has been halted by this.",
+    "done": {
+      "heading": "Your order: {what}",
+      "in_force": "The halt is in force since {time}.",
+      "confirms": "The halt is in force. Somebody else had ordered the same before, so your order has confirmed theirs. Their reason stays, not yours.",
+      "waits": "The halt stops nothing yet. A second person has to confirm it until {time}. Please tell somebody who may do that.",
+      "changed": "The platform had taken this order before. How it stands with the halt now is further down on this page."
+    },
+    "check": {
+      "found": "The platform knows what you have halted.",
+      "not_found": "The platform does not know what you have halted, or you may not see it. If the name is wrong, the halt stops nothing. Please check it.",
+      "not_checked": "Nobody has checked whether what you have halted exists. If the name is wrong, the halt stops nothing. Please check it."
+    },
+    "next": "Halt something else"
+  },
   "release": {
     "open": "End this halt",
     "comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and a new halt of the same or an anomaly there brings the whole halt back.",
     "all_comes_back": "After its end the halt is under observation for a while. Actions stay stopped until that is over, and any new halt or any anomaly brings the whole halt back.",
-    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force. If this page is a while old, please look again first: somebody can have agreed meanwhile.",
+    "first_of_two": "It takes two people. After you have agreed, a second person has ten minutes to agree too. Until then the halt stays in force.",
     "second_of_two": "Somebody has already agreed. Please read why before you agree too. The longer observation of the two counts.",
     "why": "Why can it end?",
     "why_hint": "{shortest} to {longest} characters. Everybody who may see this halt can read it, so please name no people.",
@@ -355,6 +443,7 @@
       "not_allowed": "You are not allowed to do this. If this is a mistake, your administrator can help.",
       "not_available_yet": "This part of the platform is not included in this version yet.",
       "not_supported": "This browser or the network in between is not supported. Please ask your administrator.",
+      "other_area": "The platform has refused this. You are not in the area any more that this page shows.",
       "other_session": "This page belongs to an earlier sign-in. Please load it again.",
       "paused": "The platform is paused. Please try again later.",
       "queued": "Your request is waiting for its turn. You do not have to do anything.",

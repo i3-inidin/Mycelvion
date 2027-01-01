@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
+- The stand-in for K13 can stop after a number of entries: `Chain.FailAfter`.
 - The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
@@ -54,8 +55,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
 - `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
-- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
 - `getBeginning` of the stand-in for K13, and `Chain.Begin`, which sets that time for a component under test with a clock of its own.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests; `Vault.RenewWrapping` gives it a new version during the halt.
 
 ### Changed
 
@@ -72,6 +73,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The issuer of `trusttest` answers as K02 does when it can remember no further proof of possession: `temporarily_unavailable`.
 - A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
 - After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
 - A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.

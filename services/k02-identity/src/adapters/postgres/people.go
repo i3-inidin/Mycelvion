@@ -164,7 +164,10 @@ func (d *Directory) Save(ctx context.Context, change directory.Change) (*directo
 				return err
 			}
 		}
-		return nil
+		if change.Before == nil {
+			return nil
+		}
+		return d.follow(ctx, tx, saved)
 	})
 	if store.Repeats(err, "person_subject") {
 		return nil, directory.ErrMeanwhile

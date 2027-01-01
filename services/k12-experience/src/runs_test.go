@@ -205,6 +205,27 @@ func TestOnlyThePersonRatesTheirRun(t *testing.T) {
 	}
 }
 
+// The person sends their feedback again in a new call, after the database has failed behind its proof.
+func TestAFeedbackIsProvenOnceAndRepeated(t *testing.T) {
+	s := start(t)
+	assistant, said := s.client("k05", anna), map[string]any{"class": "helpful"}
+	run, _, code := s.records(assistant, "one", answered())
+	if code != "" {
+		t.Fatal(code)
+	}
+	mend := s.breaks("feedback")
+	if _, code := s.rates(assistant, run, "two", said); code == "" || len(s.Chain.Entries("l.feedback")) != 1 {
+		t.Errorf("without the database: %q, proven is %v", code, s.Chain.Entries("l.feedback"))
+	}
+	mend()
+	if _, code := s.rates(assistant, run, "two", said); code != "" {
+		t.Errorf("the repeat: %q", code)
+	}
+	if proof := s.Chain.Only(t, "l.feedback"); proof.Run != run {
+		t.Errorf("the feedback about the run %s is proven in %s", run, proof.Run)
+	}
+}
+
 // What cannot be proven or sealed is not kept, and the caller hears why.
 func TestRecordingHaltsInsteadOfGuessing(t *testing.T) {
 	s := start(t)

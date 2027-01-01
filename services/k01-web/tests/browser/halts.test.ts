@@ -118,7 +118,7 @@ test("a consent that has arrived counts although its answer was lost", async (t)
   const { k01, page } = await open(t, (k01) => {
     k01.brake.halts = [haltWith(1)];
   });
-  k01.brake.losesNext = true;
+  k01.brake.losesAnswers = true;
   await agree(page);
   await page.getByText("The halt has been lifted and is now under observation.").waitFor();
   assert.equal(await page.getByRole("alert").count(), 0);
@@ -172,7 +172,7 @@ test("whoever learns that somebody has agreed reads why before they agree too", 
     k01.brake.halts = [haltWith(1, { scope: "installation" })];
   });
   await page.getByRole("button", { name: "End this halt" }).click();
-  await page.getByText("please look again first: somebody can have agreed meanwhile").waitFor();
+  await page.getByText("It takes two people.").waitFor();
   await page.getByLabel("Why can it end?").fill(WHY);
   const approvals = [{ author: OTHER, justification: "It was a drill.", approved: inTime(0) }];
   const release = { approvals, confirm_until: inTime(MINUTE), observation_minutes: 60 };

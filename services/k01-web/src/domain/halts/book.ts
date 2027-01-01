@@ -4,7 +4,16 @@ import { Changing } from "../changing.ts";
 import { Trouble, troubleIn, type TroubleText } from "../trouble.ts";
 import { groupOf, type Halt, hasSpoken, waitsUntil } from "./halt.ts";
 import type { Act, BookState, Failure, Found, Halts } from "./halts.ts";
+import { Ordering } from "./ordering.ts";
 import type { Consent } from "./release.ts";
+
+/** Who has to do with what becomes of halts. */
+export interface Neighbours {
+  /** A halt has changed, as far as the person has to do with it. */
+  changed(): void;
+  /** Returns what to tell the person, who can be in another area by now than the page shows. */
+  explain(trouble: Trouble): Promise<Trouble>;
+}
 
 /** Milliseconds after which the book looks when a time is over. K14 may need a moment for it. */
 const MARGIN = 1_000;
@@ -40,17 +49,28 @@ const EMPTY: BookState = {
 export class HaltBook {
   /** What there is to show now. */
   readonly state = new Changing<BookState>(EMPTY);
+  /** What the person wants to halt. */
+  readonly ordering: Ordering;
   /** The pseudonym of the person. */
   readonly person: string;
   readonly #halts: Halts;
+  readonly #neighbours: Neighbours;
   #isOpen = false;
   /** How many times something has changed that the application has learned outside of a look. */
   #changes = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(halts: Halts, person: string) {
+  constructor(halts: Halts, person: string, neighbours: Neighbours) {
     this.#halts = halts;
+    this.#neighbours = neighbours;
     this.person = person;
+    this.ordering = new Ordering({
+      send: (order, key) => this.#ask(() => halts.order(order, key)),
+      take: (halt) => {
+        this.#take(halt);
+        this.#wait();
+      },
+    });
   }
 
   /** Begins to show the halts. */
@@ -182,11 +202,20 @@ export class HaltBook {
     }
     this.#change({ open: act, failure: undefined, success: undefined });
     try {
-      this.#succeed(act, await work());
+      this.#succeed(act, await this.#ask(work));
     } catch (thrown) {
       await this.#fail(act, troubleIn(thrown));
     }
     this.#wait();
+  }
+
+  /** Asks for something, and finds out more about it if K01 has refused it. */
+  async #ask<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (thrown) {
+      throw await this.#neighbours.explain(troubleIn(thrown));
+    }
   }
 
   #succeed(act: Act, halt: Halt): void {
@@ -239,6 +268,7 @@ export class HaltBook {
       : [halt, ...halts];
     const lapsed = this.#lapsedIn(now);
     this.#change({ found: { halts: now, asOf, isComplete }, lapsed });
+    this.#neighbours.changed();
   }
 
   /**

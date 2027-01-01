@@ -17,7 +17,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/neighbourstest"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/tools"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
 )
 
 // name is that of the adapter in these tests, and unknown the message about an outcome that nobody knows.
@@ -61,7 +63,7 @@ func (s *stage) within() context.Context {
 }
 
 // way leads to a mail server behind a guardian.
-var way = execution.Way{
+var way = installation.Way{
 	Adapter: name, Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://k20-smtp.example.org:8465",
 	Guardian: "k20-smtp", IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
 }
@@ -75,9 +77,12 @@ var connection = neighbourstest.Connection{
 // mail returns a mail on its way.
 func mail() execution.Shipment {
 	return execution.Shipment{
-		Way: way, Execution: wire.NewID(), Action: "mail.send", Mode: "write", Target: neighbourstest.Mailbox,
-		Resource: "agents@example.org", Parameters: jsontext.Value(`{"body":"At noon?"}`),
-		Token: "a.b.c", Correlation: wire.NewID(), Key: string(wire.NewID()) + "/3",
+		Planned: declaration.Planned{
+			Way: way, Action: "mail.send", Target: neighbourstest.Mailbox, Resource: "agents@example.org",
+			Parameters: jsontext.Value(`{"body":"At noon?"}`),
+		},
+		Execution: wire.NewID(), Mode: "write", Token: "a.b.c", Correlation: wire.NewID(),
+		Key: string(wire.NewID()) + "/3",
 		Receipt: &jose.SignatureSet{
 			Payload: "bWFpbA", Signatures: []jose.SetSignature{{Protected: "one", Signature: "first"}},
 		},
@@ -116,7 +121,7 @@ func TestAnAdapterGetsEverythingItNeeds(t *testing.T) {
 // Before the token is used the adapter gets all that decides whether the action can be sent, and nothing else.
 func TestAnAdapterIsAskedAboutTheWholeAction(t *testing.T) {
 	s := open(t)
-	planned := mail()
+	planned := mail().Planned
 	if err := s.adapters.Check(s.within(), planned); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +149,7 @@ func same(one, other neighbourstest.Sent) bool {
 func TestTokenAndReceiptStayWithK11(t *testing.T) {
 	s := open(t)
 	sent := mail()
-	sent.Way = execution.Way{
+	sent.Way = installation.Way{
 		Adapter: name, Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://mail.example.org:465",
 	}
 	sent.Token, sent.Receipt, sent.Resource = "", nil, ""
@@ -183,7 +188,7 @@ func TestAnErrorOfAnAdapterMeansThatNothingWasSent(t *testing.T) {
 		s.adapter.Fail("performAction", reason)
 		s.adapter.Fail("checkTool", reason)
 		_, sending := s.adapters.Perform(s.within(), mail())
-		for _, err := range []error{sending, s.adapters.Check(s.within(), mail())} {
+		for _, err := range []error{sending, s.adapters.Check(s.within(), mail().Planned)} {
 			failure, known := problem.As(err)
 			if !known || failure.Code != wanted || failure.First().Code != "k11."+reason {
 				t.Errorf("%s: %v", reason, err)

@@ -6,6 +6,7 @@ mod call;
 #[cfg(feature = "local-issuer")]
 pub mod local_issuer;
 mod proof;
+mod replays;
 mod token;
 mod verifier;
 

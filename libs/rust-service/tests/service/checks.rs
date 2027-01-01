@@ -4,9 +4,10 @@ use std::future::{Ready, ready};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use bytes::Bytes;
 use http::header::{AUTHORIZATION, HOST};
-use http::{HeaderMap, HeaderValue, Method, StatusCode};
-use http_body_util::BodyExt;
+use http::{HeaderMap, HeaderValue, Method, Request as Message, StatusCode};
+use http_body_util::{BodyExt, Full};
 use mycelvion_callctx::local_issuer::{LocalIssuer, LocalKey, claims};
 use mycelvion_callctx::{Call, DEADLINE, PURPOSE, Pending, RUN, TRACE, TokenKeys, Verifier};
 use mycelvion_contract::{Catalogue, Cause, Problem};
@@ -123,6 +124,14 @@ async fn a_person_is_known_by_the_token() {
         verifier: Some(verifier(&issuer)),
         ..parts(&Arc::default())
     });
+    let message = for_person(&issuer);
+    let answer = server.answer(Some("k05"), message).await.into_body();
+    let answer = answer.collect().await.unwrap().to_bytes();
+    assert_eq!(answer, r#"{"text":"p-01j"}"#);
+}
+
+/// Returns a request with a token of a person and its proof.
+fn for_person(issuer: &LocalIssuer) -> Message<Full<Bytes>> {
     let caller = LocalKey::new("").unwrap();
     let token = issuer.issue(&claims(ISSUER, "k09", PERSON, &caller));
     let mut headers = HeaderMap::new();
@@ -132,9 +141,20 @@ async fn a_person_is_known_by_the_token() {
     headers.insert(HOST, HeaderValue::from_static("k09.test"));
     let mut message = get("/v1/notes/1");
     message.headers_mut().extend(headers);
-    let answer = server.answer(Some("k05"), message).await.into_body();
-    let answer = answer.collect().await.unwrap().to_bytes();
-    assert_eq!(answer, r#"{"text":"p-01j"}"#);
+    message
+}
+
+/// The token of such a call counts, so nobody may say that it does not: the caller would look for a
+/// fault of its own.
+#[tokio::test]
+async fn a_call_whose_proof_finds_no_place_is_refused_as_overload() {
+    let issuer = Arc::new(LocalIssuer::new().unwrap());
+    let server = server(Parts {
+        verifier: Some(verifier(&issuer).remembering(0)),
+        ..parts(&Arc::default())
+    });
+    let found = code(&server, "k05", for_person(&issuer)).await;
+    assert_eq!(found, "k09.unavailable.overloaded");
 }
 
 #[tokio::test]

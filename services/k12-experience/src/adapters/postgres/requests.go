@@ -20,7 +20,7 @@ const (
 	ofPerson = "(area, year, principal) IN (SELECT * FROM unnest($1::text[], $2::integer[], $3::bytea[]))"
 
 	recordsOf = "SELECT id::text FROM record WHERE " + ofPerson + " ORDER BY record.id LIMIT $4 FOR UPDATE"
-	storesOf  = "SELECT person FROM personal.store WHERE person = $1 FOR UPDATE"
+	storesOf  = "SELECT wrapped FROM personal.store WHERE person = $1 FOR UPDATE"
 
 	forgetStore   = "DELETE FROM personal.store WHERE person = $1"
 	forgetRatings = "DELETE FROM feedback WHERE record = ANY ($1::text[]::uuid[]) AND NOT latest"
@@ -47,12 +47,13 @@ WHERE ` + ofPerson + ` AND ($4 = '' OR id > nullif($4, '')::uuid) ORDER BY recor
 
 // Found is what there is about a person.
 type Found struct {
-	Records  []wire.ID
-	Personal bool
+	Records []wire.ID
+	// Store is the wrapped key of the personal store, which no other store has, or nil when there is none.
+	Store []byte
 }
 
 // Nothing reports that there is nothing.
-func (f Found) Nothing() bool { return len(f.Records) == 0 && !f.Personal }
+func (f Found) Nothing() bool { return len(f.Records) == 0 && f.Store == nil }
 
 // Periods returns the periods in which people have a hash.
 func Periods(ctx context.Context, tx pgx.Tx) ([]people.Period, error) {
@@ -76,9 +77,15 @@ func Find(
 	if found.Records, err = pgx.CollectRows(rows, pgx.RowTo[wire.ID]); err != nil {
 		return found, err
 	}
-	stores, err := tx.Exec(ctx, storesOf, string(person))
-	found.Personal = stores.RowsAffected() > 0
-	return found, err
+	if rows, err = tx.Query(ctx, storesOf, string(person)); err != nil {
+		return found, err
+	}
+	stores, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
+	if err != nil || len(stores) == 0 {
+		return found, err
+	}
+	found.Store = stores[0]
+	return found, nil
 }
 
 // Erase takes what was found of a person: the personal store goes, and what stays of the run records

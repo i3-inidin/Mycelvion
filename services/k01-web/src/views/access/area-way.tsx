@@ -55,8 +55,8 @@ export function AreaButton() {
 }
 
 /**
- * Tells somebody for whom something is paused that another area may not be. K01 does not say how
- * far a halt reaches, so this page does not claim to know it.
+ * Tells somebody for whom something is paused that another area may not be. An error does not say
+ * how far a halt reaches, and what the session says about it can be a minute old.
  */
 export function PausedNote() {
   const texts = useTexts().access.areas;

@@ -62,10 +62,11 @@ type world struct {
 	stopped *execution.Block
 
 	// planned is what the adapter was asked about, and sent what it got.
-	planned, sent execution.Shipment
-	begun         []execution.Execution
-	settled       []execution.Execution
-	recanted      []declaration.Declaration
+	planned  declaration.Planned
+	sent     execution.Shipment
+	begun    []execution.Execution
+	settled  []execution.Execution
+	recanted []declaration.Declaration
 }
 
 // newWorld returns a world in which a mail to Ben is allowed and everybody says yes.
@@ -244,10 +245,7 @@ func (w *world) Sign(_ context.Context, about execution.Execution) (execution.Re
 	return execution.Receipt{Signed: signed, Hash: wire.SHA256([]byte("receipt"))}, w.ask("receipt")
 }
 
-func (w *world) Check(_ context.Context, planned execution.Shipment) error {
-	if planned.Token != "" || planned.Receipt != nil {
-		w.t.Errorf("the token of %s leaves before it is used", planned.Action)
-	}
+func (w *world) Check(_ context.Context, planned declaration.Planned) error {
 	w.planned = planned
 	return w.ask("check")
 }
