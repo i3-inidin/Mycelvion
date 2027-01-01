@@ -31,7 +31,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
-| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
+| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked, `unavailable.deadline` if that took too long |
 | No halt covers the call | `halted.halt`, `halted.halt_state` |
 | A place is free | `unavailable.overloaded` |
 | Parameters and body match the contract, and what `Request.Decode` reads is well-formed, such as a whole number without a fraction | `invalid.request` |
@@ -39,6 +39,8 @@ A request passes these checks in this order; the first that fails gives the code
 | The component's own answer matches the contract | `internal.unexpected` |
 
 The caller learns only the class and a reference. An `invalid.request` also names the field, and never repeats what was in it. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain. Whoever names no run, because they call from outside, learns it from the header `Mycelvion-Run`.
+
+The work of a call ends a little before its deadline: a tenth of the time that was left when the call came, and at most 200 ms. So the caller still waits when the answer comes, and learns that the time was too short (`unavailable.deadline`). `Request.Call`, the context of the handler, the check of the token and all calls behind it have this earlier end. A handler that does not look at its context answers when it is ready. For a caller of `client` the code says whose time it was: `unavailable.deadline` when its own run had no more time, and the code of a failure of this provider (`Provider.Failure`) when the run had more and only the limit of the provider was over. The origin is the code of the provider in both cases, so that a provider that was too slow (`unavailable.deadline`), one that was full (`unavailable.overloaded`) and one that said nothing can be told apart.
 
 A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A handler that does something it cannot undo before its stream begins calls `Request.TakeStream` first; otherwise it could find at its end that the unit has no place for another stream. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. If the operation reduces problems for its callers (`Forms`), the event is reduced in the same way. For the client it is an error of the provider, as if the call had been refused.
 

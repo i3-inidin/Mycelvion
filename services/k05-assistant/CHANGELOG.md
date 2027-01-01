@@ -29,3 +29,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - One question whose end cannot be written no longer keeps the questions after it without theirs, and a clock that was ahead or is set back leaves none out as long as an instance runs.
 - After a restore, conversations that had ended before a loss in the evidence chain end again. The unit read only the epoch after the loss.
 - When the comparison with the evidence chain breaks off after a restore, or another instance starts meanwhile, no conversation is left out any more that had ended more than a day before.
+- The evidence chain names a component that was too slow while the answer had time left, such as `k03.unavailable.deadline`, and no longer the time of the answer.

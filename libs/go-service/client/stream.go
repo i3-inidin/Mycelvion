@@ -59,7 +59,7 @@ func (c *Client) Watch(
 		if err != nil {
 			return c.unreachable(ctx, errors.Join(err, context.Cause(ctx)))
 		}
-		if err := c.deliver(operation, event, onEvent); err != nil {
+		if err := c.deliver(ctx, operation, event, onEvent); err != nil {
 			return err
 		}
 	}
@@ -87,7 +87,8 @@ func (c *Client) open(
 
 // deliver checks an event and hands it on.
 func (c *Client) deliver(
-	operation *contract.Operation, event eventstream.Event, onEvent func(name string, data []byte) error,
+	ctx context.Context, operation *contract.Operation, event eventstream.Event,
+	onEvent func(name string, data []byte) error,
 ) error {
 	if _, known := operation.Events[event.Name]; !known {
 		return nil
@@ -102,5 +103,5 @@ func (c *Client) deliver(
 	if err != nil {
 		return c.badResponse(operation, err)
 	}
-	return c.refused(operation, received)
+	return c.refused(ctx, operation, received)
 }

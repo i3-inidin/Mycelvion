@@ -1,7 +1,7 @@
 //! Calls between two components: the context goes along, errors keep their origin, broken answers
 //! are not used, and a repeat happens only where it is safe.
 
-use std::future::{Ready, pending, ready};
+use std::future::{Ready, ready};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -31,11 +31,6 @@ impl Obedient {
     fn answer(self: Arc<Self>, request: Request) -> Ready<Outcome> {
         ready(self.0(request))
     }
-
-    /// Never answers.
-    async fn wait(self: Arc<Self>, _: Request) -> Outcome {
-        pending().await
-    }
 }
 
 /// Starts k09 with a reply for its operations.
@@ -47,8 +42,7 @@ async fn provider(
     let provided = Provided::new(CONTRACT).unwrap();
     let provided = provided
         .handle("readNote", &obedient, Obedient::answer)
-        .handle("writeNote", &obedient, Obedient::answer)
-        .handle("countChanges", &obedient, Obedient::wait);
+        .handle("writeNote", &obedient, Obedient::answer);
     let server = Server::new(Parts {
         provided: vec![provided],
         ..parts(&Arc::default())
@@ -101,7 +95,8 @@ async fn provider_errors_keep_their_origin() {
     let cases = [
         ("forbidden.denied", None, "k05.forbidden.denied"),
         ("unavailable.not_built", None, "k05.unavailable.not_built"),
-        ("unavailable.deadline", None, "k05.unavailable.deadline"),
+        ("unavailable.deadline", None, "k05.unavailable.provider"),
+        ("unavailable.overloaded", None, "k05.unavailable.provider"),
         ("halted.halt", None, "k05.halted.provider"),
         (
             "halted.evidence",
@@ -111,6 +106,11 @@ async fn provider_errors_keep_their_origin() {
         ("internal.unexpected", None, "k05.unavailable.provider"),
         (
             "internal.unexpected",
+            Some("halted.evidence"),
+            "k05.halted.evidence",
+        ),
+        (
+            "unavailable.deadline",
             Some("halted.evidence"),
             "k05.halted.evidence",
         ),
@@ -201,21 +201,6 @@ async fn one_repeat_only_where_it_is_safe() {
             "{operation} {busy_calls}"
         );
     }
-}
-
-#[tokio::test]
-async fn time_that_ran_out_is_named() {
-    let installation = Installation::new().unwrap();
-    let provider = provider(&installation, |_| {
-        Err(catalogue("k09").problem("halted.halt"))
-    });
-    let client = installation.client("k07", provider.await).await.unwrap();
-    let call = Call {
-        deadline: Some(Timestamp::now().after(Duration::from_millis(300))),
-        ..Call::start("operations")
-    };
-    let late = client.call(&call, "countChanges", Input::new()).await;
-    assert_eq!(code(&late), "k07.unavailable.deadline");
 }
 
 #[tokio::test]

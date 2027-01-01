@@ -53,12 +53,14 @@ impl Client {
         let operation = self.operation(call, operation)?;
         let attempt = self.attempt(call, operation);
         let call = attempt.call();
+        // The provider of a stream knows only the end of the run.
+        let ends_with_run = call.deadline.is_some();
         let opening = async {
             let answer = self.send(call, operation, &input, call.deadline).await?;
             let (head, body) = answer.into_parts();
             if is_error(head.status) {
                 let body = self.collect(call, operation, body).await?;
-                return Err(self.pass_on(operation, head.status, &head.headers, &body));
+                return Err(self.pass_on(operation, &head, &body, ends_with_run));
             }
             let checked = operation.check_stream(head.status, media_type(&head.headers));
             checked.map_err(|fault| self.bad_answer(operation, fault))?;

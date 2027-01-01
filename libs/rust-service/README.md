@@ -27,7 +27,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
-| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
+| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked, `unavailable.deadline` if that took too long |
 | No halt covers the call | the code of the `Gate`, e.g. `halted.halt` |
 | A place is free | `unavailable.overloaded` |
 | Parameters and body match the contract, and no whole number that `Request::read` reads is written like `2.0` | `invalid.request` |
@@ -35,6 +35,8 @@ A request passes these checks in this order; the first that fails gives the code
 | The component's own answer matches the contract | `internal.unexpected` |
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go to the `Recorder` before the answer leaves, unless the handler has already recorded them; if that fails, the answer is what the recorder returns, normally `halted.evidence`. Operations that also run during a halt are named with `Provided::during_halt`.
+
+The work of a call ends a little before its deadline: a tenth of the time that was left when the call came, and at most 200 ms. So the caller still waits when the answer comes, and learns that the time was too short (`unavailable.deadline`). `Request::call`, the check of the token and all calls behind it have this earlier end. For a caller that uses `Client` the code says whose time it was: `unavailable.deadline` when its own run had no more time, and the code of a failure of this provider (`Provider::failing_as`) when the run had more and only the limit of the provider was over. The origin is the code of the provider in both cases, so that a provider that was too slow (`unavailable.deadline`), one that was full (`unavailable.overloaded`) and one that said nothing can be told apart.
 
 Every unit has one operation more than its component: `getUnitHealth` says whether the unit is ready, since when, and for which components it waits ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 5.6). The unit answers it as soon as it has its certificate, also while its component starts, during a halt and without the trust kernel. A condition of readiness (`Health::add`) names a missing component through its error: a problem with a provider in it, as `Client`, `rust-store` and `rust-trust` return them (`Problem::with_provider`).
 

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use http::{HeaderMap, StatusCode};
+use http::response::Parts;
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Cause, Class, Operation, Problem};
 
@@ -61,15 +61,17 @@ impl Client {
             .because(reason)
     }
 
-    /// Turns the provider's error into one of the caller, keeping origin and hops.
+    /// Turns the provider's error into one of the caller, keeping origin and hops. A provider that
+    /// had less time than the run of the caller was too slow for the time it always gets. That is
+    /// its failure, whether it says so itself or stays silent.
     pub(super) fn pass_on(
         &self,
         operation: &Operation,
-        status: StatusCode,
-        headers: &HeaderMap,
+        head: &Parts,
         body: &[u8],
+        ends_with_run: bool,
     ) -> Problem {
-        let received = match Problem::read(status, headers, body) {
+        let received = match Problem::read(head.status, &head.headers, body) {
             Ok(received) => received,
             Err(error) => return self.bad_answer(operation, error),
         };
@@ -80,7 +82,9 @@ impl Client {
             // defect.
             Class::Invalid | Class::Conflict => "internal.unexpected",
             _ if received.has_reason("unavailable.not_built") => "unavailable.not_built",
-            _ if received.has_reason("unavailable.deadline") => "unavailable.deadline",
+            _ if ends_with_run && received.has_reason("unavailable.deadline") => {
+                "unavailable.deadline"
+            }
             Class::Halted if failure == PROVIDER => "halted.provider",
             _ => failure,
         };

@@ -94,11 +94,11 @@ func (c *Client) passOn(ctx context.Context, operation *contract.Operation, resp
 	if err != nil {
 		return c.badResponse(operation, err)
 	}
-	return c.refused(operation, received)
+	return c.refused(ctx, operation, received)
 }
 
 // refused turns a problem of the provider into one of the caller, keeping origin and hops.
-func (c *Client) refused(operation *contract.Operation, received *problem.Problem) error {
+func (c *Client) refused(ctx context.Context, operation *contract.Operation, received *problem.Problem) error {
 	reason := c.provider.Failure
 	switch {
 	case received.Class == problem.Forbidden:
@@ -108,12 +108,20 @@ func (c *Client) refused(operation *contract.Operation, received *problem.Proble
 		reason = "internal.unexpected"
 	case received.HasReason("unavailable.not_built"):
 		reason = "unavailable.not_built"
-	case received.HasReason("unavailable.deadline"):
+	case received.HasReason("unavailable.deadline") && endsWithRun(ctx):
 		reason = "unavailable.deadline"
 	case received.Class == problem.Halted && reason == "unavailable.provider":
 		reason = "halted.provider"
 	}
 	return c.catalogue.New(reason, problem.Via(c.provider.Workload, operation.ID, received))
+}
+
+// endsWithRun reports whether a provider had as much time as the run of the caller. Otherwise it was too slow
+// for the time it always gets. That is its failure, whether it says so itself or stays silent.
+func endsWithRun(ctx context.Context) bool {
+	call, _ := callctx.From(ctx)
+	end, limited := ctx.Deadline()
+	return limited && !call.Deadline.IsZero() && !end.Before(call.Deadline)
 }
 
 // declared reports an error answer in a form of the contract's own. If it has the problem as well, the way
