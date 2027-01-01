@@ -186,7 +186,9 @@ func unfit(model catalogue.Model, call Call, guide guidance) string {
 	return ""
 }
 
-// standing returns the models that nobody has withdrawn, neither themselves nor their provider.
+// standing returns the models that nobody has withdrawn, neither themselves nor their provider. It leaves out
+// those of a provider that is called a part of the installation and is none, because they would get texts that
+// must not leave.
 func standing(view *catalogue.View) []Offer {
 	providers := make(map[string]catalogue.Provider, len(view.Providers))
 	for _, provider := range view.Providers {
@@ -195,7 +197,8 @@ func standing(view *catalogue.View) []Offer {
 	var offers []Offer
 	for _, model := range view.Models {
 		provider, known := providers[model.Provider]
-		if known && provider.State != catalogue.Withdrawn && model.State != catalogue.Withdrawn {
+		if known && provider.State != catalogue.Withdrawn && model.State != catalogue.Withdrawn &&
+			!provider.Misplaced() {
 			offers = append(offers, Offer{Model: model, Provider: provider, DataClasses: model.DataClasses})
 		}
 	}

@@ -4,8 +4,11 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
@@ -114,6 +117,42 @@ func TestAnotherAddressWaitsForItsAdmission(t *testing.T) {
 		}
 	}
 	expect("with a narrower admission", "confidential")
+}
+
+// An entry from before that calls a host outside a part of the installation gets no text, and somebody learns of it.
+func TestAnOldEntryThatIsOnlyCalledLocalGetsNoCall(t *testing.T) {
+	stage := start(t)
+	stage.stock()
+	err := stage.database().Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE provider SET entry = entry - 'program' WHERE id = 'house'")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := func() bool {
+		return slices.ContainsFunc(stage.unit.Report().Notices, func(notice string) bool {
+			return strings.HasPrefix(notice, "providers") && strings.Contains(notice, "house")
+		})
+	}
+	if names, code := stage.usable("answer", "restricted"); code != "" || len(names) != 0 {
+		t.Errorf("usable are %v (%s)", names, code)
+	}
+	if !named() {
+		t.Errorf("the health report has %q", stage.unit.Report().Notices)
+	}
+	old := house()
+	old.Program = ""
+	if code := stage.changes(old, 1); code != "k10.invalid.request" {
+		t.Errorf("such an entry is taken: %q", code)
+	}
+	old.State = catalogue.Withdrawn
+	if code := stage.changes(old, 1); code != "" {
+		t.Errorf("such an entry cannot be withdrawn: %q", code)
+	}
+	if names, code := stage.usable("answer", "internal"); code != "" || len(names) != 2 || named() {
+		t.Errorf("usable are %v (%s), and the notice stays: %v", names, code, named())
+	}
 }
 
 // changes sends the next state of a provider as an administrator does, and returns why it was refused.

@@ -60,7 +60,7 @@ func (p Provider) fault() string {
 		return "endpoint is not the https address of a host"
 	case p.Program != "" && p.Location != local:
 		return "a program of the installation has the location local"
-	case p.Program == "" && p.Location == local:
+	case p.Misplaced():
 		return "a provider with the location local names the program of the installation in front of it"
 	case p.Program != "" && p.CredentialRef != "":
 		return "a program of the installation gets no credential"
@@ -69,6 +69,10 @@ func (p Provider) fault() string {
 	}
 	return ""
 }
+
+// Misplaced reports whether the provider counts as part of the installation although no program of the
+// installation is in front of it. Nobody can enter such a one today. An old one gets no call (K10 LLD 3.1).
+func (p Provider) Misplaced() bool { return p.Program == "" && p.Location == local }
 
 // fixed returns what makes the provider the one that it is, by the names of the fields. Whoever admits its
 // models in K04 has judged this.
