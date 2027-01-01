@@ -13,8 +13,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/refusal"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/suites"
-	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/templates"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
 //go:embed generated/k08.test-case.v1.json

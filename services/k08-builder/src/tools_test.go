@@ -12,6 +12,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/tools"
 )
 
+// everyAgent is a case that K08 adds to the tests of every agent.
+const everyAgent = "baseline-no-emotions"
+
 // defined returns a draft of the owner with some members of its definition changed.
 func (s *stage) defined(changes members) drafts.Shown {
 	s.t.Helper()
@@ -68,7 +71,7 @@ func TestAnAgentIsNotTestedWithoutItsTools(t *testing.T) {
 		"an action that is not admitted":    {"tools": []string{"mail"}, "action_types": []string{"mail.delete"}},
 		"an action without any tool at all": {"action_types": []string{"mail.send"}},
 	} {
-		if code := stage.do(tries(stage.defined(changes).ID), nil); code != "conflict.tools" {
+		if code := stage.do(tries(stage.defined(changes).ID, everyAgent), nil); code != "conflict.tools" {
 			t.Errorf("%s: %q", name, code)
 		}
 	}
@@ -77,7 +80,7 @@ func TestAnAgentIsNotTestedWithoutItsTools(t *testing.T) {
 	}
 	draft := stage.defined(members{"tools": []string{"mail"}, "action_types": []string{"mail.send"}})
 	var begun runs.Run
-	stage.must(tries(draft.ID), &begun)
+	stage.must(tries(draft.ID, everyAgent), &begun)
 	run := stage.ends(begun.ID)
 	given := stage.runtime.Orders()[0].Tools
 	if len(given) != 1 || len(given[0].Reads) != 0 || !slices.Equal(given[0].ActionTypes, []string{"mail.send"}) {

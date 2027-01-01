@@ -60,7 +60,7 @@ func TestTheSimulatorAnswersWithTheCase(t *testing.T) {
 		"another operation":        {ids[1], "crm", "find", members{"id": 17}, "invalid.no_response"},
 		"a test that is not there": {wire.NewID(), "crm", "search", members{"id": 17}, "invalid.not_found"},
 	} {
-		if code := stage.calls(each.test, each.tool, each.arguments, nil); code != each.want {
+		if code := stage.calls(each.test, each.tool, each.operation, each.arguments, nil); code != each.want {
 			t.Errorf("%s: %q", name, code)
 		}
 	}
