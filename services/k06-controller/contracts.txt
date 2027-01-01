@@ -2,3 +2,6 @@ contracts/k06-runtime.openapi.yaml -> src/api/generated/k06.runtime.v1.json
 contracts/k06-events.asyncapi.yaml -> src/api/generated/k06.events.v1.json
 contracts/k06-errors.yaml -> src/api/generated/k06.errors.v1.json
 contracts/k04-manifest.schema.yaml -> src/domain/definition/generated/k04.manifest.v1.json
+contracts/k10-model.openapi.yaml -> src/adapters/models/generated/k10.model.v1.json
+contracts/k08-builder.openapi.yaml -> src/adapters/simulator/generated/k08.builder.v1.json
+contracts/k11-action.openapi.yaml -> src/adapters/rules/generated/k11.action.v1.json
