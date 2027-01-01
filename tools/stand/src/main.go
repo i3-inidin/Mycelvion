@@ -32,7 +32,7 @@ stand [flags] check speed    measures how long a decision and an entry take
 stand [flags] check outages  checks what happens while a part of the platform is away
 stand [flags] check halts    measures how long a halt takes to stop every unit
 stand [flags] check revocations  measures how long somebody goes on who has lost the platform
-stand [flags] check restore  puts a backup back and looks at what is left of what happened after it
+stand [flags] check restore  puts a backup back, with and without a loss, and looks at what is left
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -82,7 +82,7 @@ func run(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
 	}
-	stand := containers.New(units, place, *tag, append(checks.Names(), checks.Former))
+	stand := containers.New(units, place, *tag, append(checks.Names(), checks.Former, containers.Entrance))
 	switch command := flags.Arg(0); command {
 	case "edges":
 		fmt.Print(units.Edges())

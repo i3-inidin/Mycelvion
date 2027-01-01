@@ -82,7 +82,7 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 - **Error chain** (ADR-0042): a component that ends its call because a provider failed keeps the first cause in `origin` and adds one entry to `hops`. K01 removes both before an answer leaves the installation.
 - **Error catalogue** (ADR-0042): the codes a component can return are listed in `contracts/<kNN>-errors.yaml` and in the shared [`error-reasons.yaml`](../contracts/error-reasons.yaml), each with its status, its one reaction (`abort`, `halt`, `wait_once`, `queue`, `person`), the message key for the person and the text for the administrator. Other codes are not returned.
 - **Answers are checked too:** the caller checks every answer against the contract and never uses one that does not match (`internal.bad_response`).
-- **Deadline** (ADR-0042): the header `Mycelvion-Deadline` (RFC 3339, UTC) says until when the caller can use the answer. A component that cannot finish in time does not start (`unavailable.deadline`).
+- **Deadline** (ADR-0042): the header `Mycelvion-Deadline` (RFC 3339, UTC) says until when the caller can use the answer. A component that cannot finish in time does not start (`unavailable.deadline`). Work that has begun ends a little before the deadline, by a tenth of the time that was left and at most 200 ms, so that the caller still gets this answer. It is not that of a full component (`unavailable.overloaded`). For the caller both are a failure of its provider, unless its own run has no time left; the origin says which of them it was.
 
 ## 6. CI checks
 

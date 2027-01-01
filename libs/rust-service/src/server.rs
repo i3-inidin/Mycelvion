@@ -5,6 +5,7 @@
 //! answer is checked against the contract before it is sent.
 
 mod admission;
+mod deadline;
 mod message;
 mod provided;
 mod refused;
@@ -237,18 +238,26 @@ impl Server {
             let _place = place;
             work.await
         });
-        let ended = match limit {
-            Some(limit) => timeout(limit, running).await,
-            None => Ok(running.await),
-        };
-        match ended {
-            Ok(Ok(outcome)) => outcome,
-            Ok(Err(panic)) => {
+        match self.within(limit, running).await? {
+            Ok(outcome) => outcome,
+            Err(panic) => {
                 error!(operation = visit.operation, "handler panicked");
                 Err(self.parts.catalogue.unexpected(panic))
             }
-            Err(late) => Err(self.problem("unavailable.deadline").because(late)),
         }
+    }
+
+    /// Waits for something no longer than a call has time.
+    async fn within<T>(
+        &self,
+        limit: Option<Duration>,
+        work: impl Future<Output = T>,
+    ) -> Result<T, Problem> {
+        let Some(limit) = limit else {
+            return Ok(work.await);
+        };
+        let ended = timeout(limit, work).await;
+        ended.map_err(|late| self.problem("unavailable.deadline").because(late))
     }
 
     fn problem(&self, code: &str) -> Problem {

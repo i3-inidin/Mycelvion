@@ -101,10 +101,13 @@ func (d *Desk) untilStop(ctx context.Context) (context.Context, context.CancelFu
 // waits any more.
 func (j *job) answer(ctx context.Context, listener asking.Listener) (*answers.Answer, error) {
 	defer j.leave()
-	limited, end := context.WithDeadline(ctx, j.until)
+	call := j.call
+	if call.Deadline.IsZero() || j.until.Before(call.Deadline) {
+		call.Deadline = j.until
+	}
+	limited, end := callctx.With(ctx, call)
 	j.work.Make(limited, listener)
 	end()
-	call := j.call
 	call.Deadline = time.Now().Add(endTime)
 	ctx, end = callctx.With(context.WithoutCancel(ctx), call)
 	defer end()

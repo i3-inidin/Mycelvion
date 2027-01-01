@@ -56,6 +56,33 @@ func TestAnAdmittedProviderStaysWhatItIs(t *testing.T) {
 	}
 }
 
+// The key of one host never goes to another, also not that of a provider out of use.
+func TestACredentialBelongsToOneProvider(t *testing.T) {
+	stage := start(t)
+	k01 := stage.as("k01", administrator)
+	first, second := provider("first"), provider("second")
+	first.CredentialRef = "secret/k10-adapter/first"
+	k01.add([]catalogue.Provider{first, second}, nil)
+	first.State = catalogue.Withdrawn
+	if code := stage.changes(first, 1); code != "" {
+		t.Fatal(code)
+	}
+	second.CredentialRef = first.CredentialRef
+	if code := stage.changes(second, 1); code != "k10.invalid.request" {
+		t.Errorf("a change to the credential of another provider: %q", code)
+	}
+	third := provider("third")
+	third.CredentialRef = first.CredentialRef
+	_, code := k01.call("addProvider", client.Input{Header: fresh(), Body: third}, nil)
+	if code != "k10.invalid.request" {
+		t.Errorf("a new provider with the credential of another one: %q", code)
+	}
+	first.State = catalogue.Available
+	if code := stage.changes(first, 2); code != "" {
+		t.Errorf("its own credential: %q", code)
+	}
+}
+
 func TestAnAdmittedModelStaysWhatItIs(t *testing.T) {
 	stage := start(t)
 	stage.stock()

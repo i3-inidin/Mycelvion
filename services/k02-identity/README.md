@@ -33,7 +33,7 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.5 | published |
 | `k02.scim.v1` | 0.3 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
-| `k02.configuration.v1` | 0.10 | read at the start |
+| `k02.configuration.v1` | 0.11 | read at the start |
 | `k04.registry.v1` | 0.11 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | – | requests of people, by the unit `token` through [go-privacy](../../libs/go-privacy/README.md) |
@@ -72,11 +72,14 @@ The configuration is a JSON document of the contract [`k02.configuration.v1`](..
   "areas": ["default"],
   "connections": [{ "id": "staff", "issuer": "https://idm.example.org/realms/staff" }],
   "services": [{ "name": "k09-sharepoint", "scopes": ["read:knowledge", "write:knowledge"] }],
-  "audiences": [{ "name": "k05", "for": ["k02", "k03", "k09", "k10", "k13"] }]
+  "audiences": [
+    { "name": "k02", "for": ["k03", "k04", "k13", "k17", "k18"] },
+    { "name": "k05", "for": ["k02", "k03", "k09", "k10", "k13"] }
+  ]
 }
 ```
 
-`audiences` says for which components each one gets tokens, by the name in its certificate. It changes with a release, not with a decision of the operator, and K02 does not start without it.
+`audiences` says for which components each one gets tokens, by the name in its certificate. It changes with a release, not with a decision of the operator, and K02 does not start without it, nor without its own entry with `k03`: it asks K03 about the rights of people.
 
 Update the list **before** the units of a new release start: a call that it lacks is refused with `invalid_target`. `mycelvion-installer audiences` writes it from the package of the release, and with `-document` it says what is missing in this document or too much ([k18-installer](../k18-installer/README.md)). While units of the release before still run, the list needs their entries as well.
 

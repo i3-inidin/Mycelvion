@@ -2,7 +2,7 @@
 # in front, e.g. k13.invalid.context. Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.reasons.v1
 x-mycelvion-consumers: [all]
-version: 0.5.0
+version: 0.6.0
 description: Reasons shared by every component; the component's own reasons are in its <kNN>-errors.yaml.
 errors:
   - code: invalid.context
@@ -143,8 +143,9 @@ errors:
     reaction: abort
     person_message: try_again_later
     admin_message: >
-      The remaining time of the run was too short for this operation, so it was not started.
-      Look for the slow step earlier in the same run.
+      The time the caller had left was too short for this operation, so it was not started, or it was
+      stopped on the way and may have done a part. Look for the slow step in the same run: before this
+      operation, or in what it waited for. A component without room for more work says overloaded.
     alert: warning
   - code: unavailable.not_built
     status: 501

@@ -79,6 +79,10 @@ func (c callers) equip(ctx context.Context) error {
 			return fmt.Errorf("the admission of %s: %w", each.ID, err)
 		}
 	}
+	// The catalogue takes changes only right after a sign-in, and the steps before can have taken longer.
+	if buyer, err = c.user(ctx, "model-admins-1", catalogueContract); err != nil {
+		return err
+	}
 	return buyer.buys(ctx)
 }
 

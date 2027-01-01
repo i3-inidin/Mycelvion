@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
@@ -24,6 +25,8 @@ const (
 	choosing = "chooseArea"
 	// proofHeader has the proof that a request comes from the web application itself.
 	proofHeader = "Mycelvion-CSRF"
+	// areaHeader has the area for which the application means a request.
+	areaHeader = "Mycelvion-Area"
 )
 
 // alone are the operations that need nobody but K01. They work also when K02 does not answer, so that the
@@ -131,7 +134,32 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 		return call, notOpen(err)
 	}
 	call.Token = token
-	return call, a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID)
+	if err := a.count(ctx, limit.Who{Person: token.Subject, Client: token.Client}, operation.ID); err != nil {
+		return call, err
+	}
+	return call, meantForHere(operation, request.Header.Get(areaHeader), token.Area)
+}
+
+// meantForHere refuses a request over a session that is meant for another area than that of its token, because
+// the person has gone on in another one in the meantime, e.g. in another tab (I-15). Tokens for components come
+// from this one, so a later change of the session changes nothing any more. The contract says which operations
+// look at the area.
+func meantForHere(operation *contract.Operation, meant string, here wire.Area) error {
+	switch {
+	case !namesArea(operation) || meant == string(here):
+		return nil
+	case meant == "":
+		return Catalogue.New("invalid.request", problem.WithDetail(areaHeader+" is missing"))
+	default:
+		return Catalogue.New("conflict.area")
+	}
+}
+
+// namesArea reports whether a request for an operation says for which area it is meant.
+func namesArea(operation *contract.Operation) bool {
+	return slices.ContainsFunc(operation.Parameters, func(each contract.Parameter) bool {
+		return each.In == "header" && each.Name == areaHeader
+	})
 }
 
 // withoutToken lets in who wants to go on with a session, in the same area or in another one. The handler gets
