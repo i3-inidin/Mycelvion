@@ -40,8 +40,10 @@ type stage struct {
 	units map[string][]string
 	// key and credential are the paths of files.
 	key, credential string
-	// name is the one for which K22 takes the credential, events the address of the event transport.
-	name, events string
+	// name is the one for which K22 takes the credential, database and events the addresses of the two servers.
+	name, database, events string
+	// execute carries out statements at the database server; servers sets it.
+	execute func(statements ...string)
 }
 
 // newStage returns an installation in which everything answers as it has to.
@@ -201,6 +203,9 @@ func (s *stage) description() string {
 		units = append(units, map[string]any{"workload": workload, "addresses": addresses})
 	}
 	content := map[string]any{"installation": "test", "units": units}
+	if s.database != "" {
+		content["database"] = s.database
+	}
 	if s.events != "" {
 		content["events"] = s.events
 	}

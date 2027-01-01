@@ -215,6 +215,18 @@ func (i *Installation) Independent() []Unit {
 	return alone
 }
 
+// Databases returns the workloads that have a database, in the order of the units. A unit that works with the
+// database of another one is not among them.
+func (i *Installation) Databases() []string {
+	var keepers []string
+	for _, unit := range i.Units {
+		if unit.Keeper == unit.Workload {
+			keepers = append(keepers, unit.Workload)
+		}
+	}
+	return keepers
+}
+
 // Edges describes all connections in the order of the units: who calls and follows whom, who comes in
 // from outside, and which contracts nobody provides yet.
 func (i *Installation) Edges() string {

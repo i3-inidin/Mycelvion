@@ -4,7 +4,7 @@
 
 Two commands for an installation, which a person starts:
 
-- `mycelvion-installer prepare` makes what the units need before they start ([K18 LLD part 5](../../docs/components/K18-keys-package-operations/lld-preparation.md)): so far the streams and consumers of the event transport. It says for each one whether it has made it, found it right or found it different, and names those that no unit needs. It changes and deletes nothing that is there.
+- `mycelvion-installer prepare` makes what the units need before they start ([K18 LLD part 5](../../docs/components/K18-keys-package-operations/lld-preparation.md)): databases with their logins and passwords, and the streams and consumers of the event transport. It says for each one whether it has made it, found it right or found it different, and names those that no unit needs. It changes and deletes nothing that is there.
 - `mycelvion-installer readiness` checks whether an installation has everything it needs (K18 LLD 5.5).
 
 The check runs after the installation and whenever something has changed at the IdP or in Microsoft 365. It goes through the items of the [installation guide](../../docs/operations/installation.md) and says for each one what it has found: `pass`, `fail` or `unknown`. An item that has not passed also says what somebody has to do, and in which steps of the guide. It repairs nothing, and it never guesses: what it could not see is `unknown`.
@@ -37,7 +37,7 @@ What the check of this version looks at: R-01, and what people confirm for R-12 
 
 ```
 go build -o mycelvion-installer ./src
-./mycelvion-installer prepare -bundle-key bundle-key.pem -credential setup -state setup.pem -package descriptions installation.json
+./mycelvion-installer prepare -bundle-key bundle-key.pem -credential setup -state setup.pem -package descriptions -passwords passwords -database-password administrator installation.json
 ./mycelvion-installer readiness -bundle-key bundle-key.pem -credential credential -report report.json installation.json
 ```
 
@@ -52,6 +52,7 @@ The file about the installation comes from whoever runs the units, best from the
     { "workload": "k22", "addresses": ["https://k22:8443"] },
     { "workload": "k14-halt", "addresses": ["https://k14-halt:8443", "https://k14-halt-1:8443", "https://k14-halt-2:8443"] }
   ],
+  "database": "k18-database:5432",
   "events": "k18-nats:4222"
 }
 ```
@@ -69,6 +70,10 @@ Options of `prepare`:
 | Option | Default | What it names |
 |---|---|---|
 | `-package` | – | Directory with the descriptions of the units and their contracts, from the package (K18 LLD 5.1). The root of the sources of a release is one as well |
+| `-passwords` | – | Directory for the passwords of the logins, each in `<unit>/password`. Name the same one every time |
+| `-database-user` | `postgres` | The administrator of the database server. It has to be a superuser |
+| `-database-password` | – | File with the password of this administrator. It is only read |
+| `-other-login` | – | A login of the database server that no unit needs but its operation does, such as that of a replica or of the monitoring. May be named several times |
 | `-replicas` | `1` | How many servers keep each stream: 1, or 3 in a cluster |
 | `-retention` | `168h` | How long events stay |
 | `-stream-bytes` | `1073741824` | The largest size of a stream; the oldest events go first |
@@ -93,7 +98,7 @@ Both write to the standard output. For another program the result is a number:
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests of `prepare` start NATS in a container. Those of `readiness` run the whole program against an installation inside the process, with real certificates and connections, and put something else in the place of a unit.
+`go test ./...` in this directory, with Docker: the tests of `prepare` start PostgreSQL and NATS in containers. Those of `readiness` run the whole program against an installation inside the process, with real certificates and connections, and put something else in the place of a unit.
 
 ## Configuration
 
@@ -102,11 +107,13 @@ None. Everything is on the command line.
 ## Operations
 
 - **When.** `prepare` runs before the units start for the first time and before every update; then a second start finds everything right. Each time somebody has K22 issue a new credential for `k18-setup`, because the certificate of the last time is valid for 24 hours at most.
-- **Before it takes the credential** `prepare` asks whether the event transport takes a connection at all. If not, it stops, and the credential is still good. Everything else shows only with the certificate; then the next start needs the file named by `-state` or a new credential.
-- **Not needed.** `prepare` calls a stream or a consumer `different` when no unit of this release needs it. In an update that is normal as long as a unit of the release before still runs. When it is gone, and nobody wants to go back to that release, delete the stream or the consumer with the tools of NATS; its events are gone then.
-- **What it says** begins with the installation, the time, the version of the program, the directory of the package and the server. The package has no version of its own yet; the program is from the same release. Keep the text: nothing else records a preparation.
-- **Different.** Nobody knows from outside whether the units can work with such a stream. Look at the settings that `prepare` names, and either call it with the limits that you want to keep or change the stream with the tools of NATS.
-- **Ways.** `prepare` needs a way to K22 and to the event transport. For the time of the check the program needs a way to every address in the file. No unit has such a way (K18 LLD 6.3), so whoever runs the units opens it for the check and closes it again.
+- **Before it takes the credential** `prepare` asks whether the database server and the event transport take a connection at all. If not, it stops, and the credential is still good. Everything else, such as a wrong password of the administrator, shows only with the certificate; then the next start needs the file named by `-state` or a new credential.
+- **Not needed.** `prepare` calls a stream, a consumer, a login or a database `different` when no unit of this release needs it. In an update that is normal as long as a unit of the release before still runs. When it is gone, and nobody wants to go back to that release, delete them with the tools of NATS and PostgreSQL; the events and the data in them are gone then. Name logins that belong to the operation of the server with `-other-login`.
+- **What it says** begins with the installation, the time, the version of the program, the directory of the package and the servers. The package has no version of its own yet; the program is from the same release. Keep the text: nothing else records a preparation.
+- **Different.** Nobody knows from outside whether the units can work with it. For a stream, look at the settings that `prepare` names, and either call it with the limits that you want to keep or change the stream with the tools of NATS. For a login or a database, find out who has changed it. When every login may connect to a database, the text has the statement that ends this. When a single other login may, take the right from it (`REVOKE CONNECT`), or the membership that gives it the right.
+- **The passwords.** Whoever runs the units gives each directory only to the units that work with this database, and nobody else. Back them up like every other secret of the installation: without the file of a login `prepare` stops, because it cannot get the password back and makes no new one.
+- **After a crash.** When a login is missing and its file is empty, incomplete or readable for others, `prepare` stops and says so. Delete the file and start again: no login needs it, and there is a new password then. When the login exists, never delete the file; put it back from a backup.
+- **Ways.** `prepare` needs a way to K22, to the database server and to the event transport. For the time of the check the program needs a way to every address in the file. No unit has such a way (K18 LLD 6.3), so whoever runs the units opens it for the check and closes it again.
 - **Time.** The check ends after five minutes at the latest. What it has not reached by then is `unknown`.
 - **A unit that is not ready** says since when, and for which other components it waits (K18 LLD 5.6). When many wait for the same one, look at that one first. A unit that waits for nobody has a reason of its own, and its log names it. The check does not wait: a unit that still starts is not ready.
 - **K22** has no operation for that. It proves its name at each of its addresses, and the certificate of the check shows that it works.
@@ -114,6 +121,10 @@ None. Everything is on the command line.
 
 ## Security notes
 
+- `prepare` makes the passwords with the randomness of the operating system (256 bits) and writes each one once, into a file that only its owner can read. The database server gets a verifier, never the password. No password is in the output, in an error or in a log.
+- Files of Windows have no such rights: there, whoever may read the directory of `-passwords` may read the passwords. Set its rights before the first start.
+- `prepare` signs in only at a server that asks for the password with SCRAM-SHA-256. When the rules of the server (`pg_hba.conf`) say `trust` or `password`, it sends none and says what to change.
+- The password of the administrator of the database server opens every database. `prepare` keeps it nowhere; take its file away afterwards.
 - `k18-setup`, the name of `prepare`, may make and change every stream, so it can reach every event. K22 gives out a credential for it only when somebody prepares an installation.
 - The certificate of the check has the name `k18-installer` and gives no rights beyond those that a contract gives a component of K18. It is in no database and has no user on the event transport.
 - The file named by `-state` contains the private key of a certificate. Only its owner can read it; delete it when the work is over.
