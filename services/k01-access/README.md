@@ -26,7 +26,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.17 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.18 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.2 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.14 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages` and `getAsset` is in the image |
 | `k02.identity.v1` | 0.28 | called: `pushAuthorization`, `token`, `endSession`, `listGroupMembers` for the role `incident-admins`, and `getAgent` for the agent of a halt; `authorize`, `callback` and `clientKeys` are passed on to K02 |

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.17.0"
+  version: "0.18.0"
   description: >
     Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
     translated into the internal calls of K02, K04, K05, K06, K09, K11, K12, K14, K16, K17 and K21 with a
