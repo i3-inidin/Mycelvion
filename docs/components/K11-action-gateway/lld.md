@@ -311,6 +311,16 @@ sequenceDiagram
   K11 keeps only a statement whose reason `h.execution` knows, because the entry about the outcome has to name it. Any other one, which can come only from a newer K20, is an error in the log, and the execution stays `unresolved`.
 
   The event names no epoch and needs none: the ID of a token never comes again, and a guardian that has lost its memory says `false` about the tokens of before (K20 LLD 2.8).
+- **The same request again** (same key, same body) gets the outcome of the first one and sends nothing. As long as the first one is at work, it gets `409 k11.conflict.execution_running`.
+- **Who sees an execution** (`getExecution`; `getDeclaration` names it, for an agent that has lost the answer):
+
+  | Who | What |
+  |---|---|
+  | The agent of the declaration, for the same person | The state, the receipt and the entry that proves the outcome. Never `block_reason`, or it could try its way around a guardian. Workflows (K07) get it, because a program reads it there and no model |
+  | The person for whom the agent has acted, without an agent | The same with `block_reason`, and while the outcome is unknown the parameters, if K11 has kept them (`unverifiable`, 2.4). `block_reason` beside `unresolved` is a statement of the guardian that came after the second attempt had begun: this attempt has sent nothing, the second one counts |
+  | Everybody else | There is none (`k11.invalid.not_found`) |
+
+  While the action is on its way, the state is `unresolved` without an entry and without a receipt, because nobody knows yet whether anything was sent. An outcome whose entries K13 has not taken is no answer either, but `k11.halted.evidence` (I-03).
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
 ### 4.1 Adapters
@@ -446,7 +456,7 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-2 | Detectors in K11 and K20 | Two independent implementations (Go here, Rust in K20) tested against one shared corpus (K20 LLD) |
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
 | L11-4 | A target reports success and its guardian that it has sent nothing (4). Only the log says so when the outcome was stored before. When the event came first, the log can miss it, if the instance stops right after it has stored the outcome; the execution then still waits for somebody as `unresolved` | An incident at K21 of its own type; the one for a target action after a block (5) comes from the observer only |
-| L11-5 | The proof of a block comes after the second attempt of an `idempotent` tool has begun (4) | The first execution stays `unresolved`, and nothing is sent again because of it. K11 keeps the statement; `getExecution` has to show it to the person who resolves the execution, once that operation is built |
+| L11-5 | The proof of a block comes after the second attempt of an `idempotent` tool has begun (4) | The first execution stays `unresolved`, and nothing is sent again because of it. K11 keeps the statement, and `getExecution` shows its reason to the person. The operation with which they resolve the execution has to take it into account |
 | L11-6 | That no request to the tool can hold a parameter shows only at the execution and costs the agent one of its two attempts (4.1) | Ask the adapter with `checkTool` at the declaration and in the dry run too, before K19 gives the token: then the attempt stays open for other parameters |
 
 ---
@@ -455,9 +465,9 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5), and rule documents can be read (3.2). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle of rules. A dry run (3.6) with another version of a rule document answers `not_built` too | Built part by part, the decision before what follows it |
+| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5), an allowed action can be executed and its outcome read (4), and rule documents can be read (3.2). Every other operation answers `not_built`: the decision about a referral, the resolution of an execution by a person, and the lifecycle of rules. A dry run (3.6) with another version of a rule document answers `not_built` too | Built part by part, the decision before what follows it |
 | The rules of an area (3.2) | Only the shipped rules are in force, in every area, and K11 itself takes them from its program. Nothing waits for a person yet: the only one of them that refers is about payments, and those are denied for now | Nobody can propose a rule yet, so the program and the database have the same ones |
-| Blocks of guardians (4) | K11 follows the events of K20 and keeps what proves a block. No execution uses it yet | It carries out no actions so far |
+| The people who answer for a tool see its executions (4, contract `k11.action.v1`) | Only the principal and the agent of the declaration do | Who answers for a tool stands in K04, and K11 does not read it yet. It comes with the resolution by a person, who needs it |
 | The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration and their dry run are refused with `not_built`, for `workflow.start` also a dry run without parameters | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | Every ticket has the principal as its requester (2, K03 LLD 3.2) | Every `ticket.create` is denied with the reason `requester_unknown`, in a dry run, at the declaration and again before the execution | K11 knows people by pseudonym only and cannot tell a ticket system yet who the requester is. K03 lets everybody open a ticket only because it is in their own name, so K11 sends none without it |
@@ -467,5 +477,5 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | K21 hears of a declaration for another step (3.1) | Only `system.refused` says it | The event is newer than this part of the code |
-| Adapters (4.1) | `k11-adapter-rest` is built, and no operation of the gateway uses it yet. It reaches tools only through a guardian, takes no attachments, and names no `target_ref`. The adapters for other protocols are not built | A tool without a guardian and one of class A follow later; what the answer of a tool calls the new object is different for each tool and needs a place in its manifest |
+| Adapters (4.1) | Only `k11-adapter-rest` is built. It reaches tools only through a guardian, takes no attachments, and names no `target_ref`. An action of another protocol, e.g. `mail.send`, can be declared, but its execution ends with `unavailable.target` before a token is used | A tool without a guardian and one of class A follow later; what the answer of a tool calls the new object is different for each tool and needs a place in its manifest |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |
