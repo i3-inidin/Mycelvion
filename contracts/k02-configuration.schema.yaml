@@ -1,12 +1,12 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k02.configuration:0.10"
+$id: "urn:mycelvion:contracts:k02.configuration:0.11"
 title: "K02 configuration of an installation (contract k02.configuration.v1)"
 description: >
   What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to
   the customer's IDM, the components over which people sign in, which component gets tokens for which
   others, those that may act without a person, and the rules for agents. One JSON document per
   installation, kept in version control and read when a unit starts. It never contains a secret.
-  Version 0.10.0. Licence AGPL-3.0-only.
+  Version 0.11.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.configuration.v1
 x-mycelvion-consumers: [k02]
 type: object
@@ -63,7 +63,8 @@ properties:
       Which component gets tokens for which others: for the person or agent behind a call, and on its own
       account (K02 LLD 5.4). K02 refuses every other exchange, and does not start without this list. The
       list follows from what each unit calls (k18.unit.v1), so it changes with a release and not with a
-      decision of the operator. Each component is listed once.
+      decision of the operator. Each component is listed once. K02 itself is one of them, because it asks
+      K03 about people; without k03 in its own entry it does not start either.
     type: array
     minItems: 1
     maxItems: 200
