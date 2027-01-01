@@ -6,7 +6,10 @@
 #   403 k01.forbidden.denied     they may not do it, or may not see halts at all
 #   503 k01.halted.undecided     nobody has decided whether they may do it: K03 or K13 is missing. Nothing
 #                                has changed; a halt stays in force
-#   503 k01.halted.keys          a release is not signed, because K18 is missing; the halt stays in force
+#   503 k01.halted.keys          at a release: it is not signed, because K18 is missing; the halt stays in force.
+#                                At every operation: K18 does not open the session, above all because its key
+#                                itself is halted. Nothing has changed. The person signs in again, and if that
+#                                fails in the same way, once more after five minutes
 #   503 k01.halted.halt_state    nobody can say what is halted: K14 has no majority or does not answer. After
 #                                an order, a confirmation or a release nobody knows whether K14 has taken it
 #   503 k01.halted.provider, k01.unavailable.provider and k01.unavailable.configuration
@@ -176,7 +179,9 @@ halts-halt-release:
       The halt goes into observation: actions stay stopped until observation_until, and a new halt or an
       anomaly makes it active again. A halt of the installation stays active until a second person has
       released it too within ten minutes; the first one gets k01.conflict.same_person when they try
-      again. System halts end only by themselves (k01.conflict.halt_state).
+      again. System halts end only by themselves (k01.conflict.halt_state). Whoever releases a halt reads it
+      right before (getHalt): one in observation can have come back to active under the same ID, for another
+      reason than the one on an old page.
     requestBody:
       required: true
       content:

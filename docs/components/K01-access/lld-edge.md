@@ -232,9 +232,10 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 
 **What everybody may know** is in the session (`halted`): whether the installation, or one of their areas, stands still, everything or only actions, and since when. It comes from the state that K01 follows, so it needs neither a role nor a token. It says neither who has ordered the halt nor why, not even the code of the reason: K14 shows people and texts only to whoever may order or release the halt (K14 LLD 3.2). Halts of single agents, tools and other parts are not there either; whoever uses one learns it then. When K01 has no current state, the scope is `unknown`, and everything counts as halted.
 
-**Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1) and adds only this:
+**Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1). This is different from other operations:
 
 - **The time by its clock** (`now`) in every answer, because the application counts down the ten minutes for the second person and the clock of the browser can be wrong.
+- **Before every release the application reads the halt** (`getHalt`) and shows it. A halt in observation can come back to `active` under the same ID (K14 LLD 2), so a page from before would release what somebody has just stopped again.
 - **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K14 refuses only what cannot be a target of its scope (K14 LLD 2), above all the ID of a registry entry in place of the ID of the tool. K01 asks K02 for an agent by its pseudonym and K04 for a tool by its `subject`, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
 
 **When it does not work,** the person has to know what holds now. So K01 says more here than about other components:
@@ -243,7 +244,8 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 |---|---|---|
 | `forbidden.denied` | They may not do this, or have no role for halts | Nothing has changed. Never an empty list: that would say that nothing is halted |
 | `halted.undecided` | K03 does not decide, or K13 does not take the entry about a refusal | Nothing has changed; a halt stays in force. Ordering can still work, with a role that K14 remembers |
-| `halted.keys` | K18 does not sign a release | The halt stays in force |
+| `halted.keys` at a release | K18 does not sign it | The halt stays in force |
+| `halted.keys` at every operation | K18 does not open the session, above all because the key `k01.data` itself is halted | Nothing has changed. `getSession` still shows the person as signed in, but the session leads nowhere any more: they sign in again. If that one fails in the same way, they do it once more after five minutes, because K01 seals with the data key that it has for up to that long (K18 LLD 4.1) |
 | `halted.halt_state` | K14 has no majority or gives no answer | Nobody can say what is halted, or whether K14 has taken the request. An order can be repeated with the same `Idempotency-Key`; before a second confirmation or release the application reads the halt |
 | `halted.provider`, `unavailable.provider`, `unavailable.configuration` | K02 gives no token (3.2) | Nothing has changed |
 | `conflict.same_person`, `conflict.halt_state`, `conflict.halt_limit`, `conflict.idempotency` | As in K14 | Nothing has changed; the application reads the halt again |
