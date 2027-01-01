@@ -18,7 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	chain "github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 )
@@ -239,9 +239,9 @@ func (c callers) recording(ctx context.Context) (func(context.Context) error, er
 	if err != nil {
 		return nil, err
 	}
-	writer := evidence.NewWriter(decider, calls, problem.Shared(decider))
+	writer := chain.NewWriter(decider, calls, problem.Shared(decider))
 	return func(ctx context.Context) error {
-		_, err := writer.Write(ctx, evidence.Entry{Type: "f.access", Fields: map[string]any{
+		_, err := writer.Write(ctx, chain.Entry{Type: "f.access", Fields: map[string]any{
 			"decision_id": wire.NewID(), "decision": "allowed", "action": "read", "policy_version": "stand",
 			"rules": []string{"default.read.source-rights-persons"}, "resource": "Document/speed",
 		}})
