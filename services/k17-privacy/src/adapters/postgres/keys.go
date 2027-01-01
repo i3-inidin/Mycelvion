@@ -82,6 +82,10 @@ func (r *Requests) keepers(ctx context.Context, kind requests.Kind) ([]requests.
 	if err != nil {
 		return nil, err
 	}
+	if began.After(r.Now()) {
+		r.Log.Warn("the evidence chain began at a time that is still to come, so a clock is or was wrong",
+			"reason", "it began at "+wire.At(began).String())
+	}
 	return requests.Since(r.Holders, began), nil
 }
 

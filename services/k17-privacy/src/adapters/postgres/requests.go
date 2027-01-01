@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -70,6 +71,7 @@ type Requests struct {
 	Beginning Beginning
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
+	Log     *slog.Logger
 }
 
 // Told marks in a transaction that the event of an opening is out.

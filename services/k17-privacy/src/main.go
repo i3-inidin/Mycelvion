@@ -130,7 +130,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 			Chain: entries, Keys: service.DualSigner(proof.Purpose), Installation: base.Name.Installation,
 			NotAsked: holders.NotAsked(),
 		},
-		Sources: sources, Beginning: entries,
+		Sources: sources, Beginning: entries, Log: base.Log,
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},
