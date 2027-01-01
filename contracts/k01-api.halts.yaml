@@ -10,7 +10,8 @@
 #   503 k01.halted.keys          at a release: it is not signed, because K18 is missing; the halt stays in force.
 #                                At every operation: K18 does not open the session; nothing has changed
 #   401 k01.forbidden.signed_out also when the key of the sessions itself is halted. The person signs in again,
-#                                and if that session ends at once as well, once more after five minutes
+#                                and if that session ends at once as well, once more after five minutes.
+#                                The sign-in itself can fail with 503 k01.halted.keys for up to five minutes
 #   503 k01.halted.halt_state    nobody can say what is halted: K14 has no majority or does not answer. After
 #                                an order, a confirmation or a release nobody knows whether K14 has taken it
 #   503 k01.halted.provider, k01.unavailable.provider and k01.unavailable.configuration

@@ -223,7 +223,7 @@ A test goes over all operations of both contracts. A new one of `k01.api.v1` is 
 | Nobody has used it for the time that the operator has chosen in K02, 30 min at most | Both count from the last token ("Rest" above) |
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
-| The key `k01.data` itself is halted | When K01 needs the next token, within 5 minutes for somebody who works: somebody else may have the key. During every other halt K18 opens the session (3.3) |
+| The key `k01.data` itself is halted | When K01 needs the next token: somebody else may have the key. For somebody who works this is within about 7.5 minutes, because K01 opens the session for up to 5 minutes more with the data key that it has, and gets the next token only when half of the life of the last one is over. During every other halt K18 opens the session (3.3) |
 
 K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. A session whose time was over before the person, or the page for them, signed out is `expired` as well: it had ended by time. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
 
@@ -262,6 +262,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 | `halted.undecided` | K03 does not decide, or K13 does not take the entry about a refusal | Nothing has changed; a halt stays in force. Ordering can still work, with a role that K14 remembers |
 | `halted.keys` at a release | K18 does not sign it | The halt stays in force |
 | `halted.keys` at every operation | K18 does not open the session: it does not answer, or K13 has not taken its journal for 15 minutes | Nothing has changed |
+| `halted.keys` during a sign-in | K18 does not open what K01 has kept about the sign-in: for the same reasons, or because the key `k01.data` itself is halted and another instance of K01 has still sealed it with the data key that it has | Nobody is signed in. They begin anew; with a halted key it works after five minutes at the latest |
 | `forbidden.signed_out` soon after a sign-in | The key `k01.data` itself is halted, and that ends every session that it has sealed (3.2) | Nothing has changed. They sign in again. If that one ends at once as well, they do it once more after five minutes, because K01 seals with the data key that it has for up to that long (K18 LLD 4.1) |
 | `halted.halt_state` | K14 has no majority or gives no answer | Nobody can say what is halted, or whether K14 has taken the request. An order can be repeated with the same `Idempotency-Key`; before a second confirmation or release the application reads the halt and shows it |
 | `halted.provider`, `unavailable.provider`, `unavailable.configuration` | K02 gives no token (3.2) | Nothing has changed |
