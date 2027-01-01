@@ -33,6 +33,10 @@ const valid = `{
   "services": [
     {"name": "k09-sharepoint", "scopes": ["read:knowledge"], "areas": ["works"]},
     {"name": "k12", "scopes": ["read:knowledge"]}
+  ],
+  "audiences": [
+    {"name": "k01-web", "for": ["k05", "k09"]},
+    {"name": "k09-sharepoint", "for": ["k10"]}
   ]
 }`
 
@@ -52,8 +56,25 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 	if err != nil || len(services["s-k09-sharepoint"].Areas) != 1 || len(services["s-k12"].Areas) != 2 {
 		t.Errorf("services %+v, %v", services, err)
 	}
-	if _, err := config.Parse([]byte(`{"areas": ["default"], "connections": []}`)); err != nil {
+	audiences, err := read.TokenAudiences()
+	if err != nil || len(audiences) != 2 || !slices.Equal(audiences["k01-web"], []string{"k05", "k09"}) {
+		t.Errorf("audiences %v, %v", audiences, err)
+	}
+	const smallest = `{"areas": ["default"], "connections": [], "audiences": [{"name": "k01", "for": ["k05"]}]}`
+	if _, err := config.Parse([]byte(smallest)); err != nil {
 		t.Errorf("without a connection: %v", err)
+	}
+}
+
+// Without the list no component could go on with the token of a person. K02 does not start then, and says what is
+// missing.
+func TestAConfigurationWithoutAudiencesIsRefusedByName(t *testing.T) {
+	for _, text := range []string{
+		`{"areas": ["default"], "connections": []}`, `{"areas": ["default"], "connections": [], "audiences": []}`,
+	} {
+		if _, err := config.Parse([]byte(text)); err == nil || !strings.Contains(err.Error(), "audiences") {
+			t.Errorf("%s: %v", text, err)
+		}
 	}
 }
 
@@ -152,6 +173,9 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"service of nobody":  {`"name": "k12"`, `"name": "wiki"`},
 		"no scope":           {`"scopes": ["read:knowledge"], "areas"`, `"scopes": [], "areas"`},
 		"scope without mode": {`"scopes": ["read:knowledge"], "areas"`, `"scopes": ["knowledge"], "areas"`},
+		"audiences twice":    {`{"name": "k09-sharepoint", "for"`, `{"name": "k01-web", "for"`},
+		"for a unit":         {`["k05", "k09"]`, `["k05", "k09-sharepoint"]`},
+		"for nobody":         {`["k05", "k09"]`, `[]`},
 		"token for too long": {`"2026-01-31"`, `"2999-01-31"`},
 		"token twice":        {strings.Repeat("1", 64), strings.Repeat("0", 64)},
 		"token not hashed":   {`"sha256:1111`, `"1111`},

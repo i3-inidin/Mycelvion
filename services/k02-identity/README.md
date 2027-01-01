@@ -33,7 +33,7 @@ The program runs as one of several units, which share a database. Each has a des
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.5 | published |
 | `k02.scim.v1` | 0.3 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
-| `k02.configuration.v1` | 0.9 | read at the start |
+| `k02.configuration.v1` | 0.10 | read at the start |
 | `k04.registry.v1` | 0.11 | called by the unit `token`: `checkAdmission`, `getVersion`, before an agent works |
 | `k03.decision.v1`, `k03.catalogues.v1` | – | called by the unit `token` through [go-trust](../../libs/go-trust/README.md), about administrators and about scopes |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | – | requests of people, by the unit `token` through [go-privacy](../../libs/go-privacy/README.md) |
@@ -71,9 +71,14 @@ The configuration is a JSON document of the contract [`k02.configuration.v1`](..
 {
   "areas": ["default"],
   "connections": [{ "id": "staff", "issuer": "https://idm.example.org/realms/staff" }],
-  "services": [{ "name": "k09-sharepoint", "scopes": ["read:knowledge", "write:knowledge"] }]
+  "services": [{ "name": "k09-sharepoint", "scopes": ["read:knowledge", "write:knowledge"] }],
+  "audiences": [{ "name": "k05", "for": ["k02", "k03", "k09", "k10", "k13"] }]
 }
 ```
+
+`audiences` says for which components each one gets tokens, by the name in its certificate. It changes with a release, not with a decision of the operator, and K02 does not start without it.
+
+Update the list **before** the units of a new release start: a call that it lacks is refused with `invalid_target`. No command prints it yet (K02 LLD, L02-25). Until then, take it from the descriptions of the release, the files `services/*/unit.json` and `services/*/unit.<part>.json`. Each one whose `calls` is not empty gives an entry: `name` is its `workload`, and `for` has the numbers of the contracts in `calls`, each once. For example, `"calls": ["k02.identity.v1", "k09.retrieval.v1"]` gives `["k02", "k09"]`. Such a list can name components that only take calls without a token; that permits a little more than needed, and nothing is missing.
 
 `services` lists the components that may act without a person, by the name in their certificate. A component that is not listed gets no token of its own.
 

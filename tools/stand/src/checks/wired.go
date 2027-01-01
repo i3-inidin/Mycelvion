@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 )
 
@@ -168,7 +169,8 @@ func (r *relay) Token(ctx context.Context, call callctx.Call, audience string) (
 }
 
 // fetch gets a new token. K01 has the session of the person; everybody else has been called with a token
-// and exchanges it for one for the next component (K02 LLD 5.3).
+// and exchanges it for one for the next component (K02 LLD 5.4). When K02 knows of no business between the two, it has
+// to refuse that. The unit refuses such a component before it looks at a token, so any one will do then.
 func (r *relay) fetch(ctx context.Context, call callctx.Call, audience string) (string, *jose.LocalSigner, error) {
 	if r.name == entrance {
 		return r.who.Token(ctx, call, audience)
@@ -186,5 +188,14 @@ func (r *relay) fetch(ctx context.Context, call callctx.Call, audience string) (
 		"grant_type": {furtherGrant}, "audience": {audience},
 		"subject_token": {given}, "subject_token_type": {accessType},
 	})
-	return text, own.key, err
+	if r.callers.stand.GivesTokens(r.name, audience) {
+		return text, own.key, err
+	}
+	switch {
+	case err == nil:
+		return "", nil, errors.New("K02 gives it, although it knows of no business between the two")
+	case tokens.Refusal(err) != "invalid_target":
+		return "", nil, err
+	}
+	return given, r.who.key, nil
 }
