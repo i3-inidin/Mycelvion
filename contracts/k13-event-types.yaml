@@ -1,18 +1,25 @@
 # Catalogue of evidence chain event types (contract k13.event-types.v1)
 # K13 LLD, section 2.2. K13 rejects fields not listed here.
 # Types of platform operations (K13, K14, K17, K18, system) are in k13-event-types.operations.yaml;
-# both files together form the catalogue.
+# both files together form the catalogue. The versions that only earlier releases wrote are in
+# k13-event-types.released.yaml.
 # Types: id, timestamp, hash, number, boolean, and
 #   code: a fixed value or an identifier, max. 64 characters;
 #   ref: a component reference with version, max. 256 characters, "@" only before a version number
 #     or a hash; ref_list: up to 200 of them;
 #   short_text: an identifier or a version, max. 64 characters, without spaces and "@".
 #   None of them is free text: all are ASCII without spaces, so names and addresses do not fit.
+#   A field type never changes, because every version with it would change; a new meaning gets a new name.
 # writers: the components that may write the type; "all" means every component. The name of a component
 #   stands for all of its units, except those that people outside the organisation reach.
 # exact: true = writers are names of units, as in their certificates, and no other unit of the component may
 #   write the type. It is for entries that somebody acts upon: a component that repeats after a restore what
 #   it has proven, or one that takes an entry as an order. A reader stops at an entry of anybody else.
+# next: the version that the next release will write, complete, with a higher number. K13 takes it already, and
+#   nobody writes it yet. A new type begins with "next" alone. Once a release has it, a change gets a new number.
+#   A type that ends is taken out, but not one whose entries somebody reads: it stays although nobody writes it.
+# k13_first: true = the exception. This release accepts a version and writes it at once, so K13 is updated first.
+#   It goes with the release after. An exact type cannot have it.
 # personal: true = may only appear under "persons" and is encrypted; there short_text is any text up
 #   to 64 characters.
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
