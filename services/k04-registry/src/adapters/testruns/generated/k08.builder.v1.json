@@ -2737,7 +2737,7 @@
       }
      },
      "tools_only_in_tests": {
-      "description": "Tools of the definition with which the agent can read in tests and not in operation, because K11 has no way for it yet (K04 LLD 2.1). An agent that needs one of them is not ready, whatever its tests say. Missing as tools\n",
+      "description": "Tools of the definition with which the agent can read in tests and not in operation, because there is no way for it yet (K04 LLD 2.1). An agent that needs one of them is not ready, whatever its tests say. Missing as tools\n",
       "type": "array",
       "items": {
        "$ref": "#/$defs/k11-action.ToolRef"
