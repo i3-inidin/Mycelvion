@@ -81,7 +81,8 @@ func (e Execution) Resolved(said Block, other Beside, at time.Time) (Execution, 
 		return e, nil
 	case e.answered(), e.State == Unresolved && e.Contradicted:
 		return e, ErrContradiction
-	case e.State != Unresolved, other.MayHaveActed:
+	case e.State != Unresolved, e.Doubted, other.MayHaveActed:
+		// That a doubted attempt has done nothing is known without the guardian.
 		return e, nil
 	case other.Followed:
 		return e, ErrFollowed
