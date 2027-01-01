@@ -28,6 +28,7 @@ const (
 
 // Task is a task of a run.
 type Task struct {
+	Run        wire.ID
 	Definition *definition.Definition
 	Step       *definition.Step
 	State      State

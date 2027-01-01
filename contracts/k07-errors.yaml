@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k07.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of the workflows (K07 LLD 6), also those that a run ends with. Codes that every component has are
   in error-reasons.yaml.
@@ -64,6 +64,17 @@ errors:
     admin_message: >
       The caller may not decide this task, because the run is their own or they decided an earlier
       step of it.
+    alert: none
+  - code: forbidden.action_denied
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      K11 does not allow an action of the run, so the run has ended. If the action was to be shown for a
+      decision, nobody has got the task. The step is in the run, and whoever administers the workflow
+      sees there why: the step of K11, its reason and the rules.
     alert: none
   - code: conflict.task_done
     status: 409
