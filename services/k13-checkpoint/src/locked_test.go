@@ -47,7 +47,7 @@ func TestWithoutARecordInK18TheUnitHalts(t *testing.T) {
 	unit := prepare(t)
 	unit.run()
 	unit.waitFor(3)
-	unit.kernel.Vault.Forget()
+	unit.kernel.Vault.ForgetSignatures()
 	unit.replace()
 	unit.becomes("halted", 3)
 	notices := strings.Join(unit.Report().Notices, "\n")

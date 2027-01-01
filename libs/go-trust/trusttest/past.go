@@ -37,8 +37,8 @@ type record struct {
 	at         wire.Timestamp
 }
 
-// Forget lets the journal lose every signature that was made so far, as after a restore.
-func (v *Vault) Forget() {
+// ForgetSignatures lets the journal lose every signature that was made so far, as after a restore.
+func (v *Vault) ForgetSignatures() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.records = nil

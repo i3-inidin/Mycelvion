@@ -67,7 +67,7 @@ func TestTheUnitGoesOnFromACheckpointByALockedKey(t *testing.T) {
 		t.Error(said)
 	}
 	unit.end()
-	unit.kernel.Vault.Forget()
+	unit.kernel.Vault.ForgetSignatures()
 	unit.run()
 	until(t, "k13.halted.checkpoint_key", unit.attempt("late"))
 	unit.healthIs(state{Acceptor: "halted", Log: "degraded"})

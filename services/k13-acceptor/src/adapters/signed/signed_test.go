@@ -122,7 +122,7 @@ func TestACheckpointByALockedKeyCountsWhenK18HasMadeIt(t *testing.T) {
 	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil || last != tree {
 		t.Errorf("%+v, %v", last, err)
 	}
-	kernel.Vault.Forget()
+	kernel.Vault.ForgetSignatures()
 	last, err := checkpoints.Latest(t.Context(), chain.Which{})
 	if !errors.Is(err, chain.ErrUnrecorded) || last != tree {
 		t.Errorf("without a record: %+v, %v", last, err)

@@ -96,7 +96,7 @@ func TestOnlyWhatOneCallHasSignedIsConfirmed(t *testing.T) {
 			t.Errorf("%s: %+v, %v", name, confirmed, err)
 		}
 	}
-	kernel.Vault.Forget()
+	kernel.Vault.ForgetSignatures()
 	if confirmed, err := past.Confirm(ctx, one); !errors.Is(err, jose.ErrUnconfirmed) {
 		t.Errorf("a journal without entries: %+v, %v", confirmed, err)
 	}
