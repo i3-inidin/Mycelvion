@@ -44,6 +44,9 @@ type Certificate struct {
 	// Evidence is where the evidence chain has the destruction. It can come later than Executed. Until then a restore
 	// of K18 can bring the ring back without anybody noticing, so only a certificate with it proves that data ends.
 	Evidence wire.EvidenceRef `json:"evidence"`
+	// Until is the last version of the ring for which the end of its data holds, also when K18 does not know
+	// the ring or this version: a restore can have lost them.
+	Until int64 `json:"until"`
 	// Text is the certificate as K18 has sent it, for those who verify its signature later.
 	Text string `json:"-"`
 }
