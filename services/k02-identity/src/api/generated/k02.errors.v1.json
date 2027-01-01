@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k02-errors.yaml by tools/contracts/generate.py",
  "contract": "k02.errors.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "all"
  ],
@@ -50,6 +50,15 @@
    "reaction": "abort",
    "person_message": "check_input",
    "admin_message": "A request for a sign-in names a connection to an IDM that the configuration does not have (k02.configuration.v1). Usually the link that the person has followed is wrong or older than a change of the configuration. If many people are concerned, look for the page or the message with this link.",
+   "alert": "none"
+  },
+  {
+   "code": "invalid.delegation",
+   "status": 400,
+   "title": "The delegation cannot be like this",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "Somebody wants to let an agent do more than the agent or its area allows, or for longer (K02 LLD part 5, 2). The detail names the rule.",
    "alert": "none"
   },
   {

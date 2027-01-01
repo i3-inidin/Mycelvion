@@ -58,7 +58,7 @@ func (f *fixture) encode(value any) string {
 // apply gives a command to both nodes.
 func (f *fixture) apply(command Command) Outcome {
 	f.Helper()
-	command.At = wire.At(f.now)
+	command.At, command.Form = wire.At(f.now), Form
 	var restored Book
 	var received Command
 	if err := json.Unmarshal([]byte(f.encode(&f.book)), &restored); err != nil {
@@ -105,7 +105,9 @@ func (f *fixture) order(person wire.Pseudonym, scope Scope, target string) Halt 
 func (f *fixture) installation() Halt {
 	f.Helper()
 	pending := f.order(anna, Installation, "")
-	return f.halted(f.apply(Command{Confirm: &Confirm{Halt: pending.ID, Cause: cause(bert)}}))
+	return f.halted(f.apply(Command{Confirm: &Confirm{
+		Halt: pending.ID, Revision: pending.Revision, Cause: cause(bert),
+	}}))
 }
 
 // approve lets a person agree to the release of a halt, with a statement if nobody else has to.
@@ -113,7 +115,7 @@ func (f *fixture) approve(person wire.Pseudonym, halt wire.ID, minutes int) Outc
 	f.Helper()
 	current, _ := f.book.Halt(halt)
 	approve := Approve{
-		Halt: halt, Before: current.Approvals(), Minutes: minutes, Cause: cause(person),
+		Halt: halt, Revision: current.Revision, Before: current.Approvals(), Minutes: minutes, Cause: cause(person),
 		Approval: Approval{Author: person, Justification: "the offers are corrected", Approved: wire.At(f.now)},
 	}
 	if len(approve.Before)+1 == current.Consents() {

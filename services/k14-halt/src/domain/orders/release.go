@@ -5,6 +5,7 @@ package orders
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -18,42 +19,65 @@ const statementType = "mycelvion.halt-release.v1"
 
 // Consent is a person's wish to end a halt.
 type Consent struct {
+	// Revision is that of the halt as the person has seen it.
+	Revision      int
 	Justification string
 	// Minutes is the length of the observation, or zero for the one that the operator has set.
 	Minutes int
 }
 
-// Release takes a person's consent. With the last one that is needed the observation begins.
+// Release takes a person's consent. With the last one that is needed the observation begins. When somebody
+// else has agreed in the same moment, K14 prepares the consent once more: two people who act together must
+// not hinder each other.
 func (s *Service) Release(
 	ctx context.Context, call callctx.Call, id wire.ID, consent Consent,
 ) (halts.Halt, error) {
+	for again := false; ; again = true {
+		approve, err := s.prepare(ctx, call, id, consent)
+		if err != nil {
+			return halts.Halt{}, err
+		}
+		halt, err := s.propose(ctx, halts.Command{Approve: approve})
+		if again || !errors.Is(err, halts.Changed) {
+			return halt, err
+		}
+	}
+}
+
+// prepare makes the command for a person's consent to the release of a halt as it is now.
+func (s *Service) prepare(
+	ctx context.Context, call callctx.Call, id wire.ID, consent Consent,
+) (*halts.Approve, error) {
 	halt, err := s.reachable(ctx, call, id)
 	if err != nil {
-		return halts.Halt{}, err
+		return nil, err
 	}
 	person, before := call.Token.Subject, halt.Approvals()
 	verdict, err := s.Authority.Decide(ctx, Question{ToRelease, subjectOf(&halt), len(before) > 0})
 	switch {
 	case err != nil:
-		return halts.Halt{}, err // no remembered role releases anything
+		return nil, err // no remembered role releases anything
 	case !verdict.Allowed:
-		return halts.Halt{}, denied(verdict)
+		return nil, denied(verdict)
 	}
 	if fault := halt.Refuses(person); fault != "" {
-		return halts.Halt{}, fault
+		return nil, fault
 	}
-	approve := halts.Approve{
-		Halt: id, Before: before, Minutes: s.minutes(&halt, consent.Minutes),
+	if halt.Revision != consent.Revision {
+		return nil, halts.Changed // K18 signs nothing that the book would refuse
+	}
+	approve := &halts.Approve{
+		Halt: id, Revision: consent.Revision, Before: before, Minutes: s.minutes(&halt, consent.Minutes),
 		Approval: halts.Approval{Author: person, Justification: consent.Justification, Approved: wire.Now()},
 		Cause:    causeOf(call, halts.ByDecision, person),
 	}
 	approve.Cause.Area, approve.Cause.Decision = call.Token.Area, verdict.Decision
 	if len(before)+1 == halt.Consents() {
-		if err := s.sign(ctx, &halt, &approve); err != nil {
-			return halts.Halt{}, err
+		if err := s.sign(ctx, &halt, approve); err != nil {
+			return nil, err
 		}
 	}
-	return s.propose(ctx, halts.Command{Approve: &approve})
+	return approve, nil
 }
 
 // minutes returns how long the halt will be observed: the longest time that anybody wants.
@@ -76,6 +100,7 @@ type statement struct {
 	Type               string         `json:"type"`
 	Installation       string         `json:"installation"`
 	Halt               wire.ID        `json:"halt"`
+	Revision           int            `json:"revision"`
 	Scope              halts.Scope    `json:"scope"`
 	Target             string         `json:"target,omitzero"`
 	Effect             halts.Effect   `json:"effect"`
@@ -95,7 +120,7 @@ type signed struct {
 func (s *Service) sign(ctx context.Context, halt *halts.Halt, approve *halts.Approve) error {
 	made := statement{
 		Type: statementType, Installation: s.Installation,
-		Halt: halt.ID, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
+		Halt: halt.ID, Revision: halt.Revision, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
 		ObservationMinutes: approve.Minutes, Issued: approve.Approval.Approved,
 	}
 	for _, approval := range slices.Concat(approve.Before, []halts.Approval{approve.Approval}) {

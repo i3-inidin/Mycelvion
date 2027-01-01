@@ -112,7 +112,7 @@ Every unit answers one question of other components itself: can you do your work
 | Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule. Then a person runs `mycelvion-installer prepare` with the new package, with a new credential for `k18-setup` (part 5, 1; [installation guide](../../operations/installation.md), 4) |
 | Databases | Only "expand, then contract": version n adds, version n+1 at the earliest removes. So n-1 keeps running on the new schema. |
 | Rollout | Component by component; health checks: readiness, error rate, contract probes, no gap in the K13 chain |
-| Rollback | Automatic by Flux if a health check fails for 10 minutes |
+| Rollback | Automatic by Flux if a health check fails for 10 minutes. Exception: the update of K14 to the halts with revisions is never rolled back, because the version before cannot read the new log and everything would halt (K14 LLD 3.8) |
 | Proof | Every update and rollback as a `k18.update.*` event in K13 |
 | Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
 
@@ -120,9 +120,9 @@ Every unit answers one question of other components itself: can you do your work
 
 **The order of the components does not matter**, neither for the update nor for a rollback, also of a single component. K13 takes the entries of the release before, of its own and of the next one ([K13 LLD 2.2](../K13-evidence-chain/lld.md)), and a caller that meets an older provider waits ([interface catalogue 2](../../02-interface-catalog.md)).
 
-**The exception** is a release that brings a new version of an entry and writes it at once, because the change cannot wait. The release says so. Then K13 is updated first, and the others follow when its health checks are through. K13 is not rolled back alone: the whole release goes back, and K13 last. Whatever carries out the update has to be able to do that; without it there is no such release.
+**The exception** is a release that brings a new version of an entry and writes it at once, because the change cannot wait. The release says so. Then K13 is updated first, and the others follow when its health checks are through. K13 is not rolled back alone: the whole release goes back, and K13 last. A type whose entries somebody reads cannot come in this way, because the older readers would stop at the new entries after that (K13 LLD 2.2). Whatever carries out the update has to be able to do that; without it there is no such release.
 
-None of this is built: neither the check of the jump nor the order of the exception, and K13 takes one version of each type (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
+K13 takes the entries of three releases, and CI compares the catalogue with that of the last one, which it finds by its tag (K13 LLD 2.2). After a release `tools/contracts/released.py --release` names it in the file of released versions. Until that is merged CI fails, on purpose. Neither the check of the jump nor the order of the exception is built (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
 
 ### 6.2 Backup and restore
 

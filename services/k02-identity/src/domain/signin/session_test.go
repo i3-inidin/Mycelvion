@@ -29,12 +29,12 @@ type shelf struct {
 
 // Start implements signin.Store.
 func (s *shelf) Start(
-	_ context.Context, session tokens.Session, code string, life time.Duration,
+	_ context.Context, begun tokens.Opened, code string, life time.Duration,
 ) (time.Time, error) {
 	if s.lost != nil {
 		return time.Time{}, s.lost
 	}
-	s.sessions[code] = session
+	s.sessions[code] = begun.Session
 	return time.Now().Add(life), nil
 }
 
@@ -115,12 +115,12 @@ func TestACodeIsWorthOneSession(t *testing.T) {
 	}
 }
 
-func TestASessionSaysHowLongItRests(t *testing.T) {
+func TestASessionSaysHowLongItRestsAndWhatProvesIt(t *testing.T) {
 	bench := newBench(t)
 	sessions, _ := bench.sessions()
 	holder, code := bench.code()
 	begun, err := sessions.Open(t.Context(), holder, code)
-	if err != nil || begun.Idle != time.Minute {
+	if err != nil || begun.Idle != time.Minute || begun.Assertion != bench.said.Assertion {
 		t.Fatalf("a new session: %+v, %v", begun, err)
 	}
 	if found, err := sessions.Use(t.Context(), begun.ID); err != nil || found.Idle != time.Minute {

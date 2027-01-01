@@ -24,8 +24,8 @@ const place = "contract.json"
 // everyone is the writer of types that any component may write.
 const everyone = "all"
 
-// ErrUnknown is wrapped by the error about an entry whose type is not in the catalogue, or only in another
-// version. Such an entry may be right; this program cannot say.
+// ErrUnknown is wrapped by the error about an entry whose type is not in the catalogue, or not in this
+// version. A later release can have written such an entry; this program cannot say.
 var ErrUnknown = errors.New("not in the catalogue of this program")
 
 var (
@@ -33,6 +33,8 @@ var (
 	packageContract []byte
 	//go:embed generated/k13.event-types.v1.json
 	typesContract []byte
+	//go:embed generated/k13.event-types.released.v1.json
+	releasedContract []byte
 )
 
 // Contracts are ready to check with.
@@ -41,7 +43,14 @@ type Contracts struct {
 	Version string
 
 	line  *jsonschema.Schema
-	types map[string]*entryType
+	types map[typeVersion]*entryType
+}
+
+// typeVersion is a version of a type. Its number means the same for good, so an entry is checked against the
+// version that it names, whichever release has written it (K13 LLD 5.3).
+type typeVersion struct {
+	name    string
+	version int
 }
 
 // entryType says who may write a type of entry, and with which fields.
@@ -64,6 +73,9 @@ type generated struct {
 	Schema  string         `json:"schema"`
 	Types   []*entryType   `json:"types"`
 	Schemas jsontext.Value `json:"schemas"`
+	// Next are versions that this release does not write yet, and Released those that only earlier ones wrote.
+	Next     []*entryType `json:"next"`
+	Released []*entryType `json:"released"`
 }
 
 // Load prepares the contracts of this program.
@@ -76,18 +88,29 @@ func Load() (*Contracts, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schema of a line: %w", err)
 	}
-	catalogue, compiler, err := read(typesContract)
-	if err != nil {
+	loaded := &Contracts{line: line, types: map[typeVersion]*entryType{}}
+	if loaded.Version, err = loaded.add(typesContract); err != nil {
 		return nil, err
 	}
-	loaded := &Contracts{Version: catalogue.Version, line: line, types: map[string]*entryType{}}
-	for _, each := range catalogue.Types {
-		if each.fields, err = compiler.Compile(place + "#/$defs/" + each.Fields); err != nil {
-			return nil, fmt.Errorf("schema of %s: %w", each.Name, err)
-		}
-		loaded.types[each.Name] = each
+	if _, err = loaded.add(releasedContract); err != nil {
+		return nil, err
 	}
 	return loaded, nil
+}
+
+// add prepares the types of a part of the catalogue and returns the version that it names.
+func (c *Contracts) add(text []byte) (string, error) {
+	part, compiler, err := read(text)
+	if err != nil {
+		return "", err
+	}
+	for _, each := range slices.Concat(part.Types, part.Next, part.Released) {
+		if each.fields, err = compiler.Compile(place + "#/$defs/" + each.Fields); err != nil {
+			return "", fmt.Errorf("schema of %s version %d: %w", each.Name, each.Version, err)
+		}
+		c.types[typeVersion{each.Name, each.Version}] = each
+	}
+	return part.Version, nil
 }
 
 // read returns a contract and a compiler that knows its schemas.
@@ -96,12 +119,15 @@ func read(text []byte) (generated, *jsonschema.Compiler, error) {
 	if err := json.Unmarshal(text, &contract); err != nil {
 		return generated{}, nil, fmt.Errorf("read a contract: %w", err)
 	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	if contract.Schemas == nil {
+		return contract, compiler, nil // the part has no types yet
+	}
 	schemas, err := jsonschema.UnmarshalJSON(bytes.NewReader(contract.Schemas))
 	if err != nil {
 		return generated{}, nil, fmt.Errorf("read schemas: %w", err)
 	}
-	compiler := jsonschema.NewCompiler()
-	compiler.AssertFormat()
 	if err := compiler.AddResource(place, schemas); err != nil {
 		return generated{}, nil, fmt.Errorf("read schemas: %w", err)
 	}
@@ -113,11 +139,17 @@ func (c *Contracts) CheckLine(text []byte) error {
 	return check(c.line, text)
 }
 
+// Knows reports whether the catalogue has the type of an entry in the version that the entry names. Of another
+// version nobody can say what its fields mean.
+func (c *Contracts) Knows(entry auditpackage.Entry) bool {
+	return c.types[typeVersion{entry.Type, entry.Version}] != nil
+}
+
 // CheckEntry checks that the writer of an entry may write its type, and that it says only what the type
 // allows (K13 LLD 5.3, 7).
 func (c *Contracts) CheckEntry(entry auditpackage.Entry, installation string) error {
-	known := c.types[entry.Type]
-	if known == nil || known.Version != entry.Version {
+	known := c.types[typeVersion{entry.Type, entry.Version}]
+	if known == nil {
 		return fmt.Errorf("type %.80s version %d: %w", entry.Type, entry.Version, ErrUnknown)
 	}
 	writer, ours := strings.CutPrefix(entry.Source, "spiffe://"+installation+"/")
@@ -147,8 +179,8 @@ func (t *entryType) mayWrite(unit string) bool {
 // MayHavePersonalParts reports whether an entry can have personal parts. Of a type that this program does
 // not know nobody can say that it cannot.
 func (c *Contracts) MayHavePersonalParts(entry auditpackage.Entry) bool {
-	known := c.types[entry.Type]
-	return known == nil || known.Version != entry.Version || known.Persons != ""
+	known := c.types[typeVersion{entry.Type, entry.Version}]
+	return known == nil || known.Persons != ""
 }
 
 // check checks a JSON text against a schema and names the places that do not match.

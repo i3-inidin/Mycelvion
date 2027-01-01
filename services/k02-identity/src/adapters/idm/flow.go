@@ -84,10 +84,12 @@ func (c *Connection) Complete(
 		return nil, err
 	}
 	made, err := c.statement(payload, attempt)
-	if err == nil {
-		c.log.InfoContext(ctx, "signature of the IDM accepted", "algorithm", algorithm)
+	if err != nil {
+		return nil, err
 	}
-	return made, err
+	made.Assertion = wire.SHA256([]byte(text))
+	c.log.InfoContext(ctx, "signature of the IDM accepted", "algorithm", algorithm)
+	return made, nil
 }
 
 // redeem exchanges a code for the id_token of the person. The IDM's other tokens are dropped: K02

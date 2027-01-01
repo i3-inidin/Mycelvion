@@ -74,18 +74,31 @@ type Draft struct {
 // Rules checks entries against a catalogue of event types.
 type Rules struct {
 	types *contract.Contract
+	parts []*contract.Contract
 }
 
-// NewRules returns the rules of a catalogue (k13.event-types.v1).
-func NewRules(types *contract.Contract) *Rules {
-	return &Rules{types}
+// NewRules returns the rules of a catalogue (k13.event-types.v1): the types, with the versions that this release
+// writes and the next ones, and the versions that only earlier releases wrote.
+func NewRules(types *contract.Contract, earlier ...*contract.Contract) *Rules {
+	return &Rules{types, append([]*contract.Contract{types}, earlier...)}
+}
+
+// kind returns the version of a type that an entry names. While the units of an installation are updated or rolled
+// back one by one, K13 takes what the release before, this one and the next one write (K13 LLD 2.2).
+func (r *Rules) kind(name string, version int) (*contract.EvidenceType, bool) {
+	for _, part := range r.parts {
+		if kind, known := part.EvidenceVersion(name, version); known {
+			return kind, !kind.Gone
+		}
+	}
+	return nil, false
 }
 
 // Check turns a submission into a draft or says why K13 does not take it. The reasons name fields and
 // never their values.
 func (r *Rules) Check(caller Caller, submission Submission) (Draft, error) {
-	kind, known := r.types.EvidenceType(submission.Type)
-	if !known || kind.Version != submission.Version {
+	kind, known := r.kind(submission.Type, submission.Version)
+	if !known {
 		return Draft{}, fmt.Errorf("%w: type or version is not in the catalogue", ErrField)
 	}
 	if !kind.AllowsWriter(caller.Name.Component) {
