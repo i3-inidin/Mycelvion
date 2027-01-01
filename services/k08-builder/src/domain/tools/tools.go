@@ -93,8 +93,8 @@ func Versions(admitted []Tool) []Tested {
 	return made
 }
 
-// OnlyInTests returns the tools with which an agent reads in tests and cannot read in operation: K11 has no way for
-// it yet (K04 LLD 2.1). Whoever builds that way takes this function away.
+// OnlyInTests returns the tools with which an agent reads in tests and cannot read in operation, because there is no
+// way for it yet (K04 LLD 2.1). Whoever builds that way takes this function away.
 func OnlyInTests(admitted []Tool) []string {
 	made := []string{}
 	for _, each := range admitted {
