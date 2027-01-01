@@ -27,6 +27,7 @@ type Configuration struct {
 	Clients     []Client     `json:"clients"`
 	Sessions    Sessions     `json:"sessions"`
 	Services    []Service    `json:"services"`
+	Audiences   []Audience   `json:"audiences"`
 	AgentRules  []AgentRules `json:"agent_rules"`
 }
 
@@ -120,6 +121,12 @@ type Service struct {
 	Areas  []wire.Area `json:"areas"`
 }
 
+// Audience is a component with the numbers of those for which it gets tokens.
+type Audience struct {
+	Name string   `json:"name"`
+	For  []string `json:"for"`
+}
+
 // Read returns the configuration from the file that the settings name.
 func Read(settings *config.Reader) (Configuration, error) {
 	text := settings.File("CONFIGURATION_FILE")
@@ -156,6 +163,9 @@ func Parse(text []byte) (Configuration, error) {
 		return Configuration{}, err
 	}
 	if _, err := read.TokenServices(); err != nil {
+		return Configuration{}, err
+	}
+	if _, err := read.TokenAudiences(); err != nil {
 		return Configuration{}, err
 	}
 	if _, err := read.SignInClients(); err != nil {

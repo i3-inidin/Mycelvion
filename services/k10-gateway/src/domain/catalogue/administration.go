@@ -5,6 +5,7 @@ package catalogue
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -23,8 +24,20 @@ const (
 	kindMeasured  = "measured"
 )
 
-// clockSkew is how far the clock of the quality runner may be ahead.
-const clockSkew = time.Minute
+const (
+	// clockSkew is how far the clock of the quality runner may be ahead.
+	clockSkew = time.Minute
+	// freshness is the highest age of the sign-in of whoever does more than to withdraw something.
+	freshness = 5 * time.Minute
+)
+
+// Base is what a change of an entry is based on.
+type Base struct {
+	// Revision is that of the entry as the person has seen it.
+	Revision int
+	// SignedIn is when they have signed in at the IDM.
+	SignedIn time.Time
+}
 
 // Change is a change of one entry of the catalogue.
 type Change struct {
@@ -55,6 +68,9 @@ type Records interface {
 	// Rules returns revision 0 for an area without rules.
 	Rules(ctx context.Context, area wire.Area) (Rules, error)
 	Names(ctx context.Context) (Names, error)
+	// Holder returns the provider that names a credential, also a withdrawn one, or nothing. Until the
+	// transaction ends no other provider gets one.
+	Holder(ctx context.Context, credential string) (string, error)
 
 	// The Keep functions store an entry; revision 1 is a new one. An ID that is taken is
 	// conflict.exists.
@@ -78,50 +94,15 @@ func NewAdministration(problems *problem.Catalogue) *Administration {
 	return &Administration{problems}
 }
 
-// AddProvider adds a provider.
-func (a *Administration) AddProvider(ctx context.Context, records Records, entry Provider) (*Provider, error) {
-	entry.Revision = 1
-	return a.keepProvider(ctx, records, entry, kindAdded)
-}
-
-// ChangeProvider replaces a provider as long as it still has the given revision.
-func (a *Administration) ChangeProvider(
-	ctx context.Context, records Records, entry Provider, revision int,
-) (*Provider, error) {
-	before, err := records.Provider(ctx, entry.ID)
-	if err != nil {
-		return nil, err
+// Freshly returns an error unless a person has signed in a short time ago. Whoever finds a computer that somebody
+// has left alone can then send nothing to a provider of their own. To take something out of use does not need it:
+// that must never wait.
+func (a *Administration) Freshly(signedIn time.Time) error {
+	if age := time.Since(signedIn); age > freshness {
+		return a.problems.New("forbidden.sign_in_age",
+			problem.WithCause(fmt.Errorf("the person has signed in %s ago", age.Round(time.Second))))
 	}
-	if before == nil {
-		return nil, a.problems.New("invalid.not_found")
-	}
-	if before.Revision != revision {
-		return nil, a.problems.New("conflict.revision")
-	}
-	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
-		return nil, err
-	}
-	entry.Revision = revision + 1
-	return a.keepProvider(ctx, records, entry, kindOf(before.State, entry.State))
-}
-
-// keepProvider checks, stores and proves a provider. To withdraw one works whatever is wrong with its entry.
-func (a *Administration) keepProvider(
-	ctx context.Context, records Records, entry Provider, kind string,
-) (*Provider, error) {
-	if entry.State == "" {
-		entry.State = Available
-	}
-	if fault := entry.fault(); fault != "" && kind != kindWithdrawn {
-		return nil, a.unfit(fault)
-	}
-	if err := records.KeepProvider(ctx, entry); err != nil {
-		return nil, err
-	}
-	return &entry, records.Prove(ctx, Change{
-		Object: objectProvider, ID: entry.ID, Kind: kind, Revision: entry.Revision, Entry: entry,
-		Events: []Event{{"k10.provider.changed", map[string]any{"provider": entry.ID, "state": entry.State}, true}},
-	})
+	return nil
 }
 
 // AddModel adds a model. It has no quality results yet, so only a rule or a call that names it can
@@ -131,9 +112,9 @@ func (a *Administration) AddModel(ctx context.Context, records Records, entry Mo
 	return a.keepModel(ctx, records, entry, kindAdded)
 }
 
-// ChangeModel replaces a model as long as it still has the given revision.
+// ChangeModel replaces a model as long as it still has the revision that the person has seen.
 func (a *Administration) ChangeModel(
-	ctx context.Context, records Records, entry Model, revision int,
+	ctx context.Context, records Records, entry Model, on Base,
 ) (*Model, error) {
 	before, err := records.Model(ctx, entry.ID)
 	if err != nil {
@@ -142,13 +123,18 @@ func (a *Administration) ChangeModel(
 	if before == nil {
 		return nil, a.problems.New("invalid.not_found")
 	}
-	if before.Revision != revision {
+	if before.Revision != on.Revision {
 		return nil, a.problems.New("conflict.revision")
 	}
 	if err := a.remains(before.fixed(), entry.fixed()); err != nil {
 		return nil, err
 	}
-	entry.Revision = revision + 1
+	if !before.onlyWithdrawnBy(entry) {
+		if err := a.Freshly(on.SignedIn); err != nil {
+			return nil, err
+		}
+	}
+	entry.Revision = on.Revision + 1
 	return a.keepModel(ctx, records, entry, kindOf(before.State, entry.State))
 }
 
@@ -180,8 +166,8 @@ func (a *Administration) keepModel(
 	})
 }
 
-// Record adds the result of a test set. The routing uses it from then on, so it is a change of the
-// model like any other.
+// Record adds the result of a test set. The routing uses it from then on, so it is proven like a change. The
+// revision stays: it is for people, and who withdraws a model must not be late because it was measured.
 func (a *Administration) Record(ctx context.Context, records Records, model string, result Result) (*Model, error) {
 	before, err := records.Model(ctx, model)
 	if err != nil {
@@ -198,11 +184,6 @@ func (a *Administration) Record(ctx context.Context, records Records, model stri
 		return nil, a.problems.New("conflict.revision")
 	}
 	if err := records.KeepResult(ctx, model, result); err != nil {
-		return nil, err
-	}
-	next := *before
-	next.Revision++
-	if err := records.KeepModel(ctx, next); err != nil {
 		return nil, err
 	}
 	kept, err := records.Model(ctx, model)

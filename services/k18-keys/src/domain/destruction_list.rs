@@ -39,6 +39,16 @@ impl Extent {
     }
 }
 
+/// The end of a ring whose data ends. It holds for all versions up to a number, also for those that
+/// K18 did not know: a restore can have lost them, and another one can bring them back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct End {
+    /// The hash of the name that the references of the ring have before the version.
+    pub ring: Hash,
+    /// The last number.
+    pub until: u32,
+}
+
 /// What the evidence chain says about a destruction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proven {
@@ -49,7 +59,11 @@ pub struct Proven {
     /// The hash of the reference of every version. Entries stay for good and the name of a ring has
     /// the pseudonym of its holder, so the names are not there. When a whole ring is destroyed, the
     /// versions that it had lost before are among them, because its end holds for them, too.
+    /// It is there, also empty, when K18 knew of none.
     pub keys: Vec<Hash>,
+    /// The end of the ring, when its data ends. An entry of an earlier version does not have it.
+    #[serde(flatten)]
+    pub end: Option<End>,
     /// Why.
     pub reason: Reason,
 }
@@ -65,8 +79,18 @@ impl Proven {
                 Subject::Key(_) => Extent::Key,
             },
             keys: versions.iter().map(hash).collect(),
+            end: content.until.map(|until| End {
+                ring: Hash::sha256(content.subject.key().as_bytes()),
+                until,
+            }),
             reason: content.reason,
         }
+    }
+
+    /// Reports whether it says for which keys it holds.
+    #[must_use]
+    pub fn names_keys(&self) -> bool {
+        self.end.is_some() || !self.keys.is_empty()
     }
 }
 
@@ -93,6 +117,9 @@ pub struct Listed {
     pub certificate: Id,
     /// How much of the key was destroyed.
     pub extent: Extent,
+    /// For a ring whose data ended, the last number for which that holds. An entry of an earlier
+    /// version does not say it.
+    pub until: Option<u32>,
     /// Why.
     pub reason: Reason,
 }
@@ -176,9 +203,13 @@ pub trait DestructionList: Send + Sync {
     /// Reports whether the list has something about a certificate.
     fn knows<'a>(&'a self, certificate: &'a Id) -> Pending<'a, Result<bool, Refusal>>;
 
-    /// Returns what the list says about a version. One that ended a whole ring to end its data
-    /// counts more than the others, and of the same kind the first one.
-    fn find<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<Option<Listed>, Refusal>>;
+    /// Reports whether a version is one that the list names, or one of a ring whose data has ended
+    /// up to this number or a later one. Nobody needs to know the version for that.
+    fn is_ended<'a>(&'a self, version: &'a KeyRef) -> Pending<'a, Result<bool, Refusal>>;
+
+    /// Returns up to which number the data of the ring with this key has ended, by the list and by
+    /// the certificates of this database. A new version needs a higher one.
+    fn ended_until<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Option<u32>, Refusal>>;
 }
 
 #[cfg(test)]

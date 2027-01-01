@@ -11,7 +11,7 @@ use super::{DestroyOrder, Facade};
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
 use crate::domain::destruction::Subject;
-use crate::domain::destruction_list::{Repeat, Returned, hash};
+use crate::domain::destruction_list::{Listed, Repeat, Returned, hash};
 use crate::domain::journal::Record;
 use crate::domain::rules::{Operation, Rule};
 
@@ -199,29 +199,39 @@ impl Facade {
     }
 
     /// Begins another destruction of what a restore has brought back. Nobody asks for legal holds:
-    /// that was done before the first one. The instance that keeps house finishes it.
+    /// that was done before the first one. It holds up to the same number as the first one, because
+    /// a later version is a ring that somebody has made since. The instance that keeps house
+    /// finishes it.
     async fn destroy_again(&self, returned: Returned, subject: Subject) -> Result<(), Refusal> {
         let versions: Vec<u32> = returned
             .versions
             .iter()
             .filter_map(KeyRef::version)
             .collect();
+        let Listed {
+            certificate,
+            reason,
+            until,
+            ..
+        } = returned.listed;
+        let highest = versions.iter().max().copied();
+        let until = until.or(highest).filter(|_| reason.ends_data());
         let mut order = DestroyOrder {
             subject,
-            reason: returned.listed.reason,
-            request: returned.listed.certificate,
+            reason,
+            request: certificate,
             hold_checked: None,
         };
         let mut record = Record::of(&own_call(), Operation::Destroy.name());
         record.keys = returned.versions;
-        let begun = self.begin(&order, &mut record).await;
+        let begun = self.begin(&order, until, &mut record).await;
         let begun = self.noted(record.clone(), begun).await?;
         let is_there = |version| begun.content.versions.contains(version);
         if !versions.iter().all(is_there) {
             // The list can learn of a version later than of the others. The order for those has the
             // name of the certificate already, so this one needs a name of its own.
             order.request = Id::generate();
-            let begun = self.begin(&order, &mut record).await;
+            let begun = self.begin(&order, until, &mut record).await;
             self.noted(record, begun).await?;
         }
         Ok(())

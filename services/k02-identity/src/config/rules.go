@@ -116,3 +116,15 @@ func (c Configuration) TokenServices() (tokens.Services, error) {
 	}
 	return tokens.NewServices(listed...)
 }
+
+// TokenAudiences returns which component gets tokens for which others.
+func (c Configuration) TokenAudiences() (tokens.Audiences, error) {
+	audiences := make(tokens.Audiences, len(c.Audiences))
+	for _, each := range c.Audiences {
+		if audiences[each.Name] != nil {
+			return nil, fmt.Errorf("the audiences of %q are listed twice", each.Name)
+		}
+		audiences[each.Name] = each.For
+	}
+	return audiences, nil
+}

@@ -35,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- **A component gets tokens only for the components that it calls.** The configuration lists them (`audiences`, `k02.configuration.v1` 0.10.0), and K02 refuses every other exchange with `invalid_target`. Before, every component with a token of a person got further ones for any component. **Add the list before the update:** without it the new version does not start, and its log names `audiences`. The README says how to get the list from the descriptions of the units.
 - When `scim` is taken out of the configuration, the sign-ins keep those people current whom SCIM has brought.
 - From the outbox K02 proves only what it has done by itself: changes of people, comparisons, and the ends of delegations that follow from something else. Any other entry there stops it, so nobody who can write into the database gets an erasure or a decision proven.
 

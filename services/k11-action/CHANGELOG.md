@@ -31,6 +31,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The unit does not start with a target whose resource no action could ever name, because it is not in the Unicode form NFC.
 - What no request to the tool can hold showed only at the execution and cost the agent one of its two attempts. Now K11 asks the adapter at the declaration and in the dry run, before there is a token or a question to a person, and the attempt stays open (`k11.action.v1` 0.16).
 - A dry run for an agent in a test took it for a person who acts alone: nobody compared its autonomy with that of the tool, the rules saw the purpose of the test, and the answer did not say so. Now K06 has to say both (`under_test`), and the answer names `agent` in `unchecked` when a rule looks at it (`k11.action.v1` 0.14).
 - A second attempt that did nothing no longer says that its step has failed when nobody knows what the first one did: it ends as `unresolved`.
@@ -40,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - No action reaches a target of the principal's own (`self`) as long as its adapter does not learn who that is: it is denied with the reason `owner_unknown` (`k11.action.v1` 0.13).
 - A declaration of a service account for a target `self` names no owner. K03 knows only people as owners and refused the question, so the agent got an internal error instead of a decision.
 - An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.
+- A decision and a dry run really end after 30 seconds, with `unavailable.deadline`. Before, only what one component was asked had an end, and the whole could take longer than its caller waited. A decision that is already in the evidence chain is stored even when time ends right then; before, the attempt stayed open and was decided once more.
 
 ### Changed
 

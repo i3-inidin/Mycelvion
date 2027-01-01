@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k10.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.6.0
+version: 0.7.0
 description: >
   Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
   error-reasons.yaml. The last ones tell the gateway why a call to a provider failed; a caller of
@@ -27,6 +27,17 @@ errors:
     admin_message: >
       K16 refused the reservation for every model that meets the quality floor. See the budgets of
       the person and the area in K16.
+    alert: none
+  - code: forbidden.sign_in_age
+    status: 403
+    title: A new sign-in is needed
+    reaction: person
+    evidence: true
+    person_message: sign_in
+    admin_message: >
+      A change of providers, models or routing rules needs a sign-in at the IDM that is at most five minutes old
+      (K10 LLD 5.1), and this one is older. Only to withdraw a provider or a model needs none. This request has
+      changed nothing. The person signs in again and repeats the step.
     alert: none
   - code: forbidden.step
     status: 403

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -72,7 +73,7 @@ func (a *administration) addProvider(ctx context.Context, request *server.Reques
 	if err := request.Decode(&entry); err != nil {
 		return nil, err
 	}
-	return a.change(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
+	return a.open(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
 		return created(a.changes.AddProvider(ctx, records, entry))
 	})
 }
@@ -83,12 +84,12 @@ func (a *administration) changeProvider(ctx context.Context, request *server.Req
 	if err := request.Decode(&entry); err != nil {
 		return nil, err
 	}
-	revision, err := revisionFor(request, "provider", entry.ID)
+	on, err := baseFor(request, "provider", entry.ID)
 	if err != nil {
 		return nil, err
 	}
 	return a.change(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
-		return ok(a.changes.ChangeProvider(ctx, records, entry, revision))
+		return ok(a.changes.ChangeProvider(ctx, records, entry, on))
 	})
 }
 
@@ -122,7 +123,7 @@ func (a *administration) addModel(ctx context.Context, request *server.Request) 
 	if err := request.Decode(&entry); err != nil {
 		return nil, err
 	}
-	return a.change(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
+	return a.open(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
 		return created(a.changes.AddModel(ctx, records, entry))
 	})
 }
@@ -133,12 +134,12 @@ func (a *administration) changeModel(ctx context.Context, request *server.Reques
 	if err := request.Decode(&entry); err != nil {
 		return nil, err
 	}
-	revision, err := revisionFor(request, "model", entry.ID)
+	on, err := baseFor(request, "model", entry.ID)
 	if err != nil {
 		return nil, err
 	}
 	return a.change(ctx, request, installation, func(records catalogue.Records) (*server.Answer, error) {
-		return ok(a.changes.ChangeModel(ctx, records, entry, revision))
+		return ok(a.changes.ChangeModel(ctx, records, entry, on))
 	})
 }
 
@@ -177,7 +178,7 @@ func (a *administration) replaceRules(ctx context.Context, request *server.Reque
 	if err != nil {
 		return nil, err
 	}
-	return a.change(ctx, request, rulesOf(next.Area), func(records catalogue.Records) (*server.Answer, error) {
+	return a.open(ctx, request, rulesOf(next.Area), func(records catalogue.Records) (*server.Answer, error) {
 		kept, err := a.changes.ReplaceRules(ctx, records, next, revision)
 		if err != nil {
 			return nil, err
@@ -197,6 +198,24 @@ func (a *administration) change(
 	return a.entries.Change(ctx, request, work)
 }
 
+// open is change for what can lead texts to another provider or model than before, so the person must have signed
+// in a short time ago. Whoever has no right learns only that.
+func (a *administration) open(
+	ctx context.Context, request *server.Request, scope decision.Resource,
+	work func(catalogue.Records) (*server.Answer, error),
+) (*server.Answer, error) {
+	if err := a.require(ctx, scope); err != nil {
+		return nil, err
+	}
+	if err := a.changes.Freshly(signedIn(request)); err != nil {
+		return nil, err
+	}
+	return a.entries.Change(ctx, request, work)
+}
+
+// signedIn returns when the person behind a request has signed in at the IDM.
+func signedIn(request *server.Request) time.Time { return time.Unix(request.Call.Token.AuthTime, 0) }
+
 // require returns nil only when the person may manage the scope.
 func (a *administration) require(ctx context.Context, scope decision.Resource) error {
 	return a.rights.Require(ctx, decision.Question{Action: manage, Resource: scope})
@@ -209,13 +228,13 @@ func rulesOf(area wire.Area) decision.Resource {
 	}
 }
 
-// revisionFor returns the revision that a change of an entry is based on. The body has to be about the
-// entry of the path.
-func revisionFor(request *server.Request, parameter, id string) (int, error) {
+// baseFor returns what a change of an entry is based on. The body has to be about the entry of the path.
+func baseFor(request *server.Request, parameter, id string) (catalogue.Base, error) {
 	if request.Path[parameter] != id {
-		return 0, Catalogue.New("invalid.request", problem.WithDetail("id is not that of the path"))
+		return catalogue.Base{}, Catalogue.New("invalid.request", problem.WithDetail("id is not that of the path"))
 	}
-	return revisionOf(request)
+	revision, err := revisionOf(request)
+	return catalogue.Base{Revision: revision, SignedIn: signedIn(request)}, err
 }
 
 // revisionOf reads the header If-Match, whose form the contract has checked.
