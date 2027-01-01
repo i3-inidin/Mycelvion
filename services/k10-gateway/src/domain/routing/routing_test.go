@@ -28,7 +28,8 @@ var allClasses = []string{"public", "internal", "confidential", "restricted", "p
 func shelf(rules ...catalogue.Rule) *catalogue.View {
 	return &catalogue.View{
 		Providers: []catalogue.Provider{
-			{ID: "abroad", Location: "other"}, {ID: "union", Location: "eu"}, {ID: "house", Location: "local"},
+			{ID: "abroad", Location: "other"}, {ID: "union", Location: "eu"},
+			{ID: "house", Location: "local", Program: "k10-vllm"}, {ID: "outside", Location: "local"},
 			{ID: "gone", Location: "eu", State: catalogue.Withdrawn},
 		},
 		Models: []catalogue.Model{
@@ -50,6 +51,7 @@ func shelf(rules ...catalogue.Rule) *catalogue.View {
 			},
 			{ID: "old", Provider: "union", Capabilities: []string{"text"}, State: catalogue.Withdrawn},
 			{ID: "orphan", Provider: "gone", Capabilities: []string{"text"}},
+			{ID: "stray", Provider: "outside", Capabilities: []string{"text"}},
 		},
 		Rules: catalogue.Rules{Area: area, Revision: 3, List: rules},
 	}
