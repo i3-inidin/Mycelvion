@@ -2,6 +2,7 @@
 //! 6.2). Every instance compares it with the evidence chain, at its start and as long as it runs.
 
 use std::sync::PoisonError;
+use std::sync::atomic::Ordering;
 
 use mycelvion_wire::{Id, KeyRef, Timestamp};
 
@@ -31,9 +32,19 @@ impl Facade {
         let before = (comparison.is_open(), comparison.is_done());
         let look = self.list.look().await?;
         comparison.begin(look.mark);
-        let compared = self.take_up(&look).await;
+        // The sections of K13 are many, and the database that this instance knows has them.
+        let adopts = !comparison.is_done() || self.has_others.load(Ordering::Relaxed);
+        if adopts {
+            self.knows_sections.store(false, Ordering::Relaxed);
+        }
+        let compared = self.take_up(&look, adopts).await;
         match &compared {
-            Ok(mark) => comparison.note(*mark),
+            Ok(mark) => {
+                comparison.note(*mark);
+                if adopts {
+                    self.has_others.store(false, Ordering::Relaxed);
+                }
+            }
             Err(refusal) if refusal.is_silence() => {
                 if !self.is_something_left().await? {
                     comparison.assume(&look);
@@ -130,8 +141,17 @@ impl Facade {
     }
 
     /// Takes up what the chain knows and the database does not, and returns the new mark.
-    async fn take_up(&self, look: &Look) -> Result<Mark, Refusal> {
-        self.lock_again(look.since_locks()).await?;
+    async fn take_up(&self, look: &Look, adopts: bool) -> Result<Mark, Refusal> {
+        let locked = self.lock_again(look.since_locks()).await;
+        // An entry about a key that cannot be used must not stop the journal: this instance can be
+        // the one that hands it over for all.
+        let mut adopted = Ok(());
+        if adopts {
+            adopted = self.adopt_sections(look.since_sections()).await;
+            let knows = adopted.is_ok();
+            self.knows_sections.store(knows, Ordering::Relaxed);
+        }
+        both(locked, adopted)?;
         let found = self.evidence.destructions(look.since()).await?;
         for certificate in &found.nameless {
             let is_here = self.destructions.find(certificate).await?.is_some();
@@ -256,6 +276,15 @@ impl Facade {
             }
             number += 1;
         }
+    }
+}
+
+/// Returns the first failure that is no silence, or the first one: whoever only hears silence may
+/// go on with a database that was just in use.
+fn both(one: Result<(), Refusal>, other: Result<(), Refusal>) -> Result<(), Refusal> {
+    match (one, other) {
+        (Err(one), Err(other)) if one.is_silence() => Err(other),
+        (one, other) => one.and(other),
     }
 }
 

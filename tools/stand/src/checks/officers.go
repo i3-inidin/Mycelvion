@@ -22,6 +22,10 @@ const justice = "The stand has seen what it wanted to see."
 type officers struct {
 	callers
 	first, second *person
+	// waits is how long an order may be refused because something halts or is missing, and taken when the first one
+	// was accepted. Without a time, the first refusal is the answer.
+	waits time.Duration
+	taken time.Time
 }
 
 // officers signs in the two people of the group that may halt the installation.
@@ -30,12 +34,26 @@ func (c callers) officers(ctx context.Context) (*officers, error) {
 	defer end()
 	first, firstErr := c.signIn(ctx, "halt-installation-1")
 	second, secondErr := c.signIn(ctx, "halt-installation-2")
-	return &officers{c, first, second}, errors.Join(firstErr, secondErr)
+	return &officers{callers: c, first: first, second: second}, errors.Join(firstErr, secondErr)
 }
 
 // call lets one of the officers do something at K14 and returns the halt that it is about. Whoever confirms
 // or releases a halt looks at it first and says which revision they have seen.
 func (o *officers) call(
+	ctx context.Context, who *person, operation string, id wire.ID, body map[string]any,
+) (found wire.ID, state string, err error) {
+	err = patiently(ctx, o.waits, func() (err error) {
+		found, state, err = o.ask(ctx, who, operation, id, body)
+		return err
+	})
+	if err == nil && o.taken.IsZero() {
+		o.taken = time.Now()
+	}
+	return found, state, err
+}
+
+// ask sends what call is about, one time.
+func (o *officers) ask(
 	ctx context.Context, who *person, operation string, id wire.ID, body map[string]any,
 ) (wire.ID, string, error) {
 	calls, err := o.client(ctx, entrance, haltContract, who)
@@ -82,6 +100,23 @@ func order(review string) map[string]any {
 		body["review_ref"] = review
 	}
 	return body
+}
+
+// halt lets both officers halt the installation. One of them alone cannot.
+func (o *officers) halt(ctx context.Context) (wire.ID, error) {
+	id, state, err := o.call(ctx, o.first, "orderHalt", "", order(""))
+	if err := inState(state, "pending", err); err != nil {
+		return "", fmt.Errorf("a halt of the installation by one person: %w", err)
+	}
+	_, _, err = o.call(ctx, o.first, "confirmHalt", id, nil)
+	if err := expected(err, "k14.conflict.same_person"); err != nil {
+		return "", fmt.Errorf("the same person confirms the halt: %w", err)
+	}
+	_, state, err = o.call(ctx, o.second, "confirmHalt", id, nil)
+	if err := inState(state, "active", err); err != nil {
+		return "", fmt.Errorf("a halt that a second person has confirmed: %w", err)
+	}
+	return id, nil
 }
 
 // release ends a halt with both officers and waits until every unit works again.

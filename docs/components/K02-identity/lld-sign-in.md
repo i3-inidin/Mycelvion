@@ -3,7 +3,8 @@
 | | |
 |---|---|
 | **Status** | Draft |
-| **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
+| **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in) and 7.3 (configuration) |
+| **Part 6** | [lld-provisioning.md](lld-provisioning.md), above all 6.2 (just-in-time provisioning) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
 
@@ -32,7 +33,7 @@ K02 is a client of the IDM over OpenID Connect: authorization code flow, PKCE (S
 | `subject` | The claim with the immutable identifier is missing |
 | `groups` | The groups are no list, or the IDM only says where to find them because there are too many |
 
-K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (part 1, 6.4), and sensitive steps need a fresh one. An IDM that does not tell it is refused; K02 does not take the time of the token instead.
+K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (part 6, 6.4), and sensitive steps need a fresh one. An IDM that does not tell it is refused; K02 does not take the time of the token instead.
 
 If the IDM cannot be asked or does not recognise K02, that is no refusal of the person: K01 gets `temporarily_unavailable` (section 3), and the log has the IDM's error.
 
@@ -52,7 +53,7 @@ If the IDM cannot be asked or does not recognise K02, that is no refusal of the 
 
 The administrator gives the operator the issuer, the name of the client and the certificate of the authority behind the IDM's TLS certificate. The operator writes them into K02's configuration (part 1, 7.3).
 
-**For the reconciler** (part 1, 6.3) the same client may also read the directory of the IDM over SCIM 2.0:
+**For the reconciler** (part 6, 6.3) the same client may also read the directory of the IDM over SCIM 2.0:
 
 | Setting | Value |
 |---|---|
@@ -62,7 +63,7 @@ The administrator gives the operator the issuer, the name of the client and the 
 | A group | Its `value` in the list of a person is the identifier that a sign-in brings in the claim `groups` |
 | No longer there | A question about one person or one group by its identifier is answered with 404, or a search with an empty list |
 
-**For a push** (part 1, 6.1) the IDM gets the address `<address of K02>/scim/v2` and a token. After an answer 503 it has to push the same again, and must not give up after a few attempts: K02 cannot do everything at the moment, and the rest comes only with the repetition. A suspension may count already then. While the key of the names is halted, K02 takes the platform from the person at once and still answers 503 (part 1, 8). The same push twice does no harm.
+**For a push** (part 6, 6.1) the IDM gets the address `<address of K02>/scim/v2` and a token. After an answer 503 it has to push the same again, and must not give up after a few attempts: K02 cannot do everything at the moment, and the rest comes only with the repetition. A suspension may count already then. While the key of the names is halted, K02 takes the platform from the person at once and still answers 503 (part 1, 8). The same push twice does no harm.
 
 **Keycloak.** Its own claim for groups has paths, which change when somebody renames a group. Instead, each group gets an attribute with its identifier, and a mapper of the type "User Attribute" with aggregated values writes this attribute of all groups, and of the groups above them, into the claim `groups`. For Active Directory and LDAP the group mapper of the user federation fills the attribute with `objectGUID` or `entryUUID`.
 
@@ -115,11 +116,11 @@ sequenceDiagram
 | Reason | Who does not get in | Error for K01 |
 |---|---|---|
 | `idm_refused` | Whom the IDM has not signed in | `access_denied` |
-| `not_allowed` | Somebody new who is in none of the allowed groups (part 1, 6.2), and somebody who once came in over them and is in none any more | `access_denied` |
+| `not_allowed` | Somebody new who is in none of the allowed groups (part 6, 6.2), and somebody who once came in over them and is in none any more | `access_denied` |
 | `inactive` | Somebody who is suspended or has left | `access_denied` |
 | `no_area` | Somebody whose groups lead to no area (part 1, 3.3) | `access_denied` |
 | `sign_in_time` | Somebody who signed in at the IDM too long ago | `login_required` |
-| `cut_off` | Somebody who signed in at the IDM before their access was cut off (part 1, 6.4) | `login_required` |
+| `cut_off` | Somebody who signed in at the IDM before their access was cut off (part 6, 6.4) | `login_required` |
 | `other_idm`, `id_token`, `subject`, `groups`, `unusable` | Nobody can tell: the IDM's answer cannot be used, and an administrator has to look at the connection | `server_error` |
 | `other_browser` | A browser that has not begun this sign-in. It stays at a page of K02, because the sign-in belongs to somebody else | None |
 
@@ -146,7 +147,7 @@ A session is the time in which K01 gets access tokens for somebody who has signe
 - K02 takes an id_token only from the unit it is made out to, which the certificate proves. So every instance of this unit can go on with a session, and a stolen id_token is worth nothing.
 - An id_token is no access token: its type is `JWT`, and no component accepts it. K01 keeps it sealed in its own session store and never gives it to a browser.
 - **Its signature holds longer than the session.** The key is `k02.access-token`. After a planned rotation K18 lets the replaced version verify for two more days (`keep_days` in [`k18-key-rules.yaml`](../../../contracts/k18-key-rules.yaml), K18 LLD 4.7), and a session lives 8 h at most, so no rotation ends one. After an emergency rotation, a halt of the key, K18 no longer publishes the locked version. An instance of K02 forgets it with its next look at the keys, within a minute, or within five while K18 does not answer. From then on the version verifies nothing: every session with an id_token by it ends, and people sign in again. That is intended. The new version signs at once, so an instance can meet a key that it has not read yet. It then asks K18 again before it refuses anybody, and if K18 does not answer, that is a halt and no end of the session. The same holds for the subject token of an exchange (part 1, 5.4).
-- K02 looks up the session, the state of the person, their areas and their cut-off every time. The new token has the time of the sign-in, so a cut-off (part 1, 6.4) ends it like every other one.
+- K02 looks up the session, the state of the person, their areas and their cut-off every time. The new token has the time of the sign-in, so a cut-off (part 6, 6.4) ends it like every other one.
 - Somebody with several areas works in one of them at a time, and K01 names it. Without a name it is the first one in alphabetical order.
 
 **End.** A session ends with the first of these:
@@ -186,3 +187,9 @@ What the design foresees and K02 cannot do yet:
 | Microsoft Entra ID and Google cannot be connected directly, neither for the sign-in nor for the reconciler | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
 | Nobody can see or end the sessions of somebody else, and people cannot see their own | K01 has no view for it. Until then, suspending somebody at the IDM ends all their sessions | K01 has the view, with an operation for it |
 | No SAML, no groups over an API of the IDM | One piece after the other | They are built |
+
+## 6. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L02-19 | After a restore of its database K02 does not compare it with the evidence chain. Sessions that people have ended and suspensions count again as they were in the backup, also when the chain has their end; the comparison with the directory (part 1, 6.3) finds only people who are disabled there. The same will hold for delegations and standing orders | At its start K02 looks for its own entries since the backup, as K05, K09, K18 and K19 do, and ends again what they ended. Until then people do it ([Restore from a backup](../../operations/restore.md), 3) |
