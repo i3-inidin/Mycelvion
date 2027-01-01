@@ -36,7 +36,7 @@ func TestScopes(t *testing.T) {
 	one := string(wire.NewID())
 	for _, each := range []halts.Revocation{
 		of(halts.Installation, ""), of(halts.Area, "sales"), of(halts.Agent, "a-01h2xcejqtf2nbrexx3vqjhp41"),
-		of(halts.Tool, "mail/send"), of(halts.ActionType, "mail.send"), of(halts.Task, one), of(halts.Token, one),
+		of(halts.Tool, "mail-gateway"), of(halts.ActionType, "mail.send"), of(halts.Task, one), of(halts.Token, one),
 	} {
 		if err := revoke(ctx, each); err != nil {
 			t.Errorf("%s: %v", each.Scope, err)
@@ -63,7 +63,7 @@ func TestFailures(t *testing.T) {
 		"internal.unexpected":   "k14.unavailable.provider",
 	} {
 		service.Fail(reason)
-		for _, each := range []halts.Revocation{of(halts.Tool, "mail/send"), of(halts.Token, string(wire.NewID()))} {
+		for _, each := range []halts.Revocation{of(halts.Tool, "mail-gateway"), of(halts.Token, string(wire.NewID()))} {
 			err := revoke(ctx, each)
 			if found, complete := problem.As(err); !complete || found.Code != want {
 				t.Errorf("%s for %s: %v", reason, each.Scope, err)
@@ -77,7 +77,7 @@ func TestFailures(t *testing.T) {
 	if err := revoke(ctx, of(halts.Token, string(wire.NewID()))); err != nil {
 		t.Errorf("a token that K19 does not know: %v", err)
 	}
-	if err := revoke(ctx, of(halts.Tool, "mail/send")); err == nil {
+	if err := revoke(ctx, of(halts.Tool, "mail-gateway")); err == nil {
 		t.Error("a scope that K19 refuses counts as revoked")
 	}
 }

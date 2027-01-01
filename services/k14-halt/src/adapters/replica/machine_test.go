@@ -17,7 +17,7 @@ func TestUnreadable(t *testing.T) {
 	apply := func(index uint64, text string) any {
 		return m.Apply(&raft.Log{Index: index, Data: []byte(text)})
 	}
-	command := newOrder("mail/send")
+	command := newOrder("mail-gateway")
 	command.At = wire.Now()
 	readable, err := json.Marshal(&command)
 	if err != nil {
