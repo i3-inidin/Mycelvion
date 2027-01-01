@@ -60,9 +60,8 @@ fn section(to: u64, last_hash: Hash) -> Section {
 
 /// Returns the hash of an entry of the chain.
 async fn hash_of(session: &Session, sequence: u32) -> Hash {
-    let statement = format!(
-        "SELECT hash FROM journal WHERE instance = 'k18-other' AND sequence = {sequence}"
-    );
+    let statement =
+        format!("SELECT hash FROM journal WHERE instance = 'k18-other' AND sequence = {sequence}");
     let row = session.query_typed_one(&statement, &[]).await.unwrap();
     Hash::parse(row.get::<_, &str>(0)).unwrap()
 }

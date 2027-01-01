@@ -35,7 +35,8 @@ const OLDEST: &str = "SELECT min(time) FROM chains
     JOIN journal ON journal.instance = chains.instance AND sequence = taken + 1";
 
 /// What the database has for the sections of K13 that it does not count as taken over.
-const MISSED: &str = "SELECT place, same.hash AS hash, ends.sequence AS last, ends.hash AS last_hash
+const MISSED: &str =
+    "SELECT place, same.hash AS hash, ends.sequence AS last, ends.hash AS last_hash
     FROM unnest($1, $2) WITH ORDINALITY AS known (instance, until, place)
         LEFT JOIN journal AS same
             ON same.instance = known.instance AND same.sequence = known.until
@@ -178,9 +179,8 @@ impl Sections for Database {
             let ends: Result<Vec<i64>, _> = contents.map(|one| number(one.to)).collect();
             let session = self.session().await?;
             let ends = ends?;
-            let named: [Parameter<'_>; 2] =
-                [(&names, Type::TEXT_ARRAY), (&ends, Type::INT8_ARRAY)];
-            let found = answered(session.query_typed(MISSED, &named)).await?;
+            let asked: [Parameter<'_>; 2] = [(&names, Type::TEXT_ARRAY), (&ends, Type::INT8_ARRAY)];
+            let found = answered(session.query_typed(MISSED, &asked)).await?;
             let missed: Result<_, Cause> = found.iter().map(|row| missed(row, known)).collect();
             missed.map_err(Refusal::Defect)
         })
@@ -210,7 +210,9 @@ impl Sections for Database {
             } else {
                 let instance = &content.instance;
                 let what = format!("sections of {instance} from {from} with two ends");
-                Err(Refusal::Evidence(format!("k13 and the database have {what}")))
+                Err(Refusal::Evidence(format!(
+                    "k13 and the database have {what}"
+                )))
             }
         })
     }
