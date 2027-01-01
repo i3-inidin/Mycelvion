@@ -5964,8 +5964,8 @@
       "type": "string"
      },
      "parameters": {
-      "type": "object",
-      "description": "Only for people who have to resolve the execution"
+      "description": "Only for people, and only as long as one of them has to find out what became of the action (guarantee unverifiable)\n",
+      "type": "object"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
@@ -5991,7 +5991,7 @@
      },
      "block_reason": {
       "type": "string",
-      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the guardian has blocked an attempt whose step may still have been carried out: another attempt may have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an agent\n"
      },
      "receipt": {
       "$ref": "#/$defs/common.SignatureSet"

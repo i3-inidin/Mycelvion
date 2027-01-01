@@ -1147,7 +1147,10 @@ export interface Execution {
   readonly action?: string;
   readonly tool?: string;
   readonly target?: string;
-  /** Only for people who have to resolve the execution */
+  /**
+   * Only for people, and only as long as one of them has to find out what became of the action
+   * (guarantee unverifiable)
+   */
   readonly parameters?: {
     readonly [name: string]: unknown;
   };
@@ -1159,7 +1162,12 @@ export interface Execution {
    * has sent nothing (state blocked) or a person
    */
   readonly resolved_by?: "target" | "observer" | "guardian" | "person";
-  /** Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked */
+  /**
+   * Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the
+   * guardian has blocked an attempt whose step may still have been carried out: another attempt may
+   * have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an
+   * agent
+   */
   readonly block_reason?: string;
   readonly receipt?: SignatureSet;
   /** Id in the target (message id, ticket id) */

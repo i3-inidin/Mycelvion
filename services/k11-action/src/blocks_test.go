@@ -16,8 +16,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/guardians"
 )
 
-// guardian connects K20 and returns how it says that it has stopped an action token.
-func (s *stage) guardian() func(token wire.ID, nothingSent bool) {
+// guardian connects K20 and returns how a guardian with this name says that it has stopped an action token.
+func (s *stage) guardian(name string) func(token wire.ID, nothingSent bool) {
 	s.t.Helper()
 	var bus *events.Bus
 	_, err := unittest.Run(s.t, s.Installation, "k20", s.settings,
@@ -31,7 +31,7 @@ func (s *stage) guardian() func(token wire.ID, nothingSent bool) {
 	return func(token wire.ID, nothingSent bool) {
 		s.t.Helper()
 		event, err := bus.New(wire.NewID(), "k20.blocked", map[string]any{
-			"guardian": "k20-smtp", "protocol": "smtp", "reason": "limit", "token": token,
+			"guardian": name, "protocol": "smtp", "reason": "limit", "token": token,
 			"nothing_sent": nothingSent, "evidence": wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(nil)},
 		})
 		if err != nil {
@@ -63,7 +63,7 @@ func TestK11KeepsWhatAGuardianHasStopped(t *testing.T) {
 	by, other, third := s.first(), s.first(), s.first()
 	proven, open := s.allowed(by, by.mail(lunch)), s.allowed(other, other.mail(lunch))
 	last := s.allowed(third, third.mail(lunch))
-	say := s.guardian()
+	say := s.guardian("k20-smtp")
 	say(s.token(open.ID), false)
 	say(wire.NewID(), true)
 	say(s.token(proven.ID), true)
