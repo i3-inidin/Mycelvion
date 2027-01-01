@@ -98,3 +98,17 @@ func TestANewRevisionEndsWhatWasGivenUpBefore(t *testing.T) {
 	}
 	pending(t, database, knowledge.Derive, 0, 1)
 }
+
+func TestARemovalWaitsForAnAttemptAtAnEarlierRevision(t *testing.T) {
+	database, wiki := known(t)
+	save(t, database, wiki, item, wire.SHA256([]byte("content")))
+	object := abandon(t, database, knowledge.Derive, "unreadable").Object
+	if err := database.Order(t.Context(), knowledge.Derive, object, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(t.Context(), database, object, knowledge.Erasure); err != nil {
+		t.Fatal(err)
+	}
+	pending(t, database, knowledge.Remove, 1, 0)
+	take(t, database, knowledge.Remove, false)
+}
