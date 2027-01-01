@@ -44,7 +44,7 @@ const (
 	KeyExecuted  KeyState = "executed"
 	KeyComplete  KeyState = "complete"
 	KeyFailed    KeyState = "failed"
-	KeyMissing   KeyState = "nothing_held"
+	KeyMissing   KeyState = "nothing_held" // K18 knows of none; a restore before the erasure can have lost it
 	KeyHeld      KeyState = "refused_legal_hold"
 	// KeyContradicted is a key with a certificate of which K18 has said since that there never was one.
 	KeyContradicted KeyState = "contradicted"
@@ -115,8 +115,8 @@ func (k *Key) StateAt(now time.Time) KeyState {
 // destroyed says whether the key store has destroyed the ring, with or without an entry about it.
 func (k *Key) destroyed() bool { return k.State == KeyExecuted || k.State == KeyComplete }
 
-// gone says whether the ring is destroyed for good or was never there. Without the entry of K18 a restore can bring it
-// back, so K17 goes on asking.
+// gone says whether the ring is destroyed for good, or K18 knows of none. Without the entry of K18 a restore can bring
+// back a destroyed one, so K17 goes on asking.
 func (k *Key) gone() bool {
 	return k.State == KeyMissing || k.destroyed() && k.Certificate.Evidence != (wire.EvidenceRef{})
 }
