@@ -235,7 +235,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 **Who may do what** K14 and K03 decide, not K01. K01 hands the requests on (1.1). This is different from other operations:
 
 - **The time by its clock** (`now`) in every answer, because the application counts down the ten minutes for the second person and the clock of the browser can be wrong.
-- **Before every release the application reads the halt** (`getHalt`) and shows it. A halt in observation can come back to `active` under the same ID (K14 LLD 2), so a page from before would release what somebody has just stopped again.
+- **Before every release the application reads the halt** (`getHalt`) and shows it, because an old page can show one that somebody else has released in the meantime. This does not show everything: a halt in observation can come back to `active` under the same ID (K14 LLD 2), and then it looks as it did before its release.
 - **Whether the target of an order is there** (`target_check`). K14 does not know that, and an order with a wrong ID stops nothing. K14 refuses only what cannot be a target of its scope (K14 LLD 2), above all the ID of a registry entry in place of the ID of the tool. K01 asks K02 for an agent by its pseudonym and K04 for a tool by its `subject`, in the name of the person, while K14 already has the order. It waits for them for one second at most, counted from the beginning, and never holds the order back. For everything else, and when they do not answer, it says `not_checked`. `not_found` can also mean that this person may not see the agent or the tool.
 
 **When it does not work,** the person has to know what holds now. So K01 says more here than about other components:
@@ -252,7 +252,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 
 **When the evidence chain is away for long,** nobody can order or release a halt through K01 (I-03). K02 issues no token without an entry in it, so only the tokens that K01 still has count, for five minutes at most. When K13 has not taken the journal of K18 for 15 minutes, K18 opens no session any more either (K18 LLD 4.6). Nothing goes on in this time that somebody would have to stop: K14 has halted everything by itself after 30 seconds. What the operator does then is in the [installation guide](../../operations/installation.md), section 4.
 
-**Not there yet:** nobody is told that a halt waits for a second person until they look (K14 L14-6). Whoever ordered or released a halt is a pseudonym, which the application can only compare with that of the person.
+**Not there yet:** somebody with an old page can release a halt that has come back to `active` since then, for a new reason that they do not know. K14 names no time since when a halt is in force, and takes a release without a word about which state it is meant for. And nobody is told that a halt waits for a second person until they look (K14 L14-6). Whoever ordered or released a halt is a pseudonym, which the application can only compare with that of the person.
 
 ## 4. What leaves the installation
 

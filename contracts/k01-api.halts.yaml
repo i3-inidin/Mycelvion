@@ -180,8 +180,8 @@ halts-halt-release:
       anomaly makes it active again. A halt of the installation stays active until a second person has
       released it too within ten minutes; the first one gets k01.conflict.same_person when they try
       again. System halts end only by themselves (k01.conflict.halt_state). Whoever releases a halt reads it
-      right before (getHalt): one in observation can have come back to active under the same ID, for another
-      reason than the one on an old page.
+      right before (getHalt). That does not show whether it was in observation in the meantime and has come back
+      to active under the same ID, for another reason than the one on an old page.
     requestBody:
       required: true
       content:
