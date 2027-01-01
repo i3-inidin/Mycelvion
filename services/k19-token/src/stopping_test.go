@@ -8,6 +8,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/ledger"
 )
@@ -132,6 +133,24 @@ func TestARevocationDoesNotWaitForItsProof(t *testing.T) {
 	})
 	made.Chain.Fail("")
 	made.entries("h.token.revoked", 2)
+}
+
+// K19 was updated while the entry waited, and the type has another version now.
+func TestAnEntryThatHasWaitedKeepsItsVersion(t *testing.T) {
+	made := start(t)
+	token := made.issued("finance")
+	before := len(made.Chain.Entries("h.token.revoked"))
+	made.Chain.Fail("halted.provider")
+	if refused := made.call("k14", "revokeBulk", orderBulk("task", string(token.Run)), nil); refused != "" {
+		t.Fatal(refused)
+	}
+	made.execute(trusttest.Aged)
+	made.Chain.Accept("h.token.revoked", 1)
+	made.Chain.Fail("")
+	made.entries("h.token.revoked", before+1)
+	if entry := made.Chain.Entries("h.token.revoked")[before]; entry.Version != 1 {
+		t.Errorf("the entry was sent with version %d", entry.Version)
+	}
 }
 
 func TestMoreTokensThanOneEventCanName(t *testing.T) {

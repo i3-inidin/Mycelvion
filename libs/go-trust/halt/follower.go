@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -121,6 +122,17 @@ func (f *Follower) Current() error {
 		return fmt.Errorf("no current halt state from k14 for %s", age.Round(time.Second))
 	}
 	return nil
+}
+
+// InForce returns the halts that are in force, for a component that tells people about them. Without a current
+// state it returns an error.
+func (f *Follower) InForce() ([]Halt, error) {
+	if err := f.Current(); err != nil {
+		return nil, err
+	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return slices.Clone(f.state.Halts), nil
 }
 
 // poll asks for the state once.

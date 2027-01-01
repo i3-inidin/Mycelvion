@@ -157,7 +157,9 @@ func (j *Journal) publish(ctx context.Context, _ pgx.Tx, message outbox.Message)
 
 // waiting is an entry in the outbox, with the run it belongs to.
 type waiting struct {
-	Type    string         `json:"type"`
+	Type string `json:"type"`
+	// Version is that of the type when the entry was made; it is sent with the same one (K13 LLD 2.2).
+	Version int            `json:"version"`
 	Purpose string         `json:"purpose"`
 	Run     wire.ID        `json:"run"`
 	Trace   callctx.Trace  `json:"trace"`
@@ -182,7 +184,8 @@ func (j *Journal) prove(ctx context.Context, tx pgx.Tx, kind string, said map[st
 		return fmt.Errorf("fields of %s: %w", kind, err)
 	}
 	content, err := json.Marshal(waiting{
-		Type: kind, Purpose: call.Purpose, Run: call.Run, Trace: call.Trace, Fields: fields,
+		Type: kind, Version: declared.Version, Purpose: call.Purpose, Run: call.Run, Trace: call.Trace,
+		Fields: fields,
 	})
 	if err != nil {
 		return fmt.Errorf("entry %s: %w", kind, err)
@@ -199,6 +202,8 @@ func (j *Journal) write(ctx context.Context, _ pgx.Tx, message outbox.Message) e
 	}
 	ctx, cancel := callctx.With(ctx, callctx.Call{Purpose: entry.Purpose, Run: entry.Run, Trace: entry.Trace})
 	defer cancel()
-	_, err := j.chain.Write(ctx, evidence.Entry{Type: entry.Type, Key: string(message.ID), Fields: entry.Fields})
+	_, err := j.chain.Write(ctx, evidence.Entry{
+		Type: entry.Type, Version: entry.Version, Key: string(message.ID), Fields: entry.Fields,
+	})
 	return err
 }

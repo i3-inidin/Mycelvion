@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json/jsontext"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
 
@@ -40,6 +42,10 @@ func play(t *testing.T, kernel *trusttest.Kernel, unit string, provided *contrac
 	all := server.Handlers{}
 	for _, operation := range provided.Operations() {
 		all[operation.ID] = played.answer
+	}
+	if unit == "k14" {
+		maps.Copy(all, kernel.Halts.Handlers()) // every component follows them there
+		played.catalogue = servicetest.Catalogue(t, unit)
 	}
 	everybody := func(*http.Request) (callctx.Call, error) { return callctx.NewCall("system.anonymous"), nil }
 	played.address = kernel.Serve(unit, server.Settings{

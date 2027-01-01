@@ -31,14 +31,16 @@ var protection = http.Header{
 type Services struct {
 	// Identity and Directory call the two units of K02 for what browsers and the customer's IDM want there.
 	Identity, Directory *client.Client
+	// Agents calls K02 for what it knows about agents.
+	Agents *client.Client
 	// Components calls the components that answer people, each by its number.
 	Components map[string]*client.Client
 	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
 	SignIns  *signin.Service
 	Sessions *session.Service
 	Limits   *limit.Service
-	// Halts says whether the area is halted in which somebody wants to go on with their session. Refusals writes
-	// into the evidence chain who has wanted an area that is not theirs.
+	// Halts says what stands still for a person. Refusals writes into the evidence chain who has wanted an area
+	// that is not theirs.
 	Halts    Halts
 	Refusals server.Recorder
 	// Messages is what people are to be told.
@@ -53,7 +55,7 @@ func Outside(services Services) []server.Provided {
 	forms["signedIn"] = notEnded
 	handlers, own := givenOut(services.Application)
 	maps.Copy(forms, own)
-	admitted := &admission{sessions: services.Sessions, limits: services.Limits, halts: services.Halts}
+	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
 	signIn := &signInWay{services.SignIns}
 	sessions := &sessionWay{services.Sessions, services.Messages, services.Halts, services.Refusals}
 	maps.Copy(handlers, server.Handlers{
@@ -63,10 +65,13 @@ func Outside(services Services) []server.Provided {
 	})
 	return []server.Provided{
 		{
-			Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: handlers,
+			Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: ofSession(), Handlers: handlers,
 			FormFor: map[string]func(*http.Request) server.Form{"signIn": notBegun},
 		},
-		{Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), Handlers: answered(services)},
+		{
+			Contract: API, Outside: admitted.to(API), Forms: door.Problems(API), DuringHalt: halting,
+			Handlers: answered(services),
+		},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": door.Problem,
 		}},

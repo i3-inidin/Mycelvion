@@ -163,12 +163,12 @@ func (s *Stamper) miss(ctx context.Context, state State, why error) error {
 }
 
 // entry returns what the evidence chain gets to know about a gap.
-func (g Gap) entry() Entry { return Entry{"system.timestamp.gap", g} }
+func (g Gap) entry() Entry { return Entry{Type: "system.timestamp.gap", Fields: g} }
 
 // add keeps a time stamp, ends the gap if there was one, and tells the others. A gap that nobody has
 // written down is one in which this unit did not run.
 func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
-	entries := []Entry{{"k13.timestamp", struct {
+	entries := []Entry{{Type: "k13.timestamp", Fields: struct {
 		Epoch    uint64    `json:"epoch"`
 		Size     uint64    `json:"size"`
 		Provider string    `json:"provider"`

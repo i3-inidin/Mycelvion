@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
@@ -210,9 +211,15 @@ func TestAnIncidentOpensWhileTheEvidenceChainIsAway(t *testing.T) {
 	if told := traffic.told("k21.incident.opened"); len(told) != 0 {
 		t.Errorf("told without a proof: %v", told)
 	}
+	// The unit is updated meanwhile, and the type has another version afterwards.
+	stage.change(trusttest.Aged)
+	stage.Chain.Accept("k21.incident", 1)
 	stage.Chain.Fail("")
 	stage.wait("the event", func() bool { return len(traffic.told("k21.incident.opened")) == 1 })
 	if found := stage.changes(block.kind); len(found) != 2 || found[0] != "opened medium" {
 		t.Errorf("proven %q", found)
+	}
+	if entry := stage.Chain.Entries("k21.incident")[0]; entry.Version != 1 {
+		t.Errorf("the entry was sent with version %d", entry.Version)
 	}
 }

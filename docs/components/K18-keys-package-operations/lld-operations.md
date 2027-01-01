@@ -114,6 +114,14 @@ Every unit answers one question of other components itself: can you do your work
 | Proof | Every update and rollback as a `k18.update.*` event in K13 |
 | Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
 
+**One release after another.** An update goes from a release to the next one only. An installation that is several releases behind goes through each of them in order, and the package refuses a jump: version n+1 may remove what n-1 still uses, in the databases as well as among the entries that K13 takes. Before each step the entries that wait for K13 have been sent.
+
+**The order of the components does not matter**, neither for the update nor for a rollback, also of a single component. K13 takes the entries of the release before, of its own and of the next one ([K13 LLD 2.2](../K13-evidence-chain/lld.md)), and a caller that meets an older provider waits ([interface catalogue 2](../../02-interface-catalog.md)).
+
+**The exception** is a release that brings a new version of an entry and writes it at once, because the change cannot wait. The release says so. Then K13 is updated first, and the others follow when its health checks are through. K13 is not rolled back alone: the whole release goes back, and K13 last. Whatever carries out the update has to be able to do that; without it there is no such release.
+
+None of this is built: neither the check of the jump nor the order of the exception, and K13 takes one version of each type (K13 LLD 10, L13-14). There is no release yet, so no installation is affected.
+
 ### 6.2 Backup and restore
 
 - Velero backs up the Kubernetes objects; each data store additionally backs up with its own method (e.g. CloudNativePG with continuous backup). All backups are encrypted with `k18.backup`.

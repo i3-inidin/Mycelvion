@@ -11,10 +11,10 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
-	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
+	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
 )
 
 // Log implements checkpoints.Log.
@@ -85,16 +85,16 @@ func (l Log) proof(ctx context.Context, operation string, about url.Values) ([]w
 // number writes a number of the contract.
 func number(value uint64) string { return strconv.FormatUint(value, 10) }
 
-// Record returns how a relay writes its messages as entries. A message that is sent again has the same key
-// and the same run, so that it is the same entry.
-func Record(writer *evidence.Writer) func(context.Context, outbox.Message) error {
-	return func(ctx context.Context, message outbox.Message) error {
+// Record returns how the entries of this unit get into the chain. One that is sent again has the same key and the same
+// run, so that it is the same entry.
+func Record(writer *evidence.Writer) func(context.Context, wire.ID, stamps.Entry) error {
+	return func(ctx context.Context, id wire.ID, entry stamps.Entry) error {
 		call := callctx.NewCall("system.checkpoint")
-		call.Run = message.ID
+		call.Run = id
 		limited, cancel := callctx.With(ctx, call)
 		defer cancel()
 		_, err := writer.Write(limited, evidence.Entry{
-			Type: message.Kind, Key: string(message.ID), Fields: jsontext.Value(message.Content),
+			Type: entry.Type, Version: entry.Version, Key: string(id), Fields: entry.Fields,
 		})
 		return err
 	}

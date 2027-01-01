@@ -29,7 +29,8 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 - A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002). In `contracts/` it is a second file with its own identifier.
 - **Below 1.0 a contract is a draft:** a breaking change raises its minor version and keeps its path. A contract becomes 1.0.0 when it is accepted (section 7).
 - Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields. Where a schema closes an object (`additionalProperties: false`), its receivers refuse unknown fields, so a new field breaks those that hold the old version.
-- **Calls** break when a request the old version allows is refused, or when an answer holds what the old version does not know. **Events and documents** are kept, and they are read by older and by newer versions; they break in both directions. For evidence types only the writers count: K13 has to accept what the old version allows. A caller, a writer or a consumer that is no longer listed breaks as well.
+- **Calls** break when a request the old version allows is refused, or when an answer holds what the old version does not know. **Events and documents** are kept, and they are read by older and by newer versions; they break in both directions. For evidence types only the writers count: K13 has to accept what the old version allows, and one release ahead what the next version allows ([K13 LLD 2.2](components/K13-evidence-chain/lld.md)). A caller, a writer or a consumer that is no longer listed breaks as well.
+- **A new caller meets an older provider** during every update and after a rollback, because the units change one by one. It can then call an operation that the provider does not have yet. For the caller that is a provider that does not answer: it waits, or ends with the error that it has for this, and says what is missing. It never takes it for a "no", for an empty result or for a contradiction. A provider answers an unknown operation with `<component>.invalid.not_found`, as it does for an unknown object. So a new operation whose caller acts upon "there is none" says that in its answer and not with this code.
 - The common types (`common.yaml`) have a version of their own. A change to one of them counts there and not in every contract that uses it.
 - Every component checks in CI that its code fulfils the contract version it declares (Keyportis pattern). A contract without a test counts as not fulfilled.
 - A contract above 500 lines keeps its data types in `<kNN>-<name>.schemas.yaml` (JSON Schema `$defs`) and, if still too long, groups of path items in `<kNN>-<name>.<group>.yaml`, both next to it and versioned with it (guideline 2.2).
@@ -70,6 +71,8 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `EvidenceRef` | Sequence number and hash of the entry in K13 |
 | `EvidenceRefForm` | The same as one string `<sequence>@<hash>`, for form fields and headers (ADR-0038) |
 | `Problem` | Errors per RFC 9457 (see 5), with `ProblemOrigin` and `ProblemHop` for errors that were passed on |
+
+**Open:** the pattern of `Hash`, and of the hash in `EvidenceRefForm`, takes any number of digits, e.g. `sha256:a`. The libraries take only the length that belongs to the algorithm, so a value can fit the contract and still be refused. The pattern should fix the length for each algorithm. That changes `common.yaml` and every generated copy of it.
 
 ## 5. Errors and denials
 
@@ -148,7 +151,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k17.holders.v1` (holders of personal data and how they erase) | K17; each holder adds its entry | all | YAML catalogue | draft, [file](../contracts/k17-holders.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps), K15 (questions of test people, how an instance is), K17 (conversations of an access request) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K15, K21 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
-| `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml), [self-service](../contracts/k01-api.self-service.yaml), [agents](../contracts/k01-api.agents.yaml) |
+| `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml), [self-service](../contracts/k01-api.self-service.yaml), [agents](../contracts/k01-api.agents.yaml), [halts](../contracts/k01-api.halts.yaml) |
 | `k01.internal.v1` (messages to people, data requests) | K01 | K07 (messages of workflows), K17 (what K01 has about the person of an access request) | OpenAPI | draft, [file](../contracts/k01-internal.openapi.yaml) |
 | `k01.web.v1` (files, sign-in and session of the web application) | K01 | web application | OpenAPI | draft, [file](../contracts/k01-web.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |

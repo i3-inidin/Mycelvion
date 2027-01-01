@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.13.0",
+ "version": "0.14.0",
  "consumers": [
   "web application"
  ],
@@ -641,6 +641,7 @@
      "unused_until",
      "ends",
      "now",
+     "halted",
      "csrf"
     ],
     "properties": {
@@ -681,6 +682,13 @@
       "description": "The time of this answer by the clock of K01, to which the other times belong. The clock of the browser can be wrong.\n",
       "$ref": "#/$defs/common.Timestamp"
      },
+     "halted": {
+      "description": "What stands still for the person at the moment, so that the application can say how far it reaches; empty when nothing does. It says neither who has ordered a halt nor why: listHalts of k01.api.v1 does, for those who may order or release it. Halts of single agents, tools and other parts are not here; whoever uses one learns it then.\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k01-web.Standstill"
+      }
+     },
      "csrf": {
       "description": "Value for the header Mycelvion-CSRF",
       "type": "string",
@@ -697,6 +705,40 @@
     "description": "RFC 3339 in UTC with milliseconds.",
     "type": "string",
     "format": "date-time"
+   },
+   "k01-web.Standstill": {
+    "type": "object",
+    "required": [
+     "scope",
+     "effect"
+    ],
+    "properties": {
+     "scope": {
+      "description": "installation: everything. area: one of the areas of the person, perhaps not the one in which they are. unknown: K01 does not know what is halted, and treats everything as halted.\n",
+      "type": "string",
+      "enum": [
+       "installation",
+       "area",
+       "unknown"
+      ]
+     },
+     "area": {
+      "description": "Only with the scope area",
+      "$ref": "#/$defs/common.Area"
+     },
+     "effect": {
+      "description": "stop: everything there. read_only: only actions, and what takes part in them; reading and asking go on.\n",
+      "type": "string",
+      "enum": [
+       "stop",
+       "read_only"
+      ]
+     },
+     "since": {
+      "description": "When it was ordered; not with the scope unknown",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
    },
    "op.getSession.200": {
     "$ref": "#/$defs/k01-web.Session"

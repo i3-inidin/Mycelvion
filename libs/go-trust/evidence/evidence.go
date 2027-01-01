@@ -54,6 +54,10 @@ type Entry struct {
 	// Key makes a repeat harmless: K13 answers the same key and content with the same entry. Without
 	// a key the entry is new every time.
 	Key string
+	// Version is that of the type with which the entry was made. A component that keeps an entry until K13 takes it
+	// keeps the version as well: after an update the content is still of the older one, and a repeat has to say the
+	// same (K13 LLD 2.2). Zero means the version of this catalogue.
+	Version int
 	// Fields is encoded as a JSON object with the fields of the type; nil means none.
 	Fields any
 	// Persons holds the personal parts. K13 encrypts each under a key of its person.
@@ -199,23 +203,29 @@ func (w *Writer) account(ctx context.Context) (context.Context, context.CancelFu
 }
 
 // prepare encodes an entry and checks it against the catalogue. An entry that does not fit is a
-// defect of the writing component, found here and not first in K13.
+// defect of the writing component, found here and not first in K13. One of another version has waited here since
+// another release and was checked by that one. This catalogue does not know it, so only K13 can judge it.
 func (w *Writer) prepare(ctx context.Context, entry Entry) (newEntry, error) {
 	kind, known := Types.EvidenceType(entry.Type)
-	if !known || !kind.AllowsWriter(w.workload) {
+	isCurrent := entry.Version == 0 || known && entry.Version == kind.Version
+	if isCurrent && (!known || !kind.AllowsWriter(w.workload)) {
 		return newEntry{}, w.defect(fmt.Errorf("%s does not write entries of type %q", w.workload, entry.Type))
+	}
+	version, checkFields, checkPersonal := entry.Version, checkNothing, checkNothing
+	if isCurrent {
+		version, checkFields, checkPersonal = kind.Version, kind.CheckFields, kind.CheckPersonal
 	}
 	if call, _ := callctx.From(ctx); w.direct && entry.Principal == "" && call.Token != nil {
 		entry.Principal, entry.Actor = call.Token.Subject, call.Token.Acting()
 	}
-	prepared := newEntry{Type: kind.Name, Version: kind.Version, Principal: entry.Principal, Actor: entry.Actor}
-	fields, err := encode(entry.Fields, kind.CheckFields)
+	prepared := newEntry{Type: entry.Type, Version: version, Principal: entry.Principal, Actor: entry.Actor}
+	fields, err := encode(entry.Fields, checkFields)
 	if err != nil {
 		return newEntry{}, w.defect(fmt.Errorf("entry %s: %w", entry.Type, err))
 	}
 	prepared.Fields = fields
 	for _, person := range entry.Persons {
-		fields, err := encode(person.Fields, kind.CheckPersonal)
+		fields, err := encode(person.Fields, checkPersonal)
 		if err != nil {
 			return newEntry{}, w.defect(fmt.Errorf("personal part of %s: %w", entry.Type, err))
 		}
@@ -223,6 +233,9 @@ func (w *Writer) prepare(ctx context.Context, entry Entry) (newEntry, error) {
 	}
 	return prepared, nil
 }
+
+// checkNothing is the check of fields whose form the catalogue does not have.
+func checkNothing([]byte) error { return nil }
 
 // encode returns the canonical JSON form of fields that pass the check.
 func encode(fields any, check func([]byte) error) (jsontext.Value, error) {
