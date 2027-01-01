@@ -5,7 +5,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use mycelvion_jose_pq::{Algorithm, PublicKey};
 use mycelvion_mldsa_mu::representative;
 use mycelvion_trust::halt::Scope;
-use mycelvion_wire::Hash;
+use mycelvion_wire::{Hash, KeyRef};
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
@@ -227,10 +227,12 @@ async fn a_halt_stops_everything_but_what_ends_it() {
         signs(&k14, "k14.release", &release).await;
 
         // A key that is halted itself gets a successor and never signs again.
-        halts.set(&[(Scope::Key, "k19.action-token/post-quantum@1")]);
+        let old = keys(&k19, "k19.action-token").await;
+        let old = old[0].key_id();
+        halts.set(&[(Scope::Key, old)]);
         let is_replaced = async || {
             let keys = keys(&k14, "k19.action-token").await;
-            keys.iter().all(|key| key.key_id().ends_with("@2")) && !keys.is_empty()
+            keys.iter().all(|key| key.key_id() != old) && !keys.is_empty()
         };
         until(is_replaced).await;
         halts.set(&[]);
@@ -303,10 +305,16 @@ async fn a_component_rotates_its_own_key() {
         let k01 = unit.caller("k01").await;
         let create = json!({"purpose": "k01.edge-tls"});
         let first = k01.post("/v1/keys", &create).await.unwrap();
-        let path = "/v1/keys/k01.edge-tls%2Fclassical@1";
+        let number = |key: &Value| {
+            let key = KeyRef::parse(key["ref"].as_str().unwrap()).unwrap();
+            key.version().unwrap()
+        };
+        // The minutes since 1970, as many as there were when this was written, or more.
+        assert!(number(&first) > 29_800_000);
+        let path = format!("/v1/keys/k01.edge-tls%2Fclassical@{}", number(&first));
         let next = k01.start(&format!("{path}/rotate")).await.unwrap();
-        assert_eq!(next["ref"], "k01.edge-tls/classical@2");
-        let states = [first, k01.get(path).await.unwrap(), next];
+        assert!(number(&next) > number(&first));
+        let states = [first, k01.get(&path).await.unwrap(), next];
         let states = states.map(|key| key["state"].as_str().unwrap().to_owned());
         assert_eq!(states, ["active", "verify_only", "active"]);
     });

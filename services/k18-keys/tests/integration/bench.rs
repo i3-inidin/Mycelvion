@@ -4,6 +4,7 @@ mod around;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use k18_keys::adapters::database::Entries;
@@ -40,6 +41,9 @@ pub struct Bench {
     pub halts: Arc<Halted>,
     /// The legal holds that it asks for.
     pub holds: Arc<Held>,
+    /// The lowest number that a new version may have. The tests count from 1, unless they are about
+    /// the numbers.
+    pub numbers: Arc<AtomicU32>,
     /// Its database.
     pub database: Arc<TestDatabase>,
 }
@@ -105,6 +109,8 @@ impl Bench {
         let (list, locks) = (Arc::clone(&table), Arc::clone(&table));
         let signatures = Arc::clone(&table);
         let used_holds = Arc::clone(&holds);
+        let numbers = Arc::new(AtomicU32::new(1));
+        let used_numbers = Arc::clone(&numbers);
         let ports = Ports {
             table,
             store: used_store,
@@ -117,6 +123,7 @@ impl Bench {
             evidence: used_evidence,
             halts: used_halts,
             holds: used_holds,
+            numbers: Box::new(move || used_numbers.load(Ordering::Relaxed)),
         };
         let facade = Facade::new(Rules::parse(RULES).unwrap(), BACKUPS, ports);
         facade.look_after_evidence().await.unwrap();
@@ -130,6 +137,7 @@ impl Bench {
             evidence,
             halts,
             holds,
+            numbers,
             database,
         }
     }
