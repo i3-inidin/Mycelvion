@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- A destruction certificate of K18 names the versions of the key that it is about (`keys.Certificate.Versions`), and `Names` says whether the one of a sealed thing is among them.
 - A destruction certificate of K18 says where the evidence chain has it (`keys.Certificate.Evidence`), and `Vault.Unrecord` keeps it away in the stand-in. `Vault.Clock` gives the certificates the clock of a test, and `Vault.Forget` lets the stand-in lose a ring as a restore does.
 - Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.
 - Writer for the evidence chain that checks every entry against the catalogue first.
@@ -25,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
 - Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs; all classes by rank with their descriptions.
 - Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs. A purpose names its paths.
+- `evidence.Reader.Epoch`: the epoch in which the chain takes entries, for a component that keeps it in its database and so finds a loss of both.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore, each with its run.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore. `After` gives those that follow an entry, so a component that compares its own records with the chain reads each one once; an entry names its run and its epoch.

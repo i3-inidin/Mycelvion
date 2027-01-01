@@ -182,6 +182,30 @@ func TestOnlyWhatIsKeptStays(t *testing.T) {
 	}
 }
 
+func TestTheIndexNamesEverythingItHolds(t *testing.T) {
+	index, in, ctx := open(t), partition(t), servicetest.Run(t)
+	var expected, held []wire.ID
+	for range 3 {
+		expected = append(expected, put(t, index, in, "trains", "buses")[0].Passage.Object)
+	}
+	from, steps := wire.ID(""), 0
+	for from != "" || steps == 0 {
+		found, next, err := index.Objects(ctx, in, from, 4)
+		if steps++; err != nil || steps > 2 {
+			t.Fatalf("step %d: %v, then %q, %v", steps, found, next, err)
+		}
+		held, from = append(held, found...), next
+	}
+	slices.Sort(expected)
+	slices.Sort(held)
+	if held = slices.Compact(held); steps != 2 || !slices.Equal(held, expected) {
+		t.Errorf("after %d steps the index holds %v, expected %v", steps, held, expected)
+	}
+	if none, next, err := index.Objects(ctx, partition(t), "", 4); err != nil || len(none) > 0 || next != "" {
+		t.Errorf("an index that is not there holds %v, then %q, %v", none, next, err)
+	}
+}
+
 func TestVectorsThatDoNotFit(t *testing.T) {
 	index, in, ctx := open(t), partition(t), servicetest.Run(t)
 	made := put(t, index, in, "trains")

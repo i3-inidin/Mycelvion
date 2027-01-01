@@ -93,6 +93,10 @@ func TestWhatIsWrongWithADefinitionIsNamed(t *testing.T) {
 			text: text(t, "invoice-intake", "purpose: act-on-behalf", "purpose: answer-question"),
 			code: "invalid.definition", tell: "/purpose: nothing is done for it",
 		},
+		"a data class that the purpose does not have": {
+			text: text(t, "invoice-intake", "data_class: confidential # the payment", "data_class: restricted"),
+			code: "invalid.definition", tell: "/steps/4/data_class: the purpose act-on-behalf does not allow",
+		},
 		"no risk class": {text: text(t, "invoice-intake"), late: true, code: "invalid.request", tell: "risk_class"},
 	} {
 		_, code, detail := stage.register(order{by: author, text: each.text, late: each.late})

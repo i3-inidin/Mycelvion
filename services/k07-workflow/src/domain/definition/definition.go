@@ -34,6 +34,9 @@ type Definition struct {
 	Templates   map[string]Template `json:"templates"`
 	Steps       []*Step             `json:"steps"`
 
+	// InputsClass is the data class of what a run is started with. It can be empty (K07 LLD 8.1).
+	InputsClass string `json:"inputs_data_class"`
+
 	// Manifest is the definition as K04 keeps it, canonical JSON (RFC 8785); Hash is that of its text.
 	Manifest jsontext.Value `json:"-"`
 	Hash     wire.Hash      `json:"-"`

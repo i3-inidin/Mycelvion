@@ -33,7 +33,7 @@ There is one unit, `k14-halt`. It answers the component's main contract, so its 
 | authors | Pseudonyms of who ordered it and who confirmed it; `s-k21` for a rule, `s-k14` for K14 itself |
 | effect | `stop` (all calls) or `read_only` (crossing 1 and 2 continue, crossing 3 halts) |
 | state | See below |
-| revision | A number that grows whenever the halt changes its state; who confirms or releases it gives back the one they have seen (3.4) |
+| revision | A number that grows with every change of the halt, also with the first consent to its release; who confirms or releases it gives back the one they have seen (3.4) |
 | times | created, since (when it came into force, the last time if it has come back), confirm until, observation until, released |
 | returned | Why it came back from its observation the last time: another halt with its ID, an anomaly with what it is about, or the signal of a system halt that is missing again |
 
@@ -114,10 +114,11 @@ Requires either two different people whom K03 allows to halt the installation (s
 4. It returns to `active` when a new halt comes into force or K15 reports an anomaly for the same scope and target; for a halt of the installation any new halt and any anomaly counts. The release is then void.
 5. Otherwise it is `released`; event `k14.observation.ended`.
 
-**Nobody releases what they have not seen.** A halt that comes back is the same halt with the same ID, and perhaps for another reason than the one in front of the person. So every halt has a `revision`, and `releaseHalt` and `confirmHalt` need the one that the person has seen. Another one is the conflict `k14.conflict.halt_changed`, and nothing changes. The halt itself says since when it is in force and why it came back (`since`, `returned`), so that whoever looks again learns the new reason.
+**Nobody releases what they have not seen.** A halt that comes back is the same halt with the same ID, and perhaps for another reason than the one in front of the person. So every halt has a `revision`, and `releaseHalt` and `confirmHalt` need the one that the person has seen. Another one is the conflict `k14.conflict.halt_changed`, and nothing changes. The halt itself says since when it is in force and why it came back (`since`, `returned`), so that whoever looks again learns the new reason. Its `release` says who has already agreed, with which justification, and until when a second consent counts.
 
 - **The replicated command decides,** on every node in the same way, not the node that took the call. That node looks as well, before it has K18 sign: nothing is signed for a release that cannot take effect. A command that is repeated because the leader was lost releases no halt that has come back in between.
-- **The second person is not held up.** The consent of the first person to a release does not change the state, nor does its end after 10 minutes, so there is no new revision, and the second person can use a page from before. If both agree in the same moment, the signed statement of one of them does not name the other; K14 then prepares it once more by itself.
+- **The second person knows that they are it.** The consent of the first person to a release gives the halt a new revision, and so does its end after 10 minutes. Somebody with a page from before would otherwise end the halt while they believe that another person still has to agree, and without the words of the first one. They look again and agree to what is there now.
+- **Two people cannot block each other.** If both agree in the same moment, one consent counts and the other person is refused once. The first consent stays for 10 minutes, so the second person can look and agree. K14 does not prepare their consent anew by itself: they have not seen what it would then mean. Who has agreed already and does so again gets `k14.conflict.same_person`, also from a page from before.
 - **Ordering a halt needs no revision,** also when the order confirms a pending halt of the installation (3.3). Stopping must not wait for a look at the halts.
 - **Why it came back** can be a halt that the person may not see. They get its ID and nothing else of it; `getHalt` refuses it.
 
@@ -183,7 +184,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 - **A node without data does not vote.** Raft assumes that no node loses its files; one that has lost them would help to elect a leader without the last halts. It votes again as soon as the leader has confirmed for the first time that it has everything. If the only other node with the last halts is away, K14 therefore has no leader and everything halts, instead of going on with an older set of halts.
 - K14 is not restored from a backup: an old state would bring back an old set of halts. One node that has lost its volume gets everything from the others.
 - The number and the names of the nodes are fixed when the cluster is formed; their addresses can change.
-- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version, and a command from before means what it meant then. The revisions of the halts begin with the first command in the form that has them, so that all nodes give the same ones, whatever snapshot they began with. `since` and `returned` are only shown, and nothing decides by them: for a halt that came into force before, they can be absent on one node and there on another.
+- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version, and a command from before means what it meant then. The revision of a halt is the number of its changes, which the nodes have always counted, so all of them give the same one, whatever snapshot they began with. A command from before names no revision, and none is compared. `since` and `returned` are only shown, and nothing decides by them: for a halt that came into force before, they can be absent on one node and there on another.
 - **The update to the halts with revisions goes one way.** All nodes of K14 are updated together, and K01 and K21 directly after them, while nothing is halted. There is no way back: a node of the version before can read neither the new log nor a new snapshot, so K14 would have no majority and everything would halt. This update is therefore not rolled back by itself (K18 LLD part 4, 6.1); if it fails, it is repaired forward.
 
   | Meanwhile | What people see |
@@ -241,7 +242,7 @@ What happens when something is missing:
 |---|---|
 | Somebody stops the platform to harm the organisation | Role per scope from K03, two people or a documented review for the installation, limit of halts, every halt evidenced with what allowed it |
 | Somebody ends a halt without being allowed to | Only people, only with a current decision of K03, two for the installation, signed by K18, observation afterwards; system halts cannot be released by anybody |
-| Somebody releases a halt that has come back, with a page from before | The release names the revision they have seen; the replicated command refuses another one (3.4) |
+| Somebody releases a halt with a page from before it came back, or from before the first person agreed | The release names the revision they have seen; the replicated command refuses another one (3.4) |
 | One person acts as two | The two pseudonyms must differ; K02 gives a person one pseudonym |
 | An old state is taken for the current one | Majority confirms every answer (3.1); versions never go back; the client library refuses an older one |
 | A foreign node, an old volume or a mistake in the settings brings another state | Only `k14` certificates of this installation; no cluster forms without the operator; a node takes nothing from another cluster, counts only for itself, and without data it does not vote (3.8) |

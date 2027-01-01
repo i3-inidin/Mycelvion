@@ -10,7 +10,7 @@ The unit is a hull: identity, contracts, halts and evidence are real, and every 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.voice-lines.v1` | 0.3 | provided, for `k01` only |
+| `k01.voice-lines.v1` | 0.4 | provided, for `k01` only |
 | `k01.voice.v1` | 0.2 | provided, for the adapters `k01-voice-<family>` |
 | `k06.runtime.v1`, `k10.model.v1` | – | to be called: end of a session, speech |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
