@@ -15,4 +15,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The rules for inputs, form values, messages and tasks, which do not depend on where a run keeps its state. No operation uses them yet.
 - More checks of definitions: limits of values fit their type and leave room for a value, reminders come before the deadline of their campaign, and confirmations are recorded elsewhere only for `compliance-attestation`. A workflow that is admitted already and fails one of them is no longer offered (K07 LLD 3); the log says why, and its author registers a corrected version.
 - The unit waits for its engine for as long as that is away at the start, and ends at once when somebody else answers in its place.
-- The contracts of stage 2: `k07.workflow.v1` 0.6.0, `k07.definition.v1` 0.3, `k07.events.v1` 0.2.
+- The contracts of stage 2: `k07.workflow.v1` 0.7.0, `k07.definition.v1` 0.3, `k07.events.v1` 0.2.
