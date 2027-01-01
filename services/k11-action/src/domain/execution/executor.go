@@ -5,6 +5,7 @@ package execution
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -148,25 +149,38 @@ func (e *Executor) Execute(ctx context.Context, order Order) (Execution, error) 
 	if token := order.Call.Token; token == nil || token.Step == nil {
 		return Execution{}, fmt.Errorf("%w: the token names none", declaration.ErrStep)
 	}
-	known, found, err := e.Records.Known(ctx, declaration.Requester(order.Call), order.Key)
-	switch {
-	case err != nil:
-		return Execution{}, err
-	case found && known.Content != order.Content:
-		return Execution{}, declaration.ErrOtherRequest
-	case found && known.State == Sending:
-		return Execution{}, ErrSending
-	case found:
-		return e.proven(ctx, known)
+	if known, found, err := e.before(ctx, order); found || err != nil {
+		return known, err
 	}
 	checked, err := e.check(ctx, order)
+	if err == nil {
+		err = e.Records.Begin(ctx, checked.execution)
+	}
+	if errors.Is(err, declaration.ErrState) {
+		// The same request may have come twice at the same moment, and the other one has begun.
+		if known, found, err := e.before(ctx, order); found || err != nil {
+			return known, err
+		}
+	}
 	if err != nil {
 		return Execution{}, err
 	}
-	if err := e.Records.Begin(ctx, checked.execution); err != nil {
-		return Execution{}, err
-	}
 	return e.carryOut(ctx, checked)
+}
+
+// before returns the answer that the same request has got before, and whether it was there.
+func (e *Executor) before(ctx context.Context, order Order) (Execution, bool, error) {
+	known, found, err := e.Records.Known(ctx, declaration.Requester(order.Call), order.Key)
+	switch {
+	case err != nil || !found:
+		return Execution{}, false, err
+	case known.Content != order.Content:
+		return Execution{}, true, declaration.ErrOtherRequest
+	case known.State == Sending:
+		return Execution{}, true, ErrSending
+	}
+	known, err = e.proven(ctx, known)
+	return known, true, err
 }
 
 // proven returns an execution with the entries that prove its outcome. Without them the outcome is no

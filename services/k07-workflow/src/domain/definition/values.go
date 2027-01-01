@@ -55,6 +55,7 @@ func (o Object) read(at string, given jsontext.Value) (map[string]any, error) {
 // fits compares an object with its description, which is a JSON schema except that it leaves out what a
 // contract says about all of them: there are no other members.
 func (o Object) fits(at string, given jsontext.Value) error {
+	o.DataClass = "" // is no word of JSON Schema
 	schema, err := json.Marshal(struct {
 		Object
 

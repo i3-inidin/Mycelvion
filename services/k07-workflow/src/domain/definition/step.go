@@ -3,7 +3,6 @@
 package definition
 
 import (
-	"encoding/json/jsontext"
 	"path"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -38,6 +37,9 @@ type Step struct {
 	Else string `json:"else"`
 	// Timeout is how long it takes at most; 0 is as long as the run.
 	Timeout Span `json:"timeout"`
+
+	// DataClass is the highest one of what goes into the step. Only agents and actions have one (K07 LLD 8.1).
+	DataClass string `json:"data_class"`
 
 	// Input is what an agent gets as its task, and Extracts the schema of what it answers. Without a schema
 	// the answer is a text.
@@ -99,7 +101,12 @@ type Decision struct {
 type MemberTask struct {
 	Form Reference `json:"form"`
 	// RecordTo is the action that hands the confirmations to another system, if there is one.
-	RecordTo jsontext.Value `json:"record_to"`
+	RecordTo *Record `json:"record_to"`
+}
+
+// Record is what the checks need of that action.
+type Record struct {
+	DataClass string `json:"data_class"`
 }
 
 // Reference points to a schema or a form in the definition, e.g. #/forms/review.

@@ -14,7 +14,8 @@ const (
 	start = "workflow.start"
 	// kind is that of the target. Its ID is workflow:<name>, as in a declaration of an agent (K11 LLD 2.5).
 	kind = "workflow"
-	// class is the data class of a definition: people of the area may know that it is there.
+	// class is the data class of a definition: people of the area may know that it is there. Whoever asks what
+	// they may start hands over nothing else, so it is also the class of the question.
 	class = "internal"
 	// atOnce is the number of resources that K03 decides in one call.
 	atOnce = 1000
@@ -42,7 +43,9 @@ func (k *K03) MayStart(
 				"area": area, "data_class": class, "kind": kind, "owner": entry.Owner,
 			}}
 		}
-		decided, err := k.decisions.DecideAll(ctx, start, targets)
+		decided, err := k.decisions.DecideBatch(ctx, decision.BatchQuestion{
+			Action: start, Items: targets, DataClass: class,
+		})
 		if err != nil {
 			return nil, err
 		}

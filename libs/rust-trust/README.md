@@ -21,7 +21,7 @@ Not here, because no Rust component needs it: decisions of K03, signatures of K1
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
 | `k13.event-types.v1` | 0.80 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.8 | called |
+| `k14.halt.v1` | 0.9 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k18.key-service.v1` | 0.7 | called |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `internal.bad_response`, `internal.unexpected` |
