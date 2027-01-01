@@ -22,4 +22,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- A key of K18 that is replaced while a checkpoint is made, or that another process has already signed with, no longer costs an attempt: the unit reads the keys again and repeats the comparison and the signature, once. After an emergency rotation the new key signs nothing that follows from a checkpoint by the locked one.
 - An entry that waits for K13 during an update of the unit is sent with the version of its type with which it was made. Before, it got the number of the new version, whose fields it does not have.

@@ -6,9 +6,9 @@ import (
 	"os"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 func TestTheHealthOfAUnitDependsOnNobody(t *testing.T) {

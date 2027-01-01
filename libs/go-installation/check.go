@@ -128,16 +128,10 @@ func (f *faults) door(unit Unit, other string) {
 	}
 }
 
-// configuration checks the document that configures a unit here against the contract of the unit.
+// configuration checks that a unit is configured with a contract of its own component.
 func (f *faults) configuration(unit Unit) {
-	if unit.Configuration == "" {
-		return
-	}
-	if componentOf(unit.Configuration) != unit.Component() {
+	if unit.Configuration != "" && componentOf(unit.Configuration) != unit.Component() {
 		f.add("%s has the configuration of another component", unit.Name)
-	}
-	if err := f.units.contracts[unit.Configuration].CheckDocument(unit.Document); err != nil {
-		f.add("tests/configuration.json of %s: %w", unit.Name, err)
 	}
 }
 

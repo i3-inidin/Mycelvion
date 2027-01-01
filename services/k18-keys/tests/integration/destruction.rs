@@ -125,8 +125,21 @@ async fn a_repeat_destroys_nothing_more() {
 
     let next = destroy(&bench, erasure()).await.unwrap();
     assert_eq!(next.content.versions, [2]);
-    let nothing = code(destroy(&bench, erasure()).await);
-    assert_eq!(nothing.as_deref(), Some("invalid.not_found"));
+    assert_eq!(destroy(&bench, order()).await.unwrap(), first);
+}
+
+#[tokio::test]
+async fn what_is_destroyed_already_has_the_certificate_of_the_last_time() {
+    let bench = Bench::new(None).await;
+    let never = code(destroy(&bench, erasure()).await);
+    assert_eq!(never.as_deref(), Some("invalid.not_found"));
+    for _ in 0..2 {
+        create(&bench).await.unwrap();
+        let last = destroy(&bench, erasure()).await.unwrap();
+        // Whoever comes later has another process, and does not know that it was done.
+        assert_eq!(destroy(&bench, erasure()).await.unwrap(), last);
+    }
+    assert_eq!(told(&bench), [RING; 2]);
 }
 
 #[tokio::test]

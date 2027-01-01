@@ -6,6 +6,7 @@ package checkpoints
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -112,8 +113,9 @@ type Register interface {
 // Keys are the keys for checkpoints in K18.
 type Keys interface {
 	jose.DualSigner
-	// Published returns the public keys of all versions.
-	Published(ctx context.Context) (jose.KeySet, error)
+	// Published returns the public keys of all versions that count, as they were at a time or later. With the zero
+	// time they may be some minutes old.
+	Published(ctx context.Context, since time.Time) (jose.KeySet, error)
 }
 
 // Publish sends an event of k13.events.v1.

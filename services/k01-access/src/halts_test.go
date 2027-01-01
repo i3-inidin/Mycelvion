@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -167,7 +168,8 @@ func TestARefusalOfK14SaysWhatHoldsNow(t *testing.T) {
 		"invalid.not_found":     {http.StatusNotFound, "k01.invalid.not_found"},
 		"unavailable.not_built": {http.StatusNotImplemented, "k01.unavailable.not_built"},
 	} {
-		k14.refuses("orderHalt", reason)
+		class, _, _ := strings.Cut(reason, ".")
+		k14.on("orderHalt", refusing(problem.Class(class), expected.status, "k14."+reason, "As K14 says"))
 		if status, code := entrance.orders(proof, halt.Area, "default"); status != expected.status ||
 			code != expected.code {
 			t.Errorf("%s: status %d, %s", reason, status, code)

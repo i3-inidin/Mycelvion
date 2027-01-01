@@ -1,4 +1,4 @@
-// Package schedule does the work that no request asks for, such as deletions that are due.
+// Package schedule does the work of a unit that no request asks for, such as deletions that are due.
 package schedule
 
 import (
