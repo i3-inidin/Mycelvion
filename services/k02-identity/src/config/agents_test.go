@@ -19,7 +19,8 @@ func withRules(rules string) []byte {
 func TestTheConfigurationSaysWhatAnAreaDemandsOfItsAgents(t *testing.T) {
 	const day = 24 * time.Hour
 	read, err := config.Parse(withRules(`{"autonomy_ceiling": "supervised", "review_days": 90},
-    {"area": "works", "autonomy_ceiling": "assist", "grace_days": 0}, {"area": "labs"}`))
+    {"area": "works", "autonomy_ceiling": "assist", "grace_days": 0, "delegation_days": 20, "confirmation_days": 5},
+    {"area": "labs"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,8 +29,10 @@ func TestTheConfigurationSaysWhatAnAreaDemandsOfItsAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 	if expected := (agents.AreaRules{
-		"":      {Ceiling: agents.Supervised, Grace: 7 * day, Review: 90 * day},
-		"works": {Ceiling: agents.Assist, Review: 180 * day},
+		"": {
+			Ceiling: agents.Supervised, Grace: 7 * day, Review: 90 * day, Delegation: 90 * day, Confirmation: 30 * day,
+		},
+		"works": {Ceiling: agents.Assist, Review: 180 * day, Delegation: 20 * day, Confirmation: 5 * day},
 		"labs":  agents.Standard(),
 	}); !maps.Equal(rules, expected) {
 		t.Errorf("rules %+v", rules)

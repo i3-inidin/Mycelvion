@@ -12,6 +12,7 @@ export const SESSION: Session = {
   person: "p-1",
   area: "estonia",
   areas: ["estonia", "latvia"],
+  halted: [],
   end: { at: new Date(Date.now() + 1_800_000), isFinal: false },
 };
 /** Where the sign-in begins from the page that is open. */

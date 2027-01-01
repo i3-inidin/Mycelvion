@@ -14,7 +14,7 @@ func OfPerson(change directory.Change, saved directory.Person) []Record {
 	var records []Record
 	for _, kind := range change.Kinds() {
 		records = append(records, Record{
-			Type: "k02.person", Person: saved.Pseudonym,
+			Type: personType, Person: saved.Pseudonym,
 			Fields: map[string]any{"change": kind, "source": change.Source},
 			Events: eventsOf(kind, change.Source, saved),
 		})
@@ -25,7 +25,7 @@ func OfPerson(change directory.Change, saved directory.Person) []Record {
 // OfErasure returns the record of a person whose data K17 has had erased, with the time of the cut-off.
 func OfErasure(person wire.Pseudonym, cut time.Time) Record {
 	return Record{
-		Type: "k02.person", Person: person,
+		Type: personType, Person: person,
 		Fields: map[string]any{"change": directory.PersonErased, "source": directory.Request},
 		Events: []Event{
 			{Type: "k02.person.deprovisioned", Data: map[string]any{
