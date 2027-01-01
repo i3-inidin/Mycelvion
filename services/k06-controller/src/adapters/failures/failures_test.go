@@ -184,6 +184,6 @@ func TestRulesJudgeForThePurposeOfTheAgent(t *testing.T) {
 func TestNobodyAnswers(t *testing.T) {
 	kernel := trusttest.New(t)
 	calls := kernel.Client("k06-proxy", simulator.Provider("https://127.0.0.1:1"), nil)
-	_, err := simulator.New(calls).Use(during(t), wire.NewID(), "calendar", jsontext.Value(`{}`))
+	_, err := simulator.New(calls).Use(during(t), wire.NewID(), "calendar", "list", jsontext.Value(`{}`))
 	blames(t, err, "k06.unavailable.provider", false)
 }
