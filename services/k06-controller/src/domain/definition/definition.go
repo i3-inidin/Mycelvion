@@ -28,12 +28,10 @@ type Agent struct {
 	// Models are those with which the agent is tested, and DataClasses those that it may touch.
 	Models      []string `json:"models"`
 	DataClasses []string `json:"data_classes"`
-	// Tools and ActionTypes are what it can read and act with. The tools have no version.
-	Tools       []string `json:"tools"`
-	ActionTypes []string `json:"action_types"`
 	// RuleOfTwo are the marks that a session of it may have (I-07).
 	RuleOfTwo []string `json:"rule_of_two"`
-	// Tools and ActionTypes are all that it may use. Skills and SkillSlots name what it loads.
+	// Tools and ActionTypes are all that it may use; the tools have no version. Skills and SkillSlots name what
+	// it loads.
 	Tools       []string `json:"tools"`
 	ActionTypes []string `json:"action_types"`
 	Skills      []string `json:"skills"`
