@@ -109,7 +109,7 @@ Requires either two different people whom K03 allows to halt the installation (s
 ### 3.4 Release and observation
 
 1. People release an `active` halt with a justification, if K03 allows `halt.release`. For the installation two different people have to do so within 10 minutes; until then the halt stays `active`, and the longer of their two observation times counts.
-2. K18 signs the release (key purpose `k14.release`, Ed25519 and ML-DSA-65) before it takes effect. The signed statement names the halt, its scope, target and effect, both people, the hashes of their justifications and the observation time. Without K18 a release waits (`k14.halted.keys`).
+2. K18 signs the release (key purpose `k14.release`, Ed25519 and ML-DSA-65) before it takes effect. The signed statement names the halt with its revision, its scope, target and effect, both people, the hashes of their justifications and the observation time. Without K18 a release waits (`k14.halted.keys`).
 3. The halt moves to `observation` for a configurable time (default 15 min; installation 60 min): the effect becomes `read_only` and K15 watches error and rejection rates.
 4. It returns to `active` when a new halt comes into force or K15 reports an anomaly for the same scope and target; for a halt of the installation any new halt and any anomaly counts. The release is then void.
 5. Otherwise it is `released`; event `k14.observation.ended`.
@@ -183,7 +183,17 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 - **A node without data does not vote.** Raft assumes that no node loses its files; one that has lost them would help to elect a leader without the last halts. It votes again as soon as the leader has confirmed for the first time that it has everything. If the only other node with the last halts is away, K14 therefore has no leader and everything halts, instead of going on with an older set of halts.
 - K14 is not restored from a backup: an old state would bring back an old set of halts. One node that has lost its volume gets everything from the others.
 - The number and the names of the nodes are fixed when the cluster is formed; their addresses can change.
-- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version, and a command from before means what it meant then. What a version adds to the halts themselves, such as their revisions, begins with the first command in its form, so that all nodes have the same, whatever snapshot they began with.
+- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version, and a command from before means what it meant then. The revisions of the halts begin with the first command in the form that has them, so that all nodes give the same ones, whatever snapshot they began with. `since` and `returned` are only shown, and nothing decides by them: for a halt that came into force before, they can be absent on one node and there on another.
+- **The update to the halts with revisions goes one way.** All nodes of K14 are updated together, and K01 and K21 directly after them, while nothing is halted. There is no way back: a node of the version before can read neither the new log nor a new snapshot, so K14 would have no majority and everything would halt. This update is therefore not rolled back by itself (K18 LLD part 4, 6.1); if it fails, it is repaired forward.
+
+  | Meanwhile | What people see |
+  |---|---|
+  | The nodes of K14 start | Everything halts until a majority is there again, as after every loss of the majority |
+  | K14 is new, K01 is not | The halts do not show. Confirming and releasing are refused. An order is in force, although the person reads an error; a repeat with the same key orders no second one |
+  | K14 is new, K21 is not | An order of K21 is in force, but K21 cannot use the answer. It files an incident that the halt has failed and repeats the order with the same key for up to 24 hours; once it is updated, the next repeat shows the halt as carried out |
+
+  Every component still sees what is halted, because that state has not changed its form.
+- **From then on a new form of the commands takes two versions:** the first one only reads it, and the next one writes it. So nodes can be updated one after the other, and one version back is possible.
 - Every one to two hours a node writes a snapshot, keeps only the newest and empties the log before it. What K14 has deleted, such as the text of an old halt, so leaves its files; the file of the log can keep it in free pages until they are used again (section 7).
 
 ### 3.9 What has to work during a halt

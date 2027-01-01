@@ -100,6 +100,7 @@ type statement struct {
 	Type               string         `json:"type"`
 	Installation       string         `json:"installation"`
 	Halt               wire.ID        `json:"halt"`
+	Revision           int            `json:"revision"`
 	Scope              halts.Scope    `json:"scope"`
 	Target             string         `json:"target,omitzero"`
 	Effect             halts.Effect   `json:"effect"`
@@ -119,7 +120,7 @@ type signed struct {
 func (s *Service) sign(ctx context.Context, halt *halts.Halt, approve *halts.Approve) error {
 	made := statement{
 		Type: statementType, Installation: s.Installation,
-		Halt: halt.ID, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
+		Halt: halt.ID, Revision: halt.Revision, Scope: halt.Scope, Target: halt.Target, Effect: halt.Effect,
 		ObservationMinutes: approve.Minutes, Issued: approve.Approval.Approved,
 	}
 	for _, approval := range slices.Concat(approve.Before, []halts.Approval{approve.Approval}) {

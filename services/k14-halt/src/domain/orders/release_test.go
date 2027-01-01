@@ -60,7 +60,8 @@ func TestNoRelease(t *testing.T) {
 // What K18 signs says which halt ends, where, and who agreed to what. The entry refers to it.
 func TestRelease(t *testing.T) {
 	f := newFixture(t)
-	id := f.halted(anna, halts.Tool, "mail-gateway").ID
+	ordered := f.halted(anna, halts.Tool, "mail-gateway")
+	id := ordered.ID
 	halt, err := f.release(anna, id, 0)
 	if err != nil || halt.State != halts.Observation || halt.Release.ObservationMinutes != 15 ||
 		halt.Release.Statement != nil {
@@ -68,7 +69,7 @@ func TestRelease(t *testing.T) {
 	}
 	agreed := halt.Release.Approvals[0].Approved
 	want := statement{
-		Type: statementType, Installation: "test", Halt: id,
+		Type: statementType, Installation: "test", Halt: id, Revision: ordered.Revision,
 		Scope: halts.Tool, Target: "mail-gateway", Effect: halts.Stop,
 		Approvals:          []signed{{anna, wire.SHA256([]byte(words)), agreed}},
 		ObservationMinutes: 15, Issued: agreed,
