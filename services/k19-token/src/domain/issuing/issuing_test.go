@@ -138,7 +138,7 @@ func TestTheSameRequestGetsTheSameToken(t *testing.T) {
 func TestWhatIsHaltedGetsNoToken(t *testing.T) {
 	for _, each := range []halt.Use{
 		{Scope: halt.ActionType, Target: "payment.create"}, {Scope: halt.Tool, Target: "erp-payments"},
-		{Scope: halt.Tool, Target: "erp-payments@3.2.0"}, {Scope: halt.Key, Target: signingKey},
+		{Scope: halt.Key, Target: signingKey},
 	} {
 		made := newWorld(t)
 		made.halted = []halt.Use{each}

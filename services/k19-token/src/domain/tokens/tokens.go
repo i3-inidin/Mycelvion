@@ -140,7 +140,8 @@ func (c Claims) Payload() ([]byte, error) {
 func (c Claims) End() time.Time { return time.Unix(c.Expires, 0) }
 
 // Reaches returns everything by which the token can be revoked, besides its signing key. The run is not
-// in the token, so it comes from the call; so does who gave the agent its task.
+// in the token, so it comes from the call; so does who gave the agent its task. A halt names a tool
+// without its version and covers all of them (K14 LLD 2).
 func (c Claims) Reaches(run wire.ID, instructor wire.Pseudonym) []revocations.Reach {
 	tool, _, _ := strings.Cut(c.Tool, "@")
 	list := []revocations.Reach{
@@ -154,7 +155,6 @@ func (c Claims) Reaches(run wire.ID, instructor wire.Pseudonym) []revocations.Re
 		{Scope: revocations.Task, Target: string(run)},
 		{Scope: revocations.ActionType, Target: c.Action},
 		{Scope: revocations.Tool, Target: tool},
-		{Scope: revocations.Tool, Target: c.Tool},
 	}
 	for actor := c.Actor; actor != nil; actor = actor.Actor {
 		scope := revocations.Principal
