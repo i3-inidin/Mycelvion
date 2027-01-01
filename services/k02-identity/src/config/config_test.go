@@ -36,6 +36,7 @@ const valid = `{
   ],
   "audiences": [
     {"name": "k01-web", "for": ["k05", "k09"]},
+    {"name": "k02", "for": ["k03"]},
     {"name": "k09-sharepoint", "for": ["k10"]}
   ]
 }`
@@ -57,23 +58,28 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 		t.Errorf("services %+v, %v", services, err)
 	}
 	audiences, err := read.TokenAudiences()
-	if err != nil || len(audiences) != 2 || !slices.Equal(audiences["k01-web"], []string{"k05", "k09"}) {
+	if err != nil || len(audiences) != 3 || !slices.Equal(audiences["k01-web"], []string{"k05", "k09"}) {
 		t.Errorf("audiences %v, %v", audiences, err)
 	}
-	const smallest = `{"areas": ["default"], "connections": [], "audiences": [{"name": "k01", "for": ["k05"]}]}`
+	const smallest = `{"areas": ["default"], "connections": [], "audiences": [{"name": "k02", "for": ["k03"]}]}`
 	if _, err := config.Parse([]byte(smallest)); err != nil {
 		t.Errorf("without a connection: %v", err)
 	}
 }
 
-// Without the list no component could go on with the token of a person. K02 does not start then, and says what is
-// missing.
+// Without the list no component could go on with the token of a person, and without its own entry K02 could not ask
+// K03. It does not start then, and says what is missing.
 func TestAConfigurationWithoutAudiencesIsRefusedByName(t *testing.T) {
-	for _, text := range []string{
-		`{"areas": ["default"], "connections": []}`, `{"areas": ["default"], "connections": [], "audiences": []}`,
+	const own = `no entry of "k02" for "k03"`
+	for _, each := range []struct{ listed, missing string }{
+		{``, "audiences"},
+		{`, "audiences": []`, "audiences"},
+		{`, "audiences": [{"name": "k01", "for": ["k03"]}]`, own},
+		{`, "audiences": [{"name": "k02", "for": ["k04"]}]`, own},
 	} {
-		if _, err := config.Parse([]byte(text)); err == nil || !strings.Contains(err.Error(), "audiences") {
-			t.Errorf("%s: %v", text, err)
+		_, err := config.Parse([]byte(`{"areas": ["default"], "connections": []` + each.listed + `}`))
+		if err == nil || !strings.Contains(err.Error(), each.missing) {
+			t.Errorf("with %q: %v", each.listed, err)
 		}
 	}
 }

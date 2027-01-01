@@ -29,6 +29,11 @@
       "name": "k01",
       "redirects": ["https://mycelvion.example.org/signed-in"],
       "scopes": ["read:knowledge", "read:model", "write:knowledge"]
+    },
+    {
+      "name": "k01-stand",
+      "redirects": ["https://mycelvion.example.org/signed-in"],
+      "scopes": ["read:knowledge", "read:model", "write:knowledge"]
     }
   ],
   "services": [

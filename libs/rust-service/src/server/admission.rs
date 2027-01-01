@@ -9,6 +9,7 @@ use http::request::Parts;
 use mycelvion_callctx::{Call, Token, TokenFault};
 use mycelvion_contract::{Callers, Operation, Problem};
 
+use super::deadline::in_time;
 use super::{Provided, Server, Visit};
 
 /// The purpose of a run that an anonymous call starts.
@@ -59,10 +60,12 @@ impl Server {
         if call.time_left() == Some(Duration::ZERO) {
             return Err(self.problem("unavailable.deadline"));
         }
+        call = in_time(call);
         if callers.have_token() {
-            call.token = self.token(callers, head).await?;
-            visit.call = Some(call.clone());
+            let token = self.token(callers, head);
+            call.token = self.within(call.time_left(), token).await??;
         }
+        visit.call = Some(call.clone());
         match &self.parts.gate {
             Some(gate) if !provided.runs_during_halt(operation.id()) => gate.check(&call),
             _ => Ok(()),
@@ -92,8 +95,11 @@ impl Server {
 /// else a new run starts, so that the work behind the operation can be followed.
 fn anonymous(caller: Option<&str>, context: Option<Call>) -> Call {
     let known = context.filter(|_| caller.is_some());
-    known.unwrap_or_else(|| Call {
-        caller: caller.map(str::to_owned),
-        ..Call::start(ANONYMOUS)
-    })
+    known.map_or_else(
+        || Call {
+            caller: caller.map(str::to_owned),
+            ..Call::start(ANONYMOUS)
+        },
+        in_time,
+    )
 }

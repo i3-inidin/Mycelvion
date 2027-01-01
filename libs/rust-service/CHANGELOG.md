@@ -31,3 +31,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - A call whose proof of possession finds no place in the memory ends with `unavailable.overloaded`, and no longer with `forbidden.identity`.
 - A whole number in a body that is written like `2.0` ends with `invalid.request` and its place, and no longer as a defect of the component (`internal.unexpected`). `Request::read` returns `Unread`, whose `problem` is the one for the caller.
+- A caller that waits no longer than the time limit of a provider gets the answer of that provider also when it is too slow. Both stopped at the same moment before, and the caller saw only silence. The work of a call now ends a tenth of its time earlier, and 200 ms at most.
+- `unavailable.deadline` of a provider is the error of the caller's own run only when that run has no time left. Otherwise it is the failure of the provider, as its silence was, such as `halted.evidence`.
+- The check of an access token ends with the deadline of its call.

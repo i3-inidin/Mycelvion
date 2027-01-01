@@ -3,6 +3,7 @@ package api
 import (
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +25,22 @@ func TestEveryOperationForPeopleHasAPurpose(t *testing.T) {
 	}
 	if len(left) != 0 {
 		t.Errorf("there are purposes for operations that do not exist: %v", left)
+	}
+}
+
+// What somebody means for one area must not get into another one (I-15). A new operation is under this rule
+// unless somebody decides otherwise here: only halts are not, because nothing may keep an order from K14, and what
+// is about the session itself.
+func TestEveryRequestSaysForWhichAreaItIsMeant(t *testing.T) {
+	for _, operation := range API.Operations() {
+		if outside := slices.Contains(halting, operation.ID); namesArea(operation) == outside {
+			t.Errorf("%s has the parameter %s: %t", operation.ID, areaHeader, !outside)
+		}
+	}
+	for _, operation := range Web.Operations() {
+		if namesArea(operation) {
+			t.Errorf("%s has to work in every area", operation.ID)
+		}
 	}
 }
 

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k10-errors.yaml by tools/contracts/generate.py",
  "contract": "k10.errors.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "all"
  ],
@@ -24,6 +24,16 @@
    "evidence": true,
    "person_message": "not_allowed",
    "admin_message": "K16 refused the reservation for every model that meets the quality floor. See the budgets of the person and the area in K16.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.sign_in_age",
+   "status": 403,
+   "title": "A new sign-in is needed",
+   "reaction": "person",
+   "evidence": true,
+   "person_message": "sign_in",
+   "admin_message": "A change of providers, models or routing rules needs a sign-in at the IDM that is at most five minutes old (K10 LLD 5.1), and this one is older. Only to withdraw a provider or a model needs none. This request has changed nothing. The person signs in again and repeats the step.",
    "alert": "none"
   },
   {
@@ -314,7 +324,7 @@
    "title": "Not enough time left",
    "reaction": "abort",
    "person_message": "try_again_later",
-   "admin_message": "The remaining time of the run was too short for this operation, so it was not started. Look for the slow step earlier in the same run.",
+   "admin_message": "The time the caller had left was too short for this operation, so it was not started, or it was stopped on the way and may have done a part. Look for the slow step in the same run: before this operation, or in what it waited for. A component without room for more work says overloaded.",
    "alert": "warning"
   },
   {

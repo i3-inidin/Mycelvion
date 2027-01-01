@@ -167,6 +167,7 @@ impl Client {
         input: &Input,
     ) -> Result<Bytes, Problem> {
         let end = self.end(call);
+        let ends_with_run = call.deadline == Some(end);
         let attempt = self.attempt(call, operation);
         let call = attempt.call();
         let exchange = async {
@@ -174,7 +175,7 @@ impl Client {
             let (head, body) = answer.into_parts();
             let body = self.collect(call, operation, body).await?;
             if is_error(head.status) {
-                return Err(self.pass_on(operation, head.status, &head.headers, &body));
+                return Err(self.pass_on(operation, &head, &body, ends_with_run));
             }
             let media_type = media_type(&head.headers);
             let checked = operation.check_response(head.status, media_type, &body);

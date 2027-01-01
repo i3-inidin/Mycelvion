@@ -3,6 +3,7 @@
 
 mod checks;
 mod client;
+mod deadline;
 mod installation;
 mod reading;
 mod requests;

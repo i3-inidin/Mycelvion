@@ -72,3 +72,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.
 - The error of a provider that does not answer no longer has the query of the request.
 - A value in the body that the schema allows but that is malformed, such as a hash that is too short, is answered with `invalid.request` and no longer with `internal.unexpected`.
+- A caller that waits no longer than the time limit of a provider gets the answer of that provider also when it is too slow. Both stopped at the same moment before, and the caller saw only silence. The work of a call now ends a tenth of its time earlier, and 200 ms at most.
+- `unavailable.deadline` of a provider is the error of the caller's own run only when that run has no time left. Otherwise it is the failure of the provider, as its silence was, such as `halted.evidence`.
+- The check of an access token ends with the deadline of its call.

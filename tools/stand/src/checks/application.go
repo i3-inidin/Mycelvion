@@ -163,11 +163,12 @@ func (v *visitor) signsIn(ctx context.Context, name, password string) error {
 	}
 	var session struct {
 		Proof string `json:"csrf"`
+		Area  string `json:"area"`
 	}
 	if err := v.calls(ctx, wish{contract: webContract, operation: "getSession"}, http.StatusOK, &session); err != nil {
 		return err
 	}
-	v.proof = session.Proof
+	v.proof, v.area = session.Proof, session.Area
 	return nil
 }
 

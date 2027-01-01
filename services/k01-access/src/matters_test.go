@@ -84,7 +84,7 @@ func (e *entrance) through(proof []string, id string, expected answering) (answe
 	asked := at.last()
 	if asked.Operation.ID != there.ID || !maps.Equal(asked.Path, request.Path) ||
 		string(asked.Body) != string(request.Body) ||
-		asked.Header.Get(repeatable) != request.Header.Get(repeatable) {
+		asked.Header.Get(repeatable) != request.Header.Get(repeatable) || asked.Header.Get(areaHeader) != "" {
 		e.t.Errorf("%s arrives as %s of %v with %s", id, asked.Operation.ID, asked.Path, asked.Body)
 	}
 	if asked.Call.Purpose != expected.purpose || asked.Call.Token.Subject != person {
