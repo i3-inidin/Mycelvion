@@ -29,8 +29,9 @@ type Rights interface {
 
 // People knows who can be named in an area; identity.People does.
 type People interface {
-	// Check returns an error unless all of them are people of the area that K02 has not erased.
-	Check(ctx context.Context, area wire.Area, persons ...wire.Pseudonym) error
+	// Check returns an error unless all of them are people of the area that K02 has not erased, or erased ones
+	// about whom the database can lack something of the kinds in lost since a restore.
+	Check(ctx context.Context, area wire.Area, lost []string, persons ...wire.Pseudonym) error
 }
 
 // refusals has the errors of the contract for what the domain refuses. A caller learns why only where
