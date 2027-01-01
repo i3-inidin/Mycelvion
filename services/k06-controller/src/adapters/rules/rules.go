@@ -15,7 +15,9 @@ import (
 )
 
 const (
-	timeout = 15 * time.Second
+	// timeout is longer than the 30 s in which K11 answers at the latest, also when the adapter of the tool is
+	// slow, so that its own error comes first.
+	timeout = 40 * time.Second
 	// byRules is the step of a denial that the rulebook has decided about.
 	byRules = "rulebook"
 )

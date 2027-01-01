@@ -220,7 +220,7 @@ func (c *Calls) Declare(
 	tool, _, _ := strings.Cut(use.Tool, "@")
 	about := content{Tool: tool, Action: use.Action, Parameters: parameters}
 	named := slices.Contains(agent.ActionTypes, use.Action) && slices.Contains(agent.Tools, tool)
-	if _, err = c.enter(ctx, id, turn{use: use, about: about, named: named, patience: asking}); err != nil {
+	if _, err = c.enter(ctx, id, turn{use: use, about: about, named: named, patience: judging}); err != nil {
 		return Verdict{}, err
 	}
 	verdict, err := c.Rules.Judge(ctx, Action{

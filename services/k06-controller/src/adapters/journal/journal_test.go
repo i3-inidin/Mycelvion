@@ -114,6 +114,34 @@ func TestTheBeginningIsThereOnce(t *testing.T) {
 	}
 }
 
+// The hash of an answer is there before anybody can read it, so it does not wait.
+func TestAnAnswerIsThereAtOnce(t *testing.T) {
+	stage, test, answer := open(t), tested(), wire.SHA256([]byte("Done."))
+	ctx, cancel := callctx.With(t.Context(), callctx.Call{
+		Purpose: cases.Purpose, Run: test.Run, Trace: test.Trace, Deadline: time.Now().Add(time.Minute),
+	})
+	defer cancel()
+	for range 2 {
+		if err := stage.Answered(ctx, test, answer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries := stage.kernel.Chain.Entries(about)
+	if len(entries) != 1 {
+		t.Fatalf("%+v", entries)
+	}
+	want := fields{
+		Session: test.ID, Mode: session.Test, Change: session.Answered, Flags: "ui=0; sd=1; ee=0", Answer: answer,
+	}
+	if found := read(t, entries[0]); found != want {
+		t.Errorf("%+v", found)
+	}
+	stage.kernel.Chain.Fail("halted.provider")
+	if err := stage.Answered(ctx, tested(), answer); err == nil {
+		t.Error("an answer without its entry")
+	}
+}
+
 func TestWhatHappensWaitsInTheOutbox(t *testing.T) {
 	stage, test := open(t), tested()
 	stage.kernel.Chain.Fail("halted.provider")

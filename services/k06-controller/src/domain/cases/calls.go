@@ -19,8 +19,9 @@ import (
 
 const (
 	// thinking is how long K06 waits for a model. K10 gives a call less (K10 LLD 3.4), so its own answer comes
-	// first. asking is the time for everybody else.
+	// first. judging is the time for a dry run, which K11 ends after 30 s, and asking that for everybody else.
 	thinking = 150 * time.Second
+	judging  = 50 * time.Second
 	asking   = 30 * time.Second
 
 	// whole begins the codes of K06.
