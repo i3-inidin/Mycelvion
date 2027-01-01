@@ -82,8 +82,8 @@ type Definition struct {
 	Evidence wire.EvidenceRef `json:"evidence"`
 }
 
-// answeredBy reports whether somebody answers for the agent.
-func (d Definition) answeredBy(person wire.Pseudonym) bool {
+// AnsweredBy reports whether somebody answers for the agent.
+func (d Definition) AnsweredBy(person wire.Pseudonym) bool {
 	return person == d.Owner || person == d.Responsible
 }
 

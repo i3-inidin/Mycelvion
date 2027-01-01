@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
+- The stand-in for K13 can stop after a number of entries: `Chain.FailAfter`.
 - The stand-in for K02 has groups: `Issuer.Group`, for units that call `listGroupMembers`.
 - Signatures, verification keys and data keys of K18.
 - Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
@@ -54,7 +55,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - An entry that waits in a component can keep the version of its type (`evidence.Entry.Version`) and is sent with it after an update. `evidence.Stored` has the version, and a version that this release does not know ends the reading with `evidence.ErrVersion`. For tests: `trusttest.Chain.Accept` and `trusttest.Aged`.
 - `evidence.Reader` reads the next version of a type, which the catalogue names one release before anybody writes it. The stand-in for K13 takes it too.
 - `trusttest.Visitor.Halted`: a halt stops the sign-in at the stand-in for K02, and the browser comes back with `error_class=halted`.
-- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests.
+- `Vault.HaltWrapping` and `Vault.Release` halt one wrapping key in tests; `Vault.RenewWrapping` gives it a new version during the halt.
 
 ### Changed
 

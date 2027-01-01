@@ -72,6 +72,11 @@ type facts struct {
 	Roles     []role         `json:"roles"`
 	Manager   wire.Pseudonym `json:"manager"`
 	Before    wire.Timestamp `json:"revoked_before"`
+	// Delegation is there when it belongs to the principal.
+	Delegation *struct {
+		ID    wire.ID `json:"id"`
+		State string  `json:"state"`
+	} `json:"delegation"`
 }
 
 // role is a role of a person in an area.
@@ -114,7 +119,7 @@ func TestTheFactsAboutAPerson(t *testing.T) {
 	}
 	id := string(wire.NewID())
 	for part, value := range map[string]string{
-		"delegation": id, "step": id + "/1", "runtime": id, "requester": "x-01h2xcejqtf2nbrexx3vqjhp41",
+		"step": id + "/1", "runtime": id, "requester": "x-01h2xcejqtf2nbrexx3vqjhp41",
 	} {
 		_, code := stage.ask("k03", person.Pseudonym, url.Values{part: {value}})
 		if code != "k02.unavailable.not_built" {

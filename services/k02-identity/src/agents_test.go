@@ -84,6 +84,13 @@ func (v *visitor) atWork(name string, responsible wire.Pseudonym) agents.Definit
 	return active
 }
 
+// hasAgent returns an active agent of the person, for which somebody else is responsible: nobody confirms their own
+// qualification.
+func (v *visitor) hasAgent() agents.Definition {
+	v.stage.t.Helper()
+	return v.atWork("travel-costs", v.stage.somebody("grace").id)
+}
+
 // learns returns what K03 learns about an agent.
 func (s *stage) learns(agent wire.Pseudonym) string {
 	s.t.Helper()
