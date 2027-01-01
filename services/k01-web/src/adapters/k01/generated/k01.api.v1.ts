@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.18.0.
+// The types of k01.api.v1, version 0.19.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -1273,8 +1273,8 @@ export interface Halt {
   readonly revision: Revision;
   /**
    * When the halt came into force; if it has come back from its observation, when it did so the
-   * last time. Absent if it was never in force; it can be absent if that was before the first
-   * revisions
+   * last time. Absent if it was never in force; it can be absent if that was before version 0.8 of
+   * the contract
    */
   readonly since?: Timestamp;
   readonly returned?: Return;
@@ -1826,6 +1826,10 @@ export type Relations = ReadonlyArray<{
 
 /** The release by people; a system halt that ends by itself has none. */
 export interface Release {
+  /**
+   * Who has agreed and why. While the halt is active, this is the first person, and the halt goes
+   * into observation as soon as a second one agrees.
+   */
   readonly approvals: ReadonlyArray<{
     readonly author: K02AccessTokenPseudonym;
     readonly justification: string;
@@ -1992,8 +1996,8 @@ export interface RetrievalResult {
 
 /**
  * Why the halt came back from its observation, the last time. Absent if it never did; it can be
- * absent if that was before the first revisions. What it was ordered for stands in reason as
- * before.
+ * absent if that was before version 0.8 of the contract. What it was ordered for stands in reason
+ * as before.
  */
 export type Return = ({
   /**
@@ -2028,10 +2032,10 @@ export type Return = ({
 export type ReviewRef = string;
 
 /**
- * Stands for one state of a halt: whenever the halt changes its state, it gets a higher one. The
- * consent of the first person to a release does not change the state. Whoever confirms or releases
- * a halt gives back the one they have seen, so that nobody releases a halt that has come back
- * meanwhile without knowing why.
+ * Stands for a halt as it is at one time: whenever it changes, it gets a higher one, also when a
+ * first person agrees to its release and when that consent lapses. Whoever confirms or releases a
+ * halt gives back the one they have seen, so that nobody releases a halt without knowing that it
+ * has come back and why, or that they are the second person and what the first one has said.
  */
 export type Revision = number;
 
