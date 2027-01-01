@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.17.0",
+ "version": "0.19.0",
  "consumers": [
   "web application",
   "people's clients"
