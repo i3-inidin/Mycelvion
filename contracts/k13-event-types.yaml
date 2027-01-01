@@ -774,7 +774,7 @@ types:
       content_hash: { type: hash }
       run: { type: id, note: "run that the event has started" }
   k07.run:
-    version: 2
+    version: 3
     writers: [k07]
     fields:
       run: { type: id }
@@ -794,6 +794,9 @@ types:
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
       error: { type: code, note: "code of the error that ended the step or the run" }
       origin: { type: code, note: "code of its first cause in another component" }
+      refused_by: { type: code, note: "component that has not allowed an action, e.g. k11 (K07 LLD 6.1)" }
+      refused_step: { type: code, note: "with refused_by: step of its decision that ended it" }
+      refused_reason: { type: code, note: "with refused_by: what this step says, if it says something" }
   k08.test-run:
     version: 1
     writers: [k08]

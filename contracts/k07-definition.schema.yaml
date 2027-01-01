@@ -1,7 +1,7 @@
 # K07 workflow definition (contract k07.definition.v1), K07 LLD 2.
 # Definitions are registered in K04 as kind workflow and interpreted by K07. What a schema cannot say, K07
 # checks before it registers one: the order of the steps, and what expressions read (K07 LLD 2.1).
-# Version 0.2.0. Licence: AGPL-3.0-only
+# Version 0.2.1. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k07-definition.schema.yaml
 title: K07 workflow definition
@@ -208,7 +208,9 @@ $defs:
         type: string
         pattern: "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
       tool:
-        description: Tool by its name in K04; a run uses the version that is admitted then
+        description: >
+          Tool by its name in K04. The step uses the version that is admitted when it begins, or the one that
+          a decision before it has bound
         type: string
         pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
       target:

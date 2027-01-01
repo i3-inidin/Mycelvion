@@ -748,7 +748,7 @@
       "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
      },
      "tool": {
-      "description": "Tool by its name in K04; a run uses the version that is admitted then",
+      "description": "Tool by its name in K04. The step uses the version that is admitted when it begins, or the one that a decision before it has bound\n",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
      },

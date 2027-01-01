@@ -22,6 +22,9 @@ const (
 	other   wire.Pseudonym = "p-00000000000000000000000003"
 )
 
+// thisRun is the run of the task.
+const thisRun wire.ID = "0199a000-0000-7000-8000-000000000001"
+
 var (
 	now   = time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
 	bound = wire.SHA256([]byte("what the person sees"))
@@ -34,7 +37,13 @@ func open(t *testing.T, changes ...string) *task.Task {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest, err := definition.FromYAML([]byte(strings.NewReplacer(changes...).Replace(string(text))))
+	return of(t, strings.NewReplacer(changes...).Replace(string(text)))
+}
+
+// of returns the task approve of a definition.
+func of(t *testing.T, text string) *task.Task {
+	t.Helper()
+	manifest, err := definition.FromYAML([]byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +56,7 @@ func open(t *testing.T, changes ...string) *task.Task {
 		t.Fatal("the example has no task")
 	}
 	return &task.Task{
-		Definition: made, Step: step, State: task.Open, Due: now.Add(time.Hour),
+		Run: thisRun, Definition: made, Step: step, State: task.Open, Due: now.Add(time.Hour),
 		Person: starter, Deciders: []wire.Pseudonym{earlier}, Binding: bound,
 	}
 }
@@ -142,10 +151,11 @@ func TestATaskShowsEverythingThatBelongsToIt(t *testing.T) {
 		"inputs": {Value: jsontext.Value(`{"count":3}`)},
 		"ask":    {Value: jsontext.Value(`{"price_cents":500}`), Flags: task.Flags{UntrustedInput: true}},
 	}
-	shown, err := open(t).Shows(outputs)
-	if err != nil || len(shown) != 2 {
-		t.Fatalf("%+v, %v", shown, err)
+	content, err := open(t).Shows(outputs)
+	if err != nil || len(content.Shows) != 2 || len(content.Absent) != 0 {
+		t.Fatalf("%+v, %v", content, err)
 	}
+	shown := content.Shows
 	if shown[0].From != "inputs" || shown[0].Fields["wish"].Title != "What it is for" || shown[0].Flags.UntrustedInput {
 		t.Errorf("first %+v", shown[0])
 	}
@@ -154,7 +164,7 @@ func TestATaskShowsEverythingThatBelongsToIt(t *testing.T) {
 		t.Errorf("then %+v", shown[1])
 	}
 	delete(outputs, "ask")
-	if shown, err := open(t).Shows(outputs); err == nil {
-		t.Errorf("an output is missing, and the task shows %+v", shown)
+	if content, err := open(t).Shows(outputs); err == nil {
+		t.Errorf("an output is missing, and the task shows %+v", content)
 	}
 }

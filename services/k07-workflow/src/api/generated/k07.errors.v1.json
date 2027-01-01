@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k07-errors.yaml by tools/contracts/generate.py",
  "contract": "k07.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -62,6 +62,16 @@
    "evidence": true,
    "person_message": "not_allowed",
    "admin_message": "The caller may not decide this task, because the run is their own or they decided an earlier step of it.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.action_denied",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "K11 does not allow an action of the run, so the run has ended. If the action was to be shown for a decision, nobody has got the task. The step is in the run, and whoever administers the workflow sees there why: the step of K11, its reason and the rules.",
    "alert": "none"
   },
   {
