@@ -18,7 +18,7 @@ pub use client::{Client, Event, Events, Input, Provider};
 pub use listen::{Acceptors, Host, Unfinished, listen};
 pub use server::{
     Accounts, Answer, Gate, Mismatch, Outcome, Parts, Provided, Recorder, RefusedCall, Request,
-    Server, Visit,
+    Server, Unread, Visit,
 };
 pub use settings::{Faults, Settings};
 pub use telemetry::{Counter, Gauge, Name, Telemetry, Timer};
