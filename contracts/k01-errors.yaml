@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k01.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.11.0
+version: 0.12.0
 description: >
   Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
   error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
