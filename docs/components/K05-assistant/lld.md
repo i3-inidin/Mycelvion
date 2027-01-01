@@ -360,5 +360,6 @@ What the code does differently from this document, or does not do yet:
 | Section | Deviation |
 |---|---|
 | 2.3 | There is no setting of an area for claims with partial support; they are always dropped (L05-1) |
+| 2.1 | Under a purpose that ends at `internal`, such as `compliance-attestation`, K05 cannot answer: it asks for the model of the planning with the class `confidential` at least, and K03 allows none for it. Nobody asks K05 under such a purpose yet |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |
 | 6, 8 | There is no test set, and the pilot targets are not measured. That needs the demo data set, a real model on the test stand and the quality runner of K15. The tests of K05 use models that say what the test wants, so they show the reactions of the program, not the quality of answers |
