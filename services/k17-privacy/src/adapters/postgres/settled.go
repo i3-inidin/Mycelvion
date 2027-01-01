@@ -15,13 +15,24 @@ const (
 	handleLosses = "UPDATE loss SET handled = true WHERE found <= $1 AND NOT handled RETURNING id::text, kind, area"
 	countLosses  = "SELECT kind, count(*), max(found) FROM loss WHERE handled = $1 GROUP BY kind ORDER BY kind"
 	// lacksKinds also counts what people have dealt with, because the database goes on lacking it, and somebody can
-	// notice later that one was left out. Whoever has an ended request of the kind here is not the one who is lacking.
+	// notice later that one was left out. Whoever has an ended erasure here in which K02 had erased them is not the one
+	// who is lacking. A refusal without words is known only from the evidence chain, and then the backup can be older
+	// than the confirmation of K02. Nothing in data_request is of the kind of a legal hold.
 	lacksKinds = `SELECT EXISTS (SELECT FROM loss WHERE kind = ANY($1::text[]) AND area = $2)
-  AND NOT EXISTS (SELECT FROM data_request WHERE kind = ANY($1::text[]) AND subject = $3 AND ended IS NOT NULL)`
+  AND NOT EXISTS (SELECT FROM data_request WHERE kind = ANY($1::text[]) AND subject = $3 AND ended IS NOT NULL AND (
+    EXISTS (SELECT FROM data_request_part WHERE request = data_request.id AND first
+      AND confirmation->>'result' <> 'refused_legal_hold')
+    OR EXISTS (SELECT FROM data_request_decision WHERE request = data_request.id AND decision = 'reject'
+      AND justification IS NULL)))`
 )
 
+// Compared implements identity.Losses.
+func (l *Losses) Compared(ctx context.Context) error {
+	return l.Database.Read(ctx, func(tx pgx.Tx) error { return l.Comparison.check(ctx, tx) })
+}
+
 // Lacks implements identity.Losses. K17 does not know whom a loss is about, so it says whether there is one in the area
-// that can be about the person. Before the first comparison after a start nobody knows that.
+// that can be about the person. The database can have been put back since the caller has asked Compared.
 func (l *Losses) Lacks(
 	ctx context.Context, area wire.Area, person wire.Pseudonym, kinds []string,
 ) (lacks bool, err error) {

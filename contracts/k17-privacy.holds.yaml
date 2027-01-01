@@ -11,8 +11,10 @@ legal-holds:
     description: >
       Propose a legal hold for people in the area of the caller. It keeps nothing until a second person
       has confirmed it (decideLegalHold). A person whom K02 does not know or has erased, or who is not in
-      the area, is k17.invalid.person; after a restore of the database of K17 that lacks a hold of the area
-      erased people can be named too (K17 LLD 3.6). A component that is no holder k17.invalid.holder.
+      the area, is k17.invalid.person. If K17 lacks a hold of the area that the evidence chain has, erased
+      people can be named too (K17 LLD 3.6). That is so after a restore of the database of K17, and after a
+      proposal that failed when its entry was written already. Until K17 has compared its database with the
+      evidence chain the answer is k17.halted.comparison. A component that is no holder is k17.invalid.holder.
     parameters:
       - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"

@@ -69,6 +69,8 @@ type Losses struct {
 
 	// isSettled says that Handled has taken effect since the start. Only Compare uses it, one round at a time.
 	isSettled bool
+	// reported are the refused erasures that the log has since the start. Only Compare uses it as well.
+	reported map[wire.ID]bool
 }
 
 // look is one comparison: when it began, what the database said then, and what the evidence chain has.
@@ -76,8 +78,8 @@ type look struct {
 	began  time.Time
 	before compared
 	said   *losses.Said
-	// lost are the requests and the proposed holds that the database lacks.
-	lost []losses.Loss
+	// lost are the requests and the proposed holds that the database lacks, and refused the refused erasures.
+	lost, refused []losses.Loss
 }
 
 // change is something that a comparison has done or found, for the log.
@@ -112,8 +114,11 @@ func (l *Losses) compare(ctx context.Context) (err error) {
 	if this.said, err = l.Chain.Said(ctx, losses.Since(this.before.until, this.began)); err != nil {
 		return err
 	}
-	opened := append(this.said.Opened(this.began.Add(-l.Keep)), this.said.Proposed()...)
-	if this.lost, err = l.lost(ctx, opened); err != nil {
+	over := this.began.Add(-l.Keep)
+	if this.lost, err = l.lost(ctx, append(this.said.Opened(over), this.said.Proposed()...)); err != nil {
+		return err
+	}
+	if this.refused, err = l.lacking(ctx, this.said.RefusedErasures(over)); err != nil {
 		return err
 	}
 	var done []change
@@ -124,11 +129,27 @@ func (l *Losses) compare(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
+	l.report(done, this.refused)
+	l.Comparison.finished(compared{until: &this.began, place: this.before.place})
+	return l.remind(ctx)
+}
+
+// report says in the log what a comparison has done and found. A refused erasure that the database lacks is no loss,
+// because nothing is left to do for it. But nothing keeps anybody from erasing that person now, so the log has it once.
+func (l *Losses) report(done []change, refused []losses.Loss) {
 	for _, each := range done {
 		l.Log.Warn(each.text, "id", each.id, "kind", each.kind, "area", each.area)
 	}
-	l.Comparison.finished(compared{until: &this.began, place: this.before.place})
-	return l.remind(ctx)
+	if l.reported == nil {
+		l.reported = map[wire.ID]bool{}
+	}
+	for _, each := range refused {
+		if !l.reported[each.ID] {
+			l.reported[each.ID] = true
+			l.Log.Warn("the evidence chain has a refused erasure that the database lacks", "id", each.ID,
+				"kind", each.Kind, "area", each.Area)
+		}
+	}
 }
 
 // catchUp brings the database in line with the evidence chain. The entries were read after the first look at the

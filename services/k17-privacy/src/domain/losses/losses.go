@@ -70,6 +70,10 @@ type Origin struct {
 	Entry wire.EvidenceRef
 }
 
+// canBeGone says whether something that ended then may have gone at the end of retention. Over is the time before which
+// that is so; the zero origin is no end.
+func (o Origin) canBeGone(over time.Time) bool { return !o.At.IsZero() && o.At.Before(over.Add(margin)) }
+
 // Loss is a request or a legal hold that the database lacks.
 type Loss struct {
 	ID   wire.ID
@@ -155,14 +159,25 @@ func (s *Said) Refused() (found []Refusal) {
 	return found
 }
 
+// RefusedErasures returns every erasure that the controller has refused and that has to be in the database, because it
+// cannot have gone at the end of retention yet.
+func (s *Said) RefusedErasures(over time.Time) (found []Loss) {
+	for _, id := range slices.Sorted(maps.Keys(s.requests)) {
+		each := s.requests[id]
+		if each.kind == requests.Erasure && !each.refused.At.IsZero() && !each.refused.canBeGone(over) {
+			found = append(found, Loss{ID: id, Kind: string(each.kind), Area: each.refused.Area})
+		}
+	}
+	return found
+}
+
 // Opened returns every request that was opened and has to be in the database: not a refused one, which leaves
 // nothing to do, and not one that was complete before the given time, because it may have gone at the end of
 // retention.
 func (s *Said) Opened(over time.Time) (found []Loss) {
 	for _, id := range slices.Sorted(maps.Keys(s.requests)) {
 		each := s.requests[id]
-		gone := !each.complete.At.IsZero() && each.complete.At.Before(over.Add(margin))
-		if each.opened.At.IsZero() || !each.refused.At.IsZero() || gone {
+		if each.opened.At.IsZero() || !each.refused.At.IsZero() || each.complete.canBeGone(over) {
 			continue
 		}
 		found = append(found, Loss{ID: id, Kind: string(each.kind), Area: each.opened.Area})

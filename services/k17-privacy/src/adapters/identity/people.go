@@ -31,6 +31,8 @@ func Provider(address string) client.Provider {
 
 // Losses knows what the database lacks since a restore; postgres.Losses does.
 type Losses interface {
+	// Compared returns an error as long as nobody knows what the database lacks.
+	Compared(ctx context.Context) error
 	// Lacks reports whether that can be something of one of the kinds about a person whom K02 has erased.
 	Lacks(ctx context.Context, area wire.Area, person wire.Pseudonym, kinds []string) (bool, error)
 }
@@ -77,8 +79,14 @@ func (f facts) isErased() bool { return f.Kind == "person" && f.State == "erased
 // Check returns k17.invalid.person unless all of them are people of the area that K02 has not erased. Somebody whom it
 // has erased can be named all the same if the database of K17 lacks something of the kinds in lost since a restore: it
 // can have been about them. The error names the place in the list and not the person, because errors are logged, and
-// it is the same for somebody who is erased and somebody whom nobody knows.
+// it is the same for somebody who is erased and somebody whom nobody knows. So is the error before the first comparison
+// after a start: with something in lost it comes before K02 is asked about anybody.
 func (p *People) Check(ctx context.Context, area wire.Area, lost []string, persons ...wire.Pseudonym) error {
+	if len(lost) > 0 {
+		if err := p.losses.Compared(ctx); err != nil {
+			return err
+		}
+	}
 	asked := named{area, lost, persons}
 	ctx, cancel := callctx.OnOwnAccount(ctx)
 	defer cancel()

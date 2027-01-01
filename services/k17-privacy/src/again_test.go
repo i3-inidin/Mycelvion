@@ -4,6 +4,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -32,8 +33,13 @@ func TestAnErasureThatK17HasLostIsOpenedAgain(t *testing.T) {
 	}
 	s.Chain.Fail("halted.provider")
 	putBack()
-	if code := s.call(dora, "openRequest", onBehalf(mia, "erasure"), nil); code != "halted.comparison" {
-		t.Errorf("before the comparison: %q", code)
+	for name, person := range map[string]wire.Pseudonym{"erased": mia, "unknown": stranger, "there": lena} {
+		if code := s.call(dora, "openRequest", onBehalf(person, "erasure"), nil); code != "halted.comparison" {
+			t.Errorf("before the comparison for somebody who is %s: %q", name, code)
+		}
+		if code := s.call(lena, "proposeLegalHold", sends(nil, proposal(person)), nil); code != "halted.comparison" {
+			t.Errorf("a hold before the comparison on somebody who is %s: %q", name, code)
+		}
 	}
 	s.Chain.Fail("")
 	s.notice(comparisons+lacks+": erasures: 1", true)
@@ -91,5 +97,74 @@ func TestALostLegalHoldOnSomebodyWhoIsErasedIsSetAgain(t *testing.T) {
 	if found := s.kept("k16", mats); found == "" {
 		t.Error("the hold keeps nothing")
 	}
+	s.silent()
+}
+
+// The controller has refused an erasure before K02 had erased anything, and the person has asked again later. K17 has
+// lost only the second request. The refused one does not keep anybody from opening it again.
+func TestALostErasureIsOpenedAgainAfterAnEarlierRefusal(t *testing.T) {
+	s := start(t)
+	s.refuses(mia, "erasure")
+	putBack := s.backup()
+	s.later(time.Hour)
+	s.done(s.opens(mia, "erasure").ID, 1, "done", "k02")
+	s.directory.know(mia, "erased")
+	putBack()
+	s.notice(comparisons+lacks+": erasures: 1", true)
+	if code := s.call(dora, "openRequest", onBehalf(mia, "erasure"), nil); code != "" {
+		t.Errorf("Dora opens it again: %q", code)
+	}
+	s.silent()
+}
+
+// The controller has refused an erasure after K02 had erased. What the others have stays, also when the backup does not
+// have what K02 had confirmed, and although K17 lacks the erasure of somebody else.
+func TestARefusedErasureIsNotOpenedAgain(t *testing.T) {
+	s := start(t)
+	before := s.opens(mia, "erasure").ID
+	after := s.opens(lena, "erasure").ID
+	reject := func(id wire.ID) {
+		s.done(id, 1, "done", "k02")
+		if code := s.call(dora, "decideRequest", verdict(id, map[string]any{"decision": "reject"}), nil); code != "" {
+			t.Fatalf("Dora refuses it: %q", code)
+		}
+	}
+	reject(before)
+	putBack := s.backup()
+	s.later(time.Hour)
+	reject(after)
+	s.done(s.opens(mats, "erasure").ID, 1, "done", "k02")
+	for _, person := range []wire.Pseudonym{mia, lena, mats} {
+		s.directory.know(person, "erased")
+	}
+	putBack()
+	s.notice(comparisons+lacks+": erasures: 1", true)
+	for person, wanted := range map[wire.Pseudonym]string{mia: "invalid.person", lena: "invalid.person", mats: ""} {
+		if code := s.call(dora, "openRequest", onBehalf(person, "erasure"), nil); code != wanted {
+			t.Errorf("for %s: %q", person, code)
+		}
+	}
+	s.silent()
+}
+
+// K17 has lost an erasure together with its refusal. Nothing is left to do for it, so nobody counts it, and the log
+// says once which one it is, and not whose.
+func TestTheLogHasARefusedErasureThatIsLost(t *testing.T) {
+	const message = "the evidence chain has a refused erasure that the database lacks"
+	s := start(t)
+	putBack := s.backup()
+	s.later(time.Hour)
+	refused := s.refuses(mia, "erasure")
+	s.refuses(mats, "access")
+	putBack()
+	id, area := s.unit.Log.Attribute(t, message, "id"), s.unit.Log.Attribute(t, message, "area")
+	if id != string(refused) || area != "default" {
+		t.Errorf("the log names %q in the area %q", id, area)
+	}
+	s.later(time.Minute)
+	if found := strings.Count(strings.Join(s.unit.Log.Messages(), "\n"), message); found != 1 {
+		t.Errorf("the log has it %d times", found)
+	}
+	s.notice(comparisons, false)
 	s.silent()
 }
