@@ -737,7 +737,7 @@ types:
       isolation: { type: code, note: "for change started: how the sandbox is separated from the host, e.g. gvisor" }
       runtime: { type: id, note: "for change ended: the runtime at K02 that worked in it" }
       answer_hash: { type: hash, note: "for change answered: written before the answer is released (K06 LLD 2)" }
-      flags: { type: short_text }
+      flags: { type: short_text, note: "as in the header Mycelvion-Session, without spaces: ui=0;sd=1;ee=0 (K06 LLD 4)" }
       refused: { type: code, values: [untrusted_input, sensitive_data, external_effect] }
       end_reason: { type: code, values: [done, failed, stopped, killed, limit, timeout, revoked, feature_off, left, asked] }
       steps: { type: number, note: "for change ended" }

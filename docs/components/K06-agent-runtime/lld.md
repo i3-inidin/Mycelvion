@@ -173,7 +173,7 @@ The K04 admission names which two the agent may combine (`rule_of_two`). Before 
 
 - If the call would set a flag the profile does not allow, or a third flag, the proxy refuses with `k06.forbidden.rule_of_two`, writes `k06.session` (`blocked`) and emits `k06.session.blocked`. The agent receives the refusal as a tool result and may continue.
 - For K09 reads, the proxy leaves out the passages that would set a forbidden flag, or whose data class is above that of the step, and says how many (part 2, 4), so that reads succeed with less instead of failing.
-- Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
+- Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Entries in the evidence chain have the same without spaces, such as `ui=0;sd=1;ee=0`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
 
 ### 4.1 Structured extraction
 
