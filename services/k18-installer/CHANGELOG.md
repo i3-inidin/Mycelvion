@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- `mycelvion-installer audiences`: writes for which components each unit gets access tokens, for the configuration of K02, or says what is missing in such a configuration or too much.
 - `mycelvion-installer prepare`: makes the databases with their logins and passwords and the streams and consumers that the units need, and says for each one whether it was made, is right or is different. It names those that no unit needs, and asks whether the servers answer before it uses the credential. It says whether the event transport works with the rights of this release.
 - `mycelvion-installer transport`: writes the configuration of the server of the event transport with the rights of each unit, or says how the one that is there differs.
 - `mycelvion-installer readiness`: every item of the installation guide with what was found out about it, as text and as a document (`k18.readiness.v1`).

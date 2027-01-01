@@ -163,7 +163,7 @@ func TestTheCommandLineHasToBeUnderstood(t *testing.T) {
 	whole := []string{"-bundle-key", s.key, "-credential", s.credential}
 	for sentence, arguments := range map[string][]string{
 		"say what to do":                     {},
-		"transport, prepare and readiness; ": {"install", right},
+		"audiences, transport, prepare and ": {"install", right},
 		"name the file of one installation":  {command},
 		"read a file":                        {command, right + ".gone"},
 		"the file about the installation: ":  {command, s.key},

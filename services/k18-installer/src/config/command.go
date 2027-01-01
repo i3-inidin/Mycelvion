@@ -12,31 +12,32 @@ import (
 
 const about = `Prepares an installation of Mycelvion for its units, and checks whether it has everything it needs.
 
-The installation is a file that says where it answers (k18.installation.v1). The commands prepare and
-readiness get a certificate from K22. For that they need the bundle key of the installation, and a
-credential for the name of the command or the certificate that it got before.
+The installation is a file that says where it answers (k18.installation.v1). Only audiences needs none.
+The commands prepare and readiness get a certificate from K22. For that they need the bundle key of the
+installation, and a credential for the name of the command or the certificate that it got before.
 
 `
 
-// Command is what the command line asks for: exactly one of the three.
+// Command is what the command line asks for: exactly one of these.
 type Command struct {
 	Readiness   *Readiness
 	Preparation *Preparation
 	Transport   *Transport
+	Audiences   *Audiences
 }
 
 // command is one thing that the program can do.
 type command interface {
 	usage() string
 	options(flags *flag.FlagSet)
-	// complete reads the files that the options and the argument name.
-	complete(path string) error
+	// complete checks the options and the arguments after them, and reads the files that they name.
+	complete(arguments []string) error
 }
 
 // Read reads the command line. When somebody asks for help, it writes the help and returns flag.ErrHelp.
 func Read(arguments []string, help io.Writer) (Command, error) {
 	check, prepare := &Readiness{Confirmed: map[readiness.ID]string{}}, newPreparation()
-	carrier, name := &Transport{}, ""
+	carrier, tokens, name := &Transport{}, &Audiences{}, ""
 	if len(arguments) > 0 {
 		name, arguments = arguments[0], arguments[1:]
 	}
@@ -47,15 +48,17 @@ func Read(arguments []string, help io.Writer) (Command, error) {
 		return Command{Preparation: prepare}, read(prepare, arguments, help)
 	case "transport":
 		return Command{Transport: carrier}, read(carrier, arguments, help)
+	case "audiences":
+		return Command{Audiences: tokens}, read(tokens, arguments, help)
 	case "-help", "--help", "-h":
-		return Command{}, describe(help, carrier, prepare, check)
+		return Command{}, describe(help, tokens, carrier, prepare, check)
 	default:
-		return Command{}, errors.New("say what to do. The commands are transport, prepare and readiness; the " +
-			"option -help says more")
+		return Command{}, errors.New("say what to do. The commands are audiences, transport, prepare and readiness; " +
+			"the option -help says more")
 	}
 }
 
-// read reads the options and the argument of a command.
+// read reads the options and the arguments of a command.
 func read(asked command, arguments []string, help io.Writer) error {
 	flags := flagsOf(asked)
 	switch err := flags.Parse(arguments); {
@@ -63,10 +66,8 @@ func read(asked command, arguments []string, help io.Writer) error {
 		return describe(help, asked)
 	case err != nil:
 		return err
-	case flags.NArg() != 1:
-		return errors.New("name the file of one installation; the option -help says more")
 	}
-	return asked.complete(flags.Arg(0))
+	return asked.complete(flags.Args())
 }
 
 // flagsOf returns the options of a command.
