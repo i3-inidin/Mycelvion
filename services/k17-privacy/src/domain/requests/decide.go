@@ -128,5 +128,14 @@ func (r *Request) reject(decision Decision) error {
 	return nil
 }
 
+// Refuse ends a request that the controller has refused by the evidence chain, whatever state it came back in from a
+// backup (K17 LLD 3.6). The words of the decision are lost, because the chain never had them.
+func (r *Request) Refuse(at time.Time, entry wire.EvidenceRef) {
+	r.end(at)
+	r.Refused = true
+	r.Decisions = append(r.Decisions, Decision{Verdict: Reject, At: at})
+	r.Entries = append(r.Entries, entry)
+}
+
 // end closes the request. The note has done its work.
 func (r *Request) end(now time.Time) { r.Ended, r.Note = now, "" }

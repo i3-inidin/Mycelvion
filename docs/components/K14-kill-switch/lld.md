@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.13 (who follows the lock of a key, 3.6; draft 0.12: a halt ends runtimes, not the tokens of people and components, 3.6; a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 31 Dec 2026, draft 0.14 (what each scope is compared with, and which targets are refused, 2; the list of halts in pages, and what a person may halt and release, 3.2; a text of its own for the person who cannot be the second one, 3.3; a halt of the key of K02's data, L14-8; draft 0.13: who follows the lock of a key, 3.6; draft 0.12: a halt ends runtimes, not the tokens of people and components, 3.6; a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -28,7 +28,7 @@ There is one unit, `k14-halt`. It answers the component's main contract, so its 
 |---|---|
 | id | UUIDv7 |
 | scope | `installation`, `area`, `agent`, `tool`, `action_type`, `task`, `token`, `key`, `system` |
-| target | Area id, agent pseudonym, tool id, action type, run id, token id, key ref with version; none for installation and system |
+| target | See the table below; none for installation and system |
 | reason | Code (`incident`, `misuse`, `test`, `report`, `other`; only from K14 itself `evidence_missing`, `keys_unavailable`, `state_lost`) and short text |
 | authors | Pseudonyms of who ordered it and who confirmed it; `s-k21` for a rule, `s-k14` for K14 itself |
 | effect | `stop` (all calls) or `read_only` (crossing 1 and 2 continue, crossing 3 halts) |
@@ -49,6 +49,18 @@ stateDiagram-v2
 Only `active` and `observation` stop anything, and only they are in the state that components see; that state names no people and carries no texts. In observation the effect is `read_only`, whatever was ordered.
 
 A front agent (ADR-0027) is halted with scope `agent`; the whole external entry with scope `area` on the "public front" area. A halt ends running calls of the front agent: `k01-voice` plays a fixed message and hands the caller to a person; hand-over runs in K07 are not halted with the agent (ADR-0029). A request is halted if any halt in force matches it: installation or system; its area; its agent (`act`); the tool or action type it uses; its run; its token; the key it needs. Matching is done in the client library from the state snapshot, so crossings do not call K14 per request.
+
+**What a target is compared with.** A halt with a wrong target is in force and stops nothing, which is the worst that can happen in an emergency. K14 cannot know whether there is such an agent or tool. But it refuses a target whose form cannot be one of its scope (`k14.invalid.request`), and K01 looks whether an agent or a tool is there (K01 LLD part 4, 3.3).
+
+| Scope | Target | What it is compared with | What is refused |
+|---|---|---|---|
+| `area` | ID of the area | The area of the token, or of a background job | – ; the rules of K03 let people halt only their own area |
+| `agent` | Pseudonym `a-…` | Every agent in the actor chain of the token (`act`) | Everything else, also the ID of its entry in K04 |
+| `tool` | ID of the tool, which is the subject of its entry in K04 (K04 LLD 2.3) | The tool of the declaration, the action token and the guardian (K11, K19, K20). A halt names a tool without its version and covers all of them | A version, and the ID of the entry in K04: a halt with it would stop nothing |
+| `action_type` | Type from `k11.action-types.v1` or from a package, e.g. `mail.send` | The type of the action at K11, K19 and K20, and the action or its type in a question to K03 | Everything that is not of this form, also the access modes of K03 such as `read` |
+| `task` | The run | The run of the call | Everything but a UUIDv7. The ID of a session or a task has the same form, so nobody can refuse it: whoever offers tasks offers their run |
+| `token` | `jti` of an access token or an action token | The access token of the call; the action token at K11, K19 and K20 | Everything but a UUIDv7 |
+| `key` | Key with its version, e.g. `k19.action-token/k19@3` | The keys of K18; the key that signed the action token at K19 and K20 | A key without its version |
 
 **Limits.** At most 2,000 halts that are not over, so that the state stays below the 4 MiB a client reads; an order beyond that is refused with `k14.conflict.halt_limit`, except for the installation. A halt that is over is kept for 90 days, the last 1,000 of them; the evidence chain keeps its entries longer.
 
@@ -82,11 +94,15 @@ A front agent (ADR-0027) is halted with scope `agent`; the whole external entry 
 
 **Who sees halts.** Whoever may order or release a halt sees it with its people and texts. The halts of K14 itself name nobody; whoever may order or release anything sees them. Whoever may do neither gets a refusal and no empty list, because that would say that nothing is halted.
 
+The list has at most 200 halts in one answer, the newest first, but 2,000 can be in force and those that ended stay for 90 days. So it goes on after the last halt of a page (`before`), and the page that is not full is the last. New halts do not move a page, and neither does a halt that changes its state meanwhile. With a filter for a state, a halt before the cursor that changes into this state only now is on no later page; whoever needs it reads the first page again. Whoever may not see the halt after which the list is to go on gets a refusal; when it has been deleted meanwhile, the answer is 404 and the list starts anew.
+
+**What a person may do.** `listHaltScopes` says which scopes a person may halt and which they may release, so that K01 offers nothing that will be refused. `area` means only their own. It is what K03 says at the moment about whole scopes; K03 decides about each order and release again. Without a decision of K03 the answer says so (`decided`), has the remembered roles, and nothing to release.
+
 A repeat of an order with the same `Idempotency-Key` returns the halt it created; K14 keeps the keys for 24 hours.
 
 ### 3.3 Installation halt
 
-Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
+Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. The first person cannot be the second one as well (`k14.conflict.same_person`); they read that somebody else has to do it, not that they are not allowed to. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
 
 ### 3.4 Release and observation
 
@@ -163,7 +179,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.9 What has to work during a halt
 
-A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3).
+A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3). A halt of the key `k02.data` is an exception (L14-8).
 
 ---
 
@@ -240,3 +256,4 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 | L14-5 | Signed releases are kept with their halt for 90 days, then only their hash is left in the evidence chain | Keep the signed statements as long as the entries, as part of the audit package |
 | L14-6 | An alert calls the person on duty when a second person is needed (3.3). Those who may confirm are perhaps others, and they see it only in the list of halts | K01 shows it at once to everybody with the role |
 | L14-7 | An observation (3.4) ends after its time also when nobody has observed: K15 is away, its findings do not get to K14, or it cannot compare yet because the installation is new. K14 does not notice it | K15 says regularly that it observes, as K13 says that it takes entries; an observation without that sign ends all the same, but the halt and its entry say `not observed`. Decide together with K15 |
+| L14-8 | A halt of the key `k02.data` works against its own release. As long as it is in force, K18 opens no names (K18 LLD 4.7), and K02 needs the key of its search index at every sign-in of somebody whom only their sign-ins keep up to date. So after about five minutes none of them can sign in. Sessions that are open can release the halt for eight hours at most, and one person of `halt-operators` can order it alone. Whatever takes the platform from somebody gets through all the same (K02 LLD 8) | K02 lets known people in with the names it has and records that; groups, state and cut-offs are checked as always. Being built in K02 |

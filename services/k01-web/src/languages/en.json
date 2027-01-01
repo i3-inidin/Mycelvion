@@ -220,6 +220,7 @@
     "again": "Try again",
     "load_again": "Load the page again",
     "text": {
+      "another_person": "Somebody else has to do this. It needs two different people.",
       "being_looked_at": "There is an error in the platform. Your administrator can see it.",
       "changed_meanwhile": "This is no longer possible. Please load the page again.",
       "check_input": "Something in your input does not fit. Please check it and try again.",

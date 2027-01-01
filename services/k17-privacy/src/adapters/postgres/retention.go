@@ -37,6 +37,9 @@ func (r *Retention) Delete(ctx context.Context) (notice string, err error) {
 	var requests, holds int64
 	limit := r.Now().Add(-r.Keep)
 	err = r.Database.Write(ctx, func(tx pgx.Tx) error {
+		if err := r.Comparison.checkHolds(ctx, tx); err != nil {
+			return err
+		}
 		gone, err := tx.Exec(ctx, deleteRequests, limit)
 		if err != nil {
 			return err

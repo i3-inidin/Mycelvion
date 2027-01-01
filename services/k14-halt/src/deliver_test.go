@@ -22,7 +22,7 @@ func TestRevocations(t *testing.T) {
 	k19 := revocationstest.Start(t, kernel)
 	i := startWith(t, kernel, map[string]string{"K19_ADDRESS": k19.Address})
 	k19.Fail("unavailable.not_built")
-	id := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
+	id := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
 	i.reports([]string{"revocations"}, "revocations: 1 wait for k19, the oldest for ")
 	if found := i.expect(anna, "getHalt", id, nil, "active"); !open(found) {
 		t.Errorf("follow-ups without K19: %+v", found.FollowUps)
@@ -37,7 +37,7 @@ func TestRevocations(t *testing.T) {
 		t.Fatalf("K19 was asked for %+v", orders)
 	}
 	want := revocationstest.Order{
-		Scope: "tool", Target: "mail/send", Reason: "halt", Run: orders[0].Run, Caller: "k14",
+		Scope: "tool", Target: "mail-gateway", Reason: "halt", Run: orders[0].Run, Caller: "k14",
 	}
 	if orders[0] != want {
 		t.Errorf("K19 was asked for %+v, expected %+v", orders[0], want)
@@ -54,7 +54,7 @@ func TestJournal(t *testing.T) {
 		Follows: []transport.Follow{{Provider: signals.QualityEvents, Subject: signals.Findings}},
 	})
 	i := startWith(t, kernel, carrier.Settings())
-	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
+	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active").ID
 	i.expect(bert, "releaseHalt", first, consent, "observation")
 	i.chained("k14.halt active "+string(anna), "k14.release observation "+string(bert))
 	i.eventually("both events are on the transport", func() (bool, any) {
@@ -63,7 +63,7 @@ func TestJournal(t *testing.T) {
 	})
 
 	kernel.Chain.Fail("halted.provider")
-	i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active")
+	i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm-gateway"), "active")
 	i.reports([]string{"journal"}, "journal: ")
 	kernel.Chain.Fail("")
 	i.chained("k14.halt active "+string(anna), "k14.release observation "+string(bert),

@@ -38,7 +38,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 | `k11.action.v1` | 0.12 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
-| `k17.privacy.v1` | 0.10 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k17.privacy.v1` | 0.11 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |
 | `k21.incidents.v1` | 0.6 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k21.report.v1` | 0.2 | followed: `mycelvion.k21.incidents`, for the consequence `notify` and the end of an incident |
