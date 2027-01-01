@@ -28,6 +28,8 @@ const (
 	// patience is how long a unit that has just begun waits for the first word of K14. Afterwards an unknown
 	// state is a halt.
 	patience = 10 * time.Second
+	// removing is the time for the runtime to list its sandboxes, or to delete one.
+	removing = 5 * time.Second
 	// unknown is the error of a halt state that nobody knows.
 	unknown = "halted.halt_state"
 )
@@ -73,9 +75,10 @@ type Keeper struct {
 	open time.Time
 }
 
-// Watch ends what has to end, and closes what is open. One fault keeps nothing else from its turn.
+// Watch ends what has to end. It asks nobody outside the unit, so nothing that is slow keeps a halt waiting.
+// One fault keeps nothing else from its turn.
 func (k *Keeper) Watch(ctx context.Context) error {
-	return errors.Join(k.halt(ctx), k.expire(ctx), k.close(ctx))
+	return errors.Join(k.halt(ctx), k.expire(ctx))
 }
 
 // halt ends the tests when something halts them, or when nobody knows whether something does. They belong to
@@ -119,8 +122,8 @@ func (k *Keeper) each(ctx context.Context, ids []wire.ID, change func(changed *s
 	return errors.Join(faults...)
 }
 
-// close closes what ended sessions have left open, as far as it is due.
-func (k *Keeper) close(ctx context.Context) error {
+// Close closes what ended sessions have left open, as far as it is due.
+func (k *Keeper) Close(ctx context.Context) error {
 	var faults []error
 	for range atOnce {
 		found, err := k.Sessions.Close(ctx, k.end)
@@ -148,7 +151,21 @@ func (k *Keeper) end(ctx context.Context, left session.Closing) error {
 	case k.Rooms == nil:
 		return fmt.Errorf("%w: nobody can delete %s", sandbox.ErrNone, left.Name)
 	}
-	return k.Rooms.End(ctx, left.Name)
+	return k.remove(ctx, left.Name)
+}
+
+// remove deletes a sandbox.
+func (k *Keeper) remove(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, removing)
+	defer cancel()
+	return k.Rooms.End(ctx, name)
+}
+
+// list returns the names of all sandboxes.
+func (k *Keeper) list(ctx context.Context) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, removing)
+	defer cancel()
+	return k.Rooms.List(ctx)
 }
 
 // Waiting returns an error when something of an ended session is open for long, for the health report.
@@ -173,7 +190,7 @@ func (k *Keeper) sweep(ctx context.Context) error {
 	if k.Rooms == nil {
 		return nil
 	}
-	names, err := k.Rooms.List(ctx)
+	names, err := k.list(ctx)
 	if err != nil {
 		return err
 	}
@@ -190,7 +207,7 @@ func (k *Keeper) sweep(ctx context.Context) error {
 	var faults []error
 	for _, id := range exist {
 		if !slices.Contains(needed, id) {
-			faults = append(faults, k.Rooms.End(ctx, string(id)))
+			faults = append(faults, k.remove(ctx, string(id)))
 		}
 	}
 	return errors.Join(faults...)

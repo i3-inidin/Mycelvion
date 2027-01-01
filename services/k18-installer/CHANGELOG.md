@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- `mycelvion-installer prepare`: makes the streams and consumers that the units need, and says for each one whether it was made, is right or is different. It names those that no unit needs, and asks whether the server answers before it uses the credential.
 - `mycelvion-installer readiness`: every item of the installation guide with what was found out about it, as text and as a document (`k18.readiness.v1`).
 - R-01: every unit proves its name at each of its addresses and says whether it is ready, and if not, for which other components it waits.
 - R-12 to R-14, R-17 and R-18: what people have confirmed.

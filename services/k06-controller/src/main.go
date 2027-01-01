@@ -114,5 +114,6 @@ func look(base *unit.Base, keeper *upkeep.Keeper) {
 	base.Health.AddNotice("ends of sessions", keeper.Waiting)
 	planned := schedule.New(base, open{})
 	planned.Repeat(schedule.Work{Name: "ends of sessions", Purpose: own, Do: keeper.Watch}, watched)
+	planned.Repeat(schedule.Work{Name: "remains of sessions", Purpose: own, Do: keeper.Close}, watched)
 	planned.Repeat(schedule.Work{Name: "old sessions", Purpose: own, Do: keeper.Tidy}, tidied)
 }

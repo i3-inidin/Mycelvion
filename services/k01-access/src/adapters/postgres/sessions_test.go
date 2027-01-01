@@ -97,6 +97,23 @@ func TestASessionHasItsIdentityUntilItIsGone(t *testing.T) {
 	}
 }
 
+// A key is halted when somebody else may have it. What it has sealed counts no more then, while a K18 that is only
+// away says nothing about a session.
+func TestASessionEndsWithItsKey(t *testing.T) {
+	database, kernel := installed(t)
+	beginIn(t, &ends{}, database, boxOf(t, kernel))
+	sessions, ctx := postgres.NewSessions(database, boxOf(t, kernel), &ends{}), servicetest.Run(t)
+	kernel.Vault.Fail("halted.provider")
+	if _, err := sessions.Identity(ctx, "the value"); err == nil || errors.Is(err, session.ErrOver) {
+		t.Errorf("without K18: %v", err)
+	}
+	kernel.Vault.Fail("")
+	kernel.Vault.HaltWrapping("k01.data")
+	if _, err := sessions.Identity(ctx, "the value"); !errors.Is(err, session.ErrOver) {
+		t.Errorf("with a halted key: %v", err)
+	}
+}
+
 func TestASessionEndsByItself(t *testing.T) {
 	for name, statement := range map[string]string{
 		"30 minutes":  "UPDATE session SET used = now() - interval '30 minutes'",

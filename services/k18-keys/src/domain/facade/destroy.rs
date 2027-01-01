@@ -49,7 +49,8 @@ impl DestroyOrder {
 impl Facade {
     /// Destroys a ring, or one version of its key. From the answer on nobody can use it. The
     /// certificate says how far it is; what does not work now is done later by the instance that
-    /// keeps house. When nothing is left to destroy, it is the certificate of the last time.
+    /// keeps house. When nothing is left to destroy, it is the certificate that ended it, or a new
+    /// one for a ring whose versions went one by one.
     ///
     /// # Errors
     ///
@@ -80,13 +81,21 @@ impl Facade {
         if let Some(known) = known {
             return Ok(known);
         }
-        let left = self.table.left(&subject.key()).await?.into_iter();
+        let key = subject.key();
+        let left = self.table.left(&key).await?.into_iter();
         let left = left.map(|version| version.reference);
         record.keys = left.filter(|version| subject.covers(version)).collect();
-        if record.keys.is_empty() {
-            // Somebody else has had it destroyed, or a restore has lost who it was.
-            let newest = self.destructions.newest(subject).await?;
-            return newest.ok_or_else(|| Refusal::Unknown(subject.to_string()));
+        let is_gone = record.keys.is_empty();
+        if is_gone || order.reason.ends_data() {
+            // The end of data holds for all versions of a ring, also for those that went before.
+            record.keys = self.table.all(&key).await?;
+            record.keys.retain(|version| subject.covers(version));
+        }
+        let Some(last) = record.keys.last() else {
+            return Err(Refusal::Unknown(subject.to_string()));
+        };
+        if is_gone && let Some(known) = self.ended(order, last).await? {
+            return Ok(known);
         }
         if let (true, Subject::Ring(ring)) = (order.reason.ends_data(), subject) {
             self.check_holds(call, ring).await?;
@@ -98,6 +107,21 @@ impl Facade {
             Err(refusal) if !matches!(refusal, Refusal::Journal(_)) => self.known(&id).await,
             done => done,
         }
+    }
+
+    /// Finds the certificate of something of which nothing is left: somebody else has had it
+    /// destroyed, or a restore has lost who it was. Only one that says that data ends proves the
+    /// end of data. There is none when a ring, or its versions one by one, went because somebody
+    /// else may know them. The ring then gets another one, which names all its versions.
+    async fn ended(
+        &self,
+        order: &DestroyOrder,
+        last: &KeyRef,
+    ) -> Result<Option<Destruction>, Refusal> {
+        let subjects = order.subject.proven_by();
+        let reasons = order.reason.proven_by();
+        let newest = self.destructions.newest(&subjects, &reasons, last);
+        newest.await
     }
 
     /// Asks K17 whether a legal hold keeps the data of a ring (K17 LLD 3.1). Without an answer the
