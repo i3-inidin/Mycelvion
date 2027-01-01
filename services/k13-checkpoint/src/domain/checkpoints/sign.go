@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
@@ -23,15 +24,19 @@ const (
 
 // sign does what is due. When a key is missing among those that this process remembers, because K18 has replaced it
 // meanwhile, everything begins again with newer ones, once. It is not enough to sign again: after an emergency
-// rotation the last checkpoint may not count any more, and the new key must not confirm what follows from it.
+// rotation the last checkpoint is by a locked key, and the new key must not confirm what follows from it before K18
+// has done that (locked.go).
 func (s *Signer) sign(ctx context.Context) error {
-	s.since = time.Time{}
+	s.since, s.locked = time.Time{}, nil
 	err := s.attempt(ctx)
 	isOld := errors.Is(err, jose.ErrKeyReplaced) || errors.Is(err, jose.ErrUnknownKey)
 	if !isOld || errors.Is(err, ErrContradiction) {
 		return err
 	}
 	s.since = time.Now() // keys that were read during the failed attempt can be the same old ones
+	if err := s.lookBack(ctx); err != nil {
+		return err
+	}
 	return s.attempt(ctx)
 }
 
@@ -73,8 +78,9 @@ func (s *Signer) follow(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
+	var changes []KeyChange
 	if last.Size > 0 {
-		err = s.compare(ctx, published, last, tree)
+		changes, err = s.leave(ctx, published, last, tree)
 	} else if tree.Size >= enough {
 		s.log.Warn("there is no checkpoint yet although the tree is not new", "entries", tree.Size)
 	}
@@ -85,7 +91,10 @@ func (s *Signer) follow(ctx context.Context, last Signed, tree Tree) error {
 	if err != nil {
 		return err
 	}
-	return s.add(ctx, last.Tree, signed)
+	for index := range changes {
+		changes[index].Keys = namesOf(signed.Keys)
+	}
+	return s.add(ctx, last.Tree, signed, changes...)
 }
 
 // seal returns the checkpoint of a tree with both signatures.
@@ -125,7 +134,8 @@ func (s *Signer) latest(ctx context.Context) (Signed, error) {
 	return last, nil
 }
 
-// trust remembers a checkpoint whose signatures this process has made or checked, if it is the last one.
+// trust remembers a checkpoint whose signatures this process has made or checked, if it is the last one. One from the
+// register has to contain the one before it first (leave).
 func (s *Signer) trust(signed Signed) {
 	if signed.after(s.proven) {
 		s.proven = signed
@@ -170,34 +180,35 @@ func (last Signed) contradicts(tree Tree) error {
 }
 
 // check looks at the note of a checkpoint. Whoever can change the register could change what a tree is compared
-// with, so the note needs both signatures by keys that K18 publishes, and has to say what stands beside it.
-func (s *Signer) check(published jose.KeySet, signed Signed) error {
-	find := jose.KeysOf(published, "")
-	keys := make([]jose.PublicKey, 0, len(signed.Keys))
-	for _, key := range signed.Keys {
-		known, err := find(jose.Header{KeyID: key.KeyID})
-		if err != nil {
-			return fmt.Errorf("the key %.120q of a checkpoint is not published by K18: %w", key.KeyID, err)
-		}
-		keys = append(keys, known)
-	}
+// with, so the note needs both signatures by keys that K18 publishes or has locked, and has to say what stands beside
+// it. The keys are found by what they are and not by their names: a K18 that came back from a backup can give the name
+// of a lost one to another key.
+func (s *Signer) check(published jose.KeySet, signed Signed) (checkpoint.Opened, error) {
 	expected := s.describe(signed.Tree)
-	said, err := checkpoint.Open(signed.Note, expected.Origin, keys...)
-	if err != nil {
-		return fmt.Errorf("%w: its note was changed: %w", ErrContradiction, err)
+	opened, err := checkpoint.OpenAmong(signed.Note, expected.Origin, published.All(), s.locked)
+	switch {
+	case errors.Is(err, jose.ErrUnconfirmed):
+		return opened, fmt.Errorf("%w: the one of %d entries: %w", ErrUnconfirmed, signed.Size, err)
+	case err != nil:
+		return opened, fmt.Errorf("%w: its note was changed: %w", ErrContradiction, err)
+	case opened.Checkpoint != expected:
+		return opened, fmt.Errorf("%w: its note is about another tree", ErrContradiction)
+	case !slices.EqualFunc(opened.By, signed.Keys, isSame):
+		return opened, fmt.Errorf("%w: its note has other keys than the register says", ErrContradiction)
 	}
-	if said != expected {
-		return fmt.Errorf("%w: its note is about another tree", ErrContradiction)
-	}
-	s.trust(signed)
-	return nil
+	return opened, nil
 }
 
 // compare proves that a tree contains an earlier one of its epoch that was signed.
 func (s *Signer) compare(ctx context.Context, published jose.KeySet, earlier Signed, tree Tree) error {
-	if err := s.check(published, earlier); err != nil {
+	if _, err := s.check(published, earlier); err != nil {
 		return err
 	}
+	return s.contains(ctx, earlier.Tree, tree)
+}
+
+// contains proves that a tree contains an earlier one of its epoch.
+func (s *Signer) contains(ctx context.Context, earlier, tree Tree) error {
 	var proof []wire.Hash
 	if earlier.Size < tree.Size {
 		var err error
@@ -205,7 +216,7 @@ func (s *Signer) compare(ctx context.Context, published jose.KeySet, earlier Sig
 			return err
 		}
 	}
-	if err := s.describe(tree).Contains(s.describe(earlier.Tree), proof); err != nil {
+	if err := s.describe(tree).Contains(s.describe(earlier), proof); err != nil {
 		return fmt.Errorf("%w: %w", ErrContradiction, err)
 	}
 	return nil
@@ -213,13 +224,16 @@ func (s *Signer) compare(ctx context.Context, published jose.KeySet, earlier Sig
 
 // add keeps a new checkpoint and tells the others. When two processes sign at the same moment, that of the
 // slower one is dropped, and its next look goes on from the other's.
-func (s *Signer) add(ctx context.Context, after Tree, signed Signed) error {
-	err := s.ports.Register.Add(ctx, after, signed)
+func (s *Signer) add(ctx context.Context, after Tree, signed Signed, changes ...KeyChange) error {
+	err := s.ports.Register.Add(ctx, after, signed, changes...)
 	if errors.Is(err, ErrOvertaken) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	for _, change := range changes {
+		s.log.Warn("K18 has confirmed the last checkpoint by a locked key, a new one goes on", "entries", change.Size)
 	}
 	s.announce(ctx, signed)
 	return nil

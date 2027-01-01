@@ -16,6 +16,9 @@ var (
 	// ErrContradiction is wrapped by every error that says that the tree does not contain what was
 	// signed, or that what was signed is no longer as it was.
 	ErrContradiction = errors.New("the tree contradicts the last checkpoint")
+	// ErrUnconfirmed is wrapped when the last checkpoint is by a key that K18 has locked, or by one that it does not
+	// know, and K18 has no record of the signatures. It can be forged, and K18 can have lost the record: nobody knows.
+	ErrUnconfirmed = errors.New("nobody knows whether K18 has signed the last checkpoint")
 	// ErrOvertaken says that a newer checkpoint was added after the comparison.
 	ErrOvertaken = errors.New("another checkpoint was added meanwhile")
 	// ErrNotFound says that there is no such checkpoint.
@@ -90,6 +93,28 @@ type Crossing struct {
 	Checkpoints []Signed
 }
 
+// KeyChangeType is the type of the entry about a change of the key.
+const KeyChangeType = "system.checkpoint_key"
+
+// KeyChange is how the signing went on from a checkpoint whose key K18 had locked. In this form it stands in the
+// evidence chain.
+type KeyChange struct {
+	// Epoch, Size and Root are those of the last checkpoint by the locked key.
+	Epoch uint64    `json:"epoch"`
+	Size  uint64    `json:"size"`
+	Root  wire.Hash `json:"root"`
+	// Locked are those of its keys that are locked, and LockedAt is when that was done.
+	Locked   []string       `json:"locked_keys"`
+	LockedAt wire.Timestamp `json:"locked_at"`
+	// Keys have signed the next checkpoint.
+	Keys []string `json:"keys"`
+	// Signed and what follows name the entry in the journal of K18 about the last checkpoint by the locked key.
+	Signed   wire.Timestamp `json:"signed_at"`
+	Instance string         `json:"journal_instance"`
+	Sequence uint64         `json:"journal_sequence"`
+	Hash     wire.Hash      `json:"journal_hash"`
+}
+
 // Register keeps what was signed, apart from the log.
 type Register interface {
 	// Last returns the last checkpoint of those that are looked at, or ErrNotFound.
@@ -97,8 +122,9 @@ type Register interface {
 	// Find returns the checkpoint of a tree size, or ErrNotFound. Epoch zero means that of the last one.
 	Find(ctx context.Context, epoch, size uint64) (Signed, error)
 	// Add adds a checkpoint if the last one is still the one it was compared with, and returns
-	// ErrOvertaken otherwise. It was compared with a tree of size zero if there was none.
-	Add(ctx context.Context, after Tree, next Signed) error
+	// ErrOvertaken otherwise. It was compared with a tree of size zero if there was none. A change of the key that
+	// comes with it is written down together with it, and reaches the evidence chain as soon as that takes it.
+	Add(ctx context.Context, after Tree, next Signed, changes ...KeyChange) error
 	// Keep adds a checkpoint that was kept outside in its place among the others, together with its time
 	// stamp. One that is there already stays as it is. If that one is about another tree, the error is
 	// ErrContradiction.
@@ -113,6 +139,8 @@ type Register interface {
 // Keys are the keys for checkpoints in K18.
 type Keys interface {
 	jose.DualSigner
+	// Past says which keys are locked, and whether K18 has made a signature with one of them.
+	jose.Past
 	// Published returns the public keys of all versions that count, as they were at a time or later. With the zero
 	// time they may be some minutes old.
 	Published(ctx context.Context, since time.Time) (jose.KeySet, error)

@@ -77,6 +77,9 @@ func (c *Chain) vet(ctx context.Context, size uint64) error {
 // changed or comes from an older backup, and an entry in the place of a lost one would contradict what
 // others hold in their hands. Once is enough: as long as the process runs, the tree has to prove that it
 // contains the one seen before.
+//
+// A tree of this epoch whose signatures K18 does not confirm is compared as well, because a log that does not contain
+// it is wrong. But nothing goes on from it. Of an epoch that has ended it is enough: two people confirm the new one.
 func (c *Chain) identify(ctx context.Context, size uint64) error {
 	if c.identified {
 		return nil
@@ -87,15 +90,21 @@ func (c *Chain) identify(ctx context.Context, size uint64) error {
 		c.identified = true
 		return nil
 	}
-	if err != nil {
+	if err != nil && !isDoubtful(last, err) {
 		return fmt.Errorf("the log cannot be compared with the last checkpoint: %w", err)
 	}
-	if err := c.follows(ctx, size, last); err != nil {
-		return err
+	if wrong := c.follows(ctx, size, last); wrong != nil {
+		return wrong
+	}
+	if err != nil && last.Epoch == c.number {
+		return fmt.Errorf("the log contains the last checkpoint, but that one may be forged: %w", err)
 	}
 	c.identified = true
 	return nil
 }
+
+// isDoubtful reports whether an answer has a tree that is only good for an accusation.
+func isDoubtful(tree Signed, err error) bool { return tree.Size > 0 && errors.Is(err, ErrUnrecorded) }
 
 // follows returns nil when the log goes on from the tree that was signed last. That is a tree of the epoch
 // before as long as nobody has signed the change to this one. What is left has to contain it then, or it has

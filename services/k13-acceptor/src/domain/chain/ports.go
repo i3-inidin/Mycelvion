@@ -25,6 +25,10 @@ var ErrIncomplete = errors.New("the index lacks entries")
 // ErrUnsigned is returned when no tree among those asked for was signed.
 var ErrUnsigned = errors.New("there is no such checkpoint")
 
+// ErrUnrecorded is wrapped when a checkpoint is by a key that K18 has locked or does not know, and K18 has no record of
+// its signatures. Somebody else can have signed it, and K18 can have lost the record: nobody knows.
+var ErrUnrecorded = errors.New("K18 has no record of the signatures of a checkpoint")
+
 // Ports are what a chain works with. Index and Tree are those of the epoch that takes entries.
 type Ports struct {
 	// Installation is part of the name of every writer.
@@ -146,6 +150,7 @@ type Which struct {
 // these can also change what they are compared with (K13 LLD 1.1).
 type Checkpoints interface {
 	// Latest returns the tree among some that was signed last, or ErrUnsigned. The error wraps ErrContradiction
-	// when the signatures of the checkpoint do not hold.
+	// when the signatures of the checkpoint do not hold. When it wraps ErrUnrecorded, there is a tree only if the
+	// signatures hold by a locked key. Such a tree can show that a log is wrong, and never that it is right.
 	Latest(ctx context.Context, among Which) (Signed, error)
 }

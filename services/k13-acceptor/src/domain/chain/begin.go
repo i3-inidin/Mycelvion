@@ -210,11 +210,16 @@ func (c *Chain) witnessed(ctx context.Context, left confirmed) error {
 	return left.contains(ctx, within)
 }
 
-// signed returns the last checkpoint among some, or one without entries when there is none.
+// signed returns the last checkpoint among some, or one without entries when there is none. One whose signatures K18
+// does not confirm counts here: it can only add to what is lost, and two people look at that.
 func (c *Chain) signed(ctx context.Context, among Which) (Signed, error) {
 	last, err := c.checkpoints.Latest(ctx, among)
 	if errors.Is(err, ErrUnsigned) {
 		return Signed{}, nil
+	}
+	if isDoubtful(last, err) {
+		c.log.Warn("K18 has no record of a checkpoint by a locked key, and it counts as signed", "entries", last.Size)
+		return last, nil
 	}
 	return last, err
 }

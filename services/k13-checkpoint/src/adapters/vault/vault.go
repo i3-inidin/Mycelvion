@@ -15,13 +15,14 @@ const purpose = "k13.checkpoint"
 // Vault implements checkpoints.Keys.
 type Vault struct {
 	jose.DualSigner
+	jose.Past
 
 	service *keys.Service
 }
 
 // New returns the keys behind K13's access to K18.
 func New(service *keys.Service) Vault {
-	return Vault{service.DualSigner(purpose), service}
+	return Vault{service.DualSigner(purpose), service.Past(purpose), service}
 }
 
 // Published implements checkpoints.Keys.

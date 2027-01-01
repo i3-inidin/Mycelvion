@@ -1,6 +1,7 @@
 // Package signed asks k13-checkpoint for the checkpoint that was signed last (k13.checkpoints.v1). It
 // believes only what the two signatures of its note cover, so nobody can replace the log and the store of
-// the checkpoints together without the keys in K18 (K13 LLD 4.1).
+// the checkpoints together without the keys in K18 (K13 LLD 4.1). When a key of the checkpoint is locked, somebody else
+// may have it, so K18 has to say as well that it has made the signatures.
 package signed
 
 import (
@@ -15,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
@@ -67,19 +69,39 @@ func (c Checkpoints) Latest(ctx context.Context, among chain.Which) (chain.Signe
 	if err != nil {
 		return chain.Signed{}, err
 	}
-	origin := checkpoint.Origin(c.installation, last.Epoch)
-	said, _, err := checkpoint.OpenWith(ctx, c.keys.Published(signing), []byte(last.Note), origin)
-	if errors.Is(err, checkpoint.ErrInvalid) {
-		return chain.Signed{}, fmt.Errorf("%w: the last one: %w", chain.ErrContradiction, err)
-	}
+	origin, past := checkpoint.Origin(c.installation, last.Epoch), c.keys.Past(signing)
+	said, err := checkpoint.OpenPast(ctx, c.keys.Published(signing), past, []byte(last.Note), origin)
 	if err != nil {
-		return chain.Signed{}, fmt.Errorf("check the last checkpoint: %w", err)
+		return chain.Signed{}, judged(err)
 	}
 	if among.Epoch > 0 && last.Epoch != among.Epoch || among.Within > 0 && said.Size > among.Within {
 		return chain.Signed{}, fmt.Errorf("k13-checkpoint has answered with the tree of %d entries of epoch %d, "+
 			"which nobody has asked for", said.Size, last.Epoch)
 	}
-	return chain.Signed{Epoch: last.Epoch, Size: said.Size, Root: said.Root}, nil
+	found := chain.Signed{Epoch: last.Epoch, Size: said.Size, Root: said.Root}
+	if len(said.Locked) == 0 {
+		return found, nil
+	}
+	_, err = said.Confirm(ctx, past)
+	switch {
+	case errors.Is(err, jose.ErrUnconfirmed):
+		return found, judged(err)
+	case err != nil:
+		return chain.Signed{}, judged(err)
+	}
+	return found, nil
+}
+
+// judged returns what the chain makes of an error about the signatures of a checkpoint.
+func judged(err error) error {
+	switch {
+	case errors.Is(err, checkpoint.ErrInvalid):
+		return fmt.Errorf("%w: the last checkpoint: %w", chain.ErrContradiction, err)
+	case errors.Is(err, jose.ErrUnconfirmed):
+		return fmt.Errorf("%w: %w", chain.ErrUnrecorded, err)
+	default:
+		return fmt.Errorf("check the last checkpoint: %w", err)
+	}
 }
 
 // queryOf returns the parameters that leave out all other checkpoints.

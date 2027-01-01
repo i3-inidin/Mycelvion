@@ -18,4 +18,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
-- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now the runner reads the keys again first. This is only about reading such a checkpoint; after an emergency rotation K13 makes no new checkpoints yet (K13 LLD, L13-8).
+- A checkpoint by a key newer than those in memory was an unusable answer of K13 for up to a minute. Now the runner reads the keys again first. After a halt of the key this takes until the next checkpoint, about a minute (K13 LLD 4.1).

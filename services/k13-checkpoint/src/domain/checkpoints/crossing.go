@@ -133,7 +133,7 @@ func (s *Signer) admits(ctx context.Context, published jose.KeySet, said restore
 	closed := said.closes()
 	before, err := s.find(ctx, Which{Epoch: closed.Restored.Epoch})
 	if err == nil && before.Size > 0 {
-		err = s.check(published, before)
+		_, err = s.check(published, before)
 	}
 	if err != nil {
 		return err

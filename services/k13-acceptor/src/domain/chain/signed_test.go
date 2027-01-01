@@ -5,6 +5,7 @@ package chain_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -19,7 +20,7 @@ import (
 // was started guards it.
 type register struct {
 	trees []signature
-	// refusal is the answer to every question, if there is one.
+	// refusal is the answer to every question, if there is one. ErrUnrecorded comes with the tree.
 	refusal error
 }
 
@@ -38,13 +39,13 @@ func (c memoryCheckpoints) Latest(_ context.Context, among chain.Which) (chain.S
 	if failed, _ := c.fails(); failed {
 		return chain.Signed{}, errStore
 	}
-	if c.signed.refusal != nil {
+	if c.signed.refusal != nil && !errors.Is(c.signed.refusal, chain.ErrUnrecorded) {
 		return chain.Signed{}, c.signed.refusal
 	}
 	for _, each := range slices.Backward(c.signed.trees) {
 		if (among.Epoch == 0 || each.Epoch == among.Epoch) && (among.Within == 0 || each.Size <= among.Within) &&
 			(each.stamped || !among.Stamped) {
-			return each.Signed, nil
+			return each.Signed, c.signed.refusal
 		}
 	}
 	return chain.Signed{}, chain.ErrUnsigned
@@ -96,6 +97,15 @@ func TestTheLogHasToContainTheTreeThatWasSignedLast(t *testing.T) {
 		}, chain.Consistency},
 		"a forged checkpoint": {func([][]byte) (chain.Signed, error) {
 			return chain.Signed{}, fmt.Errorf("%w: its signatures do not hold", chain.ErrContradiction)
+		}, chain.Consistency},
+		"a checkpoint without a record": {func(log [][]byte) (chain.Signed, error) {
+			return treeOf(log[:1]), chain.ErrUnrecorded
+		}, chain.CheckpointKey},
+		"a checkpoint by an unknown key": {func([][]byte) (chain.Signed, error) {
+			return chain.Signed{}, chain.ErrUnrecorded
+		}, chain.CheckpointKey},
+		"other entries and no record": {func([][]byte) (chain.Signed, error) {
+			return chain.Signed{Epoch: 1, Size: 2, Root: other}, chain.ErrUnrecorded
 		}, chain.Consistency},
 		"no answer": {func([][]byte) (chain.Signed, error) {
 			return chain.Signed{}, errStore
@@ -172,5 +182,26 @@ func TestTheLastCheckpointIsNeededOnlyAfterAStart(t *testing.T) {
 		over.set(func() { over.chance = 0 })
 		time.Sleep(2 * time.Second)
 		write(t, running, draft("2", "b")) // although nobody answers for checkpoints
+	})
+}
+
+// K18 was restored as well and has no record of the last checkpoint. That one can only say that more is lost, so the
+// way out of a loss stays open.
+func TestAnEpochBeginsAlsoWhenK18HasNoRecord(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		over := four(t)
+		over.signs(0, 1, 4)
+		over.signed.refusal = chain.ErrUnrecorded
+		over.loses(2, 2)
+		over.may = permission(2)
+		running, stop := start(t, over)
+		defer stop()
+		if epoch, head := running.Position(); epoch != 2 || head.Size != 1 {
+			halt, _ := running.Halted()
+			t.Fatalf("epoch %d with %d entries: %v", epoch, head.Size, halt)
+		}
+		if said := over.next.beginning(t); said.LostFrom != 2 || said.LostTo != 3 {
+			t.Errorf("it says %+v", said)
+		}
 	})
 }

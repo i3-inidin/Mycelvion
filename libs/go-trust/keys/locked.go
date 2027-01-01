@@ -88,7 +88,7 @@ func (p past) Confirm(ctx context.Context, claims []jose.Claim) (jose.Confirmati
 		return jose.Confirmation{}, fmt.Errorf("%s: %w", p.purpose, jose.ErrUnconfirmed)
 	case answer.Result != "made" || answer.Time.IsZero() || answer.Journal.Hash == "":
 		return jose.Confirmation{}, p.service.unusable(
-			fmt.Errorf("signatures of %s: the result is %.20q without a place in the journal", p.purpose, answer.Result))
+			fmt.Errorf("signatures of %s: %.20q without a place in the journal", p.purpose, answer.Result))
 	}
 	return jose.Confirmation{
 		At: answer.Time.Time, Instance: answer.Journal.Instance, Sequence: answer.Journal.Sequence,

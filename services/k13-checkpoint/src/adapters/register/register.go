@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
+	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
 )
 
 //go:embed migrations/*.sql
@@ -78,8 +79,19 @@ func (r *Register) Find(ctx context.Context, epoch, size uint64) (checkpoints.Si
 }
 
 // Add implements checkpoints.Register.
-func (r *Register) Add(ctx context.Context, after checkpoints.Tree, next checkpoints.Signed) error {
-	err := r.follow(ctx, after, func(tx pgx.Tx) error { return insert(ctx, tx, next, "") })
+func (r *Register) Add(
+	ctx context.Context, after checkpoints.Tree, next checkpoints.Signed, changes ...checkpoints.KeyChange,
+) error {
+	entries := make([]stamps.Entry, len(changes))
+	for index, change := range changes {
+		entries[index] = stamps.Entry{Type: checkpoints.KeyChangeType, Fields: change}
+	}
+	err := r.follow(ctx, after, func(tx pgx.Tx) error {
+		if err := insert(ctx, tx, next, ""); err != nil {
+			return err
+		}
+		return put(ctx, tx, entries)
+	})
 	if err != nil {
 		return fmt.Errorf("add the checkpoint of size %d: %w", next.Size, err)
 	}

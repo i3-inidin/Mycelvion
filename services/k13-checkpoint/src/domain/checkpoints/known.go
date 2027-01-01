@@ -17,7 +17,8 @@ import (
 var errUnread = errors.New("the checkpoints that were kept outside are not in the register yet")
 
 // Known is a checkpoint that was kept outside, with its time stamp if it has one. It comes without its keys:
-// those are found among the keys that K18 publishes.
+// those are found among the keys that K18 publishes or has locked. One by a locked key counts like the others, because
+// it can only make this unit stricter: nobody goes on from it before K18 has confirmed it.
 type Known struct {
 	Signed
 	// Provider, Token and Stamped are the authority, the time stamp and its time.
@@ -54,7 +55,7 @@ func (s *Signer) accept(ctx context.Context) error {
 	}
 	for index := range s.known {
 		known := &s.known[index]
-		if err := known.identify(s.installation, published); err != nil {
+		if err := known.identify(s.installation, published, s.locked); err != nil {
 			return fmt.Errorf("the checkpoint of size %d that was kept outside: %w", known.Size, err)
 		}
 		s.trust(known.Signed)
@@ -67,15 +68,15 @@ func (s *Signer) accept(ctx context.Context) error {
 
 // identify finds out which keys of this installation have signed a checkpoint, and that it says what stands
 // beside it.
-func (k *Known) identify(installation string, published jose.KeySet) error {
-	said, by, err := checkpoint.OpenBy(k.Note, checkpoint.Origin(installation, k.Epoch), published.All()...)
+func (k *Known) identify(installation string, published jose.KeySet, locked []jose.LockedKey) error {
+	said, err := checkpoint.OpenAmong(k.Note, checkpoint.Origin(installation, k.Epoch), published.All(), locked)
 	if err != nil {
 		return err
 	}
 	if said.Size != k.Size || said.Root != k.Root {
 		return fmt.Errorf("%w: its note is about another tree", checkpoint.ErrInvalid)
 	}
-	k.Keys = by
+	k.Keys = said.By
 	return nil
 }
 

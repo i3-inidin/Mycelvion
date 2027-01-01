@@ -66,7 +66,7 @@ func OpenAmong(
 	said, claims, err := open(signed, origin, known)
 	if errors.Is(err, jose.ErrUnknownKey) {
 		// Not ErrInvalid: nothing shows that the note was changed.
-		return Opened{}, fmt.Errorf("%w: K18 does not know its key: %w: %v", jose.ErrUnconfirmed, jose.ErrUnknownKey, err)
+		return Opened{}, fmt.Errorf("%w: %w: %s", jose.ErrUnconfirmed, jose.ErrUnknownKey, err.Error())
 	}
 	if err != nil {
 		return Opened{}, err

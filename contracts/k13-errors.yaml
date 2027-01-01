@@ -2,7 +2,7 @@
 # Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: k13.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: Errors of the evidence chain; the reasons of every component are in error-reasons.yaml.
 errors:
   - code: invalid.field
@@ -38,6 +38,18 @@ errors:
       Entries, tree and signed checkpoints contradict each other: storage was changed, lost or
       restored. K13 takes no entry and signs no checkpoint. Do not repair anything by hand; keep the
       volume and the databases as they are and follow K13 LLD 6.1.
+    alert: page
+  - code: halted.checkpoint_key
+    status: 503
+    title: Nobody knows whether the last checkpoint of the evidence chain is genuine
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      The key of the last checkpoint is locked or unknown, and K18 has no record of its signatures.
+      Somebody else has signed it, or the database of K18 is older than the checkpoint. Delete
+      nothing. Find out which one is true; if K18 was restored, look for a newer backup of it. K13
+      goes on by itself when K18 confirms (K13 LLD 4.1).
     alert: page
   - code: halted.epoch
     status: 503

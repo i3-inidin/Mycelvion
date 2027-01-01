@@ -25,8 +25,8 @@ Built so far: writing entries, also about people, reading them as the component 
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | provided, except for audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.68 | decides which entries are taken |
-| `k13.events.v1` | 0.4 | published: `k13.heartbeat` and `k13.halted` |
-| `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
+| `k13.events.v1` | 0.5 | published: `k13.heartbeat` and `k13.halted` |
+| `k13.checkpoints.v1` | 0.5 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
 | `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) and the public keys of checkpoints |
@@ -67,7 +67,7 @@ The volume of the log has one directory for each epoch (`epoch-1`, `epoch-2`), a
 
 The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. With the reason `epoch` it says that a new epoch waits for two people; then it takes entries, but not from everybody. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
-**After a halt of the key `k13.checkpoint` do not start this unit again.** It would halt with `consistency` and say that the last checkpoint is not valid, because K18 publishes the locked key no more. Nothing was changed, and what to do is in the [README of k13-checkpoint](../k13-checkpoint/README.md#operations).
+It halts with the reason `checkpoint_key` when the key of the last checkpoint is locked or unknown and K18 has no record of its signatures. Nobody knows then whether that checkpoint is genuine; what to do is in the [README of k13-checkpoint](../k13-checkpoint/README.md#operations). After a halt of the key `k13.checkpoint` alone this does not happen, and the unit may be started at any time (LLD 4.1).
 
 **An installation keeps its name when it is restored elsewhere.** `INSTALLATION` in the settings of every unit has to be what it was before, on other machines and at another site, too. The name is in every checkpoint and in the source of every entry, and nothing can change it there. This is what somebody sees who restores under another name:
 

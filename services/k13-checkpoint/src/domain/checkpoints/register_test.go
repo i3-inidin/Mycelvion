@@ -62,7 +62,9 @@ func (s *stage) Find(context.Context, uint64, uint64) (checkpoints.Signed, error
 	return checkpoints.Signed{}, errors.New("a signer never looks for the checkpoint of one size")
 }
 
-func (s *stage) Add(_ context.Context, after checkpoints.Tree, next checkpoints.Signed) error {
+func (s *stage) Add(
+	_ context.Context, after checkpoints.Tree, next checkpoints.Signed, changes ...checkpoints.KeyChange,
+) error {
 	defer s.mu.Unlock()
 	if err := s.use("add"); err != nil {
 		return err
@@ -70,7 +72,7 @@ func (s *stage) Add(_ context.Context, after checkpoints.Tree, next checkpoints.
 	if s.last(checkpoints.Which{}).Tree != after {
 		return checkpoints.ErrOvertaken
 	}
-	s.kept = append(s.kept, next)
+	s.kept, s.changes = append(s.kept, next), append(s.changes, changes...)
 	return nil
 }
 

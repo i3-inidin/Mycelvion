@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k13.events.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k14",
   "k15",
@@ -205,6 +205,7 @@
            "log",
            "keys",
            "consistency",
+           "checkpoint_key",
            "epoch"
           ]
          }

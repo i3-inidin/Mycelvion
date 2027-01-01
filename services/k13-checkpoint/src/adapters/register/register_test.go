@@ -4,8 +4,10 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -87,6 +89,34 @@ func TestWhatWasAddedIsFound(t *testing.T) {
 	}
 	if _, err := register.Find(t.Context(), 0, 9); !errors.Is(err, checkpoints.ErrNotFound) {
 		t.Errorf("a size without a checkpoint: %v", err)
+	}
+}
+
+// The entry is written together with the checkpoint or not at all.
+func TestAChangeOfTheKeyComesWithItsCheckpoint(t *testing.T) {
+	register, keys := open(t), checkpointtest.New(t, "1")
+	first, second := signed(t, keys, 1, 8), signed(t, checkpointtest.New(t, "2"), 1, 12)
+	register.add(t, checkpoints.Tree{}, first)
+	at := wire.At(time.Date(2026, time.December, 31, 12, 0, 0, 0, time.UTC))
+	change := checkpoints.KeyChange{
+		Epoch: 1, Size: 8, Root: wire.SHA256(nil),
+		Locked: []string{"k13.checkpoint/classical@1"}, LockedAt: at,
+		Keys: []string{"k13.checkpoint/classical@2"}, Signed: at,
+		Instance: "k18-0", Sequence: 7, Hash: wire.SHA256(nil),
+	}
+	if err := register.Add(t.Context(), checkpoints.Tree{}, second, change); !errors.Is(err, checkpoints.ErrOvertaken) {
+		t.Errorf("after another checkpoint: %v", err)
+	}
+	if err := register.Add(t.Context(), first.Tree, second, change); err != nil {
+		t.Fatal(err)
+	}
+	empty := string(wire.SHA256(nil))
+	entry := `system.checkpoint_key@1 {"epoch":1,"size":8,"root":"` + empty +
+		`","locked_keys":["k13.checkpoint/classical@1"],"locked_at":"2026-12-31T12:00:00.000Z",` +
+		`"keys":["k13.checkpoint/classical@2"],"signed_at":"2026-12-31T12:00:00.000Z",` +
+		`"journal_instance":"k18-0","journal_sequence":7,"journal_hash":"` + empty + `"}`
+	if entries := register.Stamps().written(t); !slices.Equal(entries, []string{entry}) {
+		t.Errorf("entries %q", entries)
 	}
 }
 

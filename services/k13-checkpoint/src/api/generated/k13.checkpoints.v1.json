@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-checkpoints.openapi.yaml by tools/contracts/generate.py",
  "contract": "k13.checkpoints.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k13",
   "k14",
@@ -337,7 +337,7 @@
     ],
     "properties": {
      "signing": {
-      "description": "ready: every tree that has grown gets its checkpoint. delayed: the evidence chain, K18 or the store did not answer; the next attempt follows by itself. halted: the tree does not contain the last checkpoint, so nothing is signed and K14 is told (K13 LLD 4.1).\n",
+      "description": "ready: every tree that has grown gets its checkpoint. delayed: the evidence chain, K18 or the store did not answer; the next attempt follows by itself. halted: the tree does not contain the last checkpoint, or the key of that one is locked and K18 has no record of its signatures. Then nothing is signed and K14 is told (K13 LLD 4.1).\n",
       "type": "string",
       "enum": [
        "ready",

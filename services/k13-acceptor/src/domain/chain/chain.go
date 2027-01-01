@@ -39,7 +39,9 @@ type Reason string
 const (
 	Log         Reason = "log"
 	Consistency Reason = "consistency"
-	Unconfirmed Reason = "epoch"
+	// CheckpointKey says that nobody knows whether the last checkpoint is genuine.
+	CheckpointKey Reason = "checkpoint_key"
+	Unconfirmed   Reason = "epoch"
 )
 
 // Halt is the error of a chain that takes no entries, or none of the one who asks.
@@ -58,12 +60,17 @@ func (h *Halt) Unwrap() error {
 	return h.Cause
 }
 
-// haltFor returns the halt for a failure. What is no contradiction is a store that does not work.
+// haltFor returns the halt for a failure. What is neither a contradiction nor a doubtful checkpoint is a store that
+// does not work.
 func haltFor(err error) *Halt {
-	if errors.Is(err, ErrContradiction) {
+	switch {
+	case errors.Is(err, ErrContradiction):
 		return &Halt{Consistency, err}
+	case errors.Is(err, ErrUnrecorded):
+		return &Halt{CheckpointKey, err}
+	default:
+		return &Halt{Log, err}
 	}
-	return &Halt{Log, err}
 }
 
 // Head is the state of the tree: the number of entries and the leaf of the last one.

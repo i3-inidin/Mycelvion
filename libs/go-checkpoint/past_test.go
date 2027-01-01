@@ -48,9 +48,9 @@ func TestACheckpointByALockedKeySaysSo(t *testing.T) {
 		locked    []jose.LockedKey
 		count     int
 	}{
-		"both are locked":            {current.Keys, lock(old.Keys...), 2},
-		"one of them is locked":      {[]jose.PublicKey{old.Keys[0], current.Keys[1]}, lock(old.Keys[1]), 1},
-		"none is locked":             {old.Keys, lock(current.Keys...), 0},
+		"both are locked":             {current.Keys, lock(old.Keys...), 2},
+		"one of them is locked":       {[]jose.PublicKey{old.Keys[0], current.Keys[1]}, lock(old.Keys[1]), 1},
+		"none is locked":              {old.Keys, lock(current.Keys...), 0},
 		"published as well as locked": {old.Keys, lock(old.Keys...), 2},
 	} {
 		of := &past{locked: test.locked}

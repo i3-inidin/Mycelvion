@@ -31,6 +31,7 @@ stand [flags] check keys     checks that every component can use its keys, and n
 stand [flags] check outages  checks what happens while a part of the platform is away
 stand [flags] check halts    measures how long a halt takes to stop every unit
 stand [flags] check revocations  measures how long somebody goes on who has lost the platform
+stand [flags] check locked   checks that the evidence chain goes on after a halt of its key for checkpoints
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -132,6 +133,8 @@ func checked(
 		return checks.Halts(ctx, stand, units)
 	case "outages":
 		return checks.Outages(ctx, stand, units)
+	case "locked":
+		return checks.Locked(ctx, stand, units)
 	case "revocations":
 		return checks.Revocations(ctx, stand, units)
 	default:

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.70.0",
+ "version": "0.71.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -1002,6 +1002,17 @@
    "exact": false,
    "retention": "standard",
    "fields": "type.system.timestamp.gap",
+   "persons": ""
+  },
+  {
+   "type": "system.checkpoint_key",
+   "version": 1,
+   "writers": [
+    "k13-checkpoint"
+   ],
+   "exact": true,
+   "retention": "standard",
+   "fields": "type.system.checkpoint_key",
    "persons": ""
   },
   {
@@ -4830,6 +4841,55 @@
        "offline",
        "provider_outage"
       ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.system.checkpoint_key": {
+    "type": "object",
+    "properties": {
+     "epoch": {
+      "type": "number"
+     },
+     "size": {
+      "type": "number"
+     },
+     "root": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "locked_keys": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "locked_at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "keys": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "signed_at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "journal_instance": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "journal_sequence": {
+      "type": "number"
+     },
+     "journal_hash": {
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false
