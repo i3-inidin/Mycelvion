@@ -33,7 +33,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 
 | Contract | Version | Role |
 |---|---|---|
-| `k11.action.v1` | 0.12 | provided |
+| `k11.action.v1` | 0.13 | provided |
 | `k11.events.v1` | 0.9 | published; `k11.step.refused` not yet |
 | `k11.action-types.v1` | 0.7 | embedded; the types of actions of the product |
 | `k11.configuration.v1` | 0.2 | read; what the operator connects with K11 |

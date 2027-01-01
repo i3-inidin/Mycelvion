@@ -58,7 +58,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 
 | Direction | Interface | Contract |
 |---|---|---|
-| Provided | Key service: sign, wrap, unwrap, create key, rotate, destroy, health | `k18.key-service.v1` |
+| Provided | Key service: sign, wrap, unwrap, create key, rotate, destroy, health; which keys are locked, and whether a signature is its own | `k18.key-service.v1` |
 | Provided | Verification keys (JWKS), public within the installation, also outside for target systems and guardians | `k18.verification-keys.v1` |
 | Provided | Events: key created, rotated, destroyed; restore; update | `k18.events.v1` |
 | Provided | Operations: version, health, maintenance window | `k18.operations.v1` (planned) |

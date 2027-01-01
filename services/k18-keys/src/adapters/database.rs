@@ -7,6 +7,7 @@ mod journal;
 mod keys;
 mod lock_list;
 mod sections;
+mod signatures;
 
 use mycelvion_store::{Fault, Step};
 
@@ -15,7 +16,7 @@ pub use journal::Entries;
 use crate::domain::Refusal;
 
 /// The steps of the schema in their order. One that has run anywhere never changes.
-pub const STEPS: [Step; 6] = [
+pub const STEPS: [Step; 7] = [
     (
         "0001_keys.sql",
         include_str!("database/migrations/0001_keys.sql"),
@@ -39,6 +40,10 @@ pub const STEPS: [Step; 6] = [
     (
         "0006_lock_list.sql",
         include_str!("database/migrations/0006_lock_list.sql"),
+    ),
+    (
+        "0007_signatures.sql",
+        include_str!("database/migrations/0007_signatures.sql"),
     ),
 ];
 

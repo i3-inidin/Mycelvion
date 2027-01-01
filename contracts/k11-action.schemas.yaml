@@ -196,6 +196,7 @@ $defs:
       - autonomy_too_high
       - guardian_unknown
       - requester_unknown
+      - owner_unknown
   DryRun:
     type: object
     required: [action, tool, target]
