@@ -47,7 +47,7 @@ async fn a_ring_that_k18_does_not_know_ends_and_can_be_created_later() {
     bench.holds.set(&[]);
 
     let ended = end_at(&bench, 100).await;
-    assert!(ended.content.versions.is_empty());
+    assert_eq!(ended.content.versions, [] as [u32; 0]);
     assert_eq!(ended.content.until, Some(98));
     check_proof(&bench, &ended).await;
     assert_eq!(told(&bench), [RING]);
@@ -72,7 +72,7 @@ async fn a_ring_that_was_lost_stays_ended_when_it_comes_back() {
     let missing = code(bench.open(&wrapped).await);
     assert_eq!(missing.as_deref(), Some("invalid.not_found"));
     let ended = end_at(&bench, 200).await;
-    assert!(ended.content.versions.is_empty());
+    assert_eq!(ended.content.versions, [] as [u32; 0]);
     assert_eq!(ended.content.until, Some(198));
     // Its owner can give up what it has sealed.
     let gone = code(bench.open(&wrapped).await);

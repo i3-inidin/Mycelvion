@@ -10,7 +10,9 @@ use super::destructions::text;
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
 use crate::domain::destruction::Reason;
-use crate::domain::destruction_list::{DestructionList, End, Extent, Listed, Proven, Returned, hash};
+use crate::domain::destruction_list::{
+    DestructionList, End, Extent, Listed, Proven, Returned, hash,
+};
 use crate::domain::keys::reference;
 
 const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
@@ -203,7 +205,10 @@ impl DestructionList for Database {
         Box::pin(async move {
             let until = self.ended_until(version.key()).await?;
             let number = version.version();
-            if number.zip(until).is_some_and(|(number, until)| number <= until) {
+            if number
+                .zip(until)
+                .is_some_and(|(number, until)| number <= until)
+            {
                 return Ok(true);
             }
             let session = self.session().await?;
