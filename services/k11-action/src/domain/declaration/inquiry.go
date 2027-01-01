@@ -195,7 +195,9 @@ func (q *inquiry) classify() (Reason, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, known := current.Purpose(q.declaration.Purpose); !known {
+	purpose, known := current.Purpose(q.declaration.Purpose)
+	// No token gives an agent a purpose that is only for people. A test says its purpose itself.
+	if !known || q.acting.Tested && !purpose.AgentsAllowed {
 		return UnknownPurpose, nil
 	}
 	reached, known := current.Class(q.target.DataClass)

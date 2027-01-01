@@ -28,7 +28,8 @@ $defs:
   Program:
     description: >
       Certificate name of the companion in front of a model server that runs inside the
-      installation (K10 LLD 1.1). Such a provider needs no credential.
+      installation (K10 LLD 1.1). Such a provider needs no credential and has the location local, which
+      no other one has.
     type: string
     pattern: "^k10-[a-z0-9-]{1,59}$"
   CredentialRef:
@@ -124,7 +125,7 @@ $defs:
         minLength: 1
         maxLength: 256
       version:
-        description: Quality results belong to a version; a new one starts without results
+        description: Version that K04 admits and the tests measure; the next one is a model of its own
         type: string
         maxLength: 64
       capabilities:

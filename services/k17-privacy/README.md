@@ -25,7 +25,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
 | `k09.retrieval.v1` | 0.20 | called: says whose data goes with the objects that the controller has chosen, erases them, and hands over what K09 has about a person |
 | `k01.internal.v1`, `k02.identity.v1`, `k05.assistant.v1`, `k12.experience.v1`, `k16.budget.v1`, `k21.incidents.v1` | – | called: what these holders have about the person of an access request, by the operations that `k17.holders.v1` names |
-| `k10.model.v1` | 0.5 | called: providers and models for the fact sheet |
+| `k10.model.v1` | 0.6 | called: providers and models for the fact sheet |
 | `k13.checkpoints.v1` | 0.2 | called: the checkpoint to which the proofs in a proof package lead |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); the catalogues of K03 also for the fact sheet |
 

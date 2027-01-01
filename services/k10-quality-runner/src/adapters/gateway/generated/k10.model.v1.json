@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.catalogue.yaml contracts/k10-model.openapi.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k10.model.v1",
- "version": "0.5.4",
+ "version": "0.6.0",
  "consumers": [
   "k01",
   "k05",
@@ -2016,7 +2016,7 @@
       "maxLength": 256
      },
      "version": {
-      "description": "Quality results belong to a version; a new one starts without results",
+      "description": "Version that K04 admits and the tests measure; the next one is a model of its own",
       "type": "string",
       "maxLength": 64
      },
@@ -2224,7 +2224,7 @@
     "pattern": "^https://[^@?#]+$"
    },
    "k10-model.Program": {
-    "description": "Certificate name of the companion in front of a model server that runs inside the installation (K10 LLD 1.1). Such a provider needs no credential.\n",
+    "description": "Certificate name of the companion in front of a model server that runs inside the installation (K10 LLD 1.1). Such a provider needs no credential and has the location local, which no other one has.\n",
     "type": "string",
     "pattern": "^k10-[a-z0-9-]{1,59}$"
    },

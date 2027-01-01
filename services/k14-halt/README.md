@@ -19,7 +19,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k14.halt.v1` | 0.7 | provided |
+| `k14.halt.v1` | 0.8 | provided |
 | `k14.events.v1` | 0.2 | provided: published on `mycelvion.k14.halts` |
 | `k13.event-types.v1` | 0.47 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
 | `k03.decision.v1` | 0.6 | called: may this person halt, release or see it |

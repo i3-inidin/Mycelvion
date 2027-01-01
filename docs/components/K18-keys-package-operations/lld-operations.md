@@ -112,7 +112,7 @@ Every unit answers one question of other components itself: can you do your work
 | Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule. Then a person runs `mycelvion-installer prepare` with the new package, with a new credential for `k18-setup` (part 5, 1; [installation guide](../../operations/installation.md), 4) |
 | Databases | Only "expand, then contract": version n adds, version n+1 at the earliest removes. So n-1 keeps running on the new schema. |
 | Rollout | Component by component; health checks: readiness, error rate, contract probes, no gap in the K13 chain |
-| Rollback | Automatic by Flux if a health check fails for 10 minutes |
+| Rollback | Automatic by Flux if a health check fails for 10 minutes. Exception: the update of K14 to the halts with revisions is never rolled back, because the version before cannot read the new log and everything would halt (K14 LLD 3.8) |
 | Proof | Every update and rollback as a `k18.update.*` event in K13 |
 | Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
 
