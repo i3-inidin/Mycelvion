@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.28.0
+version: 0.29.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -41,7 +41,7 @@ label_mapping:
     Highly Confidential: restricted
   default_without_label: confidential
 purposes:
-  # Purposes of calls that have a person or an agent behind them. K03 decides only under these.
+  # Purposes under which K03 decides: about a person, an agent, or a component with a token of its own.
   - id: answer-question
     description: Answer a person's question from knowledge (path F)
     paths: [f]
@@ -104,6 +104,15 @@ purposes:
     data_classes: [public, internal]
     agents_allowed: false
     legal_basis: gdpr-6-1-f
+  - id: agent-test
+    description: >
+      Ask a model in the test of an agent: the agent under test (K06) and the judge of what it did (K08
+      LLD 4.3). Test data only. The baseline allows a component to use models under it, and nothing else;
+      no agent can be registered for it
+    paths: [f]
+    data_classes: [public, internal]
+    agents_allowed: false
+    legal_basis: gdpr-6-1-f
 system_purposes:
   # Purposes of calls that a component makes on its own account, without the token of a person or an
   # agent (interface catalogue, section 3). The provider decides by the certificate of the caller.
@@ -163,7 +172,8 @@ system_purposes:
   - id: system.agent-test
     description: >
       Run an agent in a test: K08 starts it at K06, and K06 gets from K08 what a tool answers there (K08
-      LLD 4). Everything in it is test data, and nothing it does has an effect
+      LLD 4). Everything in it is test data, and nothing it does has an effect. Models are asked under the
+      purpose agent-test, because K03 decides about them
   - id: system.action-check
     description: >
       Ask K11 what it would say about an action, before a task plan is signed (K02), for a proposed

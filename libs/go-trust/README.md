@@ -27,7 +27,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
-| `k03.catalogues.v1` | 0.28 | read from K03; the shipped file is what the stand-in for K03 answers |
+| `k03.catalogues.v1` | 0.29 | read from K03; the shipped file is what the stand-in for K03 answers |
 | `k13.errors.v1` | 0.2 | what the stand-in for K13 returns |
 | `k18.errors.v1` | 0.4 | what the stand-in for K18 returns |
 | `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
