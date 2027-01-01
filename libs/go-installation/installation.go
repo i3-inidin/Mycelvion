@@ -1,4 +1,4 @@
-// Package installation knows the units of the repository and their connections: what every unit says
+// Package installation knows the units of an installation and their connections: what every unit says
 // about itself (contract k18.unit.v1, ADR-0043) and what the contracts allow.
 package installation
 
@@ -15,7 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 )
 
-// Installation is all units of the repository with the contracts they name.
+// Installation is all units with the contracts they name.
 type Installation struct {
 	// Units are in the order of their names. The companion is not one of them, because it runs once
 	// for each program and with the name of that.
@@ -29,7 +29,8 @@ type Installation struct {
 	providers map[string][]string
 }
 
-// Load reads the units of a repository and checks that their connections fit the contracts.
+// Load reads the units from a directory with the paths of the repository, and checks that their connections
+// fit the contracts.
 func Load(repository fs.FS) (*Installation, error) {
 	loaded := &Installation{contracts: map[string]*contract.Contract{}, providers: map[string][]string{}}
 	if err := loaded.readUnits(repository); err != nil {
@@ -39,6 +40,28 @@ func Load(repository fs.FS) (*Installation, error) {
 		return nil, err
 	}
 	return loaded, loaded.check()
+}
+
+// Configure gives every unit that has a configuration the document of its tests, which must fit the contract.
+// Only a test installation takes it; the documents of a real one come from its operator.
+func (i *Installation) Configure(repository fs.FS) error {
+	var faults []error
+	for index := range i.Units {
+		unit := &i.Units[index]
+		if unit.Configuration == "" {
+			continue
+		}
+		name := path.Join(unit.service, "tests", "configuration.json")
+		text, err := fs.ReadFile(repository, name)
+		if err == nil {
+			err = i.contracts[unit.Configuration].CheckDocument(text)
+		}
+		if err != nil {
+			faults = append(faults, fmt.Errorf("%s: %w", name, err))
+		}
+		unit.Document = text
+	}
+	return errors.Join(faults...)
 }
 
 // readUnits reads all descriptions. What no installation runs is left out: a program that people start

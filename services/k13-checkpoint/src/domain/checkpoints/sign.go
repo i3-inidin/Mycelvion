@@ -21,8 +21,22 @@ const (
 	enough = 10_000
 )
 
-// sign signs the tree if it has grown and its time has come. Without an error there is nothing left to do.
+// sign does what is due. When a key is missing among those that this process remembers, because K18 has replaced it
+// meanwhile, everything begins again with newer ones, once. It is not enough to sign again: after an emergency
+// rotation the last checkpoint may not count any more, and the new key must not confirm what follows from it.
 func (s *Signer) sign(ctx context.Context) error {
+	s.since = time.Time{}
+	err := s.attempt(ctx)
+	isOld := errors.Is(err, jose.ErrKeyReplaced) || errors.Is(err, jose.ErrUnknownKey)
+	if !isOld || errors.Is(err, ErrContradiction) {
+		return err
+	}
+	s.since = time.Now() // keys that were read during the failed attempt can be the same old ones
+	return s.attempt(ctx)
+}
+
+// attempt signs the tree if it has grown and its time has come. Without an error there is nothing left to do.
+func (s *Signer) attempt(ctx context.Context) error {
 	if err := s.recall(ctx); err != nil {
 		return err
 	}
@@ -55,7 +69,7 @@ func (s *Signer) sign(ctx context.Context) error {
 
 // follow signs a tree after a proof that it contains the last one that was signed.
 func (s *Signer) follow(ctx context.Context, last Signed, tree Tree) error {
-	published, err := s.ports.Keys.Published(ctx)
+	published, err := s.ports.Keys.Published(ctx, s.since)
 	if err != nil {
 		return err
 	}
@@ -158,11 +172,12 @@ func (last Signed) contradicts(tree Tree) error {
 // check looks at the note of a checkpoint. Whoever can change the register could change what a tree is compared
 // with, so the note needs both signatures by keys that K18 publishes, and has to say what stands beside it.
 func (s *Signer) check(published jose.KeySet, signed Signed) error {
+	find := jose.KeysOf(published, "")
 	keys := make([]jose.PublicKey, 0, len(signed.Keys))
 	for _, key := range signed.Keys {
-		known, found := published.Find(key.KeyID)
-		if !found {
-			return fmt.Errorf("the key %.120q of a checkpoint is not published by K18", key.KeyID)
+		known, err := find(jose.Header{KeyID: key.KeyID})
+		if err != nil {
+			return fmt.Errorf("the key %.120q of a checkpoint is not published by K18: %w", key.KeyID, err)
 		}
 		keys = append(keys, known)
 	}

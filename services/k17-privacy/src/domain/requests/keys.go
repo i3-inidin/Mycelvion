@@ -195,14 +195,24 @@ func (r *Request) left() bool {
 // is there any more.
 func (r *Request) Destroyed() bool { return r.Kind == Erasure && r.State() == Closing && !r.left() }
 
-// Certificates returns the certificates of the rings that K18 has destroyed for K17. Those that a holder
-// had destroyed itself are in its confirmation.
+// Certified returns the certificates of the rings that K18 has destroyed, each once. Two orders can have the
+// same one: K18 answers with the last certificate when nothing of a ring is left (K18 LLD 4.8).
+func (r *Request) Certified() []Certificate {
+	var found []Certificate
+	for _, each := range r.Keys {
+		made := each.Certificate
+		if made.ID != "" && !slices.ContainsFunc(found, func(one Certificate) bool { return one.ID == made.ID }) {
+			found = append(found, made)
+		}
+	}
+	return found
+}
+
+// Certificates returns the names of these certificates.
 func (r *Request) Certificates() []wire.ID {
 	found := []wire.ID{}
-	for _, each := range r.Keys {
-		if each.Certificate.ID != "" {
-			found = append(found, each.Certificate.ID)
-		}
+	for _, each := range r.Certified() {
+		found = append(found, each.ID)
 	}
 	return found
 }

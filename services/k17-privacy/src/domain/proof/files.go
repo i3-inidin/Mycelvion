@@ -33,10 +33,8 @@ func (m Maker) files(request requests.Request, found Evidence, now time.Time) ([
 	}
 	made := []file{about}
 	var certificates []string
-	for _, each := range request.Keys {
-		if each.Certificate.Text != "" {
-			certificates = append(certificates, each.Certificate.Text)
-		}
+	for _, each := range request.Certified() {
+		certificates = append(certificates, each.Text)
 	}
 	if len(certificates) > 0 {
 		text := "[\n" + strings.Join(certificates, ",\n") + "\n]\n"

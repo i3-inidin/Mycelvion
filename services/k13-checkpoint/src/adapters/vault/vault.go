@@ -3,6 +3,7 @@ package vault
 
 import (
 	"context"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
@@ -24,6 +25,9 @@ func New(service *keys.Service) Vault {
 }
 
 // Published implements checkpoints.Keys.
-func (v Vault) Published(ctx context.Context) (jose.KeySet, error) {
-	return v.service.KeySet(ctx, purpose)
+func (v Vault) Published(ctx context.Context, since time.Time) (jose.KeySet, error) {
+	if since.IsZero() {
+		return v.service.KeySet(ctx, purpose)
+	}
+	return v.service.KeySetSince(ctx, purpose, since)
 }

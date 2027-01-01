@@ -48,7 +48,7 @@ func (s *Signer) recall(ctx context.Context) error {
 
 // accept looks at the signatures of what was kept outside and adds it to the register.
 func (s *Signer) accept(ctx context.Context) error {
-	published, err := s.ports.Keys.Published(ctx)
+	published, err := s.ports.Keys.Published(ctx, s.since)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (s *Signer) trace(ctx context.Context, tree Tree) error {
 	if len(s.known) == 0 {
 		return nil
 	}
-	published, err := s.ports.Keys.Published(ctx)
+	published, err := s.ports.Keys.Published(ctx, s.since)
 	if err != nil {
 		return err
 	}

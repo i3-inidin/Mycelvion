@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 )
 
 // rights are what one user may do in one direction, as the event transport reads them.
