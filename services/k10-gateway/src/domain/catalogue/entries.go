@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"math"
 	"net/url"
+	"reflect"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -80,6 +81,15 @@ func (p Provider) fixed() [][2]string {
 	return [][2]string{
 		{"endpoint", p.Endpoint}, {"program", p.Program}, {"family", p.Family}, {"location", p.Location},
 	}
+}
+
+// onlyWithdrawnBy reports whether the next state of a provider differs in nothing but that it is withdrawn.
+func (p Provider) onlyWithdrawnBy(next Provider) bool {
+	p.State, p.Revision = Withdrawn, next.Revision
+	if len(p.EgressHosts) == 0 && len(next.EgressHosts) == 0 {
+		next.EgressHosts = p.EgressHosts // an empty list says the same as none
+	}
+	return reflect.DeepEqual(p, next)
 }
 
 // Prices are in cents of a euro. A pointer is nil when the administrator gave no price.
@@ -177,6 +187,13 @@ func replaced(before, next [][2]string) string {
 		}
 	}
 	return ""
+}
+
+// onlyWithdrawnBy reports whether the next state of a model differs in nothing but that it is withdrawn. Results
+// come from nobody but the quality runner, so they do not count.
+func (m Model) onlyWithdrawnBy(next Model) bool {
+	m.State, m.Revision, m.Quality, m.Results = Withdrawn, next.Revision, next.Quality, next.Results
+	return reflect.DeepEqual(m, next)
 }
 
 // WithResults returns the model with the newest result per task type of its version. They are what

@@ -196,6 +196,21 @@ There is no name, no address and no description of the browser, and no access to
 
 **Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. K01 gets a token for the chosen area first and needs none for the one before. This works during every halt, also into an area that is halted: by the default rules only somebody who works in an area may release its halt (3.3). The answer says that it is halted, and everything but the halts stays shut there. When K02 does not answer, the person stays where they are. When K02 refuses the token, for example because the person has lost this area since the sign-in, the session is over as with every other refusal, and a new sign-in brings the areas of today. A failure in one area holds back no question for another one. An area that is not one of theirs is refused as `forbidden.denied`, with an entry in the evidence chain that names the person; for that K01 uses their token of the area in which they are. Without a choice it is the first one in alphabetical order, as in K02.
 
+**What is meant for another area** goes nowhere (I-15). One tab can change the area while a page in another one still shows the area before. What somebody writes, searches or decides there must not get into the new one, and the page must not show something of the new one under the name of the old one.
+
+- **The application says it with every request** to `k01.api.v1`: the header `Mycelvion-Area` has the area that the page shows. K01 compares it with the token of this request, after the session and the limits and before anything else. If they differ, the answer is `conflict.area`, no other component hears of the request, and the page looks at its session again. Without the header it is `invalid.request`. No request is sent again by itself.
+- **A change in the same moment changes nothing.** The tokens for the components come from the token that K01 has compared.
+- **Whoever has no session any more** learns that first (`forbidden.signed_out`).
+- **A person's own program** can leave the header out: its token has one area for its whole life, which nobody changes. If it names one, it has to be that of the token. An MCP client names none.
+- **Outside of this rule** are the operations that have to work in a wrong area or an unknown one:
+
+| Operations | Why |
+|---|---|
+| All of `k01.web.v1`: the session and the look at it, going on, `chooseArea`, signing out and in, the pages | They say or change in which area the session is, or need none |
+| `listHalts`, `listHaltScopes`, `getHalt`, `orderHalt`, `confirmHalt`, `releaseHalt` | Nothing may keep an order from K14. An order names what it halts itself, the area as well, and K14 and K03 decide with the area of the token (3.3) |
+
+A test goes over all operations of both contracts. A new one of `k01.api.v1` is under the rule, unless somebody adds it to this list.
+
 **Requests from other pages.** The browser sends the cookie along with requests of every page of the same site, so also with those of a page on a sibling host. Even a request that only reads can get a token and so keep a session alive. K01 therefore refuses every request over a session of which the browser says that it comes from another host (`Sec-Fetch-Site: same-site` or `cross-site`). A request that changes something needs in addition the header `Mycelvion-CSRF` with the value `csrf` from `getSession`. K01 derives it from the value of the cookie (HKDF-SHA-256), so it needs no place in the store, and nobody can work out one from the other. K01 also compares `Origin` for it. An address that somebody opens themselves (`none`) is let through, and so is a request without this header: a browser that is too old to send it has only the `Strict` cookie and the proof. All of this is `forbidden.foreign_page`.
 
 **End.** A session ends with the first of these:
@@ -208,7 +223,7 @@ There is no name, no address and no description of the browser, and no access to
 | Nobody has used it for the time that the operator has chosen in K02, 30 min at most | Both count from the last token ("Rest" above) |
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
-| The key `k01.data` itself is halted | When K01 needs the next token, within 5 minutes for somebody who works: somebody else may have the key. During every other halt K18 opens the session (3.3) |
+| The key `k01.data` itself is halted | When K01 needs the next token: somebody else may have the key. For somebody who works this is within about 7.5 minutes, because K01 opens the session for up to 5 minutes more with the data key that it has, and gets the next token only when half of the life of the last one is over. During every other halt K18 opens the session (3.3) |
 
 K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. A session whose time was over before the person, or the page for them, signed out is `expired` as well: it had ended by time. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
 
@@ -247,6 +262,7 @@ What the customer's IDM pushes goes on as well (section 5). A token that a perso
 | `halted.undecided` | K03 does not decide, or K13 does not take the entry about a refusal | Nothing has changed; a halt stays in force. Ordering can still work, with a role that K14 remembers |
 | `halted.keys` at a release | K18 does not sign it | The halt stays in force |
 | `halted.keys` at every operation | K18 does not open the session: it does not answer, or K13 has not taken its journal for 15 minutes | Nothing has changed |
+| `halted.keys` during a sign-in | K18 does not open what K01 has kept about the sign-in: for the same reasons, or because the key `k01.data` itself is halted and another instance of K01 has still sealed it with the data key that it has | Nobody is signed in. They begin anew; with a halted key it works after five minutes at the latest |
 | `forbidden.signed_out` soon after a sign-in | The key `k01.data` itself is halted, and that ends every session that it has sealed (3.2) | Nothing has changed. They sign in again. If that one ends at once as well, they do it once more after five minutes, because K01 seals with the data key that it has for up to that long (K18 LLD 4.1) |
 | `halted.halt_state` | K14 has no majority or gives no answer | Nobody can say what is halted, or whether K14 has taken the request. An order can be repeated with the same `Idempotency-Key`; before a second confirmation or release the application reads the halt and shows it |
 | `halted.provider`, `unavailable.provider`, `unavailable.configuration` | K02 gives no token (3.2) | Nothing has changed |

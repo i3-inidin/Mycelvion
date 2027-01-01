@@ -4,7 +4,6 @@ package failures
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -48,7 +47,7 @@ func Code(own *problem.Catalogue, cause error) string {
 	known, found := problem.As(cause)
 	_, unusable := errors.AsType[*answers.Failure](cause)
 	switch {
-	case found && !strings.HasSuffix(known.First().Code, "."+late):
+	case found && !known.HasReason(late):
 		return known.First().Code
 	case found, errors.Is(cause, context.DeadlineExceeded), errors.Is(cause, context.Canceled):
 		// The other components get the deadline of the answer, so one of them can notice it before this one.

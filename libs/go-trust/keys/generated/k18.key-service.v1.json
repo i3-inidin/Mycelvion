@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.7.3",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k02",
@@ -1249,10 +1249,16 @@
       "type": "string"
      },
      "versions": {
+      "description": "The destroyed versions that K18 knew. Empty when it knew of none: the ring can never have been there, or a restore has lost it\n",
       "type": "array",
       "items": {
        "type": "integer"
       }
+     },
+     "until": {
+      "description": "Only when the data of a ring ends. No version of this ring with a number up to this one may be used any more, and K18 destroys one that comes back with a backup. A ring that is made later has higher numbers\n",
+      "type": "integer",
+      "minimum": 0
      },
      "reason": {
       "type": "string",

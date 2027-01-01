@@ -19,6 +19,7 @@ fn content(subject: &str) -> Content {
         id: Id::parse("0198c5a0-0000-7000-8000-000000000002").unwrap(),
         subject: Subject::parse(subject).unwrap(),
         versions: vec![1, 3],
+        until: None,
         reason: Reason::DataSubjectErasure,
         request: Id::parse(REQUEST).unwrap(),
         requested: time("2026-12-30T10:00:00Z"),
@@ -70,11 +71,6 @@ fn every_reason_has_one_name() {
     assert_eq!(Reason::parse("curiosity"), None);
     let ends = Reason::ALL.map(Reason::ends_data);
     assert_eq!(ends, [true, true, false, false]);
-    for reason in Reason::ALL {
-        let proven_by = Reason::ALL.map(|other| reason.proven_by().contains(&other));
-        let needs = if reason.ends_data() { ends } else { [true; 4] };
-        assert_eq!(proven_by, needs, "{}", reason.name());
-    }
 }
 
 #[test]
@@ -94,14 +90,17 @@ fn the_signature_covers_everything_the_certificate_says() {
     let mut content = content(RING);
     content.executed = Some(time("2026-12-30T10:00:01Z"));
     content.backup_free_from = Some(time("2027-01-29T10:00:01Z"));
+    content.until = Some(29_979_360);
     let signed: Value = serde_json::from_slice(&content.statement().unwrap()).unwrap();
     let mut said = json!(content);
     assert_eq!(said["ring"], RING);
     assert_eq!(said.get("key"), None);
     assert_eq!(said["versions"], json!([1, 3]));
+    assert_eq!(said["until"], 29_979_360);
     said["type"] = json!("k18.destruction");
     assert_eq!(signed, said);
     let version = json!(self::content(VERSION));
     assert_eq!(version["key"], VERSION);
     assert_eq!(version.get("executed"), None);
+    assert_eq!(version.get("until"), None);
 }

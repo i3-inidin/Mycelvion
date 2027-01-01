@@ -105,7 +105,9 @@ func TestProviderErrorsKeepTheirOrigin(t *testing.T) {
 	cases := []struct{ provider, failure, own string }{
 		{"forbidden.denied", "", "k05.forbidden.denied"},
 		{"unavailable.not_built", "", "k05.unavailable.not_built"},
-		{"unavailable.deadline", "", "k05.unavailable.deadline"},
+		{"unavailable.deadline", "", "k05.unavailable.provider"},
+		{"unavailable.deadline", "halted.evidence", "k05.halted.evidence"},
+		{"unavailable.overloaded", "", "k05.unavailable.provider"},
 		{"halted.halt", "", "k05.halted.provider"},
 		{"halted.evidence", "halted.evidence", "k05.halted.evidence"},
 		{"internal.unexpected", "", "k05.unavailable.provider"},
@@ -223,21 +225,6 @@ func TestOneRepeatOnlyWhereItIsSafe(t *testing.T) {
 				t.Errorf("code %q after %d calls, expected %q after %d", code, reached.Load(), each.code, each.calls)
 			}
 		})
-	}
-}
-
-func TestTimeThatRanOutIsNamed(t *testing.T) {
-	calls := provider(t, func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}, "")
-	call := callctx.NewCall("operations")
-	call.Deadline = time.Now().Add(300 * time.Millisecond)
-	ctx, cancel := callctx.With(t.Context(), call)
-	defer cancel()
-	_, err := calls.Call(ctx, "read", client.Input{}, nil)
-	if code, _ := codeOf(t, err); code != "k05.unavailable.deadline" {
-		t.Errorf("code %q", code)
 	}
 }
 

@@ -188,12 +188,16 @@ func TestAPersonStaysTheSameFromComponentToComponent(t *testing.T) {
 	if received, answered := client.Received(err); !answered || received.Code != "k02.unavailable.not_built" {
 		t.Errorf("K02 does not take its own token: %v", err)
 	}
+	if _, _, err := source.Token(ctx, call, "k13"); codeOf(err) != "k05.forbidden.denied" {
+		t.Errorf("for a component that K05 does not call: %v", err)
+	}
 	stage.observe(ada(false))
 	if _, _, err := source.Token(ctx, call, "k10"); codeOf(err) != "k05.forbidden.denied" {
 		t.Errorf("after the end of access: %v", err)
 	}
 	want := []string{
 		string(person) + " token_exchange k09 issued", string(person) + " token_exchange k02 issued",
+		string(person) + " token_exchange k13 refused audience",
 		string(person) + " token_exchange k10 refused revoked",
 	}
 	if found := stage.exchanges(); !slices.Equal(found, want) {

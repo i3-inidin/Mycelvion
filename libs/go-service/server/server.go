@@ -350,6 +350,7 @@ func (s *Server) admit(
 	if !call.Deadline.IsZero() && !time.Now().Before(call.Deadline) {
 		return call, catalogue.New("unavailable.deadline")
 	}
+	call = inTime(call)
 	if class != contract.Component {
 		if failure := s.admitToken(r, class, &call); failure != nil {
 			return call, failure
@@ -382,7 +383,7 @@ func anonymous(header http.Header, component string, known bool) callctx.Call {
 	if known {
 		if call, err := callctx.Read(header); err == nil {
 			call.Caller = component
-			return call
+			return inTime(call)
 		}
 	}
 	call := callctx.NewCall("system.anonymous")
@@ -392,8 +393,16 @@ func anonymous(header http.Header, component string, known bool) callctx.Call {
 
 // admitToken verifies the access token of a call that needs or allows one.
 func (s *Server) admitToken(r *http.Request, class contract.Callers, call *callctx.Call) *problem.Problem {
-	token, err := s.settings.Verifier.Verify(r)
+	ctx := r.Context()
+	if !call.Deadline.IsZero() {
+		limited, cancel := context.WithDeadline(ctx, call.Deadline)
+		defer cancel()
+		ctx = limited
+	}
+	token, err := s.settings.Verifier.Verify(r.WithContext(ctx))
 	switch {
+	case ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded):
+		return s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
 	case errors.Is(err, callctx.ErrUnverifiable):
 		return s.settings.Catalogue.New("halted.provider", problem.WithCause(err))
 	case errors.Is(err, callctx.ErrOverloaded):

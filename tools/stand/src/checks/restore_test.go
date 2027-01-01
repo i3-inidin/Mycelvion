@@ -3,12 +3,14 @@ package checks
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
 
 func TestTheTrustKernelStartsBeforeTheOthers(t *testing.T) {
@@ -78,6 +80,20 @@ func TestEveryChangeIsJudged(t *testing.T) {
 	}
 }
 
+func TestWhatIsNotLockedStopsTheRelease(t *testing.T) {
+	looked := 0
+	one := afterBackup{name: "a ring is destroyed", locked: func(context.Context) error { looked++; return nil }}
+	r := &restoring{changes: []afterBackup{{name: "somebody signs out"}, one}}
+	if err := r.locked(t.Context()); err != nil || looked != 1 {
+		t.Errorf("looked %d times: %v", looked, err)
+	}
+	open := errors.New("the unit did what was asked")
+	r.changes[1].locked = func(context.Context) error { return open }
+	if err := r.locked(t.Context()); !errors.Is(err, open) || !strings.HasPrefix(errorText(err), one.name) {
+		t.Error(err)
+	}
+}
+
 func TestTheFirstFaultEndsTheRestore(t *testing.T) {
 	var tried []string
 	one := func(what string, err error) step {
@@ -91,6 +107,23 @@ func TestTheFirstFaultEndsTheRestore(t *testing.T) {
 	}
 	if err := inOrder(t.Context(), one("alone", nil)); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAnErrorOfTheStandIsNotTakenForOneOfAUnit(t *testing.T) {
+	own := problem.Shared("k02").New("internal.unexpected")
+	if err := blamesCaller(fmt.Errorf("use a key: %w", own)); !errors.Is(err, own) ||
+		!strings.Contains(errorText(err), "an error of the stand, which has called as K02") {
+		t.Error(err)
+	}
+	for name, err := range map[string]error{
+		"no error":                 nil,
+		"the answer of a unit":     failed(t, "k10", "internal.unexpected"),
+		"something without a code": errors.New("the disk is full"),
+	} {
+		if said := blamesCaller(err); errorText(said) != errorText(err) {
+			t.Errorf("%s: %v", name, said)
+		}
 	}
 }
 

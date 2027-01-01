@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
@@ -21,6 +23,9 @@ const (
 	unused = "front.call-recording"
 	// occasion is the reason that people give for all of this.
 	occasion = "The stand looks at what is left after a restore."
+	// ending bounds how long K18 takes after a halt for what it could not destroy during it. An instance goes on
+	// with it when a minute has passed since it was begun.
+	ending = 2 * time.Minute
 )
 
 // afterBackup is something that somebody has done after the backup and that a restore must not undo.
@@ -31,6 +36,9 @@ type afterBackup struct {
 	done func(ctx context.Context) (bool, error)
 	// repeated says that the platform does it again by itself as long as the evidence chain has it.
 	repeated bool
+	// locked checks before the release that nobody can use it, where the unit goes on during a halt and does
+	// again only a part of it before the end of the halt.
+	locked func(ctx context.Context) error
 	// atSource says that it is done again because the source of the document has it, whatever is lost.
 	atSource bool
 }
@@ -42,7 +50,7 @@ func (c callers) changes(ctx context.Context) ([]afterBackup, error) {
 		faults []error
 	)
 	for _, prepare := range []func(context.Context) (afterBackup, error){
-		c.switchedOff, c.destroyed, c.forgotten, c.removed, c.leftAgain,
+		c.switchedOff, c.destroyed, c.forgotten, c.removed, c.leftAgain, c.unsealed,
 	} {
 		one, err := prepare(ctx)
 		if err != nil {
@@ -212,6 +220,48 @@ func (c callers) leftAgain(ctx context.Context) (afterBackup, error) {
 		return false, err
 	}
 	return one, nil
+}
+
+// unsealed creates the ring of an external party, as K13 does. Later K13 has it destroyed. A restore brings the ring
+// back with the key store, and K18 has to lock it before the release and to destroy it after it (K18 LLD 6.2).
+func (c callers) unsealed(ctx context.Context) (afterBackup, error) {
+	one := afterBackup{name: "the ring of an external party is destroyed", repeated: true}
+	as := func(ctx context.Context, do func(context.Context, *keys.Service) error) error {
+		ctx, end := callctx.With(ctx, callctx.NewCall("operations"))
+		defer end()
+		own, err := c.keyService(ctx, "k13", nil)
+		if err != nil {
+			return err
+		}
+		return do(ctx, own)
+	}
+	var (
+		ring keys.Ring
+		kept sealed
+	)
+	one.do = func(ctx context.Context) error {
+		return as(ctx, func(ctx context.Context, own *keys.Service) error { return c.end(ctx, own, ring) })
+	}
+	one.locked = func(ctx context.Context) error {
+		return until(ctx, arriving, func() error {
+			return expected(as(ctx, kept.open), "k18.forbidden.state")
+		})
+	}
+	one.done = func(ctx context.Context) (bool, error) {
+		opens := false
+		err := until(ctx, ending, func() error {
+			err := as(ctx, kept.open)
+			if opens = err == nil; opens {
+				return nil
+			}
+			return expected(err, "k18.forbidden.destroyed")
+		})
+		return err == nil && !opens, err
+	}
+	return one, as(ctx, func(ctx context.Context, own *keys.Service) (err error) {
+		ring, kept, err = external(ctx, own)
+		return err
+	})
 }
 
 // isDone returns an error unless something is in effect.

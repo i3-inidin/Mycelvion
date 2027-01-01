@@ -16,14 +16,14 @@ const FIND: &str = "SELECT * FROM destructions WHERE id = $1";
 
 const ASKED: &str = "SELECT * FROM destructions WHERE subject = $1 AND request = $2";
 
-const NEWEST: &str = "SELECT * FROM destructions WHERE subject = ANY($1) AND reason = ANY($2)
-        AND $3 = ANY(versions)
+const NEWEST: &str = "SELECT * FROM destructions WHERE subject = ANY($1) AND $2 = ANY(versions)
     ORDER BY requested DESC, id DESC LIMIT 1";
 
 /// Adds a destruction and locks its versions at the same moment.
 const BEGIN: &str = "WITH begun AS (
-        INSERT INTO destructions (id, subject, key, versions, reason, request, run, requested)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO destructions (id, subject, key, versions, reason, request, run, requested,
+            until)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         ON CONFLICT DO NOTHING RETURNING key, versions
     )
     UPDATE keys SET locked_at = $8 FROM begun
@@ -81,20 +81,14 @@ impl Destructions for Database {
     fn newest<'a>(
         &'a self,
         subjects: &'a [Subject],
-        reasons: &'a [Reason],
         version: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         Box::pin(async move {
             let subjects: Vec<String> = subjects.iter().map(ToString::to_string).collect();
-            let reasons: Vec<&str> = reasons.iter().map(|reason| reason.name()).collect();
             let number = version.version().map(i32::try_from).transpose();
             let number = number.map_err(|error| Refusal::Defect(error.into()))?;
             let session = self.session().await?;
-            let named: [Parameter<'_>; 3] = [
-                (&subjects, Type::TEXT_ARRAY),
-                (&reasons, Type::TEXT_ARRAY),
-                (&number, Type::INT4),
-            ];
+            let named: [Parameter<'_>; 2] = [(&subjects, Type::TEXT_ARRAY), (&number, Type::INT4)];
             let found = answered(session.query_typed_opt(NEWEST, &named)).await?;
             found.as_ref().map(read).transpose()
         })
@@ -109,8 +103,10 @@ impl Destructions for Database {
                 .map(|version| i32::try_from(*version));
             let versions: Result<Vec<i32>, _> = versions.collect();
             let versions = versions.map_err(|error| Refusal::Defect(error.into()))?;
+            let until = content.until.map(i32::try_from).transpose();
+            let until = until.map_err(|error| Refusal::Defect(error.into()))?;
             let session = self.session().await?;
-            let values: [Parameter<'_>; 8] = [
+            let values: [Parameter<'_>; 9] = [
                 (&content.id.as_str(), Type::TEXT),
                 (&content.subject.to_string(), Type::TEXT),
                 (&content.subject.key(), Type::TEXT),
@@ -119,6 +115,7 @@ impl Destructions for Database {
                 (&content.request.as_str(), Type::TEXT),
                 (&destruction.run.as_str(), Type::TEXT),
                 (&content.requested.time(), Type::TIMESTAMPTZ),
+                (&until, Type::INT4),
             ];
             answered(session.execute_typed(BEGIN, &values)).await?;
             Ok(())
@@ -196,11 +193,13 @@ fn parse(row: &Row) -> Result<Destruction, Cause> {
     let versions: Vec<i32> = row.try_get("versions")?;
     let versions: Result<Vec<u32>, _> = versions.into_iter().map(u32::try_from).collect();
     let reason = Reason::parse(text(row, "reason")?);
+    let until: Option<i32> = row.try_get("until")?;
     Ok(Destruction {
         content: Content {
             id: Id::parse(text(row, "id")?)?,
             subject: Subject::parse(text(row, "subject")?)?,
             versions: versions?,
+            until: until.map(u32::try_from).transpose()?,
             reason: reason.ok_or("an unknown reason in the table of destructions")?,
             request: Id::parse(text(row, "request")?)?,
             requested: Timestamp::at(row.try_get("requested")?),

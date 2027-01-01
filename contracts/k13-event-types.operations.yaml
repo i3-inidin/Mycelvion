@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.80.0
+version: 0.81.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -156,7 +156,7 @@ types:
       last_hash: { type: hash, note: "of this entry; missing when there is none" }
       known: { type: number, note: "the last entry that a section in this chain names" }
   k18.key.destroyed:
-    version: 2
+    version: 3
     writers: [k18]
     exact: true
     fields:
@@ -168,8 +168,16 @@ types:
           SHA-256 of the reference (<purpose>/<name>@<version>) of every destroyed version. The name of
           a ring has the pseudonym of its holder and entries stay for good, so the names are not here.
           With the subject ring these are all versions that the ring ever had, also those that were
-          destroyed before and that the certificate does not name.
+          destroyed before and that the certificate does not name. Empty when K18 knew of none.
           After a restore K18 finds by them what has to stay destroyed (K18 LLD 6.2).
+      ring:
+        type: hash
+        note: >
+          SHA-256 of the name of the ring as its references have it before the @. Only when the data of a
+          ring ends, and always together with until.
+      until:
+        type: number
+        note: "the end holds for all versions of the ring up to this number, also for those K18 did not know"
       reason: { type: code, values: [data_subject_erasure, retention_end, compromise, replacement] }
       grade: { type: code, values: [N1, N2] }
       backup_free_from: { type: timestamp }

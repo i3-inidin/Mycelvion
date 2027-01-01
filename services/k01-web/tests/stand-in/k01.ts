@@ -132,17 +132,12 @@ export class K01 {
     } else if (operation.security.length > 0 && !this.#knows(request)) {
       this.#isGone ||= operation.id === "signOut";
       refuse(response, this.losing.has(operation.id) ? undefined : "forbidden.signed_out");
+    } else if (this.#isElsewhere(operation, request)) {
+      refuse(response, "conflict.area");
     } else {
       this.#checkProof(operation, request);
       if (this.brake.knows(operation.id)) {
-        const body = operation.request && (await this.#bodyOf(operation, request));
-        const key = request.headers["idempotency-key"]?.toString();
-        const wish = { path: pathname, searchParams, body, key };
-        if (this.#isOfAnotherArea(operation.id, body)) {
-          refuse(response, "forbidden.denied");
-          return;
-        }
-        this.brake.answer(operation.id, wish, this.person, response);
+        await this.#halt(operation, request, response, { pathname, searchParams });
       } else if (operation.request === null) {
         const isLink = request.headers["sec-fetch-site"] !== "same-origin";
         await this.#serve(operation, response, pathname, searchParams, isLink);
@@ -150,6 +145,23 @@ export class K01 {
         await this.#take(operation, response, pathname, await this.#bodyOf(operation, request));
       }
     }
+  }
+
+  /** Takes what a person wants with halts. */
+  async #halt(
+    operation: Operation,
+    request: IncomingMessage,
+    response: ServerResponse,
+    { pathname, searchParams }: Pick<URL, "pathname" | "searchParams">,
+  ): Promise<void> {
+    const body = operation.request && (await this.#bodyOf(operation, request));
+    const key = request.headers["idempotency-key"]?.toString();
+    if (this.#isOfAnotherArea(operation.id, body)) {
+      refuse(response, "forbidden.denied");
+      return;
+    }
+    const wish = { path: pathname, searchParams, body, key };
+    this.brake.answer(operation.id, wish, this.person, response);
   }
 
   /** Tells whether somebody wants to halt an area in which they are not. K03 refuses that. */
@@ -165,6 +177,18 @@ export class K01 {
   #knows({ headers }: IncomingMessage): boolean {
     const isInTime = Date.now() < Math.min(this.unusedUntil, this.ends);
     return headers.cookie === COOKIE && isInTime && !this.#isGone;
+  }
+
+  /** Tells whether a request is for another area than that of the session. It has to name one. */
+  #isElsewhere({ id, parameters }: Operation, { headers }: IncomingMessage): boolean {
+    if (!parameters.some(({ name }) => name === "Mycelvion-Area")) {
+      return false;
+    }
+    const area = headers["mycelvion-area"];
+    if (area === undefined) {
+      this.faults.push(`${id} does not say for which area it is`);
+    }
+    return area !== this.area;
   }
 
   /** Lets the session wait for the whole time again. */

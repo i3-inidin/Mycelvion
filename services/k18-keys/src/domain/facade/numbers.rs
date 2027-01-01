@@ -16,6 +16,11 @@ use crate::domain::keys::reference;
 /// and versions that follow each other quickly take a few numbers more.
 const AHEAD: u32 = 60;
 
+/// How many minutes before now the end of a ring stops when K18 knows no later version. A ring that
+/// is made at the same moment gets a higher number on every instance, so the end does not hold for
+/// it: in whole minutes, two are always more than one, and the clocks differ by less.
+const MARGIN: u32 = 2;
+
 impl Facade {
     /// Returns the reference of the version after another one, or of the first one (0). A database
     /// that was put back has forgotten the later ones, and a reference must not mean two keys. So
@@ -25,19 +30,27 @@ impl Facade {
     /// belongs to another database, and no backup is older than they are.
     pub(super) async fn after(&self, key: &str, last: u32) -> Result<KeyRef, Refusal> {
         let is_first_of_all = last == 0 && key.split('/').next() == Some(JOURNAL);
-        let mut number = last + 1;
+        let ended = self.list.ended_until(key).await?.unwrap_or_default();
+        let mut number = last.max(ended) + 1;
         if !is_first_of_all {
             number = number.max((self.numbers)());
         }
         loop {
             let version = reference(key, number);
             let version = version.map_err(|error| Refusal::Defect(error.into()))?;
-            let is_known = self.list.find(&version).await?.is_some();
+            let is_known = self.list.is_ended(&version).await?;
             if !is_known && !self.locks.has(&version).await? {
                 return Ok(version);
             }
             number += 1;
         }
+    }
+
+    /// Returns up to which number the end of a ring holds whose versions these are.
+    pub(super) fn bound(&self, known: &[KeyRef]) -> u32 {
+        let highest = known.iter().filter_map(KeyRef::version).max();
+        let now = (self.numbers)().saturating_sub(MARGIN);
+        highest.unwrap_or_default().max(now)
     }
 
     /// Looks whether a version has a number that the clock has not reached yet. As long as that is

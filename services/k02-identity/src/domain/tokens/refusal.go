@@ -9,10 +9,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// The errors of OAuth (RFC 6749, 5.2; RFC 9449, 5).
+// The errors of OAuth (RFC 6749, 5.2; RFC 8693, 2.2.2; RFC 9449, 5).
 const (
 	invalidGrant       = "invalid_grant"
 	invalidScope       = "invalid_scope"
+	invalidTarget      = "invalid_target"
 	invalidProof       = "invalid_dpop_proof"
 	unauthorizedClient = "unauthorized_client"
 	unsupportedGrant   = "unsupported_grant_type"
@@ -23,17 +24,18 @@ type Reason string
 
 // The reasons.
 const (
-	BadProof     Reason = "proof"
-	NotListed    Reason = "not_listed"
-	BadCode      Reason = "code"
-	Ended        Reason = "session"
-	BadSubject   Reason = "subject_token"
-	Revoked      Reason = "revoked"
-	AgentSubject Reason = "agent"
-	Inactive     Reason = "inactive"
-	OtherArea    Reason = "area"
-	WiderScope   Reason = "scope"
-	NotBuilt     Reason = "not_built"
+	BadProof      Reason = "proof"
+	NotListed     Reason = "not_listed"
+	OtherAudience Reason = "audience"
+	BadCode       Reason = "code"
+	Ended         Reason = "session"
+	BadSubject    Reason = "subject_token"
+	Revoked       Reason = "revoked"
+	AgentSubject  Reason = "agent"
+	Inactive      Reason = "inactive"
+	OtherArea     Reason = "area"
+	WiderScope    Reason = "scope"
+	NotBuilt      Reason = "not_built"
 )
 
 // Refusal is the answer to a request that gets no token.

@@ -1,11 +1,12 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.21.0.
+// The types of k01.api.v1, version 0.22.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
   /** Ask a person's agent (inbound request, ADR-0022) */
   readonly requestAgent: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly agent: string;
       readonly "Idempotency-Key": string;
       readonly body: {
@@ -21,6 +22,7 @@ export interface Operations {
   /** State of an own inbound request and, when released, the answer */
   readonly getAgentRequest: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly request: Id;
     };
     readonly answers: {
@@ -31,6 +33,7 @@ export interface Operations {
   /** Own conversations, newest first */
   readonly listConversations: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly before?: Id;
       readonly limit?: number;
     };
@@ -42,6 +45,7 @@ export interface Operations {
   /** Start a conversation */
   readonly startConversation: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly body?: {
         readonly language?: Language;
       };
@@ -54,6 +58,7 @@ export interface Operations {
   /** One own conversation with its questions and answers */
   readonly getConversation: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly conversation: Id;
     };
     readonly answers: {
@@ -64,6 +69,7 @@ export interface Operations {
   /** Delete an own conversation */
   readonly deleteConversation: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly conversation: Id;
     };
     readonly answers: {
@@ -75,6 +81,7 @@ export interface Operations {
   /** Ask a question; JSON answer or a stream of verified claims (Server-Sent Events) */
   readonly ask: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly conversation: Id;
       readonly body: Question;
     };
@@ -92,6 +99,7 @@ export interface Operations {
   /** Rate or correct an own answer */
   readonly giveFeedback: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly answer: Id;
       readonly body: Feedback;
     };
@@ -102,6 +110,7 @@ export interface Operations {
 
   readonly search: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly body: RetrievalRequest;
     };
     readonly answers: {
@@ -111,6 +120,7 @@ export interface Operations {
 
   readonly cite: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly passage: Id;
     };
     readonly answers: {
@@ -120,7 +130,7 @@ export interface Operations {
 
   readonly myDelegations: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<Delegation>;
@@ -130,6 +140,7 @@ export interface Operations {
   /** Delegate for oneself to an agent; only people, never with an agent token */
   readonly delegate: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: DelegationNew;
     };
@@ -140,6 +151,7 @@ export interface Operations {
 
   readonly revokeMyDelegation: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly delegation: Id;
     };
     readonly answers: {
@@ -150,6 +162,7 @@ export interface Operations {
   /** Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5) */
   readonly reviewMyDelegations: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: {
         readonly decisions: ReadonlyArray<{
@@ -166,7 +179,7 @@ export interface Operations {
   /** Budgets that apply to the person, with their own usage */
   readonly myBudgets: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<Budget>;
@@ -176,6 +189,7 @@ export interface Operations {
   /** What the platform has to tell the person, the newest first */
   readonly myMessages: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly language?: string;
       readonly before?: Id;
       readonly limit?: number;
@@ -188,6 +202,7 @@ export interface Operations {
   /** The person has seen some of their messages */
   readonly seenMessages: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly body: {
         readonly messages: ReadonlyArray<Id>;
       };
@@ -200,6 +215,7 @@ export interface Operations {
   /** The person's requests about their own data, the newest first */
   readonly myPrivacyRequests: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly after?: Id;
     };
     readonly answers: {
@@ -210,6 +226,7 @@ export interface Operations {
   /** Request access to or erasure of own data (K17) */
   readonly privacyRequest: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: {
         readonly kind: RequestKind;
@@ -225,6 +242,7 @@ export interface Operations {
   /** One request about own data with what every component has confirmed */
   readonly getPrivacyRequest: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly request: Id;
     };
     readonly answers: {
@@ -235,6 +253,7 @@ export interface Operations {
   /** What one component has about the person of an access request */
   readonly getPrivacyExport: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly request: Id;
       readonly holder: Component;
       readonly after?: string;
@@ -247,6 +266,7 @@ export interface Operations {
   /** The signed proof package of a complete request */
   readonly getPrivacyProof: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly request: Id;
     };
     readonly answers: {
@@ -257,7 +277,7 @@ export interface Operations {
   /** What the platform remembers for the person */
   readonly myMemory: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<Entry>;
@@ -267,6 +287,7 @@ export interface Operations {
   /** Something that the platform is to remember for the person */
   readonly remember: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: Instruction;
     };
@@ -278,6 +299,7 @@ export interface Operations {
   /** Delete an own entry */
   readonly forget: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly entry: Id;
     };
     readonly answers: {
@@ -288,6 +310,7 @@ export interface Operations {
   /** Change an own entry */
   readonly changeMemory: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly entry: Id;
       readonly body: EntryChange;
     };
@@ -299,7 +322,7 @@ export interface Operations {
   /** Actions of which nobody knows whether they took place, the oldest first */
   readonly listUnresolved: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<Execution>;
@@ -309,6 +332,7 @@ export interface Operations {
   /** An action with its state */
   readonly getExecution: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly execution: Id;
     };
     readonly answers: {
@@ -319,6 +343,7 @@ export interface Operations {
   /** Say what became of an unresolved action */
   readonly resolveExecution: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly execution: Id;
       readonly body: ExecutionResolution;
     };
@@ -330,6 +355,7 @@ export interface Operations {
   /** Report the behaviour of an agent, a tool or a component of the platform */
   readonly reportBehaviour: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: ReportNew;
     };
@@ -344,6 +370,7 @@ export interface Operations {
   /** Incidents of what the person answers for, the newest first */
   readonly listIncidents: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly state?: IncidentState;
       readonly severity?: Severity;
       readonly kind?: Kind;
@@ -360,6 +387,7 @@ export interface Operations {
   /** One incident with its signals */
   readonly getIncident: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly incident: Id;
     };
     readonly answers: {
@@ -370,6 +398,7 @@ export interface Operations {
   /** Acknowledge or close an incident */
   readonly updateIncident: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly incident: Id;
       readonly "Idempotency-Key": string;
       readonly body: IncidentChange;
@@ -382,6 +411,7 @@ export interface Operations {
   /** Send the agent of an incident to its tests again */
   readonly revalidateIncident: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly incident: Id;
       readonly "Idempotency-Key": string;
     };
@@ -393,6 +423,7 @@ export interface Operations {
   /** What has to be done until when, the most urgent first */
   readonly listObligations: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly state?: "open" | "met" | "missed";
       readonly limit?: number;
     };
@@ -404,7 +435,7 @@ export interface Operations {
   /** The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7) */
   readonly myAssistant: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: Deployment;
@@ -416,6 +447,7 @@ export interface Operations {
    */
   readonly activateMyAssistant: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: {
         /** List the instance in the agent directory (K04 LLD 3.3) */
@@ -430,6 +462,7 @@ export interface Operations {
   /** Give an own agent a task; starts an interactive K06 session under the caller's delegation */
   readonly startTask: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: {
         /** Handle of the caller's personal instance or of an agent the caller has delegated to */
@@ -445,6 +478,7 @@ export interface Operations {
   /** State of an own agent session with its task plan (steps and their states) */
   readonly getTask: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly session: Id;
     };
     readonly answers: {
@@ -458,6 +492,7 @@ export interface Operations {
   /** Answer the agent's question or continue the task in the same session */
   readonly continueTask: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly session: Id;
       readonly "Idempotency-Key": string;
       readonly body: {
@@ -472,7 +507,7 @@ export interface Operations {
   /** Referrals (K11 3.4) the caller may decide; never the caller's own declarations */
   readonly myReferrals: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<Referral>;
@@ -482,6 +517,7 @@ export interface Operations {
   /** Confirm or reject a referral with a justification; forwarded to K11 (I-06) */
   readonly decideMyReferral: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly referral: Id;
       readonly body: {
         readonly result: "confirmed" | "rejected";
@@ -495,7 +531,7 @@ export interface Operations {
 
   readonly myStandingOrders: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<StandingOrder>;
@@ -505,6 +541,7 @@ export interface Operations {
   /** Sign a standing order with the order key after a fresh sign-in (K02 LLD part 2, 6.1) */
   readonly signStandingOrder: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: StandingOrderNew;
     };
@@ -515,6 +552,7 @@ export interface Operations {
 
   readonly revokeStandingOrder: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly order: Id;
     };
     readonly answers: {
@@ -525,6 +563,7 @@ export interface Operations {
   /** Enrol the order key: WebAuthn registration result; K02 creates the K18 half */
   readonly enrolOrderKey: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly "Idempotency-Key": string;
       readonly body: OrderKeyNew;
     };
@@ -536,7 +575,7 @@ export interface Operations {
   /** Revoke the own order key; all standing orders signed with it end */
   readonly revokeOrderKey: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 204: undefined;
@@ -546,7 +585,7 @@ export interface Operations {
   /** Inbound requests to the caller's agents that no inbound order covers */
   readonly myInbox: {
     readonly input: {
-      readonly [name: string]: never;
+      readonly "Mycelvion-Area"?: Area;
     };
     readonly answers: {
       readonly 200: ReadonlyArray<InboundRequest>;
@@ -556,6 +595,7 @@ export interface Operations {
   /** Accept (the agent runs it as a user request of the caller) or decline */
   readonly decideInboundRequest: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly request: Id;
       readonly body: {
         readonly decision: "accept" | "decline";
@@ -572,6 +612,7 @@ export interface Operations {
    */
   readonly myAgentActivity: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly since?: Timestamp;
     };
     readonly answers: {
@@ -582,6 +623,7 @@ export interface Operations {
   /** Agents the caller may ask (K04 LLD 3.3) */
   readonly agentDirectory: {
     readonly input: {
+      readonly "Mycelvion-Area"?: Area;
       readonly q?: string;
       readonly accepts?: string;
     };

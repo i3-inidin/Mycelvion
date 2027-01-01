@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,10 @@ const (
 	lockRules    = "SELECT 1 FROM routing_rule WHERE area = $1 FOR UPDATE"
 	providerIDs  = "SELECT id FROM provider"
 	modelIDs     = "SELECT id FROM model"
+
+	// onlyProvider lets others read providers and keeps their changes away until the transaction ends.
+	onlyProvider = "LOCK TABLE provider IN SHARE ROW EXCLUSIVE MODE"
+	holderOf     = "SELECT id FROM provider WHERE entry->>'credential_ref' = $1 ORDER BY id LIMIT 1"
 
 	insertProvider = "INSERT INTO provider (id, entry) VALUES ($1, $2)"
 	updateProvider = "UPDATE provider SET entry = $2, changed = now() WHERE id = $1"
@@ -80,6 +85,19 @@ func (r *records) Names(ctx context.Context) (catalogue.Names, error) {
 		}
 	}
 	return known, nil
+}
+
+// Holder implements catalogue.Records.
+func (r *records) Holder(ctx context.Context, credential string) (string, error) {
+	if _, err := r.tx.Exec(ctx, onlyProvider); err != nil {
+		return "", err
+	}
+	var holder string
+	err := r.tx.QueryRow(ctx, holderOf, credential).Scan(&holder)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return holder, err
 }
 
 // KeepProvider implements catalogue.Records.

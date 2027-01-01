@@ -38,6 +38,7 @@ type bench struct {
 	person    *directory.Person
 	session   *tokens.Session
 	cutoffs   map[string]time.Time
+	audiences tokens.Audiences
 	silent    error
 	lost      error
 	decisions []tokens.Decision
@@ -60,6 +61,8 @@ func newBench(t *testing.T) *bench {
 	}
 	return &bench{t: t, signer: signer, keys: keys, newer: keys, person: &directory.Person{
 		Pseudonym: person, State: directory.Active, Areas: []wire.Area{"trade", "works"},
+	}, audiences: tokens.Audiences{
+		"k01-web": {"k09"}, "k05-assistant": {"k09"}, "k09-sharepoint": {"k10"},
 	}, session: &tokens.Session{
 		ID: wire.NewID(), Person: person, Client: "s-k01-web",
 		Scope:    tokens.NewScope("read:knowledge", "read:model"),
@@ -108,7 +111,7 @@ func (b *bench) issue(request tokens.Request) (*tokens.Issued, error) {
 	}
 	return tokens.NewIssuer(tokens.Settings{
 		Address: address, Services: services, Directory: b, Sessions: b, Records: b, Signer: b.signer, Cutoffs: b,
-		Keys: b.check,
+		Keys: b.check, Audiences: b.audiences,
 	}).Issue(b.t.Context(), request)
 }
 
