@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Package `lost`: ends what the chain has a beginning of but no end, for all components that announce what they do.
 - Writer for the evidence chain that checks every entry against the catalogue first.
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
@@ -59,10 +60,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 - Questions to K03 can name the type of an action, for packages and for approvals.
 - Questions to K03 name the action type of a package and the channel.
+- `halt.Follower.InForce` returns the halts in force, with the time of their order, for a component that tells people about them.
+- The stand-in for K14 can answer for a test that plays the rest of K14 as well (`Halts.Handlers`).
 - Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
 
 ### Fixed
 
+- A component without a current list of revocations asks K02 every two seconds for one, and not only every ten. K13 starts before K02, so after a start of everything it took no entry for up to ten seconds, and nothing worked.
 - After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken. While K18 has no new key, that is a halt (`halted.keys`), also when the halt of the old one has ended.
 - A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked ten times in a second at most, whatever names strangers invent, and nobody with a known key waits for that.
 - A key set without a key to sign with is read again, and as long as there is none the component halts. Before, it called the answer of K18 unusable, for up to a minute.

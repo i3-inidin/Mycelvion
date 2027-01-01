@@ -107,7 +107,7 @@ func (c *Connection) statement(payload []byte, attempt signin.Attempt) (*signin.
 	}
 	signedIn := time.Unix(said.SignedIn, 0)
 	if err := checkTime(said.SignedIn, now.Sub(signedIn), attempt.MaxAge); err != nil {
-		return nil, signin.Refuse(signin.SignInTime, err)
+		return nil, err
 	}
 	subject, groups, err := c.person(payload, said.Elsewhere)
 	if err != nil {
@@ -139,15 +139,16 @@ func (c *Connection) check(said claims, nonce string, now time.Time) error {
 }
 
 // checkTime returns why K02 cannot rely on the time at which a person signed in at the IDM. Cut-offs
-// and everything that needs a fresh sign-in build on it, so an IDM that does not tell it is refused.
+// and everything that needs a fresh sign-in build on it, so an IDM that does not tell it is refused. Signing
+// in again helps only when the time is too long ago; otherwise the connection is at fault.
 func checkTime(authTime int64, age, maxAge time.Duration) error {
 	switch {
 	case authTime <= 0:
-		return errors.New("the IDM does not say when the person signed in (claim auth_time)")
+		return signin.Refuse(signin.BadTime, errors.New("the IDM does not say when the person signed in"))
 	case age < -skew:
-		return errors.New("the sign-in lies in the future")
+		return signin.Refuse(signin.BadTime, errors.New("the sign-in lies in the future"))
 	case maxAge > 0 && age > maxAge+skew:
-		return fmt.Errorf("the sign-in is older than %s", maxAge)
+		return signin.Refuse(signin.SignInTime, fmt.Errorf("the sign-in is older than %s", maxAge))
 	}
 	return nil
 }

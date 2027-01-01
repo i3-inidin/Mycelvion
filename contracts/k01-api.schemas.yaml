@@ -148,3 +148,36 @@ $defs:
           properties:
             area: { $ref: "common.yaml#/$defs/Area" }
             unseen: { type: integer, minimum: 1 }
+  HaltList:
+    description: What K14 says about halts, with the time by the clock of K01.
+    type: object
+    required: [now, halts]
+    properties:
+      now: { $ref: "common.yaml#/$defs/Timestamp" }
+      halts:
+        type: array
+        items: { $ref: "k14-halt.schemas.yaml#/$defs/Halt" }
+    additionalProperties: false
+  HaltScopes:
+    type: object
+    required: [now, scopes]
+    properties:
+      now: { $ref: "common.yaml#/$defs/Timestamp" }
+      scopes: { $ref: "k14-halt.schemas.yaml#/$defs/HaltScopes" }
+    additionalProperties: false
+  HaltView:
+    type: object
+    required: [now, halt]
+    properties:
+      now: { $ref: "common.yaml#/$defs/Timestamp" }
+      halt: { $ref: "k14-halt.schemas.yaml#/$defs/Halt" }
+      target_check: { $ref: "#/$defs/TargetCheck" }
+    additionalProperties: false
+  TargetCheck:
+    description: >
+      Only after an order with a target: whether what it halts is there. The halt is in force in any case.
+      found: K02 knows the agent, K04 a tool with this subject, or it is the area of the person. not_found: they know none
+      that this person may see, so the halt perhaps stops nothing. not_checked: nobody answers for this
+      scope, or not at the moment.
+    type: string
+    enum: [found, not_found, not_checked]

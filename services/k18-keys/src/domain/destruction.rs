@@ -221,6 +221,12 @@ pub trait Destructions: Send + Sync {
         request: &'a Id,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 
+    /// Finds the newest destruction of a ring or a key, whoever has asked for it.
+    fn newest<'a>(
+        &'a self,
+        subject: &'a Subject,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
+
     /// Adds a destruction and locks its versions at the same moment, unless its process has asked
     /// for the same before.
     fn begin<'a>(&'a self, destruction: &'a Destruction) -> Pending<'a, Result<(), Refusal>>;

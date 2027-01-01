@@ -9,6 +9,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 )
 
 // Components are the components that answer people through K01. Where they are is a setting of the unit.
@@ -18,6 +19,8 @@ var Components = []client.Provider{
 	{Workload: "k09", Contract: contract.MustLoad(knowledgeText), Timeout: passTime},
 	{Workload: "k11", Contract: contract.MustLoad(actionText), Timeout: passTime},
 	{Workload: "k12", Contract: contract.MustLoad(experienceText), Timeout: passTime},
+	// Without an answer of K14 nobody can say what is halted.
+	{Workload: "k14", Contract: halt.Contract, Timeout: passTime, Failure: "halted.halt_state"},
 	{Workload: "k16", Contract: contract.MustLoad(budgetText), Timeout: passTime},
 	{Workload: "k17", Contract: contract.MustLoad(privacyText), Timeout: passTime},
 	{Workload: "k21", Contract: contract.MustLoad(incidentsText), Timeout: passTime},
@@ -60,6 +63,8 @@ var always = map[string]url.Values{"myBudgets": {"mine": {"true"}}}
 func answered(services Services) server.Handlers {
 	handlers := readers(services.Messages, services.Sessions)
 	maps.Copy(handlers, (&assistantWay{services.Components["k05"]}).handlers())
+	halts := &haltsWay{services.Components["k14"], services.Agents, services.Components["k04"]}
+	maps.Copy(handlers, halts.handlers())
 	for component, operations := range passedTo {
 		for operation, there := range operations {
 			handlers[operation] = way{

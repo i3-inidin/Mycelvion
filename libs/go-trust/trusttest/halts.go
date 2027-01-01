@@ -34,8 +34,7 @@ type Halts struct {
 // ordered is a halt with the fields the contract demands and no caller needs.
 type ordered struct {
 	halt.Halt
-	Reason  map[string]string `json:"reason"`
-	Created wire.Timestamp    `json:"created"`
+	Reason map[string]string `json:"reason"`
 }
 
 // startHalts starts the stand-in without any halt.
@@ -44,13 +43,16 @@ func startHalts(kernel *Kernel) *Halts {
 	halts := &Halts{
 		catalogue: servicetest.Catalogue(kernel.t, "k14"), version: 1, halts: []ordered{}, changed: make(chan struct{}),
 	}
-	halts.Address = kernel.serve("k14", halt.Contract, server.Handlers{
-		"getState": halts.get, "streamState": halts.stream,
-	})
+	halts.Address = kernel.serve("k14", halt.Contract, halts.Handlers())
 	return halts
 }
 
-// Set replaces all halts. Missing identifiers, effects and phases become a new halt that stops.
+// Handlers returns what answers for the halt state, for a test that plays the rest of K14 as well.
+func (h *Halts) Handlers() server.Handlers {
+	return server.Handlers{"getState": h.get, "streamState": h.stream}
+}
+
+// Set replaces all halts. Missing identifiers, effects, phases and times become a new halt that stops.
 func (h *Halts) Set(halts ...halt.Halt) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -65,7 +67,10 @@ func (h *Halts) Set(halts ...halt.Halt) {
 		if each.State == "" {
 			each.State = halt.Active
 		}
-		h.halts[index] = ordered{each, map[string]string{"code": "test"}, wire.Now()}
+		if each.Created.IsZero() {
+			each.Created = wire.Now()
+		}
+		h.halts[index] = ordered{each, map[string]string{"code": "test"}}
 	}
 	h.version++
 	h.tell()

@@ -17,12 +17,12 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 // until repeats a look at the stand until it finds nothing wrong, or until the time for that is over. It
@@ -39,6 +39,21 @@ func until(ctx context.Context, wait time.Duration, look func() error) error {
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// patiently repeats a call as long as a unit says that it halts, or that something it needs is missing. Every other
+// refusal is an answer and ends it at once.
+func patiently(ctx context.Context, wait time.Duration, call func() error) error {
+	var answer error
+	err := until(ctx, wait, func() error {
+		err := call()
+		if err != nil && !proper(err, false) {
+			answer = err
+			return nil
+		}
+		return err
+	})
+	return errors.Join(answer, err)
 }
 
 // Names returns every name a caller can have in a contract. The stand gives certificates to those

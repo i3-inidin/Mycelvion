@@ -28,7 +28,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
    "text": {"type": "string", "maxLength": 20},
-   "note": {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"}},
+   "note": {"type": "object", "required": ["text"], "properties": {"text": {"$ref": "#/$defs/text"},
+    "at": {"type": "string", "format": "date-time"}, "count": {"type": "integer"},
+    "more": {"type": "array", "items": {"type": "integer"}}},
     "additionalProperties": false},
    "problem": {"type": "object", "required": ["code"]}
   }

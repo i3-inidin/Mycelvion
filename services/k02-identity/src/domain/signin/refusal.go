@@ -23,8 +23,10 @@ const (
 	OtherIDM Reason = "other_idm"
 	// BadToken says that the id_token is not one of this IDM for this attempt.
 	BadToken Reason = "id_token"
-	// SignInTime says that the IDM does not tell when the person signed in, or that it is too long ago.
+	// SignInTime says that the person signed in at the IDM too long ago.
 	SignInTime Reason = "sign_in_time"
+	// BadTime says that the IDM does not tell when the person signed in, or tells a time that is still to come.
+	BadTime Reason = "auth_time"
 	// NoSubject says that the IDM does not tell who the person is in a way that never changes.
 	NoSubject Reason = "subject"
 	// BadGroups says that the IDM does not tell all groups of the person.

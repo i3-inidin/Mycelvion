@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json/jsontext"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -40,6 +41,9 @@ func play(t *testing.T, kernel *trusttest.Kernel, unit string, provided *contrac
 	all := server.Handlers{}
 	for _, operation := range provided.Operations() {
 		all[operation.ID] = played.answer
+	}
+	if unit == "k14" {
+		maps.Copy(all, kernel.Halts.Handlers()) // every component follows them there
 	}
 	everybody := func(*http.Request) (callctx.Call, error) { return callctx.NewCall("system.anonymous"), nil }
 	played.address = kernel.Serve(unit, server.Settings{
@@ -106,11 +110,20 @@ func (p *provider) answers(id string, status int) string {
 	return string(made.Body)
 }
 
-// refuses lets an operation refuse everything.
+// refuses lets an operation refuse everything with a reason that every component has.
 func (p *provider) refuses(id, reason string, options ...problem.Option) {
 	p.on(id, func(context.Context, *server.Request) (*server.Answer, error) {
 		return nil, p.catalogue.New(reason, options...)
 	})
+}
+
+// refusing returns a handler that refuses everything with a code that only its component has.
+func refusing(class problem.Class, status int, code, title string) server.Handler {
+	return func(context.Context, *server.Request) (*server.Answer, error) {
+		return nil, &problem.Problem{
+			Type: "urn:mycelvion:problem:" + string(class), Title: title, Status: status, Code: code, Class: class,
+		}
+	}
 }
 
 // tells lets an operation send events, each a name and its text, and then end with an error or with none.

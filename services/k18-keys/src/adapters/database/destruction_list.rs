@@ -15,6 +15,7 @@ use crate::domain::keys::reference;
 
 const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
         CASE WHEN locks <= clock_timestamp() + interval '1 minute' THEN locks END AS locks,
+        CASE WHEN sections <= clock_timestamp() + interval '1 minute' THEN sections END AS sections,
         coalesce(until <= clock_timestamp() + interval '1 minute', false) AS is_past,
         coalesce(until <= clock_timestamp() + interval '1 minute' AND running
             BETWEEN clock_timestamp() - interval '5 minutes'
@@ -24,10 +25,10 @@ const LOOK: &str = "SELECT clock_timestamp() AS now, until, running,
 /// Moves the mark from where it was read, and adds what has no certificate here; the table of keys
 /// knows about the others. When the mark is before that place, the database was put back meanwhile,
 /// and nothing is written. A comparison that has not come yet may go back. The locks were read just
-/// before, so their time moves as well.
+/// before, and so were the sections if this instance does not know the database; both times move.
 const KEEP: &str = "WITH moved AS (
-        INSERT INTO comparison AS known (until, running, locks)
-        SELECT $2, $2, $2 WHERE $1 IS NULL OR EXISTS (SELECT FROM comparison)
+        INSERT INTO comparison AS known (until, running, locks, sections)
+        SELECT $2, $2, $2, $2 WHERE $1 IS NULL OR EXISTS (SELECT FROM comparison)
         ON CONFLICT (one) DO UPDATE SET until = CASE
                 WHEN known.until <= clock_timestamp() + interval '1 minute'
                 THEN greatest(known.until, excluded.until)
@@ -35,6 +36,9 @@ const KEEP: &str = "WITH moved AS (
             locks = CASE WHEN known.locks > clock_timestamp() + interval '1 minute'
                 THEN excluded.locks
                 ELSE greatest(known.locks, excluded.locks) END,
+            sections = CASE WHEN known.sections > clock_timestamp() + interval '1 minute'
+                THEN excluded.sections
+                ELSE greatest(known.sections, excluded.sections) END,
             running = least(greatest(known.running, clock_timestamp()),
                 clock_timestamp() + interval '1 minute')
         WHERE $1 IS NULL OR known.until >= $1
@@ -205,10 +209,12 @@ fn mark(row: &Row) -> Result<Mark, Fault> {
 fn look(row: &Row) -> Result<Look, Fault> {
     let until: Option<OffsetDateTime> = row.try_get("until")?;
     let locks: Option<OffsetDateTime> = row.try_get("locks")?;
+    let sections: Option<OffsetDateTime> = row.try_get("sections")?;
     Ok(Look {
         now: Timestamp::at(row.try_get("now")?),
         mark: until.map(|_| mark(row)).transpose()?,
         locks: locks.map(Timestamp::at),
+        sections: sections.map(Timestamp::at),
         is_past: row.try_get("is_past")?,
         is_fresh: row.try_get("is_fresh")?,
     })

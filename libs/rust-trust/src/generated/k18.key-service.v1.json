@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.7.0",
+ "version": "0.7.2",
  "consumers": [
   "k01",
   "k02",
@@ -703,6 +703,7 @@
     ],
     "properties": {
      "instance": {
+      "description": "The chain, k18-<id>. An instance of K18 begins a new one with every connection to its database and after a day, so the first entry of a chain is no sign of a new installation.\n",
       "type": "string"
      },
      "sequence": {

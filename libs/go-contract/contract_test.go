@@ -117,6 +117,7 @@ func TestExactTypesNameTheirUnits(t *testing.T) {
 		"k18.feature":      {"k18-features", "k18"},
 		"k05.conversation": {"k05", "k05-other"},
 		"f.answer":         {"k05", "k05-other"},
+		"f.model":          {"k10", "k10-adapter"},
 		"k14.release":      {"k14", "k14-other"},
 	} {
 		kind, known := catalogue.EvidenceType(name)

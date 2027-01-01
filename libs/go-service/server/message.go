@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/url"
 	"time"
@@ -41,7 +42,8 @@ type Request struct {
 }
 
 // errBody marks a body that the schema of its contract allows although one of its values has not the form that
-// the contract means, such as a hash that is too short. That is a mistake of the caller.
+// the contract means, such as a hash that is too short or a whole number with a fraction. That is a mistake of
+// the caller.
 var errBody = errors.New("a value in the body is malformed")
 
 // Decode reads the JSON body into a value. When a handler returns the error for a malformed value, the caller gets
@@ -50,12 +52,24 @@ var errBody = errors.New("a value in the body is malformed")
 func (r *Request) Decode(into any) error {
 	err := json.Unmarshal(r.Body, into)
 	switch {
-	case errors.Is(err, wire.ErrMalformed):
+	case errors.Is(err, wire.ErrMalformed) || isWholeNumber(err):
 		return fmt.Errorf("decode body of %s: %w: %s", r.Operation.ID, errBody, placeIn(err))
 	case err != nil:
 		return fmt.Errorf("decode body of %s: %w", r.Operation.ID, err)
 	}
 	return nil
+}
+
+// isWholeNumber reports whether a body could not be read because of a whole number that is written like 2.0 or 2e0,
+// or is larger than the type of the component. JSON Schema takes both for an integer.
+func isWholeNumber(err error) bool {
+	where, known := errors.AsType[*json.SemanticError](err)
+	if !known {
+		return false
+	}
+	// The error has the value only when the type takes numbers, but not this one.
+	number, valid := new(big.Rat).SetString(string(where.JSONValue))
+	return where.JSONKind == '0' && valid && number.IsInt()
 }
 
 // placeIn returns where in a body the value is that could not be read, e.g. /expires.
