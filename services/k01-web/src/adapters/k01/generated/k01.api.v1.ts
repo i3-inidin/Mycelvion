@@ -1268,7 +1268,8 @@ export interface Halt {
   readonly revision: Revision;
   /**
    * When the halt came into force; if it has come back from its observation, when it did so the
-   * last time. Absent if it was never in force
+   * last time. Absent if it was never in force; it can be absent if that was before the first
+   * revisions
    */
   readonly since?: Timestamp;
   readonly returned?: Return;
@@ -1985,8 +1986,9 @@ export interface RetrievalResult {
 }
 
 /**
- * Why the halt came back from its observation, the last time. Absent if it never did. What it was
- * ordered for stands in reason as before.
+ * Why the halt came back from its observation, the last time. Absent if it never did; it can be
+ * absent if that was before the first revisions. What it was ordered for stands in reason as
+ * before.
  */
 export type Return = ({
   /**

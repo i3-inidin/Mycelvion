@@ -8890,7 +8890,7 @@
       "$ref": "#/$defs/k14-halt.Revision"
      },
      "since": {
-      "description": "When the halt came into force; if it has come back from its observation, when it did so the last time. Absent if it was never in force\n",
+      "description": "When the halt came into force; if it has come back from its observation, when it did so the last time. Absent if it was never in force; it can be absent if that was before the first revisions\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "returned": {
@@ -8974,7 +8974,7 @@
     "minimum": 1
    },
    "k14-halt.Return": {
-    "description": "Why the halt came back from its observation, the last time. Absent if it never did. What it was ordered for stands in reason as before.\n",
+    "description": "Why the halt came back from its observation, the last time. Absent if it never did; it can be absent if that was before the first revisions. What it was ordered for stands in reason as before.\n",
     "type": "object",
     "required": [
      "cause"
@@ -9121,6 +9121,7 @@
      "type",
      "installation",
      "halt",
+     "revision",
      "scope",
      "effect",
      "approvals",
@@ -9136,6 +9137,10 @@
      },
      "halt": {
       "$ref": "#/$defs/common.Id"
+     },
+     "revision": {
+      "description": "The state of the halt that the people have seen and released",
+      "$ref": "#/$defs/k14-halt.Revision"
      },
      "scope": {
       "$ref": "#/$defs/k14-halt.Scope"
