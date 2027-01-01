@@ -193,6 +193,16 @@ func (s *stage) with(workload string, token callctx.Token) *caller {
 	return &caller{s, s.Client(workload, s.provider(), s.Issuer.Session(token)), &token}
 }
 
+// purpose returns what the caller calls for. No agent may act under that of the others.
+func (c *caller) purpose() string {
+	if c.token != nil {
+		if _, acts := c.token.Agent(); acts {
+			return "act-on-behalf"
+		}
+	}
+	return "operations"
+}
+
 // provider describes the gateway for those who call it.
 func (s *stage) provider() client.Provider {
 	return client.Provider{Workload: "k10", Address: s.unit.Address(), Contract: api.Model}
@@ -201,7 +211,7 @@ func (s *stage) provider() client.Provider {
 // call calls an operation and returns the code of a refusal.
 func (c *caller) call(operation string, input client.Input, answer any) (*client.Output, string) {
 	c.stage.t.Helper()
-	call := callctx.NewCall("operations")
+	call := callctx.NewCall(c.purpose())
 	call.Token = c.token
 	ctx, cancel := callctx.With(c.stage.t.Context(), call)
 	defer cancel()
@@ -225,7 +235,7 @@ func (c *caller) watch(
 	ctx context.Context, operation string, body any, heard func(name string, data []byte) bool,
 ) string {
 	c.stage.t.Helper()
-	call := callctx.NewCall("operations")
+	call := callctx.NewCall(c.purpose())
 	call.Token = c.token
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()

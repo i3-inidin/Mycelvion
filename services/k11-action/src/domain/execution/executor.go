@@ -4,6 +4,7 @@ package execution
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"log/slog"
 	"time"
@@ -88,6 +89,11 @@ type Limits interface {
 type Records interface {
 	// Declaration returns a declaration without the text of its token, or declaration.ErrUnknown.
 	Declaration(ctx context.Context, id wire.ID) (declaration.Declaration, error)
+	// Execution returns an execution, or declaration.ErrUnknown. When nobody knows its outcome, it has the reason
+	// for which its guardian says that it was blocked, also when that came too late to change the outcome.
+	Execution(ctx context.Context, id wire.ID) (Execution, error)
+	// Parameters returns what a person has to see who finds out the outcome, or nothing when K11 has not kept it.
+	Parameters(ctx context.Context, id wire.ID) (jsontext.Value, error)
 	// Known returns the execution that somebody has asked for with a key before, and whether there is one.
 	Known(ctx context.Context, caller, key string) (Execution, bool, error)
 	// Begin stores that an action is about to be sent. Its declaration is executed from then on, and its

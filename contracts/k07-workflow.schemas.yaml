@@ -46,16 +46,38 @@ $defs:
       origin:
         description: First cause in another component
         allOf: [{ $ref: "common.yaml#/$defs/ProblemOrigin" }]
+      refusal: { $ref: "#/$defs/Refusal" }
+  Refusal:
+    description: >
+      Proposed, to be confirmed (K07 LLD 6.1). Which component has not allowed an action of the run, and why.
+      A denial is an answer and no error, so origin does not have it. Only for a person whom K03 allows
+      registry.manage on the entry of the workflow in K04; for anybody else it is missing, and never there for
+      an agent.
+    type: object
+    required: [component, step]
+    additionalProperties: false
+    properties:
+      component: { type: string, pattern: "^k[0-9]{2}$", description: "The one that has answered, e.g. k11" }
+      step:
+        description: Step of its decision that ended it (K11 LLD 3.1), e.g. validation or rulebook
+        type: string
+        maxLength: 64
+      reason: { type: string, maxLength: 64, description: "What this step says, e.g. tool_not_admitted" }
+      rules:
+        description: Rules that had a say, as <id>@<version>
+        type: array
+        maxItems: 100
+        items: { type: string }
   WorkflowRun:
     type: object
-    required: [id, definition, version, state, person, started]
+    required: [id, definition, version, state, started]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       definition: { $ref: "k07-definition.schema.yaml#/$defs/Key" }
       version: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
       state: { $ref: "#/$defs/RunState" }
       person:
-        description: The person the run belongs to
+        description: The person the run belongs to; missing for whoever only administers the workflow
         allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
       trigger:
         description: Event or declaration that has started the run without its person
@@ -129,7 +151,9 @@ $defs:
             description: The person the run belongs to
             allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
           binding:
-            description: Hash of the bound content of a decision (K07 LLD 3.1)
+            description: >
+              Hash of the bound content of a decision (K07 LLD 3.1), SHA-256 over the canonical JSON (RFC 8785)
+              of Bound
             allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
           form: { $ref: "k07-definition.schema.yaml#/$defs/Form" }
           shows:
@@ -137,8 +161,65 @@ $defs:
             type: array
             maxItems: 50
             items: { $ref: "#/$defs/Shown" }
+          absent:
+            description: >
+              Earlier steps that belong to the task and that this run has gone past, so shows does not have
+              them. K01 says so
+            type: array
+            maxItems: 50
+            items: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
           preview: { $ref: "#/$defs/ActionPreview" }
+  Bound:
+    description: >
+      Proposed, to be confirmed (K07 LLD 8, L07-4). What a decision binds. It has exactly the parts that
+      binds_to names in the definition; a part that is not there is an error and never left out. The run and
+      the step are always in it, so a decision about the same content in another run never fits. The values
+      are those of shows, whole.
+    type: object
+    required: [form, run, step]
+    additionalProperties: false
+    properties:
+      form: { const: k07.binding/1, description: Name of this form; another form gets another name }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      step: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      definition:
+        description: Hash of the manifest in K04
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      inputs: { type: object, description: Value of shows from inputs }
+      outputs:
+        type: object
+        required: [shown]
+        additionalProperties: false
+        properties:
+          shown:
+            description: The other values of shows, in their order
+            type: array
+            maxItems: 50
+            items:
+              type: object
+              required: [from, value]
+              additionalProperties: false
+              properties:
+                from: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+                value: { description: As in shows }
+          absent:
+            description: As in TaskDetail; missing when the run has gone past none of them
+            type: array
+            maxItems: 50
+            items: { $ref: "k07-definition.schema.yaml#/$defs/Name" }
+      preview:
+        type: object
+        required: [action_type, tool, target, params_hash]
+        additionalProperties: false
+        properties:
+          action_type: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+          tool: { $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }
+          target: { $ref: "k11-action.schemas.yaml#/$defs/Target" }
+          params_hash: { $ref: "common.yaml#/$defs/Hash" }
   Shown:
+    description: >
+      K01 shows every value whole. Where a page shows less, e.g. a cut text or a field that is folded away,
+      it says so at that place and leads to the rest (K07 LLD 3.1).
     type: object
     required: [from, value]
     properties:
@@ -154,15 +235,35 @@ $defs:
         allOf: [{ $ref: "#/$defs/Flags" }]
   ActionPreview:
     description: >
-      The action that a later step will declare, with parameters that do not change any more. K11 still
-      decides about it when it is declared.
+      The action that a later step will declare, exactly as it is here. It is what K11 has answered in a dry
+      run (evaluateDeclaration, K11 LLD 3.6), which is no permission: K11 still decides about the action when
+      it is declared.
     type: object
-    required: [action_type, tool, target, parameters]
+    required: [result, action_type, tool, target, parameters, params_hash, unchecked]
     properties:
-      action_type: { type: string }
-      tool: { type: string }
-      target: { type: string }
-      parameters: { type: object }
+      result:
+        description: >
+          What K11 would decide now. After refer K11 also asks a person when the action is declared, whatever
+          is decided here; K01 says so. After deny there is no task. It is no part of the binding
+        type: string
+        enum: [allow, refer]
+      action_type: { $ref: "k11-action.schemas.yaml#/$defs/ActionType" }
+      tool:
+        description: With the version that was admitted when K11 was asked; the later step takes no other one
+        allOf: [{ $ref: "k11-action.schemas.yaml#/$defs/ToolRef" }]
+      target: { $ref: "k11-action.schemas.yaml#/$defs/Target" }
+      parameters: { type: object, description: In the normal form that K11 has returned }
+      params_hash:
+        description: Hash of the normalised parameters as K11 gives it (K11 LLD 2.2); K07 never works it out
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      unchecked:
+        description: >
+          What K11 could not check yet, by the names of its dry run (K11 LLD 3.6); empty when there is
+          nothing. If it names something, the action can still be denied for it after the decision, or be
+          referred to a person, and K01 says so. It is no part of the binding
+        type: array
+        uniqueItems: true
+        items: { type: string, enum: [autonomy, access, time, data_class] }
   TaskResult:
     type: object
     required: [outcome]

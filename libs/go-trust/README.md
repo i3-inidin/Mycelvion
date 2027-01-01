@@ -14,7 +14,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
 | `catalogue` | Follows the catalogues of K03: purposes, data classes with the age their indexed rights may have, the classes of sensitivity labels, and what a scope can be about |
-| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |
+| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them. The one for K03 decides as the test says, but denies what the purpose of a call rules out in every installation |
 | `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
 ## Contracts
@@ -22,7 +22,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.75 | entries are checked with it before they are sent |
+| `k13.event-types.v1` | 0.77 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.8 | called |
 | `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |

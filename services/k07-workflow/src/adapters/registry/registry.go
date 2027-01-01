@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/definition"
 	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/library"
+	"github.com/i3-inidin/Mycelvion/services/k07-workflow/src/domain/refusal"
 )
 
 const (
@@ -170,13 +171,13 @@ func refused(err error) error {
 	case received.HasReason("conflict.version_exists"):
 		return library.ErrExists
 	case received.HasReason("conflict.idempotency"):
-		return library.Refuse(library.KeyReused, received.Detail)
+		return refusal.New(refusal.KeyReused, received.Detail)
 	case received.HasReason("invalid.manifest"), received.HasReason("invalid.purpose"):
-		return library.Refuse(library.InvalidDefinition, "K04: "+received.Detail)
+		return refusal.New(refusal.InvalidDefinition, "K04: "+received.Detail)
 	case received.Class == problem.Conflict:
-		return library.Refuse(library.NotRegistered, "K04: "+received.Detail)
+		return refusal.New(refusal.NotRegistered, "K04: "+received.Detail)
 	case received.Class == problem.Invalid && !received.HasReason("invalid.context"):
-		return library.Refuse(library.InvalidRequest, "K04: "+received.Detail)
+		return refusal.New(refusal.InvalidRequest, "K04: "+received.Detail)
 	}
 	return err
 }
