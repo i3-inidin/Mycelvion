@@ -8,6 +8,7 @@
     "k02.identity.v1",
     "k03.decision.v1",
     "k04.registry.v1",
+    "k11.tool.v1",
     "k13.evidence.v1",
     "k14.halt.v1",
     "k16.budget.v1",

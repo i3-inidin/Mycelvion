@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
@@ -19,6 +20,10 @@ const (
 
 	// forwarding is the name that a guardian gives a request to its tool.
 	forwarding = "forward"
+
+	// least is the time that has to be left for an action that is sent: for the connection, for the guardian,
+	// which keeps a second for the tool, and for the answer. Later nobody would learn what became of it.
+	least = 2 * time.Second
 )
 
 // Carrier carries out actions.
@@ -65,6 +70,9 @@ func (c *Carrier) Perform(ctx context.Context, decided Decided) (Outcome, error)
 	}
 	if name := ready.routes.CorrelationHeader; name != "" {
 		header.Set(name, string(decided.Correlation))
+	}
+	if end, limited := ctx.Deadline(); limited && time.Until(end) < least {
+		return Outcome{}, c.Catalogue.New("unavailable.deadline")
 	}
 	answer, err := c.Guardians.Send(ctx, decided.Connection, ready.request)
 	if err != nil {
