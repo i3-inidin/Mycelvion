@@ -6,10 +6,9 @@ import type { HaltBook } from "../../domain/halts/book.ts";
 import { canConfirm } from "../../domain/halts/halt.ts";
 import type { BookState } from "../../domain/halts/halts.ts";
 import { SCOPES } from "../../domain/halts/order.ts";
-import { OtherAreaNote } from "../access/other-area.tsx";
+import { TroubleHere } from "../access/other-area.tsx";
 import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
-import { TroubleNote } from "../trouble-note.tsx";
 import { useChanging } from "../use-changing.ts";
 import { OrderForm } from "./order-form.tsx";
 import { Result } from "./order-result.tsx";
@@ -86,8 +85,7 @@ export function OrderWay({ area, book, state }: OrderWayProps) {
         <p role="status">{isBusy && texts.sending}</p>
         {order.kind === "failed" && (
           <>
-            <TroubleNote trouble={order.trouble} />
-            {order.trouble.text === "other_area" && <OtherAreaNote />}
+            <TroubleHere trouble={order.trouble} />
             {order.trouble.text === "check_input" && <p>{texts.refused}</p>}
             <p>{order.isUncertain ? texts.uncertain : texts.not_done}</p>
           </>

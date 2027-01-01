@@ -21,13 +21,30 @@ export interface Standpoint {
 /** Gives the way back to everything inside it. */
 export const StandpointHere = createContext<Standpoint | undefined>(undefined);
 
-/** Lets a person go back to the area of the page, where what they have entered is still there. */
-export function OtherAreaNote() {
-  const standpoint = useContext(StandpointHere);
-  return standpoint && <WayBack {...standpoint} />;
+/** What a note about a trouble needs. */
+export interface TroubleHereProps {
+  readonly trouble: Trouble;
 }
 
-function WayBack({ access, area }: Standpoint) {
+/**
+ * Says what did not work. If the person is in another area than the page shows, it lets them go
+ * back to that one, where what they have entered is still there.
+ */
+export function TroubleHere({ trouble }: TroubleHereProps) {
+  const standpoint = useContext(StandpointHere);
+  if (standpoint === undefined || trouble.text !== "other_area") {
+    return <TroubleNote trouble={trouble} />;
+  }
+  return <WayBack {...standpoint} refusal={trouble} />;
+}
+
+/** What the way back needs. */
+interface WayBackProps extends Standpoint {
+  /** Why the platform has refused something. It is out of date when the person is back. */
+  readonly refusal: Trouble;
+}
+
+function WayBack({ access, area, refusal }: WayBackProps) {
   const texts = useTexts().access.other_area;
   const other = useChanging(access.watch.elsewhere);
   const [isMoving, setIsMoving] = useState(false);
@@ -53,6 +70,7 @@ function WayBack({ access, area }: Standpoint) {
       <p role="status">{isBack && filled(texts.back, { area })}</p>
       {!isBack && (
         <>
+          <TroubleNote trouble={refusal} />
           <p>{filled(texts.where, { area, other })}</p>
           <p>
             <button

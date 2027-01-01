@@ -132,11 +132,30 @@ test("an old page can go back to its area and halts it then", async (t) => {
   await assertAccessible(page);
   await page.getByRole("button", { name: "Go back to estonia" }).press("Enter");
   await page.getByText("You are in the area estonia again.").waitFor();
+  assert.equal(await page.getByRole("alert").count(), 0);
   assert.deepEqual([k01.area, k01.brake.halts.length], ["estonia", 0]);
   assert.equal(await page.getByLabel("Why?").inputValue(), "incident");
   await page.getByRole("button", { name: "Halt this now" }).click();
   await page.getByText("The halt is in force since").waitFor();
   assert.equal(k01.brake.halts[0]?.target, "estonia");
+});
+
+test("after the way back a halt does not speak of another area any more", async (t) => {
+  const { k01, page } = await open(t, (k01) => {
+    k01.areas = ["estonia", "latvia"];
+    k01.brake.halts = [
+      haltWith(1, { scope: "installation", state: "pending", confirm_until: inTime(60_000) }),
+    ];
+  });
+  const button = page.getByRole("button", { name: "Confirm this halt" });
+  await button.waitFor();
+  k01.area = "latvia";
+  k01.failing.set("confirmHalt", "forbidden.denied");
+  await button.click();
+  assert.match(await alert(page), /You are not in the area any more that this page shows/);
+  await page.getByRole("button", { name: "Go back to estonia" }).click();
+  await page.getByText("You are in the area estonia again.").waitFor();
+  assert.equal(await page.getByRole("alert").count(), 0);
 });
 
 test("whoever goes on in the other area gets the page of that one", async (t) => {

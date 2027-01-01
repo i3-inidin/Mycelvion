@@ -13,11 +13,10 @@ import {
 import type { Failure, Success } from "../../domain/halts/halts.ts";
 import type { Consent } from "../../domain/halts/release.ts";
 import { filled, type Texts } from "../../languages/languages.ts";
-import { OtherAreaNote } from "../access/other-area.tsx";
+import { TroubleHere } from "../access/other-area.tsx";
 import { takeOver } from "../focus.ts";
 import { useTexts } from "../language.ts";
 import { momentOf } from "../times.ts";
-import { TroubleNote } from "../trouble-note.tsx";
 import { HaltFacts } from "./halt-facts.tsx";
 import { ReleaseWay } from "./release-form.tsx";
 
@@ -95,8 +94,7 @@ function Failed({ failure }: { readonly failure: Failure }) {
   const { failed } = useTexts().halt;
   return (
     <>
-      <TroubleNote trouble={failure.trouble} />
-      {failure.trouble.text === "other_area" && <OtherAreaNote />}
+      <TroubleHere trouble={failure.trouble} />
       <p>{failed[failure.known]}</p>
     </>
   );
