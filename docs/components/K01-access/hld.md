@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (messages to people; A2A in stage 3) |
+| **Status** | Draft |
 | **Build stage** | 1 (web, Teams, MCP, REST); Slack from stage 2; A2A and external entry stage 3; phone agent stage 4 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K01, 3.1 (F1, F2), I-01, I-07; [ADR-0012](../../decisions/ADR-0012.md), [ADR-0015](../../decisions/ADR-0015.md); analysis 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K05 LLD](../K05-assistant/lld.md) |
 | **LLD** | [lld.md](lld.md); part 2 [lld-external.md](lld-external.md) (outward-facing agents); part 3 [lld-voice.md](lld-voice.md) (phone agent, [ADR-0029](../../decisions/ADR-0029.md)); part 4 [lld-edge.md](lld-edge.md) (outer edge and sessions) |

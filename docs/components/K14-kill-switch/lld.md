@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.14 (what each scope is compared with, and which targets are refused, 2; the list of halts in pages, and what a person may halt and release, 3.2; a text of its own for the person who cannot be the second one, 3.3; a halt of the key of K02's data, L14-8; draft 0.13: who follows the lock of a key, 3.6; draft 0.12: a halt ends runtimes, not the tokens of people and components, 3.6; a node whose volume hangs or is full counts as lost, 3.8; what K14 needs from whom and when, 4; an observation that nobody observes, L14-7; an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 

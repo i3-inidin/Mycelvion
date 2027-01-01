@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (step tokens refused at a crossing 1; review of a legal hold 2.3; reports about components 2.4; data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident`, `k21.rule` and `k21.erasure` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 

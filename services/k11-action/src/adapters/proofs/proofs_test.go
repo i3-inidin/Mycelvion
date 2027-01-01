@@ -101,6 +101,8 @@ func TestAnAllowedDeclarationKeepsItsAttempt(t *testing.T) {
 	s := open(t)
 	s.about.Decision = declaration.Decision{
 		Result: rulebook.Allow, Rulebook: "0123456789abcdef", Facts: wire.SHA256([]byte("facts")),
+		Access: wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("k03"))},
+		Limits: wire.EvidenceRef{Sequence: 8, Hash: wire.SHA256([]byte("k16"))},
 	}
 	decided, step, err := s.proofs.Decided(s.ctx, s.about)
 	if err != nil || decided == (wire.EvidenceRef{}) || step != (wire.EvidenceRef{}) {
@@ -109,6 +111,7 @@ func TestAnAllowedDeclarationKeepsItsAttempt(t *testing.T) {
 	s.expect("h.decision", map[string]any{
 		"declaration": s.about.ID, "result": "allow", "rulebook_version": "0123456789abcdef",
 		"facts_hash": s.about.Decision.Facts,
+		"access":     "7@" + string(wire.SHA256([]byte("k03"))), "limits": "8@" + string(wire.SHA256([]byte("k16"))),
 	})
 	if len(s.chain.Entries("t.step")) != 0 {
 		t.Error("the attempt has ended")
