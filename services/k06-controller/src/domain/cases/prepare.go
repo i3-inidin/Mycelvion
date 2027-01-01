@@ -20,6 +20,8 @@ const (
 	// not say a number (K06 LLD 2.1).
 	longest = 30 * time.Minute
 	steps   = 50
+	// most is how many steps a test can have at all: a transcript has no more, and one is for the memory.
+	most = 999
 	// silence is how long K06 waits for a sign of the agent program.
 	silence = 30 * time.Second
 	// builder is the component whose tests these are.
@@ -74,11 +76,13 @@ func (d *Desk) basis(ctx context.Context, order Order, agent definition.Agent) s
 		},
 		Case: &session.Case{
 			TestRun: order.TestRun, Name: order.Case, Repetition: order.Repetition, Model: order.Model,
+			Skills: len(agent.Skills)+len(agent.SkillSlots) > 0,
 		},
 	}
 	if made.Limits.Steps == 0 {
 		made.Limits.Steps = steps
 	}
+	made.Limits.Steps = min(made.Limits.Steps, most)
 	if made.Limits.Work <= 0 || time.Duration(made.Limits.Work) > longest {
 		made.Limits.Work = wire.Duration(longest)
 	}

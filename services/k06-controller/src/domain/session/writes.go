@@ -33,9 +33,10 @@ type Change string
 
 // The changes that others hear of, as the evidence type k06.session calls them.
 const (
-	Began Change = "started"
-	Held  Change = "blocked"
-	Over  Change = "ended"
+	Began    Change = "started"
+	Held     Change = "blocked"
+	Answered Change = "answered"
+	Over     Change = "ended"
 )
 
 // Step is a step as those see it who may see the session: without what it was about.
@@ -45,8 +46,11 @@ type Step struct {
 	Target  string `json:"target,omitzero"`
 	Result  string `json:"result"`
 	Attempt int    `json:"attempt"`
-	// Reason is the code of the error.
+	// Reason is the code of the error, and By who has refused the step of a test.
 	Reason string `json:"reason,omitzero"`
+	By     string `json:"by,omitzero"`
+	// Text names what the step of a test was about. No other session keeps that.
+	Text wire.ID `json:"text,omitzero"`
 	// Marks are those of the session after the step.
 	Marks marks.Set `json:"marks"`
 	Began time.Time `json:"began"`
@@ -57,6 +61,7 @@ type Step struct {
 // Kinds and results of steps, as the contract calls them.
 const (
 	Message = "message"
+	Memory  = "memory"
 
 	OK        = "ok"
 	Refusal   = "refused"
@@ -151,7 +156,7 @@ func (s *Session) sandbox() Closing {
 // rights returns what K02 has to close.
 func (s *Session) rights() []Closing {
 	var rights []Closing
-	if s.Plan != nil {
+	if s.Plan != nil && s.Mode != Test {
 		rights = append(rights, Closing{Kind: PlanOpen, Name: string(s.Plan.ID), Outcome: "closed"})
 	}
 	if s.Right.Grant != "" {

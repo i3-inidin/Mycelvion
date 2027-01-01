@@ -13,19 +13,6 @@ import (
 // after a time of waiting.
 const enough = 5 * time.Minute
 
-// The codes of errors that a session finds by itself, without the component.
-const (
-	// noSandbox is that of a start, or of an agent program, of which nobody has heard any more.
-	noSandbox = "unavailable.sandbox"
-	// noAnswer is that of a call that has not come back.
-	noAnswer = "unavailable.provider"
-	// stolen is that of a ticket that somebody else has used too.
-	stolen = "forbidden.session"
-)
-
-// own begins the codes of K06.
-const own = "k06."
-
 // Open binds the session to the key that its sandbox has made. The ticket counts once; the same key
 // may repeat the call when the answer was lost. With ErrStolen the session ends.
 func (s *Session) Open(ticket string, key Key, now time.Time) error {
@@ -291,7 +278,11 @@ func (s *Session) End(reason Reason, now time.Time) {
 		return
 	}
 	if s.Call != nil && s.Call.Task > 0 {
-		s.record(&s.Plan.Tasks[s.Call.Task-1], Failure, "", now)
+		code := s.Error
+		if reason == Killed {
+			code = own + halted
+		}
+		s.record(&s.Plan.Tasks[s.Call.Task-1], Failure, code, "", now)
 	}
 	s.State, s.EndReason, s.Ended = Ended, reason, now
 	s.Call, s.Leaving, s.Question, s.Since = nil, "", "", time.Time{}

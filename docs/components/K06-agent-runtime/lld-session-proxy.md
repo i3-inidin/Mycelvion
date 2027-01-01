@@ -23,6 +23,18 @@ This is the only contract of the platform whose callers have no certificate alth
 
 Controller and proxy are units of one program with one database. They meet only there, so every instance of the proxy can serve every sandbox, and an instance can stop at any time. The proxy never asks K02 for a runtime or a task grant, and it never sees a token of a person (part 1, 2.3 and 3.2).
 
+### 1.1 How the proxy knows a sandbox
+
+1. The controller makes a ticket of 256 random bits for the session, keeps its hash, and gives the ticket to the runtime of the sandboxes with the claim. Nobody else gets it.
+2. The sandbox of this claim makes its key pair and calls `openSession` with the ticket and a proof of the key. The proxy compares the hash, writes the key into the row of the session and marks the ticket as used. Without this call the session ends 30 seconds after the claim.
+3. From then on the key is the session. Every call has a new proof of it, for one address and one use.
+
+**What this proves:** the caller holds the ticket of exactly this session, was the first to use it, and has held the same key ever since. If a second key comes with the same ticket, one of the two is not the sandbox, so the session ends.
+
+**What it does not prove:** that the caller runs in the sandbox, or that it is our agent program. For both K06 relies on the runtime of the sandboxes: it gives the ticket to nobody but the program of the claim, and starts only the image with the named digest (part 1, 1.1). Whoever controls this runtime or its host can therefore play the agent of a session. They get what that agent could do, step by step through the checks of section 3, and no other session.
+
+Open point L06-5 (part 1, 11) is whether this way needs a decision record.
+
 ## 2. What a call contains
 
 The sandbox sends no context of the platform. The proxy takes purpose, run and deadline from the row of the session and makes a step of its own in the trace. What the sandbox says about them does not count.

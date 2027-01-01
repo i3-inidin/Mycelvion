@@ -32,7 +32,9 @@ const testContract = `{"contract": "k09.test.v1", "version": "0.1.0", "consumers
   "responses": {"200": {"application/json": "note"}, "400": {"application/json": "note"},
    "503": {"application/json": "note"}}},
  {"id": "delete", "method": "DELETE", "path": "/v1/notes", "security": [["accessToken", "mtls"]], "parameters": [],
-  "request": null, "responses": {"204": {}}}],
+  "request": null, "responses": {"204": {}}},
+ {"id": "share", "method": "PUT", "path": "/v1/notes", "security": [["mtls"], ["accessToken", "mtls"]],
+  "parameters": [], "request": null, "responses": {"200": {"application/json": "note"}}}],
  "schemas": {"$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {"note": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}},
    "problem": {"type": "object", "required": ["code"]}}}}`

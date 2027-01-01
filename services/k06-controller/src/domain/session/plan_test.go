@@ -113,6 +113,9 @@ func TestWhatAPlanMayHave(t *testing.T) {
 			change(read, func(item *session.Item) { item.Number = 2 }),
 		}},
 		"a wrong crossing": {err: session.ErrPlan, items: []session.Item{
+			change(read, func(item *session.Item) { item.Crossing = "k10" }),
+		}},
+		"a tool that reads, outside of a test": {err: session.ErrNotBuilt, items: []session.Item{
 			change(read, func(item *session.Item) { item.Crossing = "k11" }),
 		}},
 		"an unknown kind": {err: session.ErrPlan, items: []session.Item{

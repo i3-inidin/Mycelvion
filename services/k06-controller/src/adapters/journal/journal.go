@@ -33,7 +33,7 @@ const (
 	about = "k06.session"
 )
 
-// Journal writes entries. It implements postgres.Journal and cases.Proofs.
+// Journal writes entries. It implements postgres.Journal, cases.Proofs and cases.Answers.
 type Journal struct {
 	chain *evidence.Writer
 	relay *outbox.Relay
@@ -64,6 +64,7 @@ type fields struct {
 	Refused   marks.Mark     `json:"refused,omitzero"`
 	EndReason session.Reason `json:"end_reason,omitzero"`
 	Steps     *int           `json:"steps,omitzero"`
+	Answer    wire.Hash      `json:"answer_hash,omitzero"`
 }
 
 // of returns the fields that every entry about a session has.
@@ -78,8 +79,27 @@ func of(changed *session.Session, change session.Change) fields {
 func (j *Journal) Started(ctx context.Context, begins *session.Session) error {
 	written := of(begins, session.Began)
 	written.Isolation = begins.Room.Isolation
+	return j.prove(ctx, begins, written)
+}
+
+// Answered implements cases.Answers. An agent answers once in a session, so a repeat is no second entry.
+func (j *Journal) Answered(ctx context.Context, test *session.Session, answer wire.Hash) error {
+	written := of(test, session.Answered)
+	written.Answer = answer
+	return j.prove(ctx, test, written)
+}
+
+// prove writes at once an entry that a session has only one time. It belongs to the run of the session and not
+// to that of the call: when the session could not be kept afterwards, the same comes again with another call,
+// and K13 takes a repeat only if its run is the same too.
+func (j *Journal) prove(ctx context.Context, test *session.Session, written fields) error {
+	call, _ := callctx.From(ctx)
+	ctx, cancel := callctx.With(ctx, callctx.Call{
+		Purpose: cases.Purpose, Run: test.Run, Trace: test.Trace, Deadline: call.Deadline,
+	})
+	defer cancel()
 	_, err := j.chain.Write(ctx, evidence.Entry{
-		Type: about, Key: string(begins.ID) + "/" + string(session.Began), Fields: written,
+		Type: about, Key: string(test.ID) + "/" + string(written.Change), Fields: written,
 	})
 	return err
 }
