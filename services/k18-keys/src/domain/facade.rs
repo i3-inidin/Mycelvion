@@ -126,6 +126,8 @@ impl Facade {
         key: &str,
         named: Option<&KeyRef>,
     ) -> Result<KeyVersion, Refusal> {
+        // Asked before the table is read, because the key can be made in between.
+        let served = self.proofs.check(rule);
         let found = match named {
             Some(version) => self.table.version(version).await?,
             None => self.table.current(key, Timestamp::now()).await?,
@@ -134,7 +136,7 @@ impl Facade {
         let is_there = |version: &KeyVersion| named.is_some() || version.destroyed_at.is_none();
         let Some(version) = found.filter(is_there) else {
             // Without proof there is perhaps no key yet, which is no mistake of the caller.
-            self.proofs.check(rule)?;
+            served?;
             let name = named.map_or(key, KeyRef::as_str);
             return Err(Refusal::Unknown(name.to_owned()));
         };
