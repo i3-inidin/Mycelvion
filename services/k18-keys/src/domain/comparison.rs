@@ -164,6 +164,21 @@ impl Comparison {
         let reason = format!("nobody knows yet which keys of {purpose} are destroyed or locked");
         Err(Refusal::Evidence(reason))
     }
+
+    /// Lets a ring be created once the two were compared. That the database was just in use is not
+    /// enough: the chain can call the number ended that the ring would get, and the next comparison
+    /// would destroy it together with new data.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Evidence`] before that.
+    pub fn check_new_ring(&self) -> Result<(), Refusal> {
+        if self.is_done() {
+            return Ok(());
+        }
+        let reason = "nobody knows yet which rings have ended, so none is created";
+        Err(Refusal::Evidence(reason.to_owned()))
+    }
 }
 
 #[cfg(test)]

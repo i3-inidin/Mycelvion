@@ -49,14 +49,15 @@ impl DestroyOrder {
 impl Facade {
     /// Destroys a ring, or one version of its key. From the answer on nobody can use it. The
     /// certificate says how far it is; what does not work now is done later by the instance that
-    /// keeps house. When nothing is left to destroy, it is the certificate that ended it, or a new
-    /// one for a ring whose versions went one by one.
+    /// keeps house. When nothing is left to destroy, it is the certificate that ended it. But when
+    /// data is to end, every process gets one of its own, also for a ring that K18 does not know: a
+    /// restore can have lost it, and the end holds for what another one brings back.
     ///
     /// # Errors
     ///
-    /// Returns the first check that fails (K18 LLD 4.3), [`Refusal::Unknown`] when there never was
-    /// such a ring or key, [`Refusal::LegalHold`], that K17 does not answer, or that the journal
-    /// cannot be written.
+    /// Returns the first check that fails (K18 LLD 4.3), [`Refusal::Unknown`] when no data is to
+    /// end and K18 knows of no such ring or key, [`Refusal::LegalHold`], that K17 does not answer,
+    /// or that the journal cannot be written.
     pub async fn destroy(&self, call: &Call, order: DestroyOrder) -> Result<Destruction, Refusal> {
         let mut record = Record::of(call, Operation::Destroy.name());
         let done = self.destroyed(call, &order, &mut record).await;
@@ -86,42 +87,31 @@ impl Facade {
         let left = left.map(|version| version.reference);
         record.keys = left.filter(|version| subject.covers(version)).collect();
         let is_gone = record.keys.is_empty();
-        if is_gone || order.reason.ends_data() {
+        let ends_data = order.reason.ends_data();
+        if is_gone || ends_data {
             // The end of data holds for all versions of a ring, also for those that went before.
             record.keys = self.table.all(&key).await?;
             record.keys.retain(|version| subject.covers(version));
         }
-        let Some(last) = record.keys.last() else {
-            return Err(Refusal::Unknown(subject.to_string()));
-        };
-        if is_gone && let Some(known) = self.ended(order, last).await? {
-            return Ok(known);
+        if is_gone && !ends_data {
+            let unknown = || Refusal::Unknown(subject.to_string());
+            let last = record.keys.last().ok_or_else(unknown)?;
+            let subjects = subject.proven_by();
+            if let Some(known) = self.destructions.newest(&subjects, last).await? {
+                return Ok(known);
+            }
         }
-        if let (true, Subject::Ring(ring)) = (order.reason.ends_data(), subject) {
+        if let (true, Subject::Ring(ring)) = (ends_data, subject) {
             self.check_holds(call, ring).await?;
         }
-        let begun = self.begin(order, record).await?;
+        let until = ends_data.then(|| self.bound(&record.keys));
+        let begun = self.begin(order, until, record).await?;
         let id = begun.content.id.clone();
         match self.finish(begun, record).await {
             // The instance that keeps house goes on with it. The caller learns how far it is.
             Err(refusal) if !matches!(refusal, Refusal::Journal(_)) => self.known(&id).await,
             done => done,
         }
-    }
-
-    /// Finds the certificate of something of which nothing is left: somebody else has had it
-    /// destroyed, or a restore has lost who it was. Only one that says that data ends proves the
-    /// end of data. There is none when a ring, or its versions one by one, went because somebody
-    /// else may know them. The ring then gets another one, which names all its versions.
-    async fn ended(
-        &self,
-        order: &DestroyOrder,
-        last: &KeyRef,
-    ) -> Result<Option<Destruction>, Refusal> {
-        let subjects = order.subject.proven_by();
-        let reasons = order.reason.proven_by();
-        let newest = self.destructions.newest(&subjects, &reasons, last);
-        newest.await
     }
 
     /// Asks K17 whether a legal hold keeps the data of a ring (K17 LLD 3.1). Without an answer the
@@ -137,10 +127,12 @@ impl Facade {
         }
     }
 
-    /// Locks the versions that the record names, for good.
+    /// Locks the versions that the record names, for good. When data ends, the end holds for all
+    /// versions up to a number.
     pub(super) async fn begin(
         &self,
         order: &DestroyOrder,
+        until: Option<u32>,
         record: &mut Record,
     ) -> Result<Destruction, Refusal> {
         record.reason = Some(order.reason.name().to_owned());
@@ -149,6 +141,7 @@ impl Facade {
             id: Id::generate(),
             subject: order.subject.clone(),
             versions: record.keys.iter().filter_map(KeyRef::version).collect(),
+            until,
             reason: order.reason,
             request: order.request.clone(),
             requested: Timestamp::now(),
@@ -203,7 +196,8 @@ impl Facade {
         if matches!(content.subject, Subject::Key(_)) {
             return content.keys().map_err(defect);
         }
-        let last = content.versions.iter().max().copied();
+        let highest = content.versions.iter().max().copied();
+        let last = content.until.or(highest);
         let mut versions = self.table.all(&content.subject.key()).await?;
         versions.retain(|version| version.version() <= last);
         Ok(versions)
@@ -254,7 +248,7 @@ impl Facade {
             };
             let mut record = Record::of(&own_call(), Operation::Destroy.name());
             record.keys.push(version.reference);
-            let begun = self.begin(&order, &mut record).await;
+            let begun = self.begin(&order, None, &mut record).await;
             let begun = self.noted(record.clone(), begun).await?;
             self.finish(begun, &record).await?;
         }
