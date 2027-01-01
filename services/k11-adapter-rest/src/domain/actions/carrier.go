@@ -15,7 +15,7 @@ import (
 
 const (
 	// The headers in which a guardian gets the proofs of an action (K20 LLD 2.1).
-	tokenHeader, receiptHeader = "Mycelvion-Action-Token", "Mycelvion-Receipt"
+	permitHeader, receiptHeader = "Mycelvion-Action-Token", "Mycelvion-Receipt"
 
 	// forwarding is the name that a guardian gives a request to its tool.
 	forwarding = "forward"
@@ -58,7 +58,7 @@ func (c *Carrier) Perform(ctx context.Context, decided Decided) (Outcome, error)
 		return Outcome{}, err
 	}
 	header := ready.request.Header
-	header.Set(tokenHeader, decided.Token)
+	header.Set(permitHeader, decided.Token)
 	header.Set(receiptHeader, decided.Receipt)
 	if name := ready.routes.IdempotencyHeader; name != "" {
 		header.Set(name, decided.Key)
