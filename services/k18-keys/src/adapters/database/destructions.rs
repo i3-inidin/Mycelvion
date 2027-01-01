@@ -16,7 +16,8 @@ const FIND: &str = "SELECT * FROM destructions WHERE id = $1";
 
 const ASKED: &str = "SELECT * FROM destructions WHERE subject = $1 AND request = $2";
 
-const NEWEST: &str = "SELECT * FROM destructions WHERE subject = ANY($1) AND $2 = ANY(versions)
+const NEWEST: &str = "SELECT * FROM destructions WHERE subject = ANY($1) AND reason = ANY($2)
+        AND $3 = ANY(versions)
     ORDER BY requested DESC, id DESC LIMIT 1";
 
 /// Adds a destruction and locks its versions at the same moment.
@@ -80,14 +81,20 @@ impl Destructions for Database {
     fn newest<'a>(
         &'a self,
         subjects: &'a [Subject],
+        reasons: &'a [Reason],
         version: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
         Box::pin(async move {
             let subjects: Vec<String> = subjects.iter().map(ToString::to_string).collect();
+            let reasons: Vec<&str> = reasons.iter().map(|reason| reason.name()).collect();
             let number = version.version().map(i32::try_from).transpose();
             let number = number.map_err(|error| Refusal::Defect(error.into()))?;
             let session = self.session().await?;
-            let named: [Parameter<'_>; 2] = [(&subjects, Type::TEXT_ARRAY), (&number, Type::INT4)];
+            let named: [Parameter<'_>; 3] = [
+                (&subjects, Type::TEXT_ARRAY),
+                (&reasons, Type::TEXT_ARRAY),
+                (&number, Type::INT4),
+            ];
             let found = answered(session.query_typed_opt(NEWEST, &named)).await?;
             found.as_ref().map(read).transpose()
         })

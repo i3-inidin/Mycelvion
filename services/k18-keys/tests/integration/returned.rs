@@ -80,7 +80,7 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
     bench.numbers.store(9, Ordering::Relaxed);
     create(&bench).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(erased.content.versions, [9]);
+    assert_eq!(erased.content.versions, [1, 9]);
 
     // The copy has only the first version, and its data was to end as well.
     let bench = bench.put_back().await;
@@ -94,6 +94,49 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
 }
 
 #[tokio::test]
+async fn the_end_of_a_ring_holds_for_its_later_versions() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.halts.set(&[FIRST]);
+    bench.facade.keep_house().await.unwrap();
+    bench.halts.set(&[]);
+    bench.back_up().await;
+    destroy(&bench, compromised(SECOND)).await.unwrap();
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_eq!(erased.content.versions, [1, 2]);
+    // There is nothing more to prove.
+    assert_eq!(destroy(&bench, erasure()).await.unwrap(), erased);
+
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    let again = last(&bench);
+    assert_eq!(again.content.versions, [1, 2]);
+    assert_eq!(again.content.request, erased.content.id);
+}
+
+#[tokio::test]
+async fn the_end_of_a_ring_that_others_may_know_proves_no_erasure() {
+    let bench = Bench::new(None).await;
+    create(&bench).await.unwrap();
+    bench.back_up().await;
+    let known = destroy(&bench, compromised(RING)).await.unwrap();
+    bench.holds.set(&["k13"]);
+    let held = code(destroy(&bench, erasure()).await);
+    assert_eq!(held.as_deref(), Some("conflict.legal_hold"));
+    bench.holds.set(&[]);
+    let erased = destroy(&bench, erasure()).await.unwrap();
+    assert_ne!(erased.content.id, known.content.id);
+    assert_eq!(erased.content.versions, [1]);
+
+    // The first certificate alone would only lock the ring.
+    let bench = bench.put_back().await;
+    assert_eq!(bench.facade.undecided(), None);
+    finish(&bench).await;
+    assert_eq!(last(&bench).content.request, erased.content.id);
+}
+
+#[tokio::test]
 async fn one_order_ends_all_versions_that_are_back() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
@@ -104,7 +147,7 @@ async fn one_order_ends_all_versions_that_are_back() {
     bench.back_up().await;
     destroy(&bench, compromised(FIRST)).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(erased.content.versions, [2]);
+    assert_eq!(erased.content.versions, [1, 2]);
 
     // The copy has both, and the chain has them under two certificates.
     let bench = bench.put_back().await;

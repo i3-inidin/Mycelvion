@@ -70,6 +70,11 @@ fn every_reason_has_one_name() {
     assert_eq!(Reason::parse("curiosity"), None);
     let ends = Reason::ALL.map(Reason::ends_data);
     assert_eq!(ends, [true, true, false, false]);
+    for reason in Reason::ALL {
+        let proven_by = Reason::ALL.map(|other| reason.proven_by().contains(&other));
+        let needs = if reason.ends_data() { ends } else { [true; 4] };
+        assert_eq!(proven_by, needs, "{}", reason.name());
+    }
 }
 
 #[test]

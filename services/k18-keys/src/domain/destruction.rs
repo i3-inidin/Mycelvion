@@ -138,6 +138,14 @@ impl Reason {
     pub const fn ends_data(self) -> bool {
         matches!(self, Self::DataSubjectErasure | Self::RetentionEnd)
     }
+
+    /// Returns the reasons that a certificate may have to prove an end for this reason. The end of
+    /// data needs one that says so: after a restore nothing else ends it again.
+    #[must_use]
+    pub fn proven_by(self) -> Vec<Self> {
+        let proves = |reason: &Self| reason.ends_data() || !self.ends_data();
+        Self::ALL.into_iter().filter(proves).collect()
+    }
 }
 
 /// A destruction, and what proves it.
@@ -235,10 +243,12 @@ pub trait Destructions: Send + Sync {
         request: &'a Id,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 
-    /// Finds the newest destruction of one of these that names a version, whoever has asked for it.
+    /// Finds the newest destruction of one of these, for one of these reasons, that names a
+    /// version, whoever has asked for it.
     fn newest<'a>(
         &'a self,
         subjects: &'a [Subject],
+        reasons: &'a [Reason],
         version: &'a KeyRef,
     ) -> Pending<'a, Result<Option<Destruction>, Refusal>>;
 

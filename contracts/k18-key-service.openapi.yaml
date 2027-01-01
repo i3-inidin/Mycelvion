@@ -212,9 +212,11 @@ paths:
         can use it. The certificate says how far the destruction is; K18 goes on with it by itself. A
         repeat with the same request and the same ring or key returns the same certificate as it is by
         then. When all of it is destroyed already, the answer is the certificate that says so, whoever
-        asked for it: for a version this can be the one of its whole ring. For a ring whose versions
-        were destroyed one by one K18 makes one that names all of them. 404 means that there never was
-        such a ring or key. 409 means that a legal hold keeps the ring (K17 LLD 3.1). When K17 does not
+        asked for it: for a version this can be the one of its whole ring. When data is to end
+        (data_subject_erasure, retention_end), only a certificate with such a reason counts. For a ring
+        that was destroyed for another reason, or whose versions went one by one, K18 makes one. A
+        certificate for such a reason names all versions that the ring ever had. 404 means that there
+        never was such a ring or key. 409 means that a legal hold keeps the ring (K17 LLD 3.1). When K17 does not
         say whether one does, nothing is destroyed and the answer is 503.
       parameters:
         - $ref: "#/components/parameters/Purpose"

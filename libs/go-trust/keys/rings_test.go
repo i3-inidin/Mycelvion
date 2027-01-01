@@ -132,6 +132,24 @@ func TestARingWhoseKeysWentOneByOneIsProven(t *testing.T) {
 	}
 }
 
+// The certificate of a ring that others may know does not say that its data ends.
+func TestTheEndOfARingThatOthersMayKnowProvesNoErasure(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k13", kernel.Vault.Address)
+	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "long"}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	known, err := own.DestroyRing(ctx, ring, keys.Destruction{Reason: "compromise", Request: wire.NewID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := keys.Destruction{Reason: "data_subject_erasure", Request: wire.NewID(), Checked: time.Now()}
+	if erased, err := own.DestroyRing(ctx, ring, order); err != nil || erased.ID == known.ID {
+		t.Errorf("an erasure gets certificate %v, %v", erased, err)
+	}
+}
+
 // A legal hold that K18 knows of keeps a ring. Without one the certificate says how far the destruction is.
 func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)

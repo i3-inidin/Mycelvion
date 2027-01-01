@@ -95,7 +95,9 @@ async fn an_erased_ring_opens_nothing_and_can_be_created_again() {
         bench.open(&wrapped).await.unwrap();
         lost.push(wrapped);
         let erased = destroy(&bench, erasure()).await.unwrap();
-        assert_eq!(erased.content.versions, [number]);
+        // The end of its data holds for all versions of the ring.
+        let versions: Vec<u32> = (1..=number).collect();
+        assert_eq!(erased.content.versions, versions);
         check_proof(&bench, &erased).await;
         for wrapped in &lost {
             let gone = code(bench.open(wrapped).await);
@@ -124,7 +126,7 @@ async fn a_repeat_destroys_nothing_more() {
     assert_eq!(told(&bench), [RING]);
 
     let next = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(next.content.versions, [2]);
+    assert_eq!(next.content.versions, [1, 2]);
     assert_eq!(destroy(&bench, order()).await.unwrap(), first);
 }
 

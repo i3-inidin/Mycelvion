@@ -162,30 +162,35 @@ func (v *Vault) destroy(_ context.Context, request *server.Request) (*server.Ans
 }
 
 // end ends a ring for a process that has not done so before. When nothing of the ring is left, the process
-// gets the certificate that says so, whoever asked for it. A ring whose keys went one by one has none: it
-// gets one that names all of them (K18 LLD 4.8). The caller holds the lock.
+// gets the certificate that says so, whoever asked for it. When data ends, only one that says that counts:
+// a ring that went for another reason, or key by key, gets another one. The end of data names all versions
+// that the ring ever had (K18 LLD 4.8). The caller holds the lock.
 func (v *Vault) end(order ending) (map[string]any, error) {
 	name, version := v.newest(order.Ring)
-	versions, isLeft := []int{version}, true
+	endsData, isLeft := slices.Contains(afterHolds, order.Reason), true
 	if _, exists := v.wrapping[name+strconv.Itoa(version)]; !exists {
 		version--
-		switch last := v.ended[name+strconv.Itoa(version)]; {
-		case last == nil:
+		last := v.ended[name+strconv.Itoa(version)]
+		if last == nil {
 			return nil, v.catalogue.New("invalid.not_found")
-		case last["state"] == keys.Requested:
-			// It is only locked, so it is still there for another process.
-			versions = []int{version}
-		case last["ring"] == order.Ring:
+		}
+		// What is only locked is still there for another process.
+		isLeft = last["state"] == keys.Requested
+		reason, _ := last["reason"].(string)
+		if !isLeft && last["ring"] == order.Ring && (!endsData || slices.Contains(afterHolds, reason)) {
 			return last, nil
-		default:
-			isLeft, versions = false, nil
-			for before := range version {
-				versions = append(versions, before+1)
-			}
 		}
 	}
-	if v.held[order.Ring] && slices.Contains(afterHolds, order.Reason) {
+	if endsData && v.held[order.Ring] {
 		return nil, v.catalogue.New("conflict.legal_hold")
+	}
+	first := version
+	if endsData || !isLeft {
+		first = 1
+	}
+	var versions []int
+	for each := first; each <= version; each++ {
+		versions = append(versions, each)
 	}
 	made, key := certificate(versions, order.Reason, order.Request), name+strconv.Itoa(version)
 	made["ring"] = order.Ring
