@@ -150,7 +150,11 @@ $defs:
       action: { type: string }
       tool: { type: string }
       target: { type: string }
-      parameters: { type: object, description: Only for people who have to resolve the execution }
+      parameters:
+        description: >
+          Only for people, and only as long as one of them has to find out what became of the action
+          (guarantee unverifiable)
+        type: object
       started: { $ref: "common.yaml#/$defs/Timestamp" }
       guarantee:
         type: string
@@ -164,7 +168,10 @@ $defs:
         enum: [target, observer, guardian, person]
       block_reason:
         type: string
-        description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+        description: >
+          Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the
+          guardian has blocked an attempt whose step may still have been carried out: another attempt may
+          have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an agent
       receipt: { $ref: "common.yaml#/$defs/SignatureSet" }
       target_ref: { type: string, maxLength: 512, description: "Id in the target (message id, ticket id)" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
@@ -236,6 +243,21 @@ $defs:
               How far the agent goes alone. Only with agent; missing when nobody knows it yet, and then the
               answer names it in unchecked
             allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }]
+      under_test:
+        description: >
+          How the agent would work that a test is about. K06 needs it when the access token is that of a test
+          principal, which names no agent; refused from anybody else and beside a token with an agent
+        type: object
+        required: [purpose, autonomy]
+        additionalProperties: false
+        properties:
+          purpose:
+            description: >
+              The purpose that the agent works for, and not the one of the test. One that no agent can have is
+              denied as unknown_purpose
+            type: string
+            pattern: "^[a-z][a-z0-9-]{0,63}$"
+          autonomy: { $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }
       rule_document:
         description: Evaluate with this version in place of the active one of the same document
         type: object
@@ -265,15 +287,16 @@ $defs:
           it. autonomy: the request did not name it, and the tool or a rule can ask for it. access: a rule
           about this action looks at what K03 decides, and K03 is not asked here. time: a rule about this
           action looks at the time, and it is declared at another one. data_class: the request did not name
-          it, and a rule about this action is only for some classes or looks at it. Such a rule is not
-          asked, so deny holds for every value of what is missing. With allow or refer the declaration can
-          still be denied for what is named here, or be referred to a person for it; whoever shows the
-          answer says so. When nothing is named here, that does not mean that K03 and K16 agree: nobody has
-          asked them. Nor does it mean that the answer stays the same: what is refused later in the same
-          run counts when the action is declared (rule default.run.tried-again)
+          it, and a rule about this action is only for some classes or looks at it. agent: an agent in a test
+          has no pseudonym, and a rule about this action looks at it. Such a rule is not asked, so deny holds
+          for every value of what is missing. With allow or refer the declaration can still be denied for what
+          is named here, or be referred to a person for it; whoever shows the answer says so. When nothing is
+          named here, that does not mean that K03 and K16 agree: nobody has asked them. Nor does it mean that
+          the answer stays the same: what is refused later in the same run counts when the action is declared
+          (rule default.run.tried-again)
         type: array
         uniqueItems: true
-        items: { type: string, enum: [autonomy, access, time, data_class] }
+        items: { type: string, enum: [autonomy, access, time, data_class, agent] }
       rulebook: { type: string, description: Version of the rulebook that was applied }
       parameters:
         description: >

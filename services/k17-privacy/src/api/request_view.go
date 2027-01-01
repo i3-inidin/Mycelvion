@@ -61,6 +61,7 @@ type destroyedKey struct {
 	Certificate    wire.ID           `json:"certificate,omitzero"`
 	Executed       wire.Timestamp    `json:"executed,omitzero"`
 	BackupFreeFrom wire.Timestamp    `json:"backup_free_from,omitzero"`
+	Evidence       wire.EvidenceRef  `json:"evidence,omitzero"`
 }
 
 // decisionMade is what the controller has decided.
@@ -102,7 +103,7 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 		shown.Keys = append(shown.Keys, destroyedKey{
 			Purpose: each.Purpose, Year: each.Year, Retention: each.Class, State: each.State,
 			Certificate: each.Certificate.ID, Executed: each.Certificate.Executed,
-			BackupFreeFrom: each.Certificate.BackupFreeFrom,
+			BackupFreeFrom: each.Certificate.BackupFreeFrom, Evidence: each.Certificate.Evidence,
 		})
 	}
 	for _, each := range request.Decisions {

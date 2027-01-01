@@ -14,7 +14,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
 | `catalogue` | Follows the catalogues of K03: purposes, data classes with the age their indexed rights may have, the classes of sensitivity labels, and what a scope can be about |
-| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |
+| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them. The one for K03 decides as the test says, but denies what the purpose of a call rules out in every installation |
 | `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
 ## Contracts
@@ -22,8 +22,8 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | called |
-| `k13.event-types.v1` | 0.74 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.7 | called |
+| `k13.event-types.v1` | 0.77 | entries are checked with it before they are sent |
+| `k14.halt.v1` | 0.8 | called |
 | `k18.key-service.v1` | 0.7 | called |
 | `k02.identity.v1` | 0.25 | called |
 | `k03.decision.v1` | 0.19 | called |
@@ -66,6 +66,7 @@ After a loss K13 goes on in a new epoch, in which numbers begin again (K13 LLD 6
 
 - **`Since` and `After` read all epochs.** Take one of them when an entry holds by itself and you compare your own identifiers or the order of steps, such as K03 with policy sets. With `Each`, what was proven before the loss would count no more.
 - **`Each` and `OfRun` read only the current epoch.** Take them when you tell entries apart by their numbers, because two epochs have the same ones, or when you conclude something from an entry that is missing, because it can be lost. K05 would otherwise say that nobody got an answer to a question whose end was lost.
+- **`Epoch` says which epoch takes entries now.** A database from the same backup as the chain fits what is left of it. Whoever must not go on then, as K19 with its tokens, keeps this number in the database and compares it at the start.
 
 The table in the [K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 5.1 says for every component which one is right and why. A component that is new there gets a row.
 
@@ -77,7 +78,7 @@ Some types are exact in the catalogue (K13 LLD 2.2): a component acts upon their
 
 ## Versions of an entry
 
-Entries stay for good, and their types change. `Stored.Version` is the version with which an entry was written. Whoever acts upon entries reads every version up to the current one. When a type gets a new version, look at every component that reads it. A version newer than the catalogue ends the reading with `evidence.ErrVersion`, in the same way as a wrong writer: a newer release has written the entry, during an update or before a rollback. So an instance of the older release stops reading in a normal update too, as soon as one of the newer release writes the raised type.
+Entries stay for good, and their types change. `Stored.Version` is the version with which an entry was written. Whoever acts upon entries reads every version up to the next one of the catalogue, which a unit of the next release writes while an installation is updated. When a type gets a next version, look at every component that reads it, in the same release. A version newer than that ends the reading with `evidence.ErrVersion`, in the same way as a wrong writer: a later release has written the entry.
 
 A component that keeps an entry in its database until K13 takes it also keeps the version of the type (`Entry.Version`), and gives it to `Write` every time. After an update the content is still that of the older version, and K13 knows a repeat only when it says the same. Such an entry was checked when it was made; the library sends it without checking it against its own catalogue again, and K13 decides. Without a version the entry has the current one. In tests `Chain.Accept` lets the chain take another version, and the statement `trusttest.Aged` gives one to every entry that waits.
 

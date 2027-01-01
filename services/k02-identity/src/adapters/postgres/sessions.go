@@ -16,8 +16,9 @@ import (
 
 // The statements about sessions. Every new session takes some out that have ended by themselves.
 const (
-	startSession = `INSERT INTO session (id, person, client, scope, signed_in, code_hash, ends)
-VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7)) RETURNING ends`
+	startSession = `INSERT INTO session (id, person, client, scope, signed_in, code_hash, ends,
+  assertion_hash, class, methods)
+VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(secs => $7), nullif($8::text, ''), $9, $10) RETURNING ends`
 	useSession = `UPDATE session SET used = now()
 WHERE id = $1 AND ends > now() AND used > now() - make_interval(secs => $2)
 RETURNING id, person, client, scope, signed_in, ends`
@@ -38,14 +39,15 @@ func NewSessions(database *store.Store) *Sessions {
 
 // Start implements signin.Store.
 func (s *Sessions) Start(
-	ctx context.Context, session tokens.Session, code string, life time.Duration,
+	ctx context.Context, begun tokens.Opened, code string, life time.Duration,
 ) (ends time.Time, err error) {
 	err = s.store.Write(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, dropSessions); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, startSession, string(session.ID), string(session.Person), string(session.Client),
-			[]string(session.Scope), session.SignedIn, hashed(code), life.Seconds()).Scan(&ends)
+		return tx.QueryRow(ctx, startSession, string(begun.ID), string(begun.Person), string(begun.Client),
+			[]string(begun.Scope), begun.SignedIn, hashed(code), life.Seconds(),
+			string(begun.Assertion), begun.Class, list(begun.Methods)).Scan(&ends)
 	})
 	return ends, err
 }

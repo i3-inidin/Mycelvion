@@ -22,3 +22,8 @@ export async function inFocus(page: Page): Promise<string> {
     return activeElement === body ? "BODY" : (activeElement?.textContent ?? "");
   });
 }
+
+/** Waits until a text has the focus: it gets it only after the page has changed. */
+export async function focusOn(page: Page, text: string): Promise<void> {
+  await page.waitForFunction((wanted) => document.activeElement?.textContent === wanted, text);
+}

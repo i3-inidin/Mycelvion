@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.15.0",
+ "version": "0.19.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -2992,7 +2992,12 @@
      "schema": "op.confirmHalt.parameter.halt"
     }
    ],
-   "request": null,
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirmHalt.request"
+    }
+   },
    "responses": {
     "200": {
      "application/json": "op.confirmHalt.200"
@@ -4378,7 +4383,6 @@
        "delegator",
        "area",
        "state",
-       "review_due",
        "evidence"
       ],
       "properties": {
@@ -4442,7 +4446,12 @@
         ]
        },
        "review_due": {
-        "$ref": "#/$defs/common.Timestamp"
+        "description": "Until when the person has to confirm it; only a standing one has this",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        ]
        },
        "revoked_at": {
         "$ref": "#/$defs/common.Timestamp"
@@ -4451,7 +4460,7 @@
         "$ref": "#/$defs/k02-identity.RevocationReason"
        },
        "evidence": {
-        "description": "Entry of the last change",
+        "description": "Entry of the last change that a person has made",
         "allOf": [
          {
           "$ref": "#/$defs/common.EvidenceRef"
@@ -4491,7 +4500,7 @@
         "pattern": "^[a-z][a-z0-9_-]{0,63}$"
        },
        "text": {
-        "description": "In the person's own words; only they see it",
+        "description": "In the person's own words; only they see it. The answer to a creation leaves it out.",
         "type": "string",
         "maxLength": 200
        }
@@ -4516,7 +4525,12 @@
       "$ref": "#/$defs/k02-identity.Autonomy"
      },
      "valid_from": {
-      "$ref": "#/$defs/common.Timestamp"
+      "description": "When it begins; at once without it. A time that is over by more than 30 seconds is refused, because nobody can allow something for the past.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Timestamp"
+       }
+      ]
      },
      "expires": {
       "description": "At most 90 days ahead; the area can allow less",
@@ -4562,7 +4576,8 @@
      "erasure",
      "kill_switch",
      "review_missed",
-     "area_change"
+     "area_change",
+     "agent_retired"
     ]
    },
    "op.myDelegations.200": {
@@ -5335,7 +5350,7 @@
       ]
      },
      "state": {
-      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
+      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. The request waits for K18 until the certificate has its `evidence` as well. nothing_held: K18 knows of no such key, neither one that is there nor one that it has destroyed. A restore of K18 before the erasure can have lost it. refused_legal_hold: a legal hold keeps it. contradicted: K18 has given the certificate that is named here, which has no evidence, and has said since that there never was such a key. The request stays open, and somebody has to look.\n",
       "type": "string",
       "enum": [
        "waiting",
@@ -5344,7 +5359,8 @@
        "complete",
        "failed",
        "nothing_held",
-       "refused_legal_hold"
+       "refused_legal_hold",
+       "contradicted"
       ]
      },
      "certificate": {
@@ -5356,6 +5372,10 @@
      },
      "backup_free_from": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back without anybody noticing.\n",
+      "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
@@ -5944,8 +5964,8 @@
       "type": "string"
      },
      "parameters": {
-      "type": "object",
-      "description": "Only for people who have to resolve the execution"
+      "description": "Only for people, and only as long as one of them has to find out what became of the action (guarantee unverifiable)\n",
+      "type": "object"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
@@ -5971,7 +5991,7 @@
      },
      "block_reason": {
       "type": "string",
-      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict). With the state unresolved the guardian has blocked an attempt whose step may still have been carried out: another attempt may have done it, or the tool says so (K11 LLD 3.5 and 4). Only for people and K07, never for an agent\n"
      },
      "receipt": {
       "$ref": "#/$defs/common.SignatureSet"
@@ -8822,7 +8842,8 @@
      "reason",
      "state",
      "authors",
-     "created"
+     "created",
+     "revision"
     ],
     "properties": {
      "id": {
@@ -8879,6 +8900,16 @@
      },
      "created": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     },
+     "since": {
+      "description": "When the halt came into force; if it has come back from its observation, when it did so the last time. Absent if it was never in force; it can be absent if that was before the first revisions\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "returned": {
+      "$ref": "#/$defs/k14-halt.Return"
      },
      "confirm_until": {
       "description": "Until then the second person can confirm; only while pending",
@@ -8952,6 +8983,89 @@
     "maxLength": 256,
     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
    },
+   "k14-halt.Revision": {
+    "description": "Stands for one state of a halt: whenever the halt changes its state, it gets a higher one. The consent of the first person to a release does not change the state. Whoever confirms or releases a halt gives back the one they have seen, so that nobody releases a halt that has come back meanwhile without knowing why.\n",
+    "type": "integer",
+    "minimum": 1
+   },
+   "k14-halt.Return": {
+    "description": "Why the halt came back from its observation, the last time. Absent if it never did; it can be absent if that was before the first revisions. What it was ordered for stands in reason as before.\n",
+    "type": "object",
+    "required": [
+     "cause"
+    ],
+    "properties": {
+     "cause": {
+      "description": "halt: another halt came into force, for the same target or, if this one is of the installation, for anything. anomaly: K15 has found one. signal: what a system halt stands for is missing again.\n",
+      "type": "string",
+      "enum": [
+       "halt",
+       "anomaly",
+       "signal"
+      ]
+     },
+     "halt": {
+      "description": "The other halt. Whoever may see this one cannot always see that one; getHalt refuses it then.\n",
+      "$ref": "#/$defs/common.Id"
+     },
+     "dimension": {
+      "description": "What the anomaly is about, as in k15.events.v1",
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool",
+       "action_type",
+       "component"
+      ]
+     },
+     "subject": {
+      "description": "Which agent, tool, type of actions or component that is",
+      "$ref": "#/$defs/k04-registry.Subject"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "cause": {
+        "const": "halt"
+       },
+       "dimension": false,
+       "subject": false
+      },
+      "required": [
+       "halt"
+      ]
+     },
+     {
+      "properties": {
+       "cause": {
+        "const": "anomaly"
+       },
+       "halt": false
+      },
+      "required": [
+       "dimension",
+       "subject"
+      ]
+     },
+     {
+      "properties": {
+       "cause": {
+        "const": "signal"
+       },
+       "halt": false,
+       "dimension": false,
+       "subject": false
+      }
+     }
+    ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
    "k14-halt.Release": {
     "description": "The release by people; a system halt that ends by itself has none.",
     "type": "object",
@@ -9022,6 +9136,7 @@
      "type",
      "installation",
      "halt",
+     "revision",
      "scope",
      "effect",
      "approvals",
@@ -9037,6 +9152,10 @@
      },
      "halt": {
       "$ref": "#/$defs/common.Id"
+     },
+     "revision": {
+      "description": "The state of the halt that the people have seen and released",
+      "$ref": "#/$defs/k14-halt.Revision"
      },
      "scope": {
       "$ref": "#/$defs/k14-halt.Scope"
@@ -9481,6 +9600,22 @@
    "op.getHalt.parameter.halt": {
     "$ref": "#/$defs/common.Id"
    },
+   "k14-halt.HaltConfirmation": {
+    "description": "What the second person says when they confirm a halt of the installation.",
+    "type": "object",
+    "required": [
+     "revision"
+    ],
+    "properties": {
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.confirmHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltConfirmation"
+   },
    "op.confirmHalt.200": {
     "$ref": "#/$defs/k01-api.HaltView"
    },
@@ -9518,9 +9653,13 @@
     "description": "What a person says when they release a halt.",
     "type": "object",
     "required": [
+     "revision",
      "justification"
     ],
     "properties": {
+     "revision": {
+      "$ref": "#/$defs/k14-halt.Revision"
+     },
      "justification": {
       "description": "Why the halt can end; stays in K14, only its hash is signed and proved",
       "type": "string",

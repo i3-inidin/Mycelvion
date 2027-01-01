@@ -1,5 +1,5 @@
 // The stage of the tests: the running unit with a real database and a real event transport, stand-ins for the
-// trust kernel and for K04, K16 and K19, and K15, which hears the events of K11.
+// trust kernel, for K04, K16 and K19 and for the adapter of the mail gateway, and K15, which hears the events of K11.
 
 package main
 
@@ -34,10 +34,11 @@ import (
 // patience bounds how long something may take that happens beside a call.
 const patience = 20 * time.Second
 
-// ours are the events of K11 about declarations.
+// ours are the events of K11 about declarations and executions.
 var ours = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k11.approvals"},
 	{Provider: api.Events, Subject: "mycelvion.k11.findings"},
+	{Provider: api.Events, Subject: "mycelvion.k11.outcomes"},
 }
 
 // book has the rules of the product, and one of the area: somebody sees contracts first.
@@ -79,6 +80,8 @@ type stage struct {
 	registry *neighbourstest.Registry
 	budget   *neighbourstest.Budget
 	tokens   *neighbourstest.Tokens
+	// mail is the adapter of the mail gateway. Nobody answers for the other tool.
+	mail     *neighbourstest.Adapter
 	heard    *heard
 	database *store.Store
 	settings map[string]string
@@ -107,6 +110,7 @@ func prepare(t *testing.T) *stage {
 	made.registry.Admit(neighbourstest.MailGateway(neighbourstest.Area))
 	made.budget = neighbourstest.NewBudget(t, made.Kernel)
 	made.tokens = neighbourstest.NewTokens(t, made.Kernel)
+	made.mail = neighbourstest.NewAdapter(t, made.Kernel, "k11-adapter-smtp")
 	made.agree()
 	carrier := eventstest.Start(t, made.Installation,
 		transport.Unit{Workload: "k11", Publishes: api.Events, Watches: []transport.Follow{
@@ -130,6 +134,7 @@ func prepare(t *testing.T) *stage {
 	maps.Copy(settings, map[string]string{
 		"CONFIGURATION_FILE": configuration, "K04_ADDRESS": made.registry.Address,
 		"K16_ADDRESS": made.budget.Address, "K19_ADDRESS": made.tokens.Address,
+		"K11_ADAPTER_SMTP_ADDRESS": made.mail.Address, "K11_ADAPTER_REST_ADDRESS": "https://127.0.0.1:1",
 	})
 	made.settings = settings
 	return made
@@ -147,7 +152,7 @@ func under(rules book) unit.Component {
 		if err != nil {
 			return nil, err
 		}
-		made.desk.Books = rules
+		made.desk.Books, made.executor.Books = rules, rules
 		return serve(base, kernel, made)
 	}
 	return own
@@ -162,10 +167,12 @@ func (s *stage) agree() {
 		whole.Fail("")
 	}
 	s.budget.Exhaust()
+	s.mail.Say(map[string]any{"state": "done"})
 	for operation, each := range map[string]interface {
 		Fail(operation, reason string)
 		Delay(operation string, by time.Duration)
-	}{"checkAdmission": s.registry, "checkLimits": s.budget, "issue": s.tokens, "revoke": s.tokens} {
+	}{"checkAdmission": s.registry, "checkLimits": s.budget, "issue": s.tokens, "revoke": s.tokens, "consume": s.tokens,
+		"checkTool": s.mail, "performAction": s.mail} {
 		each.Fail(operation, "")
 		each.Delay(operation, 0)
 	}

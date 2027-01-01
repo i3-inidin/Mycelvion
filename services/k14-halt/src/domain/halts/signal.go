@@ -36,16 +36,19 @@ func (b *Book) signal(at wire.Timestamp, signal Signal) {
 	switch {
 	case signal.Missing && record == nil:
 		halt := Halt{ID: signal.ID, Scope: System, Effect: signal.Effect, Reason: Reason{Code: signal.Reason}}
-		b.activate(at, b.add(at, halt, cause), cause, activated)
+		record = b.add(at, halt, cause)
+		b.activate(at, record, cause, nil)
 	case signal.Missing && record.State == Observation:
-		b.activate(at, record, cause, returned)
+		b.activate(at, record, cause, &Return{Cause: BySignal})
 	case !signal.Missing && record != nil && record.State == Active:
 		b.observe(at, record, signal.Minutes, ReleaseChange{Automatic: true}, cause)
 		return
 	default:
 		return
 	}
-	b.disturb(at, signal.Origin, func(other *Record) bool { return other.Scope == Installation })
+	b.disturb(at, signal.Origin, Return{Cause: ByHalt, Halt: record.ID}, func(other *Record) bool {
+		return other.Scope == Installation
+	})
 }
 
 // systemHalt returns the halt in force for a reason, or nil.
@@ -61,7 +64,8 @@ func (b *Book) systemHalt(reason Code) *Record {
 // anomaly brings halts back whose observation it disturbs. A finding from before the observation says
 // nothing about the release.
 func (b *Book) anomaly(at wire.Timestamp, anomaly Anomaly) {
-	b.disturb(at, anomaly.Origin, func(record *Record) bool {
+	why := Return{Cause: ByAnomaly, Dimension: anomaly.Scope, Subject: anomaly.Subject}
+	b.disturb(at, anomaly.Origin, why, func(record *Record) bool {
 		observed := time.Duration(record.Release.ObservationMinutes) * time.Minute
 		if anomaly.Found.Before(record.ObservationUntil.Add(-observed)) {
 			return false

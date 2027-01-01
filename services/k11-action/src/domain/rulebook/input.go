@@ -34,7 +34,7 @@ type Input struct {
 	Purpose   string         `json:"purpose"`
 	DataClass string         `json:"data_class"`
 	Principal wire.Pseudonym `json:"principal"`
-	// Agent is empty when the person acts without one.
+	// Agent is empty when the person acts without one, and missing when it is one in a test.
 	Agent    wire.Pseudonym `json:"agent,omitzero"`
 	Autonomy string         `json:"autonomy,omitzero"`
 	// Access is missing in a dry run, which does not ask K03.
@@ -50,17 +50,18 @@ type Input struct {
 // Member is a member of the input that can be missing in a dry run.
 type Member string
 
-// The members: what K03 decides, how far the agent goes alone, the class of the data that goes into the action,
-// and when it is declared.
+// The members: what K03 decides, which agent acts and how far it goes alone, the class of the data that goes into
+// the action, and when it is declared.
 const (
 	MemberAccess    Member = "access"
+	MemberAgent     Member = "agent"
 	MemberAutonomy  Member = "autonomy"
 	MemberDataClass Member = "data_class"
 	MemberTime      Member = "time"
 )
 
 // members are all of them.
-var members = []Member{MemberAccess, MemberAutonomy, MemberDataClass, MemberTime}
+var members = []Member{MemberAccess, MemberAgent, MemberAutonomy, MemberDataClass, MemberTime}
 
 // Access is what K03 has decided about the same declaration.
 type Access struct {

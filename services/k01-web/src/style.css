@@ -133,18 +133,24 @@ label {
   margin-block-end: 0.25rem;
 }
 
-/* Grows with what somebody writes, if the browser can do that. */
+input,
 textarea {
   background: var(--ground);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   box-sizing: border-box;
   color: inherit;
-  field-sizing: content;
   font: inherit;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+}
+
+/* Grows with what somebody writes, if the browser can do that. */
+textarea {
+  field-sizing: content;
   max-height: 50vh;
   min-height: 6rem;
-  padding: 0.5rem;
   resize: vertical;
   width: 100%;
 }

@@ -25,9 +25,9 @@ type Limits struct {
 
 // Store keeps the sessions. Its clock is the one that counts.
 type Store interface {
-	// Start keeps a new session together with the code that has begun it. It returns when the session
-	// ends at the latest.
-	Start(ctx context.Context, session tokens.Session, code string, life time.Duration) (time.Time, error)
+	// Start keeps a new session together with its sign-in and the code that has begun it. It returns when
+	// the session ends at the latest.
+	Start(ctx context.Context, begun tokens.Opened, code string, life time.Duration) (time.Time, error)
 	// Use returns a session, or nil when it has ended or was not used within the idle time. It counts
 	// as used from now on.
 	Use(ctx context.Context, id wire.ID, idle time.Duration) (*tokens.Session, error)
@@ -64,16 +64,17 @@ func (s *Sessions) Open(ctx context.Context, holder tokens.Holder, code tokens.C
 	if other := granted.differs(holder, code); other != "" {
 		return nil, fmt.Errorf("%w: the code belongs to another %s", tokens.ErrNoSession, other)
 	}
-	session := tokens.Session{
-		ID: wire.NewID(), Person: granted.Person, Client: granted.Client, Scope: granted.Scope,
-		SignedIn: granted.SignedIn, Idle: s.limits.Idle,
+	begun := tokens.Opened{
+		Session: tokens.Session{
+			ID: wire.NewID(), Person: granted.Person, Client: granted.Client, Scope: granted.Scope,
+			SignedIn: granted.SignedIn, Idle: s.limits.Idle,
+		},
+		Class: granted.Class, Methods: granted.Methods, Nonce: granted.Nonce, Assertion: granted.Assertion,
 	}
-	if session.Ends, err = s.store.Start(ctx, session, code.Value, s.limits.Life); err != nil {
+	if begun.Ends, err = s.store.Start(ctx, begun, code.Value, s.limits.Life); err != nil {
 		return nil, err
 	}
-	return &tokens.Opened{
-		Session: session, Class: granted.Class, Methods: granted.Methods, Nonce: granted.Nonce,
-	}, nil
+	return &begun, nil
 }
 
 // repeated says why nothing belongs to a code. If it was used before, two have had it, and nobody can

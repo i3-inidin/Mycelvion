@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -129,6 +130,45 @@ func TestWhatDoesNotFitTheCatalogueIsRefused(t *testing.T) {
 				t.Errorf("error %v, expected %v", err, test.reason)
 			}
 		})
+	}
+}
+
+// While an installation is updated, units of the release before, of this one and of the next one write. Each entry is
+// checked against the version that it names and keeps it.
+func TestEveryVersionThatCanBeWrittenIsTaken(t *testing.T) {
+	schemas := `"schemas":{"$defs":{
+		"before":{"type":"object","properties":{"old":{"type":"number"}},"additionalProperties":false},
+		"now":{"type":"object","properties":{"step":{"type":"number"}},"additionalProperties":false}}}`
+	kind := `{"type":"f.access","version":%d,"writers":["%s"],"fields":"%s"%s}`
+	part := func(text string, values ...any) *contract.Contract {
+		return contract.MustLoad(fmt.Appendf(nil, "{"+text+","+schemas+"}", values...))
+	}
+	types := part(`"types":[`+kind+`],"next":[`+kind+`]`, 3, "k03", "now", "", 4, "k03-other", "now", "")
+	earlier := part(`"released":[`+kind+`,`+kind+`]`, 1, "k03", "before", `,"gone":true`, 2, "k03", "before", "")
+	for name, test := range map[string]struct {
+		writer  string
+		version int
+		fields  string
+		reason  error
+	}{
+		"of this release":                {"k03", 3, `{"step":1}`, nil},
+		"of the release before":          {"k03", 2, `{"old":1}`, nil},
+		"of the next release":            {"k03-other", 4, `{"step":1}`, nil},
+		"of a release that is gone":      {"k03", 1, `{"old":1}`, intake.ErrField},
+		"of a release that nobody knows": {"k03", 5, `{"step":1}`, intake.ErrField},
+		"with fields of another version": {"k03", 2, `{"step":1}`, intake.ErrField},
+		"by who may write another one":   {"k05", 4, `{"step":1}`, intake.ErrDenied},
+	} {
+		submission := intake.Submission{Key: "1", Type: "f.access", Version: test.version}
+		submission.Fields = jsontext.Value(test.fields)
+		draft, err := intake.NewRules(types, earlier).Check(caller(test.writer), submission)
+		if !errors.Is(err, test.reason) || err == nil && draft.Entry.Version != test.version {
+			t.Errorf("%s: version %d, %v", name, draft.Entry.Version, err)
+		}
+	}
+	own, err := intake.NewRules(types, earlier).Own(caller("k03").Name, "f.access", struct{}{})
+	if err != nil || own.Entry.Version != 3 {
+		t.Errorf("K13 itself writes version %d, %v", own.Entry.Version, err)
 	}
 }
 
