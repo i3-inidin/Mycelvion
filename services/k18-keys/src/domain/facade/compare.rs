@@ -11,9 +11,8 @@ use super::{DestroyOrder, Facade};
 use crate::domain::Refusal;
 use crate::domain::comparison::{Look, Mark};
 use crate::domain::destruction::Subject;
-use crate::domain::destruction_list::{Extent, Repeat, Returned, hash, joined};
+use crate::domain::destruction_list::{Repeat, Returned, hash};
 use crate::domain::journal::Record;
-use crate::domain::keys::reference;
 use crate::domain::rules::{Operation, Rule};
 
 impl Facade {
@@ -32,6 +31,7 @@ impl Facade {
         let before = (comparison.is_open(), comparison.is_done());
         let look = self.list.look().await?;
         comparison.begin(look.mark);
+        self.look_at_numbers().await;
         // The sections of K13 are many, and the database that this instance knows has them.
         let adopts = !comparison.is_done() || self.has_others.load(Ordering::Relaxed);
         if adopts {
@@ -79,12 +79,8 @@ impl Facade {
 
     /// Lists what is there again and what K18 does with each.
     pub(super) async fn returned(&self) -> Result<Vec<(Returned, Repeat)>, Refusal> {
-        let mut listed = Vec::new();
-        for returned in self.list.returned().await? {
-            listed.push(self.ended(returned).await?);
-        }
         let mut found = Vec::new();
-        for returned in joined(listed) {
+        for returned in self.list.returned().await? {
             let repeat = self.repeat(&returned)?;
             found.push((returned, repeat));
         }
@@ -102,26 +98,6 @@ impl Facade {
             let what = "has destroyed what k18 never does";
             Refusal::Evidence(format!("k13 says that {certificate} {what}"))
         })
-    }
-
-    /// Looks for a later destruction that was to end the data of the whole ring. It then holds for
-    /// a version, too, that was destroyed before it for another reason. Destroying a ring leaves no
-    /// version out, so the list has all numbers up to the last one.
-    async fn ended(&self, returned: Returned) -> Result<Returned, Refusal> {
-        let mut last = returned.versions.last().cloned();
-        while let Some(version) = last {
-            let Some(listed) = self.list.find(&version).await? else {
-                break;
-            };
-            if listed.extent == Extent::Ring && listed.reason.ends_data() {
-                return Ok(Returned { listed, ..returned });
-            }
-            last = version.version().and_then(|number| {
-                let next = reference(version.key(), number + 1);
-                next.ok()
-            });
-        }
-        Ok(returned)
     }
 
     fn note_undecided(&self, certificates: Vec<Id>) {
@@ -261,21 +237,6 @@ impl Facade {
             }
         }
         Ok(())
-    }
-
-    /// Returns the first version from a number on that was never destroyed or locked. A database
-    /// that was put back has forgotten the later ones, and a reference must not mean two keys.
-    pub(super) async fn unused(&self, key: &str, from: u32) -> Result<KeyRef, Refusal> {
-        let mut number = from;
-        loop {
-            let version = reference(key, number);
-            let version = version.map_err(|error| Refusal::Defect(error.into()))?;
-            let is_known = self.list.find(&version).await?.is_some();
-            if !is_known && !self.locks.has(&version).await? {
-                return Ok(version);
-            }
-            number += 1;
-        }
     }
 }
 

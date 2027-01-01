@@ -30,8 +30,8 @@ const OF_KEY: &str = "SELECT * FROM keys
 /// Adds a version and ends the one before it at the same moment.
 const ADD: &str = "WITH added AS (
         INSERT INTO keys (key, version, purpose, algorithm, store, store_id, public_key, created,
-            active_from)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            active_from, follows)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         ON CONFLICT DO NOTHING RETURNING key, version, active_from
     ), replaced AS (
         UPDATE keys SET replaced_at = added.active_from FROM added
@@ -54,6 +54,10 @@ const DUE: &str = "SELECT due.* FROM unnest($1, $2) AS rule (purpose, latest)
     ORDER BY due.purpose, due.active_from";
 
 const LEFT: &str = "SELECT * FROM keys WHERE key = $1 AND destroyed_at IS NULL ORDER BY version";
+
+const ALL: &str = "SELECT version FROM keys WHERE key = $1 ORDER BY version";
+
+const HIGHEST: &str = "SELECT key, version FROM keys ORDER BY version DESC LIMIT 1";
 
 const EXPIRED: &str = "SELECT expired.* FROM unnest($1, $2) AS rule (purpose, latest)
     CROSS JOIN LATERAL (
@@ -135,14 +139,19 @@ impl KeyTable for Database {
         })
     }
 
-    fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>> {
+    fn add<'a>(
+        &'a self,
+        version: &'a KeyVersion,
+        follows: u32,
+    ) -> Pending<'a, Result<bool, Refusal>> {
         Box::pin(async move {
             let KeyVersion { reference, .. } = version;
             let Some(number) = number(reference) else {
                 return Err(Refusal::Defect(format!("no version in {reference}").into()));
             };
+            let follows = i32::try_from(follows).map_err(|error| Refusal::Defect(error.into()))?;
             let session = self.session().await?;
-            let values: [Parameter<'_>; 9] = [
+            let values: [Parameter<'_>; 10] = [
                 (&reference.key(), Type::TEXT),
                 (&number, Type::INT4),
                 (&reference.purpose(), Type::TEXT),
@@ -152,6 +161,7 @@ impl KeyTable for Database {
                 (&version.public_key, Type::BYTEA),
                 (&version.created.time(), Type::TIMESTAMPTZ),
                 (&version.active_from.time(), Type::TIMESTAMPTZ),
+                (&follows, Type::INT4),
             ];
             let added = answered(session.query_typed_one(ADD, &values)).await?;
             let count: i64 = added.try_get(0).map_err(Fault::from)?;
@@ -172,6 +182,33 @@ impl KeyTable for Database {
             let named: [Parameter<'_>; 1] = [(&key, Type::TEXT)];
             let found = answered(session.query_typed(LEFT, &named)).await?;
             found.iter().map(read).collect()
+        })
+    }
+
+    fn all<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyRef>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 1] = [(&key, Type::TEXT)];
+            let found = answered(session.query_typed(ALL, &named)).await?;
+            let version = |row: &Row| -> Result<KeyRef, Cause> {
+                let number: i32 = row.try_get("version")?;
+                Ok(reference(key, u32::try_from(number)?)?)
+            };
+            let all: Result<_, Cause> = found.iter().map(version).collect();
+            all.map_err(Refusal::Defect)
+        })
+    }
+
+    fn highest(&self) -> Pending<'_, Result<Option<KeyRef>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let found = answered(session.query_typed_opt(HIGHEST, &[])).await?;
+            let version = |row: &Row| -> Result<KeyRef, Cause> {
+                let number: i32 = row.try_get("version")?;
+                Ok(reference(row.try_get("key")?, u32::try_from(number)?)?)
+            };
+            let highest = found.as_ref().map(version).transpose();
+            highest.map_err(Refusal::Defect)
         })
     }
 

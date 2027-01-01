@@ -5,7 +5,7 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | No. | Component |
 |---|---|
 | K22 | [Certificate authority](K22-certificate-authority/) (from Catenarch, ADR-0021) |
-| K18 | [Keys, package and operations](K18-keys-package-operations/) (part 2: feature switches, part 3: secrets, part 4: package and operations) |
+| K18 | [Keys, package and operations](K18-keys-package-operations/) (part 2: feature switches, part 3: secrets, part 4: package and operations, part 5: preparation of an installation) |
 | K13 | [Evidence chain](K13-evidence-chain/) |
 | K02 | [Identity](K02-identity/) |
 | K03 | [Access decision](K03-access-decision/) |

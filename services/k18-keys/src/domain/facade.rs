@@ -9,6 +9,7 @@ mod create;
 mod describe;
 mod destroy;
 mod evidence;
+mod numbers;
 mod probe;
 mod proofs;
 mod publish;
@@ -72,7 +73,12 @@ pub struct Ports {
     pub halts: Arc<dyn Halts>,
     /// The legal holds of K17.
     pub holds: Arc<dyn LegalHolds>,
+    /// Gives the lowest number that a new version may have now.
+    pub numbers: Numbers,
 }
+
+/// The source of the numbers of versions.
+pub type Numbers = Box<dyn Fn() -> u32 + Send + Sync>;
 
 /// The only way to the keys of an installation.
 pub struct Facade {
@@ -87,6 +93,7 @@ pub struct Facade {
     locks: Arc<dyn LockList>,
     evidence: Arc<dyn Evidence>,
     holds: Arc<dyn LegalHolds>,
+    numbers: Numbers,
     /// How long backups keep what is destroyed here.
     backups: Duration,
     proofs: Proofs,
@@ -96,6 +103,8 @@ pub struct Facade {
     knows_sections: AtomicBool,
     /// The certificates of what a restore has brought back and a person has to decide about.
     undecided: RwLock<Vec<Id>>,
+    /// The version whose number is too far ahead of the clock.
+    ahead: RwLock<Option<KeyRef>>,
 }
 
 impl Facade {
@@ -119,10 +128,12 @@ impl Facade {
             locks: ports.locks,
             evidence: ports.evidence,
             holds: ports.holds,
+            numbers: ports.numbers,
             backups,
             has_others: AtomicBool::default(),
             knows_sections: AtomicBool::default(),
             undecided: RwLock::default(),
+            ahead: RwLock::default(),
         }
     }
 
