@@ -2,6 +2,7 @@
 name: invoice-intake
 version: 1.2.0
 purpose: act-on-behalf
+inputs_data_class: internal # the number
 inputs:
   invoice: { type: string, pattern: "^INV-[0-9]+$", title: Invoice }
 schemas:

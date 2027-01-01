@@ -34,6 +34,11 @@ properties:
     maxProperties: 50
     propertyNames: { $ref: "#/$defs/Name" }
     additionalProperties: { $ref: "#/$defs/Field" }
+  inputs_data_class:
+    description: >
+      Highest data class of what a run is started with, also by a trigger. Without it the inputs count as
+      content without a label in k03.catalogues.v1 (K07 LLD 8.1)
+    allOf: [{ $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }]
   schemas:
     description: What agents extract, by name; only structured fields (K06 LLD 4.1)
     type: object
@@ -111,6 +116,11 @@ $defs:
     additionalProperties: false
     properties:
       type: { const: object }
+      data_class:
+        description: >
+          Highest data class of what people fill in. Without it that counts as content without a label in
+          k03.catalogues.v1 (K07 LLD 8.1)
+        allOf: [{ $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }]
       description: { type: string, maxLength: 500 }
       required: { type: array, items: { type: string } }
       properties:

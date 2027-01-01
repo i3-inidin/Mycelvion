@@ -77,6 +77,11 @@
      }
     }
    },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
    "k07-definition.Key": {
     "description": "Name of a schema, a form or a template",
     "type": "string",
@@ -163,6 +168,14 @@
     "properties": {
      "type": {
       "const": "object"
+     },
+     "data_class": {
+      "description": "Highest data class of what people fill in. Without it that counts as content without a label in k03.catalogues.v1 (K07 LLD 8.1)\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
      },
      "description": {
       "type": "string",
@@ -716,11 +729,6 @@
      }
     }
    },
-   "k03-decision.DataClass": {
-    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
-    "type": "string",
-    "pattern": "^[a-z][a-z0-9-]{0,62}$"
-   },
    "k07-definition.Duration": {
     "description": "ISO 8601 duration in days, hours, minutes and seconds, at least one of them",
     "type": "string",
@@ -917,6 +925,14 @@
       "additionalProperties": {
        "$ref": "#/$defs/k07-definition.Field"
       }
+     },
+     "inputs_data_class": {
+      "description": "Highest data class of what a run is started with, also by a trigger. Without it the inputs count as content without a label in k03.catalogues.v1 (K07 LLD 8.1)\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      ]
      },
      "schemas": {
       "description": "What agents extract, by name; only structured fields (K06 LLD 4.1)",

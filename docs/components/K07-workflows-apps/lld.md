@@ -40,6 +40,7 @@ A definition is YAML that validates against [`k07-definition.schema.yaml`](../..
 name: invoice-intake
 version: 1.2.0
 purpose: act-on-behalf
+inputs_data_class: internal
 inputs:
   invoice: { type: string, pattern: "^INV-[0-9]+$", title: Invoice }
 schemas:
@@ -116,7 +117,7 @@ Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `act
 | Texts | Only the input of an agent reads free text (4). A condition, a filter, a message or a parameter of an action that reads it is refused |
 | Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created. A decision with four eyes is not for the person of the run |
 | Time | Every duration is between a second and 90 days. Reminders of a campaign need a deadline, and each comes before it (5.1) |
-| Data class (proposed, 8.1) | Every step with an agent, and the record of a campaign, names one. K03 has it in the installation, the purpose of the definition allows it, and it is not below that of an agent whose output the step reads |
+| Data class (proposed, 8.1) | Every step with an agent, and the record of a campaign, names one; the inputs and each form can name one, and otherwise have that of content without a label. K03 has it in the installation, and the purpose of the definition allows it. That of a step is not below that of anything it reads: the inputs, a form that somebody has filled in, the output of an agent |
 | Purpose | K03 knows it in the installation, and it is for actions (path H). Confirmations of a campaign are recorded elsewhere (`record_to`) only for `compliance-attestation` (5.1) |
 | Trigger | A definition for hand-overs has no inputs of its own and only waits and tasks for groups (3.2) |
 
@@ -128,7 +129,7 @@ A definition that fails is refused with the places that are wrong (`k07.invalid.
 
 ## 3. Whose run
 
-- **Starting** needs the right `workflow.start` on the definition (K03; target of kind `workflow` with the owner of the entry in K04). By default only the owner has it; an area gives it to others with a rule, e.g. to a group. The ID of the target is `workflow:<name>`, as in the declaration of an agent (K11 LLD 2.5), its data class `internal`.
+- **Starting** needs the right `workflow.start` on the definition (K03; target of kind `workflow` with the owner of the entry in K04). By default only the owner has it; an area gives it to others with a rule, e.g. to a group. The ID of the target is `workflow:<name>`, as in the declaration of an agent (K11 LLD 2.5), its data class `internal`. The question names a class as well: `internal` for the list of what somebody is offered, because nothing is handed over there; for a real start the higher one of `internal` and the class of the inputs (8.1, proposed).
 - **What somebody is offered** (`listDefinitions`): the active entries of their area, of which K03 lets them start some, and of these the admitted versions. Whoever may start a workflow need not be able to read its entry, so K07 asks K04 on its own account. A definition for hand-overs is not offered, because only its event starts it (3.2). An admitted version that fails the checks (2.1) is not offered either, and the log names entry, version and places. Definitions stay in memory by their hash; what is admitted is asked anew each time.
 - A run belongs to exactly one person: the starter in K01, or the owner of the trigger. Trigger-started runs need that person's standing delegation for the workflow's agents and action types and a standing order the person signed for the workflow's trigger. **Each step is a mandate** (`workflow_step`, ADR-0020): K07 asks K02 for the task grant of that step (≤ 1 h), declaring the scopes the step definition names; the agent or K07 files the step's task plan and obtains single-use step tokens; K07 closes the grant when the step completes.
 - Action steps run under the step's signed plan; where K07 itself calls a crossing, it does so as intermediary (outer `act`, K02 5.4) with the step token, and K03 sees the run's person as principal.
@@ -208,7 +209,7 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 - **Right:** the run's person needs `notify.broadcast` on the audience group (K03, granted to a role such as internal communications in the area tier). Agents never start campaigns on their own; a campaign is a workflow a person starts.
 - **Delivery:** K01 queues one message per member and channel and sends with throttling (`rate_per_minute`, Teams and mail limits, K01 LLD 5). Text comes only from the template and structured inputs, never from agent output.
-- **Member task (optional):** each member confirms ("read and understood", "training done") in K01. Confirmations are collected and handed to the customer's LMS or HR system as one action per batch (`record_to`, e.g. a package type `lms.attestation`; it names agent, scopes, tool and target like an `action` step), under purpose `compliance-attestation` (GDPR Art. 6(1)(c)). They are never kept in K15 or K16; K07 keeps only counts.
+- **Member task (optional):** each member confirms ("read and understood", "training done") in K01. Confirmations are collected and handed to the customer's LMS or HR system as one action per batch (`record_to`, e.g. a package type `lms.attestation`; it names agent, scopes, tool and target like an `action` step), under purpose `compliance-attestation` (GDPR Art. 6(1)(c)). They are never kept in K15 or K16; K07 keeps only counts. That purpose has only the classes `public` and `internal`. A confirmation is `internal`: a fixed form that says who has confirmed what and when, without a text of one's own. Its form says so with `data_class: internal`, because without that it would count as content without a label (8.1).
 - **Reminders** go only to members without confirmation, at the listed intervals, until the deadline.
 - **Progress** is aggregated (delivered, confirmed, open), shown to the run's person per group of at least 5 people; individual non-confirmation lists go only to the record system, where its own access rules apply.
 - **Surveys (decision D3 = A):** a survey is a campaign with a `link` to the connected survey tool. Mycelvion sends invitations and reminders and tracks delivery only; it never receives or stores answers, and the link carries no personal token, so answers cannot be joined to evidence. Reminders then go to everyone until the deadline, or the survey tool reports completion counts only.
@@ -276,14 +277,17 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 ### 8.1 Data class of a step (proposed, L07-6)
 
 - **The author declares it.** Every `agent` and `action` step, and `record_to` of a campaign, has a member `data_class`: the highest class of what goes into the step, and for an agent also of what it may read. Nothing is assumed: a step without it makes the definition invalid.
-- **Checked when the definition is registered** (built): the catalogue of K03 has the class, the purpose of the definition allows it, and no step reads the output of an agent step with a higher class. The author answers for inputs and forms, because nobody has given what a person writes there a class.
-- **Checked again when a run starts,** against the catalogue as it is then. If a class is gone or the purpose does not allow it any more, nothing starts. The list of what somebody can start does not look at the catalogue, neither for the purpose nor for the classes. Whether K03 allows a step, it says with its plan and when it runs, as always.
+- **What people write has a class too.** The author can name that of the inputs (`inputs_data_class`) and of each form (`data_class`). Without it, it is that of content without a label in the catalogue of K03 (`default_without_label`). So a lower one is always there to read for whoever admits the definition. The data of an event that starts a run are inputs like all others.
+- **It cannot be too low.** It is an upper limit that is checked, not a claim: when the definition is registered (built), the catalogue of K03 has to have each class, the purpose of the definition has to allow it, and no step may read the inputs, a form or the output of an agent step with a higher class than its own. The record of a campaign is not below the form that it records. If an input becomes `confidential` in the next version, the action that reads it has to become so as well, or the version is refused. A class that is higher than necessary can only lead to a denial.
+- **Checked again when a run starts,** against the catalogue as it is then. If a class is gone or the purpose does not allow it any more, nothing starts. The same goes for the class of content without a label. The list of what somebody can start does not look at the catalogue, neither for the purpose nor for the classes. Whether K03 allows a step, it says with its plan and when it runs, as always.
+- **An agent that starts a workflow** declares `workflow.start` with a class of its own (K11). If that is above the class of the inputs, K07 refuses the start, because the run would treat the values as less than they are.
 - **The same everywhere.** K07 names this class in the plan step, in the dry run and in the declaration. K11 takes the class of the target when that is higher (K11 LLD 3.1). On the way nobody raises or lowers it: what is above the class of an agent step does not get into its session.
-- **What it needs of K06:** `workflow_step` in the request that starts a session (`k06.runtime.v1`, `SessionNew`) gets a required `data_class`, and K06 keeps to it:
+- **What it needs of K06:** the request that starts a session (`k06.runtime.v1`, `SessionNew`) gets the class of the input, which is the highest one of what the input reads, and `workflow_step` gets a required `data_class`, the limit. K06 keeps to both:
   - A class that the catalogue does not have is `k06.invalid.request`; one that the admission of the agent does not have is `k06.forbidden.not_admitted`.
-  - The input counts as this class. The highest class that the session has read begins with it, so a `generate` below it is refused.
+  - The highest class that the session has read begins with that of the input, so a `generate` below it is refused.
   - A plan with a step above it is `k06.forbidden.plan`. So passages above it are left out and counted in `withheld`, as K06 does it already for a plan step (K06 LLD part 2, 4).
   - Among the `data_classes` that the program of the agent gets are only those up to it.
+  - A session that has ended names the highest class that went into it, next to its flags and for the whole output. If it is missing or above the limit, the step fails.
 
   Until K06 has this, no run can start an agent step.
 

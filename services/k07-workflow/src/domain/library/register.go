@@ -70,11 +70,13 @@ func (l *Library) read(text []byte) (*definition.Definition, error) {
 	case !slices.Contains(purpose.Paths, acting):
 		return nil, definition.Problems{{Place: "/purpose", What: "nothing is done for it, only read or learned"}}
 	}
-	ranks := map[string]int{}
-	for _, class := range current.Classes() {
-		ranks[class.ID] = class.Rank
+	installed := definition.Classes{
+		Ranks: map[string]int{}, Allowed: purpose.DataClasses, Unlabelled: current.Unlabelled().ID,
 	}
-	if problems := made.CheckClasses(ranks, purpose.DataClasses); len(problems) > 0 {
+	for _, class := range current.Classes() {
+		installed.Ranks[class.ID] = class.Rank
+	}
+	if problems := made.CheckClasses(installed); len(problems) > 0 {
 		return nil, problems
 	}
 	return made, nil

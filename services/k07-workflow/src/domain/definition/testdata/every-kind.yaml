@@ -3,6 +3,7 @@ name: every-kind
 version: 0.1.0
 description: Orders something and waits for it.
 purpose: act-on-behalf
+inputs_data_class: internal
 inputs:
   order: { type: string, pattern: "^ORD-[0-9]{6}$", title: Number of the order }
   wish: { type: string, maxLength: 500, title: What it is for }
@@ -17,6 +18,7 @@ schemas:
 forms:
   review:
     type: object
+    data_class: internal # the rating
     required: [rating]
     properties:
       rating: { type: integer, minimum: 1, maximum: 5 }
