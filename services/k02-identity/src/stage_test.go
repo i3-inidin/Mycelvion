@@ -42,7 +42,9 @@ const (
   "roles": [{"group": "g-admins", "role": "policy-admins", "area": "works"},
     {"group": "g-audit", "role": "auditors", "area": "trade"},
     {"group": "g-audit", "role": "auditors", "area": "works"}]}],
-  "services": [{"name": "k09-sharepoint", "scopes": ["write:knowledge", "read:knowledge"]}]}`
+  "services": [{"name": "k09-sharepoint", "scopes": ["write:knowledge", "read:knowledge"]}],
+  "audiences": [{"name": "k01", "for": ["k02", "k09"]}, {"name": "k02", "for": ["k03"]},
+    {"name": "k05", "for": ["k02", "k09", "k10"]}, {"name": "k09-sharepoint", "for": ["k10"]}]}`
 	patience = 20 * time.Second
 )
 

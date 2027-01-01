@@ -44,6 +44,8 @@ type Stand struct {
 	tag          string
 	user         string
 	callers      []string
+	// audiences is who gets tokens for whom.
+	audiences []installation.Audience
 	// formed is until when instances that know each other may begin without data, as the operator says it at the
 	// first start (K14 LLD 3.8).
 	formed string
@@ -58,7 +60,7 @@ type Stand struct {
 func New(units *installation.Installation, directory, tag string, callers []string) *Stand {
 	return &Stand{
 		installation: units, directory: directory, tag: tag, callers: callers,
-		user:   fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		audiences: audiences(units, callers), user: fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		formed: time.Now().Add(formation).UTC().Format(time.RFC3339),
 		acting: map[string]*identity.Identity{},
 	}
