@@ -174,7 +174,7 @@ async fn whoever_comes_second_has_the_version_of_the_first() {
     // The journal names what each of them has given back, and not what nobody uses.
     let session = bench.database.open().await;
     let entries = "SELECT entry::jsonb -> 'keys' ->> 1 FROM journal
-        WHERE entry::jsonb @> '{\"operation\": \"rotate\", \"result\": \"ok\"}'";
+        WHERE entry::jsonb @> '{\"operation\": \"rotateKey\", \"result\": \"ok\"}'";
     let entries = session.query_typed(entries, &[]).await.unwrap();
     let named: Vec<String> = entries.iter().map(|row| row.get(0)).collect();
     assert_eq!(named, [versions[0].as_str(); 2]);
