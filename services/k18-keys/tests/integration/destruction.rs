@@ -292,7 +292,8 @@ async fn k17_has_a_ring_destroyed() {
         let (k13, k17) = (unit.caller("k13").await, unit.caller("k17").await);
         let holder = json!({"holder": PERSON, "year": 2026, "retention": "standard"});
         let ring = json!({"purpose": "k13.person", "ring": holder});
-        k13.post("/v1/keys", &ring).await.unwrap();
+        let created = k13.post("/v1/keys", &ring).await.unwrap();
+        let version = created["ref"].as_str().unwrap();
         let order = json!({"ring": RING, "reason": "data_subject_erasure",
             "request": Id::generate(), "hold_checked": Timestamp::now()});
         unit.privacy.holds(&["k13"]);
@@ -308,7 +309,7 @@ async fn k17_has_a_ring_destroyed() {
         let refused = k09.get(&place).await.unwrap_err();
         assert_eq!(refused, "k18.forbidden.rule");
         let fields = json!({"certificate": certificate["id"], "subject": "ring",
-            "keys": [Hash::sha256(FIRST.as_bytes())], "reason": "data_subject_erasure",
+            "keys": [Hash::sha256(version.as_bytes())], "reason": "data_subject_erasure",
             "grade": "N2", "backup_free_from": certificate["backup_free_from"]});
         let entries = unit.kernel.chain.entries("k18.key.destroyed");
         let entries: Vec<_> = entries.iter().map(|one| (&one.run, &one.fields)).collect();

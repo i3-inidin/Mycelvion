@@ -4,14 +4,18 @@ use k18_keys::domain::destruction::Reason;
 use k18_keys::domain::destruction_list::{Extent, Proven};
 use mycelvion_callctx::Call;
 use mycelvion_service::local_installation::catalogue;
+use mycelvion_store::Type;
 use mycelvion_trust::evidence::{self, Entry, Writer};
 use mycelvion_trust::local_kernel::{LocalKernel, Written};
 use mycelvion_wire::{Hash, Id, Timestamp};
 use serde_json::{Value, json};
 
-use crate::destruction::{FIRST, PERSON, RING};
+use crate::destruction::{PERSON, RING};
 use crate::postgres::TestDatabase;
 use crate::running::{watch, watch_in};
+
+/// The key of the ring in the table.
+const KEY: &str = "k13.person/p-01h2xcejqtf2nbrexx3vqjhp41-2026-standard";
 
 const DESTROYED: &str = "k18.key.destroyed";
 
@@ -56,6 +60,17 @@ fn fields(version: &str, extent: Extent, reason: Reason) -> Value {
     fields
 }
 
+/// Returns the reference of the only version of a key.
+async fn only(database: &TestDatabase, key: &str) -> String {
+    let session = database.open().await;
+    let known = "SELECT version FROM keys WHERE key = $1";
+    let found = session.query_typed(known, &[(&key, Type::TEXT)]).await;
+    let [version] = &found.unwrap()[..] else {
+        panic!("not one version of {key}");
+    };
+    format!("{key}@{}", version.get::<_, i32>(0))
+}
+
 /// Lets K13 create the ring in the running unit.
 async fn create_with(database: &TestDatabase) {
     let test = watch(database, async |unit| {
@@ -75,7 +90,8 @@ async fn the_unit_reads_every_epoch_of_the_chain() {
     let kernel = LocalKernel::start_in(database.installation())
         .await
         .unwrap();
-    let erased = fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
+    let version = only(&database, KEY).await;
+    let erased = fields(&version, Extent::Ring, Reason::DataSubjectErasure);
     write(&kernel, erased).await;
     kernel.chain.begin_epoch();
     let test = watch_in(kernel, &database, Vec::new(), async |unit| {
@@ -111,15 +127,20 @@ async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
 
 #[tokio::test]
 async fn nobody_has_a_key_destroyed_or_locked_through_the_chain() {
-    let erasure = || fields(FIRST, Extent::Ring, Reason::DataSubjectErasure);
-    let data = || fields("k09.data/main@1", Extent::Key, Reason::Compromise);
-    let token = Hash::sha256(b"k02.access-token/post-quantum@1");
-    let lock = json!({"key": token, "at": Timestamp::now(), "reason": "halt"});
+    type Says = fn(&str) -> Value;
+    let erasure: Says = |version| fields(version, Extent::Ring, Reason::DataSubjectErasure);
+    let data: Says = |version| fields(version, Extent::Key, Reason::Compromise);
+    let lock: Says = |version| {
+        let key = Hash::sha256(version.as_bytes());
+        json!({"key": key, "at": Timestamp::now(), "reason": "halt"})
+    };
+    let token = "k02.access-token/post-quantum";
     let foreign = "this unit may not write the type";
-    for (unit, kind, entry, reason) in [
-        ("k18-installer", DESTROYED, erasure(), foreign),
-        ("k18-installer", LOCKED, lock, foreign),
-        ("k18", DESTROYED, data(), "destroyed what k18 never does"),
+    let never = "destroyed what k18 never does";
+    for (unit, kind, key, says, reason) in [
+        ("k18-installer", DESTROYED, KEY, erasure, foreign),
+        ("k18-installer", LOCKED, token, lock, foreign),
+        ("k18", DESTROYED, "k09.data/main", data, never),
     ] {
         let database = TestDatabase::new().await;
         // It was just in use, which is enough only while K13 says nothing. This is an answer.
@@ -127,7 +148,8 @@ async fn nobody_has_a_key_destroyed_or_locked_through_the_chain() {
         let kernel = LocalKernel::start_in(database.installation())
             .await
             .unwrap();
-        forge(&kernel, unit, kind, entry);
+        let version = only(&database, key).await;
+        forge(&kernel, unit, kind, says(&version));
         let test = watch_in(kernel, &database, Vec::new(), async |unit| {
             unit.shows(reason).await;
             let k13 = unit.caller("k13").await;

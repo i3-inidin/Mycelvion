@@ -29,8 +29,9 @@ type sessionView struct {
 	UnusedUntil wire.Timestamp `json:"unused_until"`
 	Ends        wire.Timestamp `json:"ends"`
 	// Now is the time by the clock that ends the session; the one of the browser can be wrong.
-	Now   wire.Timestamp `json:"now"`
-	Proof string         `json:"csrf"`
+	Now    wire.Timestamp `json:"now"`
+	Halted []standstill   `json:"halted"`
+	Proof  string         `json:"csrf"`
 }
 
 // glance is what the application may know in between, without the person having done anything.
@@ -51,7 +52,7 @@ type sessionWay struct {
 func (w *sessionWay) show(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	value := cookieOf(request.Original, sessionCookie)
 	found, err := w.sessions.Look(ctx, value)
-	return viewed(value, found, err)
+	return w.viewed(value, found, err)
 }
 
 // glance answers glanceAtSession. It changes nothing and asks nobody but the database of K01.
@@ -66,18 +67,17 @@ func (w *sessionWay) glance(ctx context.Context, request *server.Request) (*serv
 	if err != nil {
 		return nil, err
 	}
-	return server.JSON(http.StatusOK, glance{Session: viewOf(value, found), Messages: count}), nil
+	return server.JSON(http.StatusOK, glance{Session: w.viewOf(value, found), Messages: count}), nil
 }
 
 // goOn answers continueSession.
 func (w *sessionWay) goOn(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	value := cookieOf(request.Original, sessionCookie)
 	found, err := w.sessions.GoOn(ctx, value)
-	return viewed(value, found, err)
+	return w.viewed(value, found, err)
 }
 
-// choose answers chooseArea. It works also when the area is halted in which the person is, but not when the
-// chosen one is.
+// choose answers chooseArea.
 func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var chosen struct {
 		Area wire.Area `json:"area"`
@@ -86,13 +86,11 @@ func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*serv
 		return nil, err
 	}
 	value := cookieOf(request.Original, sessionCookie)
-	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area, func() error {
-		return haltOf(w.halts, request.Call, chosen.Area)
-	})
+	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area)
 	if errors.Is(err, session.ErrForeignArea) {
 		return nil, w.foreign(ctx, request, value)
 	}
-	return viewed(value, found, err)
+	return w.viewed(value, found, err)
 }
 
 // foreign refuses an area that is not one of the person's. K13 learns who it was from their token only, which
@@ -139,18 +137,18 @@ func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*serve
 }
 
 // viewed returns the answer about a session.
-func viewed(value string, found *session.Session, err error) (*server.Answer, error) {
+func (w *sessionWay) viewed(value string, found *session.Session, err error) (*server.Answer, error) {
 	if err != nil {
 		return nil, notOpen(err)
 	}
-	return server.JSON(http.StatusOK, viewOf(value, found)), nil
+	return server.JSON(http.StatusOK, w.viewOf(value, found)), nil
 }
 
-func viewOf(value string, found *session.Session) sessionView {
+func (w *sessionWay) viewOf(value string, found *session.Session) sessionView {
 	return sessionView{
 		Person: found.Person, Area: found.Area, Areas: found.Areas,
 		Connection: found.Connection, SignedIn: wire.At(found.SignedIn),
 		UnusedUntil: wire.At(found.UnusedUntil()), Ends: wire.At(found.Ends), Now: wire.At(found.Now),
-		Proof: session.Proof(value),
+		Halted: standingStill(w.halts, found.Areas), Proof: session.Proof(value),
 	}
 }

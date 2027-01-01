@@ -1,7 +1,10 @@
 //! What an instance does when a restore has brought keys back that it may not simply destroy, and
 //! when the evidence chain says something that it cannot use (K18 LLD 4.8 and 6.2).
 
+use std::sync::atomic::Ordering;
+
 use k18_keys::domain::destruction::{Reason, Subject};
+use k18_keys::domain::destruction_list::Proven;
 use mycelvion_wire::Id;
 use serde_json::json;
 
@@ -73,9 +76,11 @@ async fn the_end_of_a_ring_holds_for_its_earlier_versions() {
     create(&bench).await.unwrap();
     bench.back_up().await;
     destroy(&bench, compromised(FIRST)).await.unwrap();
-    assert_eq!(create(&bench).await.unwrap(), SECOND);
+    // Nobody can count from one version to the next.
+    bench.numbers.store(9, Ordering::Relaxed);
+    create(&bench).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
-    assert_eq!(erased.content.versions, [2]);
+    assert_eq!(erased.content.versions, [9]);
 
     // The copy has only the first version, and its data was to end as well.
     let bench = bench.put_back().await;
@@ -206,15 +211,16 @@ async fn an_answer_that_cannot_be_used_is_not_silence() {
 async fn an_entry_that_cannot_be_used_is_not_kept() {
     let bench = Bench::new(None).await;
     create(&bench).await.unwrap();
-    let mut wrong = destroy(&bench, compromised(FIRST)).await.unwrap();
-    wrong.content.id = Id::generate();
-    wrong.content.subject = Subject::parse(TOKEN).unwrap();
-    bench.evidence.destroyed.lock().unwrap().push(wrong);
+    let mut wrong = destroy(&bench, compromised(FIRST)).await.unwrap().content;
+    wrong.id = Id::generate();
+    wrong.subject = Subject::parse(TOKEN).unwrap();
+    let wrong = Proven::new(&wrong, &wrong.keys().unwrap());
+    bench.evidence.proven.lock().unwrap().push(wrong);
     let refused = code(bench.facade.compare().await);
     assert_eq!(refused.as_deref(), Some("halted.evidence"));
 
     // A new version of the program that knows the entry goes on.
-    bench.evidence.destroyed.lock().unwrap().pop();
+    bench.evidence.proven.lock().unwrap().pop();
     bench.facade.compare().await.unwrap();
     let bench = bench.restart().await;
     bench.sign("k02", TOKEN).await.unwrap();

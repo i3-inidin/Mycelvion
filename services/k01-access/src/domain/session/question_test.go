@@ -134,7 +134,7 @@ func TestATokenIsForTheAreaOfThePerson(t *testing.T) {
 		service, _ := started(k02)
 		go func() { _, _ = service.Open(t.Context(), "value") }()
 		synctest.Wait()
-		if _, err := service.ChooseArea(t.Context(), "value", "works", isOpen); err != nil {
+		if _, err := service.ChooseArea(t.Context(), "value", "works"); err != nil {
 			t.Fatal(err)
 		}
 		token, err := service.Open(t.Context(), "value")
