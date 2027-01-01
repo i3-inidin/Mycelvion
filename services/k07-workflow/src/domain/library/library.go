@@ -91,7 +91,7 @@ type Rights interface {
 	MayStart(ctx context.Context, area wire.Area, entries []Entry) ([]Entry, error)
 }
 
-// Catalogues are the purposes of the installation.
+// Catalogues are the purposes and data classes of the installation.
 type Catalogues interface {
 	Catalogue() (*catalogue.Catalogue, error)
 }

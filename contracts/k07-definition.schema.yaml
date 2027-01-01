@@ -1,7 +1,7 @@
 # K07 workflow definition (contract k07.definition.v1), K07 LLD 2.
 # Definitions are registered in K04 as kind workflow and interpreted by K07. What a schema cannot say, K07
 # checks before it registers one: the order of the steps, and what expressions read (K07 LLD 2.1).
-# Version 0.2.1. Licence: AGPL-3.0-only
+# Version 0.3.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k07-definition.schema.yaml
 title: K07 workflow definition
@@ -34,6 +34,11 @@ properties:
     maxProperties: 50
     propertyNames: { $ref: "#/$defs/Name" }
     additionalProperties: { $ref: "#/$defs/Field" }
+  inputs_data_class:
+    description: >
+      Highest data class of what a run is started with, also by a trigger. Without it the inputs count as
+      content without a label in k03.catalogues.v1 (K07 LLD 8.1)
+    allOf: [{ $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }]
   schemas:
     description: What agents extract, by name; only structured fields (K06 LLD 4.1)
     type: object
@@ -111,6 +116,11 @@ $defs:
     additionalProperties: false
     properties:
       type: { const: object }
+      data_class:
+        description: >
+          Highest data class of what people fill in. Without it that counts as content without a label in
+          k03.catalogues.v1 (K07 LLD 8.1)
+        allOf: [{ $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }]
       description: { type: string, maxLength: 500 }
       required: { type: array, items: { type: string } }
       properties:
@@ -186,7 +196,7 @@ $defs:
     pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$"
   Acting:
     description: What a step needs that acts under a delegation of the person (K07 LLD 3)
-    required: [agent, scopes]
+    required: [agent, scopes, data_class]
     properties:
       agent: { type: string, pattern: "^a-[0-9a-z]{26}$", description: Agent in K02 that the person has delegated to }
       scopes:
@@ -196,6 +206,11 @@ $defs:
         maxItems: 20
         uniqueItems: true
         items: { type: string, pattern: "^(read|write|change|delete|disclose):[a-z0-9][a-z0-9./_-]{0,127}$" }
+      data_class:
+        description: >
+          Highest data class of what goes into the step, and for an agent also of what it may read (K07 LLD
+          8.1). The author declares it, and nothing is assumed when it is missing
+        allOf: [{ $ref: "k03-decision.schemas.yaml#/$defs/DataClass" }]
       retry: { type: integer, minimum: 0, maximum: 1, description: A second attempt after a failed one (ADR-0034) }
       timeout: { $ref: "#/$defs/Duration" }
       next: { $ref: "#/$defs/Next" }
@@ -336,12 +351,13 @@ $defs:
                 record_to:
                   type: object
                   description: Where confirmations go, as one action per batch, never into K15 or K16
-                  required: [agent, scopes]
+                  required: [agent, scopes, data_class]
                   allOf: [{ $ref: "#/$defs/Action" }]
                   unevaluatedProperties: false
                   properties:
                     agent: { $ref: "#/$defs/Acting/properties/agent" }
                     scopes: { $ref: "#/$defs/Acting/properties/scopes" }
+                    data_class: { $ref: "#/$defs/Acting/properties/data_class" }
             reminders: { type: array, maxItems: 5, items: { $ref: "#/$defs/Duration" } }
             deadline: { $ref: "#/$defs/Duration" }
             rate_per_minute: { type: integer, minimum: 10, maximum: 2000, default: 300 }

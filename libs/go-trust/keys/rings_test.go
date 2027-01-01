@@ -78,14 +78,14 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	}
 	_, err = own.OpenDataKey(ctx, key.Key, key.Wrapped, "1")
 	isRefused(t, "the data key", err, "forbidden.destroyed")
-	if first.State != keys.Executed || !strings.Contains(first.Text, string(first.ID)) {
+	if first.State != keys.Executed || !strings.Contains(first.Text, string(first.ID)) || !first.Names(key.Key) {
 		t.Errorf("certificate %+v", first)
 	}
-	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != first {
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again.Text != first.Text {
 		t.Errorf("a repeat gives certificate %v instead of %v, %v", again, first, err)
 	}
 	order.Request = wire.NewID()
-	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != first {
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again.Text != first.Text {
 		t.Errorf("another process gets certificate %v instead of %v, %v", again, first, err)
 	}
 	never := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2027, Retention: "standard"}
@@ -94,7 +94,7 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1"); err != nil || next.Key == key.Key {
+	if next, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1"); err != nil || first.Names(next.Key) {
 		t.Errorf("a ring that is created again has %+v, %v", next, err)
 	}
 }
@@ -127,7 +127,7 @@ func TestARingWhoseKeysWentOneByOneIsProven(t *testing.T) {
 		t.Errorf("certificate %+v, %v", made, err)
 	}
 	order.Request = wire.NewID()
-	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != made {
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again.Text != made.Text {
 		t.Errorf("another process gets certificate %v instead of %v, %v", again, made, err)
 	}
 }

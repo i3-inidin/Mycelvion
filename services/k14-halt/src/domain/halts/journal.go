@@ -93,18 +93,15 @@ func (e *Entry) Content() (kind string, fields any) {
 	}
 }
 
-// noteHalt puts a change of a halt into the journal and returns the name of the change. The halt has
-// another state since then.
+// noteHalt puts a change of a halt into the journal and returns the name of the change.
 func (b *Book) noteHalt(at wire.Timestamp, record *Record, cause Cause, change string) string {
-	name := b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Halt: &HaltChange{
+	return b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Halt: &HaltChange{
 		Halt: record.ID, Change: change, At: at,
 		Scope: record.Scope, Target: record.Target, Effect: record.Effect,
 		Reason: record.Reason.Code, ReasonHash: hashOf(record.Reason.Text), Review: record.ReviewRef,
 		SecondPerson: len(record.Authors) == 2 && record.Authors[1] == cause.Principal,
 		Authority:    cause.Authority, Decision: cause.Decision,
 	}})
-	b.revise(record)
-	return name
 }
 
 // noteRelease puts a change of a release into the journal and returns the name of the change.
@@ -113,7 +110,7 @@ func (b *Book) noteRelease(at wire.Timestamp, record *Record, cause Cause, chang
 	return b.note(record, Entry{At: at, Origin: cause.Origin, Principal: cause.Principal, Release: &change})
 }
 
-// note names an entry after its halt and the number of the change.
+// note names an entry after its halt and the number of the change, which is from now on its revision.
 func (b *Book) note(record *Record, entry Entry) string {
 	record.Changes++
 	entry.Key = string(record.ID) + "/" + strconv.Itoa(record.Changes)

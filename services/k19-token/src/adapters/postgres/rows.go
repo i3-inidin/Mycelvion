@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	readPosition  = "SELECT epoch, number FROM ledger"
+	readPosition  = "SELECT epoch, number, chain FROM ledger"
 	sharePosition = readPosition + " FOR SHARE"
 	// lockStep lets requests for the same plan step wait for each other, before the step has any row.
 	lockStep = "SELECT pg_advisory_xact_lock(hashtextextended($1, 19))"
@@ -39,7 +39,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $
 
 // position reads the row of the ledger.
 func position(ctx context.Context, tx pgx.Tx, statement string) (at ledger.Position, err error) {
-	err = tx.QueryRow(ctx, statement).Scan(&at.Epoch, &at.Number)
+	err = tx.QueryRow(ctx, statement).Scan(&at.Epoch, &at.Number, &at.Chain)
 	return at, err
 }
 
