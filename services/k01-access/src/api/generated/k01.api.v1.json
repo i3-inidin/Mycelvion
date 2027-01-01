@@ -5045,6 +5045,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "justification": {
+      "description": "Empty when K17 knows the decision only from the evidence chain, which never has the words",
       "type": "string"
      },
      "at": {

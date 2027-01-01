@@ -183,7 +183,7 @@ func (h legalHolds) check(ctx context.Context, request *server.Request) (*server
 	}
 	found, err := h.register.Keeping(ctx, wire.Pseudonym(request.Query.Get("pseudonym")))
 	if err != nil {
-		return nil, err
+		return nil, refusal(err)
 	}
 	shown := make([]holdReference, len(found))
 	for index, each := range found {

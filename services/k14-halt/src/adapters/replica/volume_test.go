@@ -97,7 +97,7 @@ func TestEndWithoutVolume(t *testing.T) {
 	delete(c.nodes, "1") // it does not end in order
 	t.Cleanup(ill.heal)
 	ill.hang()
-	if _, err := node.Propose(t.Context(), newOrder("mail/send")); err == nil {
+	if _, err := node.Propose(t.Context(), newOrder("mail-gateway")); err == nil {
 		t.Error("the volume takes nothing, but the order counts")
 	}
 	node.stop()
@@ -130,12 +130,12 @@ func TestVolume(t *testing.T) {
 				}
 				t.Cleanup(c.volumes[ill].heal)
 				trouble(c.volumes[ill])
-				began, order := time.Now(), newOrder("mail/send")
+				began, order := time.Now(), newOrder("mail-gateway")
 				c.eventually("the others take an order", func() bool {
 					_, err := c.nodes[others[0]].Propose(t.Context(), order)
 					return err == nil
 				})
-				c.sees("mail/send", others...)
+				c.sees("mail-gateway", others...)
 				took := time.Since(began).Round(100 * time.Millisecond)
 				if t.Logf("the others go on after %s", took); took > 15*time.Second {
 					t.Error("everything halts after 30 s, so half of that is allowed")
@@ -145,7 +145,7 @@ func TestVolume(t *testing.T) {
 					return err != nil && strings.Contains(err.Error(), "the volume of this node")
 				})
 				c.volumes[ill].heal()
-				c.sees("mail/send", ill)
+				c.sees("mail-gateway", ill)
 			})
 		}
 	}
