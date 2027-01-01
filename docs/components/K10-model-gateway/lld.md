@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (an entry before every call to a provider and one for its end, 3.3, 3.4, 3.6, 6, 7; draft 0.9: event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.11 (masking leaves the lines around passages alone 3.5, 4.1; draft 0.10: an entry before every call to a provider and one for its end, 3.3, 3.4, 3.6, 6, 7; draft 0.9: event about changed rules 5.1; scores for documents 1.2, 2, 3.1, 4; patterns of an area 4.1; what the masking takes and how much it finds 4.1, L10-6, L10-7; measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -194,7 +194,7 @@ The limit of the first part holds for every attempt, and no later pause may be l
 
 ### 3.5 Passages
 
-The gateway puts the passages of `context` into one message of role `user`: right before the last one of that role, or after the instructions if there is none, so it never parts a proposal from its answer. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID, or its number if it has none, and a mark that is random per call, so no passage can end itself or pretend to be another one. Messages of role `system` come only from the caller and only at the beginning.
+The gateway puts the passages of `context` into one message of role `user`: right before the last one of that role, or after the instructions if there is none, so it never parts a proposal from its answer. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID, or its number if it has none, and a mark that is random per call, so no passage can end itself or pretend to be another one. Every model of a call gets the same mark, and masking changes neither these lines nor the ID (4.1). Messages of role `system` come only from the caller and only at the beginning.
 
 ### 3.6 Evidence
 
@@ -253,7 +253,7 @@ Masking replaces each detected value with a stable placeholder per call (`<PERSO
 
 ### 4.1 How it works
 
-- **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay.
+- **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay. The gateway puts the lines around the passages (3.5) there only after the search: the program can take a random mark for a name, and it judges the same mark differently in its two lines. The model would then not know where a passage ends, or could not name it, and an answer that a source has would be missing.
 - **Once for a call.** The gateway asks the program when the first model needs the mask, and every later model gets the same masked version. For a model that needs none it asks nobody.
 - **In every language of the installation.** A text can have several, so the program looks at each text once for every language that the configuration of the installation names (`masking.languages` in `k10.configuration.v1`; without it German and English). All findings count together, and those that overlap are one value. Whatever the program finds besides the five kinds with a name (`PERSON`, `EMAIL`, `PHONE`, `IBAN`, `ADDRESS`) becomes an `ID`. Cities, companies and dates alone stay, because an answer needs them.
 - **What only the installation knows.** Customer, contract or case numbers have a form that only the operator can tell. It is a regular expression in `masking.patterns` of `k10.configuration.v1`, for one area or for all. The gateway looks for it itself, in the same texts and in addition to the program, and what fits becomes an `ID`. The expressions are those of RE2, so no text can make the search slow. With one that cannot be read the gateway does not start: a pattern left out would let personal data go. Patterns alone are no mask; without the program nothing is masked.
@@ -348,7 +348,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Level | Content |
 |---|---|
 | Routing | Every data class against every provider location: a disallowed combination never reaches the adapter |
-| Masking | Labelled test set against the real program, recall per entity type; round trip restoration, also in parts; personal data in every place of a call never reaches the adapter |
+| Masking | Labelled test set against the real program, recall per entity type; round trip restoration, also in parts; personal data in every place of a call never reaches the adapter; the lines around passages stay whatever the program finds |
 | Budget | Reservation refused → cheaper candidate or error; no overspend under concurrency |
 | Steps | A token used twice, also at the same time; every kind of mismatch; a result for every way in which a call can end |
 | Fallback | Simulated provider errors, circuit breaker states |
