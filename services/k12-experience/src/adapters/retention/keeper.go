@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/identity"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/personal"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/reports"
@@ -71,6 +72,8 @@ type Proofs interface {
 
 // Stores ends personal stores; personal.Stores does.
 type Stores interface {
+	// End can be repeated for the same process. It wraps personal.ErrUnproven as long as the store has to wait,
+	// and personal.ErrNoRing when only a later backup of K18 or a person can help.
 	End(ctx context.Context, person wire.Pseudonym, process wire.ID, asked time.Time) error
 }
 
@@ -93,6 +96,8 @@ type Keeper struct {
 	// clear.
 	complete  time.Time
 	strangers int
+	// lost says how many stores stayed in the last night because K18 does not know their keys.
+	lost int
 }
 
 // Attach lets the keeper work as long as the unit runs. It begins as if the last night had been missed.
@@ -104,6 +109,7 @@ func (k *Keeper) Attach(base *unit.Base, bus *events.Bus) error {
 	base.Go("end of retention", k.run)
 	base.Health.AddNotice("retention", k.late)
 	base.Health.AddNotice("unknown people", k.unknown)
+	base.Health.AddNotice("lost rings", k.ringless)
 	return nil
 }
 
@@ -202,21 +208,42 @@ func (k *Keeper) delete(ctx context.Context, holder wire.Pseudonym, find func() 
 }
 
 // leavers ends the personal stores of those who left long enough ago. An answer of K02 that says nothing
-// clear about one person holds up nobody else, but the night is not finished then.
+// clear about one person holds up nobody else, and neither does a ring whose end is not proven yet. But the
+// night is not finished then. A ring that K18 has lost is no reason to repeat it: that can stay so for long, and
+// must not hide that something else fails.
 func (k *Keeper) leavers(ctx context.Context, now time.Time) error {
 	gone, err := k.Store.Leavers(ctx, now.Add(-farewell))
 	if err != nil {
 		return err
 	}
-	var unclear error
+	var waiting error
+	lost := 0
 	for _, each := range gone {
 		err := k.leaver(ctx, each, now)
-		if err != nil && !errors.Is(err, identity.ErrUnclear) {
-			return errors.Join(unclear, err)
+		switch {
+		case errors.Is(err, personal.ErrNoRing):
+			k.Log.Warn("a personal store stays, because K18 does not know its key")
+			lost++
+		case err == nil, errors.Is(err, identity.ErrUnclear), errors.Is(err, personal.ErrUnproven):
+			waiting = errors.Join(waiting, err)
+		default:
+			return errors.Join(waiting, err)
 		}
-		unclear = errors.Join(unclear, err)
 	}
-	return unclear
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.lost = lost
+	return waiting
+}
+
+// ringless says in the health report how many people have left whose ring K18 has lost.
+func (k *Keeper) ringless() error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.lost == 0 {
+		return nil
+	}
+	return fmt.Errorf("K18 does not know the keys of %d personal stores whose people have left", k.lost)
 }
 
 // leaver ends the personal store of somebody, unless a legal hold keeps it. That cannot be undone, and an
