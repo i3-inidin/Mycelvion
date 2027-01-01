@@ -265,7 +265,7 @@ test("after a refusal the page stays although the person is in another area", as
   const told = await watch.explain(refusal);
   assert.deepEqual([told.text, told.reference], ["other_area", refusal.reference]);
   await pass(t, 3 * MINUTE);
-  assert.deepEqual(heard, []);
+  assert.equal(heard.length, 0);
   assert.deepEqual([watch.elsewhere.now(), watch.area.isKnown()], ["latvia", false]);
   const trouble = await watch.changeArea(() => {
     k01.area = "estonia";

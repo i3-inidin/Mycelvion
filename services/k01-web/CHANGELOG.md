@@ -13,7 +13,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - People confirm halts as the second person and end them, but only as they have seen them: if a halt has come back meanwhile, the page says why first. The page says whether that has worked, whether nothing has come of it, or that it is not certain.
 - Everybody sees when something is halted, how far it reaches and since when.
 - People halt what they are responsible for. The page says before what will stop, and afterwards whether the halt is in force, waits for a second person, or may stop nothing because nobody knows its target. Whoever is in another area by now than the page shows learns that, and can go back without losing what they have entered.
-- People confirm halts as the second person and end them. The page says whether that has worked, whether nothing has come of it, or that it is not certain.
 - People who are responsible for halts see them on a page of their own, which also opens when nothing else works. It never says that nothing is halted.
 - The number of new messages is renewed every minute without keeping the session alive, and says how old it is when that does not work.
 - People ask questions and see the answer come about, with its sources, its status and everything that they have to know about it, also which parts were removed later or are held back. They can stop a question.
