@@ -22,8 +22,8 @@ const (
 	payments = "/api/v2/companies/{company}/payments"
 	// accessFile has what somebody has to show who wants something from the ERP system.
 	accessFile = "erp-access"
-	// referenceHeader has the reference that the sender gives a request.
-	referenceHeader = "X-Request-Reference"
+	// ReferenceHeader has the reference that the sender gives a request.
+	ReferenceHeader = "X-Request-Reference"
 	// maxOrder is the most that an order may have, in bytes.
 	maxOrder = 1 << 20
 )
@@ -122,7 +122,7 @@ func (e *erp) create(w http.ResponseWriter, r *http.Request) {
 	defer e.mu.Unlock()
 	made := payment{
 		ID: fmt.Sprintf("P-%d", len(e.books[company])+1), State: "open", Order: wanted,
-		Requests: []string{r.Header.Get(referenceHeader)},
+		Requests: []string{r.Header.Get(ReferenceHeader)},
 	}
 	e.books[company] = append(e.books[company], made)
 	answer(w, http.StatusCreated, made)
@@ -144,7 +144,7 @@ func (e *erp) approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	found := &kept[index]
-	found.Requests = append(found.Requests, r.Header.Get(referenceHeader))
+	found.Requests = append(found.Requests, r.Header.Get(ReferenceHeader))
 	if found.State != "open" {
 		refuse(w, http.StatusConflict, "the payment was approved before")
 		return

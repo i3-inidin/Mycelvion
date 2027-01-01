@@ -165,10 +165,24 @@ impl Facade {
             known = self.destructions.signed(&id, &signature).await?;
         }
         if known.evidence.is_none() {
-            let place = self.evidence.destroyed(&known).await?;
+            let versions = self.held_by(&known.content).await?;
+            let place = self.evidence.destroyed(&known, &versions).await?;
             known = self.destructions.proven(&id, &place).await?;
         }
         Ok(known)
+    }
+
+    /// Returns the versions for which a destruction holds. The end of a whole ring also holds for
+    /// those that were destroyed before it, maybe for another reason, because a restore can bring
+    /// them back. A repeat finds the same ones: no version gets a lower number later.
+    async fn held_by(&self, content: &Content) -> Result<Vec<KeyRef>, Refusal> {
+        if matches!(content.subject, Subject::Key(_)) {
+            return content.keys().map_err(defect);
+        }
+        let last = content.versions.iter().max().copied();
+        let mut versions = self.table.all(&content.subject.key()).await?;
+        versions.retain(|version| version.version() <= last);
+        Ok(versions)
     }
 
     /// Lets the key store destroy the versions that it still has. One that it does not have counts

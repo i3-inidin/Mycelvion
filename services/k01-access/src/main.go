@@ -38,6 +38,10 @@ import (
 // dataPurpose is the key purpose of what the unit keeps in its database.
 const dataPurpose = "k01.data"
 
+// haltsPerMinute is how often a person can ask for halts, order or end one with one client: more than anybody
+// needs, so it is no setting.
+const haltsPerMinute = 120
+
 // What is set when the image is built: the version, and the digest of the web application in the image.
 var (
 	version           = "development"
@@ -185,6 +189,7 @@ func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
 	limits := limit.New(postgres.NewCounts(p.database), map[limit.Kind]int{
 		limit.Calls:     settings.Number("CALLS_PER_MINUTE", 600, 1, 100_000),
 		limit.Questions: settings.Number("QUESTIONS_PER_MINUTE", 60, 1, 10_000),
+		limit.Halts:     haltsPerMinute,
 	})
 	provider, err := openid.New(tokens.Endpoint{Calls: p.calls, Address: k02}, verifier, api.Catalogue)
 	if err != nil {
@@ -195,6 +200,7 @@ func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
 	return api.Services{
 		Identity:   p.kernel.Client(api.IdentityProvider(k02)),
 		Directory:  p.kernel.Client(api.DirectoryProvider(settings.Address("K02_DIRECTORY_ADDRESS"))),
+		Agents:     p.calls,
 		Components: components(p.base, p.kernel),
 		SignIns:    signin.New(verifier.Issuer, provider, postgres.NewAttempts(p.database, p.box), sessions),
 		Sessions:   sessions, Limits: limits, Messages: p.messages, Refusals: p.kernel.Evidence(),
