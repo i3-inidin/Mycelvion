@@ -74,7 +74,7 @@ func (c *Chain) hear(placed []Placed) {
 		return
 	}
 	for _, each := range placed {
-		c.note(each)
+		c.hearChange(each)
 	}
 	if !slices.ContainsFunc(placed, c.confirms) {
 		return
@@ -89,8 +89,9 @@ func (c *Chain) hear(placed []Placed) {
 	c.waits, c.doubtful = false, nil
 }
 
-// note remembers a checkpoint when an entry says that K18 does not confirm it.
-func (c *Chain) note(placed Placed) {
+// hearChange remembers a checkpoint when an entry says that K18 does not confirm it, and forgets it when the entry says
+// that K18 does.
+func (c *Chain) hearChange(placed Placed) {
 	if placed.Entry.Type != keyChange {
 		return
 	}
@@ -100,10 +101,15 @@ func (c *Chain) note(placed Placed) {
 		Root      wire.Hash `json:"root"`
 		Confirmed bool      `json:"confirmed"`
 	}
-	if err := json.Unmarshal(placed.Entry.Fields, &said); err != nil || said.Confirmed {
+	if err := json.Unmarshal(placed.Entry.Fields, &said); err != nil {
 		return // K13 has checked the fields before it took the entry
 	}
-	c.distrust(Signed{said.Epoch, said.Size, said.Root})
+	tree := Signed{said.Epoch, said.Size, said.Root}
+	if said.Confirmed {
+		c.forget(tree)
+		return
+	}
+	c.distrust(tree)
 }
 
 // distrust remembers a checkpoint that K18 does not confirm and that an epoch has begun after.
@@ -113,6 +119,15 @@ func (c *Chain) distrust(tree Signed) {
 	if !slices.Contains(c.doubtful, tree) {
 		c.doubtful = append(c.doubtful, tree)
 	}
+}
+
+// forget ends the doubt about some checkpoints, or about all if none is named.
+func (c *Chain) forget(trees ...Signed) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.doubtful = slices.DeleteFunc(c.doubtful, func(each Signed) bool {
+		return len(trees) == 0 || slices.Contains(trees, each)
+	})
 }
 
 // confirms reports whether an entry says that two people have released a halt of the installation after the epoch

@@ -185,7 +185,7 @@ func TestTheTwoPeopleReadOfACheckpointWithoutARecord(t *testing.T) {
 				next := over.restored(t, 2, truth)
 				running, stop := start(t, next)
 				time.Sleep(time.Second)
-				write(t, running, goneOn(t, isConfirmed))
+				write(t, running, goneOn(t, chain.Signed{Epoch: 1, Size: 3, Root: wire.SHA256(nil)}, isConfirmed))
 				for range 2 {
 					waits(t, running, "a", true)
 					if text := running.Confirmed().Error(); strings.Contains(text, doubt) == isConfirmed {
@@ -203,10 +203,10 @@ func TestTheTwoPeopleReadOfACheckpointWithoutARecord(t *testing.T) {
 }
 
 // goneOn returns the entry about a checkpoint by a locked key from which the signing has gone on.
-func goneOn(t *testing.T, isConfirmed bool) intake.Draft {
+func goneOn(t *testing.T, from chain.Signed, isConfirmed bool) intake.Draft {
 	t.Helper()
 	said, err := wire.Canonical(map[string]any{
-		"epoch": 1, "size": 3, "root": wire.SHA256(nil), "confirmed": isConfirmed,
+		"epoch": from.Epoch, "size": from.Size, "root": from.Root, "confirmed": isConfirmed,
 	})
 	if err != nil {
 		t.Fatal(err)

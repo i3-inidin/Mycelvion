@@ -115,8 +115,10 @@ func (c *Chain) found(ctx context.Context) error {
 }
 
 // lost returns what is left of this epoch and what is not. It returns an error when nothing is lost, or when what
-// is left is not what was written.
+// is left is not what was written. It asks about the checkpoints anew: K18 can confirm now what it did not confirm when
+// an epoch could not begin before.
 func (c *Chain) lost(ctx context.Context) (beginning, error) {
+	c.forget()
 	if err := c.trace(ctx); err != nil {
 		return beginning{}, err
 	}

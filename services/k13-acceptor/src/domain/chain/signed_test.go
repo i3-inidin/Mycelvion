@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -189,11 +190,7 @@ func TestTheLastCheckpointIsNeededOnlyAfterAStart(t *testing.T) {
 // way out of a loss stays open.
 func TestAnEpochBeginsAlsoWhenK18HasNoRecord(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		over := four(t)
-		over.signs(0, 1, 4)
-		over.signed.refusal = chain.ErrUnrecorded
-		over.loses(2, 2)
-		over.may = permission(2)
+		over := unrecorded(t)
 		running, stop := start(t, over)
 		defer stop()
 		if epoch, head := running.Position(); epoch != 2 || head.Size != 1 {
@@ -206,5 +203,61 @@ func TestAnEpochBeginsAlsoWhenK18HasNoRecord(t *testing.T) {
 		for _, size := range []string{"of 1 entries of epoch 1", "of 4 entries of epoch 1"} {
 			names(t, running, size) // the first is about what came back, and the other one about lost entries
 		}
+	})
+}
+
+// unrecorded returns a state that lacks entries and may begin an epoch. K18 has no record of the last checkpoint.
+func unrecorded(t *testing.T) *state {
+	t.Helper()
+	over := four(t)
+	over.signs(0, 1, 4)
+	over.signed.refusal = chain.ErrUnrecorded
+	over.loses(2, 2)
+	over.may = permission(2)
+	return over
+}
+
+// isSilent checks that an administrator reads of no checkpoint without a record while the epoch waits.
+func isSilent(t *testing.T, running *chain.Chain) {
+	t.Helper()
+	if notice := running.Confirmed(); notice == nil || strings.Contains(notice.Error(), "K18 has no record") {
+		t.Errorf("an administrator reads %v", notice)
+	}
+}
+
+// The signer has not written yet that it goes on from the checkpoint. When it has, and K18 does confirm it by then,
+// that counts.
+func TestAnotherStartNamesACheckpointWithoutARecordAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		over := unrecorded(t)
+		_, stop := start(t, over)
+		stop()
+		running, stop := start(t, over.next)
+		defer stop()
+		names(t, running, "K18 has no record of the checkpoint of 4 entries of epoch 1")
+		write(t, running, goneOn(t, over.signed.trees[1].Signed, true))
+		isSilent(t, running)
+	})
+}
+
+// K18 gets a newer state while the epoch cannot begin.
+func TestWhatK18ConfirmsLaterIsNotNamed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		over := unrecorded(t)
+		next := over.successor()
+		over.next, next.chance = next, 1
+		running, stop := start(t, over)
+		defer stop()
+		time.Sleep(5 * time.Second)
+		if epoch, _ := running.Position(); epoch != 1 {
+			t.Fatalf("epoch %d has begun without its stores", epoch)
+		}
+		over.set(func() { over.signed.refusal = nil })
+		next.set(func() { next.chance = 0 })
+		time.Sleep(2 * time.Second)
+		if epoch, _ := running.Position(); epoch != 2 {
+			t.Fatalf("epoch %d", epoch)
+		}
+		isSilent(t, running)
 	})
 }
