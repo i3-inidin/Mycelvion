@@ -290,6 +290,8 @@ Controller with 2 instances, which share the work on triggers by locks in the da
 | Design | Code | Reason |
 |---|---|---|
 | Sessions of all modes | Only tests begin and end (3.1). What the agent of a test can do is there, with its transcript, but nothing calls it yet: `k06-proxy`, the agent program, triggers and every other session answer `not_built` | Built next, in small steps |
+| What the definition of the agent does not allow is refused at the step of a test, so that K08 sees it (3.1) | A data class that the definition does not name, and a model call with a lower class than what the session has read, are refused at the plan. The transcript does not have them | With the data class of a session |
+| The transcript says who has refused a step (3.1) | When K11 denies before its rulebook, for example because it does not know the purpose, the transcript has `other` without the reason | The contract has no member for it yet |
 | A runtime makes the sandboxes (1.1) | There is only the port, so no agent runs | Nobody has decided which runtime the platform has. Nothing stands in for it |
 | What a session leaves open is closed (2, step 8) | Only its sandbox, because a test has nothing else | With the other modes |
 | The end of retention after 30 days (7) | Only for tests, after a day | With the other modes |
