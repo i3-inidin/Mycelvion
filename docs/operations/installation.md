@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.7 (TLS proxy in front of K01, R-04; draft 0.6: what a halt of the key of the checkpoints does, section 4; draft 0.5: one order from the empty installation to the first decision, with who does what and how they see that it has worked, section 2; what is still open, 2.3; connections of the database server, R-03; roles, R-09; package and machines, R-17, R-18; results of the readiness check, event transport and R-16, section 3) |
+| **Status** | Draft |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld-operations.md)) |
 

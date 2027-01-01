@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.3 (what K02 does on a halt; interfaces as built; who acts on a halt by itself) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K14, I-03; analysis 3 (Actarius: halting is not denying); [K13 LLD](../K13-evidence-chain/lld.md) 3.2, [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |

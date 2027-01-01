@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (interfaces) |
+| **Status** | Draft |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K16, I-12; [ADR-0007](../../decisions/ADR-0007.md), [ADR-0009](../../decisions/ADR-0009.md), [ADR-0013](../../decisions/ADR-0013.md), [ADR-0017](../../decisions/ADR-0017.md) (O-02); [K10 HLD](../K10-model-gateway/hld.md) |
 | **LLD** | [lld.md](lld.md) |

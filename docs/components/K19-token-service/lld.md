@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (origin of every claim 1, order of the checks 3, one use 4, revocations and the list for verifiers 5, epochs and what a restore loses 6, ledger 7, errors 8, threats 10, deviations 12; retry of idempotent unresolved writes, ADR-0034; plan steps, 180 s cap, retry, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Status** | Draft |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k19-action-token.openapi.yaml`](../../../contracts/k19-action-token.openapi.yaml), [`k19-action-token.schema.yaml`](../../../contracts/k19-action-token.schema.yaml), [`k19-events.asyncapi.yaml`](../../../contracts/k19-events.asyncapi.yaml), [`k19-errors.yaml`](../../../contracts/k19-errors.yaml); the decision of K11 it verifies: contract `k11.decision.v1` ([K11 LLD](../K11-action-gateway/lld.md) 3.3); evidence types `h.token.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
