@@ -55,6 +55,8 @@ type Execution struct {
 	BlockReason string
 	// Contradicted says that the tool has confirmed what the guardian has never sent (Against).
 	Contradicted bool
+	// Doubted says that this attempt has done nothing, but that the first one of the step may have (Following).
+	Doubted bool
 	// ResolvedBy is who has found out an outcome that nobody knew, as h.execution says it.
 	ResolvedBy string
 	Guarantee  installation.Guarantee
@@ -89,17 +91,30 @@ type Receipt struct {
 }
 
 // End returns how the attempt of the plan step ends with the execution (K11 LLD 3.5). Where tool and guardian
-// contradict each other, a second attempt would hide it, so it has to wait for somebody who looks.
+// contradict each other, a second attempt would hide it, so it has to wait for somebody who looks. Nothing
+// follows a second attempt.
 func (e Execution) End() declaration.End {
 	return declaration.End{
-		Result: declaration.Result(e.State), Reason: e.Reason, Params: e.Declared.Params,
-		Repeatable: e.State == Unresolved && e.Guarantee == installation.Idempotent && !e.Contradicted,
+		Result: declaration.Result(e.State), Reason: e.Reason,
+		Action: e.Declared.Action, Tool: e.Declared.Tool, Params: e.Declared.Params,
+		Repeatable: e.State == Unresolved && e.Guarantee == installation.Idempotent && !e.Contradicted &&
+			e.Declared.Attempt.Number == 1,
 	}
 }
 
 // Counts reports whether the action uses up its room in the limits of K16. One that may have taken place
-// does.
-func (e Execution) Counts() bool { return e.State == Done || e.State == Unresolved }
+// does, but the second attempt does not count for the first one, which has counted already.
+func (e Execution) Counts() bool { return e.State == Done || e.State == Unresolved && !e.Doubted }
+
+// Following returns the outcome of a second attempt when the first one may have acted. The tool takes both for
+// one action, so as long as nobody knows what the first one did, nobody knows it of the action, although this
+// attempt has done nothing. Reason and BlockReason still say what became of it.
+func (e Execution) Following() Execution {
+	if e.State == Failed || e.State == Blocked {
+		e.State, e.Doubted = Unresolved, true
+	}
+	return e
+}
 
 // unsent returns the execution with the outcome that nothing has reached the tool.
 func (e Execution) unsent(reason string) Execution {

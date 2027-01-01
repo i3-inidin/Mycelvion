@@ -1,4 +1,5 @@
-// Stand-in for K03: it decides as the test says. What the test does not allow is denied.
+// Stand-in for K03: it decides as the test says. What the test does not allow is denied, and so is what the real
+// K03 denies in every installation because of the purpose.
 
 package trusttest
 
@@ -9,12 +10,15 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -29,6 +33,10 @@ type Asked struct {
 	Caller string
 	// Subject and Acting come from the forwarded token.
 	Subject, Acting wire.Pseudonym
+	// Purpose is that of the call.
+	Purpose string
+	// Denied is why the purpose rules this question out, or nothing. Then it is denied, whatever the test allows.
+	Denied string
 }
 
 // Rules decides about access.
@@ -42,6 +50,8 @@ type Rules struct {
 	asked     []Asked
 	failure   string
 	published []byte
+	// shipped is what published says.
+	shipped *catalogue.Catalogue
 }
 
 // startRules starts the stand-in; it denies everything.
@@ -53,14 +63,20 @@ func startRules(kernel *Kernel) *Rules {
 	if err := json.Unmarshal(shippedCatalogues, &shipped); err != nil {
 		kernel.t.Fatal(err)
 	}
-	rules := &Rules{catalogue: servicetest.Catalogue(kernel.t, "k03"), published: shipped.Content}
+	known, err := catalogue.Read(shipped.Content)
+	if err != nil {
+		kernel.t.Fatal(err)
+	}
+	rules := &Rules{
+		catalogue: servicetest.Catalogue(kernel.t, "k03"), published: shipped.Content, shipped: known,
+	}
 	rules.Address = kernel.serve("k03", decision.Contract, server.Handlers{
 		"decide": rules.decide, "decideBatch": rules.decideBatch, "getCatalogues": rules.getCatalogues,
 	})
 	return rules
 }
 
-// Allow sets what is allowed from now on.
+// Allow sets what is allowed from now on, as far as the purpose of a question does not rule it out.
 func (r *Rules) Allow(allows func(Asked) bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -88,10 +104,36 @@ func (r *Rules) answer(request *server.Request, question decision.Question) (boo
 	if r.failure != "" {
 		return false, r.catalogue.New(r.failure)
 	}
-	token := request.Call.Token
-	asked := Asked{question, request.Call.Caller, token.Subject, token.Acting()}
+	call := request.Call
+	asked := Asked{
+		Question: question, Caller: call.Caller, Subject: call.Token.Subject, Acting: call.Token.Acting(),
+		Purpose: call.Purpose, Denied: r.ruledOut(&call, question),
+	}
 	r.asked = append(r.asked, asked)
-	return r.allows != nil && r.allows(asked), nil
+	return asked.Denied == "" && r.allows != nil && r.allows(asked), nil
+}
+
+// ruledOut says why no person and no agent gets what a question is about under its purpose, or nothing. An
+// installation can narrow the shipped purposes and never widen them, so this holds everywhere: step 1 of a
+// decision, which knows no system.*, and the shipped rules baseline.purpose.* (K03 LLD 3.1 and 6). The one for
+// agent-test is left out, because only the tests of K08 and K06 need it.
+func (r *Rules) ruledOut(call *callctx.Call, question decision.Question) string {
+	purpose, known := r.shipped.Purpose(call.Purpose)
+	if !known {
+		return "K03 knows no purpose " + call.Purpose
+	}
+	if _, acts := call.Token.Agent(); acts && !purpose.AgentsAllowed {
+		return "no agent acts under " + purpose.ID
+	}
+	component, _, _ := strings.Cut(call.Caller, "-")
+	if (component == "k11" || component == "k19") && !slices.Contains(purpose.Paths, "h") {
+		return "nothing acts under " + purpose.ID
+	}
+	class, classified := question.Resource.Attributes["data_class"].(string)
+	if classified && !slices.Contains(purpose.DataClasses, class) {
+		return purpose.ID + " is not for the data class " + class
+	}
+	return ""
 }
 
 // decide answers one question.

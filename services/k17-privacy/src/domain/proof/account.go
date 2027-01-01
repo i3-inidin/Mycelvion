@@ -15,7 +15,8 @@ import (
 const afterRestore = "A backup from before this erasure can have data of the person until it expires. If one is " +
 	"put back, the components erase again what they have confirmed for this request. An installation that has " +
 	"lost the request as well does not know of it any more; then this package shows that the erasure was carried " +
-	"out and has to be carried out again."
+	"out and has to be carried out again. A key with nothing_held is one of which the key service knew nothing. " +
+	"If a restore of it had lost the key before, a later backup can bring the key back."
 
 // account is the request as the package has it.
 type account struct {

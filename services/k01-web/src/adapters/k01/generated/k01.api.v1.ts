@@ -1,5 +1,5 @@
 // @generated from contracts/common.yaml contracts/k01-api.agents.yaml contracts/k01-api.halts.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k01-api.self-service.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.agents.schemas.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k12-experience.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k16-budget.schemas.yaml contracts/k17-privacy.schemas.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py
-// The types of k01.api.v1, version 0.19.0.
+// The types of k01.api.v1, version 0.20.0.
 
 /** What goes into every operation and what comes back. */
 export interface Operations {
@@ -985,13 +985,23 @@ export interface DestroyedKey {
   /**
    * waiting: K18 has not answered yet. requested, executed, complete and failed are the states of
    * the certificate: an executed key is in backups until backup_free_from, a complete one in none
-   * any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.
+   * any more. The request waits for K18 until the certificate has its `evidence` as well.
+   * nothing_held: K18 knows of no such key, neither one that is there nor one that it has
+   * destroyed. A restore of K18 before the erasure can have lost it. refused_legal_hold: a legal
+   * hold keeps it. contradicted: K18 has given the certificate that is named here, which has no
+   * evidence, and has said since that there never was such a key. The request stays open, and
+   * somebody has to look.
    */
-  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold";
+  readonly state: "waiting" | "requested" | "executed" | "complete" | "failed" | "nothing_held" | "refused_legal_hold" | "contradicted";
   /** Destruction certificate of K18 */
   readonly certificate?: Id;
   readonly executed?: Timestamp;
   readonly backup_free_from?: Timestamp;
+  /**
+   * The entry k18.key.destroyed. Until it is there, a restore of K18 could bring the key back
+   * without anybody noticing.
+   */
+  readonly evidence?: EvidenceRef;
 }
 
 /** One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022) */

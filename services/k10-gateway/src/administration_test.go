@@ -271,11 +271,11 @@ func TestQualityResultsDecideTheState(t *testing.T) {
 		t.Errorf("the runner reads %+v (%s)", models, code)
 	}
 
-	first.Version = "2027-01"
-	var after catalogue.Model
-	if _, code := k01.call("changeModel", client.Input{
-		Path: map[string]string{"model": first.ID}, Header: based(3), Body: first,
-	}, &after); code != "" || after.State != catalogue.Measuring || len(after.Quality) != 0 {
-		t.Errorf("a new version: %q, %+v", code, after)
+	// The next version is another entry, and what the first one has reached does not count for it.
+	first.ID, first.ProviderModel, first.Version = "example/large-2027", "example/large", "2027-01"
+	var next catalogue.Model
+	if _, code := k01.call("addModel", client.Input{Header: fresh(), Body: first}, &next); code != "" ||
+		next.State != catalogue.Measuring || len(next.Quality) != 0 {
+		t.Errorf("a new version: %q, %+v", code, next)
 	}
 }

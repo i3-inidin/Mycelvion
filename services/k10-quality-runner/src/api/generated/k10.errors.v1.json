@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k10-errors.yaml by tools/contracts/generate.py",
  "contract": "k10.errors.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "all"
  ],
@@ -110,6 +110,15 @@
    "reaction": "abort",
    "person_message": "changed_meanwhile",
    "admin_message": "Somebody changed the entry after it was read. Nothing was changed now. Read it again and decide whether the change is still right.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.needs_new_entry",
+   "status": 409,
+   "title": "Needs a new entry",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The address, program, family and location of a provider cannot change, nor can the provider, name or version of a model: what K04 has admitted would hold for something else (K10 LLD 5.1). Add a new provider or model, have it admitted in K04, name it in the routing rules, and withdraw the old one.",
    "alert": "none"
   },
   {

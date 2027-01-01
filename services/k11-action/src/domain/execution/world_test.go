@@ -5,6 +5,7 @@ package execution_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"log/slog"
 	"slices"
 	"testing"
@@ -268,6 +269,18 @@ func (w *world) Release(context.Context, wire.ID) { _ = w.ask("release") }
 
 func (w *world) Declaration(context.Context, wire.ID) (declaration.Declaration, error) {
 	return w.declared, w.ask("declaration")
+}
+
+func (w *world) Execution(context.Context, wire.ID) (execution.Execution, error) {
+	err := w.ask("execution")
+	if w.known == nil {
+		return execution.Execution{}, declaration.ErrUnknown
+	}
+	return *w.known, err
+}
+
+func (w *world) Parameters(context.Context, wire.ID) (jsontext.Value, error) {
+	return []byte(toBen), w.ask("parameters")
 }
 
 func (w *world) Known(context.Context, string, string) (execution.Execution, bool, error) {
