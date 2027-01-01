@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -21,6 +22,10 @@ import (
 const purpose = "k12.user"
 
 var (
+	// ErrUnproven is wrapped when K18 has accepted the end of a ring and the evidence chain does not have it yet.
+	ErrUnproven = errors.New("the end of the ring is not proven yet")
+	// ErrNoRing is wrapped when K18 does not know the key of a store, because a restore has lost it.
+	ErrNoRing = errors.New("K18 does not know the key of the store")
 	// errDeleted is returned when somebody deletes an entry in the moment in which it is added twice.
 	errDeleted = errors.New("the entry was deleted while it was added")
 	// errLost is returned for a store that nobody can ever open again. It is deleted then.
@@ -232,12 +237,27 @@ func (s *Stores) Delete(ctx context.Context, person wire.Pseudonym, id wire.ID) 
 
 // End destroys the ring of a person and deletes their store. No token is needed for that, because
 // nothing is opened. The process stands for it in K18, and asked is when K17 said that no legal hold
-// covers the person; K18 asks once more. A ring that is not there any more is as good as destroyed.
+// covers the person; K18 asks once more. The store goes only when the evidence chain has the end of its key:
+// otherwise a backup of K18 can bring the key back, and nobody but K12 would ask again (K18 LLD 6.2). That is
+// so until K18 has written its entry, and when a restore has lost the ring or the newest version of its key.
 func (s *Stores) End(ctx context.Context, person wire.Pseudonym, process wire.ID, asked time.Time) error {
-	order := keys.Destruction{Reason: "retention_end", Request: process, Checked: asked}
-	_, err := s.keys.DestroyRing(ctx, keys.Ring{Purpose: purpose, Holder: person}, order)
-	if refused, known := client.Received(err); err != nil && (!known || !refused.HasReason("invalid.not_found")) {
+	store, found, err := s.rows.Personal(ctx, person)
+	if err != nil || !found {
 		return err
+	}
+	order := keys.Destruction{Reason: "retention_end", Request: process, Checked: asked}
+	made, err := s.keys.DestroyRing(ctx, keys.Ring{Purpose: purpose, Holder: person}, order)
+	if refused, known := client.Received(err); known && refused.HasReason("invalid.not_found") {
+		return fmt.Errorf("%w: %w", ErrNoRing, err)
+	}
+	if err != nil {
+		return err
+	}
+	if !made.Names(store.Key) {
+		return fmt.Errorf("%w: its certificate names only others", ErrNoRing)
+	}
+	if made.Evidence == (wire.EvidenceRef{}) {
+		return fmt.Errorf("%w: its state is %.20q", ErrUnproven, made.State)
 	}
 	return s.rows.DeletePersonal(ctx, person, process)
 }
