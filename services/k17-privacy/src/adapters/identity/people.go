@@ -29,15 +29,29 @@ func Provider(address string) client.Provider {
 	return provider
 }
 
+// Losses knows what the database lacks since a restore; postgres.Losses does.
+type Losses interface {
+	// Lacks reports whether that can be something of one of the kinds about a person whom K02 has erased.
+	Lacks(ctx context.Context, area wire.Area, person wire.Pseudonym, kinds []string) (bool, error)
+}
+
 // People asks K02 about people.
 type People struct {
 	calls     *client.Client
+	losses    Losses
 	catalogue *problem.Catalogue
 }
 
 // NewPeople returns the people that K02 knows. The client is one for Provider.
-func NewPeople(calls *client.Client, catalogue *problem.Catalogue) *People {
-	return &People{calls, catalogue}
+func NewPeople(calls *client.Client, losses Losses, catalogue *problem.Catalogue) *People {
+	return &People{calls, losses, catalogue}
+}
+
+// named are the people whom somebody names in an area, and the kinds of losses that this can make up for.
+type named struct {
+	area    wire.Area
+	lost    []string
+	persons []wire.Pseudonym
 }
 
 // facts is what K02 says about somebody.
@@ -57,9 +71,15 @@ func (f facts) belongs(area wire.Area) bool {
 	return slices.Contains(f.Areas, area) || f.State == "deprovisioned" && len(f.Areas) == 0
 }
 
-// Check returns k17.invalid.person unless all of them are people of the area that K02 has not erased.
-// The error names the place in the list and not the person, because errors are logged.
-func (p *People) Check(ctx context.Context, area wire.Area, persons ...wire.Pseudonym) error {
+// isErased says whether K02 has erased a person and kept only their pseudonym.
+func (f facts) isErased() bool { return f.Kind == "person" && f.State == "erased" }
+
+// Check returns k17.invalid.person unless all of them are people of the area that K02 has not erased. Somebody whom it
+// has erased can be named all the same if the database of K17 lacks something of the kinds in lost since a restore: it
+// can have been about them. The error names the place in the list and not the person, because errors are logged, and
+// it is the same for somebody who is erased and somebody whom nobody knows.
+func (p *People) Check(ctx context.Context, area wire.Area, lost []string, persons ...wire.Pseudonym) error {
+	asked := named{area, lost, persons}
 	ctx, cancel := callctx.OnOwnAccount(ctx)
 	defer cancel()
 	var asking sync.WaitGroup
@@ -69,7 +89,7 @@ func (p *People) Check(ctx context.Context, area wire.Area, persons ...wire.Pseu
 	for range min(parallel, len(persons)) {
 		asking.Go(func() {
 			for place := range places {
-				if err := p.check(ctx, area, persons, place); err != nil {
+				if err := p.check(ctx, asked, place); err != nil {
 					once.Do(func() { failure = err })
 					cancel()
 				}
@@ -85,8 +105,8 @@ func (p *People) Check(ctx context.Context, area wire.Area, persons ...wire.Pseu
 }
 
 // check asks K02 about one person of the list.
-func (p *People) check(ctx context.Context, area wire.Area, persons []wire.Pseudonym, place int) error {
-	person := persons[place]
+func (p *People) check(ctx context.Context, asked named, place int) error {
+	person := asked.persons[place]
 	var found facts
 	path := map[string]string{"principal": string(person)}
 	_, err := p.calls.Call(ctx, "getFacts", client.Input{Path: path}, &found)
@@ -100,10 +120,15 @@ func (p *People) check(ctx context.Context, area wire.Area, persons []wire.Pseud
 		return p.catalogue.New("internal.bad_response",
 			problem.WithCause(fmt.Errorf("k02 answered about somebody else than person %d", place+1)))
 	}
-	if !found.belongs(area) {
-		return p.refuse(place)
+	if found.belongs(asked.area) {
+		return nil
 	}
-	return nil
+	if found.isErased() && len(asked.lost) > 0 {
+		if lacks, err := p.losses.Lacks(ctx, asked.area, person, asked.lost); lacks || err != nil {
+			return err
+		}
+	}
+	return p.refuse(place)
 }
 
 // refuse says which of the people cannot be named.

@@ -31,6 +31,19 @@ const (
 	ProposedHold = "proposed_hold"
 )
 
+// MadeUpBy returns the kinds of losses that a request can make up for although K02 has erased the person. Only an
+// erasure can: K02 comes first in it, so one that the database lacks can have stopped before the others had erased.
+func MadeUpBy(kind requests.Kind) []string {
+	if kind != requests.Erasure {
+		return nil
+	}
+	return []string{string(kind)}
+}
+
+// MadeUpByHold returns those that a new legal hold can make up for. A hold that does not name K02 goes on keeping what
+// the other holders have when K02 has erased the person.
+func MadeUpByHold() []string { return []string{LegalHold, ProposedHold} }
+
 const (
 	// overlap is read again in every comparison, because the clock of K17 is not that of the evidence chain.
 	overlap = 24 * time.Hour
