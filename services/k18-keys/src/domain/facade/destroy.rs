@@ -112,7 +112,7 @@ impl Facade {
     }
 
     /// Locks the versions that the record names, for good.
-    async fn begin(
+    pub(super) async fn begin(
         &self,
         order: &DestroyOrder,
         record: &mut Record,
@@ -137,9 +137,10 @@ impl Facade {
             evidence: None,
         };
         self.destructions.begin(&begun).await?;
-        // When the same process asks twice at the same time, the first call counts.
+        // When the same process asks twice at the same time, the first call counts. The certificate
+        // says which versions that were.
         let known = self.destructions.asked(&order.subject, &order.request);
-        let missing = || Refusal::Defect(format!("no destruction of {}", order.subject).into());
+        let missing = || Refusal::Defect(format!("no destruction for {}", order.request).into());
         known.await?.ok_or_else(missing)
     }
 
@@ -168,14 +169,21 @@ impl Facade {
         Ok(known)
     }
 
-    /// Lets the key store destroy the versions that it still has.
+    /// Lets the key store destroy the versions that it still has. One that it does not have counts
+    /// as destroyed, so it has to show first that it is the store of these keys.
     async fn remove(&self, content: &Content) -> Result<(), Refusal> {
+        let mut left = Vec::new();
         for reference in content.keys().map_err(defect)? {
             let found = self.table.version(&reference).await?;
-            if let Some(version) = found.filter(|version| version.destroyed_at.is_none()) {
-                self.check_store(&version)?;
-                self.store.destroy(&version).await?;
-            }
+            left.extend(found.filter(|version| version.destroyed_at.is_none()));
+        }
+        if !left.is_empty() && !self.recognise_store().await? {
+            let reason = "no key of the journal shows that this is the store of these keys";
+            return Err(Refusal::Store(reason.into()));
+        }
+        for version in &left {
+            self.check_store(version)?;
+            self.store.destroy(version).await?;
         }
         Ok(())
     }

@@ -2,10 +2,10 @@
 
 mod line;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::future::ready;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
@@ -44,6 +44,8 @@ pub(super) struct World {
     pub(super) sample: Sample,
     /// Signs the request in place of K19 and K11.
     pub(super) forger: Option<Sample>,
+    /// The keys that the guardian still has, when K18 has published others since.
+    pub(super) outdated: HashMap<&'static str, KeySet>,
     /// What somebody has changed in the request.
     pub(super) change: fn(&mut Sent),
     /// The code of the error of whoever does not answer.
@@ -74,6 +76,7 @@ impl World {
         let mut world = Self {
             sample: Sample::new(),
             forger: None,
+            outdated: HashMap::new(),
             change: |_| (),
             missing: "nothing",
             halted: None,
@@ -143,6 +146,17 @@ impl Halts for World {
 
 impl KeySource for World {
     fn of<'a>(&'a self, purpose: &'a str) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
+        match self.outdated.get(purpose) {
+            Some(old) => Box::pin(ready(Ok(Arc::new(old.clone())))),
+            None => self.since(purpose, Instant::now()),
+        }
+    }
+
+    fn since<'a>(
+        &'a self,
+        purpose: &'a str,
+        _: Instant,
+    ) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
         let keys = self.answers("halted.keys");
         Box::pin(ready(
             keys.map(|()| Arc::new(self.sample.published(purpose))),

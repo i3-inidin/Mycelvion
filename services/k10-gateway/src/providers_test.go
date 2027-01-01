@@ -41,6 +41,15 @@ type outlet struct {
 	breaks bool
 	// repeats lets an answer go on with what the model was asked last.
 	repeats bool
+	// happens, unless it is nil, is called when a model has got a call, before it answers.
+	happens func()
+}
+
+// meanwhile lets something happen while every model works.
+func (o *outlet) meanwhile(happens func()) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.happens = happens
 }
 
 // repeat lets every answer go on with the last message, in small parts.
@@ -168,6 +177,9 @@ func (o *outlet) receive(request *server.Request) (chan error, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls = append(o.calls, call)
+	if o.happens != nil {
+		o.happens()
+	}
 	return o.waits, o.take()
 }
 

@@ -2,6 +2,7 @@
 //! test, and wraps and opens data keys.
 
 use std::future::ready;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use http::StatusCode;
@@ -26,6 +27,8 @@ struct Kept {
     wrapping: WrappingKeys,
     catalogue: Arc<Catalogue>,
     failure: Mutex<Option<&'static str>>,
+    /// How often somebody has asked for verification keys.
+    questions: AtomicUsize,
 }
 
 impl KeyService {
@@ -41,6 +44,7 @@ impl KeyService {
             wrapping: WrappingKeys::default(),
             catalogue: catalogue("k18")?,
             failure: Mutex::default(),
+            questions: AtomicUsize::default(),
         });
         let publish = |kept: Arc<Kept>, request: Request| ready(kept.publish(&request));
         let wrap = |kept: Arc<Kept>, request: Request| ready(kept.wrap(&request));
@@ -62,6 +66,12 @@ impl KeyService {
     #[must_use]
     pub fn address(&self) -> &str {
         &self.address
+    }
+
+    /// Returns how often somebody has asked for verification keys.
+    #[must_use]
+    pub fn questions(&self) -> usize {
+        self.kept.questions.load(Ordering::Relaxed)
     }
 
     /// Lets every question fail with a reason such as `halted.provider`, until `None` ends that.
@@ -92,6 +102,7 @@ impl Kept {
     }
 
     fn publish(&self, request: &Request) -> Outcome {
+        self.questions.fetch_add(1, Ordering::Relaxed);
         self.working()?;
         let keys = self
             .keys

@@ -20,6 +20,10 @@ var ErrMalformed = errors.New("malformed signature object")
 // ErrRefused is wrapped when a well-formed message does not meet the verifier's expectation.
 var ErrRefused = errors.New("signature object refused")
 
+// ErrKeyReplaced is wrapped by a Signer when the key that was named signs no more and SigningKey names another
+// one now. Nothing was signed.
+var ErrKeyReplaced = errors.New("another key signs now")
+
 // Header is the protected header of a JWS.
 type Header struct {
 	Algorithm Algorithm  `json:"alg"`
@@ -62,8 +66,18 @@ type Expectation struct {
 }
 
 // SignCompact signs a payload. Algorithm and key identifier come from the signer; when the header
-// carries the public key itself (DPoP), no identifier is written.
+// carries the public key itself (DPoP), no identifier is written. When the key was replaced meanwhile, the new
+// one signs, once.
 func SignCompact(ctx context.Context, signer Signer, header Header, payload []byte) (string, error) {
+	signed, err := signCompact(ctx, signer, header, payload)
+	if errors.Is(err, ErrKeyReplaced) {
+		return signCompact(ctx, signer, header, payload)
+	}
+	return signed, err
+}
+
+// signCompact chooses a key and signs with it.
+func signCompact(ctx context.Context, signer Signer, header Header, payload []byte) (string, error) {
 	key, err := signer.SigningKey(ctx)
 	if err != nil {
 		return "", fmt.Errorf("choose signing key: %w", err)
@@ -140,7 +154,8 @@ func decodeHeader(part string) (Header, error) {
 }
 
 // KeysOf returns a key lookup that finds keys of a set by their identifier. With a purpose, only
-// key references of that purpose (<purpose>/<key>@<version>) are accepted.
+// key references of that purpose (<purpose>/<key>@<version>) are accepted. The error is ErrUnknownKey when a
+// newer set could have the key.
 func KeysOf(set KeySet, purpose string) func(Header) (PublicKey, error) {
 	return func(header Header) (PublicKey, error) {
 		if purpose != "" && !strings.HasPrefix(header.KeyID, purpose+"/") {
@@ -148,7 +163,7 @@ func KeysOf(set KeySet, purpose string) func(Header) (PublicKey, error) {
 		}
 		key, found := set.Find(header.KeyID)
 		if !found {
-			return PublicKey{}, fmt.Errorf("key %.120q is unknown: %w", header.KeyID, ErrKey)
+			return PublicKey{}, set.missing(header.KeyID)
 		}
 		return key, nil
 	}

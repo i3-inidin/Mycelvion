@@ -6,6 +6,7 @@ package jose
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -44,8 +45,18 @@ type DualSigner interface {
 	SignBoth(ctx context.Context, request DualRequest) (classical, postQuantum []byte, err error)
 }
 
-// SignSet signs a payload with both keys. The set carries the payload; Detach removes it.
+// SignSet signs a payload with both keys. The set carries the payload; Detach removes it. When a key was
+// replaced meanwhile, the new ones sign, once.
 func SignSet(ctx context.Context, signer DualSigner, payload []byte) (SignatureSet, error) {
+	signed, err := signSet(ctx, signer, payload)
+	if errors.Is(err, ErrKeyReplaced) {
+		return signSet(ctx, signer, payload)
+	}
+	return signed, err
+}
+
+// signSet chooses both keys and signs with them.
+func signSet(ctx context.Context, signer DualSigner, payload []byte) (SignatureSet, error) {
 	classical, postQuantum, err := signer.SigningKeys(ctx)
 	if err != nil {
 		return SignatureSet{}, fmt.Errorf("choose signing keys: %w", err)

@@ -67,12 +67,8 @@ func (c Checkpoints) Latest(ctx context.Context, among chain.Which) (chain.Signe
 	if err != nil {
 		return chain.Signed{}, err
 	}
-	published, err := c.keys.KeySet(ctx, signing)
-	if err != nil {
-		return chain.Signed{}, err
-	}
 	origin := checkpoint.Origin(c.installation, last.Epoch)
-	said, err := checkpoint.Open([]byte(last.Note), origin, published.All()...)
+	said, _, err := checkpoint.OpenWith(ctx, c.keys.Published(signing), []byte(last.Note), origin)
 	if errors.Is(err, checkpoint.ErrInvalid) {
 		return chain.Signed{}, fmt.Errorf("%w: the last one: %w", chain.ErrContradiction, err)
 	}

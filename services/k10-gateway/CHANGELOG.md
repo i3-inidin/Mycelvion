@@ -24,4 +24,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- Masking leaves the lines around a passage alone. The analyzer read them with the passage and could take their random mark for a name, in one of the two lines and not in the other. Such a model did not know where a passage ended or which one it was, and an assistant had no answer although the source was there.
+- A call to a provider is in the evidence chain before the provider gets it, not only when it has ended, and nothing leaves without that. When the access of a person ends during the call, K10 writes the end on its own account, and the error `k10.halted.call_unproven` says that data may have left. **Update K10 before K13, or stop K10 for the update:** K13 takes only its own version of an entry type. A K10 of the version before still sends data, and an updated K13 then refuses its entry at the end. The other way round nothing leaves until K13 is updated.
 - An analyzer that reads a long text no longer counts as out of order. It gets at most 50,000 bytes at a time, so that others are answered in between.

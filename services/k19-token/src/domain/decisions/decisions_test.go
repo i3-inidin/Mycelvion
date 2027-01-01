@@ -77,7 +77,7 @@ func (g *gateway) sign(signer jose.Signer, typed string, content map[string]any)
 // decided returns a decision that was read.
 func (g *gateway) decided(changes map[string]any) decisions.Decision {
 	g.t.Helper()
-	read, err := decisions.Read(g.sign(g.signer, kind, g.content(changes)), g.keys, noon)
+	read, err := decisions.Read(g.t.Context(), g.sign(g.signer, kind, g.content(changes)), g.keys.Check, noon)
 	if err != nil {
 		g.t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestADecisionCountsForAMinute(t *testing.T) {
 	for seconds, wanted := range map[int]error{
 		-31: decisions.ErrRefused, -30: nil, 0: nil, 59: nil, 60: decisions.ErrRefused,
 	} {
-		_, err := decisions.Read(signed, made.keys, noon.Add(time.Duration(seconds)*time.Second))
+		_, err := decisions.Read(t.Context(), signed, made.keys.Check, noon.Add(time.Duration(seconds)*time.Second))
 		if !errors.Is(err, wanted) {
 			t.Errorf("after %d seconds: %v", seconds, err)
 		}
@@ -130,11 +130,11 @@ func TestOnlyADecisionThatK11HasSignedCounts(t *testing.T) {
 		"an unknown member":  with("frame", "all"),
 		"valid for too long": with("exp", noon.Unix()+61),
 	} {
-		if _, err := decisions.Read(signed, keys, noon); !errors.Is(err, decisions.ErrRefused) {
+		if _, err := decisions.Read(t.Context(), signed, keys.Check, noon); !errors.Is(err, decisions.ErrRefused) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := decisions.Read(genuine, keys, noon); err != nil {
+	if _, err := decisions.Read(t.Context(), genuine, keys.Check, noon); err != nil {
 		t.Errorf("the genuine one: %v", err)
 	}
 }

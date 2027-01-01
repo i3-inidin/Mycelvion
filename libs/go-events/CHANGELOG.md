@@ -11,6 +11,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - NATS server in a container for tests.
 - Measurements: events published and handled by subject and outcome, and the time until an event is handled.
 
+### Changed
+
+- `transport.Prepare` says for each stream and consumer whether it was made, right or different, and no longer adapts what is there.
+
 ### Security
 
 - A unit that only watches events may publish nothing. Its empty list of subjects was no limit for the server, so it could publish the events of every component and administer the streams.

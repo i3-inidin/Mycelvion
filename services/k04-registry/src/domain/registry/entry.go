@@ -57,6 +57,14 @@ var skillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // maxSkillName is the length of the longest name of a skill.
 const maxSkillName = 64
 
+// toolName is the form of the ID of a tool in K11, with which K20 guards it and a halt names it. Whoever
+// halts a tool could take the ID of its entry for it, and that would stop nothing. So no tool has a name
+// of the form idForm, and K14 can refuse such a halt (K04 LLD 2.3).
+var (
+	toolName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+	idForm   = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+)
+
 // Entry is something registered (Entry in the contract).
 type Entry struct {
 	ID          wire.ID        `json:"id"`
@@ -102,6 +110,8 @@ func (n NewEntry) entry() (Entry, error) {
 		return Entry{}, refuse(InvalidRequest, "subject: only an agent has none")
 	case n.Kind == Skill && (len(n.Subject) > maxSkillName || !skillName.MatchString(n.Subject)):
 		return Entry{}, refuse(InvalidRequest, "subject: not the name of a skill")
+	case n.Kind == Tool && (!toolName.MatchString(n.Subject) || idForm.MatchString(n.Subject)):
+		return Entry{}, refuse(InvalidRequest, "subject: not the ID of a tool")
 	}
 	if n.Area == Installation && n.Kind != Model {
 		return Entry{}, refuse(InvalidRequest, "area: only models can belong to the installation")

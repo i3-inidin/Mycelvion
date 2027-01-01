@@ -11,9 +11,9 @@ import (
 // What has arrived leaves the book, together with everything before it.
 func TestSent(t *testing.T) {
 	f := newFixture(t)
-	f.order(anna, Tool, "mail/send")
-	f.order(anna, Tool, "crm/update")
-	f.order(anna, Tool, "crm/delete")
+	f.order(anna, Tool, "mail-gateway")
+	f.order(anna, Tool, "crm-gateway")
+	f.order(anna, Tool, "crm-delete")
 	f.apply(Command{Sent: &Sent{Entry: f.book.Journal[1].Key, Event: f.book.Events[0].ID}})
 	if len(f.book.Journal) != 1 || len(f.book.Events) != 2 {
 		t.Errorf("%d entries and %d events left", len(f.book.Journal), len(f.book.Events))
@@ -64,21 +64,21 @@ func TestLate(t *testing.T) {
 	f := newFixture(t)
 	late := Command{Late: new(origin())}
 	f.apply(late)
-	f.order(anna, Tool, "mail/send")
+	f.order(anna, Tool, "mail-gateway")
 	f.now = f.now.Add(Patience)
 	f.apply(late)
 	f.left([]string{"k14.halt active"}, []string{eventHalted})
 
-	from := f.order(anna, Tool, "crm/update").Created
+	from := f.order(anna, Tool, "crm-gateway").Created
 	f.now = f.now.Add(Patience + time.Second)
-	f.order(anna, Tool, "crm/delete")
+	f.order(anna, Tool, "crm-delete")
 	to := f.now
 	f.apply(late)
 	f.now = f.now.Add(Patience)
 	f.apply(late)
 	f.marked(from, to, 2)
 	f.now = f.now.Add(time.Second)
-	f.order(anna, Tool, "files/delete")
+	f.order(anna, Tool, "file-gateway")
 	f.apply(late)
 	f.marked(from, f.now, 3)
 	f.left([]string{"k14.journal.gap", "k14.halt active", "k14.halt active", "k14.halt active"},
@@ -90,11 +90,11 @@ func TestLateOnce(t *testing.T) {
 	f := newFixture(t)
 	late := Command{Late: new(origin())}
 	arrived := func() { f.apply(Command{Sent: &Sent{Entry: f.book.Journal[0].Key}}) }
-	f.order(anna, Tool, "mail/send")
+	f.order(anna, Tool, "mail-gateway")
 	f.now = f.now.Add(time.Hour)
 	f.apply(late)
 	arrived()
-	from := f.order(anna, Tool, "crm/update").Created
+	from := f.order(anna, Tool, "crm-gateway").Created
 	f.now = f.now.Add(time.Hour)
 	f.apply(late)
 	f.waits("k14.halt active", "k14.halt active")
@@ -131,7 +131,7 @@ func TestRoles(t *testing.T) {
 			t.Errorf("role for %s known: %v", scope, found)
 		}
 	}
-	f.order(anna, Tool, "mail/send")
+	f.order(anna, Tool, "mail-gateway")
 	known(Tool, true)
 	known(Agent, false)
 	if _, found := f.book.Role(anna, "public", Tool); found {
@@ -149,7 +149,7 @@ func TestRoles(t *testing.T) {
 	f.order(anna, Area, "sales")
 	known(Area, true)
 
-	remembered := newOrder(anna, Tool, "mail/send")
+	remembered := newOrder(anna, Tool, "mail-gateway")
 	remembered.Cause.Authority = ByRole
 	f.halted(f.apply(Command{Order: &remembered}))
 	known(Tool, false)

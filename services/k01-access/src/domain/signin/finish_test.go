@@ -11,6 +11,8 @@ import (
 )
 
 func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
+	halted := signin.Return{Error: "temporarily_unavailable", Class: "halted"}
+	unclear := signin.Return{Error: "temporarily_unavailable", Class: "internal"}
 	for name, each := range map[string]struct {
 		came    signin.Return
 		fresh   bool
@@ -24,7 +26,11 @@ func TestTheAnswerOfK02DecidesHowASignInEnds(t *testing.T) {
 		"a refusal":       {signin.Return{Error: "access_denied"}, false, signin.ErrRefused, ""},
 		"too old":         {signin.Return{Error: "login_required"}, false, nil, "https://k02"},
 		"too old again":   {signin.Return{Error: "login_required"}, true, signin.ErrRefused, ""},
-		"K02 is halted":   {signin.Return{Error: "temporarily_unavailable"}, false, signin.ErrAway, ""},
+		"K02 is away":     {signin.Return{Error: "temporarily_unavailable"}, false, signin.ErrAway, ""},
+		"K02 is halted":   {halted, false, signin.ErrHalted, ""},
+		"another class":   {unclear, false, signin.ErrAway, ""},
+		"no halt at all":  {signin.Return{Error: "access_denied", Class: "halted"}, false, signin.ErrRefused, ""},
+		"a broken IDM":    {signin.Return{Error: "server_error"}, false, signin.ErrUnusable, ""},
 		"an unknown word": {signin.Return{Error: "some_error"}, false, signin.ErrStale, ""},
 	} {
 		k02, kept, begun := &provider{}, attempts{}, &sessions{}

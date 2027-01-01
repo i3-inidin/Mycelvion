@@ -13,7 +13,7 @@ People register definitions, which are checked here and kept and admitted in K04
 | `k07.workflow.v1` | 0.5 | provided |
 | `k07.events.v1` | 0.2 | published |
 | `k07.definition.v1` | 0.2 | read: what a definition may say |
-| `k04.registry.v1` | 0.10 | called: entries, versions and admissions of definitions |
+| `k04.registry.v1` | 0.11 | called: entries, versions and admissions of definitions |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally

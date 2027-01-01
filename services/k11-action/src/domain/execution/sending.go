@@ -24,7 +24,9 @@ const checksToken = "A"
 type Way struct {
 	// Adapter is the unit that reaches it, by the name in its certificate.
 	Adapter string
+	// Tool is the ID of the tool, and Version the declared one.
 	Tool    string
+	Version string
 	// Endpoint is that of the guardian, if there is one. Guardian is its name.
 	Endpoint string
 	Guardian string
@@ -60,9 +62,9 @@ type Outcome struct {
 }
 
 // wayTo returns the way to a tool, with what its manifest says and what the operator has configured.
-func wayTo(tool installation.Tool, manifest installation.Manifest) Way {
+func wayTo(tool installation.Tool, version string, manifest installation.Manifest) Way {
 	way := Way{
-		Adapter: tool.Adapter, Tool: tool.ID, Endpoint: manifest.Endpoint,
+		Adapter: tool.Adapter, Tool: tool.ID, Version: version, Endpoint: manifest.Endpoint,
 		IdempotencyHeader: manifest.Outcome.IdempotencyHeader, CorrelationField: manifest.Outcome.CorrelationField,
 	}
 	if tool.Guardian != nil {
@@ -71,14 +73,19 @@ func wayTo(tool installation.Tool, manifest installation.Manifest) Way {
 	return way
 }
 
+// planned returns what is known of the action before its token is used.
+func (j *job) planned() Shipment {
+	return Shipment{
+		Way: j.way, Action: j.declared.Action, Mode: j.kind.Mode, Target: j.declared.Target,
+		Resource: j.resource, Parameters: j.parameters.JSON(), Correlation: j.declared.Token.ID,
+		Key: fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
+	}
+}
+
 // shipment returns what the adapter gets.
 func (j *job) shipment() Shipment {
-	sent := Shipment{
-		Way: j.way, Execution: j.execution.ID, Action: j.declared.Action, Mode: j.kind.Mode,
-		Target: j.declared.Target, Resource: j.resource, Parameters: j.parameters.JSON(),
-		Correlation: j.declared.Token.ID,
-		Key:         fmt.Sprintf("%s/%d", j.declared.Attempt.Plan, j.declared.Attempt.Step),
-	}
+	sent := j.planned()
+	sent.Execution = j.execution.ID
 	if j.way.Guardian != "" || j.manifest.Class == checksToken {
 		sent.Token, sent.Receipt = j.order.Token, &j.execution.Receipt.Signed
 	}

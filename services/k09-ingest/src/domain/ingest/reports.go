@@ -27,7 +27,8 @@ func (s *Service) Delete(
 			return err
 		}
 		if object != nil {
-			deleted, err := s.Deletions.Delete(ctx, []wire.ID{object.ID}, knowledge.DeletedInSource, "")
+			cause := knowledge.Cause{Reason: knowledge.DeletedInSource}
+			deleted, err := s.Deletions.Delete(ctx, []wire.ID{object.ID}, cause)
 			if err == nil {
 				deletion = &deleted[0]
 			}

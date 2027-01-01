@@ -63,10 +63,11 @@
       "maximum": 60000
      },
      "person_message": {
-      "description": "Key of the text a person sees; never the reason.",
+      "description": "Key of the text a person sees; never the reason. another_person: they may do this, but somebody else has to do it now. not_supported: this browser, or the network between it and the platform, does not work with it.\n",
       "type": "string",
       "enum": [
        "not_allowed",
+       "another_person",
        "check_input",
        "paused",
        "try_again_later",
@@ -74,7 +75,8 @@
        "being_looked_at",
        "not_available_yet",
        "changed_meanwhile",
-       "sign_in"
+       "sign_in",
+       "not_supported"
       ]
      },
      "admin_message": {
@@ -131,7 +133,7 @@
    },
    "document": {
     "title": "Mycelvion: error catalogue of a component",
-    "description": "Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns only codes from its own catalogue and from the shared reasons. Version 0.4.0. Licence AGPL-3.0-only.\n",
+    "description": "Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns only codes from its own catalogue and from the shared reasons. Version 0.6.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "errors.catalogue.v1",
     "x-mycelvion-consumers": [
      "all"

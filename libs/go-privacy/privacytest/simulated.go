@@ -83,7 +83,7 @@ func (s *Simulation) build(ctx context.Context, base *unit.Base) (unit.Handler, 
 	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(nil, server.Provided{
+	return base.Serve(kernel.Guarded(s.holder.Complete(nil), server.Provided{
 		Contract: Budget, Handlers: server.Handlers{"exportUsage": s.export},
 	}))
 }
@@ -182,6 +182,47 @@ func (s *Simulation) Give(t *testing.T, person wire.Pseudonym) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Restore puts the database back to a time before every request: the library has kept nothing.
+func (s *Simulation) Restore(t *testing.T) {
+	t.Helper()
+	err := s.database.Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "TRUNCATE privacy_request, privacy_complete")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Reopen puts a request back to where it was before the component acted on it, as in a backup from that moment.
+func (s *Simulation) Reopen(t *testing.T, request wire.ID) {
+	t.Helper()
+	err := s.database.Write(t.Context(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "UPDATE privacy_complete SET until = until - interval '1 hour'"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(t.Context(), `UPDATE privacy_request
+SET state = 'waiting', begun = false, confirmation = '{}', next = now() WHERE request = $1`, string(request))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Knows reports whether the component has a request that is not confirmed.
+func (s *Simulation) Knows(t *testing.T, request wire.ID) (found bool) {
+	t.Helper()
+	err := s.database.Read(t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT EXISTS
+(SELECT FROM privacy_request WHERE request = $1 AND state <> 'confirmed')`, string(request)).Scan(&found)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
 }
 
 // Has reports whether the running simulation has records about a person.

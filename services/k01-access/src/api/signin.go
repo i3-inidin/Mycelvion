@@ -29,12 +29,16 @@ type signInWay struct {
 }
 
 // begin answers signIn. A browser that has several sign-ins under way, in several tabs, keeps one value
-// for all of them. A page of somebody else cannot begin one: it only gets the browser into the application.
-// From another site the browser does not show the session that it may have, so nobody would know what a new one
-// replaces. The application learns over which connection the person is to sign in.
+// for all of them. Only a page of K01 itself can begin one. Every other way here, such as a link of another site
+// or in a mail, only gets the browser into the application, which looks first whether there is a session. The
+// application learns over which connection the person is to sign in.
 func (w *signInWay) begin(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	next, connection := cmp.Or(request.Query.Get("return_to"), "/"), request.Query.Get("connection")
-	if fromElsewhere(request.Original.Header) {
+	isOurs, err := fromHere(request.Original.Header)
+	if err != nil {
+		return nil, err
+	}
+	if !isOurs {
 		if connection != "" {
 			next += "?" + url.Values{"connection": {connection}}.Encode()
 		}
@@ -55,11 +59,25 @@ func (w *signInWay) begin(ctx context.Context, request *server.Request) (*server
 	return onward(address, browser), nil
 }
 
+// fromHere reports whether the browser says that a page of K01 itself has sent a request. It says "none" for an
+// address from outside the browser: that can be a bookmark, but also a link in a mail, which somebody else has
+// chosen. When it says nothing, the application could not begin a sign-in either: the person would go back and
+// forth, and nobody would know why.
+func fromHere(header http.Header) (bool, error) {
+	site := header.Get("Sec-Fetch-Site")
+	if site == "" {
+		return false, Catalogue.New("invalid.browser",
+			problem.WithCause(errors.New("no Sec-Fetch-Site: a proxy has taken it away, or the browser is too old")))
+	}
+	return site == "same-origin", nil
+}
+
 // finish answers signedIn.
 func (w *signInWay) finish(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	query, browser := request.Query, cookieOf(request.Original, signInCookie)
 	next, err := w.service.Finish(ctx, signin.Return{
-		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"), Error: query.Get("error"),
+		State: query.Get("state"), Issuer: query.Get("iss"), Code: query.Get("code"),
+		Error: query.Get("error"), Class: query.Get("error_class"),
 	}, browser)
 	if err != nil {
 		return nil, unfinished(err, next)
@@ -110,11 +128,15 @@ func keeping(answer *server.Answer, cookie http.Cookie) *server.Answer {
 func unfinished(err error, next signin.Next) error {
 	switch {
 	case errors.Is(err, signin.ErrStale):
-		err = Catalogue.New("invalid.sign_in", problem.WithCause(err))
+		err = because("invalid.sign_in", err)
 	case errors.Is(err, signin.ErrRefused):
-		err = Catalogue.New("forbidden.sign_in", problem.WithCause(err))
+		err = because("forbidden.sign_in", err)
 	case errors.Is(err, signin.ErrAway):
-		err = Catalogue.New("unavailable.provider", problem.WithCause(err))
+		err = because("unavailable.provider", err)
+	case errors.Is(err, signin.ErrHalted):
+		err = because("halted.provider", err)
+	case errors.Is(err, signin.ErrUnusable):
+		err = because("unavailable.configuration", err)
 	}
 	failure := *Catalogue.From(err)
 	failure.Run = next.Run

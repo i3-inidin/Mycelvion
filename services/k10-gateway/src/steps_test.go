@@ -86,7 +86,7 @@ func TestAStepCallsAModelOnce(t *testing.T) {
 	if first := entries[0]; first.Plan != step.Plan || first.Number != 2 || first.Attempt != 1 {
 		t.Errorf("entry %+v", first)
 	}
-	if entry := stage.Chain.Only(t, "f.model"); entry.Principal != employee || answer.Evidence.Sequence == 0 {
+	if _, entry := stage.only(); entry.Principal != employee || answer.Evidence.Sequence == 0 {
 		t.Errorf("entry %+v, evidence %+v", entry, answer.Evidence)
 	}
 }

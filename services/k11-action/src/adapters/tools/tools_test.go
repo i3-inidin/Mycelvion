@@ -62,8 +62,14 @@ func (s *stage) within() context.Context {
 
 // way leads to a mail server behind a guardian.
 var way = execution.Way{
-	Adapter: name, Tool: "mail-gateway", Endpoint: "smtp://k20-smtp.example.org:8465", Guardian: "k20-smtp",
-	IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
+	Adapter: name, Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://k20-smtp.example.org:8465",
+	Guardian: "k20-smtp", IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
+}
+
+// connection is the same as the adapter gets it.
+var connection = neighbourstest.Connection{
+	Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://k20-smtp.example.org:8465",
+	Guardian: "k20-smtp", IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
 }
 
 // mail returns a mail on its way.
@@ -96,10 +102,7 @@ func TestAnAdapterGetsEverythingItNeeds(t *testing.T) {
 	wanted := neighbourstest.Sent{
 		Execution: sent.Execution, Action: "mail.send", Mode: "write", Target: neighbourstest.Mailbox,
 		Resource: "agents@example.org", Token: "a.b.c", Receipt: receipt, Correlation: sent.Correlation,
-		Key: sent.Key, Connection: neighbourstest.Connection{
-			Tool: "mail-gateway", Endpoint: "smtp://k20-smtp.example.org:8465", Guardian: "k20-smtp",
-			IdempotencyHeader: "Idempotency-Key", CorrelationField: "Message-ID",
-		},
+		Key: sent.Key, Connection: connection,
 	}
 	got := s.adapter.Sent()[0]
 	if text := string(got.Parameters); text != `{"body":"At noon?"}` {
@@ -107,6 +110,25 @@ func TestAnAdapterGetsEverythingItNeeds(t *testing.T) {
 	}
 	if got.Parameters = nil; !same(got, wanted) {
 		t.Errorf("%+v instead of %+v", got, wanted)
+	}
+}
+
+// Before the token is used the adapter gets all that decides whether the action can be sent, and nothing else.
+func TestAnAdapterIsAskedAboutTheWholeAction(t *testing.T) {
+	s := open(t)
+	planned := mail()
+	if err := s.adapters.Check(s.within(), planned); err != nil {
+		t.Fatal(err)
+	}
+	wanted := neighbourstest.Sent{
+		Action: "mail.send", Target: neighbourstest.Mailbox, Resource: "agents@example.org", Connection: connection,
+	}
+	got := s.adapter.Checked()[0]
+	if !same(got, wanted) || string(got.Parameters) != string(planned.Parameters) {
+		t.Errorf("%+v instead of %+v", got, wanted)
+	}
+	if sent := s.adapter.Sent(); len(sent) != 0 {
+		t.Errorf("the question is taken for an action: %+v", sent)
 	}
 }
 
@@ -122,7 +144,9 @@ func same(one, other neighbourstest.Sent) bool {
 func TestTokenAndReceiptStayWithK11(t *testing.T) {
 	s := open(t)
 	sent := mail()
-	sent.Way = execution.Way{Adapter: name, Tool: "mail-gateway", Endpoint: "smtp://mail.example.org:465"}
+	sent.Way = execution.Way{
+		Adapter: name, Tool: "mail-gateway", Version: "1.4.0", Endpoint: "smtp://mail.example.org:465",
+	}
 	sent.Token, sent.Receipt, sent.Resource = "", nil, ""
 	if _, err := s.adapters.Perform(s.within(), sent); err != nil {
 		t.Fatal(err)
@@ -152,14 +176,14 @@ func TestAnErrorOfAnAdapterMeansThatNothingWasSent(t *testing.T) {
 	for reason, wanted := range map[string]string{
 		"unavailable.target": "k11.unavailable.target", "unavailable.credential": "k11.unavailable.credential",
 		"unavailable.not_built": "k11.unavailable.not_built", "halted.halt": "k11.halted.halt",
-		"forbidden.tool_host": "k11.forbidden.tool_host",
+		"forbidden.tool_host": "k11.forbidden.tool_host", "invalid.parameters": "k11.invalid.parameters",
 		// These are faults between the units, and none of the agent.
 		"invalid.request": "k11.internal.unexpected", "forbidden.edge": "k11.internal.unexpected",
 	} {
 		s.adapter.Fail("performAction", reason)
 		s.adapter.Fail("checkTool", reason)
 		_, sending := s.adapters.Perform(s.within(), mail())
-		for _, err := range []error{sending, s.adapters.Check(s.within(), way, "mail.send")} {
+		for _, err := range []error{sending, s.adapters.Check(s.within(), mail())} {
 			failure, known := problem.As(err)
 			if !known || failure.Code != wanted || failure.First().Code != "k11."+reason {
 				t.Errorf("%s: %v", reason, err)

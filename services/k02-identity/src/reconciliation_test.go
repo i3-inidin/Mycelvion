@@ -155,6 +155,39 @@ func TestAnIDMThatDoesNotAnswerTakesNothingFromAnybody(t *testing.T) {
 	lister.wait("no notice any more", func() bool { return noticeOf(reader) == "" })
 }
 
+func TestWhoLosesTheirGroupsLosesThemWhileTheKeyOfTheNamesIsHalted(t *testing.T) {
+	t.Parallel()
+	lister, ctx := openLister(t), servicetest.Run(t)
+	_, first := lister.session(ctx)
+	grace := employed("g-staff")
+	grace.Subject, grace.User, grace.Display = "4b2a", "grace", "Grace Example"
+	lister.idm.Employ([]idmtest.Account{employed("g-trade"), grace}, "g-works")
+	lister.Vault.HaltWrapping("k02.data")
+	before := lister.Vault.Used("unwrap k02.data")
+	reader := lister.another(reconcilerUnit)
+	if last := lister.compared(1); last != `{"corrections":1,"finding":"none","idm":"staff","result":"partial"}` {
+		t.Errorf("recorded %s", last)
+	}
+	lister.wait("a notice", func() bool { return strings.Contains(noticeOf(reader), "k02.data is halted") })
+	if _, failure := lister.goOn(ctx, first.Identity); failure != "invalid_grant" {
+		t.Errorf("the session of somebody without an allowed group: %q", failure)
+	}
+	if asked := lister.Vault.Used("unwrap k02.data") - before; asked != 1 {
+		t.Errorf("K18 was asked %d times for the key of the index", asked)
+	}
+	lister.Vault.Release()
+	time.Sleep(time.Second) // so long the unit does not ask again
+	execute(t, lister.store, makeDue)
+	if last := lister.compared(2); last != `{"corrections":1,`+complete {
+		t.Errorf("recorded %s", last)
+	}
+	if person, err := lister.people.Find(ctx, directory.Subject{Issuer: lister.idm.Address, ID: "4b2a"}); err != nil ||
+		person == nil || person.State != directory.Active {
+		t.Errorf("after the halt grace is %+v, %v", person, err)
+	}
+	lister.wait("no notice any more", func() bool { return noticeOf(reader) == "" })
+}
+
 func TestAMissingGroupIsReportedBeforeItCounts(t *testing.T) {
 	t.Parallel()
 	lister, ctx := openLister(t), servicetest.Run(t)

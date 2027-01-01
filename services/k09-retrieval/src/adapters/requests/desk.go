@@ -84,7 +84,8 @@ func (d *Desk) erase(ctx context.Context, tx pgx.Tx, task privacy.Task) (privacy
 		return privacy.Answer{}, err
 	}
 	if len(objects) > 0 {
-		_, err := d.Deletions.Delete(ctx, objects, knowledge.Erasure, task.Request)
+		cause := knowledge.Cause{Reason: knowledge.Erasure, Request: task.Request}
+		_, err := d.Deletions.Delete(ctx, objects, cause)
 		return privacy.GoesOn(time.Time{}, privacy.Proof{}), err
 	}
 	entries, err := d.Records.Proven(ctx, task.Request, proofs)

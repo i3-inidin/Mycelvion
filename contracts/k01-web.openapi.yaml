@@ -6,7 +6,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.11.0"
+  version: "0.13.0"
   description: >
     The files of the web application, how somebody signs in to it and out again, and what it may know
     about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
@@ -127,10 +127,12 @@ paths:
       description: >
         K01 keeps what belongs to this attempt for ten minutes and sets a cookie by which it recognises
         the browser when it comes back. A session that the browser has already stays as it is until then.
-        When the browser says that a page of another site or host has sent it (Sec-Fetch-Site), no sign-in
-        begins: it goes to the page of the application (return_to), which asks for the session itself. It
+        Only a page of K01 can begin one (Sec-Fetch-Site is same-origin). From everywhere else, such as a
+        link of another site or in a mail, no sign-in begins: the browser goes to the page of the
+        application (return_to), which asks for the session itself. It
         takes the parameter connection along, for the sign-in that the application may begin, but not fresh.
-        If there is no such connection, the answer is k01.invalid.connection.
+        If there is no such connection, the answer is k01.invalid.connection. If the
+        browser does not say from where the request comes, it is k01.invalid.browser.
       parameters:
         - name: return_to
           in: query
@@ -140,7 +142,7 @@ paths:
           in: query
           description: >
             The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3). It has no effect
-            in a link on a page of another site or host
+            in a link that is not on a page of K01
           schema: { type: boolean, default: false }
         - $ref: "#/components/parameters/Connection"
       responses:
@@ -168,6 +170,13 @@ paths:
         - { name: iss, in: query, required: true, schema: { type: string, maxLength: 512 } }
         - { name: code, in: query, schema: { type: string, maxLength: 256 } }
         - { name: error, in: query, schema: { type: string, maxLength: 64 } }
+        - name: error_class
+          in: query
+          description: >
+            halted, with the error temporarily_unavailable, when a halt has stopped K02 (k02.identity.v1,
+            callback). Every other value counts as none. Anybody can write it into the address, so it only
+            chooses what the person reads
+          schema: { type: string, maxLength: 64 }
       responses:
         "303":
           description: >

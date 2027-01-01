@@ -24,7 +24,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.10 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.61 | decides which entries are taken |
+| `k13.event-types.v1` | 0.68 | decides which entries are taken |
 | `k13.events.v1` | 0.4 | published: `k13.heartbeat` and `k13.halted` |
 | `k13.checkpoints.v1` | 0.4 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
@@ -91,12 +91,12 @@ Stop all units, give them the old name, and start them again. If they have writt
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 
-**A unit stops at an entry, and its log says `this unit may not write the type`.** The unit has found an entry that it would act upon, such as a deletion, and somebody else has written it. The message names the number of the entry, its epoch and the source, for example `entry 4711 of epoch 1, type w.deletion, by "spiffe://customer-a/k09-connector-files"`. This unit takes no such entry, so either it comes from a release that still took it, or this unit is not what it should be. Treat it as a security incident:
+**A unit stops at an entry, and its log says `this unit may not write the type`.** The unit has found an entry that it would act upon, such as a deletion, and somebody else has written it. The message names the number of the entry, its epoch, the source and the hash, for example `entry 4711 of epoch 1, type w.deletion, by "spiffe://customer-a/k09-connector-files", hash sha256:…`. This unit takes no such entry, so either it comes from a release that still took it, or this unit is not what it should be. Treat it as a security incident:
 
-1. Leave the unit closed. It has acted upon nothing. There is no setting that lets it pass the entry.
+1. Leave the unit closed. It has acted upon nothing. There is no setting that lets it pass the entry, because with one somebody could have a true entry skipped, too. If the unit is `k18-keys`, do not restart the instances that still work: one that starts stays closed for tokens, signatures and rings ([its README](../k18-keys/README.md#operations)).
 2. Stop the program that the source names (`k09-connector-files` in the example), and let it enrol for no new certificate. Whoever wrote one such entry can have done more with that name. Its last certificate holds for up to 24 hours: K22 can revoke one, but no unit of the platform asks it to yet.
 3. Have an audit package made for the time of the entry and check it with [`k13-verifier`](../k13-verifier/README.md). It lists every entry whose writer may not write it.
-4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it.
+4. An entry cannot be taken out of the chain, so the unit does not go on by itself after that. Going on needs a decision about this one entry and a release that knows it, by its hash: the number comes again in another epoch.
 
 ## Security notes
 

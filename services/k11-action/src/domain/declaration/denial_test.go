@@ -61,6 +61,10 @@ func TestADeclarationThatIsNotValidIsDenied(t *testing.T) {
 			func(w *world, _ *declaration.Wish) { w.admission.Autonomy = installation.Assist },
 			declaration.StepValidation, declaration.AutonomyTooHigh, nil,
 		},
+		"an agent whose token does not say how far it goes alone": {
+			func(_ *world, wish *declaration.Wish) { wish.Call.Token.Autonomy = "" },
+			declaration.StepValidation, declaration.AutonomyTooHigh, nil,
+		},
 		"a guardian that nobody has connected": {
 			func(w *world, _ *declaration.Wish) { w.admission.Manifest.Guarded = true },
 			declaration.StepValidation, declaration.GuardianUnknown, nil,

@@ -1,6 +1,8 @@
 //! A payment as K11 sends it when everything is in order, and rule documents as K11 signs them.
 //! Tests change one thing at a time.
 
+use std::collections::HashMap;
+
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
@@ -123,6 +125,21 @@ impl Sample {
             claims,
             receipt,
         }
+    }
+
+    /// Gives K19 and K11 new keys in place of theirs, as after an emergency rotation, and returns
+    /// what K18 has published before.
+    pub fn renew(&self) -> HashMap<&'static str, KeySet> {
+        let purposes = [
+            (token::PURPOSE, None),
+            (receipt::PURPOSE, Some(Algorithm::Es256)),
+        ];
+        let renewed = purposes.map(|(purpose, classical)| {
+            let old = self.published(purpose);
+            self.keys.renew(purpose, classical).unwrap();
+            (purpose, old)
+        });
+        renewed.into()
     }
 
     /// Returns the published keys of a purpose.

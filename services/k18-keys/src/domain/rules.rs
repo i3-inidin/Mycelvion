@@ -137,6 +137,24 @@ impl Rule {
         self.keep_days.map(|days| DAY * days)
     }
 
+    /// Reports whether keys of the purpose can be destroyed: rings on request, others when nobody
+    /// needs a version any more.
+    #[must_use]
+    pub fn ends(&self) -> bool {
+        self.ring.is_some() || self.keep_days.is_some()
+    }
+
+    /// Reports whether the evidence chain can say that a key of the purpose works no more: it is
+    /// destroyed, or a signing key is locked for good. Purposes that go on without the chain do
+    /// not wait for that, because the chain itself needs them. Nor does the key at the entrance of
+    /// the platform, which K01 rotates: without it nobody reads what is wrong. Whoever has stolen
+    /// that key does not need K18 to use it.
+    #[must_use]
+    pub fn waits_for_chain(&self) -> bool {
+        let is_exempt = self.continues(Stop::Evidence) || self.callers_rotate();
+        (self.signs() || self.ends()) && !is_exempt
+    }
+
     /// Says what in the rule contradicts itself.
     fn fault(&self) -> Option<&'static str> {
         let has_ring = self.ring.is_some();

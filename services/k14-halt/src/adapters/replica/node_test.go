@@ -15,7 +15,7 @@ import (
 // snapshot.
 func TestAlone(t *testing.T) {
 	c := formed(t, "1")
-	c.propose("1", newOrder("mail/send"))
+	c.propose("1", newOrder("mail-gateway"))
 	before, err := c.nodes["1"].State()
 	if err != nil || len(before.Halts) != 1 {
 		t.Fatalf("state %+v, %v", before, err)
@@ -39,7 +39,7 @@ func TestAlone(t *testing.T) {
 // The leader lets happen what time alone brings about.
 func TestDue(t *testing.T) {
 	c := formed(t, "1")
-	halt := c.propose("1", newOrder("mail/send"))
+	halt := c.propose("1", newOrder("mail-gateway"))
 	c.propose("1", halts.Command{Approve: &halts.Approve{
 		Halt: halt.ID, Approval: halts.Approval{Author: halts.Rule, Justification: "corrected", Approved: wire.Now()},
 		Statement: jsontext.Value(`{}`), Cause: cause(),
@@ -60,11 +60,11 @@ func TestFirstStart(t *testing.T) {
 	c.start("3", form)
 	c.vouched(c.names...)
 	for _, name := range c.names {
-		halt := c.propose(name, newOrder("tool/"+name))
+		halt := c.propose(name, newOrder("tool-"+name))
 		c.reads(halt.ID, c.names...)
-		c.sees("tool/"+name, c.names...)
+		c.sees("tool-"+name, c.names...)
 	}
-	if _, err := c.nodes["1"].Propose(t.Context(), newOrder("tool/1")); err != nil {
+	if _, err := c.nodes["1"].Propose(t.Context(), newOrder("tool-1")); err != nil {
 		t.Error("a repeat fails:", err)
 	}
 	if state, err := c.nodes["2"].State(); err != nil || len(state.Halts) != 3 {
@@ -110,10 +110,10 @@ func TestLeaderStops(t *testing.T) {
 	c := formed(t, "1", "2", "3")
 	leader, others := c.leader()
 	c.stop(leader)
-	c.propose(others[0], newOrder("mail/send"))
-	c.sees("mail/send", others...)
+	c.propose(others[0], newOrder("mail-gateway"))
+	c.sees("mail-gateway", others...)
 	c.start(leader, Form{})
-	c.sees("mail/send", leader)
+	c.sees("mail-gateway", leader)
 }
 
 // A leader without the others vouches for nothing and takes no commands; the others go on.
@@ -126,40 +126,40 @@ func TestLeaderCutOff(t *testing.T) {
 	if took := time.Since(cut); took > maxAge+2*time.Second {
 		t.Errorf("the leader vouched for %s", took)
 	}
-	if _, err := c.nodes[leader].Propose(t.Context(), newOrder("crm/update")); !errors.Is(err, halts.ErrNoMajority) {
+	if _, err := c.nodes[leader].Propose(t.Context(), newOrder("crm-gateway")); !errors.Is(err, halts.ErrNoMajority) {
 		t.Errorf("without a majority: %v", err)
 	}
 	if err := c.nodes[leader].Read(t.Context(), func(*halts.Book) {}); !errors.Is(err, halts.ErrNoMajority) {
 		t.Errorf("a reader without a majority: %v", err)
 	}
-	c.propose(others[0], newOrder("mail/send"))
-	c.sees("mail/send", others...)
+	c.propose(others[0], newOrder("mail-gateway"))
+	c.sees("mail-gateway", others...)
 	c.network.Cut(leader, false)
-	c.sees("mail/send", leader)
+	c.sees("mail-gateway", leader)
 }
 
 // A node that has lost its files must not help an older book to a majority.
 func TestLostFiles(t *testing.T) {
 	c := formed(t, "1", "2", "3")
 	c.stop("3")
-	c.propose("1", newOrder("mail/send"))
+	c.propose("1", newOrder("mail-gateway"))
 	c.stop("1", "2")
 	c.wipe("2")
 	c.start("2", Form{})
 	c.start("3", Form{})
 	c.silent("2", "3")
 	c.start("1", Form{})
-	c.sees("mail/send", c.names...)
+	c.sees("mail-gateway", c.names...)
 	c.stop("1") // node 2 has everything again, so it votes
-	c.propose("2", newOrder("crm/update"))
-	c.sees("crm/update", "2", "3")
+	c.propose("2", newOrder("crm-gateway"))
+	c.sees("crm-gateway", "2", "3")
 }
 
 // After a loss everything is halted, and files of the lost cluster that come back change nothing.
 func TestAfterLoss(t *testing.T) {
 	c := formed(t, "1", "2", "3")
-	c.propose("1", newOrder("mail/send"))
-	c.sees("mail/send", c.names...)
+	c.propose("1", newOrder("mail-gateway"))
+	c.sees("mail-gateway", c.names...)
 	c.stop(c.names...)
 	c.wipe("1", "2")
 	form := Form{AfterLoss: true, Until: time.Now().Add(2 * time.Hour)}

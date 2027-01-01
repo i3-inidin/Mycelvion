@@ -10,7 +10,7 @@ Built so far: the entries, with who answers for them, their versions, admissions
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.10 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
+| `k04.registry.v1` | 0.11 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
 | `k04.manifest.v1` | 0.2 | checked when a version is registered |
 | `k04.events.v1` | 0.3 | published: `k04.entry.changed`, `k04.admission.changed` |
 | `k08.builder.v1` | 0.9 | called: `getTestRun`, for agents of the platform |

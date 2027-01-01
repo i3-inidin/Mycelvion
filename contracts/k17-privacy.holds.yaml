@@ -40,7 +40,9 @@ legal-holds:
       Holds in force that name a person. A holder asks before it deletes data of the person, for a request
       or at the end of retention, K18 before it destroys a ring; on the component's own account with the
       purpose system.data-requests. A hold keeps the data of the holders it names. The answer is good for
-      this one deletion: nobody keeps it. Without an answer the data stays (K17 LLD 3.1).
+      this one deletion: nobody keeps it. Without an answer the data stays (K17 LLD 3.1). K17 answers
+      k17.halted.comparison when it cannot know every hold: until it has compared its database with the evidence
+      chain after a start, and as long as the database lacks holds that are in force there (K17 LLD 3.6).
     security:
       - mtls: []
     parameters:

@@ -29,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Requests of people over K17: `exportPerson` hands over what K02 has about somebody, and an erasure leaves only the pseudonym. Setting `K17_ADDRESS` of the unit `token`.
 - Errors in the form of OAuth have the problem as a further field, so that components see where a halt began.
 - A sign-in over a connection that does not exist has a code of its own, `k02.invalid.connection`, so that K01 tells a wrong link from a fault of the installation.
+- When a halt stops a sign-in, the browser comes back to K01 with `error_class=halted`, so that the person reads that the platform is paused. `k02.identity.v1` 0.28.0. The page of K02 itself says it too.
 
 ### Changed
 
@@ -36,5 +37,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- While the key `k02.data` is halted, a suspension that an IDM pushes counts at once, and a comparison with a listing goes on without the names. Before, whoever was suspended at the IDM or lost their groups there kept the platform until the halt ended.
+- A push without `active`, for example with a new name, leaves the suspension of a listing to the listing. Before, somebody who came back into an allowed group stayed suspended until the IDM pushed `active=true`.
+- K02 gives out the keys for tokens as K18 publishes them now. Before, they could be a minute old, and after an emergency rotation the other components refused good tokens with them.
 - After an emergency rotation of the key for tokens, an instance of K02 refused what another one had just signed with the new key, and K01 ended the session. It asks K18 again now before it refuses anybody.
 - K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.

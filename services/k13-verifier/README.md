@@ -20,7 +20,7 @@ Signatures, proofs and time stamps are checked by [go-checkpoint](../../libs/go-
 | Contract | Version | Role |
 |---|---|---|
 | `k13.audit-package.v1` | 0.1 | read |
-| `k13.event-types.v1` | 0.61 | built in: the catalogue with which the fields of entries are checked |
+| `k13.event-types.v1` | 0.68 | built in: the catalogue with which the fields of entries are checked |
 
 ## Run locally
 

@@ -11,7 +11,9 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 )
 
 // newest has the newest token that K01 could get for somebody. It implements client.Tokens.
@@ -89,11 +91,20 @@ func (s *series) afterLeaving(left span, within time.Duration) finding {
 	return found
 }
 
-// turnedAway reports whether a call failed because of who made it.
+// turnedAway reports whether a call failed because of who made it. The token endpoint answers in the form of OAuth
+// and has the problem in it as well. A wrong proof is forbidden too, so there both have to say it.
 func turnedAway(err error) bool {
 	if received, answered := client.Received(err); answered {
-		return strings.Contains(received.First().Code, ".forbidden.")
+		return denies(received)
 	}
 	var declared *client.Declared
-	return errors.As(err, &declared) && said(declared) == "invalid_grant"
+	if !errors.As(err, &declared) || tokens.Refusal(err) != "invalid_grant" {
+		return false
+	}
+	return declared.Problem == nil || denies(declared.Problem)
+}
+
+// denies reports whether a call has ended because somebody may not do something, wherever that was decided.
+func denies(failure *problem.Problem) bool {
+	return strings.Contains(failure.First().Code, ".forbidden.")
 }

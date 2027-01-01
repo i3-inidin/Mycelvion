@@ -9,7 +9,7 @@ Makes the contracts in `contracts/` executable for Rust ([I-21](../../docs/01-hi
 | Contract | Version | Role |
 |---|---|---|
 | `common.yaml` (`Problem`) | 0.4 | used |
-| `errors.catalogue.v1` | 0.2 | format of the catalogues this library reads |
+| `errors.catalogue.v1` | 0.6 | format of the catalogues this library reads |
 
 It reads the files that `tools/contracts/generate.py` writes, so nothing is maintained by hand. A unit names its files in `contracts.txt`.
 

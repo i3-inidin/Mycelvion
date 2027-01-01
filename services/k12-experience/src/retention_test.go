@@ -217,6 +217,30 @@ func TestTheLaterOfTwoTimesCounts(t *testing.T) {
 	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "0" })
 }
 
+// The clock of K02 is 40 days behind, so the event and the answer of K02 name the same wrong time. Ben is there.
+func TestAStoreStaysForThirtyDaysAfterTheNews(t *testing.T) {
+	o := opens(t)
+	o.give(t, anna)
+	o.give(t, ben)
+	o.directory.know(ben, "active", time.Time{})
+	left := o.now().AddDate(0, 0, -40)
+	o.directory.know(anna, "deprovisioned", left)
+	o.hears(t, anna, left)
+	o.noted("1")
+	before := o.directory.questions()
+	o.passes(0, 29)
+	// The comparison is the last thing in a night, and asks about both.
+	o.wait("nobody is compared", func() bool { return o.directory.questions() >= before+2 })
+	if o.count("personal.store") != "2" || o.Vault.Used("destroy k12.user") != 0 {
+		t.Error("the store of anna ends too early")
+	}
+	o.passes(0, 2)
+	o.wait("the store of anna stays", func() bool { return o.count("personal.store") == "1" })
+	if stays := o.text("SELECT person FROM personal.store"); stays != string(ben) {
+		t.Errorf("the store of %s is left", stays)
+	}
+}
+
 func TestNoStoreEndsWithoutAnAnswerOfK02(t *testing.T) {
 	o := opens(t)
 	o.give(t, anna)

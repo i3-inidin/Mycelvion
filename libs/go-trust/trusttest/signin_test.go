@@ -168,4 +168,9 @@ func TestK02MaySendAVisitorBack(t *testing.T) {
 	if back := access.signIn(); back.Get("error") != "access_denied" || back.Has("code") {
 		t.Errorf("the browser comes back with %v", back)
 	}
+	access.kernel.Issuer.Visit(trusttest.Visitor{Halted: true})
+	if back := access.signIn(); back.Get("error") != "temporarily_unavailable" ||
+		back.Get("error_class") != "halted" || back.Has("code") {
+		t.Errorf("during a halt the browser comes back with %v", back)
+	}
 }

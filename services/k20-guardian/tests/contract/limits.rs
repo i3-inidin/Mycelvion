@@ -9,7 +9,8 @@ use super::running::{Around, Told, Unit};
 
 /// Sends a mail to somebody as the adapter of K11.
 async fn mail(around: &Around, unit: &Unit, to: &[&str]) -> Told {
-    let parameters = json!({"to": to, "subject": "Status", "body": "All is well."});
+    let parameters = json!({"from": "mail:support", "to": to, "subject": "Status",
+        "body": "All is well."});
     let hash = |value: &Value| Hash::sha256(&canonical(value).unwrap()).to_string();
     let token = Id::generate();
     let order = Order {

@@ -19,7 +19,7 @@ var (
 // has no transport.
 func TestReportsToK15(t *testing.T) {
 	i := newInstallation(t, nil)
-	i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active")
+	i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail-gateway"), "active")
 	i.eventually("a report about the halt and the event", func() (bool, any) {
 		said := i.kernel.Collector.Reported("k14")
 		return oneTool.MatchString(said) && late.MatchString(said), said[max(0, len(said)-5000):]

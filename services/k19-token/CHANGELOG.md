@@ -26,4 +26,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- After an emergency rotation of the key of K11, K19 refused decisions by the new key for up to a minute. Now it reads the keys again first, and halts when K18 does not answer.
 - The comparison with the evidence chain also finds tokens from before a loss there. The unit read only the epoch after the loss.

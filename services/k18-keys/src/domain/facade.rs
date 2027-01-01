@@ -2,29 +2,34 @@
 //! then an entry in the journal, then the key store, then another entry, and only then the answer.
 
 mod attest;
+mod compare;
 mod create;
 mod describe;
 mod destroy;
 mod evidence;
+mod probe;
 mod proofs;
 mod publish;
+mod recognise;
 mod rotate;
 mod sign;
 mod upkeep;
 mod wrap;
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use mycelvion_contract::with_causes;
-use mycelvion_wire::{KeyRef, Timestamp};
+use mycelvion_wire::{Id, KeyRef, Timestamp};
 
 use super::Refusal;
 use super::admission::{Admission, Halts};
 use super::destruction::{Destructions, LegalHolds};
+use super::destruction_list::DestructionList;
 use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
 use super::keys::{KeyTable, KeyVersion, State};
+use super::lock_list::LockList;
 use super::rules::{Rule, Rules};
 use super::sections::Sections;
 use super::store::KeyStore;
@@ -50,6 +55,10 @@ pub struct Ports {
     pub sections: Arc<dyn Sections>,
     /// The destructions of keys.
     pub destructions: Arc<dyn Destructions>,
+    /// The destructions that only the evidence chain knows.
+    pub list: Arc<dyn DestructionList>,
+    /// The locks that the evidence chain knows.
+    pub locks: Arc<dyn LockList>,
     /// The evidence chain of K13.
     pub evidence: Arc<dyn Evidence>,
     /// The halts of K14.
@@ -66,18 +75,23 @@ pub struct Facade {
     journal: Arc<dyn Journal>,
     sections: Arc<dyn Sections>,
     destructions: Arc<dyn Destructions>,
+    list: Arc<dyn DestructionList>,
+    locks: Arc<dyn LockList>,
     evidence: Arc<dyn Evidence>,
     holds: Arc<dyn LegalHolds>,
     /// How long backups keep what is destroyed here.
     backups: Duration,
     proofs: Proofs,
+    /// The certificates of what a restore has brought back and a person has to decide about.
+    undecided: RwLock<Vec<Id>>,
 }
 
 impl Facade {
     /// Puts the facade together. Backups keep for some time what it has destroyed, which stands in
     /// every certificate. It serves a purpose as soon as
     /// [`look_after_store`](Self::look_after_store) has seen its keys work and
-    /// [`look_after_evidence`](Self::look_after_evidence) how far K13 is.
+    /// [`look_after_evidence`](Self::look_after_evidence) how far K13 is; one whose keys can end
+    /// also needs [`compare`](Self::compare).
     #[must_use]
     pub fn new(rules: Rules, backups: Duration, ports: Ports) -> Self {
         Self {
@@ -88,9 +102,12 @@ impl Facade {
             journal: ports.journal,
             sections: ports.sections,
             destructions: ports.destructions,
+            list: ports.list,
+            locks: ports.locks,
             evidence: ports.evidence,
             holds: ports.holds,
             backups,
+            undecided: RwLock::default(),
         }
     }
 

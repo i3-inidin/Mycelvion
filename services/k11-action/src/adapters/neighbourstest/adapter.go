@@ -20,6 +20,7 @@ import (
 // Connection is how an adapter has to reach a tool.
 type Connection struct {
 	Tool              string `json:"tool"`
+	Version           string `json:"version"`
 	Endpoint          string `json:"endpoint"`
 	Guardian          string `json:"guardian"`
 	IdempotencyHeader string `json:"idempotency_header"`
@@ -45,8 +46,8 @@ type Sent struct {
 type Adapter struct {
 	neighbour
 
-	says map[string]any
-	sent []Sent
+	says          map[string]any
+	sent, checked []Sent
 }
 
 // NewAdapter starts an adapter with a name in its certificate. Its tool confirms every action until the test
@@ -73,6 +74,13 @@ func (a *Adapter) Sent() []Sent {
 	return slices.Clone(a.sent)
 }
 
+// Checked returns the actions that the adapter was asked about before. A question has only a part of the members.
+func (a *Adapter) Checked() []Sent {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.checked)
+}
+
 // perform answers the operation performAction.
 func (a *Adapter) perform(_ context.Context, request *server.Request) (*server.Answer, error) {
 	var got Sent
@@ -86,6 +94,13 @@ func (a *Adapter) perform(_ context.Context, request *server.Request) (*server.A
 }
 
 // look answers the operation checkTool.
-func (a *Adapter) look(context.Context, *server.Request) (*server.Answer, error) {
+func (a *Adapter) look(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var planned Sent
+	if err := request.Decode(&planned); err != nil {
+		return nil, err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.checked = append(a.checked, planned)
 	return server.Empty(http.StatusNoContent), nil
 }
