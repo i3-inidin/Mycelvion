@@ -36,8 +36,8 @@ var ErrRevoked = errors.New("revoked")
 // the cut-off list are not available. The component halts then (ADR-0014).
 var ErrUnverifiable = errors.New("access token cannot be verified")
 
-// ErrOverloaded is wrapped when a token counts and its proof cannot be remembered, because too many calls with a proof
-// have come in the last two minutes. The call is refused without a word against its token.
+// ErrOverloaded is wrapped when signature and times of a token are right and its proof cannot be remembered, because
+// too many calls with a proof have come in the last two minutes. Whether the token was revoked is not checked then.
 var ErrOverloaded = errors.New("no place for another proof of possession")
 
 //go:embed generated/k02.access-token.v1.json

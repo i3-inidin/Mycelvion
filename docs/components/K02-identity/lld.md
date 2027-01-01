@@ -251,8 +251,8 @@ Components verify **offline**: caller's K22 certificate (mTLS), signature agains
 
 - **For how long:** 90 seconds from its `iat`. It counts for 60 seconds, and the 30 seconds of clock skew are added because a proof counts again when the clock of the instance is put back. A proof whose caller is ahead by 30 seconds therefore stays for 120 seconds at most.
 - **How many:** 242,000. The unit with the highest target is K13 with 2,000 entries per second ([K13 LLD](../K13-evidence-chain/lld.md) 3.1). If one instance gets all of them, each in a call with a token, and every caller is ahead by 30 seconds, it is 2,000 for each of 121 seconds. With clocks that agree there is room for about 2,650 calls per second. Each proof takes at most 100 bytes, because only a hash of it is kept, so a full memory is 24 MB.
-- **When it is full:** the call is refused with `unavailable.overloaded`, at the token endpoint of K02 with `temporarily_unavailable`, and nothing is said against its token. It is never let through, because a proof that is not remembered could be shown again. Proofs leave the memory with every second, so the one repeat after a second that the code allows makes sense.
-- **Per instance:** another instance of the same unit would accept the proof once more. Between components that takes the certificate of the caller as well, and a step token is consumed in the database of the crossing.
+- **When it is full:** the call is refused with `unavailable.overloaded`, at the token endpoint of K02 with `temporarily_unavailable`, and nothing is said against its token. Whether that was revoked is not checked then. It is never let through, because a proof that is not remembered could be shown again. Proofs leave the memory with every second, so the one repeat after a second that the code allows makes sense.
+- **Per instance:** another instance of the same unit would accept the proof once more, and so would the same one after a restart. Between components that takes the certificate of the caller as well, and a step token is consumed in the database of the crossing.
 
 ---
 
