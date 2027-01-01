@@ -6,6 +6,7 @@
         "trust_anchor": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n"
       }
     ],
-    "certificates": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n"
+    "certificates": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n",
+    "interval_minutes": 5
   }
 }

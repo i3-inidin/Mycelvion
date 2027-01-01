@@ -127,6 +127,6 @@ A unit that stood still for more than 24 hours, or whose certificate was revoked
 
 - Delegations and standing orders are off until the area's autonomy policy allows them (K02 LLD 7.3).
 - Switchable features (people-related agents, manager absence view, outward-facing agents and their parts) are off until a member of `feature-admins` activates them per area (ADR-0028). A new area starts with all of them off.
-- Updates follow K18 LLD 6.1; backups K18 LLD 6.2.
+- Updates follow K18 LLD 6.1; backups K18 LLD 6.2. What to do with a backup is in [Restore from a backup](restore.md); its section 1 has to be set up before the first day of work.
 - Re-run the readiness check after every IdP or Microsoft 365 change.
 - **A halt of the key `k13.checkpoint` cannot be made good in this release** (K13 LLD 10, L13-8). K18 locks the key for good (K18 LLD 4.7), and from then on K13 signs no more checkpoints. The platform goes on working until `k13-acceptor` starts the next time. Then K13 takes no entries, and the whole installation halts. So after such a halt do not start `k13-acceptor` again, neither by hand nor with an update, and tell INIDIN OÜ at once ([README of k13-checkpoint](../../services/k13-checkpoint/README.md#operations)). Lock a key that has leaked all the same: whoever has it can sign checkpoints that look genuine.

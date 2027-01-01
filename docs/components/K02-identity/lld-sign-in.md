@@ -187,3 +187,9 @@ What the design foresees and K02 cannot do yet:
 | Microsoft Entra ID and Google cannot be connected directly, neither for the sign-in nor for the reconciler | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
 | Nobody can see or end the sessions of somebody else, and people cannot see their own | K01 has no view for it. Until then, suspending somebody at the IDM ends all their sessions | K01 has the view, with an operation for it |
 | No SAML, no groups over an API of the IDM | One piece after the other | They are built |
+
+## 6. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L02-19 | After a restore of its database K02 does not compare it with the evidence chain. Sessions that people have ended and suspensions count again as they were in the backup, also when the chain has their end; the comparison with the directory (part 1, 6.3) finds only people who are disabled there. The same will hold for delegations and standing orders | At its start K02 looks for its own entries since the backup, as K05, K09, K18 and K19 do, and ends again what they ended. Until then people do it ([Restore from a backup](../../operations/restore.md), 3) |
