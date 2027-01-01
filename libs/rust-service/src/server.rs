@@ -30,6 +30,7 @@ use tracing::error;
 use crate::Host;
 use crate::telemetry::Telemetry;
 
+pub use deadline::in_time;
 pub use message::{Answer, Request, Unread};
 pub use provided::{Outcome, Provided};
 pub use refused::{Recorder, RefusedCall};

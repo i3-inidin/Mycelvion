@@ -13,8 +13,10 @@ const ANSWER_TIME: Duration = Duration::from_millis(200);
 
 /// Gives a call an earlier deadline, so that its work ends while the caller still waits and can
 /// learn that the time was too short. Everything behind the call sees only this deadline, also the
-/// components it asks.
-pub(super) fn in_time(call: Call) -> Call {
+/// components it asks. A [`Server`](crate::Server) does this by itself; it is here for any other
+/// [`Host`](crate::Host).
+#[must_use]
+pub fn in_time(call: Call) -> Call {
     let left = call.time_left().unwrap_or_default();
     let early = ANSWER_TIME.min(left / ANSWER_SHARE);
     Call {
