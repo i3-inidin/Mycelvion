@@ -2,6 +2,7 @@
 
 import type { Trouble } from "../trouble.ts";
 import type { Halt, Rights } from "./halt.ts";
+import type { Order } from "./order.ts";
 import type { Consent } from "./release.ts";
 
 /** A part of the halts, the newest first. */
@@ -9,6 +10,16 @@ export interface Page {
   readonly halts: readonly Halt[];
   /** Whether there are no older ones. */
   readonly isLast: boolean;
+}
+
+/** What has come of an order. */
+export interface Ordered {
+  readonly halt: Halt;
+  /**
+   * Whether what is halted is there. K01 asks whoever knows it; not_found can also mean that the
+   * person may not see it, and not_checked that nobody has said it.
+   */
+  readonly check: "found" | "not_found" | "not_checked";
 }
 
 /** What K01 does for this part. Whatever does not work is a Trouble. */
@@ -22,6 +33,8 @@ export interface Halts {
   list(before?: string): Promise<Page | undefined>;
   /** Returns one halt as it is now. */
   read(halt: string): Promise<Halt>;
+  /** Halts something. The same order with the same key is taken only once. */
+  order(order: Order, key: string): Promise<Ordered>;
   /** Confirms a halt of the installation as the second person, as they have seen it. */
   confirm(seen: Halt): Promise<Halt>;
   /** Agrees that a halt ends, as the person has seen it. */

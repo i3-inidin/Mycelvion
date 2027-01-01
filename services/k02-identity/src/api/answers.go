@@ -1,5 +1,5 @@
-// What the answers about agents have in common: who asks, how a change is carried out, and how a refusal of
-// the rules becomes an error of the contract.
+// What the answers about agents and delegations have in common: who asks, how a change is carried out, and how
+// a refusal of the rules becomes an error of the contract.
 
 package api
 
@@ -8,10 +8,12 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/refusal"
 )
 
@@ -23,7 +25,7 @@ type Changes interface {
 	// Once runs the work of a request, everything of it or nothing. When the same request comes again,
 	// it returns the first answer.
 	Once(
-		ctx context.Context, request *server.Request, work func(book agents.Book) (*server.Answer, error),
+		ctx context.Context, request *server.Request, work func(book delegations.Book) (*server.Answer, error),
 	) (*server.Answer, error)
 }
 
@@ -39,16 +41,29 @@ func person(request *server.Request) (agents.Person, error) {
 	return agents.Person{ID: token.Subject, Area: token.Area}, nil
 }
 
+// reader returns the person behind a question, or nil when a component asks on its own account. K01 has a
+// person behind every question.
+func reader(request *server.Request) (*agents.Person, error) {
+	if request.Call.Token != nil {
+		by, err := person(request)
+		return &by, err
+	}
+	if caller, _, _ := strings.Cut(request.Call.Caller, "-"); caller == "k01" {
+		return nil, Catalogue.New("forbidden.denied", problem.WithDetail("k01 asks for a person"))
+	}
+	return nil, nil
+}
+
 // change carries out what a person wants, and answers with what the work returns.
 func change[T any](
 	ctx context.Context, changes Changes, request *server.Request, status int,
-	work func(book agents.Book, by agents.Person) (T, error),
+	work func(book delegations.Book, by agents.Person) (T, error),
 ) (*server.Answer, error) {
 	by, err := person(request)
 	if err != nil {
 		return nil, err
 	}
-	answer, err := changes.Once(ctx, request, func(book agents.Book) (*server.Answer, error) {
+	answer, err := changes.Once(ctx, request, func(book delegations.Book) (*server.Answer, error) {
 		made, err := work(book, by)
 		if err != nil {
 			return nil, err

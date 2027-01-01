@@ -13,8 +13,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/journal"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 )
 
 const (
@@ -31,20 +32,25 @@ type Changes struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
 	journal   *journal.Journal
+	words     *keys.Box
 	turns     chan struct{}
 }
 
-// NewChanges returns the changes in a database. Each goes through the journal.
-func NewChanges(database *store.Store, catalogue *problem.Catalogue, records *journal.Journal) *Changes {
+// NewChanges returns the changes in a database. Each goes through the journal, and what people say in their
+// own words is sealed.
+func NewChanges(
+	database *store.Store, catalogue *problem.Catalogue, records *journal.Journal, words *keys.Box,
+) *Changes {
 	return &Changes{
-		store: database, catalogue: catalogue, journal: records, turns: make(chan struct{}, changesAtOnce),
+		store: database, catalogue: catalogue, journal: records, words: words,
+		turns: make(chan struct{}, changesAtOnce),
 	}
 }
 
 // Once implements api.Changes: the work of a request, its answer, its proof and its events are one
 // transaction. It is bounded like every change that can cut something off (see margin).
 func (c *Changes) Once(
-	ctx context.Context, request *server.Request, work func(book agents.Book) (*server.Answer, error),
+	ctx context.Context, request *server.Request, work func(book delegations.Book) (*server.Answer, error),
 ) (*server.Answer, error) {
 	select {
 	case c.turns <- struct{}{}:
@@ -57,7 +63,7 @@ func (c *Changes) Once(
 	var answer *server.Answer
 	err := c.store.Write(ctx, func(tx pgx.Tx) (err error) {
 		answer, err = once.Do(ctx, tx, c.catalogue, request, func() (*server.Answer, error) {
-			return work(&book{tx: tx, journal: c.journal})
+			return work(&book{tx: tx, journal: c.journal, words: c.words})
 		})
 		return err
 	})
@@ -71,6 +77,7 @@ func (c *Changes) Once(
 type book struct {
 	tx      pgx.Tx
 	journal *journal.Journal
+	words   *keys.Box
 }
 
 // one returns what a query finds in one row, or nil.

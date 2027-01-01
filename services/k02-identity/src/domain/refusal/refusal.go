@@ -13,13 +13,15 @@ type Reason string
 
 // The reasons.
 const (
-	NotFound     Reason = "invalid.not_found"
-	InvalidAgent Reason = "invalid.agent"
-	Denied       Reason = "forbidden.denied"
-	Changed      Reason = "conflict.changed_meanwhile"
-	Known        Reason = "conflict.known_already"
-	WrongState   Reason = "conflict.state"
-	NotBuilt     Reason = "unavailable.not_built"
+	NotFound          Reason = "invalid.not_found"
+	InvalidAgent      Reason = "invalid.agent"
+	InvalidDelegation Reason = "invalid.delegation"
+	Denied            Reason = "forbidden.denied"
+	SignInTooOld      Reason = "forbidden.sign_in_too_old"
+	Changed           Reason = "conflict.changed_meanwhile"
+	Known             Reason = "conflict.known_already"
+	WrongState        Reason = "conflict.state"
+	NotBuilt          Reason = "unavailable.not_built"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.

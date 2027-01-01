@@ -77,7 +77,7 @@ type Change<'a> = &'a dyn Fn(&mut Parts);
 fn refusal(outcome: Result<Option<Token>, TokenFault>) -> String {
     match outcome {
         Err(TokenFault::Refused(reason)) => reason,
-        Err(TokenFault::Unverifiable(cause)) => panic!("not verifiable: {cause}"),
+        Err(other) => panic!("not refused, but {other}"),
         Ok(token) => panic!("accepted: {token:?}"),
     }
 }
@@ -181,6 +181,21 @@ async fn a_proof_counts_once_and_for_a_minute() {
     let request = setup.request(&token);
     let refused = refusal(setup.verifier.verify_at(&request, later).await);
     assert!(refused.contains("not from now"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_proof_without_a_place_is_not_accepted() {
+    let mut setup = Setup::new();
+    setup.verifier = setup.verifier.remembering(1);
+    let token = setup.issuer.issue(&setup.claims()).unwrap();
+    let first = setup.request(&token);
+    assert!(setup.verifier.verify(&first).await.unwrap().is_some());
+    for _ in 0..2 {
+        let outcome = setup.verifier.verify(&setup.request(&token)).await;
+        assert!(matches!(outcome, Err(TokenFault::Overloaded(1))));
+    }
+    let refused = refusal(setup.verifier.verify(&first).await);
+    assert!(refused.contains("used before"), "{refused}");
 }
 
 #[tokio::test]

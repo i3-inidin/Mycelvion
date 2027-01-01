@@ -57,7 +57,9 @@ impl Entry {
     }
 
     /// Names the entry, so that a repeat is harmless: K13 answers the same name and content with
-    /// the same entry. Without a name the entry is new every time.
+    /// the same entry. The run and the purpose of the call count as content, and so does the
+    /// version of the type, which is that of this catalogue: a later attempt in another run is
+    /// refused. Without a name the entry is new every time.
     #[must_use]
     pub fn named(mut self, key: impl Into<String>) -> Self {
         self.key = Some(key.into());
