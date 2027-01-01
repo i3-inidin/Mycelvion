@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1 Jan 2027, draft 0.8 (a value in the name or the reason is refused, 4.1; who changes a secret can say which version they have seen, 4.2; what an empty list says, 4.1; draft 0.7: K18 reads all epochs of the evidence chain, 4.3; draft 0.6: which destruction counts after the evidence chain has begun a new epoch, 4.3; draft 0.5: one library for the holders, 3; draft 0.4: which destruction counts for which version, 4.3; how long a value is readable without the key service, 5; draft 0.3: a unit of its own, 1.1; what is stored, and what a backup still has, 2; who is refused how, 3 and 4.1; what becomes of the versions, 4.2; the evidence chain decides what is destroyed, 4.3; draft 0.2: `k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
+| **Status** | Draft |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) · **Part 4** [lld-operations.md](lld-operations.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |

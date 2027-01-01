@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.9 (the unit `k01-front` and whom it calls, 2.1; `k01-front` holds the code message credential, ADR-0033; run 07 gaps G-49 to G-52; verification methods 3.1, deviations 9, ADR-0031; code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Status** | Draft |
 | **Part 1, part 3** | [lld.md](lld.md), [lld-voice.md](lld-voice.md) (phone agent) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml), [`k01-verification.openapi.yaml`](../../../contracts/k01-verification.openapi.yaml), [`k01-app-confirm.openapi.yaml`](../../../contracts/k01-app-confirm.openapi.yaml) (implemented by the operator); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |

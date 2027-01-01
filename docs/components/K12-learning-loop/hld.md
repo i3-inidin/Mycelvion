@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.2 (interfaces 4) |
+| **Status** | Draft |
 | **Build stage** | 1 (L1 record, personal memory); 2–4 (L2–L6) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K12, 3.4, 4.1–4.3, I-09, I-10, I-11, I-12, I-13, I-14; [ADR-0008](../../decisions/ADR-0008.md), [ADR-0010](../../decisions/ADR-0010.md); analysis 4.6 (Mnemosarch patterns for K12); [K09 LLD](../K09-knowledge-layer/lld.md), [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |
