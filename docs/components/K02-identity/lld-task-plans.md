@@ -185,8 +185,12 @@ A standing order may carry an `event` rule instead of a schedule: the type of an
 
 ## 12. Deviations
 
+**Nothing of this part is built.** Every operation of the contract answers `501 k02.unavailable.not_built`: task grants, task plans, standing orders and order keys. `token` refuses `plan_step` and `retry_of`, so no agent gets a token. Of what comes before them, only delegations exist ([part 5](lld-agents.md), 5).
+
+When plans are built, they will at first differ from the design in these points:
+
 | Difference to the design | Why | Until |
 |---|---|---|
-| No budget is reserved when a plan is filed | L02-12 | It is decided |
-| The state of a step ends at `token_issued`; what came of the step is in its entry `t.step`. A second attempt is refused | L02-11 | K13 lets K02 read these entries |
-| The mandates `standing_order` and `agent_request` answer `501 k02.unavailable.not_built` | They need order keys | Standing orders are built |
+| No budget will be reserved when a plan is filed | L02-12 | It is decided |
+| The state of a step will end at `token_issued`; what came of the step is in its entry `t.step`. A second attempt will be refused | L02-11 | K13 lets K02 read these entries |
+| The mandates `standing_order` and `agent_request` will still answer `not_built` | They need order keys | Standing orders are built |

@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 )
 
 // agentAnswers answers the operations on agents.
@@ -52,15 +53,9 @@ func (a *agentAnswers) list(ctx context.Context, request *server.Request) (*serv
 // get answers with one agent, if the person behind the call may see it. K06 and K21 ask on their own
 // account; K01 has a person behind every question.
 func (a *agentAnswers) get(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	var by *agents.Person
-	if request.Call.Token != nil {
-		reader, err := person(request)
-		if err != nil {
-			return nil, err
-		}
-		by = &reader
-	} else if caller, _, _ := strings.Cut(request.Call.Caller, "-"); caller == "k01" {
-		return nil, Catalogue.New("forbidden.denied", problem.WithDetail("k01 asks for a person"))
+	by, err := reader(request)
+	if err != nil {
+		return nil, err
 	}
 	found, err := a.known.Agent(ctx, by, wire.Pseudonym(request.Path["agent"]))
 	if err != nil {
@@ -76,7 +71,7 @@ func (a *agentAnswers) create(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	return change(ctx, a.changes, request, http.StatusCreated,
-		func(book agents.Book, by agents.Person) (agents.Definition, error) {
+		func(book delegations.Book, by agents.Person) (agents.Definition, error) {
 			return a.known.Create(ctx, book, by, wanted)
 		})
 }
@@ -93,7 +88,7 @@ func (a *agentAnswers) change(ctx context.Context, request *server.Request) (*se
 	}
 	basis := agents.Basis{Agent: wire.Pseudonym(request.Path["agent"]), Revision: revision}
 	return change(ctx, a.changes, request, http.StatusOK,
-		func(book agents.Book, by agents.Person) (agents.Definition, error) {
+		func(book delegations.Book, by agents.Person) (agents.Definition, error) {
 			return a.known.Change(ctx, book, by, basis, wanted)
 		})
 }
@@ -105,7 +100,7 @@ func (a *agentAnswers) review(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	return change(ctx, a.changes, request, http.StatusCreated,
-		func(book agents.Book, by agents.Person) (agents.Review, error) {
+		func(book delegations.Book, by agents.Person) (agents.Review, error) {
 			return a.known.Review(ctx, book, by, wire.Pseudonym(request.Path["agent"]), found)
 		})
 }

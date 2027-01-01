@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/personal"
 )
@@ -25,7 +26,8 @@ const (
 	// note is what the data protection officer reads when something has to be corrected, or when a person
 	// objects.
 	note = "Names, groups and the manager come from the identity provider of the organisation and are corrected " +
-		"there; K02 takes them over. Who answers for an agent is changed in K01."
+		"there; K02 takes them over. Who answers for an agent is changed in K01, and so is what an agent may do " +
+		"for the person."
 )
 
 // Names opens the names of a person; names.Vault does.
@@ -33,17 +35,29 @@ type Names interface {
 	Open(ctx context.Context, person *directory.Person) (directory.Names, error)
 }
 
+// Delegated knows what people let agents do; postgres.Delegations does.
+type Delegated interface {
+	// To returns what a person lets some agents do or has let them do, with their own words.
+	To(ctx context.Context, person wire.Pseudonym, agents []wire.Pseudonym) ([]delegations.Delegation, error)
+}
+
+// Sources is where the desk finds what is sealed in the database.
+type Sources struct {
+	Names     Names
+	Delegated Delegated
+}
+
 // Desk carries out the requests, in the database of the unit.
 type Desk struct {
-	names    Names
+	sources  Sources
 	journal  *journal.Journal
 	database *store.Store
 	holder   *privacy.Holder
 }
 
 // Follow lets the unit carry out the requests of people from now on.
-func Follow(base *unit.Base, parts privacy.Parts, names Names, changes *journal.Journal) (*Desk, error) {
-	made := &Desk{names: names, journal: changes, database: parts.Database}
+func Follow(base *unit.Base, parts privacy.Parts, sources Sources, changes *journal.Journal) (*Desk, error) {
+	made := &Desk{sources: sources, journal: changes, database: parts.Database}
 	holder, err := privacy.Follow(base, parts, privacy.Duties{
 		Access: made.access, Erasure: made.erase, Rectification: made.leave, Objection: made.leave,
 	})
@@ -73,10 +87,14 @@ func (d *Desk) erase(ctx context.Context, tx pgx.Tx, task privacy.Task) (privacy
 	if cut == nil {
 		return privacy.NothingHeld(), nil
 	}
+	ended, err := postgres.EraseDelegations(ctx, tx, task.Subject)
+	if err != nil {
+		return privacy.Answer{}, err
+	}
 	if err := d.journal.CatchUp(ctx); err != nil {
 		return privacy.Answer{}, err
 	}
-	proof, err := d.journal.Prove(ctx, tx, journal.OfErasure(task.Subject, *cut))
+	proof, err := d.journal.ProveAll(ctx, tx, append(ended, journal.OfErasure(task.Subject, *cut)))
 	if err != nil {
 		return privacy.Answer{}, err
 	}
@@ -104,12 +122,29 @@ func (d *Desk) Export(ctx context.Context, request *server.Request) (made person
 		person, made, err = read(ctx, tx, subject, after)
 		return err
 	})
-	if err != nil || person == nil || after != "" {
+	if err != nil || person == nil {
 		return made, err
 	}
-	opened, err := d.names.Open(ctx, person)
+	if err := d.delegated(ctx, person.Pseudonym, made.Agents); err != nil || after != "" {
+		return made, err
+	}
+	opened, err := d.sources.Names.Open(ctx, person)
 	made.Person = personal.Of(person, opened)
 	return made, err
+}
+
+// delegated adds to agents what a person lets them do.
+func (d *Desk) delegated(ctx context.Context, person wire.Pseudonym, listed []personal.Agent) error {
+	places, names := map[wire.Pseudonym]int{}, make([]wire.Pseudonym, len(listed))
+	for index, agent := range listed {
+		places[agent.ID], names[index] = index, agent.ID
+	}
+	found, err := d.sources.Delegated.To(ctx, person, names)
+	for _, delegation := range found {
+		about := &listed[places[delegation.Agent]]
+		about.Delegations = append(about.Delegations, delegation)
+	}
+	return err
 }
 
 // read returns the person and a page without their entry in the directory, whose names are still sealed.

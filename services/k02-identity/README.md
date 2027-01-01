@@ -28,7 +28,7 @@ The program runs as one of several units, which share a database. Each has a des
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.29 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components and agents, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `listGroupMembers`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.29 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people, components, agents and delegations, `resolvePeople`, `listAgents`, `createAgent`, `getAgent`, `changeAgent`, `recordReview`, `listDelegations`, `createDelegation`, `getDelegation`, `revokeDelegation`, `listGroupMembers`, `exportPerson`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.5 | published |
@@ -165,7 +165,7 @@ A sign-in does not say that somebody has left, and a push can get lost. So the u
 ]
 ```
 
-The entry without an area holds for every area that has none of its own. What is missing keeps its default: unattended work is allowed, a review counts for 180 days, and somebody new who oversees an agent has 7 days to show that they can. A lower `autonomy_ceiling` holds at once for every agent of the area, whatever the agent's own entry says. `delegation_days` and `confirmation_days` have no effect before there are delegations.
+The entry without an area holds for every area that has none of its own. What is missing keeps its default: unattended work is allowed, a review counts for 180 days, and somebody new who oversees an agent has 7 days to show that they can. A lower `autonomy_ceiling` holds at once for every agent of the area, whatever the agent's own entry says. A person can let an agent act for them for 90 days at most (`delegation_days`), and has to confirm a standing delegation after 30 days (`confirmation_days`), or after 7 if their IDM does not tell K02 who has left. Both hold for new delegations.
 
 ## Operations
 
@@ -173,7 +173,7 @@ Health as in every unit. These notices in the health report need an administrato
 
 | Notice | Meaning |
 |---|---|
-| `evidence of changes` | K13 does not take the entries about people. Their changes are effective already; nobody else hears of them until K13 takes the entries |
+| `evidence of changes` | K13 does not take the entries about people. Their changes are effective already; nobody else hears of them until K13 takes the entries. If the notice says that an entry never waits in the outbox, K13 is not the cause: somebody else has written into the database of K02. Treat it as a security incident |
 | `events of changes` | The event transport does not take events. Verifiers still learn within ten seconds from the list what was cut off |
 | `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
