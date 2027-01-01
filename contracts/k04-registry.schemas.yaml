@@ -47,7 +47,9 @@ $defs:
       subject:
         description: >
           Required for every kind except agent, whose subject is the ID of the entry. Never changes;
-          one active entry per kind, area and subject.
+          one active entry per kind, area and subject. That of a skill has the form of SkillName. That of
+          a tool has the form that K11, K20 and K14 use, ^[a-z0-9][a-z0-9-]{1,62}$, but not that of an ID
+          (common.yaml, Id): a halt with the ID of the entry in its place would stop nothing.
         allOf: [{ $ref: "#/$defs/Subject" }]
       owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }

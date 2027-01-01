@@ -15,7 +15,7 @@ import (
 var noon = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
 
 // at is an entry some hours after noon.
-func at(hours int) Origin {
+func at(hours uint32) Origin {
 	return Origin{
 		At: noon.Add(time.Duration(hours) * time.Hour), Area: "sales", By: "p-lena",
 		Entry: wire.EvidenceRef{Sequence: uint64(hours)},
@@ -76,8 +76,10 @@ func TestWhichHoldsKeepData(t *testing.T) {
 		"e-proposed":  {holds.Proposal},
 		"f-rejected":  {holds.Proposal, holds.Rejection},
 	} {
-		for index, each := range changes {
-			said.Hold(id, each, at(index+1))
+		hours := uint32(0)
+		for _, each := range changes {
+			hours++
+			said.Hold(id, each, at(hours))
 		}
 	}
 	loss := func(id wire.ID) Loss { return Loss{id, LegalHold, "sales"} }

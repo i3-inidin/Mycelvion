@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -270,7 +271,8 @@ func TestAnOpeningOnItsWayIsNotLost(t *testing.T) {
 			(id, kind, subject, opener, area, opened, due, ended, rejected)
 			VALUES ($1, 'access', $2, $2, 'default', $3, $3, $3, true)`, string(id), string(mia), s.now())
 		s.Chain.Forge(t, trusttest.Entry{
-			Source: "k17", Area: "default", Type: "k17.request", Version: 1, Principal: mia,
+			Source: "k17", Area: "default", Purpose: privacy.Purpose, Run: wire.NewID(),
+			Type: "k17.request", Version: 1, Principal: mia,
 			Fields: jsontext.Value(fmt.Sprintf(`{"request":%q,"kind":"access","change":"opened"}`, id)),
 		})
 		time.Sleep(500 * time.Millisecond) // Long enough for some rounds of the comparison.
