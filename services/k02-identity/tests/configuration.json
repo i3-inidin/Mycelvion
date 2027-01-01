@@ -32,6 +32,7 @@
     }
   ],
   "services": [
+    { "name": "k06-proxy", "scopes": ["read:model"] },
     { "name": "k08", "scopes": ["read:model"] },
     { "name": "k09-ingest", "scopes": ["read:model"] },
     { "name": "k10-quality-runner", "scopes": ["read:model"] }

@@ -1,3 +1,4 @@
 contracts/k06-runtime.openapi.yaml -> src/api/generated/k06.runtime.v1.json
 contracts/k06-events.asyncapi.yaml -> src/api/generated/k06.events.v1.json
 contracts/k06-errors.yaml -> src/api/generated/k06.errors.v1.json
+contracts/k04-manifest.schema.yaml -> src/domain/definition/generated/k04.manifest.v1.json
