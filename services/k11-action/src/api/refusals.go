@@ -26,6 +26,7 @@ var refusals = []struct {
 	{declaration.ErrOtherRequest, "conflict.idempotency"},
 	{declaration.ErrUnknown, "invalid.not_found"},
 	{declaration.ErrNotBuilt, "unavailable.not_built"},
+	{declaration.ErrLate, "unavailable.deadline"},
 	{declaration.ErrDenied, "forbidden.denied"},
 	{execution.ErrToken, "forbidden.action_token"},
 	{execution.ErrSending, "conflict.execution_running"},
