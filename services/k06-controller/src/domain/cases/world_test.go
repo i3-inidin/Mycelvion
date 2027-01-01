@@ -178,7 +178,9 @@ func (w *world) Change(
 func (w *world) ByID(context.Context, wire.ID) (*session.Session, error) { return w.test, nil }
 
 // Said implements cases.Kept.
-func (w *world) Said(context.Context, wire.ID, ...wire.ID) (map[wire.ID]string, error) { return w.said, nil }
+func (w *world) Said(context.Context, wire.ID, ...wire.ID) (map[wire.ID]string, error) {
+	return w.said, nil
+}
 
 // Steps implements cases.Kept.
 func (w *world) Steps(context.Context, wire.ID, int64) ([]session.Step, error) {

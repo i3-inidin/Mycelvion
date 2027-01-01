@@ -48,8 +48,10 @@ func TestStepsKeepWhatTheyWereAbout(t *testing.T) {
 	if err != nil || len(steps) != 2 {
 		t.Fatalf("%+v, %v", steps, err)
 	}
-	if steps[0].Text != question.ID || steps[0].By != "" || steps[1].Text != refused.ID ||
-		steps[1].By != session.ByOther || steps[1].Reason != "k06.forbidden.denied" {
+	kept := []string{string(steps[0].Text), steps[0].By, string(steps[1].Text), steps[1].By, steps[1].Reason}
+	if !slices.Equal(kept, []string{
+		string(question.ID), "", string(refused.ID), session.ByOther, "k06.forbidden.denied",
+	}) {
 		t.Errorf("%+v", steps)
 	}
 	said, err := stage.Said(t.Context(), made.ID, question.ID, reply.ID, refused.ID)

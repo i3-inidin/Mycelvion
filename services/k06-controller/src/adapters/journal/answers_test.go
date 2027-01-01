@@ -29,7 +29,9 @@ func (glass) Seal(_ context.Context, value []byte, place string) (keys.Sealed, e
 }
 
 // Open implements postgres.Box.
-func (glass) Open(_ context.Context, sealed keys.Sealed, _ string) ([]byte, error) { return sealed.Data, nil }
+func (glass) Open(_ context.Context, sealed keys.Sealed, _ string) ([]byte, error) {
+	return sealed.Data, nil
+}
 
 // shaky keeps sessions, but not when it breaks: then the next change fails.
 type shaky struct {
@@ -55,6 +57,7 @@ func (s *shaky) works(t *testing.T) *session.Session {
 	const ticket = "a ticket"
 	text, now := session.NewText("{}"), time.Now()
 	basis := tested().Basis
+	basis.Case.TestRun = wire.NewID()
 	basis.Starter = session.Starter{Component: "k08"}
 	basis.Input = session.Input{Text: text.ID, Voice: session.OfPerson}
 	basis.Definition = wire.SHA256([]byte("{}"))

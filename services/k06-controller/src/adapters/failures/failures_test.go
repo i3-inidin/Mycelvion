@@ -108,7 +108,7 @@ func TestModelsAnswerOnTheAccountOfK06(t *testing.T) {
 		"usage":    members{"input_tokens": 9, "output_tokens": 2, "cost_cents": 0.12345},
 		"evidence": wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256(nil)},
 	}
-	request := jsontext.Value(`{"task":"chat","data_class":"restricted","routing":"best","stream":true,
+	request := jsontext.Value(`{"task":"answer","data_class":"restricted","routing":"best","stream":true,
 		"messages":[{"role":"user","content":"Is it?"}]}`)
 	got, err := asked.Generate(during(t), "large-3", request)
 	if err != nil {
