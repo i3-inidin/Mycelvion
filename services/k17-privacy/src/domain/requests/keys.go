@@ -93,15 +93,15 @@ type Certificate struct {
 }
 
 // all returns the rings of the purpose that there can be by now. K13 takes the year of a ring from its clock, in UTC. A
-// beginning that is still to come shows that the clock has been wrong, so it leaves out no year.
+// beginning that is still to come shows that a clock is or was wrong, so it leaves out no year, whatever year it names.
 func (r Rings) all(now time.Time) []Ring {
 	if !r.ByYear {
 		return []Ring{{Purpose: r.Purpose}}
 	}
 	var found []Ring
 	first, last := firstYear, now.UTC().Year()
-	if began := r.Began.UTC().Year(); began <= last {
-		first = max(first, began)
+	if !r.Began.After(now) {
+		first = max(first, r.Began.UTC().Year())
 	}
 	for year := first; year <= last; year++ {
 		for _, class := range classes {

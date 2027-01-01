@@ -65,6 +65,7 @@ func TestKeysAreNamedSinceTheEvidenceChainBegan(t *testing.T) {
 		"still the year before in UTC": {newYear.In(time.FixedZone("", 7200)), []int{2026, 2027, 2028}},
 		"nobody knows":                 {time.Time{}, []int{2026, 2027, 2028}},
 		"by a clock that was ahead":    {at(2029), []int{2026, 2027, 2028}},
+		"still to come this year":      {at(2028).Add(time.Hour), []int{2026, 2027, 2028}},
 		"by a clock that was behind":   {at(1970), []int{2026, 2027, 2028}},
 	} {
 		var years []int
