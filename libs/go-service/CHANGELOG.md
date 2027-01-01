@@ -46,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Provided.Strangers`: a form of errors for callers without a certificate, who may learn less than a component.
 - An error in a form of its own that has the field `problem` keeps the way to its origin: `client.Declared.Problem`.
 - `schedule`: work that no request asks for, once or again and again, and not during a halt. It was a part of K05 before.
+- `client.Input.OwnToken`: a component shows a token of its own to an operation that takes calls with and without one.
 
 ### Changed
 

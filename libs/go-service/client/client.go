@@ -16,7 +16,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
-	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 )
@@ -25,12 +24,6 @@ const (
 	standardTimeout = 10 * time.Second
 	maxAnswer       = 16 << 20
 )
-
-// Tokens returns an access token for a provider when a person or an agent is behind a call, with
-// the key the token is bound to.
-type Tokens interface {
-	Token(ctx context.Context, call callctx.Call, audience string) (string, *jose.LocalSigner, error)
-}
 
 // Provider describes the component that is called.
 type Provider struct {
@@ -89,6 +82,9 @@ type Input struct {
 	Body      any
 	Raw       []byte
 	MediaType string
+	// OwnToken lets the component show a token of its own when nobody is behind the call and the operation
+	// would take the call without one as well.
+	OwnToken bool
 }
 
 // Output is a checked answer.
@@ -264,7 +260,7 @@ func (c *Client) send(
 		call.Deadline = end
 	}
 	call.Write(request.Header)
-	if err := c.authorize(ctx, request, operation, call); err != nil {
+	if err := c.authorize(ctx, request, operation, call, input.OwnToken); err != nil {
 		return nil, err
 	}
 	response, err := c.http.Do(request)
@@ -272,28 +268,4 @@ func (c *Client) send(
 		return nil, c.unreachable(ctx, err)
 	}
 	return response, nil
-}
-
-// authorize adds a token when the operation needs one, or takes one and a person or agent is behind
-// the call.
-func (c *Client) authorize(
-	ctx context.Context, request *http.Request, operation *contract.Operation, call callctx.Call,
-) error {
-	class := operation.Callers()
-	needed := class == contract.PersonOrAgent || (class == contract.ComponentOrPerson && call.Token != nil)
-	if !needed {
-		return nil
-	}
-	if c.tokens == nil {
-		return c.catalogue.New("internal.unexpected",
-			problem.WithCause(fmt.Errorf("%s needs an access token, but there is no source of tokens", operation.ID)))
-	}
-	token, key, err := c.tokens.Token(ctx, call, c.provider.Contract.Component())
-	if err != nil {
-		return c.catalogue.From(err)
-	}
-	if err := callctx.Authorize(ctx, request, token, key); err != nil {
-		return c.catalogue.New("internal.unexpected", problem.WithCause(err))
-	}
-	return nil
 }
