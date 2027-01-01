@@ -9,11 +9,11 @@ import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
 /** Says for which area a request is meant (K01 LLD part 4, 3.2). */
 const AREA = "Mycelvion-Area";
 
-/**
- * The statuses after which the application looks at its session: there is none any more, it can be
- * in another area by now, or something is halted.
- */
-const NEWS: ReadonlySet<number> = new Set([401, 409, 503]);
+/** The statuses with which K01 says that there is no session, and that something is halted. */
+const NEWS: ReadonlySet<number> = new Set([401, 503]);
+
+/** The status with which K01 says, among other things, that the session is in another area. */
+const CONFLICT = 409;
 
 /** Calls what people can do at K01. */
 export type Api = Client<Operations>;
@@ -41,12 +41,20 @@ export function apiAt(base: string, { proof, area }: Origin, whenNews: () => voi
     }),
     send: async (request) => {
       const response = await fetch(request);
-      if (NEWS.has(response.status)) {
+      if (NEWS.has(response.status) || isAboutArea(request, response)) {
         whenNews();
       }
       return response;
     },
   });
+}
+
+/**
+ * Tells whether an answer can mean that the session is in another area by now. About a halt it never
+ * does: a look would only take away the page that says why an order was refused.
+ */
+function isAboutArea({ headers }: Request, { status }: Response): boolean {
+  return status === CONFLICT && headers.has(AREA);
 }
 
 /** Tells whether an operation is about something in an area. Those for halts work in every one. */
