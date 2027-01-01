@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
@@ -53,6 +54,9 @@ type Statement struct {
 	// Class and Methods say how, if the IDM tells (claims acr and amr).
 	Class   string
 	Methods []string
+	// Assertion is the hash of what the IDM has signed. It proves the sign-in later; K02 never keeps what
+	// is behind it.
+	Assertion wire.Hash
 }
 
 // ErrNoIDM says that an IDM cannot be asked at the moment. Nobody can sign in there; nothing is wrong

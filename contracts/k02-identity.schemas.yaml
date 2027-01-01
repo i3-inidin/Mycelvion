@@ -26,7 +26,7 @@ $defs:
     enum: [assist, supervised, unattended]
   RevocationReason:
     type: string
-    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change]
+    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change, agent_retired]
   AuthorizationRequest:
     description: >
       Request for a sign-in (RFC 6749, 4.1.1; RFC 7636, 4.3; RFC 9449, 10; OpenID Connect Core 1.0,
@@ -348,7 +348,7 @@ $defs:
             type: string
             pattern: "^[a-z][a-z0-9_-]{0,63}$"
           text:
-            description: In the person's own words; only they see it
+            description: In the person's own words; only they see it. The answer to a creation leaves it out.
             type: string
             maxLength: 200
         additionalProperties: false
@@ -361,7 +361,11 @@ $defs:
         type: string
         enum: [once, interactive, standing]
       autonomy: { $ref: "#/$defs/Autonomy" }
-      valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
+      valid_from:
+        description: >
+          When it begins; at once without it. A time that is over by more than 30 seconds is refused,
+          because nobody can allow something for the past.
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
       expires:
         description: At most 90 days ahead; the area can allow less
         $ref: "common.yaml#/$defs/Timestamp"
@@ -369,7 +373,7 @@ $defs:
     allOf:
       - $ref: "#/$defs/DelegationNew"
       - type: object
-        required: [id, delegator, area, state, review_due, evidence]
+        required: [id, delegator, area, state, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
           delegator:
@@ -397,11 +401,13 @@ $defs:
             description: Capability class of the person's IDM connection; B allows standing delegations only with a fresh sign-in review at most every 7 days
             type: string
             enum: [A, B]
-          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          review_due:
+            description: Until when the person has to confirm it; only a standing one has this
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
           revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_reason: { $ref: "#/$defs/RevocationReason" }
           evidence:
-            description: Entry of the last change
+            description: Entry of the last change that a person has made
             allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   GrantEnd:
     description: >
