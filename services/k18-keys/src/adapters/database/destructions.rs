@@ -16,6 +16,9 @@ const FIND: &str = "SELECT * FROM destructions WHERE id = $1";
 
 const ASKED: &str = "SELECT * FROM destructions WHERE subject = $1 AND request = $2";
 
+const NEWEST: &str = "SELECT * FROM destructions WHERE subject = $1
+    ORDER BY requested DESC, id DESC LIMIT 1";
+
 /// Adds a destruction and locks its versions at the same moment.
 const BEGIN: &str = "WITH begun AS (
         INSERT INTO destructions (id, subject, key, versions, reason, request, run, requested)
@@ -70,6 +73,18 @@ impl Destructions for Database {
                 (&request.as_str(), Type::TEXT),
             ];
             let found = answered(session.query_typed_opt(ASKED, &named)).await?;
+            found.as_ref().map(read).transpose()
+        })
+    }
+
+    fn newest<'a>(
+        &'a self,
+        subject: &'a Subject,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 1] = [(&subject.to_string(), Type::TEXT)];
+            let found = answered(session.query_typed_opt(NEWEST, &named)).await?;
             found.as_ref().map(read).transpose()
         })
     }

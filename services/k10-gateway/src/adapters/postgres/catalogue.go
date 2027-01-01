@@ -49,11 +49,20 @@ type Catalogue struct {
 
 // Open connects the unit with its database and brings the schema to this version.
 func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
+	steps, err := Migrations()
+	if err != nil {
+		return nil, err
+	}
+	return store.Open(ctx, base, steps, "")
+}
+
+// Migrations returns the steps to the schema of this version.
+func Migrations() (fs.FS, error) {
 	steps, err := fs.Sub(migrations, "migrations")
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
-	return store.Open(ctx, base, steps, "")
+	return steps, nil
 }
 
 // NewCatalogue returns the catalogue in a database.

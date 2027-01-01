@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
