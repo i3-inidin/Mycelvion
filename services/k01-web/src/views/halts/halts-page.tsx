@@ -103,20 +103,15 @@ function Groups({ book, halts, state }: GroupsProps) {
     );
   }
 
-  const groups = new Map<Group, Halt[]>(GROUPS.map((group) => [group, []]));
-  for (const halt of halts) {
-    groups.get(groupOf(halt))?.push(halt);
-  }
-  const over = groups.get("over") ?? [];
-  groups.delete("over");
+  const membersOf = (group: Group) => halts.filter((halt) => groupOf(halt) === group);
+  const over = membersOf("over");
   return (
     <>
       {/* One list for all: a halt that goes to another group keeps what somebody writes. */}
-      {[...groups].flatMap(([group, members]) =>
-        members.length === 0
-          ? []
-          : [<h2 key={group}>{texts.group[group]}</h2>, ...members.map(entryOf)],
-      )}
+      {GROUPS.flatMap((group) => {
+        const members = membersOf(group).map(entryOf);
+        return members.length === 0 ? [] : [<h2 key={group}>{texts.group[group]}</h2>, ...members];
+      })}
       {over.length > 0 && (
         <details open={over.some(({ id }) => id === (failure ?? success)?.act.halt)}>
           <summary>

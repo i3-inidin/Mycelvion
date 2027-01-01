@@ -251,17 +251,7 @@ export class K01 {
         say(response, this.letterbox.give(query));
         return;
       case "signOut":
-        if (query.get("only_if_over") === "true") {
-          refuse(response, "conflict.goes_on");
-          return;
-        }
-        this.#isGone = true;
-        if (this.losing.has(id)) {
-          response.destroy();
-          return;
-        }
-        response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
-        response.writeHead(204).end();
+        this.#signOut(response, query);
         return;
       default:
         refuse(response, "unavailable.not_built");
@@ -284,6 +274,21 @@ export class K01 {
       this.#named = connection ?? undefined;
       lead(response, `${this.elsewhere}/idm${named}`);
     }
+  }
+
+  /** Ends the session. One that goes on stays if the page has only taken it for over. */
+  #signOut(response: ServerResponse, query: URLSearchParams): void {
+    if (query.get("only_if_over") === "true") {
+      refuse(response, "conflict.goes_on");
+      return;
+    }
+    this.#isGone = true;
+    if (this.losing.has("signOut")) {
+      response.destroy();
+      return;
+    }
+    response.setHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
+    response.writeHead(204).end();
   }
 
   /** Begins a session and leads to the page that the person wanted. */

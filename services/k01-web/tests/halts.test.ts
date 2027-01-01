@@ -98,7 +98,7 @@ test("a look finds every halt, however many pages it takes", async () => {
     found?.halts.map(({ id }) => id),
     ["1", "2", "3", "4", "5"],
   );
-  assert.deepEqual([found?.isComplete, missed, isLooking], [true, undefined, false]);
+  assert.deepEqual([found.isComplete, missed, isLooking], [true, undefined, false]);
   assert.equal(rights, RIGHTS);
   assert.deepEqual(k01.calls, ["rights", "list", "list after 2", "list after 4"]);
 });

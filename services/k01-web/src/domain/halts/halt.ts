@@ -114,16 +114,18 @@ export function waitsUntil({ state, confirmUntil, release }: Halt): Date | undef
       return confirmUntil;
     case "active":
       return release?.until;
-    default:
+    case "observation":
+    case "released":
+    case "lapsed":
       return undefined;
   }
 }
 
-/** Where a halt stands on the page, in the order in which people need them. */
-export const GROUPS = ["waiting", "in_force", "observation", "over"] as const;
+/** Where a halt stands on the page until it is over, in the order in which people need them. */
+export const GROUPS = ["waiting", "in_force", "observation"] as const;
 
 /** One of the groups. What waits needs a second person in time. */
-export type Group = (typeof GROUPS)[number];
+export type Group = (typeof GROUPS)[number] | "over";
 
 /** Returns the group of a halt. */
 export function groupOf(halt: Halt): Group {

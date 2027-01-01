@@ -256,9 +256,12 @@ export class HaltBook {
     const times = found.halts.map((halt) => waitsUntil(halt)?.getTime() ?? 0);
     const next = Math.min(...times.filter((time) => time > now));
     if (Number.isFinite(next)) {
-      this.#timer = setTimeout(() => {
-        void this.#lookAgain();
-      }, next - now + MARGIN);
+      this.#timer = setTimeout(
+        () => {
+          void this.#lookAgain();
+        },
+        next - now + MARGIN,
+      );
     }
   }
 
