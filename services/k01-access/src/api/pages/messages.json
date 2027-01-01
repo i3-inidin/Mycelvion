@@ -1,4 +1,8 @@
 {
+  "another_person": {
+    "de": "Das muss jemand anderes tun. Dafür sind zwei verschiedene Personen nötig.",
+    "en": "Somebody else has to do this. It needs two different people."
+  },
   "being_looked_at": {
     "de": "In der Plattform ist ein Fehler aufgetreten. Ihre Administration kann ihn sehen.",
     "en": "There is an error in the platform. Your administrator can see it."

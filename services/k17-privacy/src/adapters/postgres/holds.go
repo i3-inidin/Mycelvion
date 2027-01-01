@@ -169,9 +169,13 @@ func (h *Holds) List(ctx context.Context, area wire.Area) ([]holds.Hold, error) 
 	return h.list(ctx, holdsOfArea, string(area))
 }
 
-// Keeping returns the holds in force that name a person: only their ID, their holders and since when.
+// Keeping returns the holds in force that name a person: only their ID, their holders and since when. It
+// returns an error when the database can lack a hold: that none was found would then mean nothing.
 func (h *Holds) Keeping(ctx context.Context, person wire.Pseudonym) (found []holds.Hold, err error) {
 	err = h.Database.Read(ctx, func(tx pgx.Tx) error {
+		if err := h.Comparison.checkHolds(ctx, tx); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, keeping, string(person))
 		if err != nil {
 			return err

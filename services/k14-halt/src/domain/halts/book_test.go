@@ -52,7 +52,7 @@ func TestVersion(t *testing.T) {
 		}
 		last = f.book.Version
 	}
-	halt := f.order(anna, Tool, "mail/send")
+	halt := f.order(anna, Tool, "mail-gateway")
 	changed(true, "halt")
 	pending := f.order(anna, Installation, "")
 	changed(false, "waits for a second person")
@@ -69,9 +69,9 @@ func TestVersion(t *testing.T) {
 // A clock that is behind does not bring the book back in time.
 func TestTimeOnlyGrows(t *testing.T) {
 	f := newFixture(t)
-	first := f.order(anna, Tool, "mail/send")
+	first := f.order(anna, Tool, "mail-gateway")
 	f.now = f.now.Add(-time.Minute)
-	second := f.order(anna, Tool, "crm/update")
+	second := f.order(anna, Tool, "crm-gateway")
 	if second.Created.Before(first.Created.Time) {
 		t.Errorf("created %s after %s", second.Created, first.Created)
 	}
@@ -80,7 +80,7 @@ func TestTimeOnlyGrows(t *testing.T) {
 // Halts that are over are kept for a time, and only a number of them.
 func TestForget(t *testing.T) {
 	f := newFixture(t)
-	first := f.order(anna, Tool, "mail/send")
+	first := f.order(anna, Tool, "mail-gateway")
 	f.approve(anna, first.ID, 15)
 	f.later(15 * time.Minute)
 	f.phase(first.ID, Released)
@@ -92,7 +92,7 @@ func TestForget(t *testing.T) {
 	}
 	for range keptOver + 2 {
 		f.book.Records = append(f.book.Records, &Record{Halt: Halt{
-			ID: wire.NewID(), Scope: Tool, Target: "mail/send", State: Released,
+			ID: wire.NewID(), Scope: Tool, Target: "mail-gateway", State: Released,
 			Authors: []wire.Pseudonym{anna}, Released: wire.At(f.now),
 		}, Origin: origin()})
 	}
@@ -145,8 +145,8 @@ func TestState(t *testing.T) {
 // People get the newest halts first, in one phase or in all.
 func TestHalts(t *testing.T) {
 	f := newFixture(t)
-	first := f.order(anna, Tool, "mail/send")
-	second := f.order(anna, Tool, "crm/update")
+	first := f.order(anna, Tool, "mail-gateway")
+	second := f.order(anna, Tool, "crm-gateway")
 	f.approve(anna, first.ID, 15)
 	if all := f.book.Halts("", 10); len(all) != 2 || all[0].ID != second.ID {
 		t.Errorf("all: %+v", all)
@@ -168,7 +168,7 @@ func TestWaiting(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", when, found, want)
 		}
 	}
-	id := f.order(anna, Tool, "mail/send").ID
+	id := f.order(anna, Tool, "mail-gateway").ID
 	f.approve(anna, id, 15)
 	expect("nothing needs two people", Waiting{})
 	f.order(anna, Installation, "")

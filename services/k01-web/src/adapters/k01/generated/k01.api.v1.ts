@@ -1668,6 +1668,7 @@ export interface Request {
 export interface RequestDecided {
   readonly decision: "settle" | "reject";
   readonly holder?: Component;
+  /** Empty when K17 knows the decision only from the evidence chain, which never has the words */
   readonly justification: string;
   readonly at: Timestamp;
 }

@@ -227,7 +227,13 @@ func (s *Stand) createStreams(ctx context.Context) error {
 		}
 		limits := transport.Defaults()
 		limits.Bytes = streamSize
-		return transport.Prepare(ctx, streams, s.installation.Events(), limits)
+		items, err := transport.Prepare(ctx, streams, s.installation.Events(), limits)
+		for _, item := range items {
+			if item.State == transport.Different {
+				err = errors.Join(err, errors.New(item.String()))
+			}
+		}
+		return err
 	})
 }
 

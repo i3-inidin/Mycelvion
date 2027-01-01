@@ -18,7 +18,7 @@ func toTransport(s *stage, log *slog.Logger) *Courier {
 // Events are published at once and in the order of the changes.
 func TestAnnouncements(t *testing.T) {
 	play(t, toTransport, func(s *stage) {
-		first := s.node.Order(t, halts.Tool, "mail/send")
+		first := s.node.Order(t, halts.Tool, "mail-gateway")
 		s.node.Release(t, first.ID, 15)
 		s.expect(0, "k14.halted", "k14.released")
 		s.says("")

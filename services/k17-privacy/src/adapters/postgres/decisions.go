@@ -75,6 +75,9 @@ func (r *Requests) free(ctx context.Context, tx pgx.Tx, request *requests.Reques
 	if err != nil {
 		return err
 	}
+	if err := r.Comparison.checkHolds(ctx, tx); err != nil {
+		return err
+	}
 	rows, _ := tx.Query(ctx, heldAmong, texts(request.Concerned(belongings)), requests.Eraser)
 	held, err := pgx.CollectRows(rows, pgx.RowTo[wire.Pseudonym])
 	if err != nil {
