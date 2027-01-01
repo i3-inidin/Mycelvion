@@ -74,6 +74,7 @@ func (b *brakes) order(_ context.Context, request *server.Request) (*server.Answ
 	return server.JSON(http.StatusCreated, map[string]any{
 		"id": b.halts[got.Key], "scope": got.Scope, "target": got.Target, "effect": got.Effect,
 		"reason": got.Reason, "state": "active", "authors": []string{"s-k21"}, "created": wire.Now(),
+		"revision": 1,
 	}), nil
 }
 

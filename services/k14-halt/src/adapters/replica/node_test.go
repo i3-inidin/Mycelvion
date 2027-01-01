@@ -41,7 +41,8 @@ func TestDue(t *testing.T) {
 	c := formed(t, "1")
 	halt := c.propose("1", newOrder("mail-gateway"))
 	c.propose("1", halts.Command{Approve: &halts.Approve{
-		Halt: halt.ID, Approval: halts.Approval{Author: halts.Rule, Justification: "corrected", Approved: wire.Now()},
+		Halt: halt.ID, Revision: halt.Revision,
+		Approval:  halts.Approval{Author: halts.Rule, Justification: "corrected", Approved: wire.Now()},
 		Statement: jsontext.Value(`{}`), Cause: cause(),
 	}})
 	c.eventually("the observation ends", func() bool {
