@@ -1,4 +1,4 @@
-// The command that makes what the units need before they start (K18 LLD part 5).
+// The commands that make what the units need before they start (K18 LLD part 5).
 
 package main
 
@@ -19,7 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k18-installer/src/config"
 )
 
-// prepare makes what is missing and writes what it has made and found.
+// prepare makes what is missing at the servers and writes what it has made and found.
 func prepare(ctx context.Context, settings config.Preparation, output io.Writer) (int, error) {
 	begun := time.Now()
 	needed, err := installation.Load(os.DirFS(settings.Package))

@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - Publishing and following of events that are checked against the contract on both sides.
 - Rights, streams, consumers and server configuration of the transport from the contracts.
+- `transport.CheckRights` says whether the server works with the configuration for the given units.
+- `transport.Compare` names every user and every setting in which two configurations of the server differ, and for a user the rights that are missing or too much.
+- The rule that a follower must survive an old event that comes again, and how it is tested.
 - NATS server in a container for tests.
 - Measurements: events published and handled by subject and outcome, and the time until an event is handled.
 
