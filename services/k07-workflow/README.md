@@ -10,7 +10,7 @@ People register definitions, which are checked here and kept and admitted in K04
 
 | Contract | Version | Role |
 |---|---|---|
-| `k07.workflow.v1` | 0.5 | provided |
+| `k07.workflow.v1` | 0.6 | provided |
 | `k07.events.v1` | 0.2 | published |
 | `k07.definition.v1` | 0.2 | read: what a definition may say |
 | `k04.registry.v1` | 0.11 | called: entries, versions and admissions of definitions |
