@@ -209,7 +209,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `ExternalAgent` | ID of the allow-list entry | `area`, `domain`, `state` | | K01, K02, K04 |
 | `RegistryEntry` | Entry ID | `area`, `kind`, `risk_class`, `owner` | `responsible` | K01, K04 |
 | `Feature` | `<feature>@<area>` | `area` | | K18 |
-| `Secret` | `<owner>/<name>` | `owner` (workload name) | | K18 |
+| `Secret` | `<owner>/<name>`; `<owner>/*` for all secrets of an owner | `owner` (workload name) | | K18 |
 | `HaltScope` | `<scope>` or `<scope>/<target>` | `scope` | `area` | K14 |
 | `PolicySet` | Name of the set | `area` | | K03 itself |
 | `RuleSet` | Area ID | `area` | | K11 |
