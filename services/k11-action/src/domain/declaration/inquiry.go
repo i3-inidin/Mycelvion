@@ -38,6 +38,7 @@ type inquiry struct {
 	parameters actiontype.Parameters
 	class      string
 	target     installation.Target
+	way        installation.Way
 	question   decision.Question
 	access     decision.Decision
 	facts      detect.Facts
@@ -150,6 +151,9 @@ func (q *inquiry) decide(ctx context.Context) error {
 			return q.deny(ctx, step.name)
 		}
 	}
+	if err := q.canBeSent(ctx); err != nil {
+		return err
+	}
 	if q.verdict.Result == rulebook.Refer {
 		return q.refer(ctx)
 	}
@@ -185,6 +189,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
+	q.way = installation.WayTo(tool, version, admission.Manifest)
 	return Unusable(admission, tool, target, declared.Action, q.acting), nil
 }
 

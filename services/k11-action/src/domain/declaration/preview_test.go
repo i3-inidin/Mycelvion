@@ -35,7 +35,7 @@ func TestAPreviewShowsWhatWillBeDeclared(t *testing.T) {
 		t.Errorf("%+v", made)
 	}
 	// Nobody whose answer would hold or prove something is asked, and nothing is stored.
-	if wanted := []string{"catalogue", "admission", "rules", "earlier"}; !slices.Equal(w.asked, wanted) {
+	if wanted := []string{"catalogue", "admission", "rules", "earlier", "adapter"}; !slices.Equal(w.asked, wanted) {
 		t.Errorf("asked %q instead of %q", w.asked, wanted)
 	}
 	var seen map[string]any
@@ -227,7 +227,7 @@ func TestAPreviewDeniesOnlyForSure(t *testing.T) {
 
 func TestAPreviewIsNoGuess(t *testing.T) {
 	w := newWorld(t)
-	for _, failing := range []string{"catalogue", "admission", "rules", "earlier"} {
+	for _, failing := range []string{"catalogue", "admission", "rules", "earlier", "adapter"} {
 		reason := errors.New(failing + " does not answer")
 		w.failures = map[string]error{failing: reason}
 		if made, err := w.desk.Preview(t.Context(), trial()); !errors.Is(err, reason) || made.Result != "" {

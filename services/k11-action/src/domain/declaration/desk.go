@@ -130,6 +130,7 @@ type Desk struct {
 	Rights       Rights
 	Limits       Limits
 	Books        Books
+	Adapters     Adapters
 	Tokens       Tokens
 	Proofs       Proofs
 	Records      Records
