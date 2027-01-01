@@ -27,8 +27,8 @@ func TestTheConfigurationOfAUnitNamesWhoSendsToIt(t *testing.T) {
 		t.Errorf("without a document the senders are missing in\n%s", edges)
 	}
 	for document, fault := range map[string]string{
-		`{}`:                                                    "the member senders is no list of units",
-		`{"senders": "k11-adapter-rest"}`:                       "the member senders is no list of units",
+		`{}`:                              "the member senders is no list of units",
+		`{"senders": "k11-adapter-rest"}`: "the member senders is no list of units",
 		`{"senders": ["k11-adapter-rest", "k11-adapter-smtp"]}`: "k11-adapter-smtp, which may send to k20-guardian",
 	} {
 		files[place] = document
