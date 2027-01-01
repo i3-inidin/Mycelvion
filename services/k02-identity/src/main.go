@@ -109,6 +109,7 @@ type parts struct {
 	// telling has the issuers of the IDMs that say who has left.
 	telling     map[string]bool
 	services    tokens.Services
+	audiences   tokens.Audiences
 	clients     signin.Clients
 	connections []config.Connection
 	pushing     *push.Connections
@@ -169,6 +170,9 @@ func (p *parts) choose(chosen config.Configuration) (areas directory.Areas, err 
 	if p.services, err = chosen.TokenServices(); err != nil {
 		return areas, err
 	}
+	if p.audiences, err = chosen.TokenAudiences(); err != nil {
+		return areas, err
+	}
 	if p.clients, err = chosen.SignInClients(); err != nil {
 		return areas, err
 	}
@@ -189,7 +193,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	issuer := tokens.NewIssuer(tokens.Settings{
 		Address: made.address, Services: made.services, Directory: made.people, Sessions: made.sessions,
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
-		Keys: made.keys.Published(tokenPurpose), Cutoffs: made.revocations,
+		Keys: made.keys.Published(tokenPurpose), Cutoffs: made.revocations, Audiences: made.audiences,
 	})
 	known, delegated, err := openAgents(base, made, issuer)
 	if err != nil {

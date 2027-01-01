@@ -119,6 +119,9 @@ func (i *Issuer) resume(ctx context.Context, request Request) (callctx.Token, of
 	if err != nil {
 		return callctx.Token{}, ofSession{}, err
 	}
+	if err := i.settings.Audiences.permitSession(request); err != nil {
+		return callctx.Token{Subject: shown.Person}, ofSession{}, err
+	}
 	session, err := i.settings.Sessions.Use(ctx, shown.Session)
 	switch {
 	case errors.Is(err, ErrNoSession):

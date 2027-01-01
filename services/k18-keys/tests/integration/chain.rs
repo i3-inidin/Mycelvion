@@ -1,7 +1,7 @@
 //! What the unit reads in the evidence chain when it starts (K18 LLD 6.2).
 
 use k18_keys::domain::destruction::Reason;
-use k18_keys::domain::destruction_list::{Extent, Proven};
+use k18_keys::domain::destruction_list::{End, Extent, Proven};
 use mycelvion_callctx::Call;
 use mycelvion_service::local_installation::catalogue;
 use mycelvion_store::Type;
@@ -49,10 +49,16 @@ fn forge(kernel: &LocalKernel, unit: &str, kind: &str, fields: Value) {
 
 /// Returns the fields of an entry about a version.
 fn fields(version: &str, extent: Extent, reason: Reason) -> Value {
+    let (key, number) = version.split_once('@').unwrap();
+    let end = End {
+        ring: Hash::sha256(key.as_bytes()),
+        until: number.parse().unwrap(),
+    };
     let destruction = Proven {
         certificate: Id::generate(),
         subject: extent,
         keys: vec![Hash::sha256(version.as_bytes())],
+        end: (extent == Extent::Ring && reason.ends_data()).then_some(end),
         reason,
     };
     let mut fields = json!(destruction);
@@ -106,23 +112,27 @@ async fn the_unit_reads_every_epoch_of_the_chain() {
 
 #[tokio::test]
 async fn an_entry_that_hides_what_was_destroyed_is_said_openly() {
-    let database = TestDatabase::new().await;
-    let kernel = LocalKernel::start_in(database.installation())
-        .await
-        .unwrap();
-    let certificate = Id::generate();
-    // The contract lets fields be missing, and this one says nothing about the keys.
-    let hidden = json!({"certificate": certificate, "grade": "N2"});
-    write(&kernel, hidden).await;
-    let test = watch_in(kernel, &database, Vec::new(), async |unit| {
-        unit.shows("of k13 cannot be read").await;
-        unit.shows(r#""ready":true"#).await;
-        let k02 = unit.caller("k02").await;
-        let refused = k02.get("/v1/jwks/k02.access-token").await.unwrap_err();
-        assert_eq!(refused, "k18.halted.evidence");
-        k02.get("/v1/jwks/k13.checkpoint").await.unwrap();
-    });
-    test.await;
+    // The contract lets fields be missing. The first one says nothing about the keys, the second
+    // one not up to which version the ring has ended.
+    let nothing = json!({"certificate": Id::generate(), "grade": "N2"});
+    let mut endless = fields(&format!("{KEY}@1"), Extent::Ring, Reason::RetentionEnd);
+    endless.as_object_mut().unwrap().remove("until");
+    for hidden in [nothing, endless] {
+        let database = TestDatabase::new().await;
+        let kernel = LocalKernel::start_in(database.installation())
+            .await
+            .unwrap();
+        write(&kernel, hidden).await;
+        let test = watch_in(kernel, &database, Vec::new(), async |unit| {
+            unit.shows("of k13 cannot be read").await;
+            unit.shows(r#""ready":true"#).await;
+            let k02 = unit.caller("k02").await;
+            let refused = k02.get("/v1/jwks/k02.access-token").await.unwrap_err();
+            assert_eq!(refused, "k18.halted.evidence");
+            k02.get("/v1/jwks/k13.checkpoint").await.unwrap();
+        });
+        test.await;
+    }
 }
 
 #[tokio::test]

@@ -53,6 +53,17 @@ type Preview struct {
 
 // Preview tries an action. Like a declaration it gets an error when its parameters do not fit.
 func (d *Desk) Preview(ctx context.Context, trial Trial) (Preview, error) {
+	ctx, cancel := inTime(ctx)
+	defer cancel()
+	made, err := d.try(ctx, trial)
+	if err != nil {
+		return Preview{}, late(ctx, err)
+	}
+	return made, nil
+}
+
+// try does what Preview says, as long as there is time.
+func (d *Desk) try(ctx context.Context, trial Trial) (Preview, error) {
 	now := d.Now()
 	q := &inquiry{Desk: d, acting: trial.Acting, class: trial.DataClass, declaration: Declaration{
 		ID: wire.NewID(), Created: now, Run: trial.Run, Area: trial.Area, Purpose: trial.Purpose,

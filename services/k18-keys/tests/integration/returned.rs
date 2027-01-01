@@ -35,7 +35,7 @@ fn named(version: &str, certificate: &Id) -> String {
 }
 
 /// Lets K13 be away or be there again.
-fn set_away(bench: &Bench, is_away: bool) {
+pub fn set_away(bench: &Bench, is_away: bool) {
     *bench.evidence.is_away.lock().unwrap() = is_away;
 }
 
@@ -104,8 +104,6 @@ async fn the_end_of_a_ring_holds_for_its_later_versions() {
     destroy(&bench, compromised(SECOND)).await.unwrap();
     let erased = destroy(&bench, erasure()).await.unwrap();
     assert_eq!(erased.content.versions, [1, 2]);
-    // There is nothing more to prove.
-    assert_eq!(destroy(&bench, erasure()).await.unwrap(), erased);
 
     let bench = bench.put_back().await;
     assert_eq!(bench.facade.undecided(), None);

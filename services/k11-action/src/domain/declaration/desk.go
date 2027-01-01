@@ -18,13 +18,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
 )
 
-const (
-	// longest is how long a decision takes at the most when the caller sets no limit.
-	longest = 30 * time.Second
-	// lettingGo bounds what is still done after a decision has failed.
-	lettingGo = 3 * time.Second
-)
-
 // Tools knows which tools K04 has admitted.
 type Tools interface {
 	Admission(ctx context.Context, tool, version string, area wire.Area) (installation.Admission, error)
@@ -142,13 +135,15 @@ type Desk struct {
 // Declare decides about a declaration. An error means that nothing is decided: the attempt stays open,
 // and the agent can declare again.
 func (d *Desk) Declare(ctx context.Context, wish Wish) (Declaration, error) {
+	ctx, cancel := inTime(ctx)
+	defer cancel()
 	begun, err := d.begin(ctx, wish)
 	if err != nil {
 		return Declaration{}, err
 	}
 	found, err := d.Records.Begin(ctx, begun.declaration)
 	if err != nil {
-		return Declaration{}, err
+		return Declaration{}, late(ctx, err)
 	}
 	begun.declaration = found
 	if found.State != Open {
@@ -156,7 +151,7 @@ func (d *Desk) Declare(ctx context.Context, wish Wish) (Declaration, error) {
 	}
 	if err := begun.decide(ctx); err != nil {
 		d.stop(ctx, begun.declaration)
-		return Declaration{}, err
+		return Declaration{}, late(ctx, err)
 	}
 	return begun.declaration, nil
 }
@@ -186,10 +181,20 @@ func (d *Desk) stop(ctx context.Context, left Declaration) {
 	}
 }
 
-// afterwards returns a context for what is still to be done when the caller has gone or its time is
-// over. K11 does it on its own account.
+// afterwards returns a context for letting go of a decision that has failed.
 func afterwards(ctx context.Context) (context.Context, context.CancelFunc) {
+	return ownAccount(ctx, time.Now().Add(finishing))
+}
+
+// storing returns a context for what the evidence chain says already. It lasts until somebody else may begin.
+func storing(ctx context.Context) (context.Context, context.CancelFunc) {
+	end, _ := ctx.Deadline()
+	return ownAccount(ctx, end.Add(finishing))
+}
+
+// ownAccount returns a context for what has to be done even when the caller has gone or its time is over.
+func ownAccount(ctx context.Context, end time.Time) (context.Context, context.CancelFunc) {
 	call, _ := callctx.From(ctx)
-	call.Token, call.Deadline = nil, time.Now().Add(lettingGo)
+	call.Token, call.Deadline = nil, end
 	return callctx.With(context.WithoutCancel(ctx), call)
 }

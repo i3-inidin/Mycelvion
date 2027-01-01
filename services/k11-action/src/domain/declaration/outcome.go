@@ -54,11 +54,13 @@ func (q *inquiry) refer(ctx context.Context) error {
 }
 
 // end proves and stores a decision after which nothing is done. K16 gets its room back: a declaration
-// after a referral asks again.
+// after a referral asks again. What is proven is stored even when the time for the decision is over by then.
 func (q *inquiry) end(ctx context.Context, opened *referral.Referral) error {
 	if err := q.prove(ctx); err != nil {
 		return err
 	}
+	ctx, cancel := storing(ctx)
+	defer cancel()
 	held := q.declaration.Reservation
 	q.declaration.Reservation = ""
 	if err := q.Records.End(ctx, q.declaration, opened); err != nil {
@@ -94,7 +96,10 @@ func (q *inquiry) allow(ctx context.Context) error {
 		return err
 	}
 	q.declaration.State, q.declaration.Token = Allowed, token
-	if err := q.Records.End(ctx, q.declaration, nil); err != nil {
+	// K19 gives no second token for the attempt, so this one is stored whether or not there still is time.
+	still, cancel := storing(ctx)
+	defer cancel()
+	if err := q.Records.End(still, q.declaration, nil); err != nil {
 		q.discard(ctx, token.ID)
 		return err
 	}

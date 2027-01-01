@@ -6,6 +6,7 @@ mod caller;
 mod chain;
 mod confirm;
 mod destruction;
+mod ended;
 mod facade;
 mod journal;
 mod keys;

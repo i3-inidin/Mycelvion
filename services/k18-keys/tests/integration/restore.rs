@@ -213,11 +213,11 @@ async fn a_restart_without_k13_stops_nobody() {
     // K13 may have been away for a while already.
     let away = "UPDATE comparison SET until = until - interval '10 minutes'";
     bench.change(away).await;
+    create(&bench).await.unwrap();
     *bench.evidence.is_away.lock().unwrap() = true;
 
     let mut bench = bench.restart().await;
     bench.sign("k02", OLD_TOKEN).await.unwrap();
-    create(&bench).await.unwrap();
     let wrapped = wrap(&bench).await.unwrap();
     let health = json!(bench.facade.health());
     assert_eq!(health["state"], "degraded");

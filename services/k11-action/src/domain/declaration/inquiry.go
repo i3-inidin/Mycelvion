@@ -123,15 +123,6 @@ func (w Wish) checkStep() error {
 	return nil
 }
 
-// until returns when a decision that begins now has ended at the latest.
-func until(ctx context.Context, now time.Time) time.Time {
-	latest := now.Add(longest)
-	if end, limited := ctx.Deadline(); limited && end.Before(latest) {
-		return end
-	}
-	return latest
-}
-
 // decide takes the declaration through the steps. An error means that there is no decision.
 func (q *inquiry) decide(ctx context.Context) error {
 	if err := q.Proofs.Declared(ctx, q.declaration); err != nil {
