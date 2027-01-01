@@ -33,11 +33,8 @@ type Book struct {
 	Last wire.Timestamp `json:"last,omitzero"`
 	// Version names the set of halts in force. It is the time of the last change in milliseconds, so
 	// that it also grows when a new cluster replaces a lost one.
-	Version int64 `json:"version"`
-	// Numbered says that every halt has a revision. A book from before gets them with the first command
-	// that has a form, so that all nodes give the same ones, whatever snapshot they began with.
-	Numbered bool      `json:"numbered,omitzero"`
-	Records  []*Record `json:"records,omitzero"`
+	Version int64     `json:"version"`
+	Records []*Record `json:"records,omitzero"`
 	// Used are the orders whose repeat is recognised, by their key.
 	Used map[string]Use `json:"used,omitzero"`
 	// Roles are what K03 has allowed people, by person, area and scope.
@@ -54,7 +51,8 @@ type Record struct {
 	Halt
 	// Origin is the call that ordered the halt. What K14 changes by itself belongs to that run.
 	Origin Origin `json:"origin"`
-	// Changes counts the changes; journal entries and events are named by the number of theirs.
+	// Changes counts the changes; journal entries and events are named by the number of theirs. It is also
+	// the revision of the halt.
 	Changes int `json:"changes"`
 	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force.
 	Revoke bool `json:"revoke,omitzero"`
@@ -91,36 +89,12 @@ func (b *Book) Apply(command Command) Outcome {
 	if b.Roles == nil {
 		b.Roles = map[string]Role{}
 	}
-	if command.Form > 0 && !b.Numbered {
-		b.number()
-	}
 	b.due(at)
 	outcome := b.apply(at, command)
 	if b.changed {
 		b.Version, b.changed = max(b.Version+1, at.UnixMilli()), false
 	}
 	return outcome
-}
-
-// number gives every halt its first revision.
-func (b *Book) number() {
-	b.Numbered = true
-	for _, record := range b.Records {
-		b.revise(record)
-	}
-}
-
-// revise gives a halt that has changed its state another revision: the number of this change, so the next
-// one is higher.
-func (b *Book) revise(record *Record) {
-	if b.Numbered {
-		record.Revision = record.Changes
-	}
-}
-
-// outdated reports whether somebody has seen another state of a halt than the one it has.
-func (b *Book) outdated(record *Record, seen int) bool {
-	return b.Numbered && record.Revision != seen
 }
 
 // apply hands the command to its rule.
@@ -131,9 +105,9 @@ func (b *Book) apply(at wire.Timestamp, command Command) Outcome {
 	case command.Order != nil:
 		return b.order(at, *command.Order)
 	case command.Confirm != nil:
-		return b.confirm(at, *command.Confirm)
+		return b.confirm(at, command)
 	case command.Approve != nil:
-		return b.approve(at, *command.Approve)
+		return b.approve(at, command)
 	case command.Signal != nil:
 		b.signal(at, *command.Signal)
 	case command.Anomaly != nil:
@@ -200,6 +174,13 @@ func (b *Book) full(scope Scope) bool {
 	return open >= limit
 }
 
+// copied returns the halt with its revision. It shares nothing with the book.
+func (r *Record) copied() Halt {
+	made := r.Halt.copied()
+	made.Revision = r.Changes
+	return made
+}
+
 // until returns when time alone changes a halt.
 func (r *Record) until() (time.Time, bool) {
 	switch {
@@ -215,12 +196,8 @@ func (r *Record) until() (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// Due reports whether time alone has something to change, or the halts have no revisions yet, so that a
-// command without a part is needed.
+// Due reports whether time alone has something to change, so that a command without a part is needed.
 func (b *Book) Due(now time.Time) bool {
-	if !b.Numbered {
-		return true
-	}
 	for _, record := range b.Records {
 		if until, ends := record.until(); ends && !now.Before(until) {
 			return true

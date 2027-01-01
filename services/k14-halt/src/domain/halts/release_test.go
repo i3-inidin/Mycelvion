@@ -86,7 +86,7 @@ func TestStatementMustFit(t *testing.T) {
 	unsigned := late
 	f.halted(f.approve(anna, id, 60))
 	halt, _ = f.book.Halt(id)
-	unsigned.Before, unsigned.Statement = halt.Approvals(), nil
+	unsigned.Revision, unsigned.Before, unsigned.Statement = halt.Revision, halt.Approvals(), nil
 	f.refused(f.apply(Command{Approve: &unsigned}), Changed)
 	f.phase(id, Active)
 }

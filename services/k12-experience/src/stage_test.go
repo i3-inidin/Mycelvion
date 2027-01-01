@@ -247,6 +247,16 @@ func (s *stage) execute(statement string, arguments ...any) {
 	}
 }
 
+// breaks lets every change of what a table has fail until mend is called.
+func (s *stage) breaks(table string) (mend func()) {
+	s.t.Helper()
+	s.execute(`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'the database fails'; END $$`)
+	s.execute("CREATE TRIGGER refuse BEFORE UPDATE OR DELETE ON " + table +
+		" FOR EACH STATEMENT EXECUTE FUNCTION refuse()")
+	return func() { s.execute("DROP TRIGGER refuse ON " + table) }
+}
+
 // everything returns the whole database as a text, to look for what must not be in it.
 func (s *stage) everything() string {
 	s.t.Helper()

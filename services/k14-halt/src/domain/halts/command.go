@@ -110,6 +110,12 @@ type Approve struct {
 	Cause         Cause          `json:"cause"`
 }
 
+// outdated reports whether the person behind a command has seen something else than the halt as it is now. A
+// command from before there were revisions does not say what they have seen; it means what it meant then.
+func (c *Command) outdated(record *Record, seen int) bool {
+	return c.Form > 0 && record.Changes != seen
+}
+
 // Fault is why the book refuses a command, as a reason of the error catalogue.
 type Fault string
 

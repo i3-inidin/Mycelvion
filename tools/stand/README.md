@@ -2,7 +2,7 @@
 
 Runs the whole platform from the images of its units on one machine and checks how the units work together (ADR-0043). It is made for CI and needs only Docker. It decides nothing about the runtime of a real installation.
 
-The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json` for further units of the same program (contract `k18.unit.v1`), and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
+The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json` for further units of the same program (contract `k18.unit.v1`), and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. In the document of K02 the stand adds for which components each one gets tokens. It follows the contracts there and lists more than an installation does, because it also plays components whose unit does not call yet what it may; `check wired` lets K02 refuse every other exchange. A new service with a `unit.json` is therefore part of the next run without a change here.
 
 ## Commands
 

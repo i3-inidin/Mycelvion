@@ -14,9 +14,12 @@ import { momentOf } from "../times.ts";
 import { TroubleNote } from "../trouble-note.tsx";
 import { useChanging } from "../use-changing.ts";
 import { HaltEntry } from "./halt-entry.tsx";
+import { OrderWay } from "./order-way.tsx";
 
 /** What the page needs. */
 export interface HaltsPageProps {
+  /** The area in which the person works. */
+  readonly area: string;
   readonly book: HaltBook;
 }
 
@@ -24,7 +27,7 @@ export interface HaltsPageProps {
  * The halts that the person may order or end. It never says that these are all, or that nothing is
  * halted: other people may see others.
  */
-export function HaltsPage({ book }: HaltsPageProps) {
+export function HaltsPage({ area, book }: HaltsPageProps) {
   const texts = useTexts();
   const state = useChanging(book.state);
   useEffect(() => {
@@ -54,6 +57,9 @@ export function HaltsPage({ book }: HaltsPageProps) {
         <AgainButton trouble={missed} onAgain={look} />
       )}
       {rights?.isDecided === false && <p>{texts.halts.undecided}</p>}
+      {!isRefused && (rights ?? found ?? missed) !== undefined && (
+        <OrderWay area={area} book={book} state={state} />
+      )}
       {found !== undefined && <Groups book={book} halts={found.halts} state={state} />}
     </AreaWay>
   );

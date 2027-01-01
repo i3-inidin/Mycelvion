@@ -12,6 +12,7 @@ import {
 } from "../../domain/halts/release.ts";
 import { filled } from "../../languages/languages.ts";
 import { useTexts } from "../language.ts";
+import { controlOf, Field, useWayToFault } from "./field.tsx";
 
 /** What the way to the end of a halt needs. */
 export interface ReleaseWayProps {
@@ -56,14 +57,26 @@ export function ReleaseWay({ halt, isBusy, name, onRelease }: ReleaseWayProps) {
 function ReleaseForm({ isBusy, onRelease }: Pick<ReleaseWayProps, "isBusy" | "onRelease">) {
   const { code, release: texts } = useTexts();
   const id = useId();
-  const justification = useRef<HTMLTextAreaElement>(null);
-  const minutes = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [justification, setJustification] = useState("");
+  const [minutes, setMinutes] = useState("");
   const [faults, setFaults] = useState<ConsentFaults>({});
+  useWayToFault(form, faults);
   const numbers = new Intl.NumberFormat(code);
   const sizes = {
     shortest: numbers.format(JUSTIFICATION.shortest),
     longest: numbers.format(JUSTIFICATION.longest),
     minutes: numbers.format(LONGEST_OBSERVATION),
+  };
+  const why = {
+    id: `${id}-why`,
+    hint: filled(texts.why_hint, sizes),
+    fault: faults.justification && filled(texts[faults.justification], sizes),
+  };
+  const time = {
+    id: `${id}-minutes`,
+    hint: filled(texts.minutes_hint, sizes),
+    fault: faults.minutes && filled(texts[faults.minutes], sizes),
   };
 
   function send(event: SubmitEvent): void {
@@ -71,63 +84,47 @@ function ReleaseForm({ isBusy, onRelease }: Pick<ReleaseWayProps, "isBusy" | "on
     if (isBusy) {
       return;
     }
-    const written = consentOf(justification.current?.value ?? "", minutes.current?.value ?? "");
+    const written = consentOf(justification, minutes);
     if ("consent" in written) {
       setFaults({});
       onRelease(written.consent);
     } else {
       setFaults(written.faults);
-      (written.faults.justification === undefined ? minutes : justification).current?.focus();
     }
   }
 
   return (
-    <form noValidate onSubmit={send}>
-      <label htmlFor={`${id}-why`}>{texts.why}</label>
-      <textarea
-        aria-describedby={describing(`${id}-why`, faults.justification)}
-        aria-invalid={faults.justification !== undefined}
-        dir="auto"
-        id={`${id}-why`}
-        lang=""
-        readOnly={isBusy}
-        ref={justification}
-        rows={3}
-      />
-      <p className="quiet" id={`${id}-why-hint`}>
-        {filled(texts.why_hint, sizes)}
+    <form noValidate onSubmit={send} ref={form}>
+      <Field label={texts.why} {...why}>
+        <textarea
+          {...controlOf(why)}
+          dir="auto"
+          lang=""
+          onChange={(event) => {
+            setJustification(event.target.value);
+          }}
+          readOnly={isBusy}
+          rows={3}
+          value={justification}
+        />
+      </Field>
+      <Field label={texts.minutes} {...time}>
+        <input
+          {...controlOf(time)}
+          inputMode="numeric"
+          onChange={(event) => {
+            setMinutes(event.target.value);
+          }}
+          readOnly={isBusy}
+          type="text"
+          value={minutes}
+        />
+      </Field>
+      <p>
+        <button aria-disabled={isBusy} className="first" type="submit">
+          {texts.send}
+        </button>
       </p>
-      {faults.justification !== undefined && (
-        <p className="fault" id={`${id}-why-fault`} role="alert">
-          {filled(texts[faults.justification], sizes)}
-        </p>
-      )}
-      <label htmlFor={`${id}-minutes`}>{texts.minutes}</label>
-      <input
-        aria-describedby={describing(`${id}-minutes`, faults.minutes)}
-        aria-invalid={faults.minutes !== undefined}
-        id={`${id}-minutes`}
-        inputMode="numeric"
-        readOnly={isBusy}
-        ref={minutes}
-        type="text"
-      />
-      <p className="quiet" id={`${id}-minutes-hint`}>
-        {filled(texts.minutes_hint, sizes)}
-      </p>
-      {faults.minutes !== undefined && (
-        <p className="fault" id={`${id}-minutes-fault`} role="alert">
-          {filled(texts[faults.minutes], sizes)}
-        </p>
-      )}
-      <button aria-disabled={isBusy} className="first" type="submit">
-        {texts.send}
-      </button>
     </form>
   );
-}
-
-/** Returns the IDs of what describes a field: its hint, and what is wrong with it. */
-function describing(field: string, fault: string | undefined): string {
-  return fault === undefined ? `${field}-hint` : `${field}-hint ${field}-fault`;
 }

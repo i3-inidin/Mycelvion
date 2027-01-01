@@ -15,5 +15,5 @@ func followRequests(base *unit.Base, made *parts) (*datarequests.Desk, error) {
 	k17 := privacy.Provider(base.Settings.Address("K17_ADDRESS"))
 	return datarequests.Follow(base, privacy.Parts{
 		Calls: calls(base, k17, nil), Database: made.database, Bus: made.bus, Own: api.Identity,
-	}, made.names, made.journal)
+	}, datarequests.Sources{Names: made.names, Delegated: made.delegations}, made.journal)
 }

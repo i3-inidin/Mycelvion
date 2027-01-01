@@ -10,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/agents"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/delegations"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
@@ -24,26 +25,28 @@ type People interface {
 }
 
 // Facts is where the facts about a principal come from: people from the directory, their roles and the
-// services from the configuration, and agents from those who answer for them.
+// services from the configuration, agents from those who answer for them, and delegations from people.
 type Facts struct {
-	People   People
-	Roles    directory.Roles
-	Services tokens.Services
-	Agents   *agents.Agents
+	People      People
+	Roles       directory.Roles
+	Services    tokens.Services
+	Agents      *agents.Agents
+	Delegations delegations.Records
 }
 
 // principalFacts are the facts about a person, a service or an agent (Facts in the contract).
 type principalFacts struct {
-	Principal     wire.Pseudonym `json:"principal"`
-	Kind          string         `json:"kind"`
-	State         string         `json:"state"`
-	Areas         []wire.Area    `json:"areas"`
-	Groups        []string       `json:"groups"`
-	Roles         []roleInArea   `json:"roles,omitzero"`
-	Manager       wire.Pseudonym `json:"manager,omitzero"`
-	RevokedBefore wire.Timestamp `json:"revoked_before,omitzero"`
-	Agent         *agentFacts    `json:"agent,omitzero"`
-	AsOf          wire.Timestamp `json:"as_of"`
+	Principal     wire.Pseudonym   `json:"principal"`
+	Kind          string           `json:"kind"`
+	State         string           `json:"state"`
+	Areas         []wire.Area      `json:"areas"`
+	Groups        []string         `json:"groups"`
+	Roles         []roleInArea     `json:"roles,omitzero"`
+	Manager       wire.Pseudonym   `json:"manager,omitzero"`
+	RevokedBefore wire.Timestamp   `json:"revoked_before,omitzero"`
+	Agent         *agentFacts      `json:"agent,omitzero"`
+	Delegation    *delegationFacts `json:"delegation,omitzero"`
+	AsOf          wire.Timestamp   `json:"as_of"`
 }
 
 // roleInArea is a role of a person and an area in which it holds.
@@ -60,9 +63,21 @@ type agentFacts struct {
 	Account wire.Pseudonym  `json:"service_account,omitzero"`
 }
 
+// delegationFacts are those of a delegation by which an agent acts for the principal (DelegationFacts in the
+// contract).
+type delegationFacts struct {
+	ID       wire.ID           `json:"id"`
+	Agent    wire.Pseudonym    `json:"agent"`
+	Area     wire.Area         `json:"area"`
+	Scopes   []string          `json:"scopes"`
+	Mode     delegations.Mode  `json:"mode"`
+	Autonomy agents.Autonomy   `json:"autonomy"`
+	State    delegations.State `json:"state"`
+}
+
 // notBuilt are the parts of the facts that come with agents at work. Leaving one out would say that it does
 // not belong to the principal.
-var notBuilt = []string{"delegation", "step", "runtime", "requester"}
+var notBuilt = []string{"step", "runtime", "requester"}
 
 // answer answers getFacts.
 func (f Facts) answer(ctx context.Context, request *server.Request) (*server.Answer, error) {
@@ -77,6 +92,11 @@ func (f Facts) answer(ctx context.Context, request *server.Request) (*server.Ans
 	}
 	if found == nil {
 		return nil, Catalogue.New("invalid.not_found")
+	}
+	if id := request.Query.Get("delegation"); id != "" {
+		if found.Delegation, err = f.delegation(ctx, wire.ID(id), found); err != nil {
+			return nil, err
+		}
 	}
 	return server.JSON(http.StatusOK, found).WithHeader("Cache-Control", factsAge), nil
 }
@@ -93,6 +113,19 @@ func (f Facts) about(ctx context.Context, principal wire.Pseudonym) (*principalF
 		return f.agent(ctx, principal)
 	}
 	return f.person(ctx, principal)
+}
+
+// delegation returns the facts about a delegation of a principal, or nil when this principal has given none
+// like that. Then K03 finds nothing in the answer and permits nothing.
+func (f Facts) delegation(ctx context.Context, id wire.ID, about *principalFacts) (*delegationFacts, error) {
+	found, err := f.Delegations.Delegation(ctx, id, "")
+	if err != nil || found == nil || found.Delegator != about.Principal {
+		return nil, err
+	}
+	return &delegationFacts{
+		ID: found.ID, Agent: found.Agent, Area: found.Area, Scopes: found.Scopes, Mode: found.Mode,
+		Autonomy: found.Autonomy, State: found.State,
+	}, nil
 }
 
 // person returns the facts about a person.

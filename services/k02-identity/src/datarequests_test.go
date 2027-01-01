@@ -29,7 +29,9 @@ import (
 const left = `SELECT EXISTS (SELECT FROM person WHERE pseudonym = $1 AND (state <> 'erased' OR areas <> '{}' OR
     num_nonnulls(subject, names_key, names_wrapped, names, names_fingerprint, user_index, manager) > 0))
   OR EXISTS (SELECT FROM person WHERE manager = $1) OR EXISTS (SELECT FROM membership WHERE person = $1)
-  OR EXISTS (SELECT FROM session WHERE person = $1) OR EXISTS (SELECT FROM once WHERE strpos(caller, $1) > 0)`
+  OR EXISTS (SELECT FROM session WHERE person = $1) OR EXISTS (SELECT FROM once WHERE strpos(caller, $1) > 0)
+  OR EXISTS (SELECT FROM delegation WHERE delegator = $1 AND
+    (revoked_at IS NULL OR num_nonnulls(reason_text, task_ref) > 0))`
 
 // has reports whether there is anything about a person in the database of the unit.
 func has(t *testing.T, inside *store.Store, person wire.Pseudonym) (found bool) {
@@ -43,11 +45,12 @@ func has(t *testing.T, inside *store.Store, person wire.Pseudonym) (found bool) 
 	return found
 }
 
-// know lets the directory know somebody with a given pseudonym, who has a session and is a manager. K02
-// itself never gives a pseudonym twice.
+// know lets the directory know somebody with a given pseudonym, who has a session, is a manager and lets an
+// agent act for them. K02 itself never gives a pseudonym twice.
 func (s *stage) know(inside *store.Store, person wire.Pseudonym) {
 	s.t.Helper()
 	ctx, id := servicetest.Run(s.t), string(wire.NewID())
+	execute(s.t, inside, "DELETE FROM delegation WHERE delegator = $1", string(person))
 	execute(s.t, inside, "DELETE FROM person WHERE pseudonym = $1 AND state = 'erased'", string(person))
 	made := directory.Person{
 		Pseudonym: person, Subject: directory.Subject{Issuer: issuer, ID: id}, State: directory.Active,
@@ -67,6 +70,16 @@ VALUES ($1, $2, 's-k01', '{}', now(), $3, now() + interval '1 hour')`, id, strin
 	})
 	execute(s.t, inside, "UPDATE person SET manager = $2 WHERE pseudonym = $1",
 		string(reports.Pseudonym), string(person))
+	const helper = "a-01h2xcejqtf2nbrexx3vqjhp4z"
+	execute(s.t, inside, `INSERT INTO agent_definition (pseudonym, area, name, owner, responsible,
+  autonomy_ceiling, max_runtime, allowed_scopes, state, qualification_due, revision)
+VALUES ($1, 'works', 'helper', $2, $2, 'assist', 60, '{read:knowledge}', 'draft', now(), 1)
+ON CONFLICT (pseudonym) DO NOTHING`, helper, string(reports.Pseudonym))
+	hash := string(wire.SHA256([]byte(id)))
+	execute(s.t, inside, `INSERT INTO delegation (id, delegator, agent, area, scopes, reason_code, task_ref, mode,
+  autonomy, expires, sign_in_hash, signed_in, class, methods, idm_class, evidence_sequence, evidence_hash)
+VALUES ($1, $2, $3, 'works', '{read:knowledge}', 'travel', 'T-1', 'interactive', 'assist',
+  now() + interval '1 day', $4, now(), '', '{}', 'B', 1, $4)`, id, string(person), helper, hash)
 }
 
 func TestK02KeepsTheRulesOfHolders(t *testing.T) {

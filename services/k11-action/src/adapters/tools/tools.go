@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/execution"
 )
 
@@ -57,8 +58,8 @@ func New(calls map[string]*client.Client, catalogue *problem.Catalogue, log *slo
 	return &Adapters{calls: calls, catalogue: catalogue, log: log}
 }
 
-// Check implements execution.Adapters.
-func (a *Adapters) Check(ctx context.Context, planned execution.Shipment) error {
+// Check implements declaration.Adapters.
+func (a *Adapters) Check(ctx context.Context, planned declaration.Planned) error {
 	ctx, cancel := context.WithTimeout(ctx, asking)
 	defer cancel()
 	return a.call(ctx, planned.Way.Adapter, "checkTool", question{

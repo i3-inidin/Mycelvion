@@ -4,6 +4,7 @@
 package main
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-features/featurestest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k06-controller/src/api"
@@ -50,7 +52,8 @@ func TestFrontAgentsNeedTheirFeature(t *testing.T) {
 	kernel := trusttest.New(t)
 	switches := featurestest.New(t, kernel.Installation)
 	switches.On("front.agents", "front")
-	settings := switches.Settings()
+	settings := storetest.Settings(t, kernel.Installation)
+	maps.Copy(settings, switches.Settings())
 	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
 	address := kernel.Start(component(), settings).Address()
 	for end := time.Now().Add(patience); start(t, kernel, address, "k01-front", "front") != passed; {

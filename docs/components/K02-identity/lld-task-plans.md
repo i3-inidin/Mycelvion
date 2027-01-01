@@ -180,13 +180,18 @@ A standing order may carry an `event` rule instead of a schedule: the type of an
 | L02-9 | Plans with many small read steps | Allow a read step to cover a bounded set of resources (frame as in K19) instead of one step per item; decide with the K06 LLD |
 | L02-11 | K02 cannot see how a step ended: K13 shows an entry only to its writer or for the token of a person, and `retry_of` names a `t.step` of a crossing | K13 lets K02 (and K19, which refuses the retry of an action) read entries of type `t.step` by their number, with their certificate |
 | L02-12 | K16 takes reservations from K06 and K10 only, so K02 cannot reserve for a plan (4, check 4) | K06 reserves for the session before it asks for the grant, and K02 checks nothing about money; K16 decides again at every call anyway |
+| L02-24 | After a restore the delegations of somebody who was erased since the backup are `active` again until K17 has said whom to erase again, and K02 is ready without K17 ([part 1](lld.md), 3.7) | After its start K02 gives no task grant and no token from a delegation before K17 has answered once. To be built with the task grants |
 
 ---
 
 ## 12. Deviations
 
+**Nothing of this part is built.** Every operation of the contract answers `501 k02.unavailable.not_built`: task grants, task plans, standing orders and order keys. `token` refuses `plan_step` and `retry_of`, so no agent gets a token. Of what comes before them, only delegations exist ([part 5](lld-agents.md), 5).
+
+When plans are built, they will at first differ from the design in these points:
+
 | Difference to the design | Why | Until |
 |---|---|---|
-| No budget is reserved when a plan is filed | L02-12 | It is decided |
-| The state of a step ends at `token_issued`; what came of the step is in its entry `t.step`. A second attempt is refused | L02-11 | K13 lets K02 read these entries |
-| The mandates `standing_order` and `agent_request` answer `501 k02.unavailable.not_built` | They need order keys | Standing orders are built |
+| No budget will be reserved when a plan is filed | L02-12 | It is decided |
+| The state of a step will end at `token_issued`; what came of the step is in its entry `t.step`. A second attempt will be refused | L02-11 | K13 lets K02 read these entries |
+| The mandates `standing_order` and `agent_request` will still answer `not_built` | They need order keys | Standing orders are built |

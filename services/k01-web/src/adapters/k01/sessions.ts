@@ -4,11 +4,12 @@
 import { Client, Contract, type Operation } from "@mycelvion/contract";
 
 import type { End, Glance, Session, Sessions } from "../../domain/access/access.ts";
+import type { Standstill } from "../../domain/access/standstill.ts";
 import { troubleIn } from "../../domain/trouble.ts";
 import { answered, keepsSession } from "./failures.ts";
 import contract from "./generated/k01.web.v1.json" with { type: "json" };
 import type { Operations, Session as Sent } from "./generated/k01.web.v1.ts";
-import { LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
+import { clockOf, LONGEST_SILENCE, LONGEST_WAIT } from "./times.ts";
 
 const PROOF = "Mycelvion-CSRF";
 
@@ -131,7 +132,8 @@ export class K01Sessions implements Sessions {
     }
     const { person, area, areas, connection } = sent;
     const named = connection !== undefined && { connection };
-    return { person, area, areas, ...named, end: endOf(sent, time) };
+    const halted = haltedIn(sent, time);
+    return { person, area, areas, ...named, halted, end: endOf(sent, time) };
   }
 }
 
@@ -145,4 +147,15 @@ export function endOf(sent: Pick<Sent, "now" | "unused_until" | "ends">, asked: 
     at: new Date(asked + end - Date.parse(sent.now)),
     isFinal: end >= Date.parse(sent.ends),
   };
+}
+
+/** Returns what stands still for the person. */
+export function haltedIn(sent: Pick<Sent, "now" | "halted">, asked: number): Standstill[] {
+  const clock = clockOf(sent.now, asked);
+  return sent.halted.map(({ scope, area, effect, since }) => ({
+    scope,
+    area,
+    effect,
+    since: since === undefined ? undefined : clock(since),
+  }));
 }

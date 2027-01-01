@@ -26,7 +26,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.19 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.21 | provided at both doors: outside for people, inside for K06. Built are the operations that LLD part 4, 1.1 names; every other one answers `k01.unavailable.not_built` |
 | `k01.internal.v1` | 0.2 | provided at the inner door: messages to people from K07, `exportRecords` for K17. A message for Teams or mail gets `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.15 | provided at the outer door. The application behind `openApplication`, `openConversation`, `openMessages`, `openHalts` and `getAsset` is in the image |
 | `k02.identity.v1` | 0.28 | called: `pushAuthorization`, `token`, `endSession`, `listGroupMembers` for the role `incident-admins`, and `getAgent` for the agent of a halt; `authorize`, `callback` and `clientKeys` are passed on to K02 |
@@ -38,7 +38,7 @@ What is not there yet: access tokens of people's own programs; messages over Tea
 | `k09.retrieval.v1` | 0.15 | called: `retrieve`, `getPassage` |
 | `k11.action.v1` | 0.13 | called: approvals and executions |
 | `k12.experience.v1` | 0.6 | called: the personal memory |
-| `k14.halt.v1` | 0.8 | called: halts of people; followed through [go-trust](../../libs/go-trust/README.md) |
+| `k14.halt.v1` | 0.9 | called: halts of people; followed through [go-trust](../../libs/go-trust/README.md) |
 | `k16.budget.v1` | 0.3 | called: `listBudgets` |
 | `k17.privacy.v1` | 0.13 | called: requests, exports, proofs; for the data that K01 itself has `confirm` and `checkLegalHolds`, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k17.events.v1` | 0.4 | followed: `mycelvion.k17.requests` |

@@ -17,7 +17,7 @@ const (
 	// oneStart lets starts wait for each other, so that two of them cannot take the same place.
 	oneStart = "SELECT pg_advisory_xact_lock(hashtext('k06.start'))"
 	busy     = `SELECT count(*) FILTER (WHERE deployment = nullif($1, '')::uuid),
-  count(*) FILTER (WHERE mode = ANY ($2) AND area = $3), count(*) FILTER (WHERE mode = ANY ($2))
+  count(*) FILTER (WHERE mode = ANY ($2) AND area = $3), count(*) FILTER (WHERE mode = ANY ($2)), count(*)
 FROM session WHERE state <> 'ended'`
 
 	insertDefinition = "INSERT INTO definition (hash, content) VALUES ($1, $2) ON CONFLICT DO NOTHING"
@@ -72,28 +72,29 @@ func startedBefore(ctx context.Context, tx pgx.Tx, start session.Start) (*sessio
 	case err != nil:
 		return nil, err
 	case hash != string(start.Order.Hash):
-		return nil, ErrOtherRequest
+		return nil, session.ErrOtherRequest
 	}
 	return read(content, revision)
 }
 
-// hasPlace returns ErrFull when there is no place for one more session.
+// hasPlace returns session.ErrFull when there is no place for one more session.
 func hasPlace(ctx context.Context, tx pgx.Tx, start session.Start) error {
 	beside := []string{string(session.Interactive), string(session.Workflow)}
 	if start.Mode == session.Triggered || start.Mode == session.Test {
 		beside = []string{string(start.Mode)}
 	}
-	var deployment, area, all int
+	var deployment, area, all, total int
 	err := tx.QueryRow(ctx, busy, string(start.Deployment), beside, string(start.Area)).
-		Scan(&deployment, &area, &all)
+		Scan(&deployment, &area, &all, &total)
 	if err != nil {
 		return err
 	}
 	for _, place := range []struct{ taken, most int }{
 		{deployment, start.Places.Deployment}, {area, start.Places.Area}, {all, start.Places.All},
+		{total, start.Places.Total},
 	} {
 		if place.most > 0 && place.taken >= place.most {
-			return ErrFull
+			return session.ErrFull
 		}
 	}
 	return nil

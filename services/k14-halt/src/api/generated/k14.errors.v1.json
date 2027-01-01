@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k14-errors.yaml by tools/contracts/generate.py",
  "contract": "k14.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -31,7 +31,7 @@
    "title": "The halt has changed since it was looked at",
    "reaction": "abort",
    "person_message": "changed_meanwhile",
-   "admin_message": "The person has confirmed or released a halt that is not as they have seen it: it has come back from its observation since, or somebody else has agreed to its release in the same moment. Nothing has changed. Look at the halt again; it says since when it is in force and why it came back.",
+   "admin_message": "The halt is not as the person has seen it: it has come back from its observation, or somebody has agreed to its release, or that consent has lapsed. Nothing has changed. Look at the halt again; it says who has agreed and why, and since when it is in force and why it came back.",
    "alert": "none"
   },
   {

@@ -82,7 +82,7 @@ func (d *Desk) erase(ctx context.Context, tx pgx.Tx, task privacy.Task) (privacy
 	if err != nil || found.Nothing() {
 		return privacy.NothingHeld(), err
 	}
-	proof, err := d.Proofs.Write(ctx, deletions.Erased(task.Request, found.Records, found.Personal))
+	proof, err := d.Proofs.Write(ctx, deletions.Erased(task.Request, found.Records, found.Store))
 	if err != nil {
 		return privacy.Answer{}, err
 	}

@@ -32,6 +32,9 @@ func (s *Stand) prepare() error {
 			return err
 		}
 	}
+	if err := s.listAudiences(); err != nil {
+		return err
+	}
 	return s.writeFiles()
 }
 
