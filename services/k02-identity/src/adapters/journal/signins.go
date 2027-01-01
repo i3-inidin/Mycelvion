@@ -20,6 +20,8 @@ type signIn struct {
 	Method string        `json:"method"`
 	Result string        `json:"result"`
 	Reason signin.Reason `json:"reason,omitzero"`
+	// NamesKept says why the directory has not taken over the names that the IDM said.
+	NamesKept string `json:"names_kept,omitzero"`
 }
 
 // SignedIn implements signin.Records. A sign-in rests on what the directory knows, so every earlier
@@ -29,6 +31,9 @@ func (j *Journal) SignedIn(ctx context.Context, outcome signin.Outcome) (wire.Ev
 	fields := signIn{IDM: outcome.Connection, Method: "oidc", Result: "success", Reason: outcome.Reason}
 	if outcome.Reason != "" {
 		fields.Result = "refused"
+	}
+	if outcome.Unnamed {
+		fields.NamesKept = "key_halted"
 	}
 	if err := j.CatchUp(ctx); err != nil {
 		return wire.EvidenceRef{}, err

@@ -36,6 +36,8 @@ type bench struct {
 	asked signin.Attempt
 	// known is the person in the directory.
 	known *directory.Person
+	// unnamed says that the key of the names is halted.
+	unnamed bool
 	// The errors of the parts around the provider.
 	noWay, noAnswer, noEntry, noRow, noPerson error
 
@@ -88,9 +90,9 @@ func (i idm) Complete(_ context.Context, attempt signin.Attempt, _ signin.Answer
 }
 
 // SignIn implements signin.Directory.
-func (b *bench) SignIn(ctx context.Context, _ directory.Observation) (*directory.Person, error) {
+func (b *bench) SignIn(ctx context.Context, _ directory.Observation) (*directory.Person, bool, error) {
 	b.note(ctx)
-	return b.known, b.noPerson
+	return b.known, b.unnamed, b.noPerson
 }
 
 // Put implements signin.Tickets.

@@ -60,35 +60,37 @@ func New(people People, vault Vault, areas Areas, rules Rules) *Directory {
 
 // SignIn brings the directory in line with what the IDM says about somebody who has just signed in
 // there, and returns the person if they may use the platform (K02 LLD 6.2). With an error it returns
-// the person as well, if the directory knows them.
-func (d *Directory) SignIn(ctx context.Context, seen Observation) (*Person, error) {
+// the person as well, if the directory knows them. Unnamed says that a known person keeps the names that
+// the directory had, because their key is halted; everything else is up to date and decided as always.
+func (d *Directory) SignIn(ctx context.Context, seen Observation) (person *Person, unnamed bool, err error) {
 	seen.Source, seen.Active = SignIn, true
 	known, err := d.people.Find(ctx, seen.Subject)
 	switch {
 	case err != nil:
-		return nil, err
+		return nil, false, err
 	case known != nil && known.State != Active:
-		return known, ErrInactive
+		return known, false, ErrInactive
 	case known == nil && !d.rules.allow(seen.Subject.Issuer, seen.Groups):
-		return nil, ErrNotAllowed
+		return nil, false, ErrNotAllowed
 	case known == nil && len(d.areas.Of(seen.Subject.Issuer, seen.Groups)) == 0:
-		return nil, ErrNoArea
+		return nil, false, ErrNoArea
 	}
-	person, err := d.Observe(ctx, seen)
+	person, err = d.Observe(ctx, seen)
+	unnamed = person != nil && errors.Is(err, ErrNamesHalted)
 	switch {
-	case err != nil:
-		return known, err
+	case err != nil && !unnamed:
+		return known, false, err
 	case d.rules.keeper(person) == SignIn && !d.rules.allow(person.Subject.Issuer, person.Groups):
-		return person, ErrNotAllowed
+		return person, unnamed, ErrNotAllowed
 	case len(person.Areas) == 0:
-		return person, ErrNoArea
+		return person, unnamed, ErrNoArea
 	}
-	return person, nil
+	return person, unnamed, nil
 }
 
 // Observe brings the directory in line with what the IDM says about a person, and returns the person.
 // An unknown person gets a pseudonym. When the directory knows everything already, nothing is
-// written.
+// written. With ErrNamesHalted it returns a known person, who has kept their names.
 func (d *Directory) Observe(ctx context.Context, seen Observation) (*Person, error) {
 	if err := seen.check(); err != nil {
 		return nil, err
@@ -175,12 +177,21 @@ func (d *Directory) update(ctx context.Context, before *Person, seen Observation
 	after.Source = seen.Source
 	after.setActive(seen.Active)
 	d.join(&after, seen.Groups)
-	names, err := d.vault.Seal(ctx, before, seen.Names)
-	if err != nil {
+	return d.name(ctx, before, &after, seen.Names)
+}
+
+// name completes a change of a known person with the names that the IDM says. While their key is halted the
+// person keeps the old ones, and ErrNamesHalted comes with the change.
+func (d *Directory) name(ctx context.Context, before, after *Person, names Names) (*Person, error) {
+	sealed, err := d.vault.Seal(ctx, before, names)
+	switch {
+	case errors.Is(err, ErrNamesHalted):
+		sealed = before.Names
+	case err != nil:
 		return nil, err
 	}
-	after.Names = names
-	return after.or(before), nil
+	after.Names = sealed
+	return after.or(before), err
 }
 
 // setActive says whether the person may use the platform.

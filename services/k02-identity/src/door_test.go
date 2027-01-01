@@ -164,7 +164,7 @@ func (d *door) signIns() []string {
 			d.t.Fatalf("entry %v, %v", fields, err)
 		}
 		list = append(list, strings.TrimSpace(strings.Join([]string{
-			string(entry.Principal), fields["idm"], fields["result"], fields["reason"],
+			string(entry.Principal), fields["idm"], fields["result"], fields["reason"], fields["names_kept"],
 		}, " ")))
 	}
 	return list

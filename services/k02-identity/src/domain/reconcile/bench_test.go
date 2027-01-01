@@ -160,7 +160,7 @@ func account(subject string, groups ...string) reconcile.Entry {
 func (b *bench) signIn(subjects ...string) {
 	b.t.Helper()
 	for _, subject := range subjects {
-		_, err := b.own.SignIn(b.t.Context(), directory.Observation{
+		_, _, err := b.own.SignIn(b.t.Context(), directory.Observation{
 			Subject: directory.Subject{Issuer: issuer, ID: subject},
 			Names:   directory.Names{User: strings.ToUpper(subject)}, Groups: []string{"g-staff"},
 		})
