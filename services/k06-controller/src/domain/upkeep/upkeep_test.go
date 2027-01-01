@@ -26,6 +26,10 @@ type world struct {
 	test   *session.Session
 	since  time.Time
 	gone   []string
+	// left is the name of a sandbox that an ended session has left, and slow says that a call to the runtime
+	// had no limit.
+	left string
+	slow bool
 }
 
 func (w *world) Check(callctx.Call) *problem.Problem { return w.halted }
@@ -44,8 +48,13 @@ func (w *world) Change(
 	return w.test, change(w.test)
 }
 
-func (w *world) Close(context.Context, func(context.Context, session.Closing) error) (bool, error) {
-	return false, nil
+func (w *world) Close(ctx context.Context, work func(context.Context, session.Closing) error) (bool, error) {
+	if w.left == "" {
+		return false, nil
+	}
+	name := w.left
+	w.left = ""
+	return true, work(ctx, session.Closing{Kind: session.SandboxOpen, Name: name})
 }
 
 func (w *world) Open(context.Context) (time.Time, error) { return w.since, nil }
@@ -56,13 +65,22 @@ func (w *world) Forget(context.Context, session.Mode, time.Time, int) (int, erro
 
 func (w *world) Needed(_ context.Context, ids []wire.ID) ([]wire.ID, error) { return ids[:1], nil }
 
-func (w *world) List(context.Context) ([]string, error) {
+func (w *world) List(ctx context.Context) ([]string, error) {
+	w.limited(ctx)
 	return []string{string(w.test.ID), "of somebody else", string(wire.NewID())}, nil
 }
 
-func (w *world) End(_ context.Context, name string) error {
+func (w *world) End(ctx context.Context, name string) error {
+	w.limited(ctx)
 	w.gone = append(w.gone, name)
 	return nil
+}
+
+// limited notes a call to the runtime that could last for ever.
+func (w *world) limited(ctx context.Context) {
+	if _, limited := ctx.Deadline(); !limited {
+		w.slow = true
+	}
 }
 
 // begin returns a keeper of a world with a test that may be silent for a minute.
@@ -124,11 +142,26 @@ func TestSomethingThatStaysOpenIsReported(t *testing.T) {
 		t.Errorf("at the start: %v", err)
 	}
 	world.since = world.clock.Add(-2 * time.Minute)
-	if err := keeper.Watch(t.Context()); err != nil {
+	if err := keeper.Close(t.Context()); err != nil {
 		t.Error(err)
 	}
 	if err := keeper.Waiting(); err == nil {
 		t.Error("nobody hears that something is open")
+	}
+}
+
+// A runtime that does not answer must not keep a halt from ending sessions.
+func TestAHaltDoesNotWaitForTheRuntime(t *testing.T) {
+	world, keeper := begin(t)
+	world.left = "of an ended session"
+	if err := keeper.Watch(t.Context()); err != nil || len(world.gone) != 0 {
+		t.Errorf("%v, %v", world.gone, err)
+	}
+	if err := keeper.Close(t.Context()); err != nil || !slices.Equal(world.gone, []string{"of an ended session"}) {
+		t.Errorf("%v, %v", world.gone, err)
+	}
+	if world.slow {
+		t.Error("the runtime could take as long as it likes")
 	}
 }
 
@@ -140,5 +173,8 @@ func TestSandboxesWithoutASessionGo(t *testing.T) {
 	if len(world.gone) != 1 || slices.Contains(world.gone, string(world.test.ID)) ||
 		slices.Contains(world.gone, "of somebody else") {
 		t.Errorf("gone are %v", world.gone)
+	}
+	if world.slow {
+		t.Error("the runtime could take as long as it likes")
 	}
 }
